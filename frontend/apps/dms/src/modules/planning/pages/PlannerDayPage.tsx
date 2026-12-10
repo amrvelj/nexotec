@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ActionIcon, Alert, Button, Group, Select, Skeleton, Stack, Text, Title, Tooltip } from '@mantine/core'
+import { ActionIcon, Alert, Button, Group, Select, Skeleton, Stack, Text, Title, Tooltip, VisuallyHidden } from '@mantine/core'
 import { Ban, CalendarCog, ChevronLeft, ChevronRight, CircleAlert, Info, SlidersHorizontal } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -377,8 +377,9 @@ export function PlannerDayPage() {
   )
 }
 
-/** «Ressource blockieren»: while disabled with a reason, the reason shows on hover and focus of
- * a wrapper — a disabled button fires no pointer events (the kit's DetailHeader does the same). */
+/** «Ressource blockieren»: while disabled with a reason, the reason is the button's description
+ * (read by a screen reader) and shows on hover of a wrapper — a disabled button fires no pointer
+ * events (the kit's DetailHeader does the same). */
 function BlockResourceButton({
   label,
   onClick,
@@ -390,16 +391,19 @@ function BlockResourceButton({
   disabled: boolean
   disabledReason: string | undefined
 }) {
+  const reasonId = useId()
+  const withReason = disabled && disabledReason !== undefined
   const button = (
-    <Button leftSection={<Ban size={16} />} onClick={onClick} disabled={disabled}>
+    <Button leftSection={<Ban size={16} />} onClick={onClick} disabled={disabled} aria-describedby={withReason ? reasonId : undefined}>
       {label}
     </Button>
   )
-  if (!disabled || !disabledReason) return button
+  if (!withReason) return button
   return (
     <Tooltip label={disabledReason}>
-      <span style={{ display: 'inline-block' }} tabIndex={0} aria-label={`${label}: ${disabledReason}`}>
+      <span style={{ display: 'inline-block' }}>
         {button}
+        <VisuallyHidden id={reasonId}>{disabledReason}</VisuallyHidden>
       </span>
     </Tooltip>
   )

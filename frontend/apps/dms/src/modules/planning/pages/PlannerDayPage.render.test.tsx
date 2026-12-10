@@ -413,10 +413,21 @@ describe('PlannerDayPage (KAN-809)', () => {
     render()
 
     const reason = i18n.t('planner.blockDisabled.nothing')
-    const anchor = await screen.findByLabelText(`${i18n.t('planner.blockResource')}: ${reason}`)
-    expect(within(anchor).getByRole('button', { name: i18n.t('planner.blockResource') })).toBeDisabled()
-    await userEvent.setup().hover(anchor)
+    const blockButton = () => screen.getByRole('button', { name: i18n.t('planner.blockResource') })
+    await waitFor(() => expect(blockButton()).toHaveAccessibleDescription(reason))
+    const button = blockButton()
+    expect(button).toBeDisabled()
+    await userEvent.setup().hover(button.parentElement!)
     expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
+  })
+
+  it('a disabled «Ressource blockieren» says why: no active location', async () => {
+    install({ extra: [{ match: new RegExp(`${BASE}/locations$`), handler: () => ({ items: [] }) }] })
+    render()
+
+    const blockButton = () => screen.getByRole('button', { name: i18n.t('planner.blockResource') })
+    await waitFor(() => expect(blockButton()).toHaveAccessibleDescription(i18n.t('planner.blockDisabled.noLocation')))
+    expect(blockButton()).toBeDisabled()
   })
 
   it('an enabled «Ressource blockieren» carries no reason', async () => {
@@ -425,7 +436,7 @@ describe('PlannerDayPage (KAN-809)', () => {
 
     const button = await screen.findByRole('button', { name: i18n.t('planner.blockResource') })
     await waitFor(() => expect(button).toBeEnabled())
-    expect(screen.queryByLabelText(new RegExp(i18n.t('planner.blockDisabled.nothing')))).not.toBeInTheDocument()
+    expect(button).not.toHaveAccessibleDescription()
   })
 
   it.each(['fr', 'it', 'en'])('speaks %s: the day, the rows, the types and a refusal', async (language) => {

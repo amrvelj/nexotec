@@ -12,7 +12,7 @@ describe('formatPlate (KAN-948)', () => {
     expect(formatPlate(typed)).toBe(shown)
   })
 
-  it.each([['D-AB 1234'], ['XX123'], ['ZH1234567'], ['U 1234']])('%s is no Swiss plate and stays as typed', (typed) => {
+  it.each([['D-AB 1234'], ['XX123'], ['ZH1234567'], ['U 1234'], ['ZH 012']])('%s is no Swiss plate and stays as typed', (typed) => {
     expect(formatPlate(typed)).toBe(typed)
   })
 })
