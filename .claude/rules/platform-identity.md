@@ -89,11 +89,8 @@ by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
 - Password policy: ≥ 12 characters, no composition rules; the Betrieb's and the user's names and the
   e-mail local part refused; Have I Been Pwned at set-time **fails open and flags**
   (`breach_check_pending`; tests: `tests.md`).
-- argon2id parameters are settings (`DMS_ARGON2_*`; target ~250 ms a verify on the login instance,
-  `scripts/benchmark_argon2.py`; each start logs the measured verify time, ADR-324; staging's are
-  in `render.yaml`, ADR-342); a hash written with any other parameters, stronger or weaker, is
-  rehashed on its next login — until then a lowered setting lets a real account answer slower than
-  an unknown address.
+- argon2id parameters are settings (`DMS_ARGON2_*`, ~250 ms a verify, logged at start; ADR-324,
+  ADR-342); a hash with other parameters, stronger or weaker, is rehashed at its next login.
 
 ## Sessions
 The session guard, its idle and absolute ends and what revokes a session: `platform-sessions.md`.

@@ -96,7 +96,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          docker run --rm -v "$PWD:/repo:ro" trufflesecurity/trufflehog:latest \
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/trufflesecurity/trufflehog:latest \
             git file:///repo --since-commit "$BASE_SHA" --branch "$HEAD_SHA" \
             --only-verified --fail --no-update
       - uses: actions/setup-python@v5

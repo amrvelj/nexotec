@@ -11,7 +11,7 @@ import { testTheme } from "../test/testTheme";
 // by clicking an empty «Nicht gesetzt», the pencil appearing on hover only.
 // An empty editable value shows its action («Preis erfassen») instead.
 
-function field(props: Partial<React.ComponentProps<typeof InlineEditField>> = {}) {
+function field(props: Partial<Omit<React.ComponentProps<typeof InlineEditField>, "onReload" | "reloadLabel">> = {}) {
   return render(
     <MantineProvider theme={testTheme}>
       <InlineEditField value="CHF 24'900.00" emptyLabel="Nicht angegeben" onSave={async () => {}} describeError={() => "x"} {...props} />

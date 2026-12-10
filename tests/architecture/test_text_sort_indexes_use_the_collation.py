@@ -115,7 +115,7 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
         what="the first Eigenschaft in collation order", source="the JSON list `vehicle_mdm.eigenschaften`"
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_provider_ausstattung_sort"): _VEHICLE_GRID_REASON.format(
-        what="the provider's equipment text, first in collation order", source="the JSON list `vehicle_mdm.provider_ausstattung`"
+        what="the provider's equipment texts, the first of all languages in collation order", source="the JSON object `vehicle_mdm.provider_ausstattung` (one text per language)"
     ),
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_name_sort"): (
         "KAN-461 PR-2: «Name» — the company, else last name then first name — an expression over the contact's own "

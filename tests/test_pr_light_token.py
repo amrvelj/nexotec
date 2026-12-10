@@ -11,6 +11,7 @@ but the evidence step is handed it.
 - every step after the evidence step still runs when an earlier one failed.
 """
 
+import re
 from pathlib import Path
 
 import yaml
@@ -20,6 +21,8 @@ PR_YML = ROOT / ".github" / "workflows" / "pr.yml"
 
 # Owners whose actions every job's token reaches anyway: GitHub's own, and Docker's build actions.
 ALLOWED_ACTION_OWNERS = {"actions", "docker"}
+# Every spelling of the job token in an expression: github.token, github['token'], the secret.
+_TOKEN = re.compile(r"github\s*(\.\s*token|\[\s*['\"]token)|secrets\s*(\.\s*GITHUB_TOKEN|\[)", re.IGNORECASE)
 EVIDENCE_STEP = "post nexotec/check from a cloud session's evidence commit (KAN-647, KAN-909)"
 
 
@@ -48,9 +51,16 @@ def test_only_the_evidence_step_names_the_token():
     naming = [
         step.get("name") or step.get("uses")
         for step in _pr_light()["steps"]
-        if "github.token" in yaml.safe_dump(step) or "secrets.GITHUB_TOKEN" in yaml.safe_dump(step)
+        if _TOKEN.search(yaml.safe_dump(step))
     ]
     assert naming == [EVIDENCE_STEP]
+
+
+def test_the_token_pattern_knows_every_spelling():
+    for spelling in ("${{ github.token }}", "${{ github['token'] }}", '${{ github["token"] }}', "${{ secrets.GITHUB_TOKEN }}",
+                     "${{ secrets['GITHUB_TOKEN'] }}"):
+        assert _TOKEN.search(spelling), spelling
+    assert not _TOKEN.search("${{ github.event.pull_request.head.sha }}")
 
 
 def test_the_secret_scan_runs_the_image_read_only_and_fails_on_a_finding():
