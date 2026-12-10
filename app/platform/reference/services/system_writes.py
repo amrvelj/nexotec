@@ -1,8 +1,9 @@
-"""The one documented system path into platform's create services (KAN-345).
+"""The one documented system path into platform's write services (KAN-345).
 
 In `reference`, the lowest sub-package (ADR-163 (5), KAN-635): `create_dealership`
-(organisation) and `create_user` (identity) both call it, so it cannot live in
-identity's `actor_reference.py`, where organisation would import upward.
+(organisation), `create_user` and `accept_legal_document` (identity; KAN-962 D4)
+call it, so it cannot live in identity's `actor_reference.py`, where organisation
+would import upward.
 """
 
 import uuid
@@ -10,7 +11,9 @@ import uuid
 
 def system_write_reason(actor_id: uuid.UUID | None, system_reason: str | None) -> str | None:
     """KAN-345 (Anto, 2026-11-03, option A): the one documented system path
-    into a create service — `create_dealership`, `create_user`. A seed or a
+    into a write service — `create_dealership`, `create_user`, and since
+    KAN-962 D4 (Anto, 2026-12-10) `accept_legal_document`, the test Betrieb's
+    acceptance of the legal texts, which is not a create. A seed or a
     script that runs before any user exists writes with `actor_id=None` and a
     `system_reason`; the rows and the `create` audit row then carry no actor,
     and the audit row's `reason` says which system wrote it. A caller passes

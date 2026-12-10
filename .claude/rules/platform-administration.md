@@ -58,6 +58,8 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   blocks only its own action (`platform.public.require_setup_item_for`) and the nightly job raises
   `administration.checklist_item_regressed` — never for a Betrieb the migration set active
   (`activated_at` null). Production never asks for or activates on a draft (< 1.0) ToS/DPA.
+  An acceptance names the manager, or instead a `system_reason`: KAN-345's system path into
+  `accept_legal_document`, taken by the test Betrieb's seed alone, refused in production (KAN-962 D4).
 - **Publishing profile — built (KAN-225):** `administration/services/publishing_profile.py`,
   `/administration/publishing`; the public stock projection is `reporting`'s (ADR-174, ADR-175).
   **A location's lead e-mail is the manager's on both screens** (KAN-734): the lead-routing PUT

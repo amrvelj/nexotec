@@ -13852,10 +13852,15 @@ export interface components {
              */
             legalDocumentId: string;
             /**
-             * Userid
-             * Format: uuid
+             * Systemreason
+             * @description Why the system accepted instead of a person (Nexotec's own test business, KAN-962 D4).
              */
-            userId: string;
+            systemReason?: string | null;
+            /**
+             * Userid
+             * @description The manager who accepted; null when the system accepted.
+             */
+            userId: string | null;
             /** Version */
             version: string;
         };

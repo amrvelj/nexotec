@@ -27,12 +27,21 @@ through `|| true`, and docker compose's may run it locally. What it does:
   exception (a seed sets a password) from the local demo account to these three users on staging
   (ADR-310); nobody else's password is ever set.
 
+- accepts each current version of the legal texts (ToS, DPA) for the Betrieb as a system entry
+  (KAN-962 D4, Anto, 2026-12-10): KAN-345's system path, so no person is named and no click is made
+  in anybody's name; the audit entry has no actor and says why. A version published later is
+  accepted by the next deploy (or the next reset, KAN-962 PR-4); until then its Geschäftsführer is
+  prompted at sign-in, within the version's grace period (30 days).
+
+The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
+audit row): a Betrieb that only shares the name is never touched.
+
 The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betrieb (ADR-013) - so
 nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
 connection is configured for it.
 
-Not here yet (KAN-962 PR-2 and PR-3): the complete set-up and sample records, the reset, and drain
-on demand by its Geschäftsführer. Signing in: `scripts/dev/staging-session`.
+Not here yet (KAN-962, the next pull requests): the complete set-up and sample records, the reset,
+and drain on demand by its Geschäftsführer. Signing in: `scripts/dev/staging-session`.
 """
 
 import os
@@ -45,7 +54,8 @@ from sqlalchemy.orm import Session
 from app.core.audit import list_audit_events, record_audit_event
 from app.core.auth import AccessRole
 from app.core.config import get_settings
-from app.core.errors import BadRequestError, UnprocessableEntityError
+from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityError
+from app.core.i18n import SwissLanguage
 from app.core.permissions import ModuleCode
 from app.db import SessionLocal
 from app.platform.identity.models.auth_event import AuthEventKind
@@ -53,7 +63,7 @@ from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
 from app.platform.identity.models.user import User, UserRole, UserStatus
 from app.platform.identity.schemas.user import UserCreate
-from app.platform.identity.services import identity, password_hashing
+from app.platform.identity.services import identity, legal_documents, password_hashing
 from app.platform.identity.services import user as user_service
 from app.platform.identity.services.password_policy import validate_new_password
 from app.platform.organisation.models.dealership import (
@@ -74,6 +84,8 @@ LEGAL_NAME = "Claude Testgarage AG"
 # A valid Swiss UID (check digit 6) that names no real company: the register gives no UID 999.999.99x.
 UID = "CHE-999.999.996"
 AUDIT_REASON = "seed_test_betrieb"
+# Why the system accepts the legal texts for this Betrieb (KAN-962 D4); stored on the acceptance.
+LEGAL_ACCEPTANCE_REASON = "nexotec_test_betrieb_seed"
 LOCAL_ENVIRONMENTS = frozenset({"development", "test"})
 STAGING_ENVIRONMENT = "staging"
 EMAIL_DOMAIN = "testgarage.nexotec-staging.example"  # .example: no mail can ever reach anybody
@@ -155,12 +167,15 @@ def _passwords() -> dict[str, str] | str:
     return found
 
 
-def _ensure_dealership(db: Session) -> tuple[Dealership, bool]:
-    # A dealer Betrieb only (KAN-221): the platform tenant is never this one, whatever its name.
-    dealership = db.scalar(
-        select(Dealership).where(Dealership.legal_name == LEGAL_NAME, dealer_dealerships_only())
-    )
+def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
+    """The test Betrieb, found by its UID (unique, unlike a legal name another Betrieb may carry) and
+    only when this seed created it; a string refuses (KAN-962 D4: what the seed does in the test
+    Betrieb's name - the second factor off, the legal texts accepted - it never does for another)."""
+    # A dealer Betrieb only (KAN-221): the platform tenant is never this one.
+    dealership = db.scalar(select(Dealership).where(Dealership.uid == UID, dealer_dealerships_only()))
     if dealership is not None:
+        if not _seed_created(db, dealership):
+            return f"The business holding the test business's UID {UID} was not created by this seed; nothing written."
         return dealership, False
     dealership = dealership_service.create_dealership(
         db,
@@ -308,6 +323,33 @@ def _finish(db: Session, dealership: Dealership, manager: User, new_users: list[
     db.commit()
 
 
+def _accept_legal_texts(db: Session, dealership: Dealership) -> str | None:
+    """Each current version of the ToS and the DPA the Betrieb has not accepted, accepted by the
+    system (KAN-962 D4), in German. None when done; else why not."""
+    state = legal_documents.acceptance_state(db, dealership)
+    for current in state.due:
+        document = current.in_language(SwissLanguage.DE)
+        try:
+            legal_documents.accept_legal_document(
+                db,
+                dealership=dealership,
+                document=document,
+                actor_id=None,
+                ip_address=None,
+                user_agent=None,
+                system_reason=LEGAL_ACCEPTANCE_REASON,
+            )
+        except ConflictError as exc:
+            db.rollback()
+            return f"The legal texts were not accepted: {exc.message}"
+        db.commit()
+        print(
+            f"Accepted {current.document_type.value.upper()} version {current.version} for the test business "
+            "as a system entry (KAN-962 D4)."
+        )
+    return None
+
+
 def main() -> None:
     environment = _environment()
     if environment not in LOCAL_ENVIRONMENTS and environment != STAGING_ENVIRONMENT:
@@ -322,7 +364,11 @@ def main() -> None:
         sys.exit(1)
     db = SessionLocal()
     try:
-        dealership, _ = _ensure_dealership(db)
+        found = _ensure_dealership(db)
+        if isinstance(found, str):
+            print(found)
+            sys.exit(1)
+        dealership, _ = found
         _keep_mfa_off(db, dealership)
         users: dict[str, User] = {}
         new_users: list[User] = []
@@ -339,6 +385,10 @@ def main() -> None:
                 print(f"{spec.password_var} was not applied: {refusal}")
                 sys.exit(1)
         _finish(db, dealership, users["MANAGER"], new_users)
+        refusal = _accept_legal_texts(db, dealership)
+        if refusal:
+            print(refusal)
+            sys.exit(1)
         print("The test business is ready: sign in with scripts/dev/staging-session.")
     finally:
         db.close()
