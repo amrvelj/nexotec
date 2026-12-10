@@ -44,5 +44,6 @@
   "parts_supplier_number_twice": "Ein Artikel hat pro Lieferant eine Artikelnummer. Dieser Lieferant steht zweimal in der Liste.",
   "parts_supplier_role_required": "Dieser Kontakt hat die Rolle «Lieferant» nicht. Seine Teiledaten lassen sich erst ändern, wenn er sie hat.",
   "parts_target_below_minimum": "Der Sollbestand ({{target}}) darf nicht unter dem Mindestbestand ({{minimum}}) liegen.",
+  "parts_unit_fractions_held": "{{articles}} Artikel in dieser Einheit haben eine Menge mit Nachkommastellen (Gebindeinhalt, Mindest- oder Sollbestand). Korrigieren Sie diese zuerst, dann nimmt die Einheit nur ganze Zahlen.",
   "parts_unit_unknown": "Diese Einheit gibt es im Betrieb nicht (mehr). Wählen Sie eine andere."
 }

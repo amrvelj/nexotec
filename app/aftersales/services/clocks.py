@@ -59,6 +59,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
 )
 from app.aftersales.services import work_ends, work_follows, workshop_status
+from app.aftersales.services.bill_time_reopen import ClockEvent, reopen_after_clock
 from app.aftersales.services.answers import refuse_stopped
 from app.aftersales.services.service_order import (
     PRODUCER,
@@ -353,6 +354,17 @@ def start(db: Session, *, tenant_id: uuid.UUID, position_id: uuid.UUID, user_id:
     )
     db.add(clock)
     db.flush()
+    # KAN-895 (ruling 233): the clock runs as normal; a chosen time to bill of this position is
+    # set aside, and so is that of the position his other clock just stopped on.
+    reopen_after_clock(
+        db, tenant_id=tenant_id, order_id=order.id, position_ids=[position.id], actor_id=user_id,
+        event=ClockEvent.STARTED,
+    )
+    if running is not None:
+        reopen_after_clock(
+            db, tenant_id=tenant_id, order_id=running.service_order_id, position_ids=[running.position_id],
+            actor_id=user_id, event=ClockEvent.STOPPED,
+        )
     # KAN-814 part 2c (decision 43): the person's first clock of the job that day has the
     # planner follow it — decided here, carried out after the commit (`work_follows`).
     follow = work_follows.decide(db, order=order, job=job, clock=clock)
@@ -392,6 +404,11 @@ def stop(db: Session, *, tenant_id: uuid.UUID, clock_id: uuid.UUID, user_id: uui
             },
         )
     _stop(clock, at=utcnow(), by=user_id, cause=ClockStopCause.BY_PERSON)
+    # KAN-895 (ruling 233): a choice made while it ran no longer holds.
+    reopen_after_clock(
+        db, tenant_id=tenant_id, order_id=order.id, position_ids=[clock.position_id], actor_id=user_id,
+        event=ClockEvent.STOPPED,
+    )
     workshop_status.refresh(db, order)
     db.commit()
     return clock
@@ -451,6 +468,12 @@ def mark_done(
         )
     now = utcnow()
     stop_running(running, at=now, by=actor_id, cause=ClockStopCause.POSITION_DONE)
+    if running:
+        # KAN-895 (ruling 233): the clocks ran on after a choice made meanwhile.
+        reopen_after_clock(
+            db, tenant_id=order.tenant_id, order_id=order.id, position_ids=[position.id], actor_id=actor_id,
+            event=ClockEvent.STOPPED,
+        )
     position.state, position.done_at, position.done_by = PositionState.DONE, now, done_by
     if done_for is not None:
         position.done_recorded_by = actor_id

@@ -55,6 +55,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
 )
 from app.aftersales.services import additions, booking_releases, order_money, work_guard, workshop_status
+from app.aftersales.services.bill_time_reopen import ClockEvent, reopen_after_clock
 from app.aftersales.services.service_order import (
     PRODUCER,
     order_follows_accepted_job,
@@ -341,6 +342,12 @@ def _answer(
                     details={"reason": "service_order_answer_hours_billed_required", "jobId": str(job.id)},
                 )
             hours_billed = data.hours_billed
+            # KAN-895 (ruling 233): the clocks about to end ran on after a choice made meanwhile.
+            reopen_after_clock(
+                db, tenant_id=order.tenant_id, order_id=order.id,
+                position_ids=work_guard.positions_with_running_clock(db, tenant_id=order.tenant_id, job_id=job.id),
+                actor_id=actor_id, event=ClockEvent.STOPPED,
+            )
             told = work_guard.stop_clocks_on_job(db, tenant_id=order.tenant_id, job_id=job.id, actor_id=actor_id)
             job.stopped_at, job.stopped_by, job.hours_billed = now, actor_id, hours_billed
             job.answer_state = JobAnswerState.ACCEPTED if hours_billed else JobAnswerState.DECLINED

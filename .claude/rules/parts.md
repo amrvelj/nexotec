@@ -87,7 +87,9 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
   edge. An average at four decimals or fewer, or a booking's cost at the Rappen, drifts past check
   199 and the tally stops it (ten is the architect's margin; six also hold) — never loosen the tally.
 - **Numbers (ADR-261).** Quantity `Numeric(12,3)`, a decimal string on the wire; a unit without
-  «takes decimals» takes whole numbers. Price per unit `Numeric(12,4)` as typed; purchase prices are
+  «takes decimals» takes whole numbers; the tick goes off only while no article in the unit holds
+a fraction (content or shelf level; merged ones aside) — else 409 `parts_unit_fractions_held` with
+the count (ruling 235, KAN-1018; the shelf's stock joins it with KAN-965). Price per unit `Numeric(12,4)` as typed; purchase prices are
   always net, list and hand prices keep the basis of P7 (ruling 189) and a client sending the other
   basis is refused, never relabelled. Prices are append-only rows per article, location and kind
   (the architect's choice; decision 107 itself says a new price changes no existing line). The
