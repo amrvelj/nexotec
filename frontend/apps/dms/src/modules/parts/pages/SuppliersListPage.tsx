@@ -3,7 +3,7 @@ import { Anchor, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import {
   ActionBar,
   ColumnConfigPanel,
@@ -27,6 +27,7 @@ import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
@@ -67,7 +68,8 @@ export function SuppliersListPage() {
   // browser. The box keeps its own copy: react-router commits a navigation as a transition, and a
   // text field fed from one loses the keys typed before it commits. Our own writes replace the entry
   // and are not fed back; back, forward or a link (any other navigation) sets the box from the URL.
-  const [searchParams, setSearchParams] = useSearchParams()
+  // KAN-1107: every URL write patches the params; several in one handler compose.
+  const [searchParams, patchUrl] = useSearchParamsPatch()
   const urlQuery = searchParams.get('q') ?? ''
   const [query, setQuery] = useState(urlQuery)
   const locationKey = useLocation().key
@@ -77,15 +79,7 @@ export function SuppliersListPage() {
   }, [locationKey, navigationType, urlQuery])
   const search = (next: string) => {
     setQuery(next)
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next) params.set('q', next)
-        else params.delete('q')
-        return params
-      },
-      { replace: true },
-    )
+    patchUrl({ q: next || null })
   }
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'sort')
@@ -93,16 +87,7 @@ export function SuppliersListPage() {
   // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
   const filtersParam = searchParams.get('filters')
   const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
-  const setPredicates = (next: FilterPredicate[]) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next.length > 0) params.set('filters', JSON.stringify(next))
-        else params.delete('filters')
-        return params
-      },
-      { replace: true },
-    )
+  const setPredicates = (next: FilterPredicate[]) => patchUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)

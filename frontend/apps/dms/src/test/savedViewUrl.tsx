@@ -23,10 +23,11 @@ export async function applySavedView(user: UserEvent, controlName: string, viewN
   await user.click(await screen.findByText(viewName))
 }
 
-export async function expectViewInUrl(sort: string, filters: unknown[]) {
+/** The URL holds the view's sort and filters (a grid with its own parameter names passes them). */
+export async function expectViewInUrl(sort: string, filters: unknown[], names = { sort: 'sort', filters: 'filters' }) {
   await waitFor(() => {
     const params = new URLSearchParams(screen.getByTestId('kan1107-search').textContent ?? '')
-    expect(params.get('sort')).toBe(sort)
-    expect(JSON.parse(params.get('filters') ?? '[]')).toEqual(filters)
+    expect(params.get(names.sort)).toBe(sort)
+    expect(JSON.parse(params.get(names.filters) ?? '[]')).toEqual(filters)
   })
 }

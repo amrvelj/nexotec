@@ -4,7 +4,9 @@ import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import { SupplierDetailPage } from './SupplierDetailPage'
 import gridSchemas from '../../../api/gridSchemas.json'
@@ -277,5 +279,32 @@ describe('the supplier (KAN-963, T15)', () => {
     renderPage(`/parts/suppliers/contact-9?tab=articles&articlesFilters=${filters}`)
     await screen.findByText('Bremsbeläge vorne')
     expect(backend.callsTo(ARTICLES, 'GET').every((call) => call.params.getAll('filter').length === 0)).toBe(true)
+  })
+})
+
+// KAN-1107: the supplier's articles grid — a saved view's sort and filters both reach the URL
+// (its own parameters, `articlesSort` and `articlesFilters`), over a sort it already held.
+describe('the supplier’s articles — applying a saved view (KAN-1107)', () => {
+  it('puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'kind', type: 'select', condition: 'is', value: 'with_stock' }
+    seedSavedView('parts.supplier.articles', { id: 'v1', name: 'Seine Lagerartikel', snapshot: { sort: [{ field: 'name', direction: 'desc' }], filters: [predicate] } })
+    install(supplier())
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/parts/suppliers/:contactId"
+          element={
+            <>
+              <SupplierDetailPage />
+              <SavedViewUrlProbe />
+            </>
+          }
+        />
+      </Routes>,
+      { route: '/parts/suppliers/contact-9?tab=articles&articlesSort=number:asc' },
+    )
+
+    await applySavedView(userEvent.setup(), t('parts.supplier.allArticlesView'), 'Seine Lagerartikel')
+    await expectViewInUrl('name:desc', [predicate], { sort: 'articlesSort', filters: 'articlesFilters' })
   })
 })

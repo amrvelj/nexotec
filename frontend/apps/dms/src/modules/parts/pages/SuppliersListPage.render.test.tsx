@@ -4,7 +4,9 @@ import { Route, Routes, useLocation, useNavigate, useParams } from 'react-router
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../../../test/renderWithProviders'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { SuppliersListPage } from './SuppliersListPage'
 import { DEALERSHIP } from '../test/articleFixtures'
@@ -233,5 +235,24 @@ describe('the suppliers (KAN-963, T14)', () => {
     // «Teile Muster AG» has no return period: «mindestens 20 Tage» drops it.
     expect(screen.queryByText('Teile Muster AG')).toBeNull()
     expect(screen.getByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeTruthy()
+  })
+})
+
+// KAN-1107: a saved view's sort and filters both reach the URL, over a sort it already held.
+describe('the suppliers — applying a saved view (KAN-1107)', () => {
+  it('puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'name', type: 'text', condition: 'contains', value: 'Bosch' }
+    seedSavedView('parts.suppliers', { id: 'v1', name: 'Meine Lieferanten', snapshot: { sort: [{ field: 'name', direction: 'desc' }], filters: [predicate] } })
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) }])
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <SuppliersListPage />
+      </>,
+      { route: '/parts/suppliers?sort=customerNumber:asc' },
+    )
+
+    await applySavedView(userEvent.setup(), t('parts.suppliers.allView'), 'Meine Lieferanten')
+    await expectViewInUrl('name:desc', [predicate])
   })
 })
