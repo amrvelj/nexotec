@@ -2,6 +2,10 @@
   "title": "Planner",
   "subtitle": "One day of a location: people and workplaces",
   "blockResource": "Block resource",
+  "blockDisabled": {
+    "noLocation": "There is no active location where a resource could be blocked.",
+    "nothing": "No people and no workplaces are set up at this location, so there is nothing to block."
+  },
   "previousDay": "Previous day",
   "nextDay": "Next day",
   "today": "Today",

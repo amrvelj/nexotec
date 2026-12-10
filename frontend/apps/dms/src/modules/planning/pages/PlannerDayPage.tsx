@@ -222,6 +222,15 @@ export function PlannerDayPage() {
           ? 'planner.setup.noPerson'
           : null
 
+  // KAN-950: a disabled «Ressource blockieren» says why (§ Forms: disabled with its reason) —
+  // a location with nothing to block, or no active location at all.
+  const blockDisabledReason =
+    locations.data && !locationId
+      ? t('planner.blockDisabled.noLocation')
+      : setupKey === 'planner.setup.nothing'
+        ? t('planner.blockDisabled.nothing')
+        : undefined
+
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
@@ -232,9 +241,12 @@ export function PlannerDayPage() {
           </Text>
         </div>
         {canWrite && (
-          <Button leftSection={<Ban size={16} />} onClick={() => setBlocking(true)} disabled={!locationId || setupKey === 'planner.setup.nothing'}>
-            {t('planner.blockResource')}
-          </Button>
+          <BlockResourceButton
+            label={t('planner.blockResource')}
+            onClick={() => setBlocking(true)}
+            disabled={!locationId || setupKey === 'planner.setup.nothing'}
+            disabledReason={blockDisabledReason}
+          />
         )}
       </Group>
 
@@ -362,5 +374,33 @@ export function PlannerDayPage() {
         }}
       />
     </Stack>
+  )
+}
+
+/** «Ressource blockieren»: while disabled with a reason, the reason shows on hover and focus of
+ * a wrapper — a disabled button fires no pointer events (the kit's DetailHeader does the same). */
+function BlockResourceButton({
+  label,
+  onClick,
+  disabled,
+  disabledReason,
+}: {
+  label: string
+  onClick: () => void
+  disabled: boolean
+  disabledReason: string | undefined
+}) {
+  const button = (
+    <Button leftSection={<Ban size={16} />} onClick={onClick} disabled={disabled}>
+      {label}
+    </Button>
+  )
+  if (!disabled || !disabledReason) return button
+  return (
+    <Tooltip label={disabledReason}>
+      <span style={{ display: 'inline-block' }} tabIndex={0} aria-label={`${label}: ${disabledReason}`}>
+        {button}
+      </span>
+    </Tooltip>
   )
 }

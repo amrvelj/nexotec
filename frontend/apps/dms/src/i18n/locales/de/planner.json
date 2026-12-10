@@ -2,6 +2,10 @@
   "title": "Planer",
   "subtitle": "Ein Tag eines Standorts: Personen und Arbeitsplätze",
   "blockResource": "Ressource blockieren",
+  "blockDisabled": {
+    "noLocation": "Es gibt keinen aktiven Standort, an dem eine Ressource blockiert werden könnte.",
+    "nothing": "An diesem Standort sind keine Personen und keine Arbeitsplätze erfasst, die blockiert werden könnten."
+  },
   "previousDay": "Vorheriger Tag",
   "nextDay": "Nächster Tag",
   "today": "Heute",

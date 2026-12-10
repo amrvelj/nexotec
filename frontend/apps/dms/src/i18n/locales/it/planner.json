@@ -2,6 +2,10 @@
   "title": "Pianificatore",
   "subtitle": "Una giornata di una sede: persone e postazioni di lavoro",
   "blockResource": "Blocca risorsa",
+  "blockDisabled": {
+    "noLocation": "Non esiste alcuna sede attiva in cui bloccare una risorsa.",
+    "nothing": "In questa sede non sono registrate persone né postazioni di lavoro da bloccare."
+  },
   "previousDay": "Giorno precedente",
   "nextDay": "Giorno successivo",
   "today": "Oggi",

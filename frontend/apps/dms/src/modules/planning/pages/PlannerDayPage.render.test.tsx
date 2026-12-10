@@ -407,6 +407,27 @@ describe('PlannerDayPage (KAN-809)', () => {
     expect(screen.queryByRole('group', { name: /Hauptsitz/ })).not.toBeInTheDocument()
   })
 
+  // KAN-950: «Ressource blockieren» was disabled without a word (E2E 2026-12-03).
+  it('a disabled «Ressource blockieren» says why: nothing set up at this location', async () => {
+    install({ resources: [], bookings: [] })
+    render()
+
+    const reason = i18n.t('planner.blockDisabled.nothing')
+    const anchor = await screen.findByLabelText(`${i18n.t('planner.blockResource')}: ${reason}`)
+    expect(within(anchor).getByRole('button', { name: i18n.t('planner.blockResource') })).toBeDisabled()
+    await userEvent.setup().hover(anchor)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(reason)
+  })
+
+  it('an enabled «Ressource blockieren» carries no reason', async () => {
+    install()
+    render()
+
+    const button = await screen.findByRole('button', { name: i18n.t('planner.blockResource') })
+    await waitFor(() => expect(button).toBeEnabled())
+    expect(screen.queryByLabelText(new RegExp(i18n.t('planner.blockDisabled.nothing')))).not.toBeInTheDocument()
+  })
+
   it.each(['fr', 'it', 'en'])('speaks %s: the day, the rows, the types and a refusal', async (language) => {
     await i18n.changeLanguage(language)
     try {
