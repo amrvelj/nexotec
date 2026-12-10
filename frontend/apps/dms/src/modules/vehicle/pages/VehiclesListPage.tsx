@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { Alert, Badge, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -29,6 +29,7 @@ import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { api } from '../../../api/client'
@@ -109,20 +110,9 @@ export function VehiclesListPage() {
   // § ADR-056 — search, sort and filters live in the URL, as on Contacts and
   // Stock, so a vehicle search can be bookmarked, shared and reloaded. The
   // stored sort is only the fallback when the URL names none.
-  const [searchParams, setSearchParams] = useSearchParams()
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true }
-    )
-  }
+  // KAN-1107: every URL write patches the params; several in one handler compose
+  // (a saved view writes its sort, then its filters).
+  const [searchParams, updateUrl] = useSearchParamsPatch()
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
