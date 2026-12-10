@@ -4,7 +4,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Cog } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   ActionBar,
   ColumnConfigPanel,
@@ -28,6 +28,7 @@ import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
@@ -63,19 +64,12 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const { density, setDensity } = useUiPreferencesContext()
   // The search is the server's (decision 141), in the URL beside the tab (ADR-056).
-  const [searchParams, setSearchParams] = useSearchParams()
+  // KAN-1107: every URL write patches the params; several in one handler compose.
+  const [searchParams, patchUrl] = useSearchParamsPatch()
   const [query, setQuery] = useState(() => searchParams.get('articlesQ') ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
   useEffect(() => {
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (debouncedQuery) params.set('articlesQ', debouncedQuery)
-        else params.delete('articlesQ')
-        return params
-      },
-      { replace: true },
-    )
+    patchUrl({ articlesQ: debouncedQuery || null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery])
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
@@ -94,16 +88,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   // A predicate from the URL or a saved view that this grid does not send is neither sent nor shown (ADR-102).
   const filtersParam = searchParams.get('articlesFilters')
   const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
-  const setPredicates = (next: FilterPredicate[]) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next.length > 0) params.set('articlesFilters', JSON.stringify(next))
-        else params.delete('articlesFilters')
-        return params
-      },
-      { replace: true },
-    )
+  const setPredicates = (next: FilterPredicate[]) => patchUrl({ articlesFilters: next.length > 0 ? JSON.stringify(next) : null })
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)

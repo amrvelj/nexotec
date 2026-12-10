@@ -1,22 +1,30 @@
 import type { Page } from '@playwright/test'
 
+import type { UserRead } from '../src/api/types'
+
 // KAN-986: the API as a staff session sees it, answered in the page — the
 // layout lane needs the shell, not the data. A staff user (`platform_admin`)
 // sees both collapsible groups, «Verwaltung» and «Nexotec» (KAN-910).
 const DEALERSHIP = { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' }
 
-const STAFF_USER = {
+// KAN-1102: typed as the API's `UserRead`, so `role` must be a UserRole code
+// (a job title). `platform_admin` is an access role: as `role` it left the
+// sidebar's card reading «MISSING I18N KEY: userRole.platform_admin».
+const STAFF_USER: UserRead = {
   id: 'user-1',
   dealershipId: DEALERSHIP.id,
   firstName: 'Nora',
   lastName: 'Staff',
   email: 'staff@example.ch',
   phone: null,
-  role: 'platform_admin',
+  role: 'admin',
   accessRoles: ['platform_admin'],
   isDealerManager: false,
   employmentStatus: 'active',
   authIdentityId: 'auth-1',
+  hasPhoto: false,
+  createdBy: null,
+  updatedBy: null,
   status: 'active',
   version: 1,
   createdAt: '2026-01-01T00:00:00Z',

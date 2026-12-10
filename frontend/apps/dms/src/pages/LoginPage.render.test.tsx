@@ -133,4 +133,22 @@ describe('LoginPage (KAN-196)', () => {
     await waitFor(() => expect(backend.callsTo(/\/auth\/mfa\/verify$/, 'POST')).toHaveLength(2))
     expect(backend.callsTo(/\/auth\/mfa\/verify$/, 'POST')[1].body).toEqual({ challengeId: 'ch-1', code: '123456' })
   })
+
+  // KAN-946 (E2E 2026-12-03): the second-factor hint named a passkey while no passkey button was shown.
+  it('the second-factor hint names only what the screen offers', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      SIGNED_OUT,
+      { method: 'POST', match: /\/auth\/login$/, handler: () => ({ mfaRequired: true, challengeId: 'ch-1', factors: ['totp', 'recovery_code'], session: null }) },
+    ])
+    renderLogin()
+
+    await user.type(await screen.findByLabelText(/E-Mail-Adresse/), 'anna@example.ch')
+    await user.type(screen.getByLabelText(/^Passwort/), 'correct-horse-battery-staple')
+    await user.click(screen.getByRole('button', { name: 'Anmelden' }))
+
+    expect(await screen.findByText('Bestätigen Sie die Anmeldung mit Ihrer Authenticator-App oder einem Wiederherstellungscode.')).toBeInTheDocument()
+    expect(screen.queryByText(/Passkey/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Mit Passkey anmelden' })).not.toBeInTheDocument()
+  })
 })

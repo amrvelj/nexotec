@@ -2,8 +2,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { useLocation } from 'react-router-dom'
 import { screen, waitFor, within } from '@testing-library/react'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import type { StockItemGroupPage, StockItemGroupRead, StockItemPage } from '../../../api/types'
@@ -124,7 +126,7 @@ describe('StockListPage — scope is part of the URL (ADR-056, KAN-152)', () => 
       { match: /^\/inventory\/groups\/mine\/stock-items$/, handler: () => groupPage([groupRow()]) },
       { match: /^\/inventory\/stock-items$/, handler: () => EMPTY_OWN_PAGE },
     ])
-    const predicate = { id: 'p1', fieldId: 'lifecycleStatus', type: 'select', condition: 'is', value: 'in_stock' }
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'lifecycleStatus', type: 'select', condition: 'is', value: 'in_stock' }
 
     renderAt(`/stock?filters=${encodeURIComponent(JSON.stringify([predicate]))}`)
     expect(screen.getByTestId('location-search').textContent).toContain('filters=')
@@ -139,7 +141,7 @@ describe('StockListPage — scope is part of the URL (ADR-056, KAN-152)', () => 
   })
 
   it('a saved view applied before entering group scope is no longer shown as applied on return', async () => {
-    const predicate = { id: 'p1', fieldId: 'lifecycleStatus', type: 'select', condition: 'is', value: 'in_stock' }
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'lifecycleStatus', type: 'select', condition: 'is', value: 'in_stock' }
     installFakeBackend([
       { match: /^\/inventory\/groups\/mine\/stock-items$/, handler: () => groupPage([groupRow()]) },
       { match: /^\/inventory\/stock-items$/, handler: () => EMPTY_OWN_PAGE },
@@ -208,5 +210,44 @@ describe('StockListPage — scope is part of the URL (ADR-056, KAN-152)', () => 
 
     // The footer counts against the server's total, not the loaded rows.
     expect(screen.getByText(i18n.t('common.showingOfTotal', { count: 2, total: '120' }))).toBeInTheDocument()
+  })
+})
+
+// KAN-1107: a saved view's sort and filters both reach the URL, over a sort it already held —
+// in the own grid and in the group grid (its own views, `inventory.stock.group`).
+describe('StockListPage — applying a saved view (KAN-1107)', () => {
+  it('the own grid puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'condition', type: 'select', condition: 'is', value: 'used' }
+    seedSavedView('inventory.stock.list', { id: 'v1', name: 'Occasionen', snapshot: { sort: [{ field: 'listPrice', direction: 'desc' }], filters: [predicate] } })
+    installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: () => EMPTY_OWN_PAGE }])
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <StockListPage />
+      </>,
+      { route: '/stock?sort=stockNumber:asc' },
+    )
+
+    await applySavedView(userEvent.setup(), i18n.t('stockList.allStockView'), 'Occasionen')
+    await expectViewInUrl('listPrice:desc', [predicate])
+  })
+
+  it('the group grid puts both the view’s sort and its filters into the URL', async () => {
+    const predicate: FilterPredicate = { id: 'p1', fieldId: 'dealershipId', type: 'select', condition: 'is', value: 'd-2' }
+    seedSavedView('inventory.stock.group', { id: 'v1', name: 'Süd', snapshot: { sort: [{ field: 'vin', direction: 'desc' }], filters: [predicate] } })
+    installFakeBackend([
+      { match: /^\/inventory\/groups\/mine\/stock-items$/, handler: () => groupPage([groupRow()]) },
+      { match: /^\/inventory\/stock-items$/, handler: () => EMPTY_OWN_PAGE },
+    ])
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <StockListPage />
+      </>,
+      { route: '/stock?scope=group&sort=stockNumber:asc' },
+    )
+
+    await applySavedView(userEvent.setup(), i18n.t('stockList.allGroupStockView'), 'Süd')
+    await expectViewInUrl('vin:desc', [predicate])
   })
 })
