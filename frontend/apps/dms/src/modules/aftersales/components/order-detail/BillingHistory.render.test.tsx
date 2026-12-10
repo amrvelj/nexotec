@@ -50,7 +50,7 @@ const HISTORY: ServiceOrderHistoryRead = {
         byDesk: true, timeToBillReopened: { positionId: 'p', choice: 'counted', minutes: '45.00' } }),
     // KAN-895: more time clocked set the choice aside.
     entry('h-6', 'service_order_bill_time_clocked', { positionId: 'p', choice: 'offered', minutes: '90.00' },
-      { positionId: 'p', event: 'clock_started' }),
+      { positionId: 'p', text: 'Scheiben', event: 'clock_started' }),
   ],
 }
 
@@ -93,7 +93,7 @@ describe('«Rechnungsbereit» on the order (KAN-816)', () => {
     expect(screen.getByText(t('serviceOrderBilling.history.total', { total: formatCurrencyChf(121.6) }))).toBeInTheDocument()
     expect(screen.getByText(t('serviceOrderBilling.history.reopenedByCorrection'))).toBeInTheDocument()
     // KAN-895: «Angerechnete Zeit wieder offen — es wurde weiter gestempelt», with what was chosen.
-    expect(screen.getByText(t('serviceOrder.history.actions.service_order_bill_time_clocked'))).toBeInTheDocument()
+    expect(screen.getByText(t('serviceOrder.history.withSubject', { action: t('serviceOrder.history.actions.service_order_bill_time_clocked'), subject: 'Scheiben' }))).toBeInTheDocument()
     expect(screen.getByText(t('serviceOrderBilling.history.time', { choice: t('serviceOrderBilling.time.chosen.offered'), time: formatBillMinutes(t, '90.00') }))).toBeInTheDocument()
     expect(screen.queryByText(t('serviceOrder.history.otherAction'))).not.toBeInTheDocument()
   })

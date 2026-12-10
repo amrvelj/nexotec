@@ -100,7 +100,7 @@ def test_a_clock_started_on_a_position_with_a_chosen_time_runs_and_reopens_the_c
     assert db_session.scalar(select(ServiceOrderTimeToBill)) is None
     (entry,) = _reopened_by_clock(client, betrieb, order["id"])
     assert entry["before"] == {"positionId": position, "choice": "counted", "minutes": "37.00"}
-    assert entry["after"] == {"positionId": position, "event": "clock_started"}
+    assert entry["after"] == {"positionId": position, "text": "Bremsen", "event": "clock_started"}
     # A clock never moves the order's version (KAN-814), this one neither.
     assert _order_read(client, betrieb, order["id"])["version"] == version
     # The desk chooses again at the close.
@@ -127,7 +127,7 @@ def test_his_next_start_elsewhere_reopens_the_choice_of_the_position_his_clock_l
 
     assert _chosen(client, betrieb, order["id"]) == [None, None]
     (entry,) = _reopened_by_clock(client, betrieb, order["id"])
-    assert entry["after"] == {"positionId": first, "event": "clock_stopped"}
+    assert entry["after"] == {"positionId": first, "text": "Arbeit 0", "event": "clock_stopped"}
 
 
 def test_done_ending_a_clock_that_ran_after_the_choice_reopens_it(client, db_session, betrieb, tech):

@@ -19,8 +19,11 @@ never stop it twice.
 
 **A clock is its own record**: starting and stopping one does not move the
 order's version (the desk's open order does not go stale while technicians
-clock) and writes no history row — the entry itself is the record of who
-worked when. The workshop status is worked out again (section 3.9). «Done»
+clock) and writes no history row of its own — the entry itself is the record
+of who worked when. The one exception (KAN-895, ruling 233, ADR-344): a start
+on a position whose time to bill is chosen, or the end of a clock that ran on
+one, sets the choice aside and the history says so
+(`bill_time_reopen.reopen_after_clock`), still without moving the version. The workshop status is worked out again (section 3.9). «Done»
 and «open again» change a position: they take `If-Match` with the order's
 version, move it and are in the history.
 
@@ -59,8 +62,8 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
 )
 from app.aftersales.services import work_ends, work_follows, workshop_status
-from app.aftersales.services.bill_time_reopen import ClockEvent, reopen_after_clock
 from app.aftersales.services.answers import refuse_stopped
+from app.aftersales.services.bill_time_reopen import ClockEvent, reopen_after_clock
 from app.aftersales.services.service_order import (
     PRODUCER,
     advisory_lock,

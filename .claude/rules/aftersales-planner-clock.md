@@ -47,8 +47,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   26); his clock elsewhere stops at that instant, named (check 27). **Locks: the person's advisory lock, then
   the orders' rows in id order** — start, stop, a correction take the person's lock; the desk's paths that
   end clocks (`work_guard.stop_clocks_on_job`, «done») hold the order's row only. A clock is its own record:
-  start and stop **do not move the order's version** and write no history row; the workshop status is
-  refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the position, a
+  start and stop **do not move the order's version** and write no history row — except that more time clocked
+  sets a chosen time to bill aside, named in the history (`service_order_bill_time_clocked`, KAN-895, ADR-344,
+  `aftersales-billing.md`); the workshop status is refreshed. «Done» (`PositionState.DONE`, `done_at`/`done_by`) ends every clock on the position, a
   colleague's only once confirmed (409 `service_order_position_colleague_clocked`, check 28); «open again»
   until frozen (check 29); both take the order's If-Match. «Done» states `aftersales.service_order_position.done`
   (`people`: the clocks it ended) in its transaction; platform tells the colleagues (ADR-172). A done position

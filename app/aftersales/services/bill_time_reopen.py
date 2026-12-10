@@ -25,6 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_billing import ServiceOrderTimeToBill
+from app.aftersales.models.service_order import ServiceOrderPosition
 from app.aftersales.services.service_order import ENTITY_TYPE
 from app.core.audit import record_audit_event
 
@@ -63,8 +64,17 @@ def reopen_after_clock(
             .order_by(ServiceOrderTimeToBill.position_id)
         )
     )
+    texts = dict(
+        db.execute(
+            select(ServiceOrderPosition.id, ServiceOrderPosition.text).where(
+                ServiceOrderPosition.id.in_([row.position_id for row in rows])
+            )
+        ).tuples().all()
+    ) if rows else {}
     reopened: list[dict[str, str]] = []
     for row in rows:
+        # The shape of `billing._drop_choice`'s record (billing imports `clocks`, which calls this,
+        # so it cannot be imported here).
         before = {"positionId": str(row.position_id), "choice": row.choice.value, "minutes": str(row.minutes)}
         db.delete(row)
         record_audit_event(
@@ -75,7 +85,8 @@ def reopen_after_clock(
             action=ACTION,
             actor_id=actor_id,
             before=before,
-            after={"positionId": str(row.position_id), "event": event.value},
+            # The position's text names it in the history, as the choice's own row does.
+            after={"positionId": str(row.position_id), "text": texts.get(row.position_id) or "", "event": event.value},
         )
         reopened.append(before)
     if rows:
