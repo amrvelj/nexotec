@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -50,6 +50,7 @@ import { formatNumber, todayLocalIsoDate } from '../../../utils/format'
 import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gridExport'
 import { ARTICLE_CHIPS, type ArticleChip, applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 import { isRefused } from '../../../shared/refusal'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'parts.articles'
 
@@ -110,7 +111,8 @@ export function ArticlesListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const [searchParams, setSearchParams] = useSearchParams()
+  // KAN-1107: every URL write patches the params; several in one handler compose.
+  const [searchParams, updateUrl] = useSearchParamsPatch()
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
 
   const { data: gridSchema, isError: schemaFailed, error: schemaError, refetch: refetchSchema } = useQuery({
@@ -127,19 +129,6 @@ export function ArticlesListPage() {
   const chipParam = searchParams.get('chip')
   const chip = chipParam && (ARTICLE_CHIPS as readonly string[]).includes(chipParam) ? (chipParam as ArticleChip) : null
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
-  }
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
