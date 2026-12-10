@@ -1,6 +1,6 @@
 {
   "title": "Logo e colori",
-  "subtitle": "Il logo e i colori della vostra azienda – su ogni documento, sui cartellini dei prezzi e negli annunci. L’anteprima mostra l’intestazione come viene stampata.",
+  "subtitle": "Il logo e i colori della sua azienda – su ogni documento, sui cartellini dei prezzi e negli annunci. L’anteprima mostra l’intestazione come viene stampata.",
   "loadError": "Non è stato possibile caricare logo e colori.",
   "logo": {
     "title": "Logo",
@@ -27,9 +27,9 @@
   "colours": {
     "title": "Colori",
     "primary": "Colore primario",
-    "primaryHint": "Il colore della vostra azienda sui documenti, p. es. dietro il segno del logo.",
+    "primaryHint": "Il colore della sua azienda sui documenti, p. es. dietro il segno del logo.",
     "secondary": "Colore secondario (facoltativo)",
-    "secondaryHint": "Un secondo colore per gli accenti. Lasciate vuoto se la vostra azienda non ne ha.",
+    "secondaryHint": "Un secondo colore per gli accenti. Lasci vuoto se la sua azienda non ne ha.",
     "explanation": "Il testo sui documenti ha bisogno di contrasto sufficiente per essere leggibile: almeno 4.5 : 1 secondo il WCAG AA. Un colore primario chiaro – il giallo, per esempio – rende illeggibile il testo bianco su di esso in ogni documento.",
     "pairs": {
       "primary_on_white": "Colore primario e bianco",

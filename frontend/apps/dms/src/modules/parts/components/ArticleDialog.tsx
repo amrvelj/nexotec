@@ -368,7 +368,9 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
           date: formatDate(location.salesPrice.since, toSwissLocale(i18n.language as SupportedLanguage)),
         })
       : seesPurchase
-        ? t('parts.dialog.salesPrice', { value: t('parts.article.prices.noSalesPrice') })
+        ? // KAN-1077: the text names itself («Kein Preis: weder …»); wrapped in «Verkaufspreis: …» it read
+          // two colons in a row.
+          t('parts.article.prices.noSalesPrice')
         : null
   // A list price or price by hand stored under the other basis than P7 now says (ruling 189).
   const storedBasis = [location?.listPrice?.entered, location?.manualPrice?.entered].find((item) => item && entered && item !== entered)

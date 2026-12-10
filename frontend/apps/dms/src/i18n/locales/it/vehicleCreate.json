@@ -4,7 +4,7 @@
   "submit": "Crea",
   "existingNotice": "Questo numero di telaio esiste già come {{vehicleNumber}}.",
   "openExisting": "Apri il record esistente",
-  "error": "Non è stato possibile creare il veicolo. Riprovare.",
+  "error": "Non è stato possibile creare il veicolo. Riprovi.",
   "invalid": {
     "vinLength": "Il numero di telaio ha 17 caratteri."
   }

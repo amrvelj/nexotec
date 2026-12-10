@@ -129,19 +129,19 @@
     },
     "workshopPositionDone": {
       "title": "Una posizione è stata segnalata come terminata",
-      "body": "La posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stata segnalata come terminata. La Sua timbratura su di essa è terminata."
+      "body": "La posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}} è stata segnalata come terminata. La sua timbratura su di essa è terminata."
     },
     "workshopClockCorrected": {
-      "title": "La Sua timbratura è stata corretta",
-      "body": "La Sua timbratura sulla posizione «{{positionText}}» dell'ordine {{orderNumber}} è stata corretta da {{correctedBy}}."
+      "title": "La sua timbratura è stata corretta",
+      "body": "La sua timbratura sulla posizione «{{positionText}}» dell'ordine {{orderNumber}} è stata corretta da {{correctedBy}}."
     },
     "workshopPositionDoneFor": {
-      "title": "Una posizione è stata registrata come terminata per Lei",
-      "body": "{{recordedBy}} ha registrato per Lei come terminata la posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}}."
+      "title": "Una posizione è stata registrata come terminata per lei",
+      "body": "{{recordedBy}} ha registrato per lei come terminata la posizione «{{positionText}}» del gruppo «{{jobName}}» dell'ordine {{orderNumber}}."
     },
     "workshopClockAdded": {
-      "title": "È stato aggiunto tempo di lavoro per Lei",
-      "body": "{{recordedBy}} ha aggiunto per Lei tempo di lavoro sulla posizione «{{positionText}}» dell'ordine {{orderNumber}}."
+      "title": "È stato aggiunto tempo di lavoro per lei",
+      "body": "{{recordedBy}} ha aggiunto per lei tempo di lavoro sulla posizione «{{positionText}}» dell'ordine {{orderNumber}}."
     },
     "workshopQualityCheckFailed": {
       "title": "Controllo non superato",

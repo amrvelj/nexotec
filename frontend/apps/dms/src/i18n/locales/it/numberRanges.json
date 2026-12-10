@@ -49,8 +49,8 @@
     "error": "Non è stato possibile salvare la conferma."
   },
   "missing": {
-    "pattern": "Inserite un modello.",
+    "pattern": "Inserisca un modello.",
     "startValue": "Il valore iniziale è un numero intero a partire da 1.",
-    "reason": "Inserite una motivazione."
+    "reason": "Inserisca una motivazione."
   }
 }

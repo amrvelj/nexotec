@@ -15,7 +15,7 @@
     "deleteTitle": "Supprimer le groupe d'articles",
     "noMarkup": "Pas de majoration",
     "markupValue": "{{percent}} %",
-    "withoutAsking": "Sans demande",
+    "withoutAsking": "Sans confirmation",
     "pairwise": "Par paire",
     "defaultBadge": "Par défaut",
     "makeDefault": "Définir par défaut",
@@ -68,12 +68,12 @@
       "deleteTitle": "Supprimer le motif de clôture d'un reste"
     },
     "write_off": {
-      "title": "Motifs d'une passation en perte",
+      "title": "Motifs d'une sortie pour perte",
       "add": "Ajouter un motif",
       "empty": "Aucun motif saisi : le motif est saisi au clavier.",
-      "createTitle": "Ajouter un motif de passation en perte",
-      "editTitle": "Modifier le motif de passation en perte",
-      "deleteTitle": "Supprimer le motif de passation en perte"
+      "createTitle": "Ajouter un motif de sortie pour perte",
+      "editTitle": "Modifier le motif de sortie pour perte",
+      "deleteTitle": "Supprimer le motif de sortie pour perte"
     }
   },
   "entryDialog": {
@@ -83,8 +83,8 @@
     "markup": "Majoration en pour cent",
     "markupHint": "La majoration sur le prix d'achat, de 0 à 9999.99 %. Elle ne sert à proposer un prix de vente que si l'article n'a ni prix fixé à la main ni prix catalogue. Vide : aucun prix n'est proposé à partir du prix d'achat.",
     "markupInvalid": "La majoration se situe entre 0 et 9999.99 %.",
-    "withoutAsking": "Peut être ajouté sans demande",
-    "withoutAskingHint": "Les articles en stock de ce groupe peuvent être ajoutés à un ordre accepté sans demander, tant que la limite suffit. La position est marquée «Ajouté sans demande».",
+    "withoutAsking": "Peut être ajouté sans confirmation",
+    "withoutAskingHint": "Les articles en stock de ce groupe peuvent être ajoutés à un ordre accepté sans demander, tant que la limite suffit. La position est marquée «Ajouté sans confirmation».",
     "pairwise": "Par paire",
     "pairwiseHint": "Les articles de ce groupe se montent par paire. Si une seule pièce est là et que rien d'autre n'arrive, Nexotec demande : répartir, ou renvoyer ce qui est arrivé et tout commander à nouveau.",
     "takesDecimals": "Accepte les décimales",
@@ -99,7 +99,7 @@
   "columns": {
     "name": "Nom",
     "markup": "Majoration",
-    "withoutAsking": "Sans demande",
+    "withoutAsking": "Sans confirmation",
     "pairwise": "Par paire",
     "takesDecimals": "Quantités",
     "actions": "Actions"

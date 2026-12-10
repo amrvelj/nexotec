@@ -25,8 +25,8 @@
     "open": "Apri"
   },
   "picker": {
-    "wechselschildTitle": "Più veicoli condividono questa targa interscambiabile — selezionane uno",
-    "conflictTitle": "Questa targa corrisponde a più veicoli senza un'assegnazione condivisa — seleziona quello corretto",
+    "wechselschildTitle": "Più veicoli condividono questa targa interscambiabile — ne selezioni uno",
+    "conflictTitle": "Questa targa corrisponde a più veicoli senza un'assegnazione condivisa — selezioni quello corretto",
     "empty": "Nessun candidato trovato"
   },
   "emptyState": {
@@ -35,7 +35,7 @@
   },
   "emptyFilteredState": {
     "title": "Nessun veicolo corrispondente",
-    "description": "Nessun veicolo corrisponde alla tua ricerca.",
+    "description": "Nessun veicolo corrisponde alla sua ricerca.",
     "action": "Cancella ricerca"
   },
   "selection": {

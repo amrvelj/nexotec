@@ -10,7 +10,8 @@ import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
-import { applyArticleFilters, buildArticleFilterFields } from '../modules/parts/partsOptions'
+import { applyArticleFilters, buildArticleFilterFields, buildSupplierFilterFields, filterSuppliers } from '../modules/parts/partsOptions'
+import type { PartsSupplierRead } from '../api/types'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
@@ -37,6 +38,11 @@ import gridSchemas from '../api/gridSchemas.json'
 //    `offeredPredicates` (so a predicate from the URL or a saved view that
 //    the grid cannot send is neither sent nor shown). A new filterable grid
 //    fails here until it is added.
+// 4. Browser filters (KAN-1070, ADR-338): a short list read whole filters
+//    where it sorts, in the browser. Its filter function is run the same
+//    way: every offered field × condition must narrow a sample of rows to a
+//    non-empty part of them — a condition it ignores keeps them all, one it
+//    cannot apply throws.
 
 const SRC_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const SKIP_DIR_NAMES = new Set(['node_modules', 'dist', 'build', '.git'])
@@ -51,6 +57,8 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/vehicle/components/catalogue/CatalogueBrowseGrid.tsx': 'applyCatalogueFilters',
   'modules/aftersales/pages/ServiceOrdersListPage.tsx': 'applyServiceOrderFilters',
   'modules/parts/pages/ArticlesListPage.tsx': 'applyArticleFilters',
+  'modules/parts/components/SupplierArticlesGrid.tsx': 'applyArticleFilters',
+  'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -61,6 +69,34 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyCatalogueFilters: { module: 'modules/vehicle/catalogueOptions.ts', endpoint: '/v1/catalogue/variants' },
   applyServiceOrderFilters: { module: 'modules/aftersales/serviceOrderOptions.ts', endpoint: '/v1/service-orders' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
+}
+
+/** Browser filter → the module that defines it (no endpoint: the rows are filtered where they are sorted). */
+const BROWSER_FILTERS: Record<string, { module: string }> = {
+  filterSuppliers: { module: 'modules/parts/partsOptions.ts' },
+}
+
+/** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
+ * of three rows (the sample value, another value, none) and drop at least one. */
+function unappliedInBrowser<T>(fields: FilterFieldDef[], filter: (rows: T[], predicates: FilterPredicate[]) => T[], rowWith: (fieldId: string, value: unknown) => T): string[] {
+  const missing: string[] = []
+  for (const field of fields) {
+    for (const condition of conditionsForField(field)) {
+      const predicate = samplePredicate(field, condition)
+      const sample = predicate.value
+      const other = typeof sample === 'number' ? (condition === 'atMost' || condition === 'lessThan' ? 1 : 100) : 'other'
+      const rows = [rowWith(field.id, sample), rowWith(field.id, other), rowWith(field.id, null)]
+      let kept: T[]
+      try {
+        kept = filter(rows, [predicate])
+      } catch {
+        missing.push(`${field.id}:${condition} throws`)
+        continue
+      }
+      if (kept.length === 0 || kept.length === rows.length) missing.push(`${field.id}:${condition}`)
+    }
+  }
+  return missing
 }
 
 const SCHEMA = readFileSync(join(SRC_ROOT, 'api/schema.d.ts'), 'utf8')
@@ -379,7 +415,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   })
 
   it('no mapper drops a predicate with continue', () => {
-    const found = Object.entries(MAPPERS).flatMap(([name, { module }]) =>
+    const found = [...Object.entries(MAPPERS), ...Object.entries(BROWSER_FILTERS)].flatMap(([name, { module }]) =>
       continuesIn(module, readFileSync(join(SRC_ROOT, module), 'utf8'), name),
     )
     expect(found).toEqual([])
@@ -407,12 +443,39 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(params.getAll('filter')).toEqual(['kind:is:stock', 'name:contains:brems'])
   })
 
+  it('Parts suppliers (T14): every offered field and condition is applied in the browser (KAN-1070)', () => {
+    const fields = buildSupplierFilterFields(t)
+    const columns = ['name', 'accountNumber', 'orderCutoff', 'deliveryTimes', 'shopUrl', 'orderEmail', 'returnDays', 'oldPartsReturnDays']
+    // Every column is filterable (Anto, 2026-10-26).
+    expect(fields.map((f) => f.id)).toEqual(columns)
+    const empty: PartsSupplierRead = {
+      contactId: 'c', name: 'n', accountNumber: null, orderCutoff: null, deliveryTimes: null, shopUrl: null,
+      orderEmail: null, returnDays: null, oldPartsReturnDays: null, isSupplier: true, version: 1,
+    }
+    const rowWith = (fieldId: string, value: unknown) => ({ ...empty, [fieldId]: value }) as PartsSupplierRead
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterSuppliers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
+  it('every covered grid renders a filter control and calls its mapper (KAN-1070: T14 and T15 «Artikel»)', () => {
+    const found = Object.entries(COVERED_GRIDS).flatMap(([fileName, mapper]) => {
+      const text = readFileSync(join(SRC_ROOT, fileName), 'utf8')
+      const file = parse(fileName, text)
+      const out: string[] = []
+      if (!/<(ViewsAndFilters|FilterBuilder|FilterChips)\b/.test(text)) out.push(`${fileName} renders no filter control`)
+      if (!calls(file, mapper)) out.push(`${fileName} does not call ${mapper}`)
+      return out
+    })
+    expect(found).toEqual([])
+  })
+
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyArticleFilters']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
-    expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED].sort())
+    expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
+    expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())
   })
 
   it('every grid that offers filter fields is covered, calls its mapper and narrows with offeredPredicates', () => {
@@ -424,6 +487,18 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
 })
 
 describe('the guard itself', () => {
+  it('flags a browser filter that ignores a condition or cannot apply it (KAN-1070)', () => {
+    const fields: FilterFieldDef[] = [{ id: 'name', label: 'Name', type: 'text', conditions: ['contains', 'equals'] }]
+    const rowWith = (fieldId: string, value: unknown) => ({ [fieldId]: value })
+    const keepsAll = (rows: object[]) => rows
+    expect(unappliedInBrowser(fields, keepsAll, rowWith)).toEqual(['name:contains', 'name:equals'])
+    const throwsOnEquals = (rows: object[], predicates: FilterPredicate[]) => {
+      if (predicates[0].condition === 'equals') throw new Error('no')
+      return rows.slice(0, 1)
+    }
+    expect(unappliedInBrowser(fields, throwsOnEquals, rowWith)).toEqual(['name:equals throws'])
+  })
+
   it('flags an offered condition the mapper drops — the original Stock defect', () => {
     const fields: FilterFieldDef[] = [
       { id: 'condition', label: 'Zustand', type: 'select', options: [{ value: 'new', label: 'Neu' }] },

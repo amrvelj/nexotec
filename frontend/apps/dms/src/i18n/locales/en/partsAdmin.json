@@ -63,9 +63,9 @@
       "title": "Reasons for closing the rest of a purchase order",
       "add": "Add reason",
       "empty": "No reasons entered: the reason is typed.",
-      "createTitle": "Add reason for closing a rest",
-      "editTitle": "Edit reason for closing a rest",
-      "deleteTitle": "Delete reason for closing a rest"
+      "createTitle": "Add reason for closing the remainder",
+      "editTitle": "Edit reason for closing the remainder",
+      "deleteTitle": "Delete reason for closing the remainder"
     },
     "write_off": {
       "title": "Reasons for a write-off",
@@ -84,7 +84,7 @@
     "markupHint": "The markup on the purchase price, from 0 to 9999.99 %. It proposes a sales price only when the article has neither a price set by hand nor a list price. Empty: no price is proposed from the purchase price.",
     "markupInvalid": "The markup lies between 0 and 9999.99 %.",
     "withoutAsking": "May be added without asking",
-    "withoutAskingHint": "Shelf articles of this group may be added to an accepted order without asking, as long as the limit allows. The line is marked «Added without asking».",
+    "withoutAskingHint": "Stock articles of this group may be added to an accepted order without asking, as long as the limit allows. The line is marked «Added without asking».",
     "pairwise": "In pairs",
     "pairwiseHint": "Articles of this group are fitted in pairs. If only one piece is here and nothing more comes, Nexotec asks: split, or return what came and order everything again.",
     "takesDecimals": "Takes decimals",

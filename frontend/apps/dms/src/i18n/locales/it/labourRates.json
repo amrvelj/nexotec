@@ -2,17 +2,17 @@
   "subtitle": "Le categorie di manodopera dell'azienda, le loro tariffe orarie per sede a partire da una data, le persone di ogni categoria e le tariffe concordate con i contatti.",
   "loadError": "Non è stato possibile caricare le tariffe orarie.",
   "saveError": "Non è stato possibile salvare la modifica.",
-  "readOnly": "Potete consultare le tariffe orarie; le modifica il direttore.",
+  "readOnly": "Può consultare le tariffe orarie; le modifica il direttore.",
   "settings": {
     "title": "Impostazioni",
-    "enteredNotSet": "Stabilite prima se l'azienda inserisce le tariffe al netto o IVA inclusa. Senza questa indicazione non è possibile inserire alcuna tariffa.",
+    "enteredNotSet": "Stabilisca prima se l'azienda inserisce le tariffe al netto o IVA inclusa. Senza questa indicazione non è possibile inserire alcuna tariffa.",
     "perHourNote": "Una tariffa è sempre oraria. Le unità di lavoro sono solo un modo di mostrare il tempo; l'importo è ore per tariffa oraria.",
     "enteredAtLocationsOnly": "L'azienda non ha stabilito se le tariffe si inseriscono al netto o IVA inclusa; solo alcune sedi hanno un proprio valore. Le tariffe si possono inserire solo in quelle sedi, gli accordi solo con il valore dell'azienda."
   },
   "categories": {
     "title": "Categorie di manodopera",
     "add": "Aggiungi categoria",
-    "empty": "Ancora nessuna categoria. Aggiungetene una, ad esempio Meccanica, Carrozzeria o Verniciatura.",
+    "empty": "Ancora nessuna categoria. Ne aggiunga una, ad esempio Meccanica, Carrozzeria o Verniciatura.",
     "inactive": "Disattivata",
     "edit": "Modifica",
     "deactivate": "Disattiva",
@@ -66,7 +66,7 @@
     "endFollows": "Dopo questa tariffa è registrata una fine al {{date}}. Senza questa tariffa non terminerebbe più nulla.",
     "keepEnd": "La fine del {{date}} resta",
     "withdrawEnd": "Ritirare anche la fine",
-    "chooseEnd": "Scegliete cosa succede alla fine."
+    "chooseEnd": "Scelga cosa succede alla fine."
   },
   "categoryDialog": {
     "createTitle": "Aggiungi categoria di manodopera",
@@ -96,12 +96,12 @@
     "kindEnd": "Fine dell'accordo"
   },
   "missing": {
-    "name": "Inserite un nome.",
-    "location": "Scegliete una sede.",
-    "validFrom": "Inserite la data da cui vale la tariffa.",
-    "amount": "Inserite una tariffa.",
-    "amountPositive": "Inserite una tariffa superiore a CHF 0.00.",
-    "contact": "Scegliete un contatto.",
-    "category": "Scegliete una categoria di manodopera."
+    "name": "Inserisca un nome.",
+    "location": "Scelga una sede.",
+    "validFrom": "Inserisca la data da cui vale la tariffa.",
+    "amount": "Inserisca una tariffa.",
+    "amountPositive": "Inserisca una tariffa superiore a CHF 0.00.",
+    "contact": "Scelga un contatto.",
+    "category": "Scelga una categoria di manodopera."
   }
 }

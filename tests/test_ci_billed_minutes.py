@@ -42,7 +42,8 @@ def _not_cancelled(step: dict) -> bool:
 
 
 def test_the_alert_waits_for_every_job_of_the_night():
-    """A red job of any kind opens the nightly-red issue: none is left out of `alert`'s needs."""
+    """The alert waits for every job: none is left out of `alert`'s needs (a red SQLite lane reports on
+    its own issue instead, KAN-1092 - tests/test_ci_nightly_schedule.py)."""
 
     jobs = _nightly_jobs()
     assert set(jobs["alert"]["needs"]) == set(jobs) - {"alert"}
@@ -308,9 +309,12 @@ def test_every_nightly_job_has_a_timeout():
         assert 0 < job.get("timeout-minutes", 0) <= 60, name
 
 
-def test_the_alert_says_how_a_red_fast_lane_is_proved_fixed():
-    body = _nightly_jobs()["alert"]["steps"][0]["run"]
-    assert "sqlite_fast_lane" in body
+def test_a_red_fast_lane_says_how_it_is_proved_fixed():
+    """KAN-1092 (ADR-337): a red lane reports on its own issue, so that issue says it - not the alert."""
+
+    steps = _nightly_jobs()["sqlite-fast-lane"]["steps"]
+    report = next(step for step in steps if step.get("name") == "report a red SQLite lane on its own issue")
+    assert "sqlite_fast_lane" in report["run"]
 
 
 def test_no_docker_build_uploads_a_build_record():

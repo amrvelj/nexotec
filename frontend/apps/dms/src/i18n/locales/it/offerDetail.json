@@ -3,12 +3,12 @@
   "errors": {
     "failedToLoad": "Impossibile caricare l'offerta.",
     "somethingWentWrong": "Qualcosa è andato storto.",
-    "copyFailed": "Non è stato possibile copiare l’offerta. Riprovare.",
+    "copyFailed": "Non è stato possibile copiare l’offerta. Riprovi.",
     "createFailed": "Non è stato possibile creare la nuova offerta.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
-    "reopenFailed": "Non è stato possibile riaprire l'offerta. Riprovare.",
-    "deleteFailed": "Non è stato possibile eliminare l'offerta. Riprovare.",
-    "cancelFailed": "Non è stato possibile annullare l'offerta. Riprovare."
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovi.",
+    "reopenFailed": "Non è stato possibile riaprire l'offerta. Riprovi.",
+    "deleteFailed": "Non è stato possibile eliminare l'offerta. Riprovi.",
+    "cancelFailed": "Non è stato possibile annullare l'offerta. Riprovi."
   },
   "actions": {
     "copy": "Copia offerta",
@@ -19,7 +19,7 @@
     "openContract": "Apri il contratto"
   },
   "createContractDisabled": {
-    "draft": "L’offerta è ancora una bozza – generarla e verificarla prima.",
+    "draft": "L’offerta è ancora una bozza – la generi e la verifichi prima.",
     "cancelled": "Questa offerta è annullata.",
     "liveContract": "Per questa offerta esiste già il contratto {{contractNumber}}.",
     "creating": "Creazione in corso …"
@@ -36,7 +36,7 @@
     "title": "Annullare l'offerta {{offerNumber}}?",
     "body": "L'offerta viene annullata. In seguito può essere riaperta o eliminata.",
     "reason": "Motivo",
-    "reasonMissing": "Indicare un motivo."
+    "reasonMissing": "Indichi un motivo."
   },
   "liveContractBanner": "Per questa offerta esiste già il contratto {{contractNumber}}."
 }

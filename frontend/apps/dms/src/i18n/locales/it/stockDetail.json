@@ -45,10 +45,10 @@
   "errors": {
     "failedToLoad": "Caricamento non riuscito",
     "somethingWentWrong": "Qualcosa è andato storto.",
-    "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovare.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
+    "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovi.",
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovi.",
     "failedToLoadOffersContracts": "Impossibile caricare offerte e contratti.",
-    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il suo ruolo."
   },
   "purchase": {
     "title": "Acquisto",
@@ -72,27 +72,27 @@
       "change": "Modifica",
       "useTradeInContact": "Usa il contatto della permuta: {{name}}",
       "roleWillBeAdded": "Questo contatto riceve il ruolo «Fornitore» alla registrazione.",
-      "roleFailed": "Non è stato possibile assegnare il ruolo «Fornitore» al contatto. Riprovate.",
-      "vatUnknown": "Lo stato IVA di questo contatto non è confermato — verificate.",
+      "roleFailed": "Non è stato possibile assegnare il ruolo «Fornitore» al contatto. Riprovi.",
+      "vatUnknown": "Lo stato IVA di questo contatto non è confermato — verifichi.",
       "vatFromContact": "Ripreso dal contatto.",
-      "vatFromContactUnconfirmed": "Ripreso dal contatto — lo stato IVA non è confermato, verificate.",
+      "vatFromContactUnconfirmed": "Ripreso dal contatto — lo stato IVA non è confermato, verifichi.",
       "vatOverridden": "Diverso dal contatto — viene registrato."
     },
     "notionalInputTax": "Deduzione fittizia dell'imposta precedente",
     "notionalInputTaxNotApplicable": "Non applicabile",
     "notionalInputTaxRateNotConfigured": "Aliquota IVA non ancora configurata",
     "isInvoiceable": "Fatturabile",
-    "error": "Non è stato possibile registrare l’acquisto. Riprovare.",
+    "error": "Non è stato possibile registrare l’acquisto. Riprovi.",
     "notRecorded": "Nessun acquisto ancora registrato.",
     "configurationVinDiffers": "Il VIN è diverso da quello della configurazione.",
-    "vinNamesMergedVehicle": "Questo VIN appartiene a un veicolo unito a {{vehicleNumber}} nell'anagrafica veicoli. Il veicolo porta il VIN {{vin}}. Correggere il VIN tramite «Modifica configurazione».",
-    "vinNamesMergedVehicleNoConfiguration": "Questo VIN appartiene a un veicolo unito a {{vehicleNumber}} nell'anagrafica veicoli. Il veicolo porta il VIN {{vin}}. Assegnare al veicolo, tramite «Assegna configurazione», una configurazione con il VIN corretto.",
+    "vinNamesMergedVehicle": "Questo VIN appartiene a un veicolo unito a {{vehicleNumber}} nell'anagrafica veicoli. Il veicolo porta il VIN {{vin}}. Corregga il VIN tramite «Modifica configurazione».",
+    "vinNamesMergedVehicleNoConfiguration": "Questo VIN appartiene a un veicolo unito a {{vehicleNumber}} nell'anagrafica veicoli. Il veicolo porta il VIN {{vin}}. Assegni al veicolo, tramite «Assegna configurazione», una configurazione con il VIN corretto.",
     "storno": {
       "button": "Stornare l'acquisto",
       "title": "Stornare l'acquisto",
       "body": "L'acquisto di {{stockNumber}} viene annullato: il prezzo di costo viene stornato nel registro veicolo, il veicolo torna nella pipeline con il suo VIN ed è di nuovo fatturabile solo dopo un nuovo acquisto. Una prenotazione rimane.",
       "reasonLabel": "Motivo",
-      "reasonRequired": "Indicate un motivo.",
+      "reasonRequired": "Indichi un motivo.",
       "submit": "Stornare l'acquisto",
       "cancel": "Annulla",
       "failed": "Non è stato possibile stornare l'acquisto.",
@@ -101,9 +101,9 @@
       "returnedToContactHint": "Il contatto che l'ha dato in permuta torna a essere proprietario e detentore. Senza spunta, la sua cronologia resta come l'ha registrata l'acquisto."
     },
     "missing": {
-      "supplier": "Scegliete un fornitore.",
-      "purchasePrice": "Inserite il prezzo di acquisto.",
-      "vin": "Inserite il VIN."
+      "supplier": "Scelga un fornitore.",
+      "purchasePrice": "Inserisca il prezzo di acquisto.",
+      "vin": "Inserisca il VIN."
     },
     "invalid": {
       "vin": "VIN non valido: 17 caratteri, solo lettere e cifre, senza I, O e Q. Un veicolo immatricolato per la prima volta prima del 1981 viene acquistato con il suo numero di telaio tramite la configurazione.",
@@ -130,11 +130,11 @@
     },
     "auto": "Automatico",
     "manual": "Manuale",
-    "error": "Non è stato possibile registrare i costi. Riprovare.",
+    "error": "Non è stato possibile registrare i costi. Riprovi.",
     "closed": "Registro veicolo chiuso dal {{date}}: il veicolo è uscito dallo stock.",
     "missing": {
-      "category": "Scegliete una categoria.",
-      "amount": "Inserite un importo."
+      "category": "Scelga una categoria.",
+      "amount": "Inserisca un importo."
     }
   },
   "publishing": {
@@ -168,8 +168,8 @@
     "unpublishConfirmSubmit": "Rimuovi",
     "unpublishConfirmBody": "L'annuncio su {{channel}} verrà eliminato insieme alle statistiche e all'URL. Questa azione è irreversibile.",
     "listingTextTitle": "Testi dell'annuncio",
-    "listingTextConflict": "Il testo dell'annuncio è stato modificato nel frattempo. La versione attuale è caricata – ripetere la modifica.",
-    "listingTextError": "Non è stato possibile salvare il testo dell'annuncio. Riprovare.",
+    "listingTextConflict": "Il testo dell'annuncio è stato modificato nel frattempo. La versione attuale è caricata – ripeta la modifica.",
+    "listingTextError": "Non è stato possibile salvare il testo dell'annuncio. Riprovi.",
     "listingTextLoadError": "Non è stato possibile caricare i testi dell'annuncio.",
     "titleDisplayLimit": "Nella lista dei risultati vengono mostrati {{count, number}} caratteri.",
     "haendlerbemerkungenHint": "Visibile solo internamente — non appare nell'annuncio.",
@@ -188,9 +188,9 @@
       "remove": "Rimuovi",
       "addPhoto": "Aggiungi foto",
       "countOf": "{{count, number}} / {{max, number}}",
-      "addError": "Non è stato possibile aggiungere la foto. Riprovare.",
-      "removeError": "Non è stato possibile rimuovere la foto. Riprovare.",
-      "reorderError": "Non è stato possibile salvare il nuovo ordine delle foto. Riprovare."
+      "addError": "Non è stato possibile aggiungere la foto. Riprovi.",
+      "removeError": "Non è stato possibile rimuovere la foto. Riprovi.",
+      "reorderError": "Non è stato possibile salvare il nuovo ordine delle foto. Riprovi."
     },
     "equipment": {
       "title": "Dotazione",
@@ -199,8 +199,8 @@
       "eigenschaften": "Caratteristiche",
       "hint": "AutoScout24 distingue tre concetti: dotazione (codici ricercabili), extra (caratteristiche) e particolarità (stati come veicolo incidentato)."
     },
-    "publishError": "Non è stato possibile pubblicare l’annuncio. Riprovare.",
-    "unpublishError": "Non è stato possibile ritirare l’annuncio. Riprovare.",
+    "publishError": "Non è stato possibile pubblicare l’annuncio. Riprovi.",
+    "unpublishError": "Non è stato possibile ritirare l’annuncio. Riprovi.",
     "website": {
       "title": "Sito web proprio",
       "listed": "Sul sito",
@@ -208,24 +208,24 @@
       "publish": "Pubblicare sul sito",
       "unpublish": "Togliere dal sito",
       "openProfile": "Completare i dati sotto Pubblicazione",
-      "hint": "Il sito web della vostra azienda, gestito da Nexotec. Nulla viene trasmesso a un mercato online.",
+      "hint": "Il sito web della sua azienda, gestito da Nexotec. Nulla viene trasmesso a un mercato online.",
       "failed": "Il sito non ha potuto essere modificato."
     },
     "suggestion": {
       "open": "Proponi testo",
       "title": "Proponi descrizione",
-      "intro": "Il vostro fornitore IA scrive una proposta dai dati di questo veicolo. La verificate e modificate prima di riprenderla; non viene pubblicato nulla.",
+      "intro": "Il suo fornitore IA scrive una proposta dai dati di questo veicolo. La verifichi e la modifichi prima di riprenderla; non viene pubblicato nulla.",
       "language": "Lingua dell'annuncio",
       "generate": "Crea proposta",
       "again": "Nuova proposta",
       "draft": "Proposta",
-      "review": "Verificate ogni informazione: il testo proviene dal vostro fornitore IA.",
+      "review": "Verifichi ogni informazione: il testo proviene dal suo fornitore IA.",
       "take": "Riprendi nella descrizione",
       "discard": "Scarta",
       "failed": "Non è stato possibile creare una proposta.",
       "connect": "Collega un fornitore IA",
-      "tooLong": "La proposta supera i {{count, number}} caratteri della descrizione. Accorciatela prima di riprenderla.",
-      "missingDraft": "La proposta è vuota. Fatene generare una nuova o scrivete un testo.",
+      "tooLong": "La proposta supera i {{count, number}} caratteri della descrizione. La accorci prima di riprenderla.",
+      "missingDraft": "La proposta è vuota. Ne faccia generare una nuova o scriva un testo.",
       "replaceTitle": "Sostituire la descrizione esistente?",
       "replaceBody": "La descrizione contiene già del testo. Riprendendo la proposta, questo testo viene sostituito.",
       "replaceConfirm": "Sostituisci",
@@ -235,7 +235,7 @@
   "evaluation": {
     "title": "Valutazione",
     "empty": "Questo veicolo non ha ancora una valutazione.",
-    "emptyCanCreate": "Con «Nuova valutazione» valutate qui questo veicolo; la valutazione compare poi in questo elenco.",
+    "emptyCanCreate": "Con «Nuova valutazione» valuta qui questo veicolo; la valutazione compare poi in questo elenco.",
     "emptyCannotCreate": "Una valutazione la crea chi può scrivere nel modulo Valutazioni; compare poi qui.",
     "hint": "Le valutazioni appartengono al modulo Valutazioni: una valutazione precedente resta com’era e si apre lì.",
     "newValuation": "Nuova valutazione",
@@ -250,7 +250,7 @@
     "title": "Configurazione",
     "missing": "A questo veicolo non è assegnata alcuna configurazione. Senza di essa mancano i dati tecnici.",
     "attach": "Assegna configurazione",
-    "attachError": "Non è stato possibile assegnare la configurazione. Riprovare.",
+    "attachError": "Non è stato possibile assegnare la configurazione. Riprovi.",
     "edit": "Modifica configurazione",
     "editContract": "Modifica contratto",
     "reservedByContract": "Un contratto riserva questo veicolo. Finché lo riserva, la configurazione resta invariata: può essere modificata solo dopo l'annullamento del contratto.",
@@ -279,9 +279,9 @@
     "cancel": "Annulla",
     "failed": "Non è stato possibile modificare lo stato.",
     "current": "{{stockNumber}} è attualmente «{{condition}}».",
-    "chooseTarget": "Selezionare il nuovo stato.",
+    "chooseTarget": "Selezioni il nuovo stato.",
     "reasonLabel": "Motivo",
-    "reasonRequired": "Indicare un motivo."
+    "reasonRequired": "Indichi un motivo."
   },
   "vinCorrection": {
     "action": "Correggere il VIN",
@@ -289,7 +289,7 @@
     "body": "Il VIN viene modificato sul veicolo in stock {{stockNumber}}, nell'anagrafica veicolo e nella configurazione.",
     "currentVin": "VIN attuale:",
     "newVinLabel": "Nuovo VIN",
-    "newVinRequired": "Indicate il nuovo VIN.",
+    "newVinRequired": "Indichi il nuovo VIN.",
     "chassisBody": "Il numero di telaio viene modificato sul veicolo in stock {{stockNumber}}, nell'anagrafica veicolo e nella configurazione.",
     "currentChassisNumber": "Numero di telaio attuale:",
     "newChassisNumberLabel": "Nuovo numero di telaio o VIN",
@@ -298,7 +298,7 @@
     "invalidChassisNumber": "Un numero di telaio è composto da 1 a 17 lettere e cifre.",
     "chassisNumberUnchanged": "È già il numero di telaio di questo veicolo.",
     "reasonLabel": "Motivo",
-    "reasonRequired": "Indicate un motivo.",
+    "reasonRequired": "Indichi un motivo.",
     "submit": "Correggere il VIN",
     "cancel": "Annulla",
     "failed": "Non è stato possibile correggere il VIN.",

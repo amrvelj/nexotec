@@ -57,13 +57,13 @@
     "openInstead": "Apri invece"
   },
   "validation": {
-    "individualNameRequired": "Inserisci un nome e un cognome per un contatto privato.",
-    "companyNameRequired": "Inserisci una ragione sociale per un contatto aziendale.",
-    "contactPointRequired": "Aggiungi almeno un numero di telefono o un indirizzo e-mail.",
-    "roleRequired": "Scegliete almeno un ruolo."
+    "individualNameRequired": "Inserisca un nome e un cognome per un contatto privato.",
+    "companyNameRequired": "Inserisca una ragione sociale per un contatto aziendale.",
+    "contactPointRequired": "Aggiunga almeno un numero di telefono o un indirizzo e-mail.",
+    "roleRequired": "Scelga almeno un ruolo."
   },
   "errors": {
-    "createFailed": "Impossibile creare il contatto. Controlla il modulo e riprova."
+    "createFailed": "Impossibile creare il contatto. Controlli il modulo e riprovi."
   },
   "contactPointRule": "È necessario almeno un numero di telefono o un indirizzo e-mail."
 }

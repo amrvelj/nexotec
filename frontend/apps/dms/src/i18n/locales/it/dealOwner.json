@@ -4,8 +4,8 @@
   "takeOver": "Prendere in carico",
   "takeOverDisabled": {
     "closed": "Solo bozze, offerte aperte e contratti in sospeso possono essere presi in carico.",
-    "yours": "Sei già il venditore responsabile.",
-    "assigned": "Già assegnato a {{owner}} – trasferire tramite «Venditore responsabile».",
+    "yours": "È già il venditore responsabile.",
+    "assigned": "Già assegnato a {{owner}} – trasferisca tramite «Venditore responsabile».",
     "liveContract": "Questa offerta ha il contratto {{contractNumber}} – il venditore responsabile si cambia nel contratto."
   },
   "errors": {

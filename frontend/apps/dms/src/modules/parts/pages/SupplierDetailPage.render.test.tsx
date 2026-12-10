@@ -256,4 +256,26 @@ describe('the supplier (KAN-963, T15)', () => {
     expect(backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.get('q') === 'brems').every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)
     await waitFor(() => expect(screen.getByTestId('where').textContent).toContain('articlesQ=brems'))
   })
+
+  it('«Artikel» sends T2\'s filters from the URL and offers them in the one control (KAN-1070)', async () => {
+    const backend = install(supplier())
+    const filters = encodeURIComponent(JSON.stringify([{ id: 'f1', fieldId: 'name', type: 'text', condition: 'contains', value: 'brems' }]))
+    renderPage(`/parts/suppliers/contact-9?tab=articles&articlesFilters=${filters}`)
+    await screen.findByText('Bremsbeläge vorne')
+    await waitFor(() =>
+      expect(backend.callsTo(ARTICLES, 'GET').some((call) => call.params.getAll('filter').includes('name:contains:brems'))).toBe(true),
+    )
+    const filtered = backend.callsTo(ARTICLES, 'GET').filter((call) => call.params.getAll('filter').length > 0)
+    expect(filtered.every((call) => call.params.get('supplierContactId') === 'contact-9')).toBe(true)
+    // The one control, named after the current view (ADR-058).
+    expect(screen.getByRole('button', { name: new RegExp(t('parts.supplier.allArticlesView')) })).toBeTruthy()
+  })
+
+  it('«Artikel» neither sends nor shows a filter the schema does not offer (ADR-102)', async () => {
+    const backend = install(supplier())
+    const filters = encodeURIComponent(JSON.stringify([{ id: 'f1', fieldId: 'noSuchField', type: 'text', condition: 'contains', value: 'x' }]))
+    renderPage(`/parts/suppliers/contact-9?tab=articles&articlesFilters=${filters}`)
+    await screen.findByText('Bremsbeläge vorne')
+    expect(backend.callsTo(ARTICLES, 'GET').every((call) => call.params.getAll('filter').length === 0)).toBe(true)
+  })
 })

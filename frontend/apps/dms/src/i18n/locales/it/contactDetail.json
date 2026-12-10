@@ -18,9 +18,9 @@
     "failedToLoadOffersContracts": "Impossibile caricare offerte e contratti.",
     "failedToLoadHistory": "Impossibile caricare la cronologia.",
     "failedToLoadExternalIds": "Impossibile caricare gli ID esterni.",
-    "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovare.",
-    "createContractFailed": "Non è stato possibile creare il contratto. Riprovare.",
-    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il Suo ruolo."
+    "createOfferFailed": "Non è stato possibile creare l’offerta. Riprovi.",
+    "createContractFailed": "Non è stato possibile creare il contratto. Riprovi.",
+    "offersContractsNotPermitted": "Offerte e contratti non sono visibili per il suo ruolo."
   },
   "overview": {
     "cards": {
@@ -114,8 +114,8 @@
     "confirm": "Conferma",
     "typeColumn": "Tipo",
     "labelColumn": "Denominazione",
-    "labelHint": "Indica di quale numero o indirizzo si tratta – p. es. Ufficio, Contabilità, Officina Winterthur. Facoltativo, al massimo 60 caratteri.",
-    "consentHint": "Registra se il contatto ha acconsentito a essere contattato proprio a questo numero o indirizzo. Vale solo per questo canale.",
+    "labelHint": "Indichi di quale numero o indirizzo si tratta – p. es. Ufficio, Contabilità, Officina Winterthur. Facoltativo, al massimo 60 caratteri.",
+    "consentHint": "Registri se il contatto ha acconsentito a essere contattato proprio a questo numero o indirizzo. Vale solo per questo canale.",
     "phoneValueColumn": "Numero",
     "emailValueColumn": "Indirizzo",
     "preferredChannelHeading": "Canale preferito",
@@ -145,7 +145,7 @@
       "externalId": "ID esterno",
       "linked": "Collegato"
     },
-    "maintainedBy": "Questi collegamenti con i sistemi OEM e CRM sono gestiti da Nexotec e dai sistemi collegati; puoi consultarli qui.",
+    "maintainedBy": "Questi collegamenti con i sistemi OEM e CRM sono gestiti da Nexotec e dai sistemi collegati; può consultarli qui.",
     "emptyState": {
       "title": "Nessun ID esterno",
       "description": "Nessun sistema OEM o CRM è ancora collegato a questo contatto. Questi collegamenti vengono creati da Nexotec o da un sistema collegato."
@@ -175,9 +175,9 @@
     "specification": "Specifica",
     "unknownVehicle": "Veicolo non presente nel registro",
     "mergedInto": "Unito",
-    "mergedIntoTitle": "Conservato qui in un'unione di contatti — apri il contatto di destinazione",
+    "mergedIntoTitle": "Conservato qui in un'unione di contatti — apra il contatto di destinazione",
     "mergedIntoVehicle": "Unito al veicolo {{vin}}",
-    "mergedIntoVehicleTitle": "Conservato come cronologia da un’unione di veicoli — apri il veicolo",
+    "mergedIntoVehicleTitle": "Conservato come cronologia da un’unione di veicoli — apra il veicolo",
     "upcoming": "dal {{date}}",
     "plannedNeverStarted": "Previsto, mai iniziato",
     "endEntry": "Termina voce",
@@ -194,7 +194,7 @@
       "title": "Nessuna cronologia ancora",
       "description": "Le modifiche a questo contatto appariranno qui."
     },
-    "you": "Tu",
+    "you": "Lei",
     "system": "Sistema",
     "unknownReference": "record sconosciuto",
     "unknownUser": "Utente sconosciuto",
@@ -274,22 +274,22 @@
     "confirm": "Collega",
     "error": "Non è stato possibile collegare il veicolo.",
     "missing": {
-      "vehicle": "Scegliete un veicolo."
+      "vehicle": "Scelga un veicolo."
     }
   },
   "linkVehicleRefused": {
-    "notFound": "Il veicolo o il contatto non esiste più. Ricarica la pagina e cerca di nuovo."
+    "notFound": "Il veicolo o il contatto non esiste più. Ricarichi la pagina e cerchi di nuovo."
   },
   "merge": {
     "title": "Unisci contatto duplicato",
-    "intro": "Cerca il contatto a cui unire <name/>. Quel record resta; questo viene contrassegnato come unito.",
+    "intro": "Cerchi il contatto a cui unire <name/>. Quel record resta; questo viene contrassegnato come unito.",
     "searchPlaceholder": "Cerca per nome, e-mail, telefono, numero contatto…",
     "noMatches": "Nessun risultato.",
-    "searchFailed": "La ricerca non è riuscita. Riprovare.",
+    "searchFailed": "La ricerca non è riuscita. Riprovi.",
     "chooseDifferent": "← Scegli un altro contatto da mantenere",
     "duplicateColumn": "Questo contatto — verrà unito",
     "survivorColumn": "Contatto mantenuto — resterà",
-    "survivorContactsFailed": "Non è stato possibile caricare telefono ed e-mail del contatto che rimane. Sceglierlo di nuovo o sceglierne un altro.",
+    "survivorContactsFailed": "Non è stato possibile caricare telefono ed e-mail del contatto che rimane. Lo scelga di nuovo o ne scelga un altro.",
     "irreversibleTitle": "Questa operazione non può essere annullata",
     "irreversibleBody": "Veicoli, offerte, contratti, numeri di telefono, e-mail e ID esterni passano al contatto mantenuto. Questo contatto diventa di sola lettura e non compare più nella ricerca.",
     "confirm": "Ho capito che l'operazione è definitiva",
@@ -297,13 +297,13 @@
     "submit": "Unisci contatti",
     "error": "Impossibile unire i contatti.",
     "missing": {
-      "confirm": "Confermate che l’unione è definitiva.",
+      "confirm": "Confermi che l’unione è definitiva.",
       "contacts": "Telefono ed e-mail del contatto che rimane non sono ancora caricati; l’unione attende finché entrambi possono essere confrontati.",
       "contactsFailed": "L’unione attende finché telefono ed e-mail del contatto che rimane sono caricati e possono essere confrontati."
     }
   },
   "mergeRefused": {
-    "staleVersion": "Questo contatto è stato modificato nel frattempo. Ricarica la pagina e riprova.",
-    "customerRoleNotPermitted": "Un contatto con il ruolo cliente viene unito dalla vendita o dall’assistenza. Il vostro ruolo unisce solo contatti senza questo ruolo."
+    "staleVersion": "Questo contatto è stato modificato nel frattempo. Ricarichi la pagina e riprovi.",
+    "customerRoleNotPermitted": "Un contatto con il ruolo cliente viene unito dalla vendita o dall’assistenza. Il suo ruolo unisce solo contatti senza questo ruolo."
   }
 }

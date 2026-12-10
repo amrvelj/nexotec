@@ -3,7 +3,7 @@
   "errors": {
     "failedToLoad": "Impossibile caricare la valutazione.",
     "somethingWentWrong": "Qualcosa è andato storto.",
-    "markUsedFailed": "Non è stato possibile contrassegnare la valutazione come utilizzata. Riprovare.",
+    "markUsedFailed": "Non è stato possibile contrassegnare la valutazione come utilizzata. Riprovi.",
     "createOfferFailed": "Non è stato possibile creare l’offerta.",
     "createOfferTradeInFailed": "L’offerta {{offerNumber}} è stata creata, ma la valutazione non è stata ripresa come permuta: {{reason}}",
     "openCreatedOffer": "Apri offerta"
@@ -20,7 +20,7 @@
     "revertUseSignedContract": "Non possibile: un contratto firmato contiene questa valutazione come permuta.",
     "revertUseTooRecent": "Possibile solo un'ora dopo la marcatura: la conferma del contratto potrebbe essere ancora in corso.",
     "createOffer": "Crea offerta da questa valutazione",
-    "createOfferExpired": "Non possibile: la valutazione è scaduta. Rivalutare prima.",
+    "createOfferExpired": "Non possibile: la valutazione è scaduta. Rivaluti prima.",
     "createOfferUsed": "Non possibile: la valutazione è già segnata come utilizzata.",
     "createOfferNoSales": "Non possibile: questa azienda non dispone del modulo Vendita.",
     "createOfferNoVin": "Non possibile: la valutazione non indica un veicolo con VIN che possa essere ritirato in permuta.",
@@ -31,7 +31,7 @@
   },
   "expiredBanner": {
     "title": "Valutazione scaduta",
-    "body": "Questa valutazione non è più valida. Se necessario, creane una nuova con \"Rivaluta\"."
+    "body": "Questa valutazione non è più valida. Se necessario, ne crei una nuova con \"Rivaluta\"."
   },
   "valueCard": {
     "title": "Valutazione",
@@ -59,17 +59,17 @@
     "title": "Annulla utilizzo",
     "body": "La valutazione {{number}} è contrassegnata come utilizzata, ma nessun contratto firmato la giustifica. Annullato l'utilizzo, torna valida o scaduta. Il motivo viene registrato con la modifica.",
     "reasonLabel": "Motivo",
-    "reasonRequired": "Indicare un motivo.",
+    "reasonRequired": "Indichi un motivo.",
     "submit": "Annulla utilizzo",
     "cancel": "Annulla",
-    "failed": "Non è stato possibile annullare l'utilizzo. Riprovare."
+    "failed": "Non è stato possibile annullare l'utilizzo. Riprovi."
   },
   "attachContactDialog": {
     "title": "Assegna contatto",
-    "body": "La valutazione {{number}} non indica ancora un contatto. Scegliere il contatto a cui appartiene; «Crea offerta da questa valutazione» riprenderà poi contatto e permuta.",
+    "body": "La valutazione {{number}} non indica ancora un contatto. Scelga il contatto a cui appartiene; «Crea offerta da questa valutazione» riprenderà poi contatto e permuta.",
     "search": "Cerca contatto",
     "createContact": "Registra nuovo contatto",
     "cancel": "Annulla",
-    "failed": "Non è stato possibile assegnare il contatto. Riprovare."
+    "failed": "Non è stato possibile assegnare il contatto. Riprovi."
   }
 }

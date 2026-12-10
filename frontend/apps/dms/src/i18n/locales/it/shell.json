@@ -51,7 +51,7 @@
     "drain": {
       "action": "Recapitare gli eventi",
       "result": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}}",
-      "resultMore": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}} — ce ne sono altri, recapitare di nuovo.",
+      "resultMore": "Recapitati: {{published}} · da riprovare: {{retried}} · scartati: {{dead}} — ce ne sono altri, li recapiti di nuovo.",
       "failed": "Non è stato possibile recapitare gli eventi."
     }
   },
@@ -71,7 +71,7 @@
     "placeholder": "Cerca…",
     "recents": "Recenti",
     "noResults": "Nessun risultato",
-    "error": "Ricerca non riuscita — riprova."
+    "error": "Ricerca non riuscita — riprovi."
   },
   "switchDealershipError": {
     "notAMember": "Cambio rifiutato: non è più associato a questa azienda. Rimane nell’azienda attuale.",

@@ -5,20 +5,20 @@
     "somethingWentWrong": "Qualcosa è andato storto.",
     "confirmRefused": {
       "title": "Contratto non confermato",
-      "missingVehicle": "Questo contratto non ha ancora un veicolo. Aggiungine uno prima di poter confermare il contratto.",
-      "missingPrice": "Questo contratto non ha ancora un prezzo. Aggiungine uno prima di poter confermare il contratto.",
-      "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — verificalo e riprova.",
+      "missingVehicle": "Questo contratto non ha ancora un veicolo. Ne aggiunga uno prima di poter confermare il contratto.",
+      "missingPrice": "Questo contratto non ha ancora un prezzo. Ne aggiunga uno prima di poter confermare il contratto.",
+      "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — lo verifichi e riprovi.",
       "generic": "Impossibile confermare il contratto.",
       "vehicleLeftStock": "Questo veicolo è già uscito dallo stock (venduto). Non può essere riservato di nuovo, quindi il contratto non può essere confermato."
     },
     "editRefused": {
-      "staleVersion": "Il contratto è stato modificato nel frattempo. È stata caricata la versione attuale – ripetere la modifica.",
+      "staleVersion": "Il contratto è stato modificato nel frattempo. È stata caricata la versione attuale – ripeta la modifica.",
       "generic": "Non è stato possibile salvare la modifica."
     },
     "cancelRefused": {
       "title": "Contratto non annullato",
-      "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — verificalo e annullalo di nuovo.",
-      "generic": "Non è stato possibile annullare il contratto. Riprovare."
+      "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — lo verifichi e lo annulli di nuovo.",
+      "generic": "Non è stato possibile annullare il contratto. Riprovi."
     }
   },
   "actions": {
@@ -28,7 +28,7 @@
     "cancelDisabledReason": "Già annullato o fatturato.",
     "cancelDisabledReasonLegacy": "Vendita ripresa dal sistema precedente — già fatturata lì, non può essere annullata.",
     "confirmDisabledReasonEmpty": "Mancano ancora veicolo e prezzo.",
-    "confirmDisabledReasonNoBuyer": "Scegliere prima l’acquirente: un contratto non viene mai confermato senza contatto.",
+    "confirmDisabledReasonNoBuyer": "Scelga prima l’acquirente: un contratto non viene mai confermato senza contatto.",
     "confirmDisabledReasonSaving": "Le modifiche sono ancora in fase di salvataggio.",
     "requestInvoice": "Richiedi fattura",
     "requestInvoiceDisabledNotConfirmed": "Possibile solo dopo la conferma del contratto.",
@@ -48,9 +48,9 @@
     "error": "Non è stato possibile richiedere la fattura.",
     "moveBeforeStart": "La targa è registrata sull'altro veicolo solo da un giorno successivo alla data di consegna di questo contratto, quindi non può essere spostata. Richieda la fattura senza targa e sistemi la targa nella vista Veicolo 360.",
     "missing": {
-      "choice": "Scegliete con o senza targa.",
-      "canton": "Scegliete il cantone.",
-      "plate": "Inserite il numero di targa."
+      "choice": "Scelga con o senza targa.",
+      "canton": "Scelga il cantone.",
+      "plate": "Inserisca il numero di targa."
     }
   },
   "stats": {
@@ -64,6 +64,6 @@
   "edit": {
     "title": "Completare il contratto",
     "hint": "Finché il contratto non è confermato, il contatto, il veicolo, la composizione del prezzo e la permuta possono essere completati o modificati qui. La conferma lo congela.",
-    "pricedWithoutInputsNoBuyer": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Il suo prezzo non può più essere modificato. Scegli l'acquirente qui sotto, poi potrà essere confermato così com'è — oppure annullalo."
+    "pricedWithoutInputsNoBuyer": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Il suo prezzo non può più essere modificato. Scelga l'acquirente qui sotto, poi potrà essere confermato così com'è — oppure lo annulli."
   }
 }

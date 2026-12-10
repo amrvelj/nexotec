@@ -1,5 +1,6 @@
 """KAN-661: the nightly workflow (test.yml) runs the full SQLite fast lane without a test
-database URL, and a red fast lane opens the nightly-red issue like any other job. It never
+database URL. A red fast lane reports on its own `sqlite-lane-red` issue and no longer turns
+the night red (KAN-1092, ADR-337; tests/test_ci_nightly_schedule.py). It never
 gates a merge (ADR-011): no pull-request or push workflow runs it. Pinned so a workflow
 edit cannot drop it silently.
 
@@ -34,7 +35,7 @@ def test_the_nightly_run_runs_the_full_sqlite_fast_lane():
     assert "DMS_TEST_DATABASE_URL" not in str(job.get("env", {}))
     assert all("DMS_TEST_DATABASE_URL" not in str(step.get("env", {})) for step in job["steps"])
     # Run when `freshness` says it is the fast lane's night (not tied to `skip`: a green
-    # Sunday still runs it), and a red lane is alerted.
+    # Sunday still runs it); the alert still waits for it.
     assert job["needs"] == "freshness"
     assert job["if"] == "${{ needs.freshness.outputs.sqlite == 'true' }}"
     assert "sqlite" in jobs["freshness"]["outputs"]

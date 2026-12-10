@@ -14,10 +14,10 @@
   },
   "drilldown": {
     "brand": "Marca",
-    "brandPlaceholder": "Scegliere una marca",
+    "brandPlaceholder": "Scelga una marca",
     "modelGroup": "Gruppo di modelli",
     "modelGroupPlaceholder": "Tutti i gruppi di modelli",
-    "modelGroupNeedsBrand": "Scegliere prima una marca",
+    "modelGroupNeedsBrand": "Scelga prima una marca",
     "brandsLoadError": "Impossibile caricare le marche",
     "vehicleKind": "Genere di veicolo",
     "currentOnly": "Solo modelli attuali",
@@ -31,7 +31,7 @@
   },
   "unavailable": {
     "title": "auto-i-dat non raggiungibile",
-    "body": "Il fornitore al momento non risponde. Riprovare più tardi; l’identificazione dei veicoli noti continua a funzionare."
+    "body": "Il fornitore al momento non risponde. Riprovi più tardi; l’identificazione dei veicoli noti continua a funzionare."
   },
   "columns": {
     "brand": "Marca",
@@ -82,7 +82,7 @@
   "emptyStateBuild": {
     "title": "Nessuna variante in produzione",
     "description": "Per questa selezione non si produce alcuna versione.",
-    "currentOnlyHint": "Disattivare «Solo modelli attuali» per vedere anche le versioni non più prodotte."
+    "currentOnlyHint": "Disattivi «Solo modelli attuali» per vedere anche le versioni non più prodotte."
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
@@ -100,7 +100,7 @@
   },
   "needsBrand": {
     "title": "Scegliere una marca",
-    "description": "Scegliere genere di veicolo e marca — le varianti della marca provengono dal catalogo del fornitore."
+    "description": "Scelga genere di veicolo e marca — le varianti della marca provengono dal catalogo del fornitore."
   },
   "notConfigured": {
     "title": "Nessun accesso auto-i-dat",
@@ -109,9 +109,9 @@
   "notInContract": {
     "title": "Catalogo non nel contratto",
     "refusedTitle": "Richiesta rifiutata dal fornitore",
-    "body": "auto-i-dat rifiuta la richiesta al catalogo. Verificare la licenza di questo accesso.",
+    "body": "auto-i-dat rifiuta la richiesta al catalogo. Verifichi la licenza di questo accesso.",
     "bodyOption": "La richiesta «{{operation}}» non è possibile: l’opzione «{{option}}» non è in licenza per questo accesso.",
-    "bodyRefused": "auto-i-dat rifiuta la richiesta «{{operation}}». Verificare la licenza di questo accesso.",
+    "bodyRefused": "auto-i-dat rifiuta la richiesta «{{operation}}». Verifichi la licenza di questo accesso.",
     "operation": {
       "brands": "Marche",
       "modelGroups": "Gruppi di modelli",

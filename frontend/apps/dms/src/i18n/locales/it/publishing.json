@@ -1,6 +1,6 @@
 {
   "title": "Pubblicazione",
-  "subtitle": "Ciò che mostra il vostro sito web: presentazione, note legali, impostazioni degli annunci e, per sede, richieste e foto.",
+  "subtitle": "Ciò che mostra il suo sito web: presentazione, note legali, impostazioni degli annunci e, per sede, richieste e foto.",
   "loadError": "Il profilo di pubblicazione non ha potuto essere caricato.",
   "saveFailed": "I dati non hanno potuto essere salvati.",
   "inheritsPlaceholder": "Ripreso dall'azienda: {{text}}",
@@ -29,7 +29,7 @@
     "noTradeName": "nessun nome commerciale inserito",
     "editInBusiness": "Modificare sotto Azienda",
     "websiteDomain": "Dominio del sito web",
-    "websiteDomainHint": "L'indirizzo al quale Nexotec pubblica il vostro sito, p. es. garage-muster.ch.",
+    "websiteDomainHint": "L'indirizzo al quale Nexotec pubblica il suo sito, p. es. garage-muster.ch.",
     "isPublished": "Sito web pubblicato",
     "isPublishedHint": "Disattivato, il sito non mostra nulla, anche con veicoli pubblicati."
   },

@@ -324,6 +324,13 @@ describe('the article dialog (KAN-963, T4)', () => {
     expect(screen.queryByText(new RegExp(t('parts.article.prices.noSalesPrice')))).toBeNull()
   })
 
+  it('without a sales price says «Kein Preis: …» once, not «Verkaufspreis: Kein Preis: …» (KAN-1077)', async () => {
+    install()
+    renderDialog(article({ locations: [location({ salesPrice: null })] }))
+    expect(await screen.findByText(t('parts.article.prices.noSalesPrice'))).toBeTruthy()
+    expect(screen.queryByText(new RegExp(`${t('parts.article.prices.sales')}: ${t('parts.article.prices.noSalesPrice')}`))).toBeNull()
+  })
+
   it('shows the sales price a new line proposes, and says how it is worked out once a price is typed', async () => {
     const user = userEvent.setup()
     install()
