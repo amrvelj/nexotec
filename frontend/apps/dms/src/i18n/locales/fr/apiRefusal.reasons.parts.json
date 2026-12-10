@@ -44,5 +44,6 @@
   "parts_supplier_number_twice": "Un article a un numéro par fournisseur. Ce fournisseur figure deux fois dans la liste.",
   "parts_supplier_role_required": "Ce contact n'a pas le rôle «Fournisseur». Ses données de pièces ne peuvent être modifiées que lorsqu'il l'a.",
   "parts_target_below_minimum": "Le stock cible ({{target}}) ne peut pas être inférieur au stock minimum ({{minimum}}).",
+  "parts_unit_fractions_held": "{{articles}} article(s) de cette unité ont une quantité avec décimales (contenu du conditionnement, stock minimum ou stock cible). Corrigez-les d'abord ; l'unité n'admettra ensuite que des nombres entiers.",
   "parts_unit_unknown": "Cette unité n'existe pas (ou plus) dans l'entreprise. Choisissez-en une autre."
 }

@@ -30,7 +30,10 @@ Last verified against main@ddd3bda (2026-12-07). -->
   A choice locks the position's time (`refuse_time_locked` in `positions.change_position`, 409
   `service_order_position_time_to_bill_chosen`) until reopened (`DELETE …/time-to-bill`); a clock correction reopens it
   in its own transaction (decision 81, `reopen_after_correction`, named in the correction's history row), and so does a
-  yes taking over a changed line's figures (KAN-1005, `additions.take_over_on_yes`, `timeToBillReopened` in its history row). The choice
+  yes taking over a changed line's figures (KAN-1005, `additions.take_over_on_yes`, `timeToBillReopened` in its history row). **More time clocked reopens it** (KAN-895, ruling 233; `services/bill_time_reopen.py`): a clock started on the
+  position, or a running clock on it ended (his stop, his next start, «done», the customer's stop), sets the choice aside in
+  that write — never refused, no version move — history `service_order_bill_time_clocked` («Angerechnete Zeit wieder offen
+  — es wurde weiter gestempelt»). A unit change (hours ↔ AW, AW per hour) of a chosen position is refused like a quantity change. The choice
   moves the order's version and writes history; it never changes the position's offered time or the job's amount for
   the answer (ruling 30). An open position with nothing clocked has no time to bill yet (409
   `service_order_time_to_bill_nothing_clocked`; table 3.3 «done, or open with time clocked»); a done one may choose,

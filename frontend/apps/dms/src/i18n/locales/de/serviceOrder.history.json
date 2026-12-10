@@ -35,6 +35,7 @@
     "service_order_quality_checked": "Qualitätskontrolle",
     "service_order_bill_time_chosen": "Zeit zum Verrechnen gewählt",
     "service_order_bill_time_reopened": "Wahl der Zeit zum Verrechnen geöffnet",
+    "service_order_bill_time_clocked": "Angerechnete Zeit wieder offen — es wurde weiter gestempelt",
     "service_order_billing_terms_set": "Kostendach oder Zahlungsbedingungen geändert",
     "service_order_ready_for_billing": "Rechnungsbereit",
     "service_order_billing_taken_back": "Rechnungsbereit zurückgenommen",

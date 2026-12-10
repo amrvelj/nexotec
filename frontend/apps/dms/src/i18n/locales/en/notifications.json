@@ -27,7 +27,7 @@
     },
     "assignment": {
       "name": "Assignments",
-      "description": "What is handed to you, a lead or a job for example."
+      "description": "What is handed to you, a lead or an order, for example."
     }
   },
   "timings": {

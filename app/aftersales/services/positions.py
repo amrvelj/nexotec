@@ -404,6 +404,15 @@ def _apply_time(db: Session, order: ServiceOrder, position: ServiceOrderPosition
     position.work_units_per_hour = in_force.work_units_per_hour
 
 
+def _unit_would_move(db: Session, order: ServiceOrder, position: ServiceOrderPosition, time: Decimal | None) -> bool:
+    """Whether `_apply_time` would keep `time` in another unit than the position's (KAN-895)."""
+
+    if time is None or position.time_quantity is None:
+        return False
+    in_force = time_unit_in_force(db, order=order)
+    return (in_force.unit, in_force.work_units_per_hour) != (position.time_unit, position.work_units_per_hour)
+
+
 def _apply_price(
     db: Session, order: ServiceOrder, position: ServiceOrderPosition, data: PositionInput, *, actor_id: uuid.UUID,
     category_checked: bool = False,
@@ -602,8 +611,10 @@ def change_position(
             position.labour_category_label = _category_label(db, order, category_id)
             position.labour_category_label_refreshed_at = utcnow()
         if data.time_set:
-            if data.time != position.time_quantity:
-                # KAN-816: a chosen time to bill locks the position's time (table 3.3).
+            if data.time != position.time_quantity or _unit_would_move(db, order, position, data.time):
+                # KAN-816: a chosen time to bill locks the position's time (table 3.3) — its unit
+                # too (KAN-895): the same quantity sent again after the location's unit changed
+                # (hours ↔ AW, or AW per hour) would be kept in the unit in force.
                 billing.refuse_time_locked(db, position)
             _apply_time(db, order, position, PositionInput(time=data.time, time_unit=data.time_unit))
         if data.price_set or (category_changed and position.rate_source is not RateSource.TYPED):
