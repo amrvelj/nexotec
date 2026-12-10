@@ -39,7 +39,7 @@
     "dunning": "Dunning letter",
     "service_order": "Service order",
     "parts_order": "Parts order",
-    "workshop_job": "Workshop job",
+    "workshop_job": "Workshop order",
     "stock_number": "Stock number"
   },
   "confirm": {

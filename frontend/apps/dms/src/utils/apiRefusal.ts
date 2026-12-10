@@ -713,6 +713,8 @@ const REASON_KEYS: Record<string, string> = {
       'parts_supplier_number_blank',
       'parts_supplier_number_twice',
       'parts_unit_unknown',
+      // KAN-1018 (ruling 235): «takes decimals» off while articles in the unit hold a fraction.
+      'parts_unit_fractions_held',
       // KAN-963 — the article per location: the shelf (storage place, minimum and target, a
       // location named once, «in the house» never on the shelf) and its prices (P7's basis,
       // «Listenpreis bestätigen», ruling 220).
@@ -799,6 +801,7 @@ const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => Record<s
   parts_article_number_taken: (d) => ({ number: String(d.number ?? '—') }),
   parts_article_double: (d) => ({ number: String(d.number ?? '—'), name: String(d.name ?? '') }),
   parts_target_below_minimum: (d) => ({ target: String(d.target ?? '—'), minimum: String(d.minimum ?? '—') }),
+  parts_unit_fractions_held: (d) => ({ articles: String(d.articles ?? '—') }),
   parts_article_merge_units_differ: (d) => ({ unit: String(d.unit ?? '—'), otherUnit: String(d.otherUnit ?? '—') }),
   // KAN-539: the instant of the first request, as a day in the user's locale.
   invoice_already_requested: (d) => ({

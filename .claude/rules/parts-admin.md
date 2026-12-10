@@ -30,6 +30,10 @@ Last verified against main@943eb9a (2026-12-05). -->
   setup-checklist item; P1 to P6 are quiet — not set means the mark, the list or the limit does
   not exist. One exception (section 5): «a delivery above what is open is always asked», whatever
   P5 — the delivery's own rule (KAN-967, KAN-1008). No number has a shipped value.
+- **A unit's «takes decimals» goes off only while no article in it holds a fraction** (purchase-unit
+  content or a shelf minimum/target; merged articles aside) — else 409 `parts_unit_fractions_held` with
+  the count `articles` (ruling 235, KAN-1018; `master_data._refuse_whole_while_fractions`, under the
+  master-data lock every article write takes; the shelf's stock joins the count with KAN-965).
 - **Master data** (section 5): units (`parts_unit`, «takes decimals»), article groups
   (`parts_article_group`: a markup in percent or none, «may be added without asking», «paarweise»)
   and reasons (`parts_reason`, one list per kind; an empty list means the reason is typed) — one
