@@ -3,6 +3,7 @@ import { AlertTriangle, Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, semantic } from '@nexotec/ui-kit'
 import type { WorkshopJobCardRead } from '../../../api/types'
+import { jobTitleOf } from '../jobTitle'
 import { clockTime } from './workshopTime'
 
 /** A warning a technician must read before he walks to the car: a sentence, so it wraps. */
@@ -43,7 +44,7 @@ export function JobCard({ card, onOpen }: { card: WorkshopJobCardRead; onOpen: (
           <Text size="sm" c="dimmed">
             {card.plate ? `${card.vehicleLabel} · ${card.orderNumber}` : card.orderNumber}
           </Text>
-          <Text size="sm">{[card.jobName, planned].filter(Boolean).join(' · ')}</Text>
+          <Text size="sm">{[jobTitleOf(t, card), planned].filter(Boolean).join(' · ')}</Text>
           {card.stopped ? (
             <WarningLine>{t('workshop.card.stopped')}</WarningLine>
           ) : (

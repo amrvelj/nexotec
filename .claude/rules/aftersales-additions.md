@@ -31,5 +31,8 @@ https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593; ruling 188 (D3 = A), 
   declined, stopped or removed withdraws an open copy. «+CHF x mehr als angenommen» (`replacesMoreGross`,
   `additionMore`) and the copy's refusal measure against what was agreed (`agreed_line`: the exact kept line, from the
   answers the read holds; summed by the one money calculation); «Noch offen» against the line as it counts now, a chosen time to bill included (what the yes changes). The SPA composes «Ergänzung n: <name>»
-  (`jobTitle.ts`, `Additions.tsx`). A change asked moves the order's version (ADR-224).
+  (`modules/aftersales/jobTitle.ts`, `Additions.tsx`) — on the phone (P1's card, P2, the running banner) and «Verrechnung» too,
+  from `jobAdditionNumber` beside `jobName` (KAN-1104); the package's lines keep `jobAdditionNumber` beside `jobName`, never a
+  composed text (a version made before has no such key). The planner's work booking keeps n as `job_addition_number` beside
+  its plain label (`planning.public.LabelledJob`, ADR-345); the planner composes `planner.booking.additionJob`. A change asked moves the order's version (ADR-224).
 - **Paying less never resets** (check 142); a job accepted without a price takes positions directly (check 150).

@@ -59,6 +59,7 @@
     "blockTitle": "Modifica blocco",
     "order": "Ordine",
     "job": "Gruppo",
+    "additionJob": "Integrazione {{number}}: {{name}}",
     "vehicle": "Veicolo",
     "replanSince": "Da ripianificare dal {{since}}: {{cause}}",
     "causes": {

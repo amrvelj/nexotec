@@ -80,7 +80,9 @@ from app.planning.services.booking_marks import ENTITY_TYPE
 from app.planning.services.booking_records import (
     BookingRecord,
     LabelledId,
+    LabelledJob,
     Reference,
+    addition_number_of,
     bookings_by_id,
     record_of,
     records_of,
@@ -348,7 +350,8 @@ def _judge_and_record(
 
 def _new_work(
     db: Session, *, dealership_id: uuid.UUID, actor_id: uuid.UUID, start: dt.datetime, end: dt.datetime,
-    resources: Sequence[Resource], reference: Reference, job: LabelledId, vehicle: LabelledId, now: dt.datetime,
+    resources: Sequence[Resource], reference: Reference, job: LabelledJob | LabelledId, vehicle: LabelledId,
+    now: dt.datetime,
 ) -> Booking:
     booking = Booking(
         tenant_id=dealership_id,
@@ -363,6 +366,7 @@ def _new_work(
         job_id=job.id,
         job_label=_b._label(job.label, "job"),
         job_label_refreshed_at=now,
+        job_addition_number=addition_number_of(job),
         vehicle_id=vehicle.id,
         vehicle_label=_b._label(vehicle.label, "vehicle"),
         vehicle_label_refreshed_at=now,
@@ -414,7 +418,7 @@ def follow_work_start(
     dealership_id: uuid.UUID,
     user_id: uuid.UUID,
     reference: Reference,
-    job: LabelledId,
+    job: LabelledJob | LabelledId,
     vehicle: LabelledId,
     started_at: dt.datetime,
     offered_minutes_left: int,
@@ -425,6 +429,7 @@ def follow_work_start(
 
     if not _b._REFERENCE_TYPE.fullmatch(reference.type):
         raise ValueError(f"reference type {reference.type!r} is not `<context>.<entity>`")
+    addition_number_of(job)  # a malformed number is refused at the door, as a blank label is
     path = "planning.follow_work_start"
     body = {
         "userId": str(user_id),

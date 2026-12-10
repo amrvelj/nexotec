@@ -23,6 +23,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
+import { jobTitleOf } from '../../jobTitle'
 import { RefusalAlert } from './RefusalAlert'
 import { formatBillMinutes } from './billingTime'
 
@@ -107,7 +108,7 @@ function TimeRow({
           {time.text}
         </Text>
         <Text size="xs" c="dimmed">
-          {time.jobName}
+          {jobTitleOf(t, time)}
         </Text>
       </Table.Td>
       <Table.Td style={{ fontFamily: typography.mono.family }}>{formatBillMinutes(t, time.offeredMinutes)}</Table.Td>

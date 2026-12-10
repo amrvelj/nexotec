@@ -45,7 +45,7 @@ function billing(overrides: Partial<BillingRead> = {}): BillingRead {
     warnings: [],
     times: [
       {
-        positionId: 'pos-1', jobId: 'job-1', jobName: 'Service', text: 'Bremsen', done: true, timeUnit: 'hours',
+        positionId: 'pos-1', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, text: 'Bremsen', done: true, timeUnit: 'hours',
         offeredMinutes: '90.00', countedMinutes: '37.00', countedBeforeFailMinutes: null,
         proposalCountedMinutes: '45.00', proposalCountedBeforeFailMinutes: null, chosen: null,
       },
@@ -131,6 +131,19 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
 
     expect(await screen.findByText(t('serviceOrderBilling.time.typedMissing'))).toBeInTheDocument()
     expect(backend.calls.some((c) => c.method === 'PUT')).toBe(false)
+  })
+
+  it('KAN-1104: names an addition job «Ergänzung n: <name>» beside its time, the plain job by its name', async () => {
+    const plain = billing().times[0]
+    renderTab(billing({
+      times: [plain, { ...plain, positionId: 'pos-2', jobId: 'job-2', text: 'Scheiben', jobName: 'Service', jobAdditionNumber: 1 }],
+    }))
+
+    expect(await screen.findByTestId('billing-time-pos-2')).toHaveTextContent(
+      t('serviceOrder.addition.title', { number: 1, name: 'Service' }),
+    )
+    expect(screen.getByTestId('billing-time-pos-1')).toHaveTextContent('Service')
+    expect(screen.getByTestId('billing-time-pos-1')).not.toHaveTextContent(t('serviceOrder.addition.title', { number: 1, name: 'Service' }))
   })
 
   it('takes the proposed counted time under If-Match', async () => {

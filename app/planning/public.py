@@ -74,6 +74,7 @@ from app.planning.services.booking_records import (
     BookingRecord,
     ConfirmedWarning,
     LabelledId,
+    LabelledJob,
     OverruledWarningRecord,
     Reference,
     ReplanMark,
@@ -109,12 +110,13 @@ def book(
     ends_at: dt.datetime | None,
     resource_ids: Sequence[uuid.UUID],
     reference: Reference,
-    job: LabelledId | None = None,
+    job: LabelledJob | LabelledId | None = None,
     vehicle: LabelledId | None = None,
     confirmed_warnings: Collection[ConfirmedWarning] = (),
     idempotency_key: str,
 ) -> BookingOutcome:
-    """Books work (one workplace and any people, for `job` on `vehicle`) or a
+    """Books work (one workplace and any people, for `job` on `vehicle`; a `LabelledJob` also
+    carries an addition job's number, KAN-1104) or a
     drop-off or pick-up slot (any one or more resources; `ends_at` None — it
     is O7 long) for `reference`. Commits."""
 
@@ -236,7 +238,7 @@ def follow_work_start(
     dealership_id: uuid.UUID,
     user_id: uuid.UUID,
     reference: Reference,
-    job: LabelledId,
+    job: LabelledJob | LabelledId,
     vehicle: LabelledId,
     started_at: dt.datetime,
     offered_minutes_left: int,
@@ -311,6 +313,7 @@ __all__ = [
     "BookingStatus",
     "ConfirmedWarning",
     "LabelledId",
+    "LabelledJob",
     "NotPlannedBecause",
     "OverruleBasis",
     "OverruledWarningRecord",
