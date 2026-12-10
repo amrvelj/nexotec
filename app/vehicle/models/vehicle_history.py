@@ -11,14 +11,29 @@ table's custody log it superseded was retired with that table (KAN-79).
 import datetime as dt
 import enum
 import uuid
+from typing import Any
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    Boolean,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    case,
+    func,
+    select,
+    type_coerce,
+)
+from sqlalchemy.orm import Mapped, column_property, mapped_column, relationship
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, utcnow
 from app.core.enum_type import StoredEnum
+from app.core.text_collation import TextSortKey
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
+from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 
 
@@ -110,3 +125,86 @@ class VehicleCustodyEvent(PrimaryKeyMixin, Base):
     event_date: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
     created_by: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+
+
+# --- KAN-461 PR-3: the Vehicles grid's worked-out columns ---------------------------------------
+#
+# The catalogue match's brand, model line and variant, the current mileage and the four equipment
+# lists, as read-only SQL expressions on `VehicleMdm`, so the grid (services/vehicle_grid.py) sorts
+# and filters them in SQL and its keyset cursor reads the value a row was ordered by. Never stored
+# (the mileage is computed at read time, FR-V-07: «nowhere for it to go stale»), deferred (no
+# other read pays for them), and named `grid_*` so no from-attributes read picks one up. Here, not
+# in vehicle_mdm.py, because they read this module's readings and the catalogue's tables, which
+# import `VehicleMdm` themselves.
+
+
+def _catalogue_value(value_column: Any, *joins: Any) -> Any:
+    stmt = select(value_column).select_from(ModelVariant)
+    for target, on in joins:
+        stmt = stmt.join(target, on)
+    return (
+        stmt.where(ModelVariant.id == VehicleMdm.catalogue_variant_id)
+        .limit(1)
+        .correlate_except(ModelVariant, *(target for target, _ in joins))
+        .scalar_subquery()
+    )
+
+
+_MAKE = _catalogue_value(
+    Brand.display_name,
+    (ModelGroup, ModelGroup.id == ModelVariant.model_group_id),
+    (Brand, Brand.id == ModelGroup.brand_id),
+)
+_MODEL = _catalogue_value(ModelGroup.name, (ModelGroup, ModelGroup.id == ModelVariant.model_group_id))
+_VARIANT = _catalogue_value(ModelVariant.name)
+# `services/vehicle_history.py::current_mileage`'s rule: the latest reading by reading date, an
+# implausible one included, ties by id.
+_MILEAGE = (
+    select(VehicleOdometerReading.value)
+    .where(VehicleOdometerReading.vehicle_id == VehicleMdm.id)
+    .order_by(VehicleOdometerReading.reading_date.desc(), VehicleOdometerReading.id.desc())
+    .limit(1)
+    .correlate_except(VehicleOdometerReading)
+    .scalar_subquery()
+)
+
+_GRID_TEXT_COLUMNS: dict[str, Any] = {
+    "grid_make": _MAKE,
+    "grid_model": _MODEL,
+    "grid_variant": _VARIANT,
+}
+for _name, _expression in _GRID_TEXT_COLUMNS.items():
+    # Word columns to the sort (`app.core.text_collation`): ordered under the collation.
+    setattr(VehicleMdm, _name, column_property(type_coerce(_expression, String()).label(_name), deferred=True))
+VehicleMdm.grid_mileage = column_property(type_coerce(_MILEAGE, Integer()).label("grid_mileage"), deferred=True)  # type: ignore[attr-defined]
+
+
+def grid_json_values(column: Any) -> Any:
+    """The text values of one equipment field, as a table of one column `value`: an array's
+    elements, an object's values (`provider_ausstattung`, one text per language). A JSON `null`
+    or SQL NULL is no value at all. Postgres only (`json_typeof`, the set-returning functions);
+    the fast SQLite lane skips the equipment columns."""
+
+    is_object = column is VehicleMdm.__table__.c.provider_ausstattung  # type: ignore[attr-defined]
+    kind, empty = ("object", func.json_build_object()) if is_object else ("array", func.json_build_array())
+    safe = case((func.json_typeof(column) == kind, column), else_=empty)
+    if is_object:
+        return func.json_each_text(safe).table_valued("key", "value").alias("grid_json_value")
+    return func.json_array_elements_text(safe).table_valued("value").alias("grid_json_value")
+
+
+def _first_json_value(column: Any) -> Any:
+    # A list sorts by its first value in the text order (ADR-190), as the contact grid's tags.
+    # The provider's texts sort by the first of all their languages, not the reader's (ADR-340,
+    # a known limit).
+    values = grid_json_values(column)
+    return select(func.min(TextSortKey(values.c.value))).select_from(values).scalar_subquery()
+
+
+for _name, _column in {
+    "grid_ausstattung_codes_sort": VehicleMdm.__table__.c.ausstattung_codes,  # type: ignore[attr-defined]
+    "grid_extras_sort": VehicleMdm.__table__.c.extras,  # type: ignore[attr-defined]
+    "grid_eigenschaften_sort": VehicleMdm.__table__.c.eigenschaften,  # type: ignore[attr-defined]
+    "grid_provider_ausstattung_sort": VehicleMdm.__table__.c.provider_ausstattung,  # type: ignore[attr-defined]
+}.items():
+    setattr(VehicleMdm, _name, column_property(type_coerce(_first_json_value(_column), String()).label(_name), deferred=True))

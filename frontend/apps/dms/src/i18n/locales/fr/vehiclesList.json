@@ -3,12 +3,26 @@
   "newVehicle": "Nouveau véhicule",
   "searchPlaceholder": "Rechercher n° de châssis, n° de véhicule, numéro souche ou plaque…",
   "loadError": "Échec du chargement des véhicules.",
+  "allVehiclesView": "Tous les véhicules",
   "columns": {
     "vehicleNumber": "N° véhicule",
     "vin": "N° de châssis",
+    "make": "Marque",
+    "model": "Modèle",
+    "variant": "Variante",
+    "firstRegistrationDate": "1re mise en circulation",
+    "mileage": "Kilométrage",
+    "status": "Statut",
     "stammnummer": "Numéro souche",
+    "typeApprovalNumber": "N° de réception",
     "matchStatus": "Correspondance catalogue",
-    "status": "Statut"
+    "identifierKind": "Identification",
+    "ausstattungCodes": "Codes d’équipement",
+    "extras": "Extras",
+    "eigenschaften": "Caractéristiques",
+    "providerAusstattung": "Équipement (fournisseur)",
+    "createdAt": "Créé",
+    "updatedAt": "Modifié"
   },
   "matchStatus": {
     "matched": "Correspondance trouvée",
@@ -19,6 +33,10 @@
     "exported": "Exporté",
     "scrapped": "Détruit",
     "stolen": "Volé"
+  },
+  "identifierKind": {
+    "vin": "VIN",
+    "chassis_number": "Numéro de châssis (avant 1981)"
   },
   "resolved": {
     "title": "Correspondance trouvée",
@@ -35,8 +53,8 @@
   },
   "emptyFilteredState": {
     "title": "Aucun véhicule correspondant",
-    "description": "Aucun véhicule ne correspond à votre recherche.",
-    "action": "Effacer la recherche"
+    "description": "Aucun véhicule ne correspond à votre recherche ou à vos filtres.",
+    "action": "Effacer la recherche et les filtres"
   },
   "selection": {
     "count": "{{count, number}} sélectionné(s)",

@@ -94,16 +94,16 @@
     "inactive": "(inactif)"
   },
   "notSet": {
-    "label": "Non défini",
+    "label": "Non renseigné",
     "actsAs": "Sans valeur, s'applique : {{value}}",
     "refuses": "Sans valeur, ce qui a besoin de ce réglage est refusé."
   },
   "inherited": "De l'entreprise : {{value}}",
   "inheritedMarker": "de l'entreprise",
-  "stale": "La valeur enregistrée ne convient plus – elle est considérée comme non définie",
+  "stale": "La valeur enregistrée ne convient plus – elle est considérée comme non renseignée",
   "staleClear": "Supprimer la valeur enregistrée",
   "clear": {
-    "dealership": "Non défini",
+    "dealership": "Non renseigné",
     "location": "Reprendre la valeur de l'entreprise"
   },
   "value": {

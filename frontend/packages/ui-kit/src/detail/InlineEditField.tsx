@@ -31,6 +31,10 @@ interface InlineEditFieldBaseProps {
    * look like an empty field: the settings screen's «not set» badge and a
    * location's inherited value. Without it, empty reads as an empty field. */
   emptyDisplay?: ReactNode;
+  /** KAN-923 (Anto, 2026-12-08, option 1) — an empty editable value shows
+   * its action instead of a blank: «Preis erfassen». Translated by the
+   * caller; without it, empty reads as `emptyLabel` (beside the pencil). */
+  emptyAction?: string;
   /** Raw value seeded into the editor; defaults to `value`. */
   editValue?: string;
   /** Persists the new value — throw to reject the edit. Given the actual
@@ -62,9 +66,10 @@ export type InlineEditFieldProps = InlineEditFieldBaseProps & InlineEditFieldRel
 
 /**
  * § UI/UX Core Principles — Detail Screens: "Editing is inline, not
- * modal. Hover a value to reveal a subtle purple.0 edit affordance;
- * click to edit in place; Enter saves, Esc cancels. Optimistic update
- * with rollback on 409, which offers a reload (FR-05)."
+ * modal. An editable value always shows a small pencil, at rest, not only
+ * on hover (KAN-923, amending the hover-only affordance); click to edit in
+ * place; Enter saves, Esc cancels. Optimistic update with rollback on 409,
+ * which offers a reload (FR-05)."
  *
  * Blur also saves (not just Enter) — inline editors that discard on
  * blur read as data loss the moment focus moves; Esc is the explicit,
@@ -75,6 +80,7 @@ export function InlineEditField({
   isEmpty,
   emptyLabel,
   emptyDisplay,
+  emptyAction,
   editValue,
   onSave,
   describeError,
@@ -85,7 +91,6 @@ export function InlineEditField({
   reloadLabel,
 }: InlineEditFieldProps) {
   const [editing, setEditing] = useState(false);
-  const [hovering, setHovering] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<{ text: string; conflict: boolean } | null>(null);
@@ -279,27 +284,90 @@ export function InlineEditField({
   }
 
   return (
+    <InlineEditDisplay
+      isEmpty={isEmpty}
+      emptyLabel={emptyLabel}
+      emptyDisplay={emptyDisplay}
+      emptyAction={emptyAction}
+      disabled={disabled}
+      onStartEdit={startEdit}
+    >
+      {value}
+    </InlineEditDisplay>
+  );
+}
+
+export interface InlineEditDisplayProps {
+  /** The value as shown outside edit mode. */
+  children: ReactNode;
+  isEmpty?: boolean;
+  /** Shown when `isEmpty` — translated by the caller. */
+  emptyLabel: string;
+  /** ADR-220 — drawn instead of `emptyLabel` when `isEmpty`. */
+  emptyDisplay?: ReactNode;
+  /** KAN-923 — the action an empty editable value shows («Preis erfassen»). */
+  emptyAction?: string;
+  disabled?: boolean;
+  onStartEdit: () => void;
+}
+
+/**
+ * KAN-923 (Anto, 2026-12-08, option 1) — how an editable value looks at
+ * rest: the value, or its empty action, and a small pencil that is always
+ * there (hover only strengthens it); a disabled value shows neither. The one
+ * look of every inline editable value: `InlineEditField` renders it, and an
+ * editor of its own (a contact's address) renders it too, so no screen draws
+ * its own affordance.
+ */
+export function InlineEditDisplay({
+  children,
+  isEmpty,
+  emptyLabel,
+  emptyDisplay,
+  emptyAction,
+  disabled,
+  onStartEdit,
+}: InlineEditDisplayProps) {
+  const [hovering, setHovering] = useState(false);
+  const editable = !disabled;
+  let shown: ReactNode;
+  if (!isEmpty) shown = <span>{children}</span>;
+  else if (emptyDisplay !== undefined) shown = emptyDisplay;
+  else if (emptyAction && editable)
+    shown = (
+      <span data-inline-edit-action style={{ color: purple[6], fontWeight: 500 }}>
+        {emptyAction}
+      </span>
+    );
+  else shown = <span style={{ fontStyle: "italic", color: slate[3] }}>{emptyLabel}</span>;
+  return (
     <span
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
-      onClick={startEdit}
+      onClick={editable ? onStartEdit : undefined}
+      data-inline-editable={editable ? "" : undefined}
       style={{
         display: "inline-flex",
         alignItems: "center",
         gap: 6,
-        cursor: disabled ? undefined : "pointer",
+        cursor: editable ? "pointer" : undefined,
         padding: "2px 6px",
         margin: "-2px -6px",
         borderRadius: radius.sm,
-        backgroundColor: hovering && !disabled ? purple[0] : undefined,
+        backgroundColor: hovering && editable ? purple[0] : undefined,
       }}
     >
-      {isEmpty && emptyDisplay !== undefined ? (
-        emptyDisplay
-      ) : (
-        <span style={{ fontStyle: isEmpty ? "italic" : undefined, color: isEmpty ? slate[3] : undefined }}>{isEmpty ? emptyLabel : value}</span>
+      {shown}
+      {editable && (
+        <Pencil
+          size={12}
+          // At rest a quiet secondary icon; on hover the action colour.
+          color={hovering ? purple[6] : slate[4]}
+          aria-hidden="true"
+          data-inline-edit-pencil=""
+          style={{ flexShrink: 0 }}
+        />
       )}
-      {hovering && !disabled && <Pencil size={14} color={purple[6]} aria-hidden="true" />}
     </span>
   );
 }

@@ -14,6 +14,26 @@ name: pr
 #
 # The job name `pr-light` is what main's branch protection is to require, with `nexotec/check`
 # (KAN-626, set by Anto) - do not rename it without changing the protection.
+#
+# KAN-909: its first step after the checkout posts `nexotec/check` from a cloud session's evidence
+# commit (KAN-647, ADR-129, part 2) - what the check-evidence workflow did as a job of its own,
+# billed a whole minute on every push. A cloud session cannot write the commit status (its GitHub
+# proxy answers 403), so its push hook carries the recorded check result as an empty evidence
+# commit on the PR's head; the step reads that commit and posts:
+#
+# - `success` only when the head carries the evidence marker, has one parent, is empty against
+#   it, and its tree is the tree its message names; the description says it came from an
+#   evidence commit (a session that cannot write the status);
+# - `error`, with the reason, for a head that carries the marker but fails one of those;
+# - nothing for any other head (a Mac session's push posts the status itself, KAN-625).
+#
+# The rules live in `evidence_verdict` in .claude/hooks/nexotec_hooks.py, beside the code that
+# writes the commit, and are pinned by its selftest. The step runs the PR head's own copy of that
+# file (a worktree of the head, never the merge ref the other steps check), as a pull_request
+# workflow runs the PR's own copy of this file: a guard against mistakes, not against a PR that
+# means to cheat. The status says what the session's hook recorded - it is not an independent run
+# (Route B, ADR-128); the evidence is not signed (ADR-129). Not for a fork's PR: it gets a
+# read-only token and was not pushed by a session.
 
 on:
   pull_request:
@@ -31,17 +51,57 @@ jobs:
     name: pr-light
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # `statuses: write` for the evidence step alone (KAN-909, ADR-341): the workflow's default stays
+    # read-only. A job's token is the job's, not a step's, so the job keeps it from everything else:
+    # checkout does not leave it in .git/config (`persist-credentials: false`), no `run:` step but
+    # the evidence step is given it, and the secret scan runs TruffleHog's image with nothing passed
+    # in rather than its action; GitHub's own actions and Docker's build actions below are handed
+    # it, as every job's are. That keeps it from anything that only reads files or the environment.
+    # It is not a wall: the runner user may use sudo, so any code the job runs (the PR's own and
+    # its dependencies' install hooks included) could read it from the runner's memory and post a
+    # status. ADR-341 accepts that residual.
+    permissions:
+      contents: read
+      statuses: write
     steps:
       - uses: actions/checkout@v4
         with:
-          # TruffleHog scans the PR's commits (base..head), so it needs the history.
+          # TruffleHog scans the PR's commits (base..head), so it needs the history; the
+          # evidence step reads the head commit and its parent from it too.
           fetch-depth: 0
+          persist-credentials: false
+      - name: post nexotec/check from a cloud session's evidence commit (KAN-647, KAN-909)
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The PR head's own copy of the rules, not the merge ref's.
+          git worktree add --detach "$RUNNER_TEMP/pr-head" "$HEAD_SHA"
+          verdict="$(cd "$RUNNER_TEMP/pr-head" && python3 .claude/hooks/nexotec_hooks.py cli evidence-verdict "$HEAD_SHA")"
+          git worktree remove --force "$RUNNER_TEMP/pr-head"
+          state="$(jq -r '.state // empty' <<<"$verdict")"
+          if [ -z "$state" ]; then
+            echo "The head carries no evidence marker: nothing to post."
+            exit 0
+          fi
+          description="$(jq -r '.description' <<<"$verdict")"
+          echo "nexotec/check = $state: $description"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+            -f state="$state" -f context="nexotec/check" -f description="$description" >/dev/null
       # Every check below runs even when an earlier one failed (`!cancelled()`), so
       # one red run shows every problem; the job is red if any step is.
+      # The PR's commits (base..head), verified findings only; `--fail` turns a finding red. The
+      # image gets the checkout read-only and no token (see the job's permissions above).
       - name: secret scan (TruffleHog, verified findings only)
-        uses: trufflesecurity/trufflehog@main
-        with:
-          extra_args: --only-verified
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" ghcr.io/trufflesecurity/trufflehog:latest \
+            git file:///repo --since-commit "$BASE_SHA" --branch "$HEAD_SHA" \
+            --only-verified --fail --no-update
       - uses: actions/setup-python@v5
         if: ${{ !cancelled() }}
         with:

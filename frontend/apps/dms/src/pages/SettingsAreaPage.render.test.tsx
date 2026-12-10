@@ -164,7 +164,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(await screen.findByRole('heading', { name: 'Werkstatt (Test)' })).toBeInTheDocument()
     const unit = await cellOf('Zeiteinheit', 'Betrieb')
     // A badge of its own (Anto, 2026-11-25; ADR-220), never the empty-field italic.
-    const notSet = unit.getByText('Nicht gesetzt')
+    const notSet = unit.getByText('Nicht angegeben')
     expect(notSet.style.border).not.toBe('') // the kit Badge's outline
     expect(notSet.style.fontStyle).not.toBe('italic')
     expect(unit.getByText('Ohne Wert gilt: Stunden')).toBeInTheDocument()
@@ -173,7 +173,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     // Never «off» or zero for a switch that is not set.
     expect(vat.queryByText('Aus')).toBeNull()
     const fee = await rowOf('Kleinteilepauschale')
-    expect(fee.getByText('Gespeicherter Wert passt nicht mehr – gilt als nicht gesetzt')).toBeInTheDocument()
+    expect(fee.getByText('Gespeicherter Wert passt nicht mehr – gilt als nicht angegeben')).toBeInTheDocument()
   })
 
   it('shows a location without a value of its own with the Betrieb’s value, marked as inherited', async () => {
@@ -189,7 +189,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(nord.queryByText('vom Betrieb')).toBeNull()
     for (const column of ['Hauptsitz', 'Nord'] as const) {
       const vat = await cellOf('Preise inkl. MwSt. erfasst', column)
-      expect(vat.getByText('Nicht gesetzt')).toBeInTheDocument()
+      expect(vat.getByText('Nicht angegeben')).toBeInTheDocument()
       expect(vat.getByText('vom Betrieb')).toBeInTheDocument()
     }
     expect((await rowOf('Wartezeit')).getByText('Einrichtung')).toBeInTheDocument() // a setup-checklist item
@@ -300,7 +300,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(within(entries[0]).getByText('10 Minuten → 15 Minuten')).toBeInTheDocument()
     expect(within(entries[0]).getByText('Aktuell')).toBeInTheDocument()
     expect(within(entries[1]).getByText('Beat Keller')).toBeInTheDocument()
-    expect(within(entries[1]).getByText('Nicht gesetzt → 10 Minuten')).toBeInTheDocument()
+    expect(within(entries[1]).getByText('Nicht angegeben → 10 Minuten')).toBeInTheDocument()
     // The current value is not offered for restore, nor an earlier entry
     // holding the same value (it would add nothing); a different one is.
     expect(within(entries[0]).queryByRole('button', { name: /wiederherstellen/ })).toBeNull()
@@ -355,7 +355,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
   it('a click and blur on a value that no longer fits writes nothing', async () => {
     const backend = renderArea([])
     const user = userEvent.setup()
-    await user.click((await cellOf('Kleinteilepauschale', 'Betrieb')).getByText('Nicht gesetzt'))
+    await user.click((await cellOf('Kleinteilepauschale', 'Betrieb')).getByText('Nicht angegeben'))
     await screen.findByRole('textbox', { name: 'Kleinteilepauschale · Betrieb' })
     await user.click(document.body)
     await user.keyboard('{Tab}')
@@ -375,7 +375,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(call.headers.get('If-Match')).toBe('2')
   })
 
-  it('choosing «Nicht gesetzt» clears a stale choice (never mistaken for an untouched blur)', async () => {
+  it('choosing «Nicht angegeben» clears a stale choice (never mistaken for an untouched blur)', async () => {
     const staleUnit: AreaSettingsRead = {
       ...AREA,
       settings: AREA.settings.map((setting) =>
@@ -394,8 +394,8 @@ describe('SettingsAreaPage (KAN-805)', () => {
       { route: '/administration/settings/testarea' },
     )
     const user = userEvent.setup()
-    await user.click((await cellOf('Zeiteinheit', 'Betrieb')).getByText('Nicht gesetzt'))
-    await user.click(await screen.findByRole('option', { name: 'Nicht gesetzt' }))
+    await user.click((await cellOf('Zeiteinheit', 'Betrieb')).getByText('Nicht angegeben'))
+    await user.click(await screen.findByRole('option', { name: 'Nicht angegeben' }))
     await waitFor(() => expect(backend.callsTo(/time_unit$/, 'PUT')).toHaveLength(1))
     const call = backend.callsTo(/time_unit$/, 'PUT')[0]
     expect(call.body).toEqual({ value: null })
@@ -419,7 +419,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: 'Verlauf: Kleinteilepauschale' }))
     const history = within(await screen.findByRole('list', { name: 'Verlauf' }))
-    expect(history.getByRole('button', { name: '«Nicht gesetzt» wiederherstellen' })).toBeInTheDocument()
+    expect(history.getByRole('button', { name: '«Nicht angegeben» wiederherstellen' })).toBeInTheDocument()
   })
 
   it('an unknown area is titled «Einstellungen», never by a missing key', async () => {

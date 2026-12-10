@@ -3,12 +3,26 @@
   "newVehicle": "Nuovo veicolo",
   "searchPlaceholder": "Cerca telaio, numero veicolo, numero base o targa…",
   "loadError": "Impossibile caricare i veicoli.",
+  "allVehiclesView": "Tutti i veicoli",
   "columns": {
     "vehicleNumber": "N. veicolo",
     "vin": "Telaio",
+    "make": "Marca",
+    "model": "Modello",
+    "variant": "Variante",
+    "firstRegistrationDate": "1a immatricolazione",
+    "mileage": "Chilometraggio",
+    "status": "Stato",
     "stammnummer": "Numero base",
+    "typeApprovalNumber": "N. omologazione",
     "matchStatus": "Corrispondenza catalogo",
-    "status": "Stato"
+    "identifierKind": "Identificazione",
+    "ausstattungCodes": "Codici di dotazione",
+    "extras": "Extra",
+    "eigenschaften": "Caratteristiche",
+    "providerAusstattung": "Dotazione (fornitore)",
+    "createdAt": "Creato",
+    "updatedAt": "Modificato"
   },
   "matchStatus": {
     "matched": "Corrisposto",
@@ -19,6 +33,10 @@
     "exported": "Esportato",
     "scrapped": "Rottamato",
     "stolen": "Rubato"
+  },
+  "identifierKind": {
+    "vin": "VIN",
+    "chassis_number": "Numero di telaio (prima del 1981)"
   },
   "resolved": {
     "title": "Corrispondenza trovata",
@@ -35,8 +53,8 @@
   },
   "emptyFilteredState": {
     "title": "Nessun veicolo corrispondente",
-    "description": "Nessun veicolo corrisponde alla sua ricerca.",
-    "action": "Cancella ricerca"
+    "description": "Nessun veicolo corrisponde alla sua ricerca o ai suoi filtri.",
+    "action": "Cancella ricerca e filtri"
   },
   "selection": {
     "count": "{{count, number}} selezionati",

@@ -10,13 +10,15 @@ On success it records "pass" for the exact git tree it verified (see
 commit being pushed, so a pass is only valid for the code it actually ran on.
 
 Route B (KAN-610, KAN-624): this check is the merge gate of a pull request.
-GitHub runs only pr.yml's one light job (`pr-light`: secret scan, ruff, mypy +
-render.yaml, import-linter, docker build) per PR, drafts included (KAN-653), and the full suite of
+GitHub runs only pr.yml's one light job (`pr-light`: the evidence commit's
+`nexotec/check` (KAN-909), secret scan, ruff, the rule-glob guard, mypy, render.yaml,
+import-linter, docker build) per PR, drafts included (KAN-653), and the full suite of
 .github/workflows/test.yml once a night on main. The lanes mirror that nightly
-suite, including both migration jobs (the round trip with seed + downgrade, and
-the upgrade from main's heads with the seed verified). Not mirrored here:
-secret-scan and docker-build (pr-light runs them), outbox-worker-smoke-test
-(the nightly run does). A change to a workflow runs every lane.
+suite, including both migration parts of its `postgres-smoke` job (the round trip
+with seed + downgrade, and the upgrade from main's heads with the seed verified).
+Not mirrored here: the secret scan and the docker build (steps of pr-light and of
+the nightly `static` job) and the outbox worker part of `postgres-smoke` (KAN-908
+folded those jobs into steps). A change to a workflow runs every lane.
 
 KAN-530: lanes are chosen by the tree a changed file is in, but some tests read
 the other tree. The SPA's backend-reading twin runs in the backend lane (KAN-732);
@@ -485,7 +487,7 @@ def lane_config():
 def lane_deploy():
     # Validates render.yaml against the vendored copy of Render's Blueprint schema
     # (scripts/dev/render.yaml.schema.json, provenance in the .meta.json next to it);
-    # CI's mypy job runs the same script as its last step, so the two stay in step.
+    # pr-light and the nightly `static` job run the same script as a step, so the two stay in step.
     return step("render.yaml validates against Render's Blueprint schema (KAN-236)",
                 [PY, "scripts/check_render_yaml.py"])
 
@@ -522,7 +524,7 @@ def backend_pytest(parallel=True):
 
 
 def ci_downgrade_target():
-    """The revision CI's migration-smoke-test downgrades to (kept in sync by reading the workflow)."""
+    """The revision the nightly `postgres-smoke` job downgrades to (kept in sync by reading the workflow)."""
     try:
         text = open(os.path.join(ROOT, ".github", "workflows", "test.yml")).read()
     except OSError:
@@ -567,8 +569,9 @@ def alembic_heads(ini, cwd):
 
 
 def lane_migrations():
-    """CI's two migration jobs: the round trip on an empty database (upgrade, seed,
-    downgrade, upgrade) and the upgrade from main's heads with seeded rows verified."""
+    """The two migration parts of the nightly `postgres-smoke` job: the round trip on an empty
+    database (upgrade, seed, downgrade, upgrade) and the upgrade from main's heads with seeded
+    rows verified."""
     if not ensure_postgres():
         print("\nPostgres not reachable - migration smoke test cannot run.")
         return False
@@ -588,9 +591,9 @@ def lane_migrations():
         ok = ok and step("round trip: alembic upgrade heads (again)", [alembic, "upgrade", "heads"], env=env)
     else:
         print("\n(no `alembic downgrade <rev>` step found in test.yml - downgrade not exercised)")
-    # KAN-341: as CI's migration-smoke-test (KAN-251), the migrated schema is the models', exactly.
+    # KAN-341: as the nightly `postgres-smoke` job (KAN-251), the migrated schema is the models', exactly.
     ok = ok and step("round trip: the migrated schema matches the models (KAN-251, KAN-341)", schema_diff, env=env)
-    # As CI's migration-smoke-test: two overlapping upgrades, each trial on its own throwaway database.
+    # As the nightly `postgres-smoke` job: two overlapping upgrades, each trial on its own throwaway database.
     ok = ok and step("concurrent: two alembic upgrade heads 0.2 s apart (KAN-92)",
                      [PY, "scripts/check_concurrent_alembic_upgrade.py", "--repeat", "3"], env=env)
     if not ok:
@@ -754,7 +757,7 @@ def main(argv):
         tree_before[:12], len(files), ", ".join(lanes) or "none (nothing that any lane covers changed)"))
     outside = [] if full else uncovered(files)
     if outside:
-        print("No local lane covers: {} - CI's other jobs (docker build, secret scan) still run on the PR."
+        print("No local lane covers: {} - pr-light's other steps (docker build, secret scan) still run on the PR."
               .format(", ".join(outside[:12]) + (" ..." if len(outside) > 12 else "")))
     runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast),
                "migrations": lane_migrations, "api-types": lane_api_types, "frontend": lane_frontend,

@@ -94,16 +94,16 @@
     "inactive": "(inaktiv)"
   },
   "notSet": {
-    "label": "Nicht gesetzt",
+    "label": "Nicht angegeben",
     "actsAs": "Ohne Wert gilt: {{value}}",
     "refuses": "Ohne Wert wird abgelehnt, was diese Einstellung braucht."
   },
   "inherited": "Vom Betrieb: {{value}}",
   "inheritedMarker": "vom Betrieb",
-  "stale": "Gespeicherter Wert passt nicht mehr – gilt als nicht gesetzt",
+  "stale": "Gespeicherter Wert passt nicht mehr – gilt als nicht angegeben",
   "staleClear": "Gespeicherten Wert entfernen",
   "clear": {
-    "dealership": "Nicht gesetzt",
+    "dealership": "Nicht angegeben",
     "location": "Wert des Betriebs übernehmen"
   },
   "value": {

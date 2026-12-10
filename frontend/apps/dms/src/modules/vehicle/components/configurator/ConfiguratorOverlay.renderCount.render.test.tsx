@@ -6,7 +6,7 @@ import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, catalogueVariant } from '../../test/configuratorFixtures'
-import { CODED_FIELDS, SPEC_FIELD_GROUPS, specFieldLabelKey } from '../../configurationOptions'
+import { ALL_SPEC_FIELDS, CODED_FIELDS, SPEC_SECTIONS, specFieldsOf, specFieldLabelKey } from '../../configurationOptions'
 import { ConfiguratorOverlay } from './ConfiguratorOverlay'
 
 // KAN-335 (Anto, 2026-11-03, option A) — the draft lives in one state, so
@@ -61,11 +61,16 @@ function install() {
 }
 
 const specLabel = (key: string) => i18n.t(specFieldLabelKey(key))
-const POWERTRAIN = SPEC_FIELD_GROUPS.find((g) => g.titleKey === 'configurator.spec.groups.powertrain')!
-const OTHER_SPEC_LABELS = SPEC_FIELD_GROUPS.filter((g) => g !== POWERTRAIN).flatMap((g) =>
-  g.fields.map((f) => specLabel(f.key as string)),
+const POWERTRAIN = SPEC_SECTIONS.find((s) => s.id === 'powertrain')!
+const OTHER_SPEC_LABELS = SPEC_SECTIONS.filter((s) => s !== POWERTRAIN).flatMap((s) =>
+  specFieldsOf(s).map((f) => specLabel(f.key as string)),
 )
-const ALL_SPEC_LABELS = SPEC_FIELD_GROUPS.flatMap((g) => g.fields.map((f) => specLabel(f.key as string)))
+// KAN-923: each spec field is memoised on its own — a keystroke re-renders
+// that field alone, never its neighbours in the same section either.
+const OTHER_POWERTRAIN_LABELS = specFieldsOf(POWERTRAIN)
+  .filter((f) => f.key !== 'ps')
+  .map((f) => specLabel(f.key as string))
+const ALL_SPEC_LABELS = ALL_SPEC_FIELDS.map((f) => specLabel(f.key as string))
 const CODED_LABELS = CODED_FIELDS.map((f) => i18n.t(f.labelKey))
 
 const rendersOf = (labels: string[]) => Object.fromEntries(labels.map((l) => [l, renders.get(l) ?? 0]))
@@ -85,7 +90,7 @@ async function openManualConfiguration() {
 describe('ConfiguratorOverlay — a keystroke re-renders only its own group (KAN-335)', () => {
   beforeEach(() => renders.clear())
 
-  it('typing in «PS» re-renders the powertrain group only: no other spec group, no coded select', async () => {
+  it('typing in «PS» re-renders that field only: no other spec field, no coded select', async () => {
     const user = await openManualConfiguration()
     const ps = screen.getByRole('textbox', { name: specLabel('ps') })
     // Let every list settle, then count from zero.
@@ -98,6 +103,7 @@ describe('ConfiguratorOverlay — a keystroke re-renders only its own group (KAN
     expect(ps).toHaveValue('150')
     expect(renders.get(specLabel('ps')) ?? 0).toBeGreaterThan(0)
     expect(rendersOf(OTHER_SPEC_LABELS)).toEqual(none(OTHER_SPEC_LABELS))
+    expect(rendersOf(OTHER_POWERTRAIN_LABELS)).toEqual(none(OTHER_POWERTRAIN_LABELS))
     expect(rendersOf(CODED_LABELS)).toEqual(none(CODED_LABELS))
   })
 

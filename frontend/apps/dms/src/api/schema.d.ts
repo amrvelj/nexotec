@@ -7575,6 +7575,26 @@ export interface paths {
         patch: operations["update_brand_v1_vehicle_mdm_brands__brand_id__patch"];
         trace?: never;
     };
+    "/v1/vehicle-mdm/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vehicle Grid Schema
+         * @description KAN-461: the Vehicles grid's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The Kontrollschild is not a field: it is found by exact match in the search box (`q`, FR-V-06; ADR-039).
+         */
+        get: operations["get_vehicle_grid_schema_v1_vehicle_mdm_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/vehicle-mdm/lookup": {
         parameters: {
             query?: never;
@@ -7646,7 +7666,8 @@ export interface paths {
          *     loose: a half-typed vehicle number (`F-0001`) or VIN prefix (`VF1`)
          *     looks like a plate, and must still filter; a real identifier that
          *     matches nothing filters to an empty page, i.e. "no such vehicle".
-         *     `sort`, the cursor and the count apply to `filtered` only.
+         *     `sort`, `filter`, the cursor and the count apply to `filtered` only;
+         *     a malformed `sort` or `filter` is 422 even when `q` resolves.
          *
          *     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
          *     "resolves above the grid") by reading the unfiltered page itself.
@@ -21311,6 +21332,77 @@ export interface components {
             contactId: string;
             role: components["schemas"]["VehiclePartyRole"];
         };
+        /**
+         * VehicleIdentifierKind
+         * @description What a record's `vin` holds (KAN-535, ADR-103 as amended). A car
+         *     first registered before 1981 may carry a chassis number of 1–17 letters
+         *     and digits that is no ISO 3779 VIN (KAN-353); its record is unique by
+         *     that number together with its make (Anto, 2026-11-13, option A), since
+         *     short chassis numbers repeat across makes.
+         * @enum {string}
+         */
+        VehicleIdentifierKind: "vin" | "chassis_number";
+        /**
+         * VehicleListItem
+         * @description KAN-461 PR-3: one row of the Vehicles grid — the record and every column
+         *     the grid schema names (ADR-060: every persisted field is available as a
+         *     column), the worked-out ones read with the page. The Kontrollschild is not
+         *     one of them (ADR-039: found by exact match in the search box).
+         */
+        VehicleListItem: {
+            /** Ausstattungcodes */
+            ausstattungCodes?: string[];
+            catalogueMatchStatus: components["schemas"]["CatalogueMatchStatus"];
+            /** Cataloguevariantid */
+            catalogueVariantId: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Eigenschaften */
+            eigenschaften?: string[];
+            /** Extras */
+            extras?: string[];
+            /** Firstregistrationdate */
+            firstRegistrationDate: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            identifierKind: components["schemas"]["VehicleIdentifierKind"];
+            /** Make */
+            make?: string | null;
+            /** Mergedintovehicleid */
+            mergedIntoVehicleId: string | null;
+            /** Mileage */
+            mileage?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Providerausstattung */
+            providerAusstattung?: {
+                [key: string]: string;
+            };
+            /** Stammnummer */
+            stammnummer: string | null;
+            /** Typeapprovalnumber */
+            typeApprovalNumber: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Variant */
+            variant?: string | null;
+            /** Vehiclenumber */
+            vehicleNumber: string;
+            vehicleStatus: components["schemas"]["VehicleStatus"];
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string;
+        };
         /** VehicleMdmCreate */
         VehicleMdmCreate: {
             /** Cataloguevariantid */
@@ -21403,7 +21495,7 @@ export interface components {
         /** VehicleMdmPage */
         VehicleMdmPage: {
             /** Items */
-            items: components["schemas"]["VehicleMdmRead"][];
+            items: components["schemas"]["VehicleListItem"][];
             /** Nextcursor */
             nextCursor: string | null;
             /** Total */
@@ -41052,6 +41144,39 @@ export interface operations {
             };
         };
     };
+    get_vehicle_grid_schema_v1_vehicle_mdm_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_shared_identity_v1_vehicle_mdm_lookup_get: {
         parameters: {
             query?: {
@@ -41173,7 +41298,9 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                /** @description e.g. 'vin:asc,vehicleStatus:desc' */
+                /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed with each other and with `q`'s filter). Fields, operators and enum values come from `GET /v1/vehicle-mdm/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, day counts 0–36500; relative dates resolve in Europe/Zurich. Applies to `filtered` only. */
+                filter?: string[] | null;
+                /** @description Any grid-schema field, e.g. 'make:asc,mileage:desc' */
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;

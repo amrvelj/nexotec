@@ -137,7 +137,10 @@ class VehicleMdm(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     )
     vehicle_number: Mapped[str] = mapped_column(String(16), nullable=False, index=True, info=IDENTIFIER_TEXT)
     stammnummer: Mapped[str | None] = mapped_column(String(9), nullable=True, index=True, info=IDENTIFIER_TEXT)
-    type_approval_number: Mapped[str | None] = mapped_column(String(6), nullable=True, index=True)
+    # A code (the Typengenehmigung), sorted in byte order like the VIN (ADR-190; KAN-461 PR-3).
+    type_approval_number: Mapped[str | None] = mapped_column(
+        String(6), nullable=True, index=True, info=IDENTIFIER_TEXT
+    )
     first_registration_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
 
     catalogue_variant_id: Mapped[uuid.UUID | None] = mapped_column(

@@ -73,6 +73,7 @@ from app.vehicle.services.stock_purchase_record import (
     backfill_from_stock_purchase,
     count_unapplied_stock_purchase_facts,
 )
+from app.vehicle.services.vehicle_grid import vehicle_grid_schema
 from app.vehicle.services.vin_correction import VIN_CORRECTED_EVENT, CorrectedVehicleVin
 from app.vehicle.services.vin_correction import correct_vehicle_vin as _correct_vehicle_vin
 from app.vehicle.services.vin_correction import find_other_record_carrying as _find_other_record_carrying
@@ -776,6 +777,7 @@ __all__ = [
     "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",
+    "vehicle_grid_schema",
     "vehicle_is_merged",
     "vehicle_reference_check",
     "vehicle_vin_differs",

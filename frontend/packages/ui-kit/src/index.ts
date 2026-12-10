@@ -68,3 +68,5 @@ export * from "./detail/OverviewCard";
 export * from "./detail/InlineEditField";
 export * from "./detail/SpecGrid";
 export * from "./detail/ProgressiveDisclosure";
+export * from "./detail/FoldableSection";
+export * from "./detail/FieldGrid";

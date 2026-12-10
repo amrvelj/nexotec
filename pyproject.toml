@@ -80,8 +80,8 @@ dev = [
     "ruff>=0.16,<0.17",
     "mypy>=1.19,<2.0",
     # KAN-236: scripts/check_render_yaml.py validates render.yaml against Render's
-    # Blueprint schema (the `deploy` lane of scripts/dev/check and a step in CI's
-    # mypy job). PyYAML is declared because that script imports it (so does the
+    # Blueprint schema (the `deploy` lane of scripts/dev/check and a step of pr-light and
+    # of the nightly `static` job). PyYAML is declared because that script imports it (so does the
     # render.yaml mail test, KAN-397; it used to arrive only through uvicorn[standard]); the stub
     # packages keep `mypy app scripts` honest about both libraries.
     "jsonschema>=4.23,<5.0",

@@ -13,12 +13,13 @@ from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
-from app.core.pagination import SortPageParams
+from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import require_write
-from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
+from app.core.sorting import SortField
 from app.db import get_db
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import (
+    VehicleListItem,
     VehicleMdmCreate,
     VehicleMdmCreateResult,
     VehicleMdmDetailRead,
@@ -31,6 +32,7 @@ from app.vehicle.schemas.vehicle_mdm import (
     VehicleStockItemLink,
 )
 from app.vehicle.services import plate as plate_service
+from app.vehicle.services import vehicle_grid
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
 from app.vehicle.services.merge import merge_vehicle_records
 from app.vehicle.services.plate_read_guard import read_plate_history
@@ -40,28 +42,45 @@ from app.vehicle.services.stock_holding import held_stock_item
 router = APIRouter(tags=["vehicle-mdm"], route_class=IdempotentRoute)
 settings = get_settings()
 
-# KAN-161 (U-02/U-03): every column of the vehicle list is sortable, and
-# each one is indexed — vehicle_number/vin/stammnummer since rev
-# 5c7e33d9cc78, the two statuses since rev a9d4c2e7f1b3. The statuses sort
-# by their stored code, not by the translated label the grid shows.
-VEHICLE_MDM_SORT_FIELDS: dict[str, object] = {
-    "vehicleNumber": VehicleMdm.vehicle_number,
-    "vin": VehicleMdm.vin,
-    "stammnummer": VehicleMdm.stammnummer,
-    "catalogueMatchStatus": VehicleMdm.catalogue_match_status,
-    "vehicleStatus": VehicleMdm.vehicle_status,
-}
-# Declared per grid (FR-UI-01). Vehicle numbers are allocated in creation
-# order, so this keeps the list's previous (created_at) order, on an index.
+# KAN-461 PR-3: every column sorts and filters through the one registry
+# (services/vehicle_grid.py; app.core.list_query), and the search's default
+# order is the registry's `DEFAULT_VEHICLE_SORT`, not this. This hand-built
+# copy of it is read only by test_sorted_cursor_must_match_sort.py's check
+# of the fixed default orders, as Stock and Contacts keep theirs. Vehicle
+# numbers are allocated in creation order, so the order is the list's
+# previous one, on an index.
 _DEFAULT_VEHICLE_MDM_SORT = [
     SortField(api_name="vehicleNumber", column=VehicleMdm.vehicle_number, direction="asc", nullable=False)
 ]
 
 
+@router.get(
+    "/vehicle-mdm/grid-schema",
+    response_model=GridSchemaRead,
+    description=(
+        "KAN-461: the Vehicles grid's column registry — every field, its type, the conditions `filter` takes on "
+        "it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. "
+        "The Kontrollschild is not a field: it is found by exact match in the search box (`q`, FR-V-06; ADR-039)."
+    ),
+)
+def get_vehicle_grid_schema(principal: Principal = Depends(get_current_principal)):
+    return vehicle_grid.vehicle_grid_schema()
+
+
 @router.get("/vehicle-mdm/search", response_model=VehicleSearchResult)
 def search_vehicles(
     q: str = "",
-    sort: str | None = Query(default=None, description="e.g. 'vin:asc,vehicleStatus:desc'"),
+    filter: list[str] | None = Query(
+        default=None,
+        description=(
+            "KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed with each other and "
+            "with `q`'s filter). Fields, operators and enum values come from `GET /v1/vehicle-mdm/grid-schema`; "
+            "anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, "
+            "invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, day "
+            "counts 0–36500; relative dates resolve in Europe/Zurich. Applies to `filtered` only."
+        ),
+    ),
+    sort: str | None = Query(default=None, description="Any grid-schema field, e.g. 'make:asc,mileage:desc'"),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     principal: Principal = Depends(get_current_principal),
@@ -78,14 +97,17 @@ def search_vehicles(
     loose: a half-typed vehicle number (`F-0001`) or VIN prefix (`VF1`)
     looks like a plate, and must still filter; a real identifier that
     matches nothing filters to an empty page, i.e. "no such vehicle".
-    `sort`, the cursor and the count apply to `filtered` only.
+    `sort`, `filter`, the cursor and the count apply to `filtered` only;
+    a malformed `sort` or `filter` is 422 even when `q` resolves.
 
     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
     "resolves above the grid") by reading the unfiltered page itself.
     """
 
-    sort_fields = parse_sort(sort, allowed=VEHICLE_MDM_SORT_FIELDS) or _DEFAULT_VEHICLE_MDM_SORT
-    params = SortPageParams(limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields)
+    query = parse_list_query(
+        vehicle_grid.VEHICLE_COLUMNS, filters=filter, sort=sort, default_sort=vehicle_grid.DEFAULT_VEHICLE_SORT,
+        limit=limit, cursor=cursor,
+    )
 
     resolution = resolve_identifier(db, q, group_id=principal.group_id) if q else None
     if resolution is not None and (resolution.resolved or resolution.picker_candidates):
@@ -95,7 +117,7 @@ def search_vehicles(
             filtered=_page([], None, 0, False),
         )
 
-    rows, next_cursor, total, total_is_estimate = filter_vehicles(db, query=q or None, params=params)
+    rows, next_cursor, total, total_is_estimate = filter_vehicles(db, text=q or None, query=query)
     return VehicleSearchResult(
         resolved=None,
         picker_candidates=[],
@@ -130,9 +152,26 @@ def _search_hit(db: Session, vehicle: VehicleMdm, principal: Principal) -> Vehic
     return VehicleSearchHit(**read.model_dump(), current_plate=current_plate)
 
 
+def _list_item(vehicle: VehicleMdm) -> VehicleListItem:
+    """A grid row: the record and the worked-out cells (KAN-461 PR-3) — read from the
+    row's own `grid_*` expressions, loaded with the page (`filter_vehicles`)."""
+
+    read = VehicleMdmRead.model_validate(vehicle, from_attributes=True)
+    return VehicleListItem(
+        **read.model_dump(),
+        variant=vehicle.trim,
+        mileage=vehicle.grid_mileage,  # type: ignore[attr-defined]
+        identifier_kind=vehicle.identifier_kind,
+        ausstattung_codes=vehicle.ausstattung_codes or [],
+        extras=vehicle.extras or [],
+        eigenschaften=vehicle.eigenschaften or [],
+        provider_ausstattung=vehicle.provider_ausstattung or {},
+    )
+
+
 def _page(rows: list[VehicleMdm], next_cursor: str | None, total: int, total_is_estimate: bool) -> VehicleMdmPage:
     return VehicleMdmPage(
-        items=[VehicleMdmRead.model_validate(v, from_attributes=True) for v in rows],
+        items=[_list_item(v) for v in rows],
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,

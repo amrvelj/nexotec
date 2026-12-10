@@ -5,7 +5,8 @@ import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
-import type { VehicleMdmRead, VehicleSearchResult } from '../../../api/types'
+import gridSchemas from '../../../api/gridSchemas.json'
+import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { VehiclesListPage } from './VehiclesListPage'
 
 // KAN-161 — the Vehicles list sorted nothing server-side and never loaded
@@ -26,7 +27,7 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-function makeVehicle(n: number): VehicleMdmRead {
+function makeVehicle(n: number): VehicleListItem {
   const number = `F-${String(n).padStart(6, '0')}`
   return {
     id: `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`,
@@ -38,17 +39,18 @@ function makeVehicle(n: number): VehicleMdmRead {
     catalogueVariantId: null,
     catalogueMatchStatus: 'unverified',
     vehicleStatus: 'active',
+    identifierKind: 'vin',
     mergedIntoVehicleId: null,
     version: 1,
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
-  } as VehicleMdmRead
+  }
 }
 
 const PAGE_ONE = [makeVehicle(1), makeVehicle(2)]
 const PAGE_TWO = [makeVehicle(3)]
 
-function page(items: VehicleMdmRead[], nextCursor: string | null): VehicleSearchResult {
+function page(items: VehicleListItem[], nextCursor: string | null): VehicleSearchResult {
   return { resolved: null, pickerCandidates: [], filtered: { items, nextCursor, total: 3, totalIsEstimate: false } }
 }
 
@@ -101,13 +103,14 @@ describe('VehiclesListPage — server-side sort and cursor paging (KAN-161)', ()
     expect(screen.getByTestId('location-search').textContent).toContain('sort=vin%3Aasc')
   })
 
-  it('every column offers a server-side sort', async () => {
+  it('every column shown by default offers a server-side sort (KAN-461 PR-3: the served schema says which)', async () => {
     installFakeBackend([searchRoute])
 
     renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
     await screen.findByText('F-000001')
 
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/vehicle-mdm/search']
     const sortable = screen.getAllByRole('columnheader').filter((h) => h.getAttribute('aria-sort') !== null)
-    expect(sortable).toHaveLength(5)
+    expect(sortable).toHaveLength(schema.fields.filter((f) => f.defaultVisible).length)
   })
 })

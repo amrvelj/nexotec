@@ -3,7 +3,8 @@ times the largest expected business, against Anto's budget (2026-11-15):
 **p95 ≤ 250 ms server-side per list request** (the first page with its count,
 any sort or filter). It knows no context: each grid's script
 (`measure_list_query_performance.py` for Stock,
-`measure_contact_list_query_performance.py` for Contacts) seeds its own
+`measure_contact_list_query_performance.py` for Contacts,
+`measure_vehicle_list_query_performance.py` for Vehicles) seeds its own
 context's rows and hands its registry here (ADR-047: a script writes one
 context).
 
@@ -55,6 +56,8 @@ class Grid:
     tables: tuple[str, ...]
     role: str
     scoped_by_group: bool = False
+    # Where the page's rows are in the response (Vehicles answers `filtered.items`, KAN-461 PR-3).
+    items_path: tuple[str, ...] = ("items",)
 
 
 def _admin_url(url: str, database: str) -> str:
@@ -161,7 +164,10 @@ def _measure(grid: "Grid", args, url: str) -> int:
     results: list[tuple[str, float, float, float, dict]] = []
     with TestClient(app) as client:
         first = client.get(path, params={"limit": 1}, headers=headers)
-        if first.status_code != 200 or not first.json()["items"]:
+        body = first.json() if first.status_code == 200 else {}
+        for key in grid.items_path:
+            body = body.get(key, {}) if isinstance(body, dict) else {}
+        if first.status_code != 200 or not body:
             raise SystemExit(f"the measured scope reads no rows ({first.status_code}): not the seeded database")
         for spec in registry:
             for label, params in _cases(spec):

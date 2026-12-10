@@ -61,7 +61,7 @@
     "hint": "Saisissez une nouvelle valeur uniquement pour le(s) champ(s) à remplacer — le renouvellement remplace, il ne lit jamais la valeur actuelle.",
     "savedBeforeRefusal": "Déjà renouvelés : {{slots}}. Refusé pour « {{refused}} » :",
     "titleSet": "Définir les secrets — {{name}}",
-    "notSet": "non défini"
+    "notSet": "non renseigné"
   },
   "columns": {
     "dealership": "Entreprise",

@@ -82,3 +82,31 @@ def test_the_timing_runs_in_a_daemon_thread(monkeypatch):
 
     assert thread.daemon and thread.name == "argon2-verify-timing"
     assert ran == [True]
+
+
+def test_every_deployed_web_service_sets_its_argon2_parameters():
+    """KAN-384: a deployment does not run on the library defaults — render.yaml
+    names the parameters tuned on its instance (aiming at about 250 ms a verify there),
+    as plain values the settings accept and never below OWASP's argon2id floor
+    (19 MiB with t=2, the weakest of its equivalent sets)."""
+
+    from pathlib import Path
+
+    import yaml
+
+    from app.core.config import Settings
+
+    blueprint = yaml.safe_load((Path(__file__).resolve().parents[2] / "render.yaml").read_text())
+    web = [service for service in blueprint["services"] if service.get("type") == "web"]
+    assert web
+    for service in web:
+        env = {var["key"]: var.get("value") for var in service["envVars"]}
+        values = {
+            name: env[f"DMS_ARGON2_{name.upper()}"] for name in ("time_cost", "memory_kib", "parallelism")
+        }
+        assert all(isinstance(value, str) and value.isdigit() for value in values.values()), values
+        fields = {f"argon2_{name}": int(value) for name, value in values.items()}
+        for field, value in fields.items():
+            for bound in Settings.model_fields[field].metadata:
+                assert value >= bound.ge, (field, value)
+        assert fields["argon2_time_cost"] >= 2 and fields["argon2_memory_kib"] >= 19456, fields

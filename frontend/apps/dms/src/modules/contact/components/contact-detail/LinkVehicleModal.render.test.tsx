@@ -7,7 +7,7 @@ import i18n, { toSwissLocale } from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { formatDate } from '../../../../utils/format'
 import { installFakeBackend, status } from '../../../../test/fakeBackend'
-import type { VehicleMdmRead, VehicleSearchResult } from '../../../../api/types'
+import type { VehicleListItem, VehicleSearchResult } from '../../../../api/types'
 import { LinkVehicleModal } from './LinkVehicleModal'
 
 // KAN-82 — the vehicle search answers a full identifier with `resolved`
@@ -15,10 +15,10 @@ import { LinkVehicleModal } from './LinkVehicleModal'
 // only `filtered`, so a VIN, vehicle number or plate typed here found
 // nothing at all.
 
-function vehicle(id: string, vin: string, vehicleNumber: string): VehicleMdmRead {
+function vehicle(id: string, vin: string, vehicleNumber: string): VehicleListItem {
   return {
     id, vin, vehicleNumber, stammnummer: null, typeApprovalNumber: null, firstRegistrationDate: null,
-    catalogueVariantId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active',
+    catalogueVariantId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active', identifierKind: 'vin',
     mergedIntoVehicleId: null, version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
   }
 }

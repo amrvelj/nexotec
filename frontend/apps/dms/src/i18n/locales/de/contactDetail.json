@@ -68,7 +68,6 @@
       "contactGroups": "Kontaktgruppen",
       "roles": "Rollen"
     },
-    "notSet": "Nicht angegeben",
     "addressRequiredForContract": "Keine Adresse hinterlegt — vor einem Vertragsabschluss erforderlich.",
     "addressForm": {
       "street": "Strasse",
@@ -92,7 +91,8 @@
       "title": "Rolle Kunde entfernen?",
       "body": "Der Kontakt verliert seinen Status und seinen Betreuer; beides gehört zur Rolle Kunde. Der Verlauf hält die Änderung fest.",
       "confirm": "Rolle entfernen"
-    }
+    },
+    "enterAddress": "Adresse erfassen"
   },
   "contactPoints": {
     "phoneNumbers": "Telefonnummern",
