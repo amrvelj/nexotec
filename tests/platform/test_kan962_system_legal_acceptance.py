@@ -1,5 +1,6 @@
 """KAN-962 D4 (Anto, 2026-12-10): Nexotec's own test Betrieb on staging accepts the legal texts by
-a system entry - no person is named, the audit entry has no actor and says why. Refused in
+a system entry - KAN-345's system path into `accept_legal_document` (`actor_id=None` and a
+`system_reason`): no person is named, the audit entry has no actor and says why. Refused in
 production; otherwise the same rules as a manager's acceptance. The seed's side is in
 tests/test_seed_test_betrieb.py."""
 
@@ -22,6 +23,12 @@ from tests import setup_checklist_support as s
 REASON = "nexotec_test_betrieb_seed"
 
 
+def _by_system(db_session, dealership, document, reason: str = REASON):
+    return legal_documents.accept_legal_document(
+        db_session, dealership=dealership, document=document, actor_id=None, system_reason=reason
+    )
+
+
 def _betrieb(client, db_session) -> Dealership:
     dealership = db_session.get(Dealership, s.pending_dealership(client, db_session))
     assert dealership is not None
@@ -33,7 +40,7 @@ def test_the_system_accepts_without_naming_a_person_and_the_audit_entry_has_no_a
     documents = s.publish_both(db_session, "1.0", effective_date=dt.date(2026, 1, 1))
 
     for document in documents.values():
-        legal_documents.accept_as_system(db_session, dealership=dealership, document=document, reason=REASON)
+        _by_system(db_session, dealership, document)
     db_session.commit()
 
     rows = db_session.scalars(select(LegalAcceptance).where(LegalAcceptance.dealership_id == dealership.id)).all()
@@ -57,9 +64,9 @@ def test_accepting_again_records_nothing_new(client, db_session):
     dealership = _betrieb(client, db_session)
     document = s.publish_document(db_session, LegalDocumentType.TOS, "1.0", effective_date=dt.date(2026, 1, 1))
 
-    first = legal_documents.accept_as_system(db_session, dealership=dealership, document=document, reason=REASON)
+    first = _by_system(db_session, dealership, document)
     db_session.commit()
-    again = legal_documents.accept_as_system(db_session, dealership=dealership, document=document, reason=REASON)
+    again = _by_system(db_session, dealership, document)
 
     assert again.id == first.id
     assert db_session.query(LegalAcceptance).count() == 1
@@ -71,7 +78,7 @@ def test_only_the_current_version_is_accepted_by_the_system_too(client, db_sessi
     s.publish_document(db_session, LegalDocumentType.TOS, "1.1", effective_date=dt.date(2026, 2, 1))
 
     with pytest.raises(ConflictError) as refused:
-        legal_documents.accept_as_system(db_session, dealership=dealership, document=old, reason=REASON)
+        _by_system(db_session, dealership, old)
     assert refused.value.details["reason"] == "legal_document_not_current"
 
 
@@ -81,19 +88,40 @@ def test_production_refuses_a_system_acceptance_whatever_the_betrieb(client, db_
     monkeypatch.setattr(legal_documents, "current_deployment_environment", lambda: DeploymentEnvironment.PRODUCTION)
 
     with pytest.raises(ConflictError) as refused:
-        legal_documents.accept_as_system(db_session, dealership=dealership, document=document, reason=REASON)
+        _by_system(db_session, dealership, document)
 
     assert refused.value.details["reason"] == "legal_system_acceptance_refused"
     assert db_session.query(LegalAcceptance).count() == 0
 
 
-@pytest.mark.parametrize("reason", ["", "   ", "x" * 65])
-def test_a_system_acceptance_says_why(client, db_session, reason):
+@pytest.mark.parametrize("reason", ["", "   "])
+def test_a_write_without_an_actor_must_say_why(client, db_session, reason):
+    """KAN-345's helper: no actor and no reason is a programming error, never a silent system write."""
+    dealership = _betrieb(client, db_session)
+    document = s.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 1, 1))
+
+    with pytest.raises(ValueError):
+        _by_system(db_session, dealership, document, reason)
+    assert db_session.query(LegalAcceptance).count() == 0
+
+
+def test_an_actor_with_a_system_reason_is_refused(client, db_session):
+    dealership = _betrieb(client, db_session)
+    boss = s.manager(client, db_session, dealership.id)
+    document = s.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 1, 1))
+
+    with pytest.raises(ValueError):
+        legal_documents.accept_legal_document(
+            db_session, dealership=dealership, document=document, actor_id=uuid.UUID(boss["id"]), system_reason=REASON
+        )
+
+
+def test_the_reason_fits_its_column(client, db_session):
     dealership = _betrieb(client, db_session)
     document = s.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 1, 1))
 
     with pytest.raises(UnprocessableEntityError):
-        legal_documents.accept_as_system(db_session, dealership=dealership, document=document, reason=reason)
+        _by_system(db_session, dealership, document, "x" * 65)
 
 
 @pytest.mark.parametrize("named", ["neither", "both"])
@@ -121,7 +149,7 @@ def test_the_list_says_the_system_accepted(client, db_session):
     boss = s.manager(client, db_session, dealership.id)
     tos = s.publish_document(db_session, LegalDocumentType.TOS, "1.0", effective_date=dt.date(2026, 1, 1))
     dpa = s.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 1, 1))
-    legal_documents.accept_as_system(db_session, dealership=dealership, document=tos, reason=REASON)
+    _by_system(db_session, dealership, tos)
     db_session.commit()
     headers = s.headers_for(boss, dealership.id)
     accepted = client.post(

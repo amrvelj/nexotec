@@ -155,6 +155,7 @@ Roles, capabilities, the permission matrix and what the SPA may offer: `platform
 - The other (ADR-310, KAN-962): `scripts/seed_test_betrieb.py` activates the three users of
   Claude Code's test Betrieb «Claude Testgarage AG» (its own group) on staging and locally, sets their
   passwords from `DMS_TEST_BETRIEB_*_PASSWORD` and keeps that Betrieb's `mfa_enforced` off; no one else.
+  Found by UID, only if it created it; accepts the legal texts there (KAN-962 D4).
 - `user_location`: primary + additional (FR-A-02); a deactivated location is refused for a new
   assignment and kept where held.
 

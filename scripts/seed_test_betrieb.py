@@ -28,9 +28,13 @@ through `|| true`, and docker compose's may run it locally. What it does:
   (ADR-310); nobody else's password is ever set.
 
 - accepts each current version of the legal texts (ToS, DPA) for the Betrieb as a system entry
-  (KAN-962 D4, Anto, 2026-12-10): no person is named and no click is made in anybody's name, the
-  audit entry has no actor and says why. A version published later is accepted by the next deploy;
-  until then its Geschäftsführer is prompted at sign-in for the version's grace period (30 days).
+  (KAN-962 D4, Anto, 2026-12-10): KAN-345's system path, so no person is named and no click is made
+  in anybody's name; the audit entry has no actor and says why. A version published later is
+  accepted by the next deploy (or the next reset, KAN-962 PR-4); until then its Geschäftsführer is
+  prompted at sign-in, within the version's grace period (30 days).
+
+The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
+audit row): a Betrieb that only shares the name is never touched.
 
 The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betrieb (ADR-013) - so
 nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
@@ -163,12 +167,15 @@ def _passwords() -> dict[str, str] | str:
     return found
 
 
-def _ensure_dealership(db: Session) -> tuple[Dealership, bool]:
-    # A dealer Betrieb only (KAN-221): the platform tenant is never this one, whatever its name.
-    dealership = db.scalar(
-        select(Dealership).where(Dealership.legal_name == LEGAL_NAME, dealer_dealerships_only())
-    )
+def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
+    """The test Betrieb, found by its UID (unique, unlike a legal name another Betrieb may carry) and
+    only when this seed created it; a string refuses (KAN-962 D4: what the seed does in the test
+    Betrieb's name - the second factor off, the legal texts accepted - it never does for another)."""
+    # A dealer Betrieb only (KAN-221): the platform tenant is never this one.
+    dealership = db.scalar(select(Dealership).where(Dealership.uid == UID, dealer_dealerships_only()))
     if dealership is not None:
+        if not _seed_created(db, dealership):
+            return f"The business holding the test business's UID {UID} was not created by this seed; nothing written."
         return dealership, False
     dealership = dealership_service.create_dealership(
         db,
@@ -323,8 +330,8 @@ def _accept_legal_texts(db: Session, dealership: Dealership) -> str | None:
     for current in state.due:
         document = current.in_language(SwissLanguage.DE)
         try:
-            legal_documents.accept_as_system(
-                db, dealership=dealership, document=document, reason=LEGAL_ACCEPTANCE_REASON
+            legal_documents.accept_legal_document(
+                db, dealership=dealership, document=document, actor_id=None, system_reason=LEGAL_ACCEPTANCE_REASON
             )
         except ConflictError as exc:
             db.rollback()
@@ -351,7 +358,11 @@ def main() -> None:
         sys.exit(1)
     db = SessionLocal()
     try:
-        dealership, _ = _ensure_dealership(db)
+        found = _ensure_dealership(db)
+        if isinstance(found, str):
+            print(found)
+            sys.exit(1)
+        dealership, _ = found
         _keep_mfa_off(db, dealership)
         users: dict[str, User] = {}
         new_users: list[User] = []
