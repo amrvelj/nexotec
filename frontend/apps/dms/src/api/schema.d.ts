@@ -18035,7 +18035,8 @@ export interface components {
          * QualityCheckCreate
          * @description D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note. Somebody who
          *     clocked on the order gives `selfCheckReason` and the check is a «Selbstkontrolle» (ruling
-         *     227, KAN-1103); optional, so no client breaks.
+         *     227, KAN-1103); optional, so no client breaks. A reason from somebody who did not clock on the
+         *     order is not kept: his check is not a self-check (a stale dialog never makes one).
          */
         QualityCheckCreate: {
             /** Note */
