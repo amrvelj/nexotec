@@ -314,9 +314,10 @@ def require_mfa_session():
     """Dependency factory (D-A-36, KAN-196): a platform staff principal may
     call this route only from a session minted with a second factor. Dealer
     users pass — MFA is their Betrieb's policy (D-A-09), not a gate on a
-    route. Guards the staff routes that act on a Betrieb: onboarding, user
-    invitations and login status, data exports, setup, the status page and
-    the Google Business Profile connection. Recovery and support sessions
+    route. Guards the staff routes that act on a Betrieb — onboarding, user
+    invitations and login status, its sign-in settings, data exports, setup,
+    the status page and the Google Business Profile connection among them;
+    the routes that depend on it are the list. Recovery and support sessions
     (impersonation) check the second factor in their own, narrower gates
     (`require_staff_recovery_session`, `require_staff_support_session`)."""
 

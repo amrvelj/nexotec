@@ -195,6 +195,8 @@ def grid_json_values(column: Any) -> Any:
 
 def _first_json_value(column: Any) -> Any:
     # A list sorts by its first value in the text order (ADR-190), as the contact grid's tags.
+    # The provider's texts sort by the first of all their languages, not the reader's (ADR-340,
+    # a known limit).
     values = grid_json_values(column)
     return select(func.min(TextSortKey(values.c.value))).select_from(values).scalar_subquery()
 

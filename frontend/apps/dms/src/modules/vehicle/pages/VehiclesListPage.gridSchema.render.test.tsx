@@ -227,7 +227,7 @@ describe('Vehicles grid — cells (KAN-461 PR-3)', () => {
 
   const rowOf = (vehicleNumber: string) => screen.getByText(vehicleNumber).closest('[role="row"]') as HTMLElement
 
-  it('renders each field formatted, translated and joined, and an empty one as «nicht gesetzt»', async () => {
+  it('renders each field formatted, translated and joined, and an empty one as «Nicht angegeben»', async () => {
     showEveryColumn()
     installFakeBackend([searchRoute([CAR, BARE])])
     renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
