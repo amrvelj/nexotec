@@ -10,11 +10,13 @@ export function unitSection(unit: string | undefined) {
   if (!unit) return {}
   return {
     description: unit,
-    // The whole description element is hidden, so it takes no line, and it sits
-    // above the input (beside the label): below it, Mantine would add a bottom
-    // margin to unit fields only and break the row.
+    // The whole description element is hidden, so it takes no line. Mantine gives
+    // an input a margin on the side its description is on (below: bottom; above:
+    // top), which would set unit fields off their row — so it sits above, and the
+    // top margin is taken back.
     descriptionProps: { style: VISUALLY_HIDDEN },
     inputWrapperOrder: ['label', 'description', 'input', 'error'] as ('label' | 'description' | 'input' | 'error')[],
+    styles: { wrapper: { marginTop: 0 } },
     rightSection: (
       <Text size="sm" c="dimmed" aria-hidden="true" data-spec-unit="" style={{ whiteSpace: 'nowrap' }}>
         {unit}

@@ -130,6 +130,9 @@ describe('The configurator\'s spec sheet (KAN-923)', () => {
       expect(input.parentElement!.querySelector('[data-spec-unit]'), label).toHaveTextContent(unitText)
       // A screen reader hears the unit too: the label no longer says it, the description does.
       expect(input, label).toHaveAccessibleDescription(unitText)
+      // The hidden description sits above the input; Mantine would give the input a top
+      // margin for it, setting unit fields lower than their row (seen at 1135 px).
+      expect(input.parentElement!.style.marginTop, label).toBe('0px')
     }
     expect(displacement).toHaveAccessibleDescription('cm³')
   })
