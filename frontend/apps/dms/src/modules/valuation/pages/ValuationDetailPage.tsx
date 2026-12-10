@@ -23,6 +23,7 @@ import { ContactDetailContent } from '../../contact'
 import { HostConfigurationCard } from '../../vehicle'
 import type { ValuationRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { formatPlate } from '../../../shared/plate'
 
 export function ValuationDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -229,7 +230,7 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
           columns={2}
           items={[
             { label: t('valuationDetail.vehicleCard.vin'), value: valuation.vehicleVin ?? '—' },
-            { label: t('valuationDetail.vehicleCard.plate'), value: valuation.vehiclePlate ?? '—' },
+            { label: t('valuationDetail.vehicleCard.plate'), value: valuation.vehiclePlate ? formatPlate(valuation.vehiclePlate) : '—' },
             { label: t('valuationDetail.vehicleCard.mileage'), value: valuation.mileage != null ? `${formatNumber(valuation.mileage)} km` : '—' },
             { label: t('valuationDetail.vehicleCard.firstRegistration'), value: valuation.vehicleFirstRegistration ? formatDateOnly(valuation.vehicleFirstRegistration, locale) : '—' },
             { label: t('valuationDetail.vehicleCard.contact'), value: valuation.contactLabel ?? t('valuationsList.noContact') },
