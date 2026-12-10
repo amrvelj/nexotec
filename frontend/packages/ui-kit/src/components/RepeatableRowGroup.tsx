@@ -525,13 +525,19 @@ export function RepeatableRowGroup({
 
   return (
     <div ref={groupRef} style={{ display: "flex", flexDirection: "column", gap: spacing.xs }}>
-      {/* The hints the label and consent inputs of every row point at. */}
-      <span id={labelHintId} style={VISUALLY_HIDDEN}>
-        {L.labelHint}
-      </span>
-      <span id={consentHintId} style={VISUALLY_HIDDEN}>
-        {L.consentHint}
-      </span>
+      {/* The hints the label and consent inputs of every row point at —
+          only once a row exists (KAN-923, Anto: the create dialog said both
+          before there was any row they could be about). */}
+      {current.length > 0 && (
+        <>
+          <span id={labelHintId} style={VISUALLY_HIDDEN}>
+            {L.labelHint}
+          </span>
+          <span id={consentHintId} style={VISUALLY_HIDDEN}>
+            {L.consentHint}
+          </span>
+        </>
+      )}
 
       {current.length === 0 && !adding && <div style={{ fontSize: 13, color: slate[4], fontStyle: "italic" }}>{L.none}</div>}
 

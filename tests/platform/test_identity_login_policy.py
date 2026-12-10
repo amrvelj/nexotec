@@ -13,6 +13,7 @@ from argon2 import PasswordHasher
 from sqlalchemy import select
 
 from app.core.base import utcnow
+from app.core.config import get_settings
 from app.platform.identity.models.auth_event import AuthEvent, AuthEventKind
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.services import password_hashing
@@ -280,7 +281,39 @@ def test_a_login_rehashes_a_credential_stored_below_the_current_policy(client, l
     credential = db_session.scalar(select(Credential).where(Credential.user_id == anna["id"]))
     assert credential.password_hash != weak
     assert credential.password_hash.startswith("$argon2id$")
-    assert "m=65536,t=3,p=4" in credential.password_hash
+    # The current policy, whatever this deployment sets it to (KAN-384: DMS_ARGON2_*).
+    policy = get_settings()
+    assert f"m={policy.argon2_memory_kib},t={policy.argon2_time_cost},p={policy.argon2_parallelism}" in (
+        credential.password_hash
+    )
+    assert len(_events(db_session, AuthEventKind.CREDENTIAL_REHASHED)) == 1
+
+
+def test_a_login_rehashes_a_credential_stored_above_the_current_policy(client, login, db_session):
+    """KAN-384 (ADR-342): a deployment that lowers its parameters (staging, to about 250 ms) brings
+    every stored hash down to them at its next login, so a real account's refusal stops taking
+    longer than an unknown address's."""
+
+    dealership = create_dealership(client)
+    anna = create_user(client, dealership)
+    login.accept_invitation(anna)
+    policy = get_settings()
+    stronger = PasswordHasher(
+        time_cost=policy.argon2_time_cost + 1,
+        memory_cost=policy.argon2_memory_kib,
+        parallelism=policy.argon2_parallelism,
+    ).hash(STRONG_PASSWORD)
+    credential = db_session.scalar(select(Credential).where(Credential.user_id == anna["id"]))
+    credential.password_hash = stronger
+    db_session.commit()
+
+    assert _attempt(client, anna["email"], STRONG_PASSWORD).status_code == 200
+
+    db_session.expire_all()
+    credential = db_session.scalar(select(Credential).where(Credential.user_id == anna["id"]))
+    assert f"m={policy.argon2_memory_kib},t={policy.argon2_time_cost},p={policy.argon2_parallelism}" in (
+        credential.password_hash
+    )
     assert len(_events(db_session, AuthEventKind.CREDENTIAL_REHASHED)) == 1
 
 

@@ -234,7 +234,7 @@
       "whatsapp_approval_reset": "Die WhatsApp-Vorlage muss erneut zur Freigabe eingereicht werden.",
       "other": "Dieser Eintrag kann nicht übernommen werden.",
       "contact_group_inactive": "Diese Kontaktgruppe hat Nexotec eingestellt.",
-      "setting_value_stale": "Der Wert passt nicht mehr zu dieser Einstellung und gilt dort als nicht gesetzt.",
+      "setting_value_stale": "Der Wert passt nicht mehr zu dieser Einstellung und gilt dort als nicht angegeben.",
       "labour_category_missing": "Dieser Betrieb hat keine aktive Arbeitskategorie mit dem Namen einer Kategorie dieses Pakets.",
       "module_not_held": "Einer der beiden Betriebe hat das Modul Aftersales nicht.",
       "subset_not_available": "Dieser Bereich kann zurzeit nicht übernommen werden.",

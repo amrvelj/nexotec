@@ -36,28 +36,39 @@ export function SpecGrid({ items, columns = 2 }: SpecGridProps) {
       }}
     >
       {items.map((item, index) => (
-        <div key={index} style={{ minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: typography.label.size,
-              fontWeight: typography.label.weight,
-              color: slate[5],
-              marginBottom: 2,
-            }}
-          >
-            {item.label}
-          </div>
-          <div
-            style={{
-              fontSize: typography.body.size,
-              color: slate[9],
-              overflowWrap: "break-word",
-            }}
-          >
-            {item.value}
-          </div>
-        </div>
+        <SpecValue key={index} label={item.label} value={item.value} />
       ))}
+    </div>
+  );
+}
+
+/**
+ * One label above its value, as a `SpecGrid` cell draws it — for a caller
+ * laying the cells out itself (a `FieldGrid`, KAN-923's spec sheet), so a
+ * read-only value looks the same wherever it sits.
+ */
+export function SpecValue({ label, value }: SpecGridItem) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <div
+        style={{
+          fontSize: typography.label.size,
+          fontWeight: typography.label.weight,
+          color: slate[5],
+          marginBottom: 2,
+        }}
+      >
+        {label}
+      </div>
+      <div
+        style={{
+          fontSize: typography.body.size,
+          color: slate[9],
+          overflowWrap: "break-word",
+        }}
+      >
+        {value}
+      </div>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { Route, Routes, useParams } from 'react-router-dom'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, type FakeBackend } from '../test/fakeBackend'
-import type { VehicleMdmRead, VehicleSearchResult } from '../api/types'
+import type { VehicleListItem, VehicleSearchResult } from '../api/types'
 import { DmsShell } from './DmsShell'
 
 // KAN-82 — FR-V-06's second entry point: "a plate typed here resolves
@@ -17,10 +17,10 @@ import { DmsShell } from './DmsShell'
 
 const tr = (key: string) => i18n.getFixedT('en')(key)
 
-function vehicle(id: string, vin: string, vehicleNumber: string): VehicleMdmRead {
+function vehicle(id: string, vin: string, vehicleNumber: string): VehicleListItem {
   return {
     id, vin, vehicleNumber, stammnummer: null, typeApprovalNumber: null, firstRegistrationDate: null,
-    catalogueVariantId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active',
+    catalogueVariantId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active', identifierKind: 'vin',
     mergedIntoVehicleId: null, version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
   }
 }

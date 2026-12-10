@@ -93,6 +93,18 @@ export const ALL_ENTITLEMENTS = ['sales', 'aftersales', 'parts', 'finance', 'rep
 // that may not shadows /auth/me.
 export const ALL_GATED_CAPABILITIES: string[] = [...GATED_CAPABILITIES]
 
+// `gridSchemas.json` is keyed by the list endpoint a schema describes; its
+// `…/grid-schema` sits beside a list that is not a collection — the Vehicles
+// grid lists `/v1/vehicle-mdm/search`'s rows and serves its schema at
+// `/v1/vehicle-mdm/grid-schema` (KAN-461 PR-3).
+const GRID_SCHEMA_PATHS: Record<string, string> = {
+  '/v1/vehicle-mdm/search': '/v1/vehicle-mdm/grid-schema',
+}
+
+function gridSchemaPathOf(listPath: string): string {
+  return GRID_SCHEMA_PATHS[listPath] ?? `${listPath}/grid-schema`
+}
+
 // The `country` reference list (KAN-32) — a small stand-in for the ~250-row
 // seed. Backs `useCountryOptions`, which every contact screen now hits.
 // A test that cares about a specific country can shadow this route.
@@ -129,7 +141,7 @@ const INFRA_ROUTES: FakeRoute[] = [
   ...Object.entries(gridSchemas).map(
     ([path, schema]): FakeRoute => ({
       method: 'GET',
-      match: new RegExp(`^${path.replace(/^\/v1/, '')}/grid-schema$`),
+      match: new RegExp(`^${gridSchemaPathOf(path).replace(/^\/v1/, '')}$`),
       handler: () => schema,
     }),
   ),

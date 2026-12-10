@@ -285,7 +285,7 @@ describe('the rest of the kit speaks the UI language on the app\'s screens (KAN-
     expect(englishOnScreen()).toEqual([])
   })
 
-  it('InlineEditField: an empty stock figure reads «Non défini»', async () => {
+  it('InlineEditField: an empty stock figure offers «Saisir le kilométrage», other empties read «Non renseigné» (KAN-923)', async () => {
     await i18n.changeLanguage('fr')
     installFakeBackend([])
     const item = { ...STOCK_PAGE.items[0], odometerKm: null } as unknown as StockItemRead
@@ -293,7 +293,8 @@ describe('the rest of the kit speaks the UI language on the app\'s screens (KAN-
       <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />,
     )
 
-    expect(screen.getAllByText('Non défini').length).toBeGreaterThan(0)
+    expect(screen.getByText('Saisir le kilométrage')).toBeInTheDocument()
+    expect(screen.getAllByText('Non renseigné').length).toBeGreaterThan(0)
     expect(englishOnScreen()).toEqual([])
   })
 

@@ -1,9 +1,8 @@
 import { memo } from 'react'
-import { Group, Select, Stack, Text, TextInput } from '@mantine/core'
+import { Select, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
-import { CODED_FIELDS, CODED_REF_LIST_CODES, type CodedFieldKey } from '../../configurationOptions'
-import type { CodedValues } from './configuratorDraft'
+import { CODED_REF_LIST_CODES, type CodedFieldKey } from '../../configurationOptions'
 import {
   codedOptionsOf,
   codedValueRetiredOf,
@@ -45,41 +44,24 @@ export const CodedSelect = memo(function CodedSelect({ field, value, codedValues
       required
       clearable={false}
       allowDeselect={false}
-      w={200}
     />
   )
 })
 
-/** A provider configuration's coded values, shown read-only — the same
+/** A provider configuration's coded value, shown read-only — the same
  * shared lookup the summary card reads (KAN-260). Anto, 2026-10-12: they are
  * the catalogue's, never editable (the API refuses a change,
- * `coded_field_locked`); FR-C-16's re-sync is the one way they change. */
-export const ProviderCodedFields = memo(function ProviderCodedFields({ coded }: { coded: CodedValues }) {
+ * `coded_field_locked`); FR-C-16's re-sync is the one way they change. The
+ * spec sheet says so once, at the head of their section (KAN-923). */
+export const ProviderCodedField = memo(function ProviderCodedField({ field, code }: { field: CodedFieldDef; code: string | null }) {
   const { t } = useTranslation()
   const codedLabels = useReferenceLabelLookup(CODED_REF_LIST_CODES)
   return (
-    <Stack gap="xs">
-      <Text fw={600} size="sm">
-        {t('configurator.spec.groups.vehicleType')}
-      </Text>
-      <Text size="xs" c="dimmed">
-        {t('configurator.spec.codedLocked')}
-      </Text>
-      <Group grow align="flex-start" wrap="wrap">
-        {CODED_FIELDS.map((f) => {
-          const code = coded[f.key]
-          return (
-            <TextInput
-              key={f.key}
-              label={t(f.labelKey)}
-              value={code != null ? codedLabels.label(f.listCode, code) : '—'}
-              readOnly
-              variant="filled"
-              w={200}
-            />
-          )
-        })}
-      </Group>
-    </Stack>
+    <TextInput
+      label={t(field.labelKey)}
+      value={code != null ? codedLabels.label(field.listCode, code) : '—'}
+      readOnly
+      variant="filled"
+    />
   )
 })

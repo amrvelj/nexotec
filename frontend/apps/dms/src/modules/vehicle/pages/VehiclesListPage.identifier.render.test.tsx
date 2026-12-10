@@ -4,7 +4,7 @@ import { cleanup, screen, within } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
-import type { VehicleMdmRead, VehicleSearchResult } from '../../../api/types'
+import type { VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { VehiclesListPage } from './VehiclesListPage'
 
 // KAN-82 — an identifier hit no longer carries a page of its own (it was an
@@ -25,11 +25,11 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-function makeVehicle(n: number): VehicleMdmRead {
+function makeVehicle(n: number): VehicleListItem {
   return {
     id: `veh-${n}`, vehicleNumber: `F-00000${n}`, vin: `VIN0000000000000${n}`, stammnummer: null,
     typeApprovalNumber: null, firstRegistrationDate: null, catalogueVariantId: null,
-    catalogueMatchStatus: 'unverified', vehicleStatus: 'active', mergedIntoVehicleId: null, version: 1,
+    catalogueMatchStatus: 'unverified', vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
     createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
   }
 }

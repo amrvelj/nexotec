@@ -24,7 +24,7 @@ and that diff is reviewed like any other.
 
 Why this exists: scripts/dev/check chose lanes by path and nothing covered
 render.yaml, so a change to it recorded a PASS without running anything, and CI
-had no job for it either. The `deploy` lane and CI's mypy job both run this
+had no job for it either. The `deploy` lane, pr-light and the nightly `static` job run this
 script.
 
 Beyond the schema (KAN-604): every service that runs the app (it declares

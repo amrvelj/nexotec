@@ -4,17 +4,19 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
-import { SpecGrid, slate, usePresentMode } from '@nexotec/ui-kit'
+import { FieldGrid, FoldableSection, SpecGrid, SpecValue, slate, usePresentMode } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import {
   CODED_FIELDS,
   CODED_REF_LIST_CODES,
   SPEC_REF_LIST_CODES,
-  TECHNICAL_SPEC_GROUPS,
+  SPEC_SECTIONS,
   formatYearMonth,
   specFieldLabelKey,
   type SpecFieldDef,
+  type SpecSectionId,
 } from '../../configurationOptions'
+import { SpecSheet } from './SpecSheet'
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
 import { providerText } from '../../../../utils/providerText'
 import { axleLabel, rimLabel } from './wheelLabels'
@@ -33,19 +35,14 @@ export interface ConfigurationSummaryCardProps {
    * otherwise. */
   openConfiguratorLabel?: string
   /** KAN-459 — show the read-only technical data block (PRD-Stock FR-I-07
-   * block 2) in a spec grid of this many columns (the spec caps it at four).
-   * Omit for the compact summary (configurator overlay, valuation dialog). */
+   * block 2): since KAN-923 the spec sheet, whose grid fits as many columns
+   * as its width allows (each field at least ~200 px) — so the count no
+   * longer matters, only that the block is shown. Omit for the compact
+   * summary (configurator overlay, valuation dialog). */
   technicalDataColumns?: 1 | 2 | 3 | 4
   /** KAN-949 — the host's own facts already say the first registration and the mileage (the
    * stock detail's hero), so the card leaves them out: one fact once on a page, under one name. */
   hostShowsRegistrationAndMileage?: boolean
-}
-
-/** A label that already names the unit — "Anhängelast (kg)" — drops it
- * there, because the value now carries it: "1'600 kg". */
-function withoutUnitSuffix(label: string, unit: string | undefined): string {
-  const suffix = unit ? ` (${unit})` : ''
-  return suffix && label.endsWith(suffix) ? label.slice(0, -suffix.length) : label
 }
 
 function formatSpecValue(field: SpecFieldDef, value: unknown): string {
@@ -94,7 +91,7 @@ export function ConfigurationSummaryCard({
   )
   const c = configuration
   const s = c.spec
-  // Absent values are "not set" in italic — never zero, never guessed (FR-I-07).
+  // Absent values are «Nicht angegeben» in italic — never zero, never guessed (FR-I-07).
   const notSet = <span style={{ fontStyle: 'italic', color: slate[4] }}>{t('common.notSet')}</span>
 
   // KAN-919: brand, model, variant and trim each once — auto-i's variant name often ends with the trim.
@@ -108,10 +105,13 @@ export function ConfigurationSummaryCard({
   const isManual = c.source === 'manual'
 
   const specItems = [
-    ...CODED_FIELDS.map((f) => {
-      const code = c[f.key]
-      return { label: t(f.labelKey), value: code != null ? labels.label(f.listCode, code) : '—' }
-    }),
+    // With the technical block the coded fields are in its «Fahrzeugtyp» (KAN-923), once.
+    ...(showTechnical
+      ? []
+      : CODED_FIELDS.map((f) => {
+          const code = c[f.key]
+          return { label: t(f.labelKey), value: code != null ? labels.label(f.listCode, code) : '—' }
+        })),
     // With the technical block these three are in it, once.
     ...(showTechnical
       ? []
@@ -144,94 +144,98 @@ export function ConfigurationSummaryCard({
       .join(' · '),
   )
   // A technical row the card can leave out: `absent` marks a value that is
-  // not set. The advisor reads «Nicht gesetzt» (FR-I-07: absent values are
+  // not set. The advisor reads «Nicht angegeben» (FR-I-07: absent values are
   // said, never guessed); the customer, under PresentMode, reads only what is
-  // set — a row without a value is left out, and a group left empty with it
+  // set — a row without a value is left out, and a section left empty with it
   // (KAN-1042).
   type TechnicalItem = { label: string; value: ReactNode; absent?: boolean }
-  const technicalGroupsAll: { title: string; items: TechnicalItem[] }[] = showTechnical
+  const specRow = (f: SpecFieldDef): TechnicalItem => {
+    const raw = s[f.key]
+    // KAN-919: auto-i's Modelltyp starts with the brand the card already names.
+    const value = f.key === 'modelTypeName' && typeof raw === 'string' ? withoutLeadingWords(c.brandDisplayName, raw) || raw : raw
+    const absent = value == null || value === ''
+    return {
+      // KAN-923: the label names no unit; the value carries it («1'600 kg»).
+      label: t(specFieldLabelKey(f.key as string)),
+      value: absent ? notSet : f.kind === 'ref' ? specLabels.label(f.listCode!, String(value)) : formatSpecValue(f, value),
+      absent,
+    }
+  }
+  // KAN-547 / KAN-479 (Anto, option A): the Energieetikette with the year it
+  // applied to (ADR-042), read from the variant's per-year ratings — not a
+  // block field, so it is added to its section here, not in the registry.
+  const energyLabelRows: TechnicalItem[] = [
+    {
+      label: t('configurator.spec.fields.energyLabel'),
+      value: c.energyRating
+        ? t('configurator.spec.energyLabelValue', { category: c.energyRating.category.toUpperCase(), year: c.energyRating.year })
+        : notSet,
+      absent: !c.energyRating,
+    },
+    // KAN-597 (Anto, 2026-11-11, option A): each gearbox's label as the
+    // provider's PDF, beside the class — for the seller; no contact document
+    // prints it.
+    ...energyLabelLinks.map((label) => ({
+      label: t('configurator.spec.energyLabelPdf'),
+      value: (
+        <Anchor href={label.labelUrl!} target="_blank" rel="noopener noreferrer" size="sm">
+          {label.gearbox
+            ? t('configurator.spec.energyLabelPdfGearbox', { gearbox: label.gearbox, category: label.category.toUpperCase() })
+            : t('configurator.spec.energyLabelPdf')}
+        </Anchor>
+      ),
+    })),
+  ]
+  // KAN-923: the same registry, the same sections as the configurator's form;
+  // a read shows the spec block and the coded fields (the configuration's own
+  // names, VIN, first registration and mileage are said by the card and its
+  // host), and leaves the commercial list price out (KAN-459).
+  const sheetRows: { id: SpecSectionId; items: TechnicalItem[] }[] = showTechnical
+    ? SPEC_SECTIONS.map((section) => ({
+        id: section.id,
+        items: [
+          ...section.fields.flatMap((field): TechnicalItem[] => {
+            if (field.source === 'spec') return field.def.commercial ? [] : [specRow(field.def)]
+            if (field.source === 'coded') {
+              const def = CODED_FIELDS.find((f) => f.key === field.key)!
+              const code = c[def.key]
+              return [{ label: t(def.labelKey), value: code != null ? labels.label(def.listCode, code) : notSet, absent: code == null }]
+            }
+            return []
+          }),
+          ...(section.id === 'consumption' ? energyLabelRows : []),
+        ],
+      }))
+    : []
+  const colourRows: TechnicalItem[] = showTechnical
     ? [
-        ...TECHNICAL_SPEC_GROUPS.map((group) => ({
-          title: t(group.titleKey),
-          items: [
-            ...group.fields.map((f) => {
-              const raw = s[f.key]
-              // KAN-919: auto-i's Modelltyp starts with the brand the card already names.
-              const value = f.key === 'modelTypeName' && typeof raw === 'string' ? withoutLeadingWords(c.brandDisplayName, raw) || raw : raw
-              const absent = value == null || value === ''
-              return {
-                label: withoutUnitSuffix(t(specFieldLabelKey(f.key as string)), f.unit),
-                value: absent ? notSet : f.kind === 'ref' ? specLabels.label(f.listCode!, String(value)) : formatSpecValue(f, value),
-                absent,
-              }
-            }),
-            // KAN-547 / KAN-479 (Anto, option A): the Energieetikette with the
-            // year it applied to (ADR-042), read from the variant's per-year
-            // ratings — not a block field, so it sits here, not in the registry.
-            ...(group.titleKey === 'configurator.spec.groups.consumption'
-              ? [
-                  {
-                    label: t('configurator.spec.fields.energyLabel'),
-                    value: c.energyRating
-                      ? t('configurator.spec.energyLabelValue', {
-                          category: c.energyRating.category.toUpperCase(),
-                          year: c.energyRating.year,
-                        })
-                      : notSet,
-                    absent: !c.energyRating,
-                  },
-                  // KAN-597 (Anto, 2026-11-11, option A): each gearbox's label
-                  // as the provider's PDF, beside the class — for the seller;
-                  // no contact document prints it.
-                  ...energyLabelLinks.map((label) => ({
-                    label: t('configurator.spec.energyLabelPdf'),
-                    value: (
-                      <Anchor href={label.labelUrl!} target="_blank" rel="noopener noreferrer" size="sm">
-                        {label.gearbox
-                          ? t('configurator.spec.energyLabelPdfGearbox', {
-                              gearbox: label.gearbox,
-                              category: label.category.toUpperCase(),
-                            })
-                          : t('configurator.spec.energyLabelPdf')}
-                      </Anchor>
-                    ),
-                  })),
-                ]
-              : []),
-          ],
-        })),
-        {
-          title: t('configurator.spec.groups.colours'),
-          items: [
-            { label: t('configurator.colour.exterior'), value: exteriorLine ?? notSet, absent: exteriorLine == null },
-            { label: t('configurator.colour.interior'), value: interiorLine ?? notSet, absent: interiorLine == null },
-            // KAN-596 (FR-C-08): the wheels the type approval allows, each
-            // dimension beside its rim — what the workshop orders.
-            ...(catalogueWheels.length > 0
-              ? [
-                  {
-                    label: t('configurator.wheels.catalogue'),
-                    value: (
-                      <Stack gap={2}>
-                        {catalogueWheels.map((line, i) => (
-                          <Text key={i} size="sm">
-                            {line}
-                          </Text>
-                        ))}
-                      </Stack>
-                    ),
-                  },
-                ]
-              : []),
-          ],
-        },
+        { label: t('configurator.colour.exterior'), value: exteriorLine ?? notSet, absent: exteriorLine == null },
+        { label: t('configurator.colour.interior'), value: interiorLine ?? notSet, absent: interiorLine == null },
+        // KAN-596 (FR-C-08): the wheels the type approval allows, each
+        // dimension beside its rim — what the workshop orders.
+        ...(catalogueWheels.length > 0
+          ? [
+              {
+                label: t('configurator.wheels.catalogue'),
+                value: (
+                  <Stack gap={2}>
+                    {catalogueWheels.map((line, i) => (
+                      <Text key={i} size="sm">
+                        {line}
+                      </Text>
+                    ))}
+                  </Stack>
+                ),
+              },
+            ]
+          : []),
       ]
     : []
-  const technicalGroups = presenting
-    ? technicalGroupsAll
-        .map((group) => ({ ...group, items: group.items.filter((item) => !item.absent) }))
-        .filter((group) => group.items.length > 0)
-    : technicalGroupsAll
+  const shown = (items: TechnicalItem[]) => (presenting ? items.filter((item) => !item.absent) : items)
+  const cellsOf = (items: TechnicalItem[]) => shown(items).map(({ label, value }, i) => <SpecValue key={`${label}-${i}`} label={label} value={value} />)
+  const sheetSections = sheetRows.map((row) => ({ id: row.id, cells: cellsOf(row.items) }))
+  const colourCells = cellsOf(colourRows)
+  const hasTechnicalData = sheetSections.some((section) => section.cells.length > 0) || colourCells.length > 0
 
   return (
     <Card withBorder padding="lg" radius="md" data-testid="configuration-summary-card">
@@ -277,22 +281,21 @@ export function ConfigurationSummaryCard({
           )}
         </Group>
 
-        <SpecGrid items={specItems} columns={2} />
+        {specItems.length > 0 && <SpecGrid items={specItems} columns={2} />}
 
-        {/* KAN-1042: under PresentMode a block whose every group was left out goes with them. */}
-        {showTechnical && technicalGroups.length > 0 && (
+        {/* KAN-1042: under PresentMode a block whose every section was left out goes with them. */}
+        {showTechnical && hasTechnicalData && (
           <Stack gap="md" data-testid="configuration-technical-data">
             <Text fw={700} size="md">
               {t('configurator.summary.technicalData')}
             </Text>
-            {technicalGroups.map((group) => (
-              <Stack key={group.title} gap={6}>
-                <Text fw={600} size="sm" c="dimmed">
-                  {group.title}
-                </Text>
-                <SpecGrid items={group.items.map(({ label, value }) => ({ label, value }))} columns={technicalDataColumns} />
-              </Stack>
-            ))}
+            {/* KAN-923: the configurator's spec sheet, read-only — one component. */}
+            <SpecSheet sections={sheetSections} />
+            {colourCells.length > 0 && (
+              <FoldableSection title={t('configurator.spec.groups.colours')} sectionId="colours">
+                <FieldGrid>{colourCells}</FieldGrid>
+              </FoldableSection>
+            )}
           </Stack>
         )}
 
