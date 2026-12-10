@@ -49,7 +49,7 @@ const HISTORY: ServiceOrderHistoryRead = {
       { clockId: 'c', person: 'Marco', startedAt: '2026-12-01T08:00:00Z', stoppedAt: '2026-12-01T08:50:00Z', reason: 'vergessen',
         byDesk: true, timeToBillReopened: { positionId: 'p', choice: 'counted', minutes: '45.00' } }),
     // KAN-895: more time clocked set the choice aside.
-    entry('h-6', 'service_order_bill_time_clocked', { positionId: 'p', choice: 'offered', minutes: '90.00' },
+    entry('h-6', 'service_order_bill_time_clocked', { positionId: 'p', text: 'Scheiben', choice: 'offered', minutes: '90.00' },
       { positionId: 'p', text: 'Scheiben', event: 'clock_started' }),
   ],
 }

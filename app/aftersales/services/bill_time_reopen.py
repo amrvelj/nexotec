@@ -73,9 +73,10 @@ def reopen_after_clock(
     ) if rows else {}
     reopened: list[dict[str, str]] = []
     for row in rows:
-        # The shape of `billing._drop_choice`'s record (billing imports `clocks`, which calls this,
-        # so it cannot be imported here).
-        before = {"positionId": str(row.position_id), "choice": row.choice.value, "minutes": str(row.minutes)}
+        # `billing._drop_choice`'s record and the position's text (billing imports `clocks`, which
+        # calls this, so it cannot be imported here).
+        text = texts.get(row.position_id) or ""
+        before = {"positionId": str(row.position_id), "text": text, "choice": row.choice.value, "minutes": str(row.minutes)}
         db.delete(row)
         record_audit_event(
             db,
@@ -85,8 +86,9 @@ def reopen_after_clock(
             action=ACTION,
             actor_id=actor_id,
             before=before,
-            # The position's text names it in the history, as the choice's own row does.
-            after={"positionId": str(row.position_id), "text": texts.get(row.position_id) or "", "event": event.value},
+            # The position's text names it in the history, as the choice's own row does (on both
+            # sides, so the history shows no change of it).
+            after={"positionId": str(row.position_id), "text": text, "event": event.value},
         )
         reopened.append(before)
     if rows:

@@ -99,7 +99,7 @@ def test_a_clock_started_on_a_position_with_a_chosen_time_runs_and_reopens_the_c
     assert _chosen(client, betrieb, order["id"]) == [None]
     assert db_session.scalar(select(ServiceOrderTimeToBill)) is None
     (entry,) = _reopened_by_clock(client, betrieb, order["id"])
-    assert entry["before"] == {"positionId": position, "choice": "counted", "minutes": "37.00"}
+    assert entry["before"] == {"positionId": position, "text": "Bremsen", "choice": "counted", "minutes": "37.00"}
     assert entry["after"] == {"positionId": position, "text": "Bremsen", "event": "clock_started"}
     # A clock never moves the order's version (KAN-814), this one neither.
     assert _order_read(client, betrieb, order["id"])["version"] == version
