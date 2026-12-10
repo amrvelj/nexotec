@@ -735,6 +735,26 @@ def test_a_geschaeftsfuehrer_who_enrolled_a_second_factor_stops_the_set_up_sayin
     assert "he has a second factor enrolled" in capsys.readouterr().out
 
 
+def test_an_application_that_does_not_load_stops_only_the_set_up(seed, db_session, client, capsys, monkeypatch):
+    def broken():
+        raise ImportError("No module named 'a_missing_module'")
+
+    monkeypatch.setattr(seed_test_betrieb, "_load_application", broken)
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+
+    try:
+        seed()
+    except SystemExit as exit_:
+        assert exit_.code == 1
+    else:
+        raise AssertionError("a set-up that cannot load the application exits 1")
+
+    out = capsys.readouterr().out
+    assert "The set-up could not load the application: No module named 'a_missing_module'" in out
+    _session(client, seed_test_betrieb.USERS[0].email, PASSWORDS["MANAGER"])  # the users and passwords stay
+    assert _acceptances(db_session, _betrieb(db_session)), "and so do the legal texts"
+
+
 def test_the_set_up_leaves_the_applications_overrides_as_it_found_them(seed, client):
     before = dict(fastapi_app.dependency_overrides)
 

@@ -107,6 +107,7 @@ from app.platform.organisation.services.dealer_dealerships import dealer_dealers
 
 if TYPE_CHECKING:
     import httpx
+    from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
 LEGAL_NAME = "Claude Testgarage AG"
@@ -512,20 +513,26 @@ class _Api:
         return self.call(step, "GET", self.betrieb + path)
 
 
-@contextlib.contextmanager
-def _signed_in_as_manager(password: str) -> "Iterator[TestClient]":
-    """The application in this process, its database the seed's (`SessionLocal`), signed in as the
-    Geschäftsführer with his password - the sign-in a person makes, with no second factor (this
-    Betrieb's users have none) - and signed out again at the end. The request log is kept quiet:
-    the seed says what it did.
-
-    The application and the test client are imported here, not with the module: should either fail
+def _load_application() -> "tuple[type[TestClient], FastAPI]":
+    """The test client and the application, imported here, not with the module: should either fail
     to load, only the set-up stops (`_set_up` says why), and the users, their passwords and the
     legal texts before it are still kept on every deploy."""
 
     from fastapi.testclient import TestClient
 
     from app.main import app as application
+
+    return TestClient, application
+
+
+@contextlib.contextmanager
+def _signed_in_as_manager(
+    test_client: "type[TestClient]", application: "FastAPI", password: str
+) -> "Iterator[TestClient]":
+    """The application in this process, its database the seed's (`SessionLocal`), signed in as the
+    Geschäftsführer with his password - the sign-in a person makes, with no second factor (this
+    Betrieb's users have none) - and signed out again at the end. The request log is kept quiet:
+    the seed says what it did."""
 
     factory = SessionLocal
 
@@ -544,7 +551,7 @@ def _signed_in_as_manager(password: str) -> "Iterator[TestClient]":
     for logger in quiet:
         logger.setLevel(logging.WARNING)
     # Not `with TestClient(...)`: that would start the application's own background runners.
-    client = TestClient(application, base_url="https://testserver")
+    client = test_client(application, base_url="https://testserver")
     try:
         response = client.post("/v1/auth/login", json={"email": USERS[0].email, "password": password})
         if response.status_code == 200 and response.json().get("mfaRequired"):
@@ -687,7 +694,7 @@ def _service_packages(api: _Api, category_ids: dict[str, str]) -> None:
         named = {position["category"] for position in package["positions"] if "category" in position}
         if not named <= category_ids.keys():
             print(
-                f"Service package «{package['name']}» not added: the Betrieb has no labour category {', '.join(sorted(named))}."
+                f"Service package «{package['name']}» not added: the business has no labour category {', '.join(sorted(named))}."
             )
             continue
         positions = []
@@ -749,7 +756,11 @@ def _set_up(dealership: Dealership, password: str, technicians: list[User]) -> s
     """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3). None when the
     setup checklist is complete but for what the starting sets bring; else why not."""
     try:
-        with _signed_in_as_manager(password) as client:
+        test_client, application = _load_application()
+    except ImportError as failure:
+        return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
+    try:
+        with _signed_in_as_manager(test_client, application, password) as client:
             api = _Api(client, dealership.id)
             missing = {
                 item["code"]
@@ -766,14 +777,12 @@ def _set_up(dealership: Dealership, password: str, technicians: list[User]) -> s
                 for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]
                 if not item["complete"]
             }
-    except ImportError as failure:
-        return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
     except _Refused as refusal:
         return f"The set-up stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
     if still - STARTING_SET_ITEMS:
         return (
             f"After the set-up the setup checklist still misses {', '.join(sorted(still - STARTING_SET_ITEMS))}: "
-            "an item this seed writes nothing for, or a list the Betrieb made its own without it."
+            "an item this seed writes nothing for, or a list the business made its own without it."
         )
     if still:
         print(
