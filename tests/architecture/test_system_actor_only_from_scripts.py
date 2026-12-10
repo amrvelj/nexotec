@@ -1,5 +1,6 @@
 """Architecture test (KAN-345; Anto, 2026-11-03, option A): the system path
-into a create service is for seeds and scripts only.
+into platform's write services (two creates, and since KAN-962 D4 the
+acceptance of a legal text) is for seeds and scripts only.
 
 `create_dealership` and `create_user` accept `actor_id=None` with a
 `system_reason` (`app.platform.reference.services.system_writes.system_write_reason`):
