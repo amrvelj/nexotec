@@ -7,6 +7,7 @@ import datetime as dt
 import uuid
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -41,6 +42,15 @@ class LabelledId:
 
     id: uuid.UUID
     label: str
+
+
+@dataclass(frozen=True)
+class LabelledJob(LabelledId):
+    """The job of a work booking: its id and plain label, and — for an addition job
+    «Ergänzung n» (ADR-332) — n as its owner holds it (KAN-1104, ADR-XXX1104). The planner
+    composes «Ergänzung n: <label>» in the viewer's language; the composed text is never stored."""
+
+    addition_number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -100,7 +110,7 @@ class BookingRecord:
     ends_at: dt.datetime
     resources: tuple[BookedResource, ...]
     reference: Reference | None
-    job: LabelledId | None
+    job: LabelledJob | None
     vehicle: LabelledId | None
     note: str | None
     replan: ReplanMark | None
@@ -120,6 +130,35 @@ class BookingOutcome:
 
 def _labelled(entity_id: uuid.UUID | None, label: str | None) -> LabelledId | None:
     return LabelledId(id=entity_id, label=label or "") if entity_id is not None else None
+
+
+def addition_number_of(job: LabelledId | None) -> int | None:
+    """The addition number a caller passed with the job, or None (a plain `LabelledId`, or no
+    job). A number below 1 is the caller's programming error, refused before anything is written."""
+
+    number = job.addition_number if isinstance(job, LabelledJob) else None
+    if number is not None and (isinstance(number, bool) or not isinstance(number, int) or number < 1):
+        raise ValueError(f"the job's addition number {number!r} is not a whole number from 1")
+    return number
+
+
+def job_body(job: LabelledId | None) -> dict[str, Any] | None:
+    """The job as the idempotency body holds it. The addition number only when there is one,
+    so a key stored before KAN-1104 for a plain job still matches its replay."""
+
+    if job is None:
+        return None
+    number = addition_number_of(job)
+    body: dict[str, Any] = {"id": str(job.id), "label": job.label}
+    if number is not None:
+        body["additionNumber"] = number
+    return body
+
+
+def _job(booking: Booking) -> LabelledJob | None:
+    if booking.job_id is None:
+        return None
+    return LabelledJob(id=booking.job_id, label=booking.job_label or "", addition_number=booking.job_addition_number)
 
 
 def records_of(db: Session, bookings: Sequence[Booking]) -> list[BookingRecord]:
@@ -168,7 +207,7 @@ def records_of(db: Session, bookings: Sequence[Booking]) -> list[BookingRecord]:
                 if booking.reference_id is not None
                 else None
             ),
-            job=_labelled(booking.job_id, booking.job_label),
+            job=_job(booking),
             vehicle=_labelled(booking.vehicle_id, booking.vehicle_label),
             note=booking.note,
             replan=(

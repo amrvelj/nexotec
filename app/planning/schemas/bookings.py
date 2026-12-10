@@ -42,6 +42,14 @@ class LabelledIdRead(CamelModel):
     label: str
 
 
+class BookedJobRead(LabelledIdRead):
+    """The job of a work booking. `additionNumber`: n of an addition job «Ergänzung n»
+    (ADR-332), else null; the planner composes «Ergänzung n: <label>» in the user's language
+    (KAN-1104). Null too for a booking written before 2026-12-10."""
+
+    addition_number: int | None
+
+
 class ReplanMarkRead(CamelModel):
     """«Neu einplanen»: why, since when, and what caused it."""
 
@@ -75,7 +83,7 @@ class BookingRead(CamelModel):
     ends_at: dt.datetime
     resources: list[BookedResourceRead]
     reference: ReferenceRead | None
-    job: LabelledIdRead | None
+    job: BookedJobRead | None
     vehicle: LabelledIdRead | None
     note: str | None
     replan: ReplanMarkRead | None

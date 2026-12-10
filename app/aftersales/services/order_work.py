@@ -38,6 +38,7 @@ from app.planning.public import (
     BookingStatus,
     ConfirmedWarning,
     LabelledId,
+    LabelledJob,
     book,
     release,
 )
@@ -103,7 +104,7 @@ def book_work(
                 ends_at=ends_at,
                 resource_ids=[workplace_id, *people],
                 reference=appointment.reference_of(order),
-                job=LabelledId(id=job.id, label=job.name),
+                job=LabelledJob(id=job.id, label=job.name, addition_number=job.addition_number),
                 vehicle=LabelledId(id=car_id, label=order.vehicle_label),
                 confirmed_warnings=confirmed_warnings,
                 idempotency_key=idempotency_key,

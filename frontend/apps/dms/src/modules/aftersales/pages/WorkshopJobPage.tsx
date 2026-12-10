@@ -19,6 +19,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { CorrectClockDialog } from '../components/CorrectClockDialog'
 import { RefusalAlert } from '../components/order-detail/RefusalAlert'
+import { jobTitleOf } from '../jobTitle'
 import { WarningLine } from '../phone/JobCard'
 import { PhoneMenu } from '../phone/PhoneMenu'
 import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '../phone/workshopTime'
@@ -148,7 +149,7 @@ export function WorkshopJobPage() {
         : null
   const mine = data.myRunningClock
   const myToday = data.myClocks.filter((clock) => isToday(clock.startedAt))
-  const title = [data.plate, data.jobName].filter(Boolean).join(' · ')
+  const title = [data.plate, jobTitleOf(t, data)].filter(Boolean).join(' · ')
 
   return (
     <PhoneShell title={title} documentTitle={formatDocumentTitle(t, title)} back={back} actions={<PhoneMenu />} notice={notice}>

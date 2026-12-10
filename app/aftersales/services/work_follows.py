@@ -52,7 +52,7 @@ from app.aftersales.services.service_order import live_planner_car_id
 from app.core.base import utcnow
 from app.core.own_session import own_session_factory
 from app.core.relative_dates import session_zone
-from app.planning.public import BookingRecord, LabelledId, WorkStartOutcome, follow_work_start
+from app.planning.public import BookingRecord, LabelledId, LabelledJob, WorkStartOutcome, follow_work_start
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +192,7 @@ def _carry_out_one(session: Session, row_id: uuid.UUID) -> bool:
     assert order is not None and job is not None, "a follow names its order and job"
     tenant_id, user_id, started_at, minutes = row.tenant_id, row.user_id, row.started_at, row.offered_minutes_left
     reference = reference_of(order)
-    job_ref = LabelledId(id=job.id, label=job.name)
+    job_ref = LabelledJob(id=job.id, label=job.name, addition_number=job.addition_number)
     # The car as decided (the label is the order's as it stands: it is not part of the key's body).
     vehicle = LabelledId(id=row.vehicle_id, label=order.vehicle_label)
     session.rollback()
