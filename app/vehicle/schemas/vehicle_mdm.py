@@ -14,7 +14,7 @@ from pydantic import Field, field_validator, model_validator
 from app.core.schemas import CamelModel
 from app.core.validators import Vin
 from app.vehicle.models.vehicle_history import OdometerSource
-from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleStatus
+from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleStatus
 from app.vehicle.schemas.localised import ProviderTextsRead
 
 
@@ -115,8 +115,23 @@ class VehicleMdmCreateResult(CamelModel):
     vehicle: VehicleMdmRead
 
 
+class VehicleListItem(VehicleMdmRead):
+    """KAN-461 PR-3: one row of the Vehicles grid — the record and every column
+    the grid schema names (ADR-060: every persisted field is available as a
+    column), the worked-out ones read with the page. The Kontrollschild is not
+    one of them (ADR-039: found by exact match in the search box)."""
+
+    variant: str | None = None
+    mileage: int | None = None
+    identifier_kind: VehicleIdentifierKind
+    ausstattung_codes: list[str] = Field(default_factory=list)
+    extras: list[str] = Field(default_factory=list)
+    eigenschaften: list[str] = Field(default_factory=list)
+    provider_ausstattung: dict[str, str] = Field(default_factory=dict)
+
+
 class VehicleMdmPage(CamelModel):
-    items: list[VehicleMdmRead]
+    items: list[VehicleListItem]
     next_cursor: str | None
     # KAN-161 (U-07): the grid footer's count — exact up to
     # count_exact_threshold, an estimate above it.

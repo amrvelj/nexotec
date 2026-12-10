@@ -35,9 +35,10 @@ class Settings(BaseSettings):
     # KAN-196 (D-A-07, D-A-12): Nexotec owns authentication. argon2id policy
     # — the parameters new hashes are written with and the floor a stored
     # hash is rehashed up to on login (Authentication & Identity,
-    # Credentials). Tuned on the build machine for ~250 ms a verify
-    # (scripts/benchmark_argon2.py prints the measurement); the Render
-    # instance is re-tuned in a follow-up ticket (Anto, 2026-10-17).
+    # Credentials). These defaults are the library's strong baseline, not a
+    # tuned figure: each deployment sets DMS_ARGON2_* for about 250 ms a
+    # verify on its own instance (render.yaml; KAN-384). Each API start logs
+    # «argon2id verify timing» with the median there (password_hashing.py).
     argon2_time_cost: int = Field(default=3, ge=1)
     argon2_memory_kib: int = Field(default=65536, ge=8192)
     argon2_parallelism: int = Field(default=4, ge=1)

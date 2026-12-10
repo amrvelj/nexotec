@@ -2679,7 +2679,7 @@ def post_check_status(root, commit):
     tree is read from the commit here, never taken from a caller. There is no other way to post
     it: a refusal is recorded and reported, not worked around (KAN-625, criterion 4).
 
-    A commit whose message carries the evidence marker is the check-evidence workflow's alone to judge
+    A commit whose message carries the evidence marker is for pr-light's evidence step alone to judge
     (KAN-696): nothing is posted on it, so the two writers of the context never disagree on one commit;
     it is recorded as `skipped-evidence-commit`."""
     rc, sha = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}")
@@ -2692,7 +2692,7 @@ def post_check_status(root, commit):
         event = {"commit": sha, "tree": tree, "result": "no-evidence", "detail": "its message could not be read"}
     elif EVIDENCE_MARKER in message:
         event = {"commit": sha, "tree": tree, "result": "skipped-evidence-commit",
-                 "detail": "its message carries {} - the check-evidence workflow judges it (KAN-647)".format(
+                 "detail": "its message carries {} - pr-light's evidence step judges it (KAN-647)".format(
                      EVIDENCE_MARKER)}
     elif payload is None:
         event = {"commit": sha, "tree": tree, "result": "no-evidence",
@@ -2712,16 +2712,16 @@ def check_status_note(event, root=None):
     if event.get("result") == "skipped-evidence-commit":
         judged = evidence_verdict(root, event.get("commit") or "HEAD") if root else None
         if judged and judged.get("state") != "success":
-            return ("{} carries the evidence trailer, but the check-evidence workflow will post `{}` = `{}` on it: "
+            return ("{} carries the evidence trailer, but pr-light's evidence step will post `{}` = `{}` on it: "
                     "{} (KAN-647, KAN-696). Fix that before the hand-over.".format(
                         (event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT, judged.get("state"),
                         judged.get("description")))
-        return ("{} is the evidence commit: the check-evidence workflow posts `{}` on it, the hook does not "
+        return ("{} is the evidence commit: pr-light's evidence step posts `{}` on it, the hook does not "
                 "(KAN-647, KAN-696). Say so in the PR.".format((event.get("commit") or "?")[:10], CHECK_STATUS_CONTEXT))
     carried = evidence_verdict(root, event.get("commit") or "HEAD") if root and event.get("result") == "refused" else None
     if carried and carried.get("state") == "success":
         return ("The `{}` status could not be written from here ({}), so the push carried it as the evidence "
-                "commit {}: the check-evidence workflow posts it on the PR (KAN-647). Say so in the PR."
+                "commit {}: pr-light's evidence step posts it on the PR (KAN-647). Say so in the PR."
                 .format(CHECK_STATUS_CONTEXT, event.get("detail"), event["commit"][:10]))
     return ("The `{}` commit status was NOT posted on {} ({}): {} Say so in the PR and the hand-over; do not "
             "post it any other way (KAN-625).".format(CHECK_STATUS_CONTEXT, (event.get("commit") or "?")[:10],
@@ -2746,8 +2746,9 @@ def ensure_check_status(root, state, pushes):
 # --------------------------------------------------------------------------
 
 # The trailer that marks a hook-made evidence commit. Only the push hook writes one; a typed
-# commit carrying it is refused (`types_evidence_commit`). `.github/workflows/check-evidence.yml`
-# turns a verified one into the `nexotec/check` status (`evidence_verdict`).
+# commit carrying it is refused (`types_evidence_commit`). The evidence step of
+# `.github/workflows/pr.yml`'s pr-light job turns a verified one into the `nexotec/check` status
+# (`evidence_verdict`; KAN-909 folded the former check-evidence workflow into it).
 EVIDENCE_MARKER = "Nexotec-Check-Evidence:"
 EVIDENCE_VERSION = "1"
 EVIDENCE_FIELD = re.compile(r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Recorded): ?(.*)$", re.MULTILINE)
@@ -2763,7 +2764,7 @@ def evidence_message(checks, tree):
         "nexotec/check evidence for tree {} (KAN-647)".format(tree[:12]),
         "",
         "Made by the push hook because this session cannot write the commit status.",
-        "Empty on purpose: the check-evidence workflow posts nexotec/check from it.",
+        "Empty on purpose: pr-light's evidence step posts nexotec/check from it.",
         "",
         "{} {}".format(EVIDENCE_MARKER, EVIDENCE_VERSION),
         "Tree: {}".format(tree),
@@ -2800,7 +2801,7 @@ def commit_facts(root, commit):
 
 
 def evidence_verdict(root, commit):
-    """What the check-evidence workflow posts for `commit`: None (no evidence marker: post nothing),
+    """What pr-light's evidence step posts for `commit`: None (no evidence marker: post nothing),
     or the status payload, `success` or `error` with the reason. Success only for one parent, the
     same tree as that parent (an empty commit) and the tree its message names."""
     facts = commit_facts(root, commit)
@@ -3981,7 +3982,8 @@ def cli(argv):
             print("Hand-over: nothing pushed from this checkout yet")
         return 0
     if cmd == "evidence-verdict":
-        # Read-only: what .github/workflows/check-evidence.yml posts for a commit (KAN-647).
+        # Read-only: what pr-light's evidence step (.github/workflows/pr.yml) posts for a commit
+        # (KAN-647, KAN-909).
         if len(rest) != 1:
             print("usage: nexotec_hooks.py cli evidence-verdict <commit>", file=sys.stderr)
             return 2
@@ -4802,7 +4804,8 @@ def selftest():
         # KAN-696: a marked commit is the workflow's to judge - no POST, even with a pass for its tree
         marked = post_check_status("/", "marked")
         assert marked["result"] == "skipped-evidence-commit" and len(calls) == 1, (marked, calls)
-        assert "check-evidence workflow" in check_status_note(marked)
+        assert "pr-light's evidence step" in check_status_note(marked)
+        assert "check-evidence" not in check_status_note(marked)  # KAN-909: that workflow is gone
         assert status_write_refused({"events": [{"kind": "check-status", "result": "refused",
                                                  "detail": "x (HTTP 403)", "at": "1"}, dict(marked, at="2")]})
         recorded.pop()
