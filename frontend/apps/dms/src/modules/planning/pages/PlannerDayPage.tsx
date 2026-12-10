@@ -21,6 +21,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'
 import { BookingDialog, type PlannerOption } from '../components/BookingDialog'
 import { clockOf, isoWeekday, minuteOfDay, minutesOf, shiftDay, wallClock, zurichToday } from '../plannerTime'
+import { bookedJobTitle } from '../bookedJob'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -149,7 +150,7 @@ export function PlannerDayPage() {
       booking.kind === 'block'
         ? [kind, booking.note].filter(Boolean).join(' · ')
         : booking.kind === 'work'
-          ? [booking.reference?.label, booking.job?.label].filter(Boolean).join(' · ')
+          ? [booking.reference?.label, booking.job ? bookedJobTitle(t, booking.job) : null].filter(Boolean).join(' · ')
           : [kind, booking.reference?.label].filter(Boolean).join(' · ')
     const detail = [`${from}–${to}`, booking.kind === 'work' ? booking.vehicle?.label : null].filter(Boolean).join(' · ')
     const replan = booking.replan !== null

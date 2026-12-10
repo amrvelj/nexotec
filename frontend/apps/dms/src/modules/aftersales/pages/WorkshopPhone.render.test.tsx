@@ -79,6 +79,30 @@ describe('P1 «Meine Arbeiten» (KAN-814 part 4b)', () => {
     expectNoPrice()
   })
 
+  it('KAN-1104: an addition job reads «Ergänzung n: <name>» on its card and in the running banner', async () => {
+    installFakeBackend([
+      me,
+      {
+        method: 'GET',
+        match: /\/technician\/today$/,
+        handler: () =>
+          myDay({
+            runningClock: clock({ jobId: JOB_B, jobName: 'Klimaservice', jobAdditionNumber: 2, positionText: 'Filter', startedAt: at('09:32') }),
+            jobs: [card(), card({ jobId: JOB_B, jobAdditionNumber: 2, myClockRunningSince: at('09:32') })],
+          }),
+      },
+    ])
+    renderAt('/workshop')
+
+    const title = t('serviceOrder.addition.title', { number: 2, name: 'Klimaservice' })
+    const cards = await screen.findAllByTestId('workshop-job-card')
+    expect(cards[0]).not.toHaveTextContent(title)
+    expect(cards[1]).toHaveTextContent(title)
+    expect(screen.getByTestId('workshop-running-banner')).toHaveTextContent(
+      t('workshop.running.banner', { time: '09:32', subject: `VD 498605 · ${title} · Filter` }),
+    )
+  })
+
   it('says so when nothing is planned for him today', async () => {
     installFakeBackend([me, { method: 'GET', match: /\/technician\/today$/, handler: () => myDay({ jobs: [] }) }])
     renderAt('/workshop')
@@ -145,6 +169,17 @@ describe('P2 a job on the phone (KAN-814 part 4b)', () => {
     expect(card).toHaveTextContent(t('workshop.job.alsoHere', { names: 'Noah Frei' }))
     expect(within(card).getByRole('button', { name: t('workshop.job.start') })).toBeInTheDocument()
     expectNoPrice()
+  })
+
+  it('KAN-1104: heads an addition job «Ergänzung n: <name>», so it is told apart from the accepted job', async () => {
+    installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ jobAdditionNumber: 1 }) }])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1, name: `VD 498605 · ${t('serviceOrder.addition.title', { number: 1, name: 'Klimaservice' })}`,
+      }),
+    ).toBeInTheDocument()
   })
 
   it('starts his clock without If-Match, then offers «Stopp» with its time and keeps the plate', async () => {

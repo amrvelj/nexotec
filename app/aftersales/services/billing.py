@@ -713,6 +713,9 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
                 "positionId": str(position.id),
                 "jobId": str(billed.job.id),
                 "jobName": billed.job.name,
+                # KAN-1104: the number of an addition job «Ergänzung n» beside its plain name,
+                # never a composed text (ADR-332); null for every other job.
+                "jobAdditionNumber": billed.job.addition_number,
                 "kind": position.kind.value,
                 "text": position.text,
                 "minutes": str(billed.minutes) if billed.minutes is not None else None,

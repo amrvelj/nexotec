@@ -55,6 +55,7 @@ def clock_read(db: Session, clock: ServiceOrderClock, *, now: dt.datetime | None
         order_number=order.order_number,
         job_id=job.id,
         job_name=job.name,
+        job_addition_number=job.addition_number,
         position_id=position.id,
         position_text=position.text,
         user_id=clock.user_id,
@@ -135,6 +136,7 @@ def job_read(
         car_here=car_here,
         job_id=job.id,
         job_name=job.name,
+        job_addition_number=job.addition_number,
         answer_state=job.answer_state,
         stopped=job.stopped_at is not None,
         positions=[

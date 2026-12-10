@@ -294,6 +294,7 @@ def card_read(card: JobCard) -> WorkshopJobCardRead:
     return WorkshopJobCardRead(
         job_id=card.job.id,
         job_name=card.job.name,
+        job_addition_number=card.job.addition_number,
         service_order_id=card.order.id,
         order_number=card.order.order_number,
         order_state=card.order.state,

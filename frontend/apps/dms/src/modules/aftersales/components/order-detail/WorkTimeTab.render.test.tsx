@@ -42,7 +42,7 @@ function session(writable: string[]): FakeRoute {
 
 function clock(overrides: Partial<OrderClockRead> = {}): OrderClockRead {
   return {
-    id: 'clock-dragan', serviceOrderId: ORDER_ID, orderNumber: 'WA-2026-0406', jobId: 'job-1', jobName: 'Jahresservice Flotte',
+    id: 'clock-dragan', serviceOrderId: ORDER_ID, orderNumber: 'WA-2026-0406', jobId: 'job-1', jobName: 'Jahresservice Flotte', jobAdditionNumber: null,
     positionId: LABOUR_BY_TIME.id, positionText: LABOUR_BY_TIME.text, userId: 'user-dragan', userLabel: 'Dragan Petrović',
     startedAt: at('08:35'), stoppedAt: at('09:15'), stopCause: 'by_person', clockedMinutes: '40.00', countedMinutes: '40.00',
     countedTimeFactor: null, corrections: [],
