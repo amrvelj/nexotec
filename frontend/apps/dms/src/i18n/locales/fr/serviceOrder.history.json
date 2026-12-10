@@ -35,6 +35,7 @@
     "service_order_quality_checked": "Contrôle qualité",
     "service_order_bill_time_chosen": "Temps à facturer choisi",
     "service_order_bill_time_reopened": "Choix du temps à facturer rouvert",
+    "service_order_bill_time_clocked": "Temps imputé rouvert — le pointage a continué",
     "service_order_billing_terms_set": "Plafond de coûts ou conditions de paiement modifiés",
     "service_order_ready_for_billing": "Prêt à facturer",
     "service_order_billing_taken_back": "«Prêt à facturer» annulé",

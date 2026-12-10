@@ -161,6 +161,13 @@ describe('apiRefusalText — the API refusal in the UI language, never its Engli
     }
   })
 
+  it('names how many articles hold a fraction when a unit is to take whole numbers only (KAN-1018)', async () => {
+    await i18n.changeLanguage('it')
+    const text = apiRefusalText(t, refusal(409, { reason: 'parts_unit_fractions_held', field: 'takesDecimals', articles: 3 }), FALLBACK)
+    expect(text).toBe(it_.apiRefusal.reasons.parts_unit_fractions_held.replace('{{articles}}', '3'))
+    expect(text).toMatch(/^3 /)
+  })
+
   it('names both settings of a «multiple of» refusal by their labels (KAN-840)', async () => {
     await i18n.changeLanguage('fr')
     const r = fr.apiRefusal.reasons

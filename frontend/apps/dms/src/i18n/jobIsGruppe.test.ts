@@ -70,3 +70,22 @@ describe('an order’s job is «Gruppe» on screen (KAN-850)', () => {
     }
   }
 })
+
+// KAN-854 (Anto, 2026-12-10, A and A): in English the workshop order is an «order», never a
+// «job»; the planner's two refusals name the group as the order's group, so it cannot read as
+// a group of people. DE, FR and IT were already right and are not touched here.
+describe('English names the workshop order «order» (KAN-854)', () => {
+  it('the number range and the assignment notice say «order»', () => {
+    expect(text('en', 'numberRanges', 'documentType.workshop_job')).toBe('Workshop order')
+    const notice = text('en', 'notifications', 'families.assignment.description')
+    expect(notice).toMatch(/\border\b/)
+    expect(notice).not.toMatch(/\bjobs?\b/i)
+  })
+
+  it('the planner refusals name the order’s group', () => {
+    expect(text('en', 'apiRefusal.reasons.planning', 'planning_work_needs_job_and_vehicle')).toMatch(
+      /\border's groups\b/,
+    )
+    expect(text('en', 'apiRefusal.reasons.planning', 'planning_person_twice_on_job')).toMatch(/\border group\b/)
+  })
+})
