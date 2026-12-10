@@ -12,6 +12,11 @@ FR-A-39, D-A-34; Anto, 2026-11-13: Q1 A, Q3 A).
   the Betrieb (`accept`): one append-only `legal_acceptance` row with the
   user, the time, the address and the browser. Activation needs both
   current versions accepted (`services/activation.py`).
+- **A system acceptance** (KAN-962 D4, Anto, 2026-12-10) — Nexotec's own test
+  Betrieb on staging accepts by its seed (`accept_as_system`): the row names
+  why instead of a person, and its audit entry has no actor. Refused in
+  production; `scripts/seed_test_betrieb.py` is its one caller
+  (`tests/architecture/test_system_legal_acceptance_has_one_caller.py`).
 - **A new version** (`acceptance_state`): a Betrieb that has not accepted a
   current version is *due*; it is prompted at every login of its managers
   until `effective_date + acceptance_grace_days` (30 by default, Q1 A), and
@@ -246,6 +251,65 @@ def accept(
     accepting it again records nothing new and returns the first record.
     Audited. Never commits."""
 
+    return _record_acceptance(
+        db,
+        dealership=dealership,
+        document=document,
+        user_id=user_id,
+        system_reason=None,
+        ip_address=(ip_address or None) and ip_address[:45],
+        user_agent=(user_agent or None) and user_agent[:512],
+        today=today,
+    )
+
+
+def accept_as_system(
+    db: Session,
+    *,
+    dealership: Dealership,
+    document: LegalDocument,
+    reason: str,
+    today: dt.date | None = None,
+) -> LegalAcceptance:
+    """The system accepts `document` for Nexotec's own test Betrieb (KAN-962
+    D4): no person is named, `reason` says why, and the audit entry has no
+    actor. Refused in production, whatever the Betrieb; otherwise the same
+    rules as `accept` (the current version only, once). Never commits."""
+
+    if current_deployment_environment() == DeploymentEnvironment.PRODUCTION:
+        raise ConflictError(
+            "A legal text is accepted by the system on staging only, for Nexotec's own test business.",
+            details={"reason": "legal_system_acceptance_refused"},
+        )
+    reason = reason.strip()
+    if not reason or len(reason) > 64:
+        raise UnprocessableEntityError(
+            "A system acceptance needs a reason of at most 64 characters.",
+            details={"reason": "legal_system_acceptance_reason_invalid", "field": "reason"},
+        )
+    return _record_acceptance(
+        db,
+        dealership=dealership,
+        document=document,
+        user_id=None,
+        system_reason=reason,
+        ip_address=None,
+        user_agent=None,
+        today=today,
+    )
+
+
+def _record_acceptance(
+    db: Session,
+    *,
+    dealership: Dealership,
+    document: LegalDocument,
+    user_id: uuid.UUID | None,
+    system_reason: str | None,
+    ip_address: str | None,
+    user_agent: str | None,
+    today: dt.date | None,
+) -> LegalAcceptance:
     current = current_versions(db, today=today).get(document.document_type)
     if current is None or version_key(current.version) != version_key(document.version):
         raise ConflictError(
@@ -271,11 +335,19 @@ def accept(
         version=document.version,
         language=document.language,
         user_id=user_id,
-        ip_address=(ip_address or None) and ip_address[:45],
-        user_agent=(user_agent or None) and user_agent[:512],
+        system_reason=system_reason,
+        ip_address=ip_address,
+        user_agent=user_agent,
     )
     db.add(row)
     db.flush()
+    after = {
+        "documentType": document.document_type.value,
+        "version": document.version,
+        "language": document.language.value,
+    }
+    if system_reason is not None:
+        after["acceptedBy"] = "system"
     record_audit_event(
         db,
         entity_type="legal_acceptance",
@@ -283,11 +355,8 @@ def accept(
         tenant_id=dealership.id,
         action="accept",
         actor_id=user_id,
-        after={
-            "documentType": document.document_type.value,
-            "version": document.version,
-            "language": document.language.value,
-        },
+        after=after,
+        reason=system_reason,
     )
     return row
 

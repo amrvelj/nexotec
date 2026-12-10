@@ -2,8 +2,10 @@
 Testgarage AG» and its three users, who sign in with a password and no second factor. The tests run
 the real main() against the test database, as tests/test_seed_staging_demo.py does for the demo
 seed: create, no-op, reconcile, refuse; then the boundary between the test Betrieb and the demo one.
+KAN-962 D4 (Anto, 2026-12-10): the seed accepts the current legal texts as a system entry.
 """
 
+import datetime as dt
 import pathlib
 import uuid
 
@@ -24,10 +26,13 @@ from app.platform import reconciliation as platform_reconciliation
 from app.platform.identity.models.auth_event import AuthEvent
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
+from app.platform.identity.models.legal import LegalAcceptance, LegalDocumentType
 from app.platform.identity.models.user import User, UserRole, UserStatus
+from app.platform.identity.services import legal_documents
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from scripts import seed_staging_demo, seed_test_betrieb
+from tests import setup_checklist_support as checklist
 from tests.vin_support import unique_vin
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -179,6 +184,61 @@ def test_the_seeds_creates_are_system_writes_and_its_rows_name_the_geschaeftsfue
     for key in PASSWORDS:
         assert _user(db_session, key).created_by == manager.id
     assert platform_reconciliation.run(db_session).orphans_found == 0
+
+
+# --- the legal texts (KAN-962 D4) --------------------------------------------------------------
+
+
+def _acceptances(db_session, dealership: Dealership) -> set[tuple]:
+    rows = db_session.scalars(select(LegalAcceptance).where(LegalAcceptance.dealership_id == dealership.id)).all()
+    return {(row.document_type, row.version, row.user_id, row.system_reason) for row in rows}
+
+
+def test_the_seed_accepts_the_current_legal_texts_as_a_system_entry(seed, db_session, client):
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+
+    seed()
+
+    dealership = _betrieb(db_session)
+    reason = seed_test_betrieb.LEGAL_ACCEPTANCE_REASON
+    assert _acceptances(db_session, dealership) == {(kind, "0.9", None, reason) for kind in LegalDocumentType}
+    assert not legal_documents.acceptance_state(db_session, dealership).is_due
+    # Its Geschäftsführer signs in to no prompt, and nothing was done in his name.
+    signed_in = _login(client, SPECS["MANAGER"].email, PASSWORDS["MANAGER"])
+    assert signed_in.status_code == 200, signed_in.text
+    assert signed_in.json()["session"]["legalAcceptanceDue"] is None
+    manager = _user(db_session, "MANAGER")
+    accepts = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_type == "legal_acceptance")).all()
+    assert len(accepts) == 2
+    assert all(event.actor_id is None and event.reason == reason for event in accepts)
+    assert all(event.actor_id != manager.id for event in accepts)
+
+
+def test_a_version_published_later_is_accepted_by_the_next_run(seed, db_session):
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+    seed()
+    checklist.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 2, 1))
+    dealership = _betrieb(db_session)
+    assert legal_documents.acceptance_state(db_session, dealership).is_due
+
+    seed()
+
+    assert (LegalDocumentType.DPA, "1.0", None, seed_test_betrieb.LEGAL_ACCEPTANCE_REASON) in _acceptances(
+        db_session, dealership
+    )
+    assert not legal_documents.acceptance_state(db_session, dealership).is_due
+
+
+def test_the_seed_accepts_for_no_other_betrieb(seed, demo_seed, db_session):
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+    demo_seed()
+
+    seed()
+
+    demo = db_session.scalar(select(Dealership).where(Dealership.legal_name != seed_test_betrieb.LEGAL_NAME))
+    others = select(func.count()).select_from(LegalAcceptance).where(LegalAcceptance.dealership_id != _betrieb(db_session).id)
+    assert demo is not None
+    assert db_session.scalar(others) == 0
 
 
 # --- later runs -------------------------------------------------------------------------------

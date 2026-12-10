@@ -73,6 +73,7 @@ def _acceptance_read(row: LegalAcceptance) -> LegalAcceptanceRead:
         version=row.version,
         language=row.language,
         user_id=row.user_id,
+        system_reason=row.system_reason,
         accepted_at=row.accepted_at,
     )
 

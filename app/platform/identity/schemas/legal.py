@@ -48,7 +48,11 @@ class LegalAcceptanceRead(CamelModel):
     document_type: LegalDocumentType
     version: str
     language: SwissLanguage
-    user_id: uuid.UUID
+    user_id: uuid.UUID | None = Field(description="The manager who accepted; null when the system accepted.")
+    system_reason: str | None = Field(
+        default=None,
+        description="Why the system accepted instead of a person (Nexotec's own test business, KAN-962 D4).",
+    )
     accepted_at: dt.datetime
 
 
