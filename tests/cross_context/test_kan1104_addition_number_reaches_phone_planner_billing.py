@@ -141,6 +141,30 @@ def test_the_planner_and_the_phone_carry_the_addition_number_beside_the_plain_na
     assert today["runningClock"]["jobAdditionNumber"] == 1
 
 
+def test_a_clock_start_on_the_addition_puts_him_into_the_plan_with_the_number(client, db_session, betrieb, planner):
+    """KAN-814 part 2c: his first clock of the job that day follows into the planner. The car's work of
+    the day (the accepted job, Max at Bühne 2) gives the workplace; Lea is entered there for the addition,
+    and the booking written by the follow keeps n beside the plain label."""
+
+    order, job, addition = _with_accepted_addition(client, db_session, betrieb)
+    _ok(client.post(
+        f"/v1/service-orders/{order['id']}/jobs/{job['id']}/bookings",
+        json={"workplaceId": str(planner.lift_2), "personIds": [str(planner.max)],
+              "startsAt": at(7, 30).isoformat(), "endsAt": at(9, 30).isoformat(), "confirmedWarnings": []},
+        headers=headers(betrieb, if_match=order["version"]),
+    ), 201)
+    tech = headers(betrieb, AccessRole.TECHNICIAN, user_id=_lea(db_session, planner))
+
+    _ok(client.post(f"/v1/technician/positions/{_labour(addition)}/clock", json={}, headers=tech), 201)
+
+    day = _ok(client.get(f"/v1/dealerships/{betrieb.id}/planning/day", headers=headers(betrieb),
+                         params={"locationId": str(betrieb.location_id),
+                                 "date": dt.datetime.now(session_zone()).date().isoformat()}))
+    (entered,) = [b for b in day["bookings"] if b["job"] and b["job"]["id"] == addition["id"]]
+    assert entered["job"] == {"id": addition["id"], "label": "Bremsen vorne", "additionNumber": 1}
+    assert {r["resourceId"] for r in entered["resources"]} == {str(planner.lift_2), str(planner.lea)}
+
+
 def test_verrechnung_and_the_package_keep_the_number_beside_the_name(client, db_session, betrieb, planner):
     order, job, addition = _with_accepted_addition(client, db_session, betrieb)
     lea = _lea(db_session, planner)

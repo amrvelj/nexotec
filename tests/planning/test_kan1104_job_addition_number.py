@@ -74,3 +74,46 @@ def test_a_replay_with_the_same_number_returns_the_booking_and_another_number_re
         book(planning.LabelledJob(id=job.id, label=job.label, addition_number=2))
     db_session.rollback()
     assert db_session.query(Booking).count() == 1
+
+
+# --- a clock start puts him into the plan (KAN-814 part 2b): the booking it writes keeps the number --------
+
+
+def _start(db, shop: p.Workshop, *, person: uuid.UUID, job, reference, vehicle) -> planning.WorkStartOutcome:
+    from app.planning.models.resource import Resource
+
+    user_id = db.get(Resource, person).user_id
+    assert user_id is not None
+    return planning.follow_work_start(
+        db, dealership_id=shop.dealership_id, user_id=user_id, reference=reference, job=job, vehicle=vehicle,
+        started_at=p.at(8, 7), offered_minutes_left=60, idempotency_key=uuid.uuid4().hex,
+    )
+
+
+def test_a_clock_start_that_enters_him_keeps_the_addition_number(client, db_session):
+    shop = p.workshop(client, db_session)
+    order, car = p.order(), p.car()
+    # The car's work of that day, on the accepted job, holds a workplace; he starts on its addition.
+    p.work(db_session, shop, starts_at=p.at(8), ends_at=p.at(10), resources=[shop.lift_1, shop.max],
+           reference=order, vehicle=car, for_job=p.job("Bremsen vorne"))
+
+    outcome = _start(db_session, shop, person=shop.lea, job=_addition(3), reference=order, vehicle=car)
+
+    assert outcome.result is planning.WorkStartResult.ENTERED
+    assert outcome.booking is not None and outcome.booking.job is not None
+    assert (outcome.booking.job.label, outcome.booking.job.addition_number) == ("Bremsen vorne", 3)
+    row = db_session.get(Booking, outcome.booking.id)
+    assert (row.job_label, row.job_addition_number) == ("Bremsen vorne", 3)
+
+
+def test_a_clock_start_that_splits_him_out_keeps_the_addition_number(client, db_session):
+    shop = p.workshop(client, db_session)
+    order, car, job = p.order(), p.car(), _addition(2)
+    p.work(db_session, shop, starts_at=p.at(9), ends_at=p.at(11), resources=[shop.lift_1, shop.lea, shop.max],
+           reference=order, vehicle=car, for_job=job)
+
+    outcome = _start(db_session, shop, person=shop.lea, job=job, reference=order, vehicle=car)
+
+    assert outcome.result is planning.WorkStartResult.SPLIT_OUT
+    row = db_session.get(Booking, outcome.booking.id)
+    assert (row.job_label, row.job_addition_number) == ("Bremsen vorne", 2)
