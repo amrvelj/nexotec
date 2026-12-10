@@ -157,4 +157,71 @@ describe('D10 the quality check (KAN-815)', () => {
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
     expect(await within(dialog).findByText(t('apiRefusal.reasons.service_order_checker_clocked'))).toBeInTheDocument()
   })
+
+  it('the dialog asks the person who clocked for the reason and says it is shown as «Selbstkontrolle» (KAN-1103, check 33)', async () => {
+    const SELF: QualityCheckRead = {
+      id: 'check-3', passed: true, note: null, checkedBy: 'user-1', checkedByLabel: 'Sandra Keller',
+      checkedAt: '2026-11-27T12:00:00Z', selfCheck: true, selfCheckReason: 'Samstag allein in der Werkstatt',
+    }
+    const backend = install(order({ workshopStatus: 'work_done', qualityCheckRefusal: null, qualityCheckSelf: true, qualityChecks: [] }), [
+      { method: 'POST', match: /\/quality-checks$/, handler: () => order({ workshopStatus: 'checked', qualityChecks: [SELF] }) },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await checkButton())
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByTestId('quality-check-self-notice')).toHaveTextContent(t('serviceOrder.qualityCheck.selfCheckNotice'))
+
+    // The reason is required beside its field: nothing is sent without it.
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
+    expect(await within(dialog).findByText(t('serviceOrder.qualityCheck.selfCheckReasonMissing'))).toBeInTheDocument()
+    expect(backend.calls.some((c) => c.method === 'POST')).toBe(false)
+
+    await user.type(within(dialog).getByTestId('quality-check-self-reason'), 'Samstag allein in der Werkstatt')
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(backend.calls.find((c) => c.method === 'POST')!.body).toEqual({
+      passed: true, selfCheckReason: 'Samstag allein in der Werkstatt',
+    })
+
+    // The work tab shows «Selbstkontrolle» with the reason, the name and the time.
+    const entry = await screen.findByTestId('quality-check-entry')
+    expect(within(entry).getByTestId('quality-check-self')).toHaveTextContent(t('serviceOrder.qualityCheck.selfCheck'))
+    expect(entry).toHaveTextContent('Samstag allein in der Werkstatt')
+    expect(entry).toHaveTextContent('Sandra Keller')
+    expect(entry).toHaveTextContent('27.11.2026, 13:00')
+  })
+
+  it('somebody who did not clock is never asked for a reason (KAN-1103)', async () => {
+    const backend = install(order({ workshopStatus: 'work_done', qualityCheckRefusal: null, qualityCheckSelf: false }), [
+      { method: 'POST', match: /\/quality-checks$/, handler: () => order({ workshopStatus: 'checked', qualityChecks: [PASS] }) },
+    ])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await checkButton())
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByTestId('quality-check-self-notice')).not.toBeInTheDocument()
+    expect(within(dialog).queryByTestId('quality-check-self-reason')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.qualityCheck.submit') }))
+    await waitFor(() => expect(backend.calls.some((c) => c.method === 'POST')).toBe(true))
+    expect(backend.calls.find((c) => c.method === 'POST')!.body).toEqual({ passed: true })
+  })
+
+  it('«Verlauf» names a self-check with its reason (KAN-1103)', async () => {
+    install(order({ workshopStatus: 'checked', qualityCheckRefusal: 'service_order_check_passed_holds' }), [
+      {
+        method: 'GET',
+        match: /\/history$/,
+        handler: () => ({
+          ...HISTORY,
+          items: [{
+            ...HISTORY.items[0], id: 'h-self', action: 'service_order_quality_checked', before: null,
+            after: { passed: true, note: null, selfCheck: true, selfCheckReason: 'Samstag allein in der Werkstatt' },
+          }],
+        }),
+      },
+    ])
+    renderPage('?tab=history')
+    expect(await screen.findByText(t('serviceOrder.qualityCheck.selfCheckLine', { reason: 'Samstag allein in der Werkstatt' }))).toBeInTheDocument()
+  })
 })

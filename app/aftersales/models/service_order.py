@@ -538,7 +538,8 @@ QUALITY_CHECK_NOTE_LENGTH = 1000
 
 class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     """One quality check at the desk (KAN-815; section 3.6, D10; ruling 43, decisions 50, 58,
-    84; checks 32-34): passed or not, the note, who (the name frozen) and when.
+    84; checks 32-34): passed or not, the note, who (the name frozen) and when; whether it is a
+    «Selbstkontrolle» and its reason (ruling 227, KAN-1103).
 
     Append-only: every check is kept, and a later pass never replaces an earlier fail (check
     34). «Checked» is never stored: the workshop status works it out from the latest check
@@ -552,6 +553,12 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
             "passed OR (note IS NOT NULL AND length(trim(note)) > 0)",
             name="ck_service_order_quality_check_note",
         ),
+        # A self-check needs its reason (ruling 227, KAN-1103); a check by somebody else has none.
+        CheckConstraint(
+            "(self_check AND self_check_reason IS NOT NULL AND length(trim(self_check_reason)) > 0)"
+            " OR (NOT self_check AND self_check_reason IS NULL)",
+            name="ck_service_order_quality_check_self_check_reason",
+        ),
         # The order's latest check (the mark, the workshop status).
         Index("ix_service_order_quality_check_order_checked_at", "service_order_id", "checked_at"),
     )
@@ -559,7 +566,8 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     service_order_id: Mapped[uuid.UUID] = mapped_column(GUID(), ForeignKey("service_order.id"), nullable=False)
     passed: Mapped[bool] = mapped_column(Boolean, nullable=False)
     note: Mapped[str | None] = mapped_column(String(QUALITY_CHECK_NOTE_LENGTH), nullable=True)
-    # The checker (rule 2): never somebody who clocked on the order (ruling 43, check 33).
+    # The checker (rule 2): somebody who clocked on the order only as a self-check (ruling 43,
+    # amended by ruling 227; check 33).
     checked_by: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (User.id). No DB-level FK."
     )
@@ -570,6 +578,10 @@ class ServiceOrderQualityCheck(PrimaryKeyMixin, TenantScopedMixin, TimestampMixi
     # and not stopped, or waiting again with labour done), as id strings: a stop or no on one
     # of them ends a fail (ADR-244), a no to any other job does not.
     judged_job_ids: Mapped[list[str]] = mapped_column(JSON(), nullable=False)
+    # «Selbstkontrolle» (ruling 227, KAN-1103): the checker clocked on the order and said why
+    # nobody else checks it. False with no reason for every check by somebody else.
+    self_check: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    self_check_reason: Mapped[str | None] = mapped_column(String(QUALITY_CHECK_NOTE_LENGTH), nullable=True)
 
 
 # KAN-815, KAN-891: «Kontrolle nicht bestanden» (section 3.9) — a fail still open: the latest check

@@ -7049,7 +7049,8 @@ export interface paths {
         /**
          * Record Quality Check
          * @description D10 «Qualitätskontrolle» (section 3.6, checks 32-34): passed, or not passed with a
-         *     note. Refused for somebody who clocked on the order (ruling 43, check 33).
+         *     note. Somebody who clocked on the order checks it only with a reason, as a «Selbstkontrolle»
+         *     (ruling 43 as amended by ruling 227, check 33).
          */
         post: operations["record_quality_check_v1_service_orders__order_id__quality_checks_post"];
         delete?: never;
@@ -18053,17 +18054,23 @@ export interface components {
         };
         /**
          * QualityCheckCreate
-         * @description D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note.
+         * @description D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note. Somebody who
+         *     clocked on the order gives `selfCheckReason` and the check is a «Selbstkontrolle» (ruling
+         *     227, KAN-1103); optional, so no client breaks. A reason from somebody who did not clock on the
+         *     order is not kept: his check is not a self-check (a stale dialog never makes one).
          */
         QualityCheckCreate: {
             /** Note */
             note?: string | null;
             /** Passed */
             passed: boolean;
+            /** Selfcheckreason */
+            selfCheckReason?: string | null;
         };
         /**
          * QualityCheckRead
-         * @description One quality check (KAN-815, check 34): who, when, passed or not, the note.
+         * @description One quality check (KAN-815, check 34): who, when, passed or not, the note; a
+         *     «Selbstkontrolle» with its reason (ruling 227, KAN-1103).
          */
         QualityCheckRead: {
             /**
@@ -18087,12 +18094,19 @@ export interface components {
             note: string | null;
             /** Passed */
             passed: boolean;
+            /**
+             * Selfcheck
+             * @default false
+             */
+            selfCheck?: boolean;
+            /** Selfcheckreason */
+            selfCheckReason?: string | null;
         };
         /**
          * QualityCheckRefusal
          * @description Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
          *     no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
-         *     the server's answer to the POST, not the order's.
+         *     `qualityCheckSelf` (ruling 227), not a refusal: he checks with a reason.
          * @enum {string}
          */
         QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed" | "service_order_check_passed_holds";
@@ -18797,6 +18811,11 @@ export interface components {
              */
             qualityCheckFailed?: boolean;
             qualityCheckRefusal?: components["schemas"]["QualityCheckRefusal"] | null;
+            /**
+             * Qualitycheckself
+             * @default false
+             */
+            qualityCheckSelf?: boolean;
             /** Qualitychecks */
             qualityChecks?: components["schemas"]["QualityCheckRead"][];
             /** Readyforbillingat */

@@ -336,15 +336,23 @@ def _check_refusal(
 
 
 def order_read(
-    db: Session, *, order: ServiceOrder, group_id: uuid.UUID, refreshed: workshop_status.Refreshed | None = None
+    db: Session,
+    *,
+    order: ServiceOrder,
+    group_id: uuid.UUID,
+    refreshed: workshop_status.Refreshed | None = None,
+    reader_id: uuid.UUID | None = None,
 ) -> ServiceOrderRead:
     """The whole order (D3). `refreshed`: what the write that ends here read and worked out in its
     last `workshop_status.refresh_with`, current because the write added or deleted none of those
-    rows after it (KAN-1039); else read here."""
+    rows after it (KAN-1039); else read here. `reader_id`: the user reading it, for
+    `qualityCheckSelf` (ruling 227) — asked only while a check is offered."""
 
     # KAN-996: every table of the order is read once here and handed to the parts that need it —
     # the stays, the quality checks, the no-show refusal, the clocked jobs — so the read's
-    # statement count stays the same however many jobs and positions the order holds.
+    # statement count stays the same however many jobs and positions the order holds. One
+    # exception, constant per order: while a check is offered, whether the reader clocked on the
+    # order is asked once more of the clocks (`qualityCheckSelf`, ruling 227, KAN-1103).
     now = utcnow()
     rows = refreshed.rows if refreshed is not None else workshop_status.read_rows(db, order)
     # KAN-1005 (D1 = A): the removed jobs come with the same read, kept apart from the live ones —
@@ -453,6 +461,7 @@ def order_read(
         waiting=any(job.answer_state.value == "waiting" for job in jobs),
         no_show_refusal=no_show_refusal,
     )
+    check_refusal = _check_refusal(db, order, inputs=refreshed.inputs if refreshed is not None else None, rows=rows)
     return ServiceOrderRead(
         **base.model_dump(),
         jobs=[job_read(job) for job in jobs],
@@ -471,12 +480,12 @@ def order_read(
         ),
         quality_checks=[
             QualityCheckRead(id=c.id, passed=c.passed, note=c.note, checked_by=c.checked_by,
-                             checked_by_label=c.checked_by_label, checked_at=c.checked_at)
+                             checked_by_label=c.checked_by_label, checked_at=c.checked_at,
+                             self_check=c.self_check, self_check_reason=c.self_check_reason)
             for c in checks
         ],
-        quality_check_refusal=_check_refusal(
-            db, order, inputs=refreshed.inputs if refreshed is not None else None, rows=rows
-        ),
+        quality_check_refusal=check_refusal,
+        quality_check_self=check_refusal is None and quality_checks.reader_clocked(db, order, reader_id),
     )
 
 

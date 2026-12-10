@@ -35,6 +35,9 @@ from then on «Rechnungsbereit» cannot be taken back. Nothing calls it until Fi
 `aftersales.service_order.ready_for_billing_taken_back` (`SERVICE_ORDER_READY_FOR_BILLING_TAKEN_BACK_EVENT`,
 the order's shape, `billingPackage` the version taken back with `takenBack`: reason, when, who)
 says a release was taken back; the package's `version` names its version.
+KAN-1103 (ruling 227): `self_checks_of_day` lists the «Selbstkontrollen» of one Zurich day in a
+Betrieb as plain values (`SelfCheckOfDay`) — what the Geschäftsführer's daily view will read
+(ADR-346: a query, not a fact). A SELECT only.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
@@ -46,6 +49,7 @@ from app.aftersales.services.configuration_reference import referenced_configura
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds
+from app.aftersales.services.quality_checks import SelfCheckOfDay, self_checks_of_day
 from app.aftersales.services.service_order import CANCELLED_EVENT as SERVICE_ORDER_CANCELLED_EVENT
 from app.aftersales.services.service_order import (
     CONFIGURATION_ATTACHED_EVENT as SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
@@ -67,6 +71,7 @@ __all__ = [
     "SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT",
     "SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT",
     "AftersalesExporter",
+    "SelfCheckOfDay",
     "ServiceCatalogueCopier",
     "ServiceOrderState",
     "oldest_order_label_age_seconds",
@@ -74,5 +79,6 @@ __all__ = [
     "record_invoice_issued",
     "referenced_configuration_ids",
     "register_settings",
+    "self_checks_of_day",
     "service_order_grid_schema",
 ]

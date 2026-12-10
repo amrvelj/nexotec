@@ -88,7 +88,12 @@ CHECKS: dict[int, list[str]] = {
          A + "test_kan814_clock_corrections.py::test_check_31_two_clocks_of_one_person_never_overlap"],
     # Check, billing, handover
     32: [A + "test_kan815_quality_check.py::test_check_32_without_check_needed_all_work_done_is_checked_and_no_check_is_offered"],
-    33: [A + "test_kan815_quality_check.py::test_check_33_somebody_who_clocked_on_the_order_cannot_check_it"],
+    # Check 33 as ruling 227 words it (KAN-1103): who clocked checks only with a reason, as a «Selbstkontrolle».
+    33: [A + "test_kan815_quality_check.py::test_check_33_somebody_who_clocked_on_the_order_cannot_check_it",
+         A + "test_kan1103_self_check.py::test_check_33_somebody_who_clocked_is_refused_without_a_reason",
+         A + "test_kan1103_self_check.py::test_check_33_a_self_check_passed_with_a_reason_is_kept_and_shown",
+         A + "test_kan1103_self_check.py::test_check_33_a_self_check_not_passed_needs_its_note_as_well",
+         F + "components/order-detail/WorkTab.render.test.tsx::the dialog asks the person who clocked for the reason"],
     34: [A + "test_kan815_quality_check.py::test_check_34_a_failed_check_needs_a_note",
          A + "test_kan815_quality_check.py::test_check_34_a_fail_is_back_in_work_marked_and_still_listed_after_a_later_pass"],
     # One test per reason of section 3.7. The eighth, «VIN fehlt» (ruling 185), is KAN-862's.
