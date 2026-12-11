@@ -545,6 +545,8 @@ def _clock_payload(
         "orderNumber": order.order_number,
         "jobId": str(job.id),
         "jobName": job.name,
+        # KAN-1121: n of «Ergänzung n» beside the plain name, null on any other job (ADR-345).
+        "jobAdditionNumber": job.addition_number,
         "positionId": str(position.id),
         "positionText": position.text,
         "person": str(clock.user_id),

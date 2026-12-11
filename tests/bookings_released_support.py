@@ -8,11 +8,12 @@ import uuid
 from sqlalchemy import select
 
 from app.aftersales.models.order_planning import ReleaseCause, ServiceOrderBookingRelease
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
+from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.services import booking_releases
 from app.core.base import utcnow
 from app.core.outbox_model import OutboxMessage
 from tests.aftersales.service_order_support import insert_order
+from tests.workshop_job_stopped_support import addition_job
 
 
 def make_released_fact(
@@ -24,15 +25,14 @@ def make_released_fact(
     cause: ReleaseCause = ReleaseCause.JOB_DECLINED,
     bookings: int = 2,
     job_name: str = "Bremsen vorne",
+    addition_number: int | None = None,
 ) -> OutboxMessage:
     order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
     order = db_session.get(ServiceOrder, order_id)
     order.advisor_user_id = advisor_id
     order.advisor_label = "Sandra Kundendienst" if advisor_id else None
     order.advisor_label_refreshed_at = utcnow() if advisor_id else None
-    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name=job_name)
-    db_session.add(job)
-    db_session.flush()
+    job = addition_job(db_session, dealership_id, order.id, name=job_name, addition_number=addition_number)
     rows = [
         ServiceOrderBookingRelease(
             tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, booking_id=uuid.uuid4(), cause=cause,

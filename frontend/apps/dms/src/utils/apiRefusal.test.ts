@@ -1,6 +1,7 @@
 /// <reference types="node" />
 // Node-only file in a browser-typed project — see no-hardcoded-colour.test.ts
 // for why this one reference is the right opt-in.
+import '../test/texts' // KAN-1114: this file reads texts, so it loads them first
 import { afterEach, describe, expect, it } from 'vitest'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'

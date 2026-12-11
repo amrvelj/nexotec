@@ -149,7 +149,7 @@ describe('the Parts section on a supplier contact (KAN-963, section 3.2)', () =>
     fail = false
     await user.click(screen.getByRole('button', { name: t('parts.article.reload') }))
     expect(await screen.findByText('104482')).toBeTruthy()
-  }, 20_000)
+  })
 
   it('a private person holding the role (he sold the garage a car) gets no section (ruling 199)', async () => {
     const backend = installFakeBackend([...contactRoutes({ contactType: 'individual', roles: ['supplier'] }), { method: 'GET', match: SUPPLIER, handler: () => partsData }])
