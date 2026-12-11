@@ -2,7 +2,7 @@
 // pages/StockDetailPage.tsx so other screens render it without importing a
 // page (ADR-161 amendment, KAN-636 step 3a: a module's door never names a page).
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Loader } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
@@ -28,6 +28,7 @@ import { useCanWrite } from '../../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 
 const DEFAULT_TAB = 'details'
 
@@ -67,7 +68,7 @@ export interface StockDetailContentProps {
 export function StockDetailContent({ stockItemId: id, embedded = false }: StockDetailContentProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const [embeddedTab, setEmbeddedTab] = useState(DEFAULT_TAB)
   const queryClient = useQueryClient()
   // KAN-430 (Anto, option A): what the user's role may never use is hidden.
@@ -96,15 +97,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       setEmbeddedTab(tab)
       return
     }
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (tab === DEFAULT_TAB) next.delete('tab')
-        else next.set('tab', tab)
-        return next
-      },
-      { replace: true }
-    )
+    patchSearchParams({ tab: tab === DEFAULT_TAB ? null : tab })
   }
 
   const itemQuery = useQuery({

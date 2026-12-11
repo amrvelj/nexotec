@@ -9,6 +9,7 @@ import {
   SalesStatusBadge,
   SalesTypeBadge,
   StatRow,
+  OverlayContent,
   useOverlay,
   useSetBreadcrumb,
   type RowMenuGroups,
@@ -358,14 +359,14 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     if (!contract.contactId) return
     overlay.push({
       key: `contact-overlay-${contract.contactId}`,
-      content: <ContactDetailContent contactId={contract.contactId} embedded />,
+      content: <OverlayContent><ContactDetailContent contactId={contract.contactId} embedded /></OverlayContent>,
     })
   }
   const openStockItemOverlay = () => {
     if (!contract.stockItemId) return
     overlay.push({
       key: `stock-overlay-${contract.stockItemId}`,
-      content: <StockDetailContent stockItemId={contract.stockItemId} embedded />,
+      content: <OverlayContent><StockDetailContent stockItemId={contract.stockItemId} embedded /></OverlayContent>,
     })
   }
 

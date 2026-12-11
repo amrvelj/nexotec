@@ -2,13 +2,14 @@ import { Alert, Badge, Button, Card, Group, Loader, SegmentedControl, Stack, Tex
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bell } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { NotificationPage, NotificationRead } from '../api/types'
 import { NOTIFICATIONS_KEY, UNREAD_COUNT_KEY, notificationBody, notificationTitle } from '../hooks/useNotifications'
 import { formatDateTime } from '../utils/format'
 import { LIVE_QUERY } from '../api/queryClient'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const PAGE_SIZE = 25
 
@@ -24,7 +25,7 @@ export function NotificationsPage() {
   useSetBreadcrumb([t('notifications.title')])
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [params, setParams] = useSearchParams()
+  const [params, patchSearchParams] = useSearchParamsPatch()
   const unreadOnly = params.get('filter') === 'unread'
 
   const inbox = useInfiniteQuery({
@@ -75,7 +76,7 @@ export function NotificationsPage() {
       <SegmentedControl
         w="fit-content"
         value={unreadOnly ? 'unread' : 'all'}
-        onChange={(value) => setParams(value === 'unread' ? { filter: 'unread' } : {})}
+        onChange={(value) => patchSearchParams({ filter: value === 'unread' ? 'unread' : null })}
         data={[
           { value: 'all', label: t('notifications.filterAll') },
           { value: 'unread', label: t('notifications.filterUnread') },

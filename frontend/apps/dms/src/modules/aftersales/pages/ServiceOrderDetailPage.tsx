@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, UserCheck, Wrench } from 'lucide-react'
@@ -36,6 +36,7 @@ import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'work' | 'billing' | 'history'
 const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'work', 'billing', 'history']
@@ -94,7 +95,7 @@ export function ServiceOrderDetailPage() {
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('service_orders')
   const idempotency = useIdempotencyKey()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const tabParam = searchParams.get('tab') as Tab | null
   const tab: Tab = tabParam && TABS.includes(tabParam) ? tabParam : 'positions'
   const [addJobOpen, setAddJobOpen] = useState(false)
@@ -106,15 +107,7 @@ export function ServiceOrderDetailPage() {
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
   const setDialog = (name: 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves' | null) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (name) params.set('dialog', name)
-        else params.delete('dialog')
-        return params
-      },
-      { replace: true },
-    )
+    patchSearchParams({ dialog: name || null })
   const answerOpen = dialog === 'answer'
   const setAnswerOpen = (open: boolean) => setDialog(open ? 'answer' : null)
   const arrivalOpen = dialog === 'arrival'
@@ -146,15 +139,7 @@ export function ServiceOrderDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['planner'] })
   }
   const showTab = (next: Tab) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next === 'positions') params.delete('tab')
-        else params.set('tab', next)
-        return params
-      },
-      { replace: true },
-    )
+    patchSearchParams({ tab: next === 'positions' ? null : next })
   const reload = () => void orderQuery.refetch()
 
   if (orderQuery.isLoading) return <Loader />

@@ -94,13 +94,18 @@
     "sidebar": "Seitenleiste ein- und ausklappen",
     "primary": "Neuen Eintrag anlegen («Neu …» der Liste)",
     "edit": "Markierte Zeile oder Datensatz bearbeiten",
-    "escape": "Suche leeren oder Dialog schliessen",
+    "escape": "Suche leeren oder Dialog schliessen; in einer Rasterzeile die Auswahl aufheben",
     "open": "Markierte Zeile öffnen",
+    "newTab": "Markierte Zeile in einem neuen Tab öffnen",
+    "rowFocus": "Zeilenfokus im Raster nach oben oder unten bewegen",
+    "select": "Markierte Zeile auswählen oder abwählen",
     "sheet": "Alle Tastenkürzel anzeigen",
     "keys": {
       "ctrlK": "Strg+K",
       "enter": "Enter",
-      "escape": "Esc"
+      "escape": "Esc",
+      "ctrlEnter": "Strg+Enter",
+      "space": "Leertaste"
     }
   }
 }

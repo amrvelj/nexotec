@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
@@ -10,11 +10,10 @@ import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
-import { forwardRowClickToLink } from "./rowClick";
+import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { useHiddenSides } from "./useHiddenSides";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
-type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
 
 const ACTION_COLUMN_WIDTH = 48;
 const SELECTION_COLUMN_WIDTH = 40;
@@ -104,7 +103,7 @@ export interface DataGridProps<T> {
    * `RowMenu` is what actually renders them, so the grid and a detail
    * screen's overflow render from the identical definition. */
   rowActions?: (row: T) => RowMenuGroups;
-  /** Activate a row by click, Enter or Space — distinct from `rowHref`
+  /** Activate a row by click or Enter — distinct from `rowHref`
    * (navigates) and `selection` (bulk). For a grid whose rows are *picked*
    * rather than opened: the configurator's "Find the car" browse (C-C).
    * A cell's own interactive control still wins — cells `stopPropagation`. */
@@ -343,6 +342,20 @@ export function DataGrid<T>({
     event.preventDefault();
     scrollRef.current.scrollLeft += event.deltaY;
   };
+  // KAN-1101 (§ Keyboard): the rows' keys (DataGridRow.tsx, `useRowKeys`).
+  const { tabStop: focusStop, setFocusIndex, onRowKeyDown } = useRowKeys({
+    rowCount: tableRows.length,
+    scrollRef,
+    scrollToIndex: (index) => virtualizer.scrollToIndex?.(index),
+    selection,
+    toggleOne,
+  });
+
+  // KAN-1101 review: the row the keyboard left may scroll out of the rendered
+  // window (or a re-sort may move past it) — then the first rendered row is the
+  // tab stop, so Tab always reaches the grid's rows.
+  const tabStop = virtualItems.some((item) => item.index === focusStop) ? focusStop : (virtualItems[0]?.index ?? -1);
+
   const onGridKeyDown = (event: React.KeyboardEvent) => {
     if (!scrollRef.current) return;
     // Home/End inside a field in a cell (an inline edit) move its caret, never the grid.
@@ -455,6 +468,13 @@ export function DataGrid<T>({
                   return (
                     <Row
                       key={row.id}
+                      index={virtualRow.index}
+                      tabStop={virtualRow.index === tabStop}
+                      holdsSelection={(selection?.selectedIds.size ?? 0) > 0}
+                      onFocus={() => setFocusIndex(virtualRow.index)}
+                      onKeyDown={(event) =>
+                        onRowKeyDown(event, virtualRow.index, href, rowId, onRowActivate ? () => onRowActivate(row.original) : undefined)
+                      }
                       style={{
                         position: "absolute",
                         top: 0,
@@ -483,6 +503,7 @@ export function DataGrid<T>({
                                 checked={isSelected}
                                 label={selection.selectRowLabel(row.original)}
                                 onChange={() => toggleOne(rowId)}
+                                holdsSelection={(selection?.selectedIds.size ?? 0) > 0}
                               />
                             </SelectCell>
                           );
@@ -777,72 +798,6 @@ function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void })
   );
 }
 
-function Row({
-  children,
-  style,
-  href,
-  Link,
-  onActivate,
-}: {
-  children: ReactNode;
-  style: CSSProperties;
-  href?: string;
-  Link?: LinkLike;
-  onActivate?: () => void;
-}) {
-  const rowStyle: CSSProperties = {
-    ...style,
-    display: "flex",
-    alignItems: "center",
-    borderBottom: `1px solid ${slate[1]}`,
-    ...(onActivate && !href ? { cursor: "pointer" } : {}),
-  };
-  // "A link inside a cell wins over the row click" (§ The Data Grid) is
-  // impossible if the row itself IS the `<a>` — a real link rendered by a
-  // cell's own `cell` renderer would then be an invalid `<a>` nested inside
-  // another `<a>`, and the browser resolves that by ignoring the inner one
-  // entirely. Instead the row-level link is a plain sibling, absolutely
-  // positioned to cover the row and placed FIRST in the DOM (`.dg-row-link`
-  // in datagrid.css); cell content renders after it, unpositioned, so it
-  // stays out of that stacking level UNLESS a specific cell explicitly
-  // opts a real link/button into it with its own `position: relative` —
-  // exactly the escape hatch a future "this cell IS a link" column needs.
-  // KAN-946: a click a pinned (sticky) cell caught goes to the link (rowClick.ts).
-  if (href) {
-    const Component = Link ?? "a";
-    return (
-      <div role="row" style={rowStyle} className="dg-row" onClick={forwardRowClickToLink}>
-        <Component to={href} href={href} tabIndex={-1} aria-hidden="true" className="dg-row-link" />
-        {children}
-      </div>
-    );
-  }
-  if (onActivate) {
-    return (
-      <div
-        role="row"
-        style={rowStyle}
-        className="dg-row"
-        tabIndex={0}
-        onClick={onActivate}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onActivate();
-          }
-        }}
-      >
-        {children}
-      </div>
-    );
-  }
-  return (
-    <div role="row" style={rowStyle} className="dg-row">
-      {children}
-    </div>
-  );
-}
-
 function SelectHeaderCell({
   checked,
   indeterminate,
@@ -915,11 +870,22 @@ function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinnedEdge?
   );
 }
 
-function SelectRowCheckbox({ checked, label, onChange }: { checked: boolean; label: string; onChange: () => void }) {
+function SelectRowCheckbox({ checked, label, onChange, holdsSelection }: { checked: boolean; label: string; onChange: () => void; holdsSelection: boolean }) {
   // Sits in the sticky SelectCell (`position: sticky`), which already paints above
   // `.dg-row-link` — see Row's own comment. `stopPropagation` is a
   // defensive backstop, not what makes this clickable.
-  return <input type="checkbox" checked={checked} onChange={onChange} aria-label={label} onClick={(e) => e.stopPropagation()} />;
+  // KAN-1101: Mantine's Modal reads this flag on the key's own target, so the checkbox carries it
+  // as its row does while the grid holds a selection (Esc clears the selection, not the dialog).
+  return (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      aria-label={label}
+      onClick={(e) => e.stopPropagation()}
+      data-mantine-stop-propagation={holdsSelection ? "true" : undefined}
+    />
+  );
 }
 
 /** § Composite cells, one line (`compact`, `default`): «Primary · secondary».

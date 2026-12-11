@@ -2,7 +2,7 @@ import { Alert, Loader, Stack } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticlePage, PartsSupplierRead } from '../../../api/types'
@@ -13,6 +13,7 @@ import { SupplierDialog } from '../components/SupplierDialog'
 import { SupplierPartsCard } from '../components/SupplierPartsCard'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
 import { contactHref, PARTS_PATH, partsTabPath } from '../partsOptions'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const TABS = ['parts', 'articles'] as const
 type Tab = (typeof TABS)[number]
@@ -33,7 +34,7 @@ export function SupplierDetailPage() {
   const canWrite = useCanWrite('parts_articles')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const tabParam = searchParams.get('tab')
   const tab: Tab = tabParam && (TABS as readonly string[]).includes(tabParam) ? (tabParam as Tab) : 'parts'
   const editOpen = searchParams.get('dialog') === 'edit'
@@ -58,15 +59,7 @@ export function SupplierDetailPage() {
   ])
 
   const setParam = (key: 'tab' | 'dialog', value: string | null) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (value) params.set(key, value)
-        else params.delete(key)
-        return params
-      },
-      { replace: true },
-    )
+    patchSearchParams({ [key]: value || null })
 
   if (supplierQuery.isLoading) return <Loader />
   if (supplierQuery.isError || !supplier) {

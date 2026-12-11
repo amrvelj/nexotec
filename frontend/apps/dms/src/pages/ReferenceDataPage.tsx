@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -42,6 +41,7 @@ import {
   referenceRowMatchesQuery,
   type LanguageField,
 } from '../utils/referenceData'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 // KAN-59: the endpoint caps a page at 100 (Settings.pagination_max_limit) —
 // `country` alone is ~250 rows, so a single `limit=200` request 422s. This
@@ -66,7 +66,7 @@ export function ReferenceDataPage() {
   const missingTip = canWrite ? t('referenceData.missingTip') : t('referenceData.missingTipReadOnly')
   useSetBreadcrumb([t('referenceData.breadcrumb'), t('referenceData.title')])
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const locale = toSwissLocale((SUPPORTED_LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as SupportedLanguage) : 'de')
   const { density } = useUiPreferencesContext()
   const labels = useDataGridLabels()
@@ -85,19 +85,7 @@ export function ReferenceDataPage() {
   const [query, setQuery] = useState(() => deriveReferenceView(searchParams).query)
   const [debouncedQuery] = useDebouncedValue(query, 200)
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
-  }
+  const updateUrl = patchSearchParams
 
   useEffect(() => {
     updateUrl({ q: debouncedQuery || null })
