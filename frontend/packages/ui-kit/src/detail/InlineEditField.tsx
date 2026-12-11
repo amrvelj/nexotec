@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { Pencil } from "lucide-react";
 import { Popover, TextInput } from "@mantine/core";
 import { useInsideGridCell } from "../datagrid/cellContainment";
+import { EmptyFieldLabel } from "./EmptyFieldLabel";
 import { purple, radius, semantic, slate } from "../tokens";
 
 export interface EditorRenderProps {
@@ -339,7 +340,7 @@ export function InlineEditDisplay({
         {emptyAction}
       </span>
     );
-  else shown = <span style={{ fontStyle: "italic", color: slate[3] }}>{emptyLabel}</span>;
+  else shown = <EmptyFieldLabel>{emptyLabel}</EmptyFieldLabel>;
   return (
     <span
       onMouseEnter={() => setHovering(true)}

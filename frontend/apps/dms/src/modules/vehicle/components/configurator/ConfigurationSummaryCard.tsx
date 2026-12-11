@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
-import { FieldGrid, FoldableSection, SpecGrid, SpecValue, slate, usePresentMode } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldGrid, FoldableSection, SpecGrid, SpecValue, usePresentMode } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import {
   CODED_FIELDS,
@@ -91,8 +91,8 @@ export function ConfigurationSummaryCard({
   )
   const c = configuration
   const s = c.spec
-  // Absent values are «Nicht angegeben» in italic — never zero, never guessed (FR-I-07).
-  const notSet = <span style={{ fontStyle: 'italic', color: slate[4] }}>{t('common.notSet')}</span>
+  // Absent values are the kit's italic «Nicht angegeben» — never zero, never guessed (FR-I-07, KAN-1123).
+  const notSet = <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
 
   // KAN-919: brand, model, variant and trim each once — auto-i's variant name often ends with the trim.
   const heroParts = vehicleLabelParts([c.brandDisplayName, c.modelGroupName, c.variantName, s.trimName])

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
-import { FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
 import { HostConfigurationCard } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -338,8 +338,11 @@ export function DetailsTab({
                   {item.tradeInVin}
                   <span style={{ display: 'block', fontSize: 12, color: slate[5] }}>{t('stockDetail.spec.fromTradeIn')}</span>
                 </span>
+              ) : item.vin ? (
+                item.vin
               ) : (
-                item.vin ?? t('common.notSet')
+                // KAN-1123: an absent VIN is the kit's italic empty-field label, as every other empty value.
+                <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
               ),
           },
         ]}
