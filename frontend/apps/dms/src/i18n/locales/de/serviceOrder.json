@@ -17,11 +17,13 @@
   "kind": {
     "labour_fixed": "Arbeit",
     "labour_time": "Arbeit",
-    "text": "Text"
+    "text": "Text",
+    "article": "Artikel"
   },
   "kindDetail": {
     "labour_fixed": "Festpreis",
-    "labour_time": "nach Zeit"
+    "labour_time": "nach Zeit",
+    "article": "Art.-Nr. {{number}}"
   },
   "timeUnit": {
     "hours": "h",

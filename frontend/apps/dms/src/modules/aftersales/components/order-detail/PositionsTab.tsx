@@ -11,7 +11,7 @@ import type {
   ServiceOrderRead,
 } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
@@ -87,6 +87,12 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   const quantity = (position: ServiceOrderPositionRead) => {
     if (position.kind === 'text') return ''
     if (position.kind === 'labour_fixed') return '1'
+    // KAN-964 PR-4: an article's quantity in its unit.
+    if (position.kind === 'article') {
+      if (position.quantity == null) return '—'
+      const shown = formatNumber(decimal(position.quantity))
+      return position.article ? `${shown} ${position.article.unit}` : shown
+    }
     return position.time ? formatLabourTime(t, position.time.quantity, position.time.unit) : '—'
   }
 
@@ -125,6 +131,21 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   const positionMenu = (job: ServiceOrderJobRead, position: ServiceOrderPositionRead): RowMenuGroups => {
     const editReason = reasonFor(job)
     const deleteReason = editReason ?? (position.holdsFailedCheck ? heldReason : null)
+    // KAN-964 PR-4: an article line is changed in D13's «Artikel» (PR-5); until then it is shown
+    // and can be deleted, not edited here (the labour dialog would not know it).
+    if (position.kind === 'article') {
+      return {
+        destructive: [
+          {
+            label: t('serviceOrder.positions.delete'),
+            icon: <Trash2 size={14} />,
+            onClick: () => setPending({ kind: 'deletePosition', position }),
+            disabled: deleteReason !== null,
+            disabledReason: deleteReason ?? undefined,
+          },
+        ],
+      }
+    }
     return {
       edit: [
         {
@@ -247,7 +268,9 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                   {position.kind !== 'text' && (
                     <Text size="xs" c="dimmed">
                       {[
-                        t(`serviceOrder.kindDetail.${position.kind}`),
+                        position.kind === 'article'
+                          ? t('serviceOrder.kindDetail.article', { number: position.article?.number ?? '' })
+                          : t(`serviceOrder.kindDetail.${position.kind}`),
                         position.labourCategoryLabel,
                         position.kind === 'labour_fixed' && position.time
                           ? formatLabourTime(t, position.time.quantity, position.time.unit)

@@ -376,6 +376,13 @@ _RULED_SHARED_TRANSACTIONS = {
 
 # Reviewed: read only, no commit reachable.
 _READS = {
+    # KAN-964 PR-4: the article as an order line takes it, the line dialog's search and the articles'
+    # numbers and names for the nightly label refresh — SELECTs of Parts' rows; the one rule for a
+    # quantity field is a pure function over its arguments.
+    "app.parts.public.article_for_line",
+    "app.parts.public.search_articles",
+    "app.parts.public.article_labels",
+    "app.parts.public.check_quantity",
     # KAN-259: builds the EXISTS Sales' nightly reconciliation runs; reads nothing itself.
     "app.contact.public.contact_in_group",
     "app.contact.public.contact_is_merged",  # KAN-581: the same, for a row naming a merged contact

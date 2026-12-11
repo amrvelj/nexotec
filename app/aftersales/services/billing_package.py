@@ -26,6 +26,7 @@ from app.aftersales.models.service_billing import (
 from app.aftersales.models.service_clock import ServiceOrderClock
 from app.aftersales.models.service_order import LabourTimeUnit, PositionKind, ServiceOrder, ServiceOrderPosition
 from app.aftersales.models.service_stay import ServiceStay
+from app.core.money import to_rappen
 
 _QUANTITY = Decimal("0.0001")
 
@@ -33,16 +34,40 @@ _QUANTITY = Decimal("0.0001")
 def billed_quantity(position: ServiceOrderPosition, minutes: Decimal | None) -> tuple[Decimal | None, str | None]:
     """The line's quantity as billed and its unit: a position by time in the unit it was entered
     in (hours, or work units at its AW per hour), from the billed `minutes`; a fixed price is one
-    piece; a text has none."""
+    piece; an article its quantity in its unit (the unit's name); a text has none."""
 
     if position.kind is PositionKind.LABOUR_FIXED:
         return Decimal(1), "piece"
+    if position.kind is PositionKind.ARTICLE:
+        # KAN-964 PR-4: the quantity in the article's unit, by the unit's name as the line kept it.
+        return position.quantity, position.unit_label
     if position.kind is not PositionKind.LABOUR_TIME or minutes is None or position.time_unit is None:
         return None, None
     hours = Fraction(minutes) / 60
     if position.time_unit is LabourTimeUnit.WORK_UNITS and position.work_units_per_hour is not None:
         hours *= Fraction(position.work_units_per_hour)
     return (Decimal(hours.numerator) / Decimal(hours.denominator)).quantize(_QUANTITY), position.time_unit.value
+
+
+def article_cost(position: ServiceOrderPosition) -> dict[str, Any]:
+    """KAN-964 PR-4 (criterion 7, check 135; decisions 103, 104): what a package line keeps of its
+    article and its cost — the article (id, our number, its name as the line kept them), the cost
+    per unit net and the line's cost (quantity × unit cost, to the Rappen). A line without a cost
+    («cost missing», section 3.3) counts 0 and says so. Labour and text: all null, not missing."""
+
+    if position.kind is not PositionKind.ARTICLE:
+        return {"articleId": None, "articleNumber": None, "articleName": None, "unitCost": None, "cost": None,
+                "costMissing": False}
+    assert position.quantity is not None
+    unit_cost = position.unit_cost if position.unit_cost is not None else Decimal("0.0000")
+    return {
+        "articleId": str(position.article_id),
+        "articleNumber": position.article_number,
+        "articleName": position.article_label,
+        "unitCost": str(unit_cost),
+        "cost": str(to_rappen(Fraction(position.quantity) * Fraction(unit_cost))),
+        "costMissing": position.unit_cost is None,
+    }
 
 
 _ZURICH = ZoneInfo("Europe/Zurich")

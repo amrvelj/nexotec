@@ -21,7 +21,9 @@ from app.aftersales.models.order_planning import (
     ServiceOrderNoShow,
 )
 from app.aftersales.models.service_order import (
+    ArticlePriceSource,
     JobAnswerState,
+    PositionKind,
     ServiceOrder,
     ServiceOrderJob,
     ServiceOrderJobAnswerLine,
@@ -43,12 +45,16 @@ from app.aftersales.schemas.service_order import (
     LabourRateProposalRead,
     LabourTimeRead,
     NoShowRead,
+    OrderArticleProposalRead,
+    OrderArticleRead,
     OrderBookingRead,
     OrderBookingResourceRead,
     OrderPlanningRead,
     OrderTotalsRead,
     PartyRead,
     PayerTotalRead,
+    PositionArticleRead,
+    PositionCostRead,
     PositionRead,
     QualityCheckRead,
     QualityCheckRefusal,
@@ -78,7 +84,8 @@ from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
-from app.core.money import MoneyLine, PayerTotal, Price
+from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
+from app.parts.public import ArticleForLine
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
 from app.vehicle.public import current_mileage
 
@@ -91,6 +98,9 @@ def _unit_price(price: Price | None) -> UnitPriceRead | None:
                          gross=figures[1])
 
 
+_TIME_SHOWN = Decimal("0.01")
+
+
 def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
     """ADR-278 (1): a kept line, read back as it was kept — never worked out again."""
 
@@ -101,10 +111,63 @@ def _answer_line(line: ServiceOrderJobAnswerLine) -> JobAnswerLineRead:
             amount=line.unit_price, entered=line.price_entered, vat_rate=line.vat_rate,
             net=line.unit_price_net, gross=line.unit_price_gross,
         )
+    quantity = line.quantity
+    if quantity is not None and line.kind is not PositionKind.ARTICLE:
+        # KAN-964 PR-4 widened the column to an article's three decimals; a labour time was typed
+        # with two (ruling 183) and reads as it was typed.
+        quantity = quantity.quantize(_TIME_SHOWN)
     return JobAnswerLineRead(
-        id=line.id, position_id=line.position_id, kind=line.kind, text=line.text, quantity=line.quantity,
+        id=line.id, position_id=line.position_id, kind=line.kind, text=line.text, quantity=quantity,
         time_unit=line.time_unit, work_units_per_hour=line.work_units_per_hour, unit_price=unit_price,
         line_net=line.line_net, line_gross=line.line_gross, replaces_position_id=line.replaces_position_id,
+        article_id=line.article_id, article_number=line.article_number, unit=line.unit_label,
+    )
+
+
+def _article(position: ServiceOrderPosition) -> PositionArticleRead | None:
+    if position.kind is not PositionKind.ARTICLE:
+        return None
+    assert position.article_id is not None and position.article_number is not None
+    assert position.article_label is not None and position.unit_label is not None
+    return PositionArticleRead(
+        article_id=position.article_id, number=position.article_number, name=position.article_label,
+        unit=position.unit_label, in_house=position.in_house,
+    )
+
+
+def _cost(position: ServiceOrderPosition, *, sees_cost: bool) -> PositionCostRead | None:
+    """Decisions 103, 104: the line's cost, net; «cost missing» counts 0 (section 3.3). Null for
+    a reader without «see purchase prices and cost» (check 153) and on labour and text."""
+
+    if not sees_cost or position.kind is not PositionKind.ARTICLE or position.quantity is None:
+        return None
+    unit_cost = position.unit_cost if position.unit_cost is not None else Decimal("0.0000")
+    return PositionCostRead(
+        unit_cost=unit_cost, line_cost=to_rappen(Fraction(position.quantity) * Fraction(unit_cost)),
+        missing=position.unit_cost is None,
+    )
+
+
+def article_read(article: ArticleForLine, *, sees_cost: bool) -> OrderArticleRead:
+    """KAN-964 PR-4: an article for the line dialog. Without «see purchase prices and cost» the
+    purchase price and a proposal worked out from it are left out (ruling 198)."""
+
+    from_purchase = article.price_source == ArticlePriceSource.PURCHASE_MARKUP.value
+    proposal = None
+    if (
+        article.proposed_price is not None and article.price_entered is not None and article.price_source is not None
+        and (sees_cost or not from_purchase)
+    ):
+        proposal = OrderArticleProposalRead(
+            amount=article.proposed_price, entered=article.price_entered,
+            source=ArticlePriceSource(article.price_source),
+        )
+    return OrderArticleRead(
+        article_id=article.article_id, number=article.number, name=article.name, unit=article.unit_name,
+        unit_takes_decimals=article.unit_takes_decimals, article_group_name=article.article_group_name,
+        may_add_without_asking=article.may_add_without_asking, in_house=article.in_house,
+        kept_on_shelf=article.kept_on_shelf, is_unchecked=article.is_unchecked, proposal=proposal,
+        purchase_price=article.purchase_price if sees_cost else None,
     )
 
 
@@ -116,6 +179,7 @@ def _position(
     billed_minutes: Decimal | None = None,
     replaced: ServiceOrderPosition | None = None,
     replaced_agreed: MoneyLine | None = None,
+    sees_cost: bool = False,
 ) -> PositionRead:
     hours = order_money.position_hours(position)
     time = None
@@ -161,6 +225,10 @@ def _position(
         done_by_label=(users or {}).get(position.done_by) if position.done_by else None,
         done_recorded_by_label=position.done_recorded_by_label,
         done_reason=position.done_reason,
+        article=_article(position),
+        quantity=position.quantity,
+        price_source=position.price_source,
+        cost=_cost(position, sees_cost=sees_cost),
     )
 
 
@@ -342,11 +410,13 @@ def order_read(
     group_id: uuid.UUID,
     refreshed: workshop_status.Refreshed | None = None,
     reader_id: uuid.UUID | None = None,
+    sees_cost: bool = False,
 ) -> ServiceOrderRead:
     """The whole order (D3). `refreshed`: what the write that ends here read and worked out in its
     last `workshop_status.refresh_with`, current because the write added or deleted none of those
     rows after it (KAN-1039); else read here. `reader_id`: the user reading it, for
-    `qualityCheckSelf` (ruling 227) — asked only while a check is offered."""
+    `qualityCheckSelf` (ruling 227) — asked only while a check is offered. `sees_cost`: the reader
+    holds «see purchase prices and cost» (KAN-964 PR-4, check 153): an article line's cost is shown."""
 
     # KAN-996: every table of the order is read once here and handed to the parts that need it —
     # the stays, the quality checks, the no-show refusal, the clocked jobs — so the read's
@@ -436,7 +506,7 @@ def order_read(
             answered_by=job.answered_by,
             positions=[
                 _position(p, payer_of[job.id], users, held, billed.get(p.id), replaced,
-                          agreed_of(replaced) if replaced is not None else None)
+                          agreed_of(replaced) if replaced is not None else None, sees_cost=sees_cost)
                 for p in positions
                 if p.job_id == job.id
                 for replaced in [position_by_id.get(p.replaces_position_id) if p.replaces_position_id else None]

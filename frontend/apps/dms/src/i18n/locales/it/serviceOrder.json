@@ -17,11 +17,13 @@
   "kind": {
     "labour_fixed": "Lavoro",
     "labour_time": "Lavoro",
-    "text": "Testo"
+    "text": "Testo",
+    "article": "Articolo"
   },
   "kindDetail": {
     "labour_fixed": "prezzo fisso",
-    "labour_time": "a tempo"
+    "labour_time": "a tempo",
+    "article": "N. art. {{number}}"
   },
   "timeUnit": {
     "hours": "h",
