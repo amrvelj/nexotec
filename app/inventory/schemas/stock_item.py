@@ -166,7 +166,9 @@ class StockItemUpdate(CamelModel):
         # the field), not a NotNullViolation at the flush (a 500). Leaving
         # the key out keeps the value.
         if value is None:
-            raise ValueError(f"{to_camel(info.field_name or '')} cannot be cleared — send a value or leave the field out.")
+            raise ValueError(
+                f"{to_camel(info.field_name or '')} cannot be cleared — send a value or leave the field out."
+            )
         return value
 
 
@@ -282,6 +284,20 @@ class StockItemRead(CamelModel):
         from the one the car has — the dialog offers only these."""
 
         return condition_change_targets(self.condition)
+
+
+class PurchaseStornoRead(StockItemRead):
+    """KAN-766 (Anto, 2026-12-11): what «Einkauf stornieren» answers — the
+    car as every stock-item route returns it, plus the channels the storno
+    took it off, so the screen tells the user it was removed from publication."""
+
+    withdrawn_from: list[str] = Field(
+        description=(
+            "The channels the storno took the car off, in this order: each marketplace it was published on "
+            "(its channel code, e.g. `autoscout24`), then `website` when it was shown on the Betrieb's own "
+            "website. Empty when it was published nowhere."
+        ),
+    )
 
 
 class StockItemConditionChange(CamelModel):

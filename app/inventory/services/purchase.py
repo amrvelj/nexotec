@@ -7,11 +7,11 @@ written by Sales.
 
 import datetime as dt
 import uuid
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contact.public import SupplierContact, supplier_contact
@@ -22,15 +22,16 @@ from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.outbox import publish
 from app.core.validators import is_chassis_number
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
-from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing
 from app.inventory.schemas.purchase import (
     NotionalInputTaxOverrideRequest,
     PurchaseStornoRequest,
     RecordPurchaseRequest,
 )
+from app.inventory.services import website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.pipeline import promote_and_flush
 from app.inventory.services.price_rules import refuse_amount_negative, refuse_price_not_positive
+from app.inventory.services.publishing import published_channels, record_unpublished, refuse_while_connection_off
 from app.inventory.services.sales_contract import contract_with_invoice_requested
 from app.inventory.services.stock_item import (
     configuration_vin_differs,
@@ -337,9 +338,31 @@ def _purchase_facts(item: StockItem) -> dict[str, Any]:
     }
 
 
+# KAN-766: how `withdrawnFrom` names the Betrieb's own website beside the
+# marketplace channels (`MarketplaceChannel` values).
+WEBSITE_CHANNEL = "website"
+
+
+@dataclass(frozen=True)
+class StornoOutcome:
+    item: StockItem
+    # The channels the storno took the car off, marketplaces first (their
+    # `MarketplaceChannel` value), then `WEBSITE_CHANNEL`; empty when it was
+    # published nowhere.
+    withdrawn_from: list[str]
+
+
 def storno_purchase(
     db: Session, *, item: StockItem, data: PurchaseStornoRequest, actor_id: uuid.UUID | None
 ) -> StockItem:
+    """`storno_and_withdraw` for a caller that needs only the car."""
+
+    return storno_and_withdraw(db, item=item, data=data, actor_id=actor_id).item
+
+
+def storno_and_withdraw(
+    db: Session, *, item: StockItem, data: PurchaseStornoRequest, actor_id: uuid.UUID | None
+) -> StornoOutcome:
     """FR-I-05 «Einkauf stornieren» (KAN-146; Anto, 2026-11-05). Reverses a
     booked purchase in one transaction: the Wagenbuch counter-entries
     (append, never an edit), the purchase facts cleared, the car back in
@@ -355,10 +378,17 @@ def storno_purchase(
     requested its invoice (409 `purchase_storno_invoice_requested`, with
     `contractNumber`):
     the hand-off to Finance happened, so for the business the car is
-    invoiced. Also refused while the car is published on a marketplace (409
-    `purchase_storno_published`, with `channels`; Anto, KAN-747 decision 2,
-    option C): a car the Betrieb has not bought must not stay online, so the
-    seller unpublishes it first — the storno never unpublishes on its own. Since KAN-630 (ADR-131) Stock answers that from its own
+    invoiced. A car the Betrieb has not bought must not stay online (Anto,
+    KAN-747), so the storno takes it off every channel by itself (Anto,
+    KAN-766, 2026-12-11, superseding KAN-747's refusal): each marketplace it
+    is published on is unpublished through the dealer's own write
+    (`publishing.record_unpublished`, whose feed then withdraws it there) and
+    the Betrieb's website listing is withdrawn, all in this transaction; the
+    result names them (`withdrawnFrom`) so the screen can say so. A
+    marketplace that still holds the listing while the Betrieb has no enabled
+    connection for it refuses the storno before anything is written (409
+    `marketplace_connection_disabled`, KAN-735's rule for the dealer's
+    unpublish): no feed could withdraw it there. Since KAN-630 (ADR-131) Stock answers that from its own
     projection of Sales' contract facts, counting a request Sales has
     committed that the projection has not applied yet — so the outbox's
     delay never lets a storno through that the direct read would have
@@ -403,22 +433,10 @@ def storno_purchase(
                 "stockItemId": str(item.id),
             },
         )
-    published_on = sorted(
-        channel.value
-        for channel in db.scalars(
-            select(StockItemPublishing.channel).where(
-                StockItemPublishing.stock_item_id == item.id,
-                StockItemPublishing.tenant_id == item.tenant_id,
-                StockItemPublishing.state == PublishingState.PUBLISHED,
-            )
-        )
-    )
-    if published_on:
-        raise ConflictError(
-            f"Stock item {item.stock_number} is published on {', '.join(published_on)} — "
-            "unpublish it before its purchase is stornoed.",
-            details={"reason": "purchase_storno_published", "channels": published_on, "stockItemId": str(item.id)},
-        )
+    published_on = published_channels(db, item)
+    for channel in published_on:
+        # KAN-766: before anything is written — a listing no feed could withdraw.
+        refuse_while_connection_off(db, item=item, channel=channel)
 
     before = _purchase_facts(item)
     stornoed_purchase_date = item.purchase_date
@@ -444,6 +462,14 @@ def storno_purchase(
     item.version += 1
     db.flush()
 
+    # KAN-766: off every channel, in this transaction (rule 4: each write
+    # states its own fact through the outbox).
+    withdrawn_from = [channel.value for channel in published_on]
+    for channel in published_on:
+        record_unpublished(db, item=item, channel=channel, actor_id=actor_id)
+    if website_listing.unlist_in_transaction(db, item=item, actor_id=actor_id):
+        withdrawn_from.append(WEBSITE_CHANNEL)
+
     record_audit_event(
         db,
         entity_type="stock_item",
@@ -452,7 +478,11 @@ def storno_purchase(
         action="purchase_storno",
         actor_id=actor_id,
         before=before,
-        after={**_purchase_facts(item), "returnedToContact": data.returned_to_contact},
+        after={
+            **_purchase_facts(item),
+            "returnedToContact": data.returned_to_contact,
+            "withdrawnFrom": withdrawn_from,
+        },
         reason=data.reason,
     )
     publish(
@@ -480,7 +510,7 @@ def storno_purchase(
     )
     db.commit()
     db.refresh(item)
-    return item
+    return StornoOutcome(item=item, withdrawn_from=withdrawn_from)
 
 
 def override_notional_input_tax(

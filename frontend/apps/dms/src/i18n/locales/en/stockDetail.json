@@ -101,7 +101,11 @@
       "failed": "The purchase could not be cancelled.",
       "leftStock": "Not possible: the vehicle has left stock.",
       "returnedToContact": "The car goes back to the contact",
-      "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it."
+      "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it.",
+      "withdrawnTitle": "Removed from publication",
+      "withdrawnBody": "The purchase is cancelled. The vehicle was removed from publication: {{channels}}.",
+      "withdrawnOk": "OK",
+      "withdrawnWebsite": "own website"
     },
     "missing": {
       "supplier": "Choose a supplier.",

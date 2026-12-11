@@ -1,11 +1,11 @@
 import { useEffect, useId, useState } from 'react'
-import { Checkbox, Stack, Text, Textarea } from '@mantine/core'
+import { Button, Checkbox, Group, Modal, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
-import type { StockItemRead } from '../../../../api/types'
+import type { PurchaseStornoRead, StockItemRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { isTradeInStockItem } from './tradeIn'
 
@@ -33,7 +33,18 @@ interface PurchaseStornoDialogProps {
  * their owner and keeper again; unticked (the default), their history stays
  * as the purchase wrote it. Any other car is never asked (the API refuses it,
  * 422 `storno_return_not_trade_in`).
+ *
+ * KAN-766 (Anto, 2026-12-11): the storno takes the car off every marketplace
+ * and the Betrieb's own website by itself; the answer names them
+ * (`withdrawnFrom`) and a pop-up tells the user it was removed from
+ * publication. Published nowhere, nothing more is said.
  */
+
+// Brand names, the same in every language (ChannelPublishCard's own list).
+const MARKETPLACE_NAMES: Record<string, string> = {
+  autoscout24: 'AutoScout24',
+}
+const WEBSITE_CHANNEL = 'website'
 
 export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: PurchaseStornoDialogProps) {
   const { t } = useTranslation()
@@ -45,6 +56,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
   const returnedHintId = useId()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [withdrawnFrom, setWithdrawnFrom] = useState<string[] | null>(null)
   // KAN-266: a retried submit replays the first answer instead of a 409.
   const idempotency = useIdempotencyKey()
 
@@ -54,6 +66,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
       setReasonError(null)
       setReturnedToContact(false)
       setSubmitError(null)
+      setWithdrawnFrom(null)
       idempotency.renew()
     }
   }, [opened, idempotency])
@@ -67,7 +80,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
     setSubmitError(null)
     try {
       const path = `/inventory/stock-items/${item.id}/purchase/storno`
-      const updated = await api.post<StockItemRead>(
+      const updated = await api.post<PurchaseStornoRead>(
         path,
         tradeIn ? { reason: reason.trim(), returnedToContact } : { reason: reason.trim() },
         { 'If-Match': String(item.version), ...idempotency.headers([path]) },
@@ -75,6 +88,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
       idempotency.renew()
       onStornoed(updated)
       onClose()
+      if (updated.withdrawnFrom.length > 0) setWithdrawnFrom(updated.withdrawnFrom)
     } catch (err) {
       setSubmitError(apiRefusalText(t, err, 'stockDetail.purchase.storno.failed'))
     } finally {
@@ -82,50 +96,82 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
     }
   }
 
+  const channelNames = (withdrawnFrom ?? [])
+    .map((channel) =>
+      channel === WEBSITE_CHANNEL
+        ? t('stockDetail.purchase.storno.withdrawnWebsite')
+        : (MARKETPLACE_NAMES[channel] ?? channel),
+    )
+    .join(', ')
+
   return (
-    <FormDialog
-      opened={opened}
-      onClose={onClose}
-      title={t('stockDetail.purchase.storno.title')}
-      onSubmit={submit}
-      submitLabel={t('stockDetail.purchase.storno.submit')}
-      cancelLabel={t('stockDetail.purchase.storno.cancel')}
-      submitting={submitting}
-    >
-      <Stack gap="sm">
-        <Text size="sm">{t('stockDetail.purchase.storno.body', { stockNumber: item.stockNumber })}</Text>
-        <Textarea
-          label={t('stockDetail.purchase.storno.reasonLabel')}
-          value={reason}
-          onChange={(e) => {
-            setReason(e.currentTarget.value)
-            if (reasonError) setReasonError(null)
-          }}
-          error={reasonError}
-          maxLength={500}
-          autosize
-          minRows={2}
-          maxRows={5}
-          withAsterisk
-          data-autofocus
-        />
-        {tradeIn && (
-          <Checkbox
-            {...hint(
-              t('stockDetail.purchase.storno.returnedToContact'),
-              t('stockDetail.purchase.storno.returnedToContactHint'),
-              { descriptionId: returnedHintId },
-            )}
-            checked={returnedToContact}
-            onChange={(e) => setReturnedToContact(e.currentTarget.checked)}
-          />
-        )}
-        {submitError && (
-          <Text size="xs" c="red" role="alert">
-            {submitError}
+    <>
+      <FormDialog
+        opened={opened}
+        onClose={onClose}
+        title={t('stockDetail.purchase.storno.title')}
+        onSubmit={submit}
+        submitLabel={t('stockDetail.purchase.storno.submit')}
+        cancelLabel={t('stockDetail.purchase.storno.cancel')}
+        submitting={submitting}
+      >
+        <Stack gap="sm">
+          <Text size="sm">
+            {t('stockDetail.purchase.storno.body', {
+              stockNumber: item.stockNumber,
+            })}
           </Text>
-        )}
-      </Stack>
-    </FormDialog>
+          <Textarea
+            label={t('stockDetail.purchase.storno.reasonLabel')}
+            value={reason}
+            onChange={(e) => {
+              setReason(e.currentTarget.value)
+              if (reasonError) setReasonError(null)
+            }}
+            error={reasonError}
+            maxLength={500}
+            autosize
+            minRows={2}
+            maxRows={5}
+            withAsterisk
+            data-autofocus
+          />
+          {tradeIn && (
+            <Checkbox
+              {...hint(
+                t('stockDetail.purchase.storno.returnedToContact'),
+                t('stockDetail.purchase.storno.returnedToContactHint'),
+                { descriptionId: returnedHintId },
+              )}
+              checked={returnedToContact}
+              onChange={(e) => setReturnedToContact(e.currentTarget.checked)}
+            />
+          )}
+          {submitError && (
+            <Text size="xs" c="red" role="alert">
+              {submitError}
+            </Text>
+          )}
+        </Stack>
+      </FormDialog>
+      <Modal
+        opened={withdrawnFrom !== null}
+        onClose={() => setWithdrawnFrom(null)}
+        title={t('stockDetail.purchase.storno.withdrawnTitle')}
+      >
+        <Stack gap="md">
+          <Text size="sm">
+            {t('stockDetail.purchase.storno.withdrawnBody', {
+              channels: channelNames,
+            })}
+          </Text>
+          <Group justify="flex-end">
+            <Button onClick={() => setWithdrawnFrom(null)} data-autofocus>
+              {t('stockDetail.purchase.storno.withdrawnOk')}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
+    </>
   )
 }

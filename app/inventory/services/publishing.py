@@ -205,14 +205,14 @@ def unpublish(
     if not confirm:
         raise BadRequestError("Unpublishing is a confirmed destructive action — resend with confirm=true.")
 
-    _refuse_while_connection_off(db, item=item, channel=channel)
+    refuse_while_connection_off(db, item=item, channel=channel)
     row = record_unpublished(db, item=item, channel=channel, actor_id=actor_id)
     db.commit()
     db.refresh(row)
     return row
 
 
-def _refuse_while_connection_off(db: Session, *, item: StockItem, channel: MarketplaceChannel) -> None:
+def refuse_while_connection_off(db: Session, *, item: StockItem, channel: MarketplaceChannel) -> None:
     """KAN-735 (Anto, 2026-11-15; ADR-062 as amended): the dealer's unpublish
     is refused while the marketplace still holds the listing
     (`at_marketplace`, what the last delivered feed held) and the Betrieb has
@@ -224,7 +224,8 @@ def _refuse_while_connection_off(db: Session, *, item: StockItem, channel: Marke
     unpublished as before. Only this dealer's action asks: the offboarding
     withdrawal (`listing_withdrawal.py`) calls `record_unpublished` directly
     and keeps KAN-718's behaviour (recorded as not delivered, reported,
-    offboarding held)."""
+    offboarding held). KAN-766: the storno, which unpublishes every channel
+    by itself, asks the same before it writes anything."""
 
     held = db.scalar(
         select(StockItemPublishing.at_marketplace).where(
