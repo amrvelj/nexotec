@@ -155,8 +155,12 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
             backfilled = backfill_recorded(projection_db)
             in_flight = contracts_with_unapplied_facts(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
             stated = lives_in_outbox(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
-            statuses = contract_statuses(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
+            # KAN-928: the projection's life before its status — a reopen
+            # applied between the two reads then shows as a later life
+            # stated than projected (kept), never as an old «cancelled»
+            # beside the new life.
             projected = projected_lives(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
+            statuses = contract_statuses(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
 
         for reservation in tenant_reservations:
             status = statuses.get(reservation.contract_id) if reservation.contract_id is not None else None
@@ -239,8 +243,8 @@ def _verdict_under_lock(
     ids = [reservation.contract_id]
     in_flight = contracts_with_unapplied_facts(db, tenant_id=reservation.tenant_id, contract_ids=ids)
     stated = lives_in_outbox(db, tenant_id=reservation.tenant_id, contract_ids=ids)
+    projected = projected_lives(db, tenant_id=reservation.tenant_id, contract_ids=ids)  # before the status (step 2)
     status = contract_statuses(db, tenant_id=reservation.tenant_id, contract_ids=ids).get(reservation.contract_id)
-    projected = projected_lives(db, tenant_id=reservation.tenant_id, contract_ids=ids)
     return _verdict(
         reservation,
         status=status,

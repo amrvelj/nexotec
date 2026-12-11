@@ -297,3 +297,62 @@ def test_the_orphan_sweep_keeps_a_reopened_and_signed_contracts_car_while_the_pr
     db_session.expire_all()
     car = db_session.get(type(item), item.id)
     assert (car.reservation_state, car.reserved_by_contract_id) == (ReservationState.RESERVED, contract.id)
+
+
+def test_the_sweeps_check_under_the_lock_keeps_a_car_whose_contract_was_reopened_and_signed_meanwhile(
+    db_session, engine, monkeypatch
+):
+    """KAN-1062's window, for a reopen: at step 2 the sweep reads a contract
+    cancelled in its first life (a reservation left from it — a failed
+    confirmation whose compensation failed too) and decides to release. Before
+    the release takes the item's lock, the contract is reopened and signed,
+    and the signing takes that very reservation again. The verdict under the
+    lock sees the later life Sales stated and keeps the car."""
+
+    import datetime as dt
+
+    from sqlalchemy.orm import Session
+
+    from app.core.base import utcnow
+    from app.inventory.public import reserve_for_contract
+    from app.inventory.services.reservation_sweep import release_orphaned_reservations
+    from tests.inventory.test_inventory_reservation_sweep import _between_read_and_release
+    from tests.sales.test_sales_trade_in_valuation_use import _trade_in_contract, _valuation
+
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    contract, item = _trade_in_contract(db_session, dealership.id, group_id, _valuation(db_session, dealership.id, group_id))
+    reserve_for_contract(
+        db_session, tenant_id=dealership.id, stock_item_id=item.id, contract_id=contract.id,
+        idempotency_key=f"sales.contract.confirm:{contract.id}",
+    )
+    db_session.commit()
+    cancelled = cancel_contract(
+        db_session, contract=contract, reason="Später", actor_id=None, session_factory=_session_factory(engine)
+    )
+    for message in _facts(db_session, contract.id):
+        if message.event_type in CONSUMERS:
+            deliver_contract_fact(db_session, message)
+    db_session.commit()
+    assert (_row(db_session, contract.id).status, _row(db_session, contract.id).reopen_count) == (_CANCELLED, 0)
+
+    def reopened_and_signed_meanwhile():
+        with Session(bind=engine, autoflush=False, expire_on_commit=False) as sales_db:
+            again = sales_db.get(type(cancelled), cancelled.id)
+            again = reopen_contract(
+                sales_db, contract=again, version_seen=again.version, group_id=group_id, actor_id=None,
+                session_factory=_session_factory(engine),
+            )
+            confirm_contract(
+                sales_db, contract=again, group_id=group_id, actor_id=uuid.uuid4(),
+                session_factory=_session_factory(engine),
+            )
+
+    ran = _between_read_and_release(monkeypatch, reopened_and_signed_meanwhile)
+    result = release_orphaned_reservations(db_session, now=utcnow() + dt.timedelta(hours=2))
+
+    assert ran == [True]
+    assert result.released == []
+    db_session.expire_all()
+    car = db_session.get(type(item), item.id)
+    assert (car.reservation_state, car.reserved_by_contract_id) == (ReservationState.RESERVED, contract.id)
