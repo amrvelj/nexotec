@@ -3211,7 +3211,11 @@ export interface paths {
         /** Set Read Access */
         put: operations["set_read_access_v1_dealerships__dealership_id__read_access__role___module__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Reset Read Access
+         * @description Back to the default: the stored cell goes and the matrix decides again (200 with the cell).
+         */
+        delete: operations["reset_read_access_v1_dealerships__dealership_id__read_access__role___module__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -31265,6 +31269,43 @@ export interface operations {
                 "application/json": components["schemas"]["ReadAccessCellWrite"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAccessCellRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_read_access_v1_dealerships__dealership_id__read_access__role___module__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                role: components["schemas"]["SettableReadRole"];
+                module: components["schemas"]["SettableReadModule"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
