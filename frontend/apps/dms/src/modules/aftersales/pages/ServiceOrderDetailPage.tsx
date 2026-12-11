@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, UserCheck, Wrench } from 'lucide-react'
+import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
@@ -162,6 +162,11 @@ export function ServiceOrderDetailPage() {
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
+  // KAN-950: «Antwort erfassen» leads only once there is something to answer. An open order
+  // without a group leads with «Gruppe hinzufügen»; groups without a position answer nothing yet.
+  const noJobYet = !frozen && order.jobs.length === 0
+  const noPositionYet = order.jobs.every((job) => job.positions.length === 0)
+  const answerReason = frozenReason ?? (noPositionYet ? t('serviceOrder.actions.noPositions') : undefined)
   // Check 23: a car that is here is not received a second time — disabled with its reason.
   const carHere = Boolean(order.stay && !order.stay.departedAt)
   const arrivalReason = frozenReason ?? (carHere ? t('serviceOrder.arrival.alreadyHere') : undefined)
@@ -199,15 +204,18 @@ export function ServiceOrderDetailPage() {
           </>
         }
         primaryAction={
-          canWrite
-            ? {
-                label: t('serviceOrder.actions.recordAnswer'),
-                icon: <UserCheck size={16} />,
-                onClick: () => setAnswerOpen(true),
-                disabled: frozen,
-                disabledReason: frozenReason,
-              }
-            : undefined
+          !canWrite
+            ? undefined
+            : noJobYet
+              ? // KAN-950: an open order without a group has nothing to answer — its next step is a group.
+                { label: t('serviceOrder.actions.addJob'), icon: <Plus size={16} />, onClick: () => setAddJobOpen(true) }
+              : {
+                  label: t('serviceOrder.actions.recordAnswer'),
+                  icon: <UserCheck size={16} />,
+                  onClick: () => setAnswerOpen(true),
+                  disabled: answerReason !== undefined,
+                  disabledReason: answerReason,
+                }
         }
         alternativeAction={
           canWrite && handoverPhase
