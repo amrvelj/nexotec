@@ -242,7 +242,7 @@ export function buildReopenContractAction(
   onReopen: () => void
 ): RowMenuAction {
   const disabledReason = busy
-    ? t('offerDetail.lifecycleBusy')
+    ? t('contractDetail.lifecycleBusy')
     : contract.signedAt != null
       ? t('contractDetail.reopenDisabled.signed')
       : undefined

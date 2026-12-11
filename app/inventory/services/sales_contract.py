@@ -207,6 +207,28 @@ def apply_contract_message(db: Session, message: OutboxMessage) -> None:
 # --- what the rules read ------------------------------------------------------------
 
 
+def newest_life(db: Session, *, tenant_id: uuid.UUID, contract_id: uuid.UUID) -> int:
+    """KAN-928 (ADR-347): the latest life of the contract Stock knows of —
+    the highest `reopenCount` any of Sales' contract facts carries, applied
+    or not (the outbox row is written in Sales' business transaction, rule
+    4), or the projection holds. A fact of an earlier life arrived late:
+    its effects on a car (a release) belong to a life that is over."""
+
+    in_outbox = db.scalar(
+        select(func.max(func.coalesce(OutboxMessage.payload["reopenCount"].as_integer(), 0))).where(
+            OutboxMessage.tenant_id == tenant_id,
+            OutboxMessage.aggregate_id == contract_id,
+            OutboxMessage.event_type.in_(list(CONSUMERS)),
+        )
+    )
+    projected = db.scalar(
+        select(InventorySalesContract.reopen_count).where(
+            InventorySalesContract.tenant_id == tenant_id, InventorySalesContract.contract_id == contract_id
+        )
+    )
+    return max(in_outbox or 0, projected or 0)
+
+
 def backfill_recorded(db: Session) -> bool:
     """Whether a backfill run has been committed (`record_backfill`)."""
 

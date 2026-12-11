@@ -44,6 +44,7 @@ from app.core.uuid7 import uuid7
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services import website_listing
+from app.inventory.services.sales_contract import newest_life
 from app.inventory.services.stock_item_events import stock_item_event
 
 
@@ -373,6 +374,12 @@ def record_contract_cancelled(
         record.contract_label = contract_label
         record.contract_denorm_refreshed_at = cancelled_at
         db.flush()
+    if reopen_count < newest_life(db, tenant_id=tenant_id, contract_id=contract_id):
+        # KAN-928 (ADR-347): the cancellation of a life that is over,
+        # delivered late (a retry after backoff, a replayed dead letter) —
+        # the contract was reopened since, and whatever it holds now belongs
+        # to its later life. Recorded, never released.
+        return
 
     items = db.scalars(
         select(StockItem)

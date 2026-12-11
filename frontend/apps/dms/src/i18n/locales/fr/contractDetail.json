@@ -70,5 +70,6 @@
   },
   "reopenDisabled": {
     "signed": "Un contrat signé reste clos après son annulation. Créez un nouveau contrat."
-  }
+  },
+  "lifecycleBusy": "En cours …"
 }

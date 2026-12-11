@@ -70,5 +70,6 @@
   },
   "reopenDisabled": {
     "signed": "A signed contract stays closed after its cancellation. Create a new contract."
-  }
+  },
+  "lifecycleBusy": "In progress …"
 }

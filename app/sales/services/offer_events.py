@@ -2,7 +2,7 @@
 
 One entity's events share a payload shape: `offerId` and `offerNumber`, as every
 `sales.contract.*` carries `contractId` and `contractNumber`
-(`contract.contract_envelope`). Additive only — consumers never require
+(`contract_events.contract_envelope`). Additive only — consumers never require
 `offerId` (rows written before it lack the key)."""
 
 from app.sales.models.offer import SalesOffer

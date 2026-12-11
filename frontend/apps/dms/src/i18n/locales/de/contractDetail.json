@@ -70,5 +70,6 @@
   },
   "reopenDisabled": {
     "signed": "Ein unterzeichneter Vertrag bleibt nach dem Storno geschlossen. Erstellen Sie einen neuen Vertrag."
-  }
+  },
+  "lifecycleBusy": "Wird gerade ausgeführt …"
 }

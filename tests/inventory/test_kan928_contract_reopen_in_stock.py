@@ -23,6 +23,7 @@ from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.sales_contract import InventorySalesContract, ProjectedContractStatus
 from app.inventory.models.stock_item import ReservationState
 from app.inventory.services.reservation import contract_is_cancelled, record_contract_cancelled
+from app.inventory.services.reservation_backfill import BackfillOutcome, backfill_manual_configuration_reservations
 from app.inventory.services.sales_contract import (
     CONSUMERS,
     ContractFact,
@@ -30,7 +31,8 @@ from app.inventory.services.sales_contract import (
     contract_with_invoice_requested,
 )
 from app.sales.schemas.offer import OfferUpdate
-from app.sales.services.contract import cancel_contract, confirm_contract, create_contract, reopen_contract
+from app.sales.services.contract import cancel_contract, confirm_contract, create_contract
+from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.offer import create_offer, update_offer
 from tests.inventory.test_inventory_reservation_sweep import _session_factory
 from tests.sales.test_sales_lifecycle_reservation import _contact
@@ -204,3 +206,67 @@ def test_a_reopened_and_signed_manual_order_keeps_its_car_reserved_and_its_proje
     db_session.commit()
     row = _row(db_session, contract.id)
     assert (row.status, row.reopen_count) == (_CONFIRMED, 1)
+
+
+def _reopened_and_signed(db_session, engine, *, consume_first_cancellation: bool):
+    """A pending manual order cancelled (life 0), reopened and signed (life 1);
+    Stock creates its ordered car reserved. Returns the contract, the car and
+    the first life's cancellation message."""
+
+    dealership = _dealership(db_session)
+    contract, group_id = _pending_manual_contract(db_session, dealership)
+    cancelled = cancel_contract(
+        db_session, contract=contract, reason="Später", actor_id=None, session_factory=_session_factory(engine)
+    )
+    [first_cancellation] = [m for m in _facts(db_session, contract.id) if m.event_type == "sales.contract.cancelled"]
+    if consume_first_cancellation:
+        _consume_cancellation(db_session, first_cancellation)
+    reopened = reopen_contract(
+        db_session, contract=cancelled, version_seen=cancelled.version, group_id=group_id, actor_id=None,
+        session_factory=_session_factory(engine),
+    )
+    signed = confirm_contract(
+        db_session, contract=reopened, group_id=group_id, actor_id=uuid.uuid4(), session_factory=_session_factory(engine)
+    )
+    item = _stock_creates_the_pipeline_item(db_session, signed)
+    assert item.reservation_state == ReservationState.RESERVED
+    return signed, item, first_cancellation
+
+
+def _consume_cancellation(db_session, message) -> None:
+    consume_once(
+        db_session, message=message, consumer_name="inventory.sales_contract_cancelled",
+        handler=handle_sales_contract_cancelled_message,
+    )
+    db_session.commit()
+
+
+def test_a_late_cancellation_of_the_first_life_keeps_the_signed_second_lifes_car(db_session, engine):
+    """The first life's `sales.contract.cancelled` reaches Stock only after
+    the reopened contract was signed (a retry after backoff, a replayed dead
+    letter). Stock records it — and releases nothing: the car belongs to the
+    life that was signed."""
+
+    contract, item, first_cancellation = _reopened_and_signed(db_session, engine, consume_first_cancellation=False)
+
+    _consume_cancellation(db_session, first_cancellation)
+
+    db_session.expire_all()
+    car = db_session.get(type(item), item.id)
+    assert (car.reservation_state, car.reserved_by_contract_id) == (ReservationState.RESERVED, contract.id)
+    assert not contract_is_cancelled(db_session, tenant_id=contract.tenant_id, contract_id=contract.id, reopen_count=1)
+
+
+def test_the_reservation_backfill_counts_a_reopened_and_signed_contract_as_live(db_session, engine):
+    """`scripts/backfill_manual_configuration_reservations.py` learns which
+    contracts are cancelled from Sales' outbox: only a cancellation of the
+    contract's newest life counts."""
+
+    contract, item, _first = _reopened_and_signed(db_session, engine, consume_first_cancellation=True)
+
+    report = backfill_manual_configuration_reservations(db_session, commit=True)
+
+    [line] = [line for line in report.lines if line.contract_id == contract.id]
+    assert line.outcome == BackfillOutcome.ALREADY_RESERVED
+    db_session.expire_all()
+    assert db_session.get(type(item), item.id).reserved_by_contract_id == contract.id

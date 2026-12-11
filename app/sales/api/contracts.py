@@ -29,10 +29,10 @@ from app.sales.schemas.contract import (
 from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsReplaceRequest
 from app.sales.schemas.offer import AttachValuationRequest, TradeInRequest
 from app.sales.services import contract as contract_service
+from app.sales.services import contract_reopen, vehicle_change
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
 from app.sales.services import trade_in as trade_in_service
-from app.sales.services import vehicle_change
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.invoice_handover import HandoverPlate
 from app.sales.services.priced_deal import compute_containers, vehicle_condition
@@ -322,7 +322,7 @@ def reopen_contract(
     before the contract (`sales.md`) and checks If-Match under that lock."""
 
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
-    contract = contract_service.reopen_contract(
+    contract = contract_reopen.reopen_contract(
         db,
         contract=contract,
         version_seen=if_match,

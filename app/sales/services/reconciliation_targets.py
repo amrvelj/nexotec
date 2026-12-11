@@ -206,8 +206,6 @@ def unprojected_contract_check(*, label: str, grace: dt.timedelta, projection: _
         label=label,
         source_model=SalesContract,
         source_row_id_column=SalesContract.id,
-        where=lambda: (
-            (SalesContract.created_at < utcnow() - grace)
-            & ~projection(SalesContract.id, SalesContract.tenant_id).correlate(SalesContract).exists()
-        ),
+        where=lambda: (SalesContract.created_at < utcnow() - grace)
+        & ~projection(SalesContract.id, SalesContract.tenant_id).correlate(SalesContract).exists(),
     )

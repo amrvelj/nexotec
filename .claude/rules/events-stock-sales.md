@@ -56,7 +56,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   cancelled is final) **within one life of the contract**: a reopen (KAN-928, ADR-347) starts a
   new one, every fact carries `reopenCount`, and the merge compares (reopen count, rank); Stock's
   cancellation record (`inventory_cancelled_contract.reopen_count`) and «Einkauf stornieren»'s
-  in-flight request compare it too. The orphan sweep and «Einkauf stornieren» read it **plus the facts the consumer has not
+  in-flight request compare it too; a cancellation of an earlier life arriving late is recorded
+  and releases nothing (`newest_life`: outbox facts, then the projection). The orphan sweep and «Einkauf stornieren» read it **plus the facts the consumer has not
   applied** (no processed-event row and not published, or published before the consumers existed
   until a backfill run is recorded in `inventory_sales_contract_backfill`): an unapplied fact
   keeps the car reserved and refuses the storno. **Read the outbox first, then the projection** —

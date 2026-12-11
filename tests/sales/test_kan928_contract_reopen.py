@@ -22,7 +22,8 @@ from app.core.outbox_model import OutboxMessage
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import SalesOffer
-from app.sales.services.contract import cancel_contract, confirm_contract, create_contract, reopen_contract
+from app.sales.services.contract import cancel_contract, confirm_contract, create_contract
+from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.offer import cancel_offer
 from app.valuation.models.contract_carry import ContractCarryState, ValuationContractCarry
 from tests.identity_support import create_dealership, create_user
@@ -311,3 +312,129 @@ def test_an_offers_own_row_names_no_signature(client, db_session):
 
     [row] = [r for r in rows if r["id"] == offer["id"]]
     assert row["entityType"] == "offer" and row["contractSignedAt"] is None
+
+
+# --- the seller, the merged buyer, the deleted offer, the moved price -------------------
+
+
+def _deactivate(db_session, user: dict) -> None:
+    from app.platform.identity.models.user import User, UserStatus
+
+    db_session.get(User, uuid.UUID(user["id"])).status = UserStatus.DEACTIVATED
+    db_session.commit()
+
+
+def _contract_for_buyer(client, seller: dict, buyer: dict) -> dict:
+    response = client.post("/v1/sales/contracts", json={"contactId": buyer["id"]}, headers=_as(seller))
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_a_reopened_contract_whose_seller_has_left_goes_to_the_unassigned_queue(client, db_session):
+    """sales.md: a leaver's pending contracts go to the unassigned queue."""
+
+    dealership = create_dealership(client)
+    seller = create_user(client, dealership)
+    manager = create_user(client, dealership)
+    contract = _contract_for_buyer(client, seller, _buyer(client, seller))
+    assert contract["ownerUserId"] == seller["id"]
+    cancelled = _cancel(client, seller, contract)
+    _deactivate(db_session, seller)
+
+    response = _reopen(client, manager, cancelled)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "pending"
+    assert response.json()["ownerUserId"] is None and response.json()["ownerLabel"] is None
+
+
+def test_a_reopened_contract_keeps_a_seller_who_is_still_here(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    cancelled = _cancel(client, seller, _contract_for_buyer(client, seller, _buyer(client, seller)))
+
+    response = _reopen(client, seller, cancelled)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["ownerUserId"] == seller["id"]
+
+
+def test_reopen_refuses_a_buyer_merged_into_another_contact(client, db_session):
+    seller = create_user(client, create_dealership(client))
+    buyer = _buyer(client, seller)
+    survivor = _buyer(client, seller)
+    cancelled = _cancel(client, seller, _contract_for_buyer(client, seller, buyer))
+    merged = client.post(
+        f"/v1/contacts/{buyer['id']}/merge",
+        json={"duplicateOfContactId": survivor["id"]},
+        headers={**_as(seller), "If-Match": str(buyer["version"])},
+    )
+    assert merged.status_code == 200, merged.text
+
+    response = _reopen(client, seller, cancelled)
+
+    assert response.status_code == 409, response.text
+    details = response.json()["error"]["details"]
+    assert details["reason"] == "contact_merged"
+    assert details["mergedIntoContactId"] == survivor["id"]
+    assert _events(db_session, cancelled["id"], "sales.contract.reopened") == []
+
+
+def test_reopen_refuses_when_the_offer_is_gone(client, db_session):
+    """`delete_offer` refuses an offer a contract was made from, so this is
+    defensive: a deleted offer counts as cancelled."""
+
+    from app.core.base import utcnow
+
+    seller = create_user(client, create_dealership(client))
+    offer = _open_unassigned_offer(client, db_session, seller)
+    cancelled = _cancel(client, seller, _contract_from(client, seller, offer))
+    stored_offer = db_session.get(SalesOffer, uuid.UUID(offer["id"]))
+    stored_offer.deleted_at = utcnow()
+    db_session.commit()
+
+    response = _reopen(client, seller, cancelled)
+
+    assert response.status_code == 409, response.text
+    assert response.json()["error"]["details"]["reason"] == "offer_cancelled"
+
+
+def test_a_reopened_contract_is_flagged_when_the_cars_price_moved_while_it_was_cancelled(db_session, engine):
+    """ADR-115: Stock's `commercial_changed` flags open deals only; a reopened
+    contract missed it while cancelled and is flagged now."""
+
+    import datetime as dt
+    from decimal import Decimal
+
+    from sqlalchemy import update
+
+    from app.inventory.models.stock_item import StockItem
+
+    dealership = _dealership(db_session)
+    group_id = uuid.uuid4()
+    contract, item = _trade_in_contract(db_session, dealership.id, group_id, _valuation(db_session, dealership.id, group_id))
+    assert contract.vehicle_snapshot_frozen_at is not None
+    cancelled = cancel_contract(
+        db_session, contract=contract, reason="Später", actor_id=None, session_factory=_session_factory(engine)
+    )
+    two_hours_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    db_session.execute(
+        update(StockItem).where(StockItem.id == item.id).values(list_price=Decimal("35000.00"), updated_at=two_hours_ago)
+    )
+    db_session.execute(
+        update(SalesContract)
+        .where(SalesContract.id == contract.id)
+        .values(vehicle_snapshot_frozen_at=two_hours_ago - dt.timedelta(hours=1))
+    )
+    db_session.commit()
+    db_session.refresh(cancelled)
+    assert cancelled.vehicle_changed_at is None
+
+    reopened = reopen_contract(
+        db_session, contract=cancelled, version_seen=cancelled.version, group_id=group_id, actor_id=None,
+        session_factory=_session_factory(engine),
+    )
+
+    assert reopened.vehicle_changed_at is not None
+    assert "listPrice" in reopened.vehicle_changed_fields
+    db_session.expire_all()
+    assert db_session.get(SalesDeal, contract.offer_id).vehicle_changed_at is not None
