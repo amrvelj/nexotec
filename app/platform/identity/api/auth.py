@@ -32,7 +32,7 @@ from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.impersonation import refuse_under_impersonation
 from app.core.own_session import own_bind
-from app.core.permissions import ModuleCode, writable_capabilities
+from app.core.permissions import ModuleCode, readable_modules, writable_capabilities
 from app.db import get_db
 from app.platform.identity.models.auth_event import AuthEventKind
 from app.platform.identity.models.auth_session import AuthSession
@@ -54,6 +54,7 @@ from app.platform.identity.schemas.auth import (
     PasskeyRegisterRequest,
     PasswordResetConfirm,
     PasswordResetRequest,
+    ReadableModule,
     RecoveryCodesRead,
     SessionList,
     SessionRead,
@@ -78,6 +79,7 @@ from app.platform.identity.services import user_reads as user_reads_service
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus
 from app.platform.organisation.services import dealership as dealership_service
 from app.platform.organisation.services import entitlement as entitlement_service
+from app.platform.organisation.services import role_read_access
 from app.platform.reference.services.mailer import PlatformMailer, get_mailer
 
 # The front door sets or clears the session cookie on `Response`, which the
@@ -242,6 +244,9 @@ def _login_response(
     rows = dealership_service.list_dealerships_by_ids(db, membership_ids)
     rows.sort(key=lambda d: (d.id != active_dealership.id, d.legal_name))
     is_manager_here = user_service.is_dealer_manager_in(db, user=user, dealership_id=active_dealership.id)
+    roles = frozenset(AccessRole(role) for role in user.access_roles)
+    # KAN-872 (ADR-348): the active Betrieb's read setting, for the session's two lists.
+    read_settings = role_read_access.read_settings(db, active_dealership.id)
     return LoginResponse(
         user=UserRead.model_validate(user, from_attributes=True),
         active_dealership=DealershipMembershipSummary.model_validate(active_dealership, from_attributes=True),
@@ -253,9 +258,14 @@ def _login_response(
         # The same roles and manager flag the session's token carries (`_mint_session`).
         is_active_dealership_manager=is_manager_here,
         writable_capabilities=writable_capabilities(
-            roles=frozenset(AccessRole(role) for role in user.access_roles),
-            is_dealer_manager=is_manager_here,
+            roles=roles, is_dealer_manager=is_manager_here, settings=read_settings
         ),
+        readable_modules=[
+            ReadableModule(module=module, with_prices=with_prices)
+            for module, with_prices in readable_modules(
+                roles=roles, is_dealer_manager=is_manager_here, settings=read_settings
+            ).items()
+        ],
         legal_acceptance_due=_legal_acceptance_due(
             db, user=user, dealership=active_dealership, is_manager=is_manager_here
         ),

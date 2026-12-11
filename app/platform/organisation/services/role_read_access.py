@@ -1,0 +1,192 @@
+"""What each role may read is the Betrieb's setting (KAN-872, ADR-348; Dealer Administration PRD,
+«Read access per role»).
+
+The dealer manager sets, per role and module, «darf lesen» and «mit Preisen»
+(`role_read_access`). A cell not stored is the default: today's matrix, and for the technician
+KAN-869's interim rule (`app.core.permissions.default_read_setting`). Kontakte and Fahrzeuge are
+always readable (Q3 A) and are no cell; the manager flag is no row (he reads everything with
+prices). Writing stays the matrix's.
+
+The gates in `app.core.permissions` (`require_read` for a module's rows, `require_module_read`
+on a module's routers) read the stored cells through the reader this module registers at
+import — core imports nothing from platform, as `require_entitlement` reads the entitlement
+version. Importing this module is what registers it: the router imports it, so the API process
+always has it.
+
+Every change is audited on the Betrieb (who, when, before, after); the same state twice changes
+nothing and writes no audit row. The copy from a sister Betrieb writes through `set_cell`
+(`administration/services/configuration_copy.py`, subset `role_read_access`).
+"""
+
+import uuid
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.audit import record_audit_event
+from app.core.auth import AccessRole
+from app.core.errors import UnprocessableEntityError
+from app.core.export import ExportedTable, ExportScope, table_of
+from app.core.permissions import (
+    ALWAYS_READABLE_MODULES,
+    CONFIGURABLE_READ_MODULES,
+    CONFIGURABLE_READ_ROLES,
+    ReadModule,
+    ReadSetting,
+    ReadSettings,
+    default_read_setting,
+    effective_read_setting,
+    set_read_settings_reader,
+)
+from app.platform.organisation.models.dealership import Dealership
+from app.platform.organisation.models.role_read_access import RoleReadAccess
+
+AUDIT_FIELD = "role_read_access"
+
+
+@dataclass(frozen=True)
+class ReadAccessCell:
+    """One cell as the Betrieb reads it: the setting in force, whether it is the default (no
+    stored row), and whether it is a fixed «immer lesbar» module."""
+
+    role: AccessRole
+    module: ReadModule
+    setting: ReadSetting
+    is_default: bool
+    always_readable: bool
+
+
+def _rows(db: Session, dealership_id: uuid.UUID) -> list[RoleReadAccess]:
+    return list(db.scalars(select(RoleReadAccess).where(RoleReadAccess.dealership_id == dealership_id)).all())
+
+
+def read_settings(db: Session, dealership_id: uuid.UUID) -> ReadSettings:
+    """The Betrieb's stored cells — what the gates ask (registered below)."""
+
+    return MappingProxyType(
+        {
+            (row.role, row.module): ReadSetting(may_read=row.may_read, with_prices=row.with_prices)
+            for row in _rows(db, dealership_id)
+        }
+    )
+
+
+set_read_settings_reader(read_settings)
+
+
+def list_cells(db: Session, dealership_id: uuid.UUID) -> list[ReadAccessCell]:
+    """Every role × module, in the screen's order: the roles, then the modules of the sidebar."""
+
+    stored = read_settings(db, dealership_id)
+    return [
+        ReadAccessCell(
+            role=role,
+            module=module,
+            setting=effective_read_setting(role, module, stored),
+            is_default=(role, module) not in stored,
+            always_readable=module in ALWAYS_READABLE_MODULES,
+        )
+        for role in CONFIGURABLE_READ_ROLES
+        for module in ReadModule
+    ]
+
+
+def _audit_value(role: AccessRole, module: ReadModule, setting: ReadSetting, *, is_default: bool) -> dict[str, Any]:
+    return {
+        AUDIT_FIELD: {
+            "role": role.value,
+            "module": module.value,
+            "mayRead": setting.may_read,
+            "withPrices": setting.with_prices,
+            "isDefault": is_default,
+        }
+    }
+
+
+def set_cell(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    role: AccessRole,
+    module: ReadModule,
+    may_read: bool,
+    with_prices: bool,
+    actor_id: uuid.UUID,
+    commit: bool = True,
+) -> tuple[ReadAccessCell, bool]:
+    """Store one cell for the Betrieb (the dealer manager's write — the API checks who). Returns
+    the cell as it now stands and whether anything changed. The same state again writes nothing.
+
+    The dealership row is locked FOR NO KEY UPDATE first, as the contact-group switch does, so two
+    writes of the same Betrieb serialise and each audit row's before is what it really changed."""
+
+    if module in ALWAYS_READABLE_MODULES or module not in CONFIGURABLE_READ_MODULES:
+        raise UnprocessableEntityError(f"The module '{module.value}' is always readable; it has no setting.")
+    if role not in CONFIGURABLE_READ_ROLES:
+        raise UnprocessableEntityError(f"The role '{role.value}' has no read setting.")
+    if with_prices and not may_read:
+        raise UnprocessableEntityError("«With prices» needs «may read».")
+    db.scalars(select(Dealership.id).where(Dealership.id == dealership_id).with_for_update(key_share=True)).one()
+    row = db.scalars(
+        select(RoleReadAccess).where(
+            RoleReadAccess.dealership_id == dealership_id,
+            RoleReadAccess.role == role,
+            RoleReadAccess.module == module,
+        )
+    ).one_or_none()
+    wanted = ReadSetting(may_read=may_read, with_prices=with_prices)
+    if row is not None and row.may_read == may_read and row.with_prices == with_prices:
+        changed = False
+    else:
+        before = (
+            ReadSetting(may_read=row.may_read, with_prices=row.with_prices)
+            if row is not None
+            else default_read_setting(role, module)
+        )
+        was_default = row is None
+        if row is None:
+            db.add(
+                RoleReadAccess(
+                    dealership_id=dealership_id,
+                    role=role,
+                    module=module,
+                    may_read=may_read,
+                    with_prices=with_prices,
+                    created_by=actor_id,
+                    updated_by=actor_id,
+                )
+            )
+        else:
+            row.may_read = may_read
+            row.with_prices = with_prices
+            row.updated_by = actor_id
+        db.flush()
+        record_audit_event(
+            db,
+            entity_type="dealership",
+            entity_id=dealership_id,
+            tenant_id=dealership_id,
+            action="update",
+            actor_id=actor_id,
+            before=_audit_value(role, module, before, is_default=was_default),
+            after=_audit_value(role, module, wanted, is_default=False),
+        )
+        changed = True
+    if commit:
+        db.commit()
+    cell = ReadAccessCell(role=role, module=module, setting=wanted, is_default=False, always_readable=False)
+    return cell, changed
+
+
+def export_table() -> ExportedTable:
+    """KAN-218: the Betrieb's read settings in its export. Declared here, the setting's one module."""
+
+    table = table_of(RoleReadAccess)
+
+    def scope(export_scope: ExportScope):
+        return table.c.dealership_id == export_scope.dealership_id
+
+    return ExportedTable(table=table, scope=scope)

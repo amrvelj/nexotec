@@ -7,7 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.inventory.api.stock_item_read import stock_item_read
 from app.inventory.schemas.pricing import OptionRead, SetOptionsRequest
@@ -22,7 +29,7 @@ from app.inventory.services import valuation as valuation_service
 # KAN-869: every route reads the «stock_items» row first — every role but the technician (decision 7).
 router = APIRouter(
     tags=["inventory"],
-    dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))],
+    dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items")), Depends(require_module_read(ReadModule.STOCK))],
 )
 
 

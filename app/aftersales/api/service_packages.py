@@ -34,7 +34,14 @@ from app.core.auth import Principal
 from app.core.concurrency import require_if_match
 from app.core.errors import NotFoundError
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
 from app.platform.public import is_platform_dealership
@@ -42,7 +49,7 @@ from app.platform.public import is_platform_dealership
 router = APIRouter(
     tags=["service-catalogue"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 _TWO_PLACES = Decimal("0.01")

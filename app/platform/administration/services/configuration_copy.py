@@ -37,6 +37,9 @@ categories since KAN-832; FR-A-01's "role presets" has nothing behind it, D-A-03
   switched on in the target; one the target has on already is unchanged,
   and none is ever switched off (absent = kept, as for texts). A group
   platform staff have deactivated is skipped (`contact_group_inactive`).
+- **what each role may read** (KAN-872, ADR-348) — each cell the source has stored
+  («darf lesen», «mit Preisen» per role and module), through `role_read_access.set_cell`; a cell
+  the source leaves at the default leaves the target's as it is (absent = kept).
 - **labour-rate categories** (KAN-832; D-A-19, the Aftersales PRD's 8.1) —
   each active category of the source, its name and translations, through
   `labour_rates.create_category`. Matched by name, case ignored: a category
@@ -117,6 +120,7 @@ from app.platform.organisation.models.setting_value import SettingChangeOrigin
 from app.platform.organisation.services import contact_group as contact_group_service
 from app.platform.organisation.services import labour_rates as labour_rate_service
 from app.platform.organisation.services import number_range as number_range_service
+from app.platform.organisation.services import role_read_access as role_read_access_service
 from app.platform.organisation.services import setting_store
 from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
 from app.platform.organisation.services.entitlement import list_active_modules
@@ -142,6 +146,8 @@ class CopySubset(str, enum.Enum):
     DOCUMENT_TEMPLATE = "document_template"
     NUMBER_RANGES = "number_ranges"
     CONTACT_GROUPS = "contact_groups"
+    # KAN-872 (ADR-348): what each role may read — the source's stored cells.
+    ROLE_READ_ACCESS = "role_read_access"
     SETTINGS = "settings"
     # KAN-832: the Betrieb's labour-rate categories (names only).
     LABOUR_RATE_CATEGORIES = "labour_rate_categories"
@@ -531,6 +537,44 @@ def _copy_contact_groups(
         report.items.append(item)
 
 
+# --- what each role may read --------------------------------------------------------------
+
+
+def _copy_role_read_access(
+    db: Session, *, source: Dealership, target: Dealership, actor_id: uuid.UUID, report: CopyReport
+) -> None:
+    """KAN-872: each cell the source has stored, written onto the target through `set_cell`
+    (its lock, its audit row). A cell the source leaves at the default leaves the target's as it
+    is (absent = kept, as for texts and contact groups); a cell equal to the target's stored one
+    is `unchanged`."""
+
+    target_cells = {
+        (cell.role, cell.module): cell for cell in role_read_access_service.list_cells(db, target.id)
+    }
+    for cell in role_read_access_service.list_cells(db, source.id):
+        if cell.is_default or cell.always_readable:
+            continue
+        item = CopyItem(
+            subset=CopySubset.ROLE_READ_ACCESS, key=f"{cell.role.value}.{cell.module.value}", outcome=CopyOutcome.CREATED
+        )
+        existing = target_cells[(cell.role, cell.module)]
+        _cell, changed = role_read_access_service.set_cell(
+            db,
+            dealership_id=target.id,
+            role=cell.role,
+            module=cell.module,
+            may_read=cell.setting.may_read,
+            with_prices=cell.setting.with_prices,
+            actor_id=actor_id,
+            commit=False,
+        )
+        if not changed:
+            item.outcome = CopyOutcome.UNCHANGED
+        elif not existing.is_default:
+            item.outcome = CopyOutcome.OVERWRITTEN
+        report.items.append(item)
+
+
 # --- labour-rate categories ------------------------------------------------------------
 
 
@@ -722,6 +766,7 @@ _COPIERS = {
     CopySubset.DOCUMENT_TEMPLATE: _copy_document_template,
     CopySubset.NUMBER_RANGES: _copy_number_ranges,
     CopySubset.CONTACT_GROUPS: _copy_contact_groups,
+    CopySubset.ROLE_READ_ACCESS: _copy_role_read_access,
     CopySubset.SETTINGS: _copy_settings,
     CopySubset.LABOUR_RATE_CATEGORIES: _copy_labour_rate_categories,
 }

@@ -10,7 +10,14 @@ from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.core.sorting import SortField
 from app.core.updated_since import UpdatedSince
 from app.db import get_db
@@ -39,7 +46,7 @@ from app.inventory.services.supplier_lock import lock_supplier_contact
 router = APIRouter(
     tags=["inventory"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items"))],
+    dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items")), Depends(require_module_read(ReadModule.STOCK))],
 )
 settings = get_settings()
 

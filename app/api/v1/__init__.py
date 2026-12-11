@@ -66,6 +66,7 @@ from app.platform.organisation.api.contact_groups import router as contact_group
 from app.platform.organisation.api.dealerships import router as dealerships_router
 from app.platform.organisation.api.locations import router as locations_router
 from app.platform.organisation.api.number_ranges import router as number_ranges_router
+from app.platform.organisation.api.role_read_access import router as role_read_access_router
 from app.platform.reference.api.reference_data import router as reference_data_router
 from app.platform.reference.api.ui_translations import router as ui_translations_router
 from app.reporting.api.public_stock import router as public_stock_router
@@ -114,6 +115,7 @@ api_v1_router.include_router(parts_suppliers_router)
 api_v1_router.include_router(parts_articles_router)
 api_v1_router.include_router(parts_article_shelf_router)
 api_v1_router.include_router(contact_groups_router)
+api_v1_router.include_router(role_read_access_router)
 api_v1_router.include_router(dealer_groups_router)
 api_v1_router.include_router(outbox_drain_router)
 api_v1_router.include_router(platform_recovery_router)

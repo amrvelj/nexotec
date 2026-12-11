@@ -48,7 +48,7 @@ from app.platform.organisation.models.module_entitlement import ModuleEntitlemen
 from app.platform.organisation.models.number_range import NumberRange, NumberRangeConfirmation
 from app.platform.organisation.models.publishing_profile import LocationLeadRouting, PublishingProfile
 from app.platform.organisation.models.setting_value import SettingValue, SettingValueChange
-from app.platform.organisation.services import contact_group
+from app.platform.organisation.services import contact_group, role_read_access
 from app.platform.reference.models.reference_data import ReferenceList, ReferenceValue
 from app.platform.reference.models.ui_translation import MissingTranslation, UiTranslation, UiTranslationRevision
 
@@ -129,6 +129,8 @@ class PlatformExporter(TableExporter):
             ExportedTable(table=table_of(DealershipAuthConfig), scope=_by_dealership(table_of(DealershipAuthConfig))),
             ExportedTable(table=table_of(DealershipBankAccount), scope=_by_dealership(table_of(DealershipBankAccount))),
             contact_group.export_table(),
+            # KAN-872: what each role may read, the Betrieb's setting.
+            role_read_access.export_table(),
             ExportedTable(table=table_of(DocumentTemplate), scope=_by_dealership(table_of(DocumentTemplate))),
             ExportedTable(table=table_of(BrandingAsset), scope=_by_dealership(table_of(BrandingAsset))),
             ExportedTable(table=table_of(PublishingProfile), scope=_by_dealership(table_of(PublishingProfile))),

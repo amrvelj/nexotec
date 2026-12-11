@@ -25,7 +25,14 @@ from sqlalchemy.orm import Session
 from app.core.auth import Principal
 from app.core.concurrency import require_if_match
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.planning.api.resources import guard
 from app.planning.schemas.bookings import (
@@ -42,7 +49,7 @@ from app.planning.services.planner_day import planner_day
 router = APIRouter(
     tags=["planner"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 _BASE = "/dealerships/{dealership_id}/planning"

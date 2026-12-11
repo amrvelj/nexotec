@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.integration.public import latest_deliveries
 from app.sales.models.document import DocumentOwnerType, SalesDocument
@@ -32,7 +39,7 @@ from app.sales.services import offer as offer_service
 # unlicensed module is 404 for everyone (router-level, so every route).
 # KAN-869: every route reads the «sales_offers» row first — every role but the technician (decision 7).
 router = APIRouter(
-    tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers"))]
+    tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers")), Depends(require_module_read(ReadModule.SALES))]
 )
 
 

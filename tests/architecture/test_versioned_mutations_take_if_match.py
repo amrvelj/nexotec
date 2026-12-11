@@ -38,6 +38,7 @@ from app.platform.identity.models.notification import Notification, PushSubscrip
 from app.platform.identity.models.user_labour_category import UserLabourCategory
 from app.platform.identity.models.user_preference import UserPreference
 from app.platform.organisation.models.contact_group import DealershipContactGroup
+from app.platform.organisation.models.role_read_access import RoleReadAccess
 from app.vehicle.models.vehicle_history import VehicleAccessory
 from tests.route_walk import api_routes
 
@@ -195,6 +196,13 @@ UNVERSIONED = {
         (
             "a Betrieb's contact-group switch (KAN-466): the row exists or it does not, and the same state twice "
             "changes nothing"
+        ),
+    ),
+    ("PUT", "/v1/dealerships/{dealership_id}/read-access/{role}/{module}"): (
+        RoleReadAccess,
+        (
+            "one cell of a Betrieb's read setting (KAN-872, ADR-348): the PUT carries the cell's whole state, "
+            "and the same state twice changes nothing — the contact-group switch's reasoning"
         ),
     ),
     ("DELETE", "/v1/vehicle-mdm/{vehicle_id}/accessories/{accessory_id}"): (VehicleAccessory, "an accessory row"),

@@ -24,7 +24,14 @@ from app.core.auth import Principal
 from app.core.concurrency import require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.parts.api.master_data import guard
 from app.parts.schemas.supplier import PartsSupplierPage, PartsSupplierRead, PartsSupplierUpdate
@@ -33,7 +40,7 @@ from app.parts.services import suppliers
 router = APIRouter(
     tags=["parts-suppliers"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 settings = get_settings()

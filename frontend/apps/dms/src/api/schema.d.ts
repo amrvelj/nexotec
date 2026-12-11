@@ -3183,6 +3183,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/read-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Read Access */
+        get: operations["get_read_access_v1_dealerships__dealership_id__read_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/read-access/{role}/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Read Access */
+        put: operations["set_read_access_v1_dealerships__dealership_id__read_access__role___module__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/setting-areas": {
         parameters: {
             query?: never;
@@ -11922,7 +11956,7 @@ export interface components {
          * CopySubset
          * @enum {string}
          */
-        CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "settings" | "labour_rate_categories" | "service_catalogue";
+        CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "role_read_access" | "settings" | "labour_rate_categories" | "service_catalogue";
         /**
          * CorrectedClockRead
          * @description A clock with its corrections, oldest first — the phone after «korrigieren», and the
@@ -14566,6 +14600,11 @@ export interface components {
              * @default false
              */
             mfaEnrolmentRequired?: boolean;
+            /**
+             * Readablemodules
+             * @description The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role (KAN-872), Kontakte and Fahrzeuge always — each with whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority.
+             */
+            readableModules?: components["schemas"]["ReadableModule"][];
             user: components["schemas"]["UserRead"];
             /**
              * Writablecapabilities
@@ -18116,6 +18155,65 @@ export interface components {
          * @enum {string}
          */
         RateSource: "agreement" | "category_rate" | "typed";
+        /** ReadAccessCellRead */
+        ReadAccessCellRead: {
+            /**
+             * Alwaysreadable
+             * @description Kontakte and Fahrzeuge: readable for every role, never switched off.
+             */
+            alwaysReadable: boolean;
+            /**
+             * Isdefault
+             * @description No value stored: the platform's default (today's permission matrix).
+             */
+            isDefault: boolean;
+            /**
+             * Mayread
+             * @description «darf lesen»: the role reads every route of the module.
+             */
+            mayRead: boolean;
+            module: components["schemas"]["ReadModule"];
+            role: components["schemas"]["AccessRole"];
+            /**
+             * Withprices
+             * @description «mit Preisen»: the module's private figures are shown. Stored and reported; hiding them is KAN-872 PR-3.
+             */
+            withPrices: boolean;
+        };
+        /** ReadAccessCellWrite */
+        ReadAccessCellWrite: {
+            /** Mayread */
+            mayRead: boolean;
+            /** Withprices */
+            withPrices: boolean;
+        };
+        /**
+         * ReadAccessRead
+         * @description Every role × module of the Betrieb. The dealer manager is no row: he reads every module
+         *     with prices.
+         */
+        ReadAccessRead: {
+            /** Items */
+            items: components["schemas"]["ReadAccessCellRead"][];
+        };
+        /**
+         * ReadModule
+         * @description The modules of the sidebar a Betrieb sets reading for, per role (KAN-872 Q1 A; the Dealer
+         *     Administration PRD, «Read access per role»). Kontakte and Fahrzeuge are listed because the
+         *     screen shows them, as fixed «immer lesbar» rows (Q3 A, ADR-348): no setting can close them.
+         * @enum {string}
+         */
+        ReadModule: "stock" | "sales" | "valuations" | "workshop" | "contacts" | "vehicles";
+        /**
+         * ReadableModule
+         * @description KAN-872 (ADR-348): a module of the sidebar this user reads in the active Betrieb, and
+         *     whether its private figures are shown («mit Preisen»).
+         */
+        ReadableModule: {
+            module: components["schemas"]["ReadModule"];
+            /** Withprices */
+            withPrices: boolean;
+        };
         /** RecordCostRequest */
         RecordCostRequest: {
             /**
@@ -19055,6 +19153,20 @@ export interface components {
             /** Options */
             options: components["schemas"]["OptionInput"][];
         };
+        /**
+         * SettableReadModule
+         * @description The modules a cell can be stored for (`CONFIGURABLE_READ_MODULES`; a test holds the two
+         *     equal): Kontakte and Fahrzeuge are always readable and take none.
+         * @enum {string}
+         */
+        SettableReadModule: "stock" | "sales" | "valuations" | "workshop";
+        /**
+         * SettableReadRole
+         * @description The roles a cell can be stored for: every functional role (`CONFIGURABLE_READ_ROLES`; a
+         *     test holds the two equal). Platform staff pass every gate; the manager flag is no role.
+         * @enum {string}
+         */
+        SettableReadRole: "sales" | "aftersales" | "parts" | "inventory" | "finance" | "technician" | "auditor";
         /** SettingAreaList */
         SettingAreaList: {
             /** Items */
@@ -30854,6 +30966,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProfileValidationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_read_access_v1_dealerships__dealership_id__read_access_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAccessRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_read_access_v1_dealerships__dealership_id__read_access__role___module__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                role: components["schemas"]["SettableReadRole"];
+                module: components["schemas"]["SettableReadModule"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadAccessCellWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAccessCellRead"];
                 };
             };
             /** @description Validation Error */
