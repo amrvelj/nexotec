@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Group, Select, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { LifeBuoy, Search, ShieldCheck } from 'lucide-react'
@@ -24,6 +23,7 @@ import { displayUserStatus, userDisplayName, userStatusLabel, userStatusTone } f
 import { formatDateTime, formatNumber } from '../utils/format'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { useMissingFields } from '../shared/useMissingFields'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const RECOVERY_KEY = ['platform', 'recovery', 'users'] as const
 // The grid's sort fields are the API's (`RECOVERY_SORT_FIELDS`): sorted on
@@ -58,18 +58,14 @@ export function AccountRecoveryPage() {
   useSetBreadcrumb([t('shell.nav.administration'), t('shell.nav.accountRecovery')])
   const { user: me } = useAuth()
   const { density } = useUiPreferencesContext()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const email = searchParams.get('email') ?? ''
   const dealershipId = searchParams.get('dealershipId') ?? ''
   const [emailDraft, setEmailDraft] = useState(email)
   const [dealershipDraft, setDealershipDraft] = useState<string | null>(dealershipId || null)
   const sort = sortSpecFromQueryParam(searchParams.get('sort') ?? DEFAULT_SORT)
   const setSort = (next: SortSpec[]) => {
-    const updated = new URLSearchParams(searchParams)
-    const value = sortSpecToQueryParam(next)
-    if (value) updated.set('sort', value)
-    else updated.delete('sort')
-    setSearchParams(updated, { replace: true })
+    patchSearchParams({ sort: sortSpecToQueryParam(next) || null })
   }
   const [acting, setActing] = useState<{ user: RecoveryUserRead; choice: RecoveryChoice } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -106,12 +102,8 @@ export function AccountRecoveryPage() {
   })
   const runSearch = () => {
     if (!missing.guard()) return
-    const next = new URLSearchParams()
-    if (emailDraft.trim()) next.set('email', emailDraft.trim())
-    if (dealershipDraft) next.set('dealershipId', dealershipDraft)
-    if (searchParams.get('sort')) next.set('sort', searchParams.get('sort')!)
     setNotice(null)
-    setSearchParams(next, { replace: true })
+    patchSearchParams({ email: emailDraft.trim() || null, dealershipId: dealershipDraft || null })
   }
 
   const dealershipOptions = useMemo(

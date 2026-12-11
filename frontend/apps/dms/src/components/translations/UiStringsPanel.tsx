@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Card, Checkbox, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,6 +29,7 @@ import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
 import { FourLanguageEditor, type EditorLanguageRow, type PublishOutcome } from './FourLanguageEditor'
 import { MissingTranslationsCard } from './MissingTranslationsCard'
+import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 
 // The endpoint's largest page (`pagination_max_limit`): the grid loads the
 // next one as the reader scrolls near the end, and a sort loads them all.
@@ -87,7 +87,7 @@ export function UiStringsPanel() {
   const canWrite = useCanWrite('ui_translations')
   const queryClient = useQueryClient()
   const revertKey = useIdempotencyKey()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const namespace = searchParams.get('ns') ?? ''
   const editedOnly = searchParams.get('edited') === '1'
   const openKey = searchParams.get('key')
@@ -95,17 +95,8 @@ export function UiStringsPanel() {
   const [debouncedQuery] = useDebouncedValue(query.trim(), 250)
 
   const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [name, value] of Object.entries(patch)) {
-          if (value === null || value === '') next.delete(name)
-          else next.set(name, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
+    // An empty value removes the parameter, as before KAN-1110 moved the write onto the patch hook.
+    patchSearchParams(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value === '' ? null : value])))
   }
 
   useEffect(() => {

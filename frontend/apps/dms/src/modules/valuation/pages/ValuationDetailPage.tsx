@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Group, Loader, Stack, Text } from '@mantine/core'
 import { CarFront } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, OverviewCard, SpecGrid, ValuationStatusBadge, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { DetailHeader, OverviewCard, SpecGrid, ValuationStatusBadge, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { buildValuationRowMenu } from '../components/valuationRowMenu'
 import { ValuationRevertUseDialog } from '../components/ValuationRevertUseDialog'
@@ -102,7 +102,7 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   // *Content component yet (unlike Contact/Offer/Contract) — a WP-5-
   // side gap this PR doesn't fix, flagged rather than worked around.
   const openContactOverlay = (contactId: string) => {
-    overlay.push({ key: `contact-overlay-${contactId}`, content: <ContactDetailContent contactId={contactId} embedded /> })
+    overlay.push({ key: `contact-overlay-${contactId}`, content: <OverlayContent><ContactDetailContent contactId={contactId} embedded /></OverlayContent> })
   }
 
   if (valuationQuery.isLoading) return <Loader />

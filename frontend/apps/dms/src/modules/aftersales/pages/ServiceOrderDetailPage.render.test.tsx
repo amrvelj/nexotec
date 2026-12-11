@@ -160,7 +160,12 @@ describe('the workshop order page (KAN-810, D3)', () => {
     })
     renderPage()
 
-    await user.click((await screen.findAllByRole('button', { name: t('serviceOrder.positions.delete') }))[0])
+    // KAN-950 (ADR-061): the position's actions are its row menu — no pencil or bin beside it.
+    expect(screen.queryByRole('button', { name: t('serviceOrder.positions.delete') })).toBeNull()
+    expect(screen.queryByRole('button', { name: t('serviceOrder.positions.edit') })).toBeNull()
+    await user.click(within(await screen.findByTestId('position-pos-1')).getByRole('button', { name: t('common.rowActionsLabel') }))
+    expect(await screen.findByRole('menuitem', { name: t('serviceOrder.positions.edit') })).toBeEnabled()
+    await user.click(screen.getByRole('menuitem', { name: t('serviceOrder.positions.delete') }))
     expect(backend.callsTo(/\/positions\/pos-1$/, 'DELETE')).toHaveLength(0)
     await user.click(await screen.findByRole('button', { name: t('serviceOrder.positions.confirmDelete') }))
 
@@ -359,9 +364,14 @@ describe('the workshop order page (KAN-810, D3)', () => {
     const held = t('apiRefusal.reasons.service_order_check_failed_open')
     const job = (await screen.findAllByRole('button', { name: t('serviceOrder.jobs.delete') }))[0]
     expect(job).toBeDisabled()
-    const positions = screen.getAllByRole('button', { name: t('serviceOrder.positions.delete') })
-    expect(positions[0]).toBeDisabled()
-    expect(positions[1]).toBeEnabled()
+    const deleteOf = async (positionId: string) => {
+      await user.click(within(screen.getByTestId(`position-${positionId}`)).getByRole('button', { name: t('common.rowActionsLabel') }))
+      const item = await screen.findByRole('menuitem', { name: new RegExp(t('serviceOrder.positions.delete')) })
+      await user.keyboard('{Escape}')
+      return item
+    }
+    expect(await deleteOf(LABOUR_BY_TIME.id)).toBeDisabled()
+    expect(await deleteOf(TEXT_POSITION.id)).toBeEnabled()
     await user.hover(job.parentElement as HTMLElement)
     expect(await screen.findByText(held)).toBeInTheDocument()
   })

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Card, Group, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -28,6 +27,7 @@ import { apiRefusalText } from '../../utils/apiRefusal'
 import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
 import { FourLanguageEditor, type EditorLanguageRow, type PublishOutcome } from './FourLanguageEditor'
+import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 
 const BASE = '/platform/standard-text-seeds'
 const CATEGORIES: StandardTextCategory[] = ['document', 'email', 'sms', 'whatsapp', 'internal_note', 'workshop']
@@ -82,24 +82,15 @@ export function StandardTextSeedsPanel() {
   const canWrite = useCanWrite('ui_translations')
   const queryClient = useQueryClient()
   const revertKey = useIdempotencyKey()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const category = searchParams.get('category') ?? ''
   const openCode = searchParams.get('code')
   const [query, setQuery] = useState(searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query.trim(), 250)
 
   const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [name, value] of Object.entries(patch)) {
-          if (value === null || value === '') next.delete(name)
-          else next.set(name, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
+    // An empty value removes the parameter, as before KAN-1110 moved the write onto the patch hook.
+    patchSearchParams(Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value === '' ? null : value])))
   }
 
   useEffect(() => {

@@ -3,7 +3,7 @@ import { ActionIcon, Alert, Box, Button, Group, Loader, SimpleGrid, Stack, Text 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Cog, Pencil, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Badge, DetailHeader, DetailTabs, OverviewCard, SpecGrid, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsArticleLocationRead, PartsArticlePriceRead, PartsArticleRead, PartsArticleRefRead, PartsArticleUpdate } from '../../../api/types'
@@ -19,6 +19,7 @@ import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { formatDateTime, formatNumber } from '../../../utils/format'
 import { articleHref, formatUnitPrice, PARTS_PATH, partsTabPath } from '../partsOptions'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const TABS = ['overview', 'prices'] as const
 type Tab = (typeof TABS)[number]
@@ -51,7 +52,7 @@ export function ArticleDetailPage() {
   // Starting shelf work is the module Parts' (ADR-258): without it, «Ins Lager nehmen» and «Aus dem Lager nehmen» are hidden.
   const shelfModule = entitlements.includes('parts')
   const navigate = useNavigate()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('parts_articles')
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -81,27 +82,11 @@ export function ArticleDetailPage() {
   ])
 
   const showTab = (next: Tab) =>
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next === 'overview') params.delete('tab')
-        else params.set('tab', next)
-        return params
-      },
-      { replace: true },
-    )
+    patchSearchParams({ tab: next === 'overview' ? null : next })
 
   const setDialog = (next: ArticleDialogParam | null) => {
     setLinkError(null)
-    setSearchParams(
-      (prev) => {
-        const params = new URLSearchParams(prev)
-        if (next) params.set('dialog', next)
-        else params.delete('dialog')
-        return params
-      },
-      { replace: true },
-    )
+    patchSearchParams({ dialog: next || null })
   }
   const setArticle = (saved: PartsArticleRead) => {
     queryClient.setQueryData(['parts-article', dealershipId, id], saved)

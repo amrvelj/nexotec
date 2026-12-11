@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type KeyboardEvent, type ReactNode } from "react";
 import { Modal, Button, Group, Stack, Alert } from "@mantine/core";
 import { AlertTriangle } from "lucide-react";
 import { purple, slate } from "../tokens";
@@ -64,9 +64,23 @@ export function FormDialog({
   destructive = false,
   formId,
 }: FormDialogProps) {
+  // KAN-1101 (§ Keyboard): ⌘↵ / Ctrl+↵ anywhere in the dialog submits it, by
+  // the same path as the submit button (the form's own submit when there is
+  // one), and never while the button could not be pressed.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return;
+    event.preventDefault();
+    if (submitting || submitDisabled) return;
+    if (formId) {
+      const form = document.getElementById(formId);
+      if (form instanceof HTMLFormElement) form.requestSubmit();
+    } else {
+      void onSubmit();
+    }
+  };
   return (
     <Modal opened={opened} onClose={onClose} title={title} size={size}>
-      <Stack gap="md">
+      <Stack gap="md" onKeyDown={onKeyDown}>
         {children}
 
         {existingRecordNotice && (

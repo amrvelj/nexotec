@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Stack, TextInput } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Tags } from 'lucide-react'
@@ -15,6 +14,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateTime } from '../../../../utils/format'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 
 const QUERY_KEY = ['vehicle-mdm', 'brands', 'admin']
 
@@ -44,18 +44,10 @@ export function BrandsAdmin() {
   const { density, setDensity } = useUiPreferencesContext()
   const queryClient = useQueryClient()
   // ADR-056: the search is grid state, so it lives in the URL (`?brandsQ=`).
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const [query, setQuery] = useState(() => searchParams.get('brandsQ') ?? '')
   useEffect(() => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (query.trim()) next.set('brandsQ', query)
-        else next.delete('brandsQ')
-        return next
-      },
-      { replace: true },
-    )
+    patchSearchParams({ brandsQ: query.trim() ? query : null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
   const [sort, setSort] = useState<SortSpec[]>([])
