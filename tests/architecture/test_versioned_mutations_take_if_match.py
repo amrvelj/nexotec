@@ -211,6 +211,10 @@ UNVERSIONED = {
             "and the same state twice changes nothing — the contact-group switch's reasoning"
         ),
     ),
+    ("DELETE", "/v1/dealerships/{dealership_id}/read-access/{role}/{module}"): (
+        RoleReadAccess,
+        "one cell of a Betrieb's read setting put back to its default (KAN-872): the row goes or was not there",
+    ),
     ("DELETE", "/v1/vehicle-mdm/{vehicle_id}/accessories/{accessory_id}"): (VehicleAccessory, "an accessory row"),
     ("PATCH", "/v1/contacts/{contact_id}/phones/{phone_id}"): (ContactPhone, "a contact channel row (ADR-067)"),
     ("DELETE", "/v1/contacts/{contact_id}/phones/{phone_id}"): (ContactPhone, "a contact channel row (ADR-067)"),

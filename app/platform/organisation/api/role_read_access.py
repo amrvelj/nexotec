@@ -81,3 +81,25 @@ def set_read_access(
         actor_id=principal.user_id,
     )
     return _read(cell)
+
+
+@router.delete("/dealerships/{dealership_id}/read-access/{role}/{module}", response_model=ReadAccessCellRead)
+def reset_read_access(
+    dealership_id: uuid.UUID,
+    role: SettableReadRole,
+    module: SettableReadModule,
+    principal: Principal = Depends(require_write(_ROW)),
+    db: Session = Depends(get_db),
+):
+    """Back to the default: the stored cell goes and the matrix decides again (200 with the cell)."""
+
+    require_tenant_match(dealership_id, principal)
+    get_dealer_dealership_or_404(db, dealership_id)
+    cell, _changed = service.reset_cell(
+        db,
+        dealership_id=dealership_id,
+        role=AccessRole(role.value),
+        module=ReadModule(module.value),
+        actor_id=principal.user_id,
+    )
+    return _read(cell)

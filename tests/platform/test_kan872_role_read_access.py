@@ -225,7 +225,9 @@ def test_the_settable_roles_and_modules_are_the_cores():
 def test_the_default_per_role_and_module_is_the_prds_table():
     """The PRD's «Default (no row stored)» column: Bestand, Verkauf, Bewertungen every role but the
     technician; Werkstatt aftersales, parts, finance, auditor (the technician keeps his phone,
-    which is no read of the module); Kontakte and Fahrzeuge every role — all with prices."""
+    which is no read of the module); Kontakte and Fahrzeuge every role — with prices, except finance
+    on Werkstatt: the matrix shows it workshop orders but no purchase price or cost, so its default is
+    «ohne Preise» (the review of 2026-12-11; the PRD table corrected the same day)."""
 
     expected = {
         STOCK: {S, AS, P, I, F, AU},
@@ -238,7 +240,8 @@ def test_the_default_per_role_and_module_is_the_prds_table():
     for module, readers in expected.items():
         for role in CONFIGURABLE_READ_ROLES:
             reads = role in readers
-            assert default_read_setting(role, module) == ReadSetting(may_read=reads, with_prices=reads), (role, module)
+            prices = reads and (role, module) != (F, WORKSHOP)
+            assert default_read_setting(role, module) == ReadSetting(may_read=reads, with_prices=prices), (role, module)
 
 
 @pytest.mark.parametrize("role", CONFIGURABLE_READ_ROLES)
@@ -590,3 +593,29 @@ def test_may_read_without_prices_is_refused_until_the_figures_are_withheld(clien
     refused = _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False)
     assert refused.status_code == 422, refused.text
     assert _cell(client, dealership_id, manager, "technician", "stock")["isDefault"] is True
+
+
+def test_a_cell_goes_back_to_its_default_and_the_matrix_decides_again(client, engine):
+    """The review of 2026-12-11: closing finance's Werkstatt could be undone only «mit Preisen», which
+    opens purchase prices and the planner the default never showed. DELETE puts the cell back."""
+
+    dealership_id = _betrieb(client, engine)
+    manager = _manager(engine, dealership_id)
+    finance = _headers(engine, dealership_id, F)
+    shown = _cell(client, dealership_id, manager, "finance", "workshop")
+    assert (shown["mayRead"], shown["withPrices"], shown["isDefault"]) == (True, False, True)
+    assert client.get("/v1/service-orders", headers=finance).status_code == 200
+
+    assert _set(client, dealership_id, manager, "finance", "workshop", may_read=False, with_prices=False).status_code == 200
+    assert client.get("/v1/service-orders", headers=finance).status_code == 403
+
+    reset = client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop", headers=manager)
+    assert reset.status_code == 200, reset.text
+    assert (reset.json()["mayRead"], reset.json()["withPrices"], reset.json()["isDefault"]) == (True, False, True)
+    assert client.get("/v1/service-orders", headers=finance).status_code == 200
+    # The default again: the planner stays shut to finance, as the matrix keeps it.
+    assert not may_read("planner", roles=frozenset({F}), is_dealer_manager=False)
+    # Nothing stored, nothing to reset: still 200, nothing written.
+    assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop", headers=manager).status_code == 200
+    assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop",
+                         headers=_headers(engine, dealership_id, S)).status_code == 403

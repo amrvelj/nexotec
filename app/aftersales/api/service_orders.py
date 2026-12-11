@@ -317,7 +317,7 @@ def get_service_order_history(
     db: Session = Depends(get_db),
 ):
     order = service.get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
-    return order_read.history(db, order=order, group_id=principal.group_id)
+    return order_read.history(db, order=order, group_id=principal.group_id, sees_cost=_sees_cost(db, principal))
 
 
 @router.get("/service-orders/{order_id}/labour-rate-proposal", response_model=LabourRateProposalRead)

@@ -331,11 +331,16 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
 
     if module in ALWAYS_READABLE_MODULES:
         return ReadSetting(may_read=True, with_prices=True)
-    reads = any(
-        CAPABILITY_MATRIX[row].read_roles is None or role in (CAPABILITY_MATRIX[row].read_roles or frozenset())
-        for row in READ_MODULE_ROWS[module]
-    )
-    return ReadSetting(may_read=reads, with_prices=reads)
+
+    def matrix_reads(row: str) -> bool:
+        return CAPABILITY_MATRIX[row].read_roles is None or role in (CAPABILITY_MATRIX[row].read_roles or frozenset())
+
+    reads = any(matrix_reads(row) for row in READ_MODULE_ROWS[module])
+    # «Mit Preisen» only when the matrix shows the role the module's private figures too (the
+    # review of 2026-12-11): finance reads workshop orders but no purchase price, so its default
+    # is «darf lesen, ohne Preise» — never a state that, stored, would open more (ADR-349).
+    prices = reads and all(matrix_reads(row) for row in READ_MODULE_ROWS[module] & PRICE_ROWS)
+    return ReadSetting(may_read=reads, with_prices=prices)
 
 
 def effective_read_setting(role: AccessRole, module: ReadModule, settings: ReadSettings) -> ReadSetting:

@@ -9,6 +9,7 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -694,7 +695,20 @@ def proposal_read(proposal: RateProposal, unit: TimeUnitInForce) -> LabourRatePr
     )
 
 
-def history(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> HistoryRead:
+# The figures only «see purchase prices and cost» shows (ruling 198, check 153; ADR-351): an article
+# line's history row keeps its cost, as the audit log keeps what happened — the read leaves it out.
+_COST_KEYS = frozenset({"unitCost", "cost", "lineCost", "costMissing"})
+
+
+def _without_cost(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _without_cost(v) for k, v in value.items() if k not in _COST_KEYS}
+    if isinstance(value, list):
+        return [_without_cost(v) for v in value]
+    return value
+
+
+def history(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, sees_cost: bool) -> HistoryRead:
     events = list_audit_events(db, entity_type=ENTITY_TYPE, entity_id=order.id, tenant_id=order.tenant_id)
     labels = _user_labels(db, order=order, group_id=group_id,
                           user_ids={e.actor_id for e in events if e.actor_id is not None})
@@ -705,8 +719,8 @@ def history(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> History
                 action=e.action,
                 actor_id=e.actor_id,
                 actor_label=labels.get(e.actor_id) if e.actor_id else None,
-                before=e.before,
-                after=e.after,
+                before=e.before if sees_cost else _without_cost(e.before),
+                after=e.after if sees_cost else _without_cost(e.after),
                 reason=e.reason,
                 created_at=e.created_at,
             )

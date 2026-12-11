@@ -60,6 +60,55 @@ class ReadAccessCell:
     always_readable: bool
 
 
+def reset_cell(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    role: AccessRole,
+    module: ReadModule,
+    actor_id: uuid.UUID,
+    commit: bool = True,
+) -> tuple[ReadAccessCell, bool]:
+    """Put one cell back to its default — the stored row goes, so the matrix decides again (the
+    review of 2026-12-11: without it a manager who closed a module could reopen it only «mit
+    Preisen», opening more than the default did). Audited like a write; nothing stored, nothing
+    written. Same lock as `set_cell`."""
+
+    if module in ALWAYS_READABLE_MODULES or module not in CONFIGURABLE_READ_MODULES:
+        raise UnprocessableEntityError(f"The module '{module.value}' is always readable; it has no setting.")
+    if role not in CONFIGURABLE_READ_ROLES:
+        raise UnprocessableEntityError(f"The role '{role.value}' has no read setting.")
+    db.scalars(select(Dealership.id).where(Dealership.id == dealership_id).with_for_update(key_share=True)).one()
+    row = db.scalars(
+        select(RoleReadAccess).where(
+            RoleReadAccess.dealership_id == dealership_id,
+            RoleReadAccess.role == role,
+            RoleReadAccess.module == module,
+        )
+    ).one_or_none()
+    default = default_read_setting(role, module)
+    changed = row is not None
+    if row is not None:
+        before = ReadSetting(may_read=row.may_read, with_prices=row.with_prices)
+        db.delete(row)
+        db.flush()
+        forget_read_settings(db, dealership_id)
+        record_audit_event(
+            db,
+            entity_type="dealership",
+            entity_id=dealership_id,
+            tenant_id=dealership_id,
+            action="update",
+            actor_id=actor_id,
+            before=_audit_value(role, module, before, is_default=False),
+            after=_audit_value(role, module, default, is_default=True),
+        )
+    if commit:
+        db.commit()
+    cell = ReadAccessCell(role=role, module=module, setting=default, is_default=True, always_readable=False)
+    return cell, changed
+
+
 def _rows(db: Session, dealership_id: uuid.UUID) -> list[RoleReadAccess]:
     return list(db.scalars(select(RoleReadAccess).where(RoleReadAccess.dealership_id == dealership_id)).all())
 

@@ -429,3 +429,30 @@ def test_check_153_the_betriebs_read_setting_with_prices_shows_the_cost_and_with
 
     assert _line(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=finance)))["cost"] is None
     assert cost_seen(True) == {"unitCost": "10.0000", "lineCost": "20.00", "missing": False}
+
+
+def test_check_153_the_orders_history_shows_no_cost_without_see_purchase_prices(client, db_session, betrieb, piece, group):
+    """The review of 2026-12-11: the history row of an article line keeps its cost (the audit log keeps
+    what happened); `GET …/history` leaves it out for a reader without «see purchase prices»."""
+
+    article = _article(client, betrieb, unit=piece, group=group, purchasePrice="10.00")
+    order, job_id = _job_order(client, db_session, betrieb)
+    order = _ok(_add_article(client, betrieb, order, job_id, article), 201)
+
+    def cost_keys(request_headers) -> set[str]:
+        found: set[str] = set()
+
+        def walk(value):
+            if isinstance(value, dict):
+                found.update(k for k in value if k in {"unitCost", "cost", "lineCost", "costMissing"})
+                for inner in value.values():
+                    walk(inner)
+            elif isinstance(value, list):
+                for inner in value:
+                    walk(inner)
+
+        walk(_ok(client.get(f"/v1/service-orders/{order['id']}/history", headers=request_headers))["items"])
+        return found
+
+    assert "unitCost" in cost_keys(_boss(betrieb))
+    assert cost_keys(headers(betrieb, AccessRole.FINANCE)) == set()
