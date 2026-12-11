@@ -58,7 +58,6 @@
       "ready_for_billing": "Un ordre prêt à facturer ne peut pas être annulé."
     },
     "recordAnswer": "Saisir la réponse",
-    "noPositions": "L’ordre n’a encore aucune position pouvant recevoir une réponse.",
     "plan": "Planifier"
   },
   "jobs": {

@@ -58,7 +58,6 @@
       "ready_for_billing": "An order ready for billing cannot be cancelled."
     },
     "recordAnswer": "Record answer",
-    "noPositions": "The order has no position yet that could take an answer.",
     "plan": "Plan"
   },
   "jobs": {

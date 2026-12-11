@@ -58,7 +58,6 @@
       "ready_for_billing": "Ein rechnungsbereiter Auftrag kann nicht storniert werden."
     },
     "recordAnswer": "Antwort erfassen",
-    "noPositions": "Der Auftrag hat noch keine Position, die eine Antwort erhalten könnte.",
     "plan": "Einplanen"
   },
   "jobs": {

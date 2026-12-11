@@ -70,7 +70,8 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * D3 — the workshop order (KAN-810 criterion 6): the kit's DetailHeader
  * («<vehicle> · <ordering party>», the number, the state, the workshop status
  * worked out by the server, KAN-813), one primary — «Antwort erfassen» (D8,
- * KAN-811) — one alternative, «Fahrzeug ist da» (D14, KAN-813), and the
+ * KAN-811), or «Gruppe hinzufügen» while no group can take an answer (KAN-950) —
+ * one alternative, «Fahrzeug ist da» (D14, KAN-813), and the
  * overflow carrying the order's row menu (ADR-061; «Antwort erfassen»,
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
@@ -162,11 +163,10 @@ export function ServiceOrderDetailPage() {
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
-  // KAN-950: «Antwort erfassen» leads only once there is something to answer. An open order
-  // without a group leads with «Gruppe hinzufügen»; groups without a position answer nothing yet.
-  const noJobYet = !frozen && order.jobs.length === 0
-  const noPositionYet = order.jobs.every((job) => job.positions.length === 0)
-  const answerReason = frozenReason ?? (noPositionYet ? t('serviceOrder.actions.noPositions') : undefined)
+  // KAN-950: «Antwort erfassen» leads only while a group can take an answer (D8 lists the groups
+  // not stopped; a group without a position can, check 150). An open order without one leads
+  // with «Gruppe hinzufügen» — the dialog the positions tab opens.
+  const noJobYet = !frozen && !order.jobs.some((job) => !job.stopped)
   // Check 23: a car that is here is not received a second time — disabled with its reason.
   const carHere = Boolean(order.stay && !order.stay.departedAt)
   const arrivalReason = frozenReason ?? (carHere ? t('serviceOrder.arrival.alreadyHere') : undefined)
@@ -213,8 +213,8 @@ export function ServiceOrderDetailPage() {
                   label: t('serviceOrder.actions.recordAnswer'),
                   icon: <UserCheck size={16} />,
                   onClick: () => setAnswerOpen(true),
-                  disabled: answerReason !== undefined,
-                  disabledReason: answerReason,
+                  disabled: frozen,
+                  disabledReason: frozenReason,
                 }
         }
         alternativeAction={

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -11,8 +11,8 @@ import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
 
 // KAN-950 (E2E 2026-12-03): «Antwort erfassen» was the primary action on an order with nothing to
-// answer. An open order without a group leads with «Gruppe hinzufügen»; groups without a position
-// keep «Antwort erfassen», disabled with its reason (ADR-061).
+// answer. An open order with no group that can take an answer (none, or every one stopped) leads
+// with «Gruppe hinzufügen»; a group without a position can take one (check 150).
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 
@@ -67,17 +67,22 @@ describe('KAN-950: the order page leads with the step the order is at', () => {
     expect(await screen.findByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.jobs.dialog.name')) })).toBeInTheDocument()
   })
 
-  it('groups without a position keep «Antwort erfassen», disabled with its reason', async () => {
-    const user = userEvent.setup()
-    const withJob = order()
-    install(order({ jobs: withJob.jobs.map((job) => ({ ...job, positions: [] })) }))
+  it('an order whose every group is stopped leads with «Gruppe hinzufügen» too (D8 lists no stopped group)', async () => {
+    install(order({ jobs: order().jobs.map((job) => ({ ...job, stopped: true })) }))
+    renderPage()
+
+    await screen.findByText('WA-2026-0406')
+    expect(screen.queryAllByRole('button', { name: t('serviceOrder.actions.recordAnswer') }).filter(isPrimary)).toHaveLength(0)
+    expect(screen.getAllByRole('button', { name: t('serviceOrder.actions.addJob') }).filter(isPrimary)).toHaveLength(1)
+  })
+
+  it('a group without a position can take an answer (check 150): «Antwort erfassen» leads, enabled', async () => {
+    install(order({ jobs: order().jobs.map((job) => ({ ...job, positions: [] })) }))
     renderPage()
 
     await screen.findByText('WA-2026-0406')
     const answer = screen.getAllByRole('button', { name: t('serviceOrder.actions.recordAnswer') }).find(isPrimary)
-    expect(answer).toBeDisabled()
-    await user.hover((answer as HTMLElement).parentElement as HTMLElement)
-    await waitFor(() => expect(screen.getByText(t('serviceOrder.actions.noPositions'))).toBeInTheDocument())
+    expect(answer).toBeEnabled()
   })
 
   it('an order with a position leads with «Antwort erfassen», enabled', async () => {

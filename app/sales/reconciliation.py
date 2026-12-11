@@ -255,7 +255,7 @@ def deal_row_checks() -> list[StateCheck]:
     contract_row = StateCheck(
         # KAN-1131: a label fits reconciliation_orphan.check_label (128);
         # the columns compared are _row_differs_from's, not listed here.
-        label="sales_deal row differs from its contract's grid columns, or names a cancelled contract",
+        label="sales_deal row differs from its contract's grid columns, or names a cancelled contract whose offer is free again",
         source_model=SalesDeal,
         source_row_id_column=SalesDeal.id,
         where=lambda: SalesDeal.contract_id.is_not(None)
