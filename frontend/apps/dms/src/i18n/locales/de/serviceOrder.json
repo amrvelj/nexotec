@@ -48,7 +48,8 @@
     "reception": "Annahme",
     "planning": "Planung",
     "work": "Arbeit & Zeit",
-    "billing": "Verrechnung"
+    "billing": "Verrechnung",
+    "parts": "Teile"
   },
   "actions": {
     "open": "Öffnen",
@@ -110,7 +111,8 @@
     "kinds": {
       "labour": "Arbeit",
       "text": "Text",
-      "package": "Aus dem Katalog"
+      "package": "Aus dem Katalog",
+      "article": "Artikel"
     },
     "text": "Bezeichnung",
     "labourCategory": "Arbeitskategorie",
@@ -142,7 +144,10 @@
       "category": "Wählen Sie eine Arbeitskategorie.",
       "time": "Geben Sie die Zeit ein.",
       "price": "Geben Sie einen Preis ein.",
-      "package": "Wählen Sie ein Paket."
+      "package": "Wählen Sie ein Paket.",
+      "article": "Wählen Sie einen Artikel.",
+      "quantity": "Geben Sie eine Menge über null ein.",
+      "articlePrice": "Geben Sie einen Preis ein."
     },
     "unitMoved": "Diese Position wurde in {{entry}} erfasst; der Betrieb rechnet jetzt in {{now}}. Eine geänderte Zeit wird in {{now}} erfasst.",
     "grossPreview": "Aus dem anderen Preis gerechnet, nur zur Ansicht; gespeichert wird der zuletzt erfasste Preis.",
@@ -499,5 +504,48 @@
     "takenOver": "Angenommen und in «{{name}}» übernommen.",
     "takenOverPart": "Die angenommenen Änderungen sind in «{{name}}» übernommen; ein Nein oder Abbruch betrifft nur die Positionen hier.",
     "more": "+{{net}} · +{{gross}} inkl. MWST mehr als angenommen"
+  },
+  "articleDialog": {
+    "search": "Artikel suchen",
+    "searchPlaceholder": "Artikelnummer oder Bezeichnung",
+    "searchError": "Die Artikel konnten nicht gesucht werden.",
+    "noHits": "Kein aktiver Artikel gefunden.",
+    "textHint": "Leer gelassen, steht der Name des Artikels auf der Position.",
+    "number": "Artikelnummer",
+    "unit": "Einheit",
+    "priceNet": "Preis je Einheit, netto",
+    "priceGross": "Preis je Einheit, inkl. MWST",
+    "proposal": "Vorschlag: {{source}} ({{entered}})",
+    "noProposal": "Kein Vorschlag: bitte den Preis eintragen, netto oder inkl. MWST.",
+    "proposalAgain": "Beim Speichern gilt der Preis, den der Artikel jetzt vorschlägt.",
+    "source": "Preis: {{source}}",
+    "entered": {
+      "net": "netto",
+      "gross": "inkl. MWST"
+    },
+    "withoutAsking": "Ohne Rückfrage ergänzbar",
+    "unchecked": "Neu, nicht geprüft",
+    "inHouse": "Im Haus, wird nicht bestellt",
+    "purchasePrice": "Einstand netto: {{amount}}"
+  },
+  "articlePriceSource": {
+    "manual": "Preis von Hand am Artikel",
+    "list": "Listenpreis",
+    "purchase_markup": "Einkaufspreis mit Zuschlag",
+    "typed": "erfasst"
+  },
+  "parts": {
+    "empty": "Auf diesem Auftrag steht kein Artikel.",
+    "columns": {
+      "job": "Gruppe",
+      "number": "Art.-Nr.",
+      "text": "Bezeichnung",
+      "quantity": "Menge",
+      "unitPriceNet": "Preis netto",
+      "lineNet": "Netto",
+      "lineGross": "Inkl. MWST",
+      "cost": "Einstand"
+    },
+    "costMissing": "Einstand fehlt"
   }
 }
