@@ -325,6 +325,12 @@ ReadSettings = Mapping[tuple[AccessRole, ReadModule], ReadSetting]
 _NO_SETTINGS: ReadSettings = MappingProxyType({})
 
 
+def _matrix_reads(role: AccessRole, row: str) -> bool:
+    """Does the permission matrix alone let this role read the row — the one copy of that rule."""
+
+    return CAPABILITY_MATRIX[row].read_roles is None or role in (CAPABILITY_MATRIX[row].read_roles or frozenset())
+
+
 def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
     """No stored cell: today's matrix (ADR-348). A role reads a module by default when it reads
     any of the module's rows, with prices; Kontakte and Fahrzeuge every role."""
@@ -333,7 +339,7 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
         return ReadSetting(may_read=True, with_prices=True)
 
     def matrix_reads(row: str) -> bool:
-        return CAPABILITY_MATRIX[row].read_roles is None or role in (CAPABILITY_MATRIX[row].read_roles or frozenset())
+        return _matrix_reads(role, row)
 
     reads = any(matrix_reads(row) for row in READ_MODULE_ROWS[module])
     # «Mit Preisen» only when the matrix shows the role the module's private figures too (the
@@ -345,15 +351,15 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
 
 
 def default_is_partial(role: AccessRole, module: ReadModule) -> bool:
-    """The default reads some rows of the module but not all (parts and the auditor on Werkstatt:
-    the orders, not the planner). Stored, «darf lesen» opens every row — so the default is
-    reported as partial, never as the same state as a stored «darf lesen» (ADR-349)."""
+    """The default reads some rows of the module but not all (today on Werkstatt: parts and the
+    auditor read the orders but not the planner; finance only the orders). Stored, «darf lesen»
+    opens every row — so the default is reported as partial, never as the same state as a stored
+    «darf lesen» (ADR-349). Worked out from the matrix, never listed."""
 
     if module in ALWAYS_READABLE_MODULES:
         return False
     rows = READ_MODULE_ROWS[module]
-    reads = [CAPABILITY_MATRIX[r].read_roles is None or role in (CAPABILITY_MATRIX[r].read_roles or frozenset())
-             for r in rows]
+    reads = [_matrix_reads(role, r) for r in rows]
     return any(reads) and not all(reads)
 
 

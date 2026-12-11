@@ -51,8 +51,8 @@ class ReadAccessCellRead(CamelModel):
     always_readable: bool = Field(description="Kontakte and Fahrzeuge: readable for every role, never switched off.")
     is_partial: bool = Field(
         description=(
-            "A default that reads only part of the module (parts and the auditor on Werkstatt: the orders, "
-            "not the planner). Storing «darf lesen» opens the whole module."
+            "A default that reads only part of the module, worked out from the permission matrix (today "
+            "on Werkstatt: parts, the auditor and finance). Storing «darf lesen» opens the whole module."
         )
     )
 

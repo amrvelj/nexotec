@@ -615,7 +615,8 @@ def test_a_cell_goes_back_to_its_default_and_the_matrix_decides_again(client, en
 
     reset = client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop", headers=manager)
     assert reset.status_code == 200, reset.text
-    assert (reset.json()["mayRead"], reset.json()["withPrices"], reset.json()["isDefault"]) == (True, False, True)
+    assert (reset.json()["mayRead"], reset.json()["withPrices"], reset.json()["isDefault"],
+            reset.json()["isPartial"]) == (True, False, True, True)
     assert client.get("/v1/service-orders", headers=finance).status_code == 200
     # The default again, read from the database: the planner stays shut to finance, as the matrix keeps it.
     assert client.get(f"/v1/dealerships/{dealership_id}/planning/day", headers=finance).status_code == 403
@@ -641,8 +642,9 @@ def test_a_default_that_reads_part_of_a_module_says_so(client, engine):
     not the planner; a stored «darf lesen» opens the whole module. The default is reported as
     partial, so it is never shown as the same state as a stored cell (ADR-349)."""
 
-    assert default_is_partial(AccessRole.PARTS, WORKSHOP) and default_is_partial(AccessRole.AUDITOR, WORKSHOP)
-    assert not default_is_partial(AS, WORKSHOP) and not default_is_partial(S, STOCK)
+    partial = {(role, module) for role in CONFIGURABLE_READ_ROLES for module in ReadModule
+               if default_is_partial(role, module)}
+    assert partial == {(AccessRole.PARTS, WORKSHOP), (AccessRole.AUDITOR, WORKSHOP), (F, WORKSHOP)}
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
     cell = _cell(client, dealership_id, manager, "parts", "workshop")

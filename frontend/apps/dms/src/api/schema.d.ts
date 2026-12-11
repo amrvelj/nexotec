@@ -18404,7 +18404,7 @@ export interface components {
             isDefault: boolean;
             /**
              * Ispartial
-             * @description A default that reads only part of the module (parts and the auditor on Werkstatt: the orders, not the planner). Storing «darf lesen» opens the whole module.
+             * @description A default that reads only part of the module, worked out from the permission matrix (today on Werkstatt: parts, the auditor and finance). Storing «darf lesen» opens the whole module.
              */
             isPartial: boolean;
             /**
