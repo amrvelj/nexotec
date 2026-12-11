@@ -23,6 +23,7 @@ import {
   useDealContact,
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
+import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
@@ -550,6 +551,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       )}
 
       <SalesDocumentsSection ownerType="contract" ownerId={id} />
+      <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
 
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
     </div>

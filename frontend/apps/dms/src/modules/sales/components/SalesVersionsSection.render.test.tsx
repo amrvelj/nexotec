@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend } from '../../../test/fakeBackend'
+import { formatCurrencyChf } from '../../../utils/format'
+import { SalesVersionsSection } from './SalesVersionsSection'
+
+// FR-S-13 (KAN-928 PR-3): the versions newest first, with when, who and the price incl. VAT;
+// «Vergleichen mit aktuell» shows a version read-only beside the offer as it is now, a changed
+// figure marked.
+
+const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+
+const version = (n: number, gross: string, kind: 'generated' | 'confirmed' = 'generated') => ({
+  id: `v${n}`,
+  versionNumber: n,
+  kind,
+  documentId: kind === 'generated' ? `d${n}` : null,
+  vehicleSnapshot: { vehicleLabel: 'VW Golf 8 GTI' },
+  pricing: { grossPrice: gross, listPrice: '36000.00', accessoriesTotal: null, discountAmount: '500.00', payable: gross },
+  tradeIn: null,
+  createdAt: '2026-12-10T09:30:00Z',
+  createdBy: 'user-1',
+  createdByLabel: 'Sandra Keller',
+})
+
+const CURRENT = {
+  version: 7,
+  vehicleLabel: 'VW Golf 8 GTI',
+  grossPrice: '34000.00',
+  listPrice: '36000.00',
+  accessoriesTotal: null,
+  discountAmount: '2000.00',
+  payable: '34000.00',
+  tradeInLabel: null,
+  tradeInValue: null,
+}
+
+afterEach(() => cleanup())
+
+describe('SalesVersionsSection (FR-S-13)', () => {
+  it('lists the versions newest first and compares one with the offer as it is now', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [version(2, '35000.00'), version(1, '35500.00')] }) },
+    ])
+    renderWithProviders(<SalesVersionsSection ownerType="offer" ownerId="o1" current={CURRENT} />)
+
+    const second = await screen.findByTestId('sales-version-2')
+    const rows = screen.getAllByTestId(/^sales-version-\d$/)
+    expect(rows.map((row) => row.dataset.testid)).toEqual(['sales-version-2', 'sales-version-1'])
+    expect(second).toHaveTextContent(t('salesDocuments.versions.versionNumber', { n: 2 }))
+    expect(second).toHaveTextContent('Sandra Keller')
+    expect(second).toHaveTextContent(formatCurrencyChf(35000))
+    expect(backend.callsTo(/\/versions$/, 'GET')).toHaveLength(1)
+
+    await user.click(within(second).getByRole('button', { name: t('salesDocuments.versions.compare') }))
+
+    const compare = await screen.findByTestId('sales-version-compare')
+    const gross = within(compare).getByTestId('compare-grossPrice')
+    expect(gross).toHaveTextContent(formatCurrencyChf(35000))
+    expect(gross).toHaveTextContent(formatCurrencyChf(34000))
+    expect(gross.dataset.differs).toBe('true')
+    expect(gross).toHaveTextContent(t('salesDocuments.versions.changed'))
+    expect(within(compare).getByTestId('compare-vehicle').dataset.differs).toBe('false')
+    expect(within(compare).getByTestId('compare-listPrice').dataset.differs).toBe('false')
+  })
+
+  it('says how a version is made when there is none, and marks a contract’s signed one', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o2\/versions$/, handler: () => ({ items: [] }) },
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [version(2, '35000.00', 'confirmed')] }) },
+    ])
+    renderWithProviders(
+      <>
+        <SalesVersionsSection ownerType="offer" ownerId="o2" current={CURRENT} />
+        <SalesVersionsSection ownerType="contract" ownerId="k1" current={CURRENT} />
+      </>,
+    )
+
+    expect(await screen.findByText(t('salesDocuments.versions.empty'))).toBeInTheDocument()
+    expect(await screen.findByTestId('sales-version-2')).toHaveTextContent(t('salesDocuments.versions.signed'))
+  })
+})

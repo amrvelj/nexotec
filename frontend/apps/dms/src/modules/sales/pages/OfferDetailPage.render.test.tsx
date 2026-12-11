@@ -21,6 +21,7 @@ function install() {
     { method: 'POST', match: /^\/sales\/offers$/, handler: () => ({ __status: 201, body: { ...OFFER, id: 'o9', status: 'draft' } }) },
     { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => OFFER },
     { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     {
       method: 'POST',
       match: /^\/sales\/offers\/o1\/copy$/,
@@ -143,6 +144,7 @@ describe('OfferDetailPage — a failed create or copy says so and keeps its key 
     const backend = installFakeBackend([
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => OFFER },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
       {
         method: 'POST',
         match: /^\/sales\/offers\/o1\/copy$/,
@@ -177,6 +179,7 @@ describe('OfferDetailContent — an offer with a live contract generates no docu
     installFakeBackend([
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => ({ ...OFFER, liveContractId: 'k3', liveContractNumber: 'C-000003' }) },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
 
@@ -196,6 +199,7 @@ describe('OfferDetailContent — the header carries the offer status badge (KAN-
     installFakeBackend([
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => ({ ...OFFER, status: offerStatus }) },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     ])
   }
 
