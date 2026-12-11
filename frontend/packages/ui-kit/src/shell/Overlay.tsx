@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { radius, shadow, slate, white, zIndex } from "../tokens";
+import { radius, shadow, slate, spacing, white, zIndex } from "../tokens";
 import { closeAllEntries, popEntry, pushEntry } from "./overlayStack";
 import { escapeBelongsToAPopupInside } from "./escapeOwnership";
 import { initialFocusTarget } from "./initialFocus";
@@ -195,6 +195,27 @@ export function OverlayProvider({
         </div>
       ))}
     </OverlayContext.Provider>
+  );
+}
+
+// The layer's close button: 16 px from the corner, 32 px wide (above).
+const CLOSE_BUTTON_CLEARANCE = 16 + 32 + 16;
+
+/**
+ * KAN-948 — a screen shown in an overlay layer gets the page's padding there:
+ * the layer itself is bare (a configurator brings its own), so a detail screen
+ * pushed as `content` touched the window's edge. The same padding as the
+ * shell's main area (AppShell), with the right side kept clear of the layer's
+ * own close button.
+ */
+export function OverlayContent({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-overlay-content=""
+      style={{ padding: `${spacing.xl} ${CLOSE_BUTTON_CLEARANCE}px 60px ${spacing.xl}` }}
+    >
+      {children}
+    </div>
   );
 }
 

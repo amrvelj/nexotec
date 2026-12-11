@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Badge, Button, Group, Select, Stack } from '@mantine/core'
 import { CalendarX, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge as KitBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, useOverlay } from '@nexotec/ui-kit'
+import { Badge as KitBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
@@ -162,7 +162,7 @@ export function IdentityTab({
   const openContactOverlay = (contactId: string) => {
     overlay.push({
       key: `contact-overlay-${contactId}`,
-      content: <ContactDetailContent contactId={contactId} embedded />,
+      content: <OverlayContent><ContactDetailContent contactId={contactId} embedded /></OverlayContent>,
       onClose: onContactOverlayClose,
     })
   }
