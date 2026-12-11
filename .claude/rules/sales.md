@@ -52,13 +52,10 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   without an offer keeps its own row. Generating a document re-projects it.
 - **A cancelled offer reopens** (ADR-269) to `status_before_cancel` (none: draft) **or is soft-deleted**
   (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
-- **A contract cancelled before signing reopens to pending** (Anto, KAN-928, option 1; ADR-347):
-  `reopen_contract`, If-Match, offer locked before the contract, refused when signed
-  (`contract_signed_before_cancel`), when its offer is cancelled or has another live contract,
-  and for a do-not-contact or merged buyer; a departed seller → the unassigned queue; the
-  trade-in is carried pending again. `reopen_count` rises and every `sales.contract.*` fact
-  carries it (`reopenCount`, `contract_envelope`); `sales.contract.reopened` states it. The deal
-  row carries `contract_signed_at`, so the row menu disables it before the click.
+- **A contract cancelled before signing reopens to pending** (Anto, KAN-928 option 1; ADR-347;
+  `contract_reopen.py`): offer locked first; refused when signed, its offer cancelled or
+  contracted again, its buyer do-not-contact or merged. Every `sales.contract.*` fact carries
+  `reopenCount` (`contract_events.py`); the deal row's `contract_signed_at` disables it early.
 - **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
   `contact_attach_lock.py`) that a buyer attach, an offer copy, `sales.contact_merged` and any
   new write changing a deal's contact take (never a FOR SHARE read through `contact.public`,

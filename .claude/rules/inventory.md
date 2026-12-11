@@ -108,8 +108,7 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
   reservation is Sales' synchronous call (ADR-047 Pattern B): `inventory-reservation.md`.
 - **The nightly orphan sweep frees a car whose contract is not signed** (Anto):
   `inventory.orphaned_reservations.release`, registered after `reconciliation.run_all`, releases a
-  reservation whose contract is cancelled, missing or pending; confirmed and invoiced keep the car,
-  and so does a contract whose outbox states a later life than the projection holds (KAN-928);
+  reservation whose contract is cancelled (per life, KAN-928), missing or pending; confirmed and invoiced keep the car;
   a pending contract's reservation from the last hour waits (a confirmation commits the reservation
   before the contract). Statuses come from Stock's contract projection — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
