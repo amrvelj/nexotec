@@ -291,6 +291,49 @@ def contracts_with_unapplied_facts(
     return found
 
 
+def lives_in_outbox(db: Session, *, tenant_id: uuid.UUID, contract_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """KAN-928 (ADR-347): the newest life (`reopenCount`) each of
+    `contract_ids` has a fact of in the outbox, applied or not. Read before
+    the projection (module docstring, «Read order»)."""
+
+    ids = list(dict.fromkeys(contract_ids))
+    lives: dict[uuid.UUID, int] = {}
+    for start in range(0, len(ids), _CHUNK):
+        rows = db.execute(
+            select(
+                OutboxMessage.aggregate_id,
+                func.max(func.coalesce(OutboxMessage.payload["reopenCount"].as_integer(), 0)),
+            )
+            .where(
+                OutboxMessage.tenant_id == tenant_id,
+                OutboxMessage.aggregate_id.in_(ids[start : start + _CHUNK]),
+                OutboxMessage.event_type.in_(list(CONSUMERS)),
+            )
+            .group_by(OutboxMessage.aggregate_id)
+        ).all()
+        lives.update({contract_id: int(life or 0) for contract_id, life in rows})
+    return lives
+
+
+def projected_lives(
+    db: Session, *, tenant_id: uuid.UUID, contract_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """KAN-928: the life (`reopen_count`) the projection holds for each of
+    `contract_ids` it knows."""
+
+    ids = list(dict.fromkeys(contract_ids))
+    lives: dict[uuid.UUID, int] = {}
+    for start in range(0, len(ids), _CHUNK):
+        rows = db.execute(
+            select(InventorySalesContract.contract_id, InventorySalesContract.reopen_count).where(
+                InventorySalesContract.tenant_id == tenant_id,
+                InventorySalesContract.contract_id.in_(ids[start : start + _CHUNK]),
+            )
+        ).all()
+        lives.update({row.contract_id: row.reopen_count for row in rows})
+    return lives
+
+
 def contract_with_invoice_requested(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> str | None:
     """KAN-146's question, answered by Stock (KAN-630): the number of a
     contract on this car, not cancelled, whose invoice Sales requested —

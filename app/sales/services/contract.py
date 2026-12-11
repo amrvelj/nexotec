@@ -936,7 +936,6 @@ def cancel_contract(
     return contract
 
 
-
 def list_contracts(
     db: Session,
     *,

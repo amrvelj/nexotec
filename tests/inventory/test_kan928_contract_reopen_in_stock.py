@@ -270,3 +270,30 @@ def test_the_reservation_backfill_counts_a_reopened_and_signed_contract_as_live(
     assert line.outcome == BackfillOutcome.ALREADY_RESERVED
     db_session.expire_all()
     assert db_session.get(type(item), item.id).reserved_by_contract_id == contract.id
+
+
+def test_the_orphan_sweep_keeps_a_reopened_and_signed_contracts_car_while_the_projection_lags(db_session, engine):
+    """The projection still holds the first life's «cancelled» (the reopen and
+    the signing are not applied yet: outbox lag, a dead letter). The nightly
+    sweep must not read that «cancelled» as final: the contract was reopened
+    and signed, and freeing its car is the one outcome the sweep must never
+    produce."""
+
+    import datetime as dt
+
+    from app.core.base import utcnow
+    from app.inventory.services.reservation_sweep import release_orphaned_reservations
+
+    contract, item, first_cancellation = _reopened_and_signed(db_session, engine, consume_first_cancellation=True)
+    created = next(m for m in _facts(db_session, contract.id) if m.event_type == "sales.contract.created")
+    deliver_contract_fact(db_session, created)
+    deliver_contract_fact(db_session, first_cancellation)
+    db_session.commit()
+    assert (_row(db_session, contract.id).status, _row(db_session, contract.id).reopen_count) == (_CANCELLED, 0)
+
+    result = release_orphaned_reservations(db_session, now=utcnow() + dt.timedelta(hours=2))
+
+    assert result.released == []
+    db_session.expire_all()
+    car = db_session.get(type(item), item.id)
+    assert (car.reservation_state, car.reserved_by_contract_id) == (ReservationState.RESERVED, contract.id)

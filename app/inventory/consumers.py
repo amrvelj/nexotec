@@ -14,7 +14,7 @@ and `consumer_name` of each:
   `_on_unpublish` (`handle_stock_item_published_message` /
   `handle_stock_item_unpublished_message`, KAN-27, ADR-062).
 - `sales.contract.created` / `.confirmed` / `.invoice_requested` /
-  `.cancelled` -> `inventory.sales_contract_projection_on_*`
+  `.cancelled` / `.reopened` (KAN-928) -> `inventory.sales_contract_projection_on_*`
   (`handle_sales_contract_fact_message`, KAN-630): Stock's projection of the
   contracts its orphan sweep and «Einkauf stornieren» need
   (app.inventory.services.sales_contract; the names are its `CONSUMERS`).

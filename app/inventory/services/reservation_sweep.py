@@ -28,8 +28,11 @@ committed that the projection has not applied yet. Three steps:
    reservation, as every release's is (KAN-114).
 
 Fail safe where the projection may be behind (KAN-630): a cancelled
-contract is released (cancelled is final, however late the other facts
-are); a contract with a fact not applied yet keeps its car this night
+contract is released (cancelled is final within one life of the contract,
+however late the other facts are) — unless Sales has stated a later life
+(KAN-928, ADR-347: a contract cancelled before signing, reopened and
+perhaps signed since), which keeps its car until the projection has caught
+up; a contract with a fact not applied yet keeps its car this night
 (`kept_unsynced`) — its confirmation may be the fact in flight, and freeing
 a signed contract's car is the one outcome this sweep must never produce;
 and a contract the projection has never heard of counts as missing only
@@ -84,6 +87,8 @@ from app.inventory.services.sales_contract import (
     backfill_recorded,
     contract_statuses,
     contracts_with_unapplied_facts,
+    lives_in_outbox,
+    projected_lives,
 )
 
 logger = logging.getLogger(__name__)
@@ -149,7 +154,9 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
             # is seen, the rows its run wrote are visible to the projection read.
             backfilled = backfill_recorded(projection_db)
             in_flight = contracts_with_unapplied_facts(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
+            stated = lives_in_outbox(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
             statuses = contract_statuses(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
+            projected = projected_lives(projection_db, tenant_id=tenant_id, contract_ids=contract_ids)
 
         for reservation in tenant_reservations:
             status = statuses.get(reservation.contract_id) if reservation.contract_id is not None else None
@@ -157,6 +164,7 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
                 reservation,
                 status=status,
                 in_flight=reservation.contract_id in in_flight,
+                later_life=_later_life(reservation.contract_id, stated, projected),
                 reserved_at=reservation.reserved_at,
                 now=now,
                 backfilled=backfilled,
@@ -172,6 +180,13 @@ def release_orphaned_reservations(db: Session, *, now: dt.datetime | None = None
 _RELEASE = "release"
 
 
+def _later_life(contract_id: uuid.UUID | None, stated: dict[uuid.UUID, int], projected: dict[uuid.UUID, int]) -> bool:
+    """KAN-928: Sales stated a life of the contract the projection has not
+    caught up with — its «cancelled» may be an earlier life's."""
+
+    return contract_id is not None and stated.get(contract_id, 0) > projected.get(contract_id, 0)
+
+
 def _verdict(
     reservation: _Reservation,
     *,
@@ -180,11 +195,16 @@ def _verdict(
     reserved_at: dt.datetime,
     now: dt.datetime,
     backfilled: bool,
+    later_life: bool = False,
 ) -> str:
     """`_RELEASE`, or the SweepResult counter that keeps the car. Judged at
     step 2 on what was read then, and again in step 3 under the item's lock
     on what is committed then (KAN-1062)."""
 
+    if later_life:
+        # KAN-928: the projection's status is of an earlier life; the
+        # contract was reopened since and may be signed. Never freed on it.
+        return "kept_unsynced"
     if status == ProjectedContractStatus.CANCELLED:
         return _RELEASE
     if in_flight:
@@ -218,11 +238,14 @@ def _verdict_under_lock(
         return _RELEASE
     ids = [reservation.contract_id]
     in_flight = contracts_with_unapplied_facts(db, tenant_id=reservation.tenant_id, contract_ids=ids)
+    stated = lives_in_outbox(db, tenant_id=reservation.tenant_id, contract_ids=ids)
     status = contract_statuses(db, tenant_id=reservation.tenant_id, contract_ids=ids).get(reservation.contract_id)
+    projected = projected_lives(db, tenant_id=reservation.tenant_id, contract_ids=ids)
     return _verdict(
         reservation,
         status=status,
         in_flight=reservation.contract_id in in_flight,
+        later_life=_later_life(reservation.contract_id, stated, projected),
         reserved_at=item.updated_at,
         now=now,
         backfilled=backfilled,
