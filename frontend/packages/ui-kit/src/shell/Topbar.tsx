@@ -3,6 +3,9 @@ import { slate, spacing, zIndex } from "../tokens";
 import type { BreadcrumbSegment } from "./BreadcrumbContext";
 import { GlobalSearch, type GlobalSearchProps } from "./GlobalSearch";
 
+/** The global search box's width (§ Topbar). */
+const SEARCH_WIDTH = 560;
+
 type LinkLike = ComponentType<{
   to: string;
   children?: ReactNode;
@@ -45,7 +48,8 @@ export interface TopbarProps {
 }
 
 /**
- * § Topbar. Fixed 60px: breadcrumb left, global search centred, nothing
+ * § Topbar. Fixed 60px: breadcrumb left, global search centred while the
+ * breadcrumb fits (KAN-946: a longer one takes the space right of it), nothing
  * else — account chrome (language, sign out) lives in the sidebar's
  * account cluster, the only place it appears in the product (revised
  * 2026-08-16).
@@ -60,10 +64,14 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search }: To
         top: 0,
         zIndex: zIndex.stickyBar,
         display: "grid",
-        // Equal outer columns keep the centre column (the search box)
-        // visually centred on the bar regardless of breadcrumb length,
-        // rather than centred on whatever space the breadcrumb leaves.
-        gridTemplateColumns: "1fr auto 1fr",
+        // KAN-946 (Anto, 2026-12-11, option 1): the search is centred on the
+        // bar while the breadcrumb fits beside it — the left column is at
+        // least half the space the search leaves — and the breadcrumb takes the
+        // free space right of the search when it needs more: the left track
+        // grows to the trail's own width, as far as the bar allows, and the
+        // right one gives way. Only a bar too narrow for both still cuts the
+        // trail (KAN-301's ellipsis, the last resort).
+        gridTemplateColumns: `minmax(calc((100% - ${SEARCH_WIDTH}px - 2 * ${spacing.lg}) / 2), auto) auto minmax(0, 1fr)`,
         alignItems: "center",
         gap: spacing.lg,
         padding: `0 ${spacing.xl}`,
@@ -75,7 +83,7 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search }: To
       <div style={{ minWidth: 0 }}>
         <Breadcrumb segments={withRoot(breadcrumb, breadcrumbRoot)} linkComponent={linkComponent ?? DefaultLink} />
       </div>
-      <div style={{ width: 560, maxWidth: "100%" }}>{search && <GlobalSearch {...search} />}</div>
+      <div style={{ width: SEARCH_WIDTH, maxWidth: "100%" }}>{search && <GlobalSearch {...search} />}</div>
       <div />
     </header>
   );
