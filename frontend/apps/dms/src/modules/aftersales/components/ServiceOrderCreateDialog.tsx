@@ -609,7 +609,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                 onChange={setLocationId}
                 required
                 allowDeselect={false}
-                error={missing && !effectiveLocationId ? t('serviceOrders.create.missing.location') : undefined}
+                // KAN-950: the field's red border; its sentence is in the alert below, said once.
+                error={missing && !effectiveLocationId}
               />
             )}
             {locations.isSuccess && activeLocations.length === 0 && (

@@ -62,3 +62,20 @@ describe('DetailsTab — an empty VIN (KAN-1123)', () => {
     expect(value).not.toHaveAttribute('data-empty-field')
   })
 })
+
+// KAN-1113: a caller names its inline value for the field it edits, in the UI language.
+describe('DetailsTab — inline values named for their field (KAN-1113)', () => {
+  it.each(['de', 'fr', 'it', 'en'])('names the mileage value in %s', async (language) => {
+    await i18n.changeLanguage(language)
+    try {
+      renderTab(ITEM)
+      const name = i18n.t('common.editField', { field: i18n.t('stockDetail.spec.odometerKm') })
+      expect(name).toContain(i18n.t('stockDetail.spec.odometerKm'))
+      expect(name).not.toBe(i18n.t('stockDetail.spec.odometerKm'))
+      expect(screen.getByRole('button', { name })).toHaveAttribute('tabindex', '0')
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})
+

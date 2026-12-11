@@ -210,7 +210,7 @@ describe('OfferWorkspace — the trade-in through the valuation path (FR-C-12 ca
 
     // The valuation dialog opens on the workspace, prefilled from the configuration.
     const valuationDialog = await screen.findByRole('dialog', { name: i18n.t('valuationCreate.title') })
-    expect(within(valuationDialog).getByLabelText(i18n.t('valuationCreate.plate'))).toHaveValue('ZH123456')
+    expect(within(valuationDialog).getByLabelText(i18n.t('valuationCreate.plate'))).toHaveValue('ZH 123456')
     expect(within(valuationDialog).getByTestId('configuration-summary-card')).toBeInTheDocument()
     await user.type(within(valuationDialog).getByLabelText(i18n.t('valuationCreate.finalOffer'), { exact: false }), '2500')
     await nameValuationCar(user, valuationDialog)
@@ -220,7 +220,7 @@ describe('OfferWorkspace — the trade-in through the valuation path (FR-C-12 ca
     // KAN-266 — the attach carries an Idempotency-Key beside its If-Match.
     expect(attachHeaders[0].get('Idempotency-Key')).toBeTruthy()
     expect(attachHeaders[0].get('If-Match')).toBe('1')
-    expect(valuationBodies[0]).toMatchObject({ configurationId: 'cfg-ti', vehiclePlate: 'ZH123456' })
+    expect(valuationBodies[0]).toMatchObject({ configurationId: 'cfg-ti', vehiclePlate: 'ZH 123456' })
     expect(await screen.findByText('Subaru Justy G3X')).toBeInTheDocument()
     await waitFor(() => expect(screen.getAllByTestId('configuration-summary-card').length).toBeGreaterThan(0))
   })
