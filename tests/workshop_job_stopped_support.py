@@ -43,22 +43,34 @@ def technician(db_session, dealership_id, *, status=UserStatus.ACTIVE, name="Tom
     return user
 
 
-def make_stopped_fact(db_session, dealership_id, people: list[uuid.UUID], *, job_name="Bremsen vorne") -> OutboxMessage:
+def addition_job(db_session, dealership_id, order_id, *, name="Bremsen vorne", addition_number: int | None = None):
+    """The job a fact names: a plain job, or (KAN-1121) the addition «Ergänzung n» of one
+    accepted before it, which keeps the same plain name (ADR-332)."""
+
+    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order_id, sort_index=0, name=name)
+    db_session.add(job)
+    db_session.flush()
+    if addition_number is None:
+        return job
+    addition = ServiceOrderJob(
+        tenant_id=dealership_id, service_order_id=order_id, sort_index=1, name=name,
+        addition_of_job_id=job.id, addition_number=addition_number,
+    )
+    db_session.add(addition)
+    db_session.flush()
+    return addition
+
+
+def make_stopped_fact(
+    db_session, dealership_id, people: list[uuid.UUID], *, job_name="Bremsen vorne", addition_number: int | None = None
+) -> OutboxMessage:
     """The real producer's fact for a job stopped with clocks of `people` on it."""
 
     order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
     order = db_session.get(ServiceOrder, order_id)
     now = utcnow()
-    job = ServiceOrderJob(
-        tenant_id=dealership_id,
-        service_order_id=order.id,
-        sort_index=0,
-        name=job_name,
-        stopped_at=now,
-        stopped_by=uuid.uuid4(),
-        hours_billed=False,
-    )
-    db_session.add(job)
+    job = addition_job(db_session, dealership_id, order.id, name=job_name, addition_number=addition_number)
+    job.stopped_at, job.stopped_by, job.hours_billed = now, uuid.uuid4(), False
     db_session.flush()
     answers._publish_stopped(
         db_session, order=order, job=job, people=[ClockedPerson(user_id=p, label="x") for p in people]
@@ -72,7 +84,8 @@ def make_stopped_fact(db_session, dealership_id, people: list[uuid.UUID], *, job
 
 
 def make_position_done_fact(
-    db_session, dealership_id, *, done_by: uuid.UUID, people: list[uuid.UUID], position_text="Bremsbeläge vorne"
+    db_session, dealership_id, *, done_by: uuid.UUID, people: list[uuid.UUID], position_text="Bremsbeläge vorne",
+    addition_number: int | None = None,
 ) -> OutboxMessage:
     """The real producer's fact for a labour position marked done by `done_by`, which ended the
     running clocks of `people`."""
@@ -80,9 +93,7 @@ def make_position_done_fact(
     order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
     order = db_session.get(ServiceOrder, order_id)
     now = utcnow()
-    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name="Bremsen vorne")
-    db_session.add(job)
-    db_session.flush()
+    job = addition_job(db_session, dealership_id, order.id, addition_number=addition_number)
     position = ServiceOrderPosition(
         tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, sort_index=0,
         kind=PositionKind.LABOUR_FIXED, text=position_text, state=PositionState.DONE, done_at=now, done_by=done_by,
@@ -110,16 +121,14 @@ def make_position_done_fact(
 
 def make_clock_corrected_fact(
     db_session, dealership_id, *, person: uuid.UUID, corrected_by: uuid.UUID, by_desk: bool = True,
-    position_text="Bremsbeläge vorne", corrected_by_label="Sandra Empfang",
+    position_text="Bremsbeläge vorne", corrected_by_label="Sandra Empfang", addition_number: int | None = None,
 ) -> OutboxMessage:
     """The real producer's fact for a correction of `person`'s clock made by `corrected_by`."""
 
     order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
     order = db_session.get(ServiceOrder, order_id)
     now = utcnow()
-    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name="Bremsen vorne")
-    db_session.add(job)
-    db_session.flush()
+    job = addition_job(db_session, dealership_id, order.id, addition_number=addition_number)
     position = ServiceOrderPosition(
         tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, sort_index=0,
         kind=PositionKind.LABOUR_FIXED, text=position_text, state=PositionState.OPEN,
@@ -154,7 +163,7 @@ def make_clock_corrected_fact(
 
 def make_clock_added_fact(
     db_session, dealership_id, *, person: uuid.UUID, recorded_by: uuid.UUID, position_text="Bremsbeläge vorne",
-    recorded_by_label="Sandra Empfang",
+    recorded_by_label="Sandra Empfang", addition_number: int | None = None,
 ) -> OutboxMessage:
     """The real producer's fact (`clock_corrections._publish_added`, KAN-1005, ruling 211) for
     worked time the desk added for `person`."""
@@ -162,9 +171,7 @@ def make_clock_added_fact(
     order_id = insert_order(db_session, tenant_id=dealership_id, contact_id=uuid.uuid4(), vehicle_id=uuid.uuid4())
     order = db_session.get(ServiceOrder, order_id)
     now = utcnow()
-    job = ServiceOrderJob(tenant_id=dealership_id, service_order_id=order.id, sort_index=0, name="Bremsen vorne")
-    db_session.add(job)
-    db_session.flush()
+    job = addition_job(db_session, dealership_id, order.id, addition_number=addition_number)
     position = ServiceOrderPosition(
         tenant_id=dealership_id, service_order_id=order.id, job_id=job.id, sort_index=0,
         kind=PositionKind.LABOUR_FIXED, text=position_text, state=PositionState.OPEN,
