@@ -39,8 +39,10 @@ interface RecordPurchaseDialogProps {
    * none, and the booking refuses another (422 `trade_in_vin_differs`). */
   tradeInVin?: string | null
   /** KAN-465: the contact who traded the car in (the item's
-   * `tradeInContactId`) — offered as the supplier with one click, never
-   * preselected (the picker contract). */
+   * `tradeInContactId`). KAN-820 (Anto, 2026-12-11, option B): preselected as
+   * the supplier when the dialog opens — the one exception to the picker
+   * contract's «nothing is preselected» (UI/UX Specification) — and the user
+   * can change it; after «Ändern» it stays offered with one click. */
   tradeInContactId?: string | null
   /** KAN-510, KAN-736: offered beside those refusals — opens the configuration for
    * editing, where a wrong VIN is corrected. Omitted when the user's role
@@ -138,6 +140,21 @@ export function RecordPurchaseDialog({
     queryFn: () => api.get<ContactRead>(`/contacts/${tradeInContactId}`),
     enabled: opened && tradeInContactId != null,
   })
+  // KAN-820: preselected once per opening, so «Ändern» is not undone by it.
+  const tradeInData = tradeInContact.data ?? null
+  const [preselectedFor, setPreselectedFor] = useState<string | null>(null)
+  useEffect(() => {
+    if (!opened) {
+      setPreselectedFor(null)
+      return
+    }
+    if (tradeInData == null || preselectedFor === tradeInData.id) return
+    setPreselectedFor(tradeInData.id)
+    if (supplier == null) {
+      setSupplier(tradeInData)
+      setSupplierIsVatRegistered(supplierVatPrefill(tradeInData) ?? false)
+    }
+  }, [opened, tradeInData, preselectedFor, supplier])
   const vatPrefill = supplier ? supplierVatPrefill(supplier) : null
   const lacksSupplierRole = supplier != null && !(supplier.roles ?? []).includes('supplier')
 
