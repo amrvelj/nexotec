@@ -676,11 +676,17 @@ function handedFunction(arg: ts.Expression, scope: FileScope): Callable | ts.Ide
   return targets.every(isFunction) ? expr : null
 }
 
-/** Whether `name` is the second element of `useSearchParams()` under any spelling (`const [p, setParams] = useSearchParams()`). */
+// KAN-1110: every screen writes its URL through the app's own patch hook; its writer (the second
+// element) is the router's setter by another road, so it is judged exactly as that setter is.
+const SEARCH_PARAMS_PATCH = 'shared/useSearchParamsPatch.ts'
+
+/** Whether `name` is the second element of `useSearchParams()` — or of the app's `useSearchParamsPatch()` (KAN-1110) — under any spelling (`const [p, setParams] = useSearchParams()`). */
 function isSearchParamsSetter(name: string, scope: FileScope): boolean {
   return (scope.destructured.get(name) ?? []).some((b) => {
     const source = unwrap(b.source)
-    return ts.isCallExpression(source) && calleeName(source) === 'useSearchParams' && isElement(b.path, 1)
+    if (!ts.isCallExpression(source) || !isElement(b.path, 1)) return false
+    if (calleeName(source) === 'useSearchParams') return true
+    return calleeName(source) === 'useSearchParamsPatch' && callsHookFrom(source, 'useSearchParamsPatch', [APP_MODULE + SEARCH_PARAMS_PATCH], scope)
   })
 }
 
@@ -749,6 +755,8 @@ interface TrustedDestructured {
 
 const REACT = ['react']
 const ROUTER = ['react-router-dom', 'react-router']
+/** A module of this app, named by its path under `src/` and matched through the importer's relative import (KAN-1110). */
+const APP_MODULE = 'app:'
 
 const TRUSTED_DESTRUCTURED = new Map<string, TrustedDestructured>([
   ['useState', { from: REACT, calls: (path) => isElement(path, 1), effect: 'work', why: 'the setter (second element) writes React state' }],
@@ -760,6 +768,15 @@ const TRUSTED_DESTRUCTURED = new Map<string, TrustedDestructured>([
       calls: (path) => isElement(path, 1),
       effect: 'work',
       why: 'the setter (second element) writes the URL; one naming a tab, under any spelling, is a tab switch (isSearchParamsSetter, before this applies)',
+    },
+  ],
+  [
+    'useSearchParamsPatch',
+    {
+      from: [APP_MODULE + SEARCH_PARAMS_PATCH],
+      calls: (path) => isElement(path, 1),
+      effect: 'work',
+      why: 'KAN-1110: the app\'s URL writer (second element) patches the URL like the router\'s setter; one naming a tab is a tab switch (isSearchParamsSetter, before this applies)',
     },
   ],
   ['useTranslation', { from: ['react-i18next'], calls: (path) => isProperty(path, 't'), effect: 'none', why: 't looks a message up: no work, never a tab switch' }],
@@ -793,7 +810,12 @@ function callsHookFrom(call: ts.CallExpression, hook: string, modules: string[],
   const namespace = calleeNamespace(call)
   const local = namespace ?? hook
   const imported = scope.imports.get(local)
-  if (imported) return modules.includes(imported.from) && (namespace !== null || imported.exported === hook)
+  if (imported) {
+    const fromModule =
+      modules.includes(imported.from) ||
+      modules.some((m) => m.startsWith(APP_MODULE) && importResolvesTo(scope.path, imported.from, m.slice(APP_MODULE.length)))
+    return fromModule && (namespace !== null || imported.exported === hook)
+  }
   return isOpaqueName(local, scope)
 }
 
@@ -1718,6 +1740,11 @@ describe('a detail header primary is never a tab switch (KAN-468, ADR-061)', () 
     expect.soft(verdict('', "() => { setTimeout(() => setActiveTab('identity'), 0) }")).toBe('tab switch')
     expect.soft(verdict('', "() => React.startTransition(function () { setActiveTab('identity') })")).toBe('tab switch')
     expect.soft(verdict('', "() => startTransition(() => { setActiveTab('identity'); setAllocating(true) })")).toBe('ok')
+    // KAN-1110: the app's URL patch writer is the router's setter by another road — work, unless it names a tab.
+    const patchHook = { head: "import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'" }
+    expect.soft(verdict('const [, patch] = useSearchParamsPatch()', "() => patch({ dialog: 'answer' })", patchHook)).toBe('ok')
+    expect.soft(verdict('const [, patch] = useSearchParamsPatch()', "() => patch({ tab: 'identity' })", patchHook)).toBe('tab switch')
+    expect.soft(verdict('const [, patch] = useSearchParamsPatch()', "() => patch({ dialog: 'answer' })", { head: "import { useSearchParamsPatch } from 'elsewhere'" })).toBe('cannot be followed')
     // A `let` handler is judged by every value it can hold.
     expect.soft(verdict("let go = () => setAllocating(true)\nif (legacy) go = () => setActiveTab('identity')", 'go')).toBe('tab switch')
     expect.soft(verdict("let go = () => setAllocating(true)\ngo ??= () => setActiveTab('identity')", '() => go()')).toBe('tab switch')
