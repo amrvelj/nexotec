@@ -15,7 +15,7 @@ function field(emptyDisplay?: React.ReactNode) {
       <InlineEditField
         value=""
         isEmpty
-        emptyLabel="Nicht angegeben"
+        editLabel="Wert bearbeiten" emptyLabel="Nicht angegeben"
         emptyDisplay={emptyDisplay}
         onSave={async () => {}}
         describeError={() => "x"}

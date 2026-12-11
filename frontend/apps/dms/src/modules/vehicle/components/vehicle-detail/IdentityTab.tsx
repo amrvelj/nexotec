@@ -193,6 +193,7 @@ export function IdentityTab({
             <InlineEditField
               value={vehicle.vin}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('vehicleDetail.identity.vin') })}
               onSave={(v) => onSaveField({ vin: v.toUpperCase() })}
               describeError={describeError}
               isConflict={isStaleVersion}
@@ -210,6 +211,7 @@ export function IdentityTab({
             editValue={vehicle.stammnummer ?? ''}
             isEmpty={!vehicle.stammnummer}
             emptyLabel={t('common.notSet')}
+            editLabel={t('common.editField', { field: t('vehicleDetail.identity.stammnummer') })}
             onSave={(v) => onSaveField({ stammnummer: v || null })}
             describeError={describeError}
             isConflict={isStaleVersion}
@@ -222,6 +224,7 @@ export function IdentityTab({
             value={vehicle.typeApprovalNumber ?? ''}
             isEmpty={!vehicle.typeApprovalNumber}
             emptyLabel={t('common.notSet')}
+            editLabel={t('common.editField', { field: t('vehicleDetail.identity.typeApprovalNumber') })}
             onSave={(v) => onSaveField({ typeApprovalNumber: v || null })}
             describeError={describeError}
             isConflict={isStaleVersion}
@@ -235,6 +238,7 @@ export function IdentityTab({
             editValue={vehicle.firstRegistrationDate ?? ''}
             isEmpty={!vehicle.firstRegistrationDate}
             emptyLabel={t('common.notSet')}
+            editLabel={t('common.editField', { field: t('vehicleDetail.identity.firstRegistrationDate') })}
             onSave={(v) => onSaveField({ firstRegistrationDate: v || null })}
             describeError={describeError}
             isConflict={isStaleVersion}

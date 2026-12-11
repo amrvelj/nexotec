@@ -14,7 +14,7 @@ import { testTheme } from "../test/testTheme";
 function field(props: Partial<Omit<React.ComponentProps<typeof InlineEditField>, "onReload" | "reloadLabel">> = {}) {
   return render(
     <MantineProvider theme={testTheme}>
-      <InlineEditField value="CHF 24'900.00" emptyLabel="Nicht angegeben" onSave={async () => {}} describeError={() => "x"} {...props} />
+      <InlineEditField value="CHF 24'900.00" editLabel="Wert bearbeiten" emptyLabel="Nicht angegeben" onSave={async () => {}} describeError={() => "x"} {...props} />
     </MantineProvider>,
   );
 }
@@ -60,7 +60,7 @@ describe("InlineEditDisplay — the same look for an editor of the caller's own 
   it("draws the value with the pencil, its action when empty, and calls back on a click", async () => {
     let started = 0;
     const { container, rerender } = render(
-      <InlineEditDisplay emptyLabel="Nicht angegeben" emptyAction="Adresse erfassen" isEmpty onStartEdit={() => (started += 1)}>
+      <InlineEditDisplay editLabel="Wert bearbeiten" emptyLabel="Nicht angegeben" emptyAction="Adresse erfassen" isEmpty onStartEdit={() => (started += 1)}>
         {""}
       </InlineEditDisplay>,
     );
@@ -69,7 +69,7 @@ describe("InlineEditDisplay — the same look for an editor of the caller's own 
     expect(started).toBe(1);
 
     rerender(
-      <InlineEditDisplay emptyLabel="Nicht angegeben" onStartEdit={() => (started += 1)}>
+      <InlineEditDisplay editLabel="Wert bearbeiten" emptyLabel="Nicht angegeben" onStartEdit={() => (started += 1)}>
         Bahnhofstrasse 1, 8001 Zürich
       </InlineEditDisplay>,
     );

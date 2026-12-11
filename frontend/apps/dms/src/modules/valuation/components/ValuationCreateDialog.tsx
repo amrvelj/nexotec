@@ -30,6 +30,7 @@ import { MileageField } from '../../../shared/MileageField'
 import { useMileageCheck } from '../../../shared/useMileageCheck'
 import { useLastKnownMileage } from '../../../shared/useLastKnownMileage'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { formatPlate } from '../../../shared/plate'
 
 export interface ValuationCreateDialogProps {
   opened: boolean
@@ -120,7 +121,12 @@ export function ValuationCreateDialog({
   const [model, setModel] = useState(c?.modelGroupName ?? vehicle?.model ?? supersedes?.vehicleModel ?? '')
   // KAN-919 (Anto, 2026-12-03): «Ausstattung» is the trim only — the version stays in the summary card.
   const [trim, setTrim] = useState(c?.spec.trimName ?? vehicle?.trim ?? supersedes?.vehicleTrim ?? '')
-  const [plate, setPlate] = useState(c?.licencePlate ?? supersedes?.vehiclePlate ?? '')
+  // KAN-1111: a Swiss plate in the register's one spelling («ZH 348117»), whatever spelling the replaced
+  // valuation or the configuration kept; the server stores it so too.
+  const [plate, setPlate] = useState(() => {
+    const prefilled = c?.licencePlate ?? supersedes?.vehiclePlate ?? ''
+    return prefilled ? formatPlate(prefilled) : ''
+  })
   // KAN-950 (Anto, 2026-12-03): typed into the shared mileage field — a «-» or a decimal refused
   // there; below the valued car's last valuation («Neu bewerten») sent only once confirmed.
   const [mileageText, setMileageText] = useState(String(c?.mileageKm ?? supersedes?.mileage ?? ''))

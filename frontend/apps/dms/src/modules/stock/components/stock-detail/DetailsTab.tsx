@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
-import { FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
 import { HostConfigurationCard } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -295,6 +295,7 @@ export function DetailsTab({
                 editValue={odometerKm != null ? String(odometerKm) : ''}
                 isEmpty={odometerKm == null}
                 emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
                 emptyAction={t('stockDetail.spec.enterOdometer')}
                 // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
                 // place, below the item's current reading saved only once confirmed; empty clears it.
@@ -338,8 +339,11 @@ export function DetailsTab({
                   {item.tradeInVin}
                   <span style={{ display: 'block', fontSize: 12, color: slate[5] }}>{t('stockDetail.spec.fromTradeIn')}</span>
                 </span>
+              ) : item.vin ? (
+                item.vin
               ) : (
-                item.vin ?? t('common.notSet')
+                // KAN-1123: an absent VIN is the kit's italic empty-field label, as every other empty value.
+                <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
               ),
           },
         ]}
@@ -394,6 +398,7 @@ export function DetailsTab({
               editValue={item.listPrice ?? ''}
               isEmpty={item.listPrice == null}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.listPrice') })}
               // KAN-923: an empty editable price shows its action, never a blank.
               emptyAction={t('stockDetail.commercial.enterPrice')}
               onSave={savePrice('listPrice')}
@@ -410,6 +415,7 @@ export function DetailsTab({
               editValue={item.effectivePrice ?? ''}
               isEmpty={item.effectivePrice == null}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
               // KAN-923: an empty editable price shows its action, never a blank.
               emptyAction={t('stockDetail.commercial.enterPrice')}
               onSave={savePrice('effectivePrice')}
@@ -437,6 +443,7 @@ export function DetailsTab({
               <InlineEditField
                 value={item.vehicleLabel}
                 emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.identity.vehicleLabel') })}
                 onSave={(v) => onSaveField({ vehicleLabel: v })}
                 describeError={describeError}
                 isConflict={isStaleVersion}
@@ -451,7 +458,8 @@ export function DetailsTab({
                 {vehicleQuery.data?.vehicleNumber ?? t('stockDetail.identity.openVehicle')}
               </Anchor>
             ) : (
-              t('common.notSet')
+              // KAN-1123: an item without a vehicle record reads as the kit's italic empty-field label.
+              <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
             )}
           </KeyValueRow>
         </OverviewCard>

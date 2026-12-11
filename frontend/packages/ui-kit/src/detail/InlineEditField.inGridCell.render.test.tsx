@@ -46,7 +46,7 @@ function renderGrid(opts: { onSave: (raw: string) => Promise<void>; onReload: ()
       cell: ({ row }) => (
         <InlineEditField
           value={row.original.label}
-          emptyLabel="Non renseigné"
+          editLabel="Wert bearbeiten" emptyLabel="Non renseigné"
           onSave={opts.onSave}
           describeError={(e) => (e instanceof StaleVersion ? "Cet enregistrement a été modifié entre-temps." : "Refusé.")}
           isConflict={(e) => e instanceof StaleVersion}
@@ -187,7 +187,7 @@ describe("InlineEditField inside a DataGrid cell (KAN-710)", () => {
         cell: ({ row }) => (
           <InlineEditField
             value={row.original.label}
-            emptyLabel="Non renseigné"
+            editLabel="Wert bearbeiten" emptyLabel="Non renseigné"
             onSave={async () => {
               throw new StaleVersion();
             }}
@@ -250,7 +250,7 @@ describe("InlineEditField inside a DataGrid cell (KAN-710)", () => {
         <div data-testid="host">
           <InlineEditField
             value="Benzin"
-            emptyLabel="Non renseigné"
+            editLabel="Wert bearbeiten" emptyLabel="Non renseigné"
             onSave={async () => {
               throw new StaleVersion();
             }}

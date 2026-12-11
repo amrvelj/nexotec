@@ -375,3 +375,19 @@ describe("Sidebar — the account cluster (KAN-910)", () => {
     expect(container.querySelector("[data-account-indicator]")).toBeNull();
   });
 });
+
+// KAN-946 (§ i18n: no ellipsis on a label): the expanded sidebar cut long
+// labels («Utilisateurs de la plateforme») with an ellipsis. A label wraps
+// instead; its whole width is checked in a real browser by the layout lane
+// (`apps/dms/e2e-layout/sidebarLabels.layout.ts`).
+describe("Sidebar — a long label is never cut (KAN-946)", () => {
+  it("wraps an entry's label rather than ending it in an ellipsis", () => {
+    const { container } = renderSidebar();
+    const labels = Array.from(container.querySelectorAll<HTMLElement>("[data-nav-label]"));
+    expect(labels.length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(label.style.textOverflow).not.toBe("ellipsis");
+      expect(label.style.whiteSpace).toBe("normal");
+    }
+  });
+});

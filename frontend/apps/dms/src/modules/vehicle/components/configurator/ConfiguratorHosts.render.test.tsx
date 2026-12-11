@@ -88,7 +88,7 @@ describe('Valuation → new valuation (FR-C-14)', () => {
 
     await waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]).toMatchObject({
-      configurationId: 'cfg-v', vehicleMake: 'Subaru', vehiclePlate: 'ZH123456', mileage: 148000,
+      configurationId: 'cfg-v', vehicleMake: 'Subaru', vehiclePlate: 'ZH 123456', mileage: 148000,
       vehicleFirstRegistration: '2003-10-03',
     })
     expect(await screen.findByText('valuation detail')).toBeInTheDocument()

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Anchor, Button, Group, Select, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Car, Plus, ScanSearch, User } from 'lucide-react'
+import { Car, CircleAlert, Plus, ScanSearch, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, FormDialog, Picker, radius, slate, spacing, useOverlay, type PickerRow } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
@@ -351,6 +351,15 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
 
   const plateMissing = found !== null && plate.trim() === ''
   const offerOpen = offers.length > 0
+  const missingShown = missing
+    ? [
+        !vehicle && t('serviceOrders.create.missing.vehicle'),
+        !contact && t('serviceOrders.create.missing.contact'),
+        !effectiveLocationId && t('serviceOrders.create.missing.location'),
+        plateMissing && t('serviceOrders.create.missing.plate'),
+        offerOpen && t('serviceOrders.create.missing.inHouseAnswer'),
+      ].filter((line): line is string => typeof line === 'string')
+    : []
 
   const submit = async () => {
     if (!vehicle || !contact || !effectiveLocationId || plateMissing || offerOpen) {
@@ -600,6 +609,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                 onChange={setLocationId}
                 required
                 allowDeselect={false}
+                // KAN-950: the field's red border; its sentence is in the alert below, said once.
+                error={missing && !effectiveLocationId}
               />
             )}
             {locations.isSuccess && activeLocations.length === 0 && (
@@ -610,18 +621,18 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
           </Stack>
         )}
 
-        {missing && (
-          <Text size="sm" c="red" role="alert">
-            {[
-              !vehicle && t('serviceOrders.create.missing.vehicle'),
-              !contact && t('serviceOrders.create.missing.contact'),
-              !effectiveLocationId && t('serviceOrders.create.missing.location'),
-              plateMissing && t('serviceOrders.create.missing.plate'),
-              offerOpen && t('serviceOrders.create.missing.inHouseAnswer'),
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </Text>
+        {/* KAN-950: what a submit found missing, as an alert with its icon (§ Forms), listing only
+            what is still missing — it goes once everything is there. */}
+        {missingShown.length > 0 && (
+          <Alert color="red" role="alert" icon={<CircleAlert size={18} aria-hidden />} data-testid="order-create-missing">
+            <Stack gap={2}>
+              {missingShown.map((line) => (
+                <Text key={line} size="sm">
+                  {line}
+                </Text>
+              ))}
+            </Stack>
+          </Alert>
         )}
         {error !== null && (
           <Alert color="red" role="alert">

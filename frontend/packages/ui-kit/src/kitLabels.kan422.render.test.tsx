@@ -232,7 +232,7 @@ describe("kit components show none of their former English defaults (KAN-422)", 
         <InlineEditField
           value=""
           isEmpty
-          emptyLabel="Non renseigné"
+          editLabel="Wert bearbeiten" emptyLabel="Non renseigné"
           onSave={async () => {}}
           describeError={() => "Erreur"}
         />

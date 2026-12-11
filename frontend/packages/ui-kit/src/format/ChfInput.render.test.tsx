@@ -87,7 +87,7 @@ describe("chfInlineEditor (KAN-168)", () => {
     const onSave = vi.fn(async (_raw: string) => {});
     render(
       <MantineProvider theme={testTheme}>
-        <InlineEditField value="shown" emptyLabel="Non renseigné" editValue={editValue} onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
+        <InlineEditField value="shown" editLabel="Wert bearbeiten" emptyLabel="Non renseigné" editValue={editValue} onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
       </MantineProvider>,
     );
     return { onSave };
@@ -128,7 +128,7 @@ describe("chfInlineEditor under StrictMode (KAN-168)", () => {
     render(
       <StrictMode>
         <MantineProvider theme={testTheme}>
-          <InlineEditField value="shown" emptyLabel="Non renseigné" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
+          <InlineEditField value="shown" editLabel="Wert bearbeiten" emptyLabel="Non renseigné" editValue="42500.00" onSave={onSave} describeError={() => "refusé"} renderEditor={chfInlineEditor()} />
         </MantineProvider>
       </StrictMode>,
     );

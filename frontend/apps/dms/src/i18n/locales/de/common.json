@@ -20,6 +20,7 @@
   },
   "cancel": "Abbrechen",
   "notSet": "Nicht angegeben",
+  "editField": "{{field}} bearbeiten",
   "yes": "Ja",
   "no": "Nein",
   "save": "Speichern",
