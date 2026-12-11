@@ -52,8 +52,13 @@ Last verified against main@ddd3bda (2026-12-07). -->
   tripwire `tests/architecture/test_commercial_change_history_is_kept.py`).
 - **Stock's projection of Sales' contracts** (ADR-145; ADR-131: Stock imports nothing from
   Sales): `inventory_sales_contract`, fed by `sales.contract.created` / `.confirmed` /
-  `.invoice_requested` / `.cancelled` — an order-free merge (status only rises, cancelled is
-  final). The orphan sweep and «Einkauf stornieren» read it **plus the facts the consumer has not
+  `.invoice_requested` / `.cancelled` / `.reopened` — an order-free merge (status only rises,
+  cancelled is final) **within one life of the contract**: a reopen (KAN-928, ADR-347) starts a
+  new one, every fact carries `reopenCount`, and the merge compares (reopen count, rank); Stock's
+  cancellation record (`inventory_cancelled_contract.reopen_count`) and «Einkauf stornieren»'s
+  in-flight request compare it too; a cancellation of an earlier life arriving late is recorded
+  and releases nothing (`newest_life`: outbox facts, then the projection), and the orphan sweep
+  keeps a car whose contract has a later life in the outbox than the projection holds. The orphan sweep and «Einkauf stornieren» read it **plus the facts the consumer has not
   applied** (no processed-event row and not published, or published before the consumers existed
   until a backfill run is recorded in `inventory_sales_contract_backfill`): an unapplied fact
   keeps the car reserved and refuses the storno. **Read the outbox first, then the projection** —
@@ -68,7 +73,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   storno keeps the hold. The identity PATCH and the detail read count it plus unapplied `vin_assigned`
   facts (outbox first), on the record and every record merged into it (KAN-706). Inventory reports a stock
   item naming a merged record an hour after the merge. Reconciliation reports a differing row, a held item missing, dangling references.
-- **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId` and `contractNumber`, `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).
+- **One envelope per aggregate** (ADR-253, KAN-926): every `inventory.stock_item.*` payload carries `stockItemId` and `stockNumber`, built only by `services/stock_item_events.py::stock_item_event` (`tests/cross_context/test_kan926_event_envelope.py` refuses another constructor); `reserved` and `released` both carry `reservationId` and `contractId`; every `sales.contract.*` payload carries `contractId`, `contractNumber` and (KAN-928) `reopenCount` (`services/contract_events.py::contract_envelope`), `confirmed` and `invoice_requested` also `stockItemId` and `stockNumber`. Additive only: consumers never require the new keys (older rows lack them).
 - **Stock's `valuationRef`** (ADR-074) is set by inventory's own `sales.contract.confirmed`
   consumer when it creates the pipeline item, read through `valuation.public` in the same
   transaction — Sales never writes it (`inventory.public.set_valuation_ref` has no production

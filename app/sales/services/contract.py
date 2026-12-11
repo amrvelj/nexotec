@@ -33,6 +33,7 @@ from app.sales.services.configuration_reference import publish_held_configuratio
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
+from app.sales.services.contract_events import contract_envelope
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
@@ -442,12 +443,6 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
         "leasingTermMonths": contract.leasing_term_months if leasing else None,
         "leasingKmPerYear": contract.leasing_km_per_year if leasing else None,
     }
-
-
-def contract_envelope(contract: SalesContract) -> dict[str, str]:
-    """ADR-253 (KAN-926): the keys every `sales.contract.*` fact carries."""
-
-    return {"contractId": str(contract.id), "contractNumber": contract.contract_number}
 
 
 def _stock_item_named(contract: SalesContract) -> dict[str, str | None]:

@@ -202,7 +202,7 @@ def _vin_differs_from_its_configuration() -> StateCheck:
 def _projection_differs_from_its_contract() -> StateCheck:
     """KAN-630 (rule 10): Stock's projection row says something else than the
     contract it mirrors — status, Betrieb, whether the invoice was requested,
-    or the car it was requested for — although the contract last changed
+    the car it was requested for, or (KAN-928) how often it was reopened — although the contract last changed
     over an hour ago: a contract fact was missed (dead-lettered, or the
     consumer is stuck). The sweep and «Einkauf stornieren» would read the
     stale answer. A contract changed within the hour may still have its fact
@@ -225,6 +225,7 @@ def _projection_differs_from_its_contract() -> StateCheck:
             status=InventorySalesContract.status,
             invoice_requested_at=InventorySalesContract.invoice_requested_at,
             stock_item_id=InventorySalesContract.stock_item_id,
+            reopen_count=InventorySalesContract.reopen_count,
             changed_before=utcnow() - _OUTBOX_LAG_GRACE,
         ).correlate(InventorySalesContract),
     )

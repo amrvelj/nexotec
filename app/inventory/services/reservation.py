@@ -44,6 +44,7 @@ from app.core.uuid7 import uuid7
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
 from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.services import website_listing
+from app.inventory.services.sales_contract import newest_life
 from app.inventory.services.stock_item_events import stock_item_event
 
 
@@ -331,6 +332,7 @@ def record_contract_cancelled(
     contract_id: uuid.UUID,
     contract_label: str,
     cancelled_at: dt.datetime,
+    reopen_count: int = 0,
 ) -> None:
     """KAN-158 — Stock's side of a contract's cancellation, commit-free (the
     consumer harness commits). Under the contract's lock, Stock first records
@@ -345,7 +347,13 @@ def record_contract_cancelled(
     """
 
     lock_contract(db, tenant_id=tenant_id, contract_id=contract_id)
-    if not contract_is_cancelled(db, tenant_id=tenant_id, contract_id=contract_id):
+    record = db.scalar(
+        select(InventoryCancelledContract).where(
+            InventoryCancelledContract.tenant_id == tenant_id,
+            InventoryCancelledContract.contract_id == contract_id,
+        )
+    )
+    if record is None:
         db.add(
             InventoryCancelledContract(
                 tenant_id=tenant_id,
@@ -353,9 +361,25 @@ def record_contract_cancelled(
                 contract_label=contract_label,
                 contract_denorm_refreshed_at=cancelled_at,
                 cancelled_at=cancelled_at,
+                reopen_count=reopen_count,
             )
         )
         db.flush()
+    elif reopen_count > record.reopen_count:
+        # KAN-928: a reopened contract cancelled again — the record now
+        # states its later life (a redelivered earlier cancellation never
+        # lowers it).
+        record.reopen_count = reopen_count
+        record.cancelled_at = cancelled_at
+        record.contract_label = contract_label
+        record.contract_denorm_refreshed_at = cancelled_at
+        db.flush()
+    if reopen_count < newest_life(db, tenant_id=tenant_id, contract_id=contract_id):
+        # KAN-928 (ADR-347): the cancellation of a life that is over,
+        # delivered late (a retry after backoff, a replayed dead letter) —
+        # the contract was reopened since, and whatever it holds now belongs
+        # to its later life. Recorded, never released.
+        return
 
     items = db.scalars(
         select(StockItem)
@@ -370,12 +394,18 @@ def record_contract_cancelled(
         release_and_flush(db, item=item)
 
 
-def contract_is_cancelled(db: Session, *, tenant_id: uuid.UUID, contract_id: uuid.UUID) -> bool:
+def contract_is_cancelled(db: Session, *, tenant_id: uuid.UUID, contract_id: uuid.UUID, reopen_count: int = 0) -> bool:
+    """Whether Stock recorded the contract cancelled in the life
+    `reopen_count` names or a later one (KAN-928: a contract cancelled
+    before signing can be reopened; its confirmation, of a later life, is
+    not cancelled by the first life's record)."""
+
     return (
         db.scalar(
             select(InventoryCancelledContract.id).where(
                 InventoryCancelledContract.tenant_id == tenant_id,
                 InventoryCancelledContract.contract_id == contract_id,
+                InventoryCancelledContract.reopen_count >= reopen_count,
             )
         )
         is not None

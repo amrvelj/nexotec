@@ -163,24 +163,32 @@ def contract_differs_from_projection(
     invoice_requested_at: _Column,
     stock_item_id: _Column,
     changed_before: dt.datetime,
+    reopen_count: _Column | None = None,
 ) -> Exists:
     """The contract `contract_id`, last changed before `changed_before`, says
     something else than a projection row: another Betrieb than `tenant_id`,
     another status, whether the invoice was requested, or — once requested —
-    the car it was requested for (KAN-630: Stock's `inventory_sales_contract`)."""
+    the car it was requested for (KAN-630: Stock's `inventory_sales_contract`)
+    — or, given `reopen_count`, another life of the contract (KAN-928: a
+    reopen Stock missed)."""
 
+    differs = (
+        (SalesContract.tenant_id != tenant_id)
+        | (cast(SalesContract.status, String) != cast(status, String))
+        | (SalesContract.invoice_requested_at.is_(None) != invoice_requested_at.is_(None))
+        | (
+            SalesContract.invoice_requested_at.is_not(None)
+            & SalesContract.stock_item_id.is_distinct_from(stock_item_id)
+        )
+    )
+    if reopen_count is not None:
+        differs = differs | (SalesContract.reopen_count != reopen_count)
     return (
         select(SalesContract.id)
         .where(
             SalesContract.id == contract_id,
             SalesContract.updated_at < changed_before,
-            (SalesContract.tenant_id != tenant_id)
-            | (cast(SalesContract.status, String) != cast(status, String))
-            | (SalesContract.invoice_requested_at.is_(None) != invoice_requested_at.is_(None))
-            | (
-                SalesContract.invoice_requested_at.is_not(None)
-                & SalesContract.stock_item_id.is_distinct_from(stock_item_id)
-            ),
+            differs,
         )
         .exists()
     )

@@ -17,6 +17,7 @@ import {
   translatedSalesDealStatusLabel,
   translatedSalesEntityTypeLabel,
   useCancelOffer,
+  useContractLifecycle,
   useCreateContractRowMenu,
   useOfferLifecycle,
   useTakeOverDeal,
@@ -90,6 +91,7 @@ function contractRow(c: SalesContractRead): ContactDealRow {
     href: `/sales/contracts/${c.id}`,
     offerId: c.offerId ?? null,
     contractId: c.id,
+    contractSignedAt: c.signedAt ?? null,
     ownerUserId: c.ownerUserId ?? null,
     ownerLabel: c.ownerLabel ?? null,
   }
@@ -162,6 +164,8 @@ export function OffersContractsTab({
   const offerLifecycle = useOfferLifecycle({ onReopened: () => onDealsChanged?.(), onDeleted: () => onDealsChanged?.() })
   // KAN-944 — «Offerte stornieren» on a draft or sent offer's row.
   const offerCancel = useCancelOffer({ onCancelled: () => onDealsChanged?.() })
+  // KAN-928 — «Wieder öffnen» on a cancelled contract's row.
+  const contractLifecycle = useContractLifecycle({ onReopened: () => onDealsChanged?.() })
   const rowActions = (row: ContactDealRow) =>
     buildDealRowActions(t, row, {
       currentUserId: takeOver.currentUserId,
@@ -179,6 +183,9 @@ export function OffersContractsTab({
       onDeleteOffer: (offerId) => offerLifecycle.askDelete(offerId, row.number),
       cancellingOffer: offerCancel.pendingOfferId === row.offerId,
       onCancelOffer: (offerId) => offerCancel.askCancel(offerId, row.number),
+      canWriteContracts: canCreateContract,
+      contractLifecycleBusy: contractLifecycle.pendingContractId === row.contractId,
+      onReopenContract: (contractId) => void contractLifecycle.reopen(contractId),
     })
 
   const columns: GridColumnDef<ContactDealRow>[] = useMemo(
@@ -252,6 +259,11 @@ export function OffersContractsTab({
       {offerLifecycle.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={offerLifecycle.clearError}>
           {offerLifecycle.error}
+        </Alert>
+      )}
+      {contractLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractLifecycle.clearError}>
+          {contractLifecycle.error}
         </Alert>
       )}
       {offerLifecycle.dialog}

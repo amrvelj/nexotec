@@ -31,7 +31,8 @@ Last verified against main@ddd3bda (2026-12-07). Reconciliation reports; it neve
 - **A merged contact:** a Sales row naming one, last written over an hour ago, is a missed
   `contact.merged` → `sales.contact_merged` (an attach waits on it).
 - **The deal row:** a row whose number, status, buyer, locality, car, stock number, seller,
-  vehicle-changed flag or document count differs from its live entity, or whose shape is wrong.
+  vehicle-changed flag, document count or contract signature (`contract_signed_at`, KAN-928)
+  differs from its live entity, or whose shape is wrong.
 - **The configuration:** a row naming a configuration vehicle has not stamped as taken, an hour
   after the row last changed (a lost `configuration_attached`, KAN-633).
 - **The stock price:** an open deal on a stock car whose price changed after the freeze, without

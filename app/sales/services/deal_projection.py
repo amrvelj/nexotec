@@ -154,6 +154,7 @@ def _project_contract(db: Session, contract: SalesContract) -> SalesDeal:
     deal.gross_price = contract.gross_price
     deal.margin = contract.margin
     deal.vehicle_changed_at = contract.vehicle_changed_at
+    deal.contract_signed_at = contract.signed_at  # KAN-928
     offer_docs = (
         count_documents(
             db, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.OFFER, owner_id=contract.offer_id
@@ -183,6 +184,7 @@ def _project_offer(db: Session, offer: SalesOffer) -> SalesDeal:
     # row is the offer's again, as before the contract was made.
     deal.contract_id = None
     deal.contract_number = None
+    deal.contract_signed_at = None
     deal.contact_id = offer.contact_id
     deal.contact_label = offer.contact_label
     deal.contact_locality = offer.contact_locality
