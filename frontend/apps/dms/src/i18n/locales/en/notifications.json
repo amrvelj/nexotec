@@ -57,6 +57,7 @@
     "denied": "The browser blocks notifications from Nexotec. Allow them in the browser settings.",
     "failed": "Push could not be set up on this device."
   },
+  "additionJob": "Addition {{number}}: {{name}}",
   "events": {
     "newDeviceLogin": {
       "title": "Sign-in from a new device",
