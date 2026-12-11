@@ -133,12 +133,58 @@ describe('the inbox (KAN-216)', () => {
     ])
     expect(
       await screen.findByText(
-        'Der Punkt «Bankkonto» der Einrichtungs-Checkliste ist nicht erfüllt. Bis er erledigt ist, ist die Aktion gesperrt, die ihn braucht.',
+        'Der Punkt «Bankkonto» der Einrichtungs-Checkliste ist nicht erfüllt. Bis er erledigt ist, sind Rechnungen gesperrt.',
       ),
     ).toBeInTheDocument()
     // Anto, 2026-11-24: a setting item blocking nothing only tells.
     expect(screen.getByText('Der Punkt «Wartezeit» der Einrichtungs-Checkliste ist nicht erfüllt.')).toBeInTheDocument()
     expect(screen.getAllByText('Ein Punkt der Einrichtung ist offen')).toHaveLength(2)
+  })
+
+  it('names the blocked action in the UI language, and says it in general words for a code it does not know (KAN-830)', async () => {
+    await i18n.changeLanguage('fr')
+    const publishing = notification({
+      id: 'n-7',
+      eventCode: 'administration.checklist_item_regressed',
+      family: 'administration',
+      titleKey: 'notifications.events.checklistItemRegressed.title',
+      bodyKey: 'notifications.events.checklistItemRegressed.body',
+      params: { item: 'bank_account', blocks: 'marketplace_publishing' },
+      link: '/administration/bank-accounts',
+    })
+    const unknown = notification({
+      id: 'n-8',
+      eventCode: 'administration.checklist_item_regressed',
+      family: 'administration',
+      titleKey: 'notifications.events.checklistItemRegressed.title',
+      bodyKey: 'notifications.events.checklistItemRegressed.body',
+      params: { item: 'bank_account', blocks: 'a_code_from_a_newer_server' },
+      link: '/administration/bank-accounts',
+    })
+    try {
+      renderInbox([
+        { method: 'GET', match: /\/me\/notifications$/, handler: () => ({ items: [publishing, unknown], nextCursor: null }) },
+      ])
+      const item = i18n.t('setup.items.bank_account.title')
+      expect(
+        await screen.findByText(
+          i18n.t('notifications.events.checklistItemRegressed.body_blocked', {
+            item,
+            blocked: i18n.t('notifications.events.checklistItemRegressed.blockedSentence.marketplace_publishing'),
+          }),
+        ),
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          i18n.t('notifications.events.checklistItemRegressed.body_blocked', {
+            item,
+            blocked: i18n.t('notifications.events.checklistItemRegressed.blockedSentence.other'),
+          }),
+        ),
+      ).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 
   it('KAN-866: the advisor reads why the planner bookings went, worded per cause', async () => {

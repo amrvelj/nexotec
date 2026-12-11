@@ -2,7 +2,7 @@
   "title": "Configurazione",
   "subtitle": "Ciò di cui la sua azienda ha bisogno prima di lavorare. Ogni punto è derivato dai suoi dati – lo completi nella schermata collegata.",
   "pendingNotice": "La sua azienda è in fase di configurazione. Fino all'attivazione sono accessibili solo l'amministrazione e «Il mio account».",
-  "activeNotice": "La sua azienda è attiva. Se in seguito un punto manca di nuovo, è bloccata solo l'azione che ne ha bisogno.",
+  "activeNotice": "La sua azienda è attiva. Se in seguito un punto manca di nuovo, è bloccata al massimo l'azione che ne ha bisogno – alcuni punti non bloccano nulla.",
   "loadError": "Non è stato possibile caricare la configurazione.",
   "complete": "Completato",
   "missing": "Aperto",
@@ -133,6 +133,6 @@
     }
   },
   "settingItem": {
-    "description": "L'impostazione ha un valore per l'azienda. Il valore di una sede non lo sostituisce."
+    "description": "L'impostazione ha un valore per l'azienda. Il valore di una sede vale per quella sede, ma non completa questo punto."
   }
 }

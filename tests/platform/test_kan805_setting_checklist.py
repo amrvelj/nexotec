@@ -1,6 +1,8 @@
 """KAN-805 PR-3 (ADR-214): a setting declared as a setup-checklist item is
-an item of the derived checklist — open while «not set» somewhere the Betrieb
-works, its own action blocked only when its declaration names one, and
+an item of the derived checklist — open while the Betrieb itself has no value
+(a location's value applies at that location but does not complete it: ADR-216
+addendum, 2026-11-25; KAN-830), its own action blocked only when its
+declaration names one, and
 notified once by the daily regression job (Anto, 2026-11-24: a setting
 declared after activation only notifies)."""
 

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
 import { api } from '../api/client'
 import type { NotificationRead, UnreadCountRead } from '../api/types'
+import i18n from '../i18n'
 import { checklistItemTitle } from '../utils/checklistItem'
 import { LIVE_QUERY } from '../api/queryClient'
 
@@ -38,8 +39,14 @@ function interpolation(t: TFunction, notification: NotificationRead): Record<str
   // KAN-214: a regressed checklist item names the item by its checklist title.
   if (typeof params.item === 'string') params.item = checklistItemTitle(t, params.item)
   // KAN-805: a checklist item blocking an action says so (`body_blocked`);
-  // one blocking nothing only tells (Anto, 2026-11-24).
-  if (typeof params.blocks === 'string') params.context = 'blocked'
+  // one blocking nothing only tells (Anto, 2026-11-24). KAN-830: the body
+  // names the action blocked (`blockedSentence.<code>`); a code this bundle
+  // does not know yet says it in general words.
+  if (typeof params.blocks === 'string') {
+    params.context = 'blocked'
+    const sentence = `notifications.events.checklistItemRegressed.blockedSentence.${params.blocks}`
+    params.blocked = t(i18n.exists(sentence) ? sentence : 'notifications.events.checklistItemRegressed.blockedSentence.other')
+  }
   // KAN-866: released planner bookings are worded per cause (`body_job_declined`, …) — this event only.
   if (notification.eventCode === 'assignment.workshop_bookings_released' && typeof params.cause === 'string') {
     params.context = params.cause

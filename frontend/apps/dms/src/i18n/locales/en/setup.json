@@ -2,7 +2,7 @@
   "title": "Setup",
   "subtitle": "What your business needs before it starts working. Each item is read from your data – complete it on the linked screen.",
   "pendingNotice": "Your business is being set up. Until it is activated, only Administration and My account are available.",
-  "activeNotice": "Your business is active. If an item goes missing later, only the action that needs it is blocked.",
+  "activeNotice": "Your business is active. If an item goes missing later, at most the action that needs it is blocked – some items block nothing.",
   "loadError": "The setup could not be loaded.",
   "complete": "Done",
   "missing": "Open",
@@ -133,6 +133,6 @@
     }
   },
   "settingItem": {
-    "description": "The setting has a value for the business. A location's value does not replace it."
+    "description": "The setting has a value for the business. A location's value applies there but does not complete this item."
   }
 }

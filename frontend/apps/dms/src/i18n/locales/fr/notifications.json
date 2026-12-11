@@ -113,7 +113,13 @@
     "checklistItemRegressed": {
       "title": "Un point de la configuration est ouvert",
       "body": "Le point «{{item}}» de la liste de mise en service n'est pas rempli.",
-      "body_blocked": "Le point «{{item}}» de la liste de mise en service n'est pas rempli. Tant qu'il ne l'est pas, l'action qui en a besoin est bloquée."
+      "body_blocked": "Le point «{{item}}» de la liste de mise en service n'est pas rempli. {{blocked}}",
+      "blockedSentence": {
+        "invoice_issue": "Tant qu'il ne l'est pas, les factures sont bloquées.",
+        "numbered_document": "Tant qu'il ne l'est pas, les documents numérotés sont bloqués.",
+        "marketplace_publishing": "Tant qu'il ne l'est pas, la publication sur les plateformes est bloquée.",
+        "other": "Tant qu'il ne l'est pas, l'action qui en a besoin est bloquée."
+      }
     },
     "statusItemDegraded": {
       "title": "La page d'état n'est plus au vert",
