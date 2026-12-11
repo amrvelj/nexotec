@@ -1,5 +1,6 @@
 // Shared vitest setup, loaded for EVERY test file (see vite.config.ts
-// `setupFiles`). The texts are loaded for a render test only (KAN-1114, `texts.ts`). The default environment is `node`, so this file must stay
+// `setupFiles`). The texts are loaded for a render test only (KAN-1114,
+// `texts.ts`). The default environment is `node`, so this file must stay
 // harmless there: registering jest-dom's matchers is environment-free, and
 // the RTL cleanup + DOM shims are only wired when a DOM actually exists (a
 // render test that declared `// @vitest-environment jsdom`).

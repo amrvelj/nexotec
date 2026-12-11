@@ -8,8 +8,9 @@ import { fileURLToPath } from 'node:url'
 
 // KAN-325 set one timeout for the whole project (vite.config.ts `testTimeout`):
 // no describe or test sets its own, because a test that needs more is a test to
-// profile, not a timeout to raise. KAN-1115 found the last two that did, in
-// ContactsListPage.columns.render.test.tsx, and profiled them instead. This
+// profile, not a timeout to raise. KAN-1115 found the last three that did, two in
+// ContactsListPage.columns.render.test.tsx (profiled) and one in
+// supplierPartsSection.render.test.tsx (inside the project timeout). This
 // guard keeps the rule true for both packages' tests: a numeric last argument
 // closing a test body (`}, 60000)`) and a `timeout:` option are refused.
 

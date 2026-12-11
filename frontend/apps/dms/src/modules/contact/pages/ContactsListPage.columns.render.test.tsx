@@ -179,16 +179,16 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
     await screen.findByText('K-1001')
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    // The trigger by its aria-label, not a role query over the whole page (KAN-1115).
+    await userEvent.click(screen.getByLabelText(i18n.t('common.columnPanel.trigger')))
 
     // The panel's checkboxes are the ones wrapped in a <label>; the grid's
-    // own select-all / row checkboxes carry an aria-label instead. Queried
-    // once (KAN-1115): a role query walks the whole page's accessibility tree,
-    // and a toggle re-renders the grid, never the panel's inputs — each box is
-    // checked to still be in the document before it is clicked.
-    const boxes = screen
-      .getAllByRole('checkbox')
-      .filter((box): box is HTMLInputElement => Boolean(box.closest('label')))
+    // own select-all / row checkboxes carry an aria-label instead. Read once
+    // from the DOM (KAN-1115): a role query walks the whole page's
+    // accessibility tree, and a toggle re-renders the grid, never the panel's
+    // inputs — each box is checked to still be in the document before it is
+    // clicked.
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('label input[type="checkbox"]'))
     expect(boxes.length).toBeGreaterThanOrEqual(45) // 48 ContactRead columns (KAN-51 Half 1 complete)
 
     // The grid surviving a toggle: its table is still there and still shows

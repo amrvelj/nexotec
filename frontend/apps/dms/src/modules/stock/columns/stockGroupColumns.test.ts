@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import i18n from '../../../i18n'
 import { STOCK_GROUP_COLUMN_IDS, buildStockGroupColumns } from './stockGroupColumns'
 
 // § ADR-055 — asserted by name, not just "fewer columns than the tenant
@@ -50,7 +49,8 @@ describe('stockGroupColumns', () => {
 const SERVER_SORT_FIELDS = ['stockNumber', 'vin', 'updatedAt', 'createdAt']
 
 describe('stockGroupColumns — server-side sort (KAN-152)', () => {
-  const columns = buildStockGroupColumns(i18n.t.bind(i18n), 'de-CH')
+  // The sort fields are under test, never a header: a key stands in for each label (KAN-1114).
+  const columns = buildStockGroupColumns((key: string) => key, 'de-CH')
   const sortFields = columns.map((c) => c.meta?.sortField).filter((f): f is string => Boolean(f))
 
   it('offers only sorts the group endpoint accepts', () => {

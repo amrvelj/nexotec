@@ -8,20 +8,21 @@ import { fileURLToPath } from 'node:url'
 
 // KAN-1114: setup.ts loads the texts (German whole, English as the fallback) for
 // a render test only. A node-environment test that imports the i18n runtime and
-// reads a text without them gets the key back, and an assertion comparing two
-// such keys still passes while saying nothing. So a node test that imports the
-// runtime (`i18n`, `../i18n`, `./index` inside src/i18n) imports
-// `test/texts` too, or is listed below as reading no text.
+// reads a text without them fails, often as an unhandled rejection after the test
+// has passed (`fetchTextsWith() has not been called yet`), which fails the run
+// but names no test. So a node test that imports the runtime (`i18n`, `../i18n`,
+// `../i18n/index`, `./index` inside src/i18n) imports `test/texts` too, or is
+// listed below as reading no text — and one listed reads none: a function that
+// wants a `t` gets a stub.
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** Node tests that import the i18n runtime and read no text, each with what it takes from it. */
 const READS_NO_TEXT: Record<string, string> = {
-  'modules/stock/columns/stockGroupColumns.test.ts': 'builds the columns with t to read their sort fields, never a label',
   'architecture/chunk-groups.test.ts': 'SUPPORTED_LANGUAGES and the bundle loaders, read as build facts',
 }
 
-const RUNTIME_IMPORT = /^import\s+(?:[\w{}\s,*]+\s+from\s+)?['"](?:\.\.\/)*(?:i18n|\.\/index)['"]/m
+const RUNTIME_IMPORT = /^import\s+(?:[\w{}\s,*]+\s+from\s+)?['"](?:\.\.\/)*(?:i18n(?:\/index)?|\.\/index)['"]/m
 const LOADS_TEXTS = /^import\s+['"](?:\.\.\/)+test\/texts['"]/m
 
 function nodeTestFiles(dir: string): string[] {
@@ -39,6 +40,7 @@ describe('a node test that reads texts loads them (KAN-1114)', () => {
     expect(RUNTIME_IMPORT.test("import i18n from '../i18n'\n")).toBe(true)
     expect(RUNTIME_IMPORT.test("import i18n from '../../../i18n'\n")).toBe(true)
     expect(RUNTIME_IMPORT.test("import i18n from './index'\n")).toBe(true)
+    expect(RUNTIME_IMPORT.test("import i18n from '../i18n/index'\n")).toBe(true)
     expect(RUNTIME_IMPORT.test("import { SUPPORTED_LANGUAGES } from '../i18n'\n")).toBe(true)
     expect(RUNTIME_IMPORT.test("import de from '../../i18n/locales/de'\n")).toBe(false)
     expect(RUNTIME_IMPORT.test("import type { TFunction } from 'i18next'\n")).toBe(false)

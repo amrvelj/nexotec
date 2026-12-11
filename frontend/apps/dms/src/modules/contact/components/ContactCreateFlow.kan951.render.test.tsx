@@ -178,7 +178,6 @@ describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () 
     !!el && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim() === label)
 
   it('shows every field Contact 360 shows for the record (an individual contact)', async () => {
-    const user = userEvent.setup()
     installCreateBackend()
     const fields = i18n.t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
 
