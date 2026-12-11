@@ -18403,8 +18403,13 @@ export interface components {
              */
             isDefault: boolean;
             /**
+             * Ispartial
+             * @description A default that reads only part of the module (parts and the auditor on Werkstatt: the orders, not the planner). Storing «darf lesen» opens the whole module.
+             */
+            isPartial: boolean;
+            /**
              * Mayread
-             * @description «darf lesen»: the role reads every route of the module.
+             * @description «darf lesen»: stored, the role reads every route of the module; as a default, what the permission matrix gives it (see isPartial).
              */
             mayRead: boolean;
             module: components["schemas"]["ReadModule"];

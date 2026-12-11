@@ -33,6 +33,7 @@ from app.core.permissions import (
     ModuleCode,
     ReadModule,
     ReadSetting,
+    default_is_partial,
     default_read_setting,
     may_read,
     readable_modules,
@@ -374,7 +375,7 @@ def test_contacts_and_vehicles_cannot_be_switched_off(client, engine):
         assert _set(client, dealership_id, manager, "technician", module, may_read=False, with_prices=False).status_code == 422
         cell = _cell(client, dealership_id, manager, "technician", module)
         assert cell == {"role": "technician", "module": module, "mayRead": True, "withPrices": True,
-                        "isDefault": True, "alwaysReadable": True}
+                        "isDefault": True, "alwaysReadable": True, "isPartial": False}
     assert _set(client, dealership_id, manager, "platform_admin", "stock", may_read=False, with_prices=False).status_code == 422
 
     session = _session(engine)
@@ -480,12 +481,15 @@ def test_every_change_is_audited_with_who_before_and_after(client, engine):
     assert len(audited) == 2  # the same state again writes nothing
     assert all(row.actor_id == manager_id and row.tenant_id == uuid.UUID(dealership_id) for row in audited)
     assert audited[0].before == {"role_read_access": {"role": "sales", "module": "stock", "mayRead": True,
-                                                     "withPrices": True, "isDefault": True}}
+                                                     "withPrices": True, "isDefault": True,
+                                                     "isPartial": False}}
     assert audited[0].after == {"role_read_access": {"role": "sales", "module": "stock", "mayRead": False,
-                                                    "withPrices": False, "isDefault": False}}
+                                                    "withPrices": False, "isDefault": False,
+                                                    "isPartial": False}}
     assert audited[1].before["role_read_access"]["mayRead"] is False
     assert audited[1].after["role_read_access"] == {"role": "sales", "module": "stock", "mayRead": True,
-                                                    "withPrices": True, "isDefault": False}
+                                                    "withPrices": True, "isDefault": False,
+                                                    "isPartial": False}
 
 
 def test_another_betriebs_setting_is_404_and_changes_nothing_here(client, engine):
@@ -613,9 +617,36 @@ def test_a_cell_goes_back_to_its_default_and_the_matrix_decides_again(client, en
     assert reset.status_code == 200, reset.text
     assert (reset.json()["mayRead"], reset.json()["withPrices"], reset.json()["isDefault"]) == (True, False, True)
     assert client.get("/v1/service-orders", headers=finance).status_code == 200
-    # The default again: the planner stays shut to finance, as the matrix keeps it.
-    assert not may_read("planner", roles=frozenset({F}), is_dealer_manager=False)
+    # The default again, read from the database: the planner stays shut to finance, as the matrix keeps it.
+    assert client.get(f"/v1/dealerships/{dealership_id}/planning/day", headers=finance).status_code == 403
+    session = sessionmaker(bind=engine)()
+    try:
+        assert session.scalars(select(RoleReadAccess).where(
+            RoleReadAccess.dealership_id == uuid.UUID(dealership_id))).all() == []
+        reset_rows = [row for row in session.scalars(select(AuditEvent).where(
+            AuditEvent.entity_id == uuid.UUID(dealership_id), AuditEvent.action == "update")).all()
+            if (row.after or {}).get("role_read_access", {}).get("isDefault") is True]
+    finally:
+        session.close()
+    assert len(reset_rows) == 1
+    assert reset_rows[0].before["role_read_access"]["mayRead"] is False
     # Nothing stored, nothing to reset: still 200, nothing written.
     assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop", headers=manager).status_code == 200
     assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop",
                          headers=_headers(engine, dealership_id, S)).status_code == 403
+
+
+def test_a_default_that_reads_part_of_a_module_says_so(client, engine):
+    """The third review of 2026-12-11: parts and the auditor read Werkstatt's orders by default but
+    not the planner; a stored «darf lesen» opens the whole module. The default is reported as
+    partial, so it is never shown as the same state as a stored cell (ADR-349)."""
+
+    assert default_is_partial(AccessRole.PARTS, WORKSHOP) and default_is_partial(AccessRole.AUDITOR, WORKSHOP)
+    assert not default_is_partial(AS, WORKSHOP) and not default_is_partial(S, STOCK)
+    dealership_id = _betrieb(client, engine)
+    manager = _manager(engine, dealership_id)
+    cell = _cell(client, dealership_id, manager, "parts", "workshop")
+    assert (cell["mayRead"], cell["isDefault"], cell["isPartial"]) == (True, True, True)
+    assert _set(client, dealership_id, manager, "parts", "workshop", may_read=True, with_prices=True).status_code == 200
+    stored = _cell(client, dealership_id, manager, "parts", "workshop")
+    assert (stored["isDefault"], stored["isPartial"]) == (False, False)

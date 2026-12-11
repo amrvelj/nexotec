@@ -10,7 +10,8 @@ paths:
 - `role_read_access` (Betrieb × role × `ReadModule`: «darf lesen», «mit Preisen»); no row = the
   matrix (`default_read_setting`: «mit Preisen» only when the role reads the module's
   `PRICE_ROWS` too — finance on Werkstatt reads «ohne Preise»). Kontakte and Fahrzeuge are always
-  readable; the manager and staff read everything.
+  readable; the manager and staff read everything. A default reading only part of a module (parts,
+  auditor on Werkstatt: orders, not the planner) is reported `isPartial`; stored, «darf lesen» opens all.
 - `require_read` of a `READ_MODULE_ROWS` row and the router gate `require_module_read` (after the
   entitlement gate; `test_module_routers_carry_read_gate.py`) ask platform's registered reader —
   403 on every route of a closed module, writes too. `read_settings_of` reads once per session

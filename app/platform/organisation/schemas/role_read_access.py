@@ -35,7 +35,12 @@ class SettableReadModule(str, enum.Enum):
 class ReadAccessCellRead(CamelModel):
     role: AccessRole
     module: ReadModule
-    may_read: bool = Field(description="«darf lesen»: the role reads every route of the module.")
+    may_read: bool = Field(
+        description=(
+            "«darf lesen»: stored, the role reads every route of the module; as a default, what the "
+            "permission matrix gives it (see isPartial)."
+        )
+    )
     with_prices: bool = Field(
         description=(
             "«mit Preisen»: the module's private figures are shown. Stored and reported; hiding them is "
@@ -44,6 +49,12 @@ class ReadAccessCellRead(CamelModel):
     )
     is_default: bool = Field(description="No value stored: the platform's default (today's permission matrix).")
     always_readable: bool = Field(description="Kontakte and Fahrzeuge: readable for every role, never switched off.")
+    is_partial: bool = Field(
+        description=(
+            "A default that reads only part of the module (parts and the auditor on Werkstatt: the orders, "
+            "not the planner). Storing «darf lesen» opens the whole module."
+        )
+    )
 
 
 class ReadAccessRead(CamelModel):

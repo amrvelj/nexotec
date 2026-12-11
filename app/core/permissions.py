@@ -338,9 +338,23 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
     reads = any(matrix_reads(row) for row in READ_MODULE_ROWS[module])
     # «Mit Preisen» only when the matrix shows the role the module's private figures too (the
     # review of 2026-12-11): finance reads workshop orders but no purchase price, so its default
-    # is «darf lesen, ohne Preise» — never a state that, stored, would open more (ADR-349).
+    # is «darf lesen, ohne Preise». A default may still read only part of a module
+    # (`default_is_partial`); a stored «darf lesen» opens all of it (ADR-349).
     prices = reads and all(matrix_reads(row) for row in READ_MODULE_ROWS[module] & PRICE_ROWS)
     return ReadSetting(may_read=reads, with_prices=prices)
+
+
+def default_is_partial(role: AccessRole, module: ReadModule) -> bool:
+    """The default reads some rows of the module but not all (parts and the auditor on Werkstatt:
+    the orders, not the planner). Stored, «darf lesen» opens every row — so the default is
+    reported as partial, never as the same state as a stored «darf lesen» (ADR-349)."""
+
+    if module in ALWAYS_READABLE_MODULES:
+        return False
+    rows = READ_MODULE_ROWS[module]
+    reads = [CAPABILITY_MATRIX[r].read_roles is None or role in (CAPABILITY_MATRIX[r].read_roles or frozenset())
+             for r in rows]
+    return any(reads) and not all(reads)
 
 
 def effective_read_setting(role: AccessRole, module: ReadModule, settings: ReadSettings) -> ReadSetting:

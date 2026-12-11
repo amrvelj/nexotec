@@ -37,6 +37,7 @@ from app.core.permissions import (
     ReadModule,
     ReadSetting,
     ReadSettings,
+    default_is_partial,
     default_read_setting,
     effective_read_setting,
     forget_read_settings,
@@ -58,6 +59,7 @@ class ReadAccessCell:
     setting: ReadSetting
     is_default: bool
     always_readable: bool
+    is_partial: bool = False
 
 
 def reset_cell(
@@ -105,7 +107,8 @@ def reset_cell(
         )
     if commit:
         db.commit()
-    cell = ReadAccessCell(role=role, module=module, setting=default, is_default=True, always_readable=False)
+    cell = ReadAccessCell(role=role, module=module, setting=default, is_default=True, always_readable=False,
+                          is_partial=default_is_partial(role, module))
     return cell, changed
 
 
@@ -137,6 +140,7 @@ def list_cells(db: Session, dealership_id: uuid.UUID) -> list[ReadAccessCell]:
             module=module,
             setting=effective_read_setting(role, module, stored),
             is_default=(role, module) not in stored,
+            is_partial=(role, module) not in stored and default_is_partial(role, module),
             always_readable=module in ALWAYS_READABLE_MODULES,
         )
         for role in CONFIGURABLE_READ_ROLES
@@ -152,6 +156,7 @@ def _audit_value(role: AccessRole, module: ReadModule, setting: ReadSetting, *, 
             "mayRead": setting.may_read,
             "withPrices": setting.with_prices,
             "isDefault": is_default,
+            "isPartial": is_default and default_is_partial(role, module),
         }
     }
 
