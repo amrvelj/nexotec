@@ -1,5 +1,5 @@
 // Shared vitest setup, loaded for EVERY test file (see vite.config.ts
-// `setupFiles`). The default environment is `node`, so this file must stay
+// `setupFiles`). The texts are loaded for a render test only (KAN-1114, `texts.ts`). The default environment is `node`, so this file must stay
 // harmless there: registering jest-dom's matchers is environment-free, and
 // the RTL cleanup + DOM shims are only wired when a DOM actually exists (a
 // render test that declared `// @vitest-environment jsdom`).
@@ -224,16 +224,8 @@ afterEach(async () => {
   }
 })
 
-// KAN-438 — the app paints only once its start language's bundle is in
-// (main.tsx waits for `i18nReady`; German is fetched on demand like French and
-// Italian). Every test starts from that same point: German loaded, every part of it
-// (`needTexts()` with no list asks for all, so a test may render a screen
-// without its `lazyPage`), English as the fallback. The app fetches English only when it is needed (KAN-992); the
-// tests read English texts directly (`getFixedT('en')`) and expect a missing
-// key to be known as missing at once, so here it is fetched up front.
-// onDemandBundles.fallback.render.test.tsx starts i18n afresh without it.
-const { fetchTextsWith, loadFallbackTexts, needTexts } = await import('../i18n')
-const { onDemandTexts } = await import('../i18n/bundleLoaders')
-await fetchTextsWith(onDemandTexts)
-await needTexts()
-await loadFallbackTexts()
+// KAN-438, KAN-1114 — the texts every render test starts from (German whole,
+// English as the fallback): `texts.ts` says why. A node-environment test loads
+// them only when it imports `texts.ts` itself, so the files that read no text
+// do not pay for them.
+if (typeof window !== 'undefined') await import('./texts')
