@@ -579,8 +579,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   })
 
   if (!user) return <>{children}</>
-  // KAN-946: only the shortcuts that work (the review); the grid's ↑ ↓, ⌘↵ and Space, a form's
-  // ⌘↵ and the whole Esc chain are KAN-1101's.
+  // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and
+  // Space, a form's ⌘↵, and Esc clearing a grid's selection.
   const k = (key: string) => t(`shell.shortcuts.${key}`)
   const shortcutSheet = {
     title: k('title'),
@@ -593,6 +593,10 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       { keys: ['N'], action: k('primary') },
       { keys: ['E'], action: k('edit') },
       { keys: [k('keys.enter')], action: k('open') },
+      { keys: ['⌘↵', k('keys.ctrlEnter')], action: k('newTab') },
+      { keys: ['↑', '↓'], action: k('rowFocus') },
+      { keys: [k('keys.space')], action: k('select') },
+      { keys: ['⌘↵', k('keys.ctrlEnter')], action: k('submit') },
       { keys: [k('keys.escape')], action: k('escape') },
       { keys: ['?'], action: k('sheet') },
     ],

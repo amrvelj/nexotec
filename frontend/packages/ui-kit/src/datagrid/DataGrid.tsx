@@ -104,7 +104,7 @@ export interface DataGridProps<T> {
    * `RowMenu` is what actually renders them, so the grid and a detail
    * screen's overflow render from the identical definition. */
   rowActions?: (row: T) => RowMenuGroups;
-  /** Activate a row by click, Enter or Space — distinct from `rowHref`
+  /** Activate a row by click or Enter — distinct from `rowHref`
    * (navigates) and `selection` (bulk). For a grid whose rows are *picked*
    * rather than opened: the configurator's "Find the car" browse (C-C).
    * A cell's own interactive control still wins — cells `stopPropagation`. */
@@ -343,6 +343,54 @@ export function DataGrid<T>({
     event.preventDefault();
     scrollRef.current.scrollLeft += event.deltaY;
   };
+  // KAN-1101 (§ Keyboard): one row at a time is in the tab order (a roving
+  // tabindex); ↑ ↓ move the focus from row to row, scrolling a row outside the
+  // rendered window into it first. Enter opens the row, ⌘↵ / Ctrl+↵ opens a row
+  // with a link in a new tab, Space toggles the row's selection (it never opens
+  // the row), Esc clears a selection before anything around the grid closes.
+  const [focusIndex, setFocusIndex] = useState(0);
+  const pendingFocus = useRef<number | null>(null);
+  const tabStop = tableRows.length === 0 ? -1 : Math.min(focusIndex, tableRows.length - 1);
+  const focusRow = (index: number) => {
+    setFocusIndex(index);
+    pendingFocus.current = index;
+    virtualizer.scrollToIndex?.(index);
+  };
+  useEffect(() => {
+    const index = pendingFocus.current;
+    if (index === null || !scrollRef.current) return;
+    const element = scrollRef.current.querySelector<HTMLElement>(`[data-row-index="${index}"]`);
+    if (element) {
+      pendingFocus.current = null;
+      element.focus();
+    }
+  });
+  const onRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, index: number, href: string | undefined, rowId: string, activate?: () => void) => {
+    // A key in a cell's own control (a checkbox, the row menu, a field) is that control's.
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = event.key === "ArrowDown" ? Math.min(index + 1, tableRows.length - 1) : Math.max(index - 1, 0);
+      if (next !== index) focusRow(next);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (href && (event.metaKey || event.ctrlKey)) {
+        window.open(href, "_blank", "noopener");
+      } else if (href) {
+        event.currentTarget.querySelector<HTMLAnchorElement>(":scope > a.dg-row-link")?.click();
+      } else {
+        activate?.();
+      }
+    } else if (event.key === " ") {
+      event.preventDefault();
+      if (selection) toggleOne(rowId);
+    } else if (event.key === "Escape" && selection && selection.selectedIds.size > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      selection.onSelectionChange(new Set());
+    }
+  };
+
   const onGridKeyDown = (event: React.KeyboardEvent) => {
     if (!scrollRef.current) return;
     // Home/End inside a field in a cell (an inline edit) move its caret, never the grid.
@@ -455,6 +503,12 @@ export function DataGrid<T>({
                   return (
                     <Row
                       key={row.id}
+                      index={virtualRow.index}
+                      tabStop={virtualRow.index === tabStop}
+                      onFocus={() => setFocusIndex(virtualRow.index)}
+                      onKeyDown={(event) =>
+                        onRowKeyDown(event, virtualRow.index, href, rowId, onRowActivate ? () => onRowActivate(row.original) : undefined)
+                      }
                       style={{
                         position: "absolute",
                         top: 0,
@@ -783,13 +837,31 @@ function Row({
   href,
   Link,
   onActivate,
+  index,
+  tabStop,
+  onFocus,
+  onKeyDown,
 }: {
   children: ReactNode;
   style: CSSProperties;
   href?: string;
   Link?: LinkLike;
   onActivate?: () => void;
+  index: number;
+  tabStop: boolean;
+  onFocus: () => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
 }) {
+  // KAN-1101: every row is reachable by keyboard; the grid's keys (DataGrid,
+  // `onRowKeyDown`) are the same whether the row opens, is picked or neither.
+  const focusProps = {
+    tabIndex: tabStop ? 0 : -1,
+    "data-row-index": index,
+    onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
+      if (event.target === event.currentTarget) onFocus();
+    },
+    onKeyDown,
+  };
   const rowStyle: CSSProperties = {
     ...style,
     display: "flex",
@@ -811,7 +883,7 @@ function Row({
   if (href) {
     const Component = Link ?? "a";
     return (
-      <div role="row" style={rowStyle} className="dg-row" onClick={forwardRowClickToLink}>
+      <div role="row" style={rowStyle} className="dg-row" onClick={forwardRowClickToLink} {...focusProps}>
         <Component to={href} href={href} tabIndex={-1} aria-hidden="true" className="dg-row-link" />
         {children}
       </div>
@@ -823,21 +895,15 @@ function Row({
         role="row"
         style={rowStyle}
         className="dg-row"
-        tabIndex={0}
         onClick={onActivate}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onActivate();
-          }
-        }}
+        {...focusProps}
       >
         {children}
       </div>
     );
   }
   return (
-    <div role="row" style={rowStyle} className="dg-row">
+    <div role="row" style={rowStyle} className="dg-row" {...focusProps}>
       {children}
     </div>
   );

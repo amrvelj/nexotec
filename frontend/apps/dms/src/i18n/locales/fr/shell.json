@@ -94,13 +94,19 @@
     "sidebar": "Replier ou déplier la barre latérale",
     "primary": "Créer une nouvelle entrée («Nouveau …» de la liste)",
     "edit": "Modifier la ligne ou la fiche sélectionnée",
-    "escape": "Vider la recherche ou fermer la boîte de dialogue",
+    "escape": "Vider la recherche, annuler la sélection ou fermer la boîte de dialogue",
     "open": "Ouvrir la ligne sélectionnée",
+    "newTab": "Ouvrir la ligne sélectionnée dans un nouvel onglet",
+    "rowFocus": "Déplacer le focus d'une ligne vers le haut ou le bas dans la grille",
+    "select": "Sélectionner ou désélectionner la ligne",
+    "submit": "Dans une boîte de dialogue : envoyer le formulaire",
     "sheet": "Afficher tous les raccourcis",
     "keys": {
       "ctrlK": "Ctrl+K",
       "enter": "Entrée",
-      "escape": "Échap"
+      "escape": "Échap",
+      "ctrlEnter": "Ctrl+Entrée",
+      "space": "Espace"
     }
   }
 }

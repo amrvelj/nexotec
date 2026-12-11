@@ -107,3 +107,9 @@
 [data-hidden-left] [role="columnheader"][data-pinned-edge="left"] {
   box-shadow: 1px 0 0 var(--slate-2), 18px 0 12px -6px var(--slate-25);
 }
+
+/* KAN-1101 — the row the keyboard is on (↑ ↓, § Keyboard). */
+.dg-row:focus-visible {
+  outline: 2px solid var(--focus-bd);
+  outline-offset: -2px;
+}

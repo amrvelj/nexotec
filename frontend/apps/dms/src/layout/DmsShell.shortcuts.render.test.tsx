@@ -105,5 +105,11 @@ describe('the global shortcuts through the shell (KAN-946)', () => {
     await waitFor(() => expect(sheet).toHaveTextContent(i18n.t('shell.shortcuts.primary')))
     expect(sheet).toHaveTextContent(i18n.t('shell.shortcuts.edit'))
     expect(sheet).toHaveTextContent('Strg+K')
+    // KAN-1101: the grid's and the form's keys, once they work.
+    for (const key of ['newTab', 'rowFocus', 'select', 'submit']) {
+      expect(sheet).toHaveTextContent(i18n.t(`shell.shortcuts.${key}`))
+    }
+    expect(sheet).toHaveTextContent('Leertaste')
+    expect(sheet).toHaveTextContent('Auswahl aufheben')
   })
 })
