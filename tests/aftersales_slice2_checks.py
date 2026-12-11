@@ -247,6 +247,33 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         # KAN-963 PR 15: T15's articles grid shows no price to anyone.
         "frontend/apps/dms/src/modules/parts/pages/SupplierDetailPage.render.test.tsx::«Artikel» lists his articles, each opening its page, the tab in the URL",
     ),
+    # KAN-964 PR-4: the article position — the proposal in the order of decision 105 with its
+    # source (103, 104), net or with VAT as P7 keeps it (105), a line keeps its price (106, the
+    # line's share), the package's article lines and total (135), «in the house» (200).
+    ("KAN-964", 103): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_103_a_new_line_proposes_the_price_by_hand_then_the_list_price_then_purchase_and_markup",
+        "tests/aftersales/test_kan964_article_position.py::test_check_103_without_any_price_the_field_stays_empty_and_the_advisor_types",
+    ),
+    ("KAN-964", 104): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_104_purchase_price_ten_and_a_markup_of_forty_percent_propose_fourteen",
+    ),
+    ("KAN-964", 105): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_105_a_list_price_of_one_hundred_is_net_or_gross_as_p7_keeps_it",
+    ),
+    ("KAN-964", 106): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_106_a_new_price_on_the_article_changes_no_line_that_exists",
+    ),
+    ("KAN-964", 135): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_135_the_package_lists_the_article_lines_and_order_and_package_total_the_same",
+    ),
+    ("KAN-964", 200): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_200_an_in_house_line_carries_the_purchase_price_as_cost_and_does_not_stop_rechnungsbereit",
+    ),
+    # KAN-964 PR-4, at the API: an article line's cost and a price worked out from the purchase
+    # price are left out without «see purchase prices and cost». D13 and D17 add theirs (PR-5).
+    ("KAN-964", 153): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_153_without_see_purchase_prices_the_order_shows_no_cost_and_no_price_from_the_purchase_price",
+    ),
     # KAN-1005 PR-1: the answer keeps its lines; a job with an answer is removed, never deleted;
     # the database refuses a change.
     ("KAN-1005", 213): (

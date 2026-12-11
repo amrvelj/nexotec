@@ -6634,6 +6634,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/service-orders/{order_id}/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Order Articles
+         * @description KAN-964 PR-4 (D13 «Artikel», decision 141): the Betrieb's active articles every word of `q`
+         *     finds, by number, at most 25, each with the price a new line would take now at the order's
+         *     location (decision 105, its source and basis) — no word, no article.
+         */
+        get: operations["search_order_articles_v1_service_orders__order_id__articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders/{order_id}/billing": {
         parameters: {
             query?: never;
@@ -8319,6 +8341,13 @@ export interface components {
          * @enum {string}
          */
         ArticleKind: "without_stock" | "stock";
+        /**
+         * ArticlePriceSource
+         * @description Where an article position's price came from (ruling 18: the line names its source;
+         *     decision 105's order — Parts' `PriceSource` — or typed by the advisor).
+         * @enum {string}
+         */
+        ArticlePriceSource: "manual" | "list" | "purchase_markup" | "typed";
         /** AttachValuationRequest */
         AttachValuationRequest: {
             /**
@@ -13249,6 +13278,10 @@ export interface components {
          *     `unitPrice` and the line's figures as they were shown then.
          */
         JobAnswerLineRead: {
+            /** Articleid */
+            articleId?: string | null;
+            /** Articlenumber */
+            articleNumber?: string | null;
             /**
              * Id
              * Format: uuid
@@ -13271,6 +13304,8 @@ export interface components {
             /** Text */
             text: string;
             timeUnit: components["schemas"]["LabourTimeUnit"] | null;
+            /** Unit */
+            unit?: string | null;
             unitPrice: components["schemas"]["UnitPriceRead"] | null;
             /** Workunitsperhour */
             workUnitsPerHour: string | null;
@@ -15666,6 +15701,52 @@ export interface components {
             price: string;
         };
         /**
+         * OrderArticleProposalRead
+         * @description The price a new line of the article would take now (decision 105), as Parts keeps it (net
+         *     or with VAT, P7) and from where (ruling 18).
+         */
+        OrderArticleProposalRead: {
+            /** Amount */
+            amount: string;
+            entered: components["schemas"]["PriceEntry"];
+            source: components["schemas"]["ArticlePriceSource"];
+        };
+        /**
+         * OrderArticleRead
+         * @description KAN-964 PR-4: an article as the line dialog finds it for this order (at the order's
+         *     location). `proposal` null: no price — the advisor types; a proposal worked out from the
+         *     purchase price is left out, with `purchasePrice`, for a reader without «see purchase prices
+         *     and cost» (ruling 198).
+         */
+        OrderArticleRead: {
+            /** Articlegroupname */
+            articleGroupName: string;
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Isunchecked */
+            isUnchecked: boolean;
+            /** Keptonshelf */
+            keptOnShelf: boolean;
+            /** Mayaddwithoutasking */
+            mayAddWithoutAsking: boolean;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            proposal: components["schemas"]["OrderArticleProposalRead"] | null;
+            /** Purchaseprice */
+            purchasePrice: string | null;
+            /** Unit */
+            unit: string;
+            /** Unittakesdecimals */
+            unitTakesDecimals: boolean;
+        };
+        /**
          * OrderBookingKind
          * @description The kinds of planning booking an order holds (section 3.8).
          * @enum {string}
@@ -17223,16 +17304,56 @@ export interface components {
             entry: components["schemas"]["PlatformStaffEntry"];
         };
         /**
+         * PositionArticleRead
+         * @description KAN-964 PR-4: the article of an article line — Parts' id, our number and its name as the
+         *     line keeps them (refreshed nightly on an open order), the unit's name, «in the house».
+         */
+        PositionArticleRead: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * PositionCostRead
+         * @description KAN-964 PR-4 (decisions 103, 104): an article line's cost, net — per unit and for the line,
+         *     to the Rappen. `missing`: no purchase price was kept; the cost counts as 0 («cost missing»).
+         *     Only with «see purchase prices and cost» (section 3.19; check 153): null otherwise.
+         */
+        PositionCostRead: {
+            /** Linecost */
+            lineCost: string;
+            /** Missing */
+            missing: boolean;
+            /** Unitcost */
+            unitCost: string;
+        };
+        /**
          * PositionCreate
-         * @description D13 «Position»: labour at a fixed price, labour by time, or text.
+         * @description D13 «Position»: labour at a fixed price, labour by time, text, or an article.
          *
          *     Labour names its category. By time, `time` is typed in the Betrieb's unit
          *     at the order's location (hours or work units); `timeUnit`, when sent, is
          *     the unit the screen showed, and a different unit in force is refused
          *     rather than read in the wrong one. A price left out is proposed from the
          *     Betrieb's labour rates (by time); a typed price leads, net or gross.
+         *
+         *     KAN-964 PR-4: an article names `articleId` and its `quantity` in the
+         *     article's unit; a price left out is the one Parts proposes now (decision
+         *     105); an empty `text` is the article's name.
          */
         PositionCreate: {
+            /** Articleid */
+            articleId?: string | null;
             /**
              * Checkneeded
              * @default false
@@ -17247,8 +17368,13 @@ export interface components {
             /** Labourcategoryid */
             labourCategoryId?: string | null;
             priceEntered?: components["schemas"]["PriceEntry"] | null;
-            /** Text */
-            text: string;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
             /** Time */
             time?: string | null;
             timeUnit?: components["schemas"]["LabourTimeUnit"] | null;
@@ -17297,11 +17423,13 @@ export interface components {
          * PositionKind
          * @enum {string}
          */
-        PositionKind: "labour_fixed" | "labour_time" | "text";
+        PositionKind: "labour_fixed" | "labour_time" | "text" | "article";
         /** PositionRead */
         PositionRead: {
+            article?: components["schemas"]["PositionArticleRead"] | null;
             /** Checkneeded */
             checkNeeded: boolean;
+            cost?: components["schemas"]["PositionCostRead"] | null;
             /** Doneat */
             doneAt?: string | null;
             /** Doneby */
@@ -17338,12 +17466,15 @@ export interface components {
             lineGross: string | null;
             /** Linenet */
             lineNet: string | null;
+            priceSource?: components["schemas"]["ArticlePriceSource"] | null;
             /** Pricedat */
             pricedAt: string | null;
             /** Pricedby */
             pricedBy: string | null;
             /** Pricedbylabel */
             pricedByLabel?: string | null;
+            /** Quantity */
+            quantity?: string | null;
             rateSource: components["schemas"]["RateSource"] | null;
             /** Ratevalidfrom */
             rateValidFrom: string | null;
@@ -17374,7 +17505,8 @@ export interface components {
         /**
          * PositionUpdate
          * @description Change a position. A field left out stays; `unitPrice: null` on labour
-         *     by time takes the proposed rate again.
+         *     by time takes the proposed rate again, on an article the price Parts
+         *     proposes now. An article line's `quantity` is its own (KAN-964 PR-4).
          */
         PositionUpdate: {
             /** Checkneeded */
@@ -17387,6 +17519,8 @@ export interface components {
             /** Labourcategoryid */
             labourCategoryId?: string | null;
             priceEntered?: components["schemas"]["PriceEntry"] | null;
+            /** Quantity */
+            quantity?: string | null;
             /** Text */
             text?: string | null;
             /** Time */
@@ -39176,6 +39310,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_order_articles_v1_service_orders__order_id__articles_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderArticleRead"][];
                 };
             };
             /** @description Validation Error */

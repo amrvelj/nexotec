@@ -49,7 +49,7 @@ review warns `…_recipient_without_address`; D2 = A), the car (its record and V
 reading then: the latest stay's departure reading, else its arrival reading; its current plate
 through Vehicle's guard, read once, logged and not counted — Anto's D4 = A, ADR-085 amended) and
 per line the
-quantity, its unit, the article and the cost (both null until the article position, criterion 1).
+quantity, its unit, the article and the cost (`billing_package.article_cost`; null on labour and text).
 Values, never links: changing the contact or the car afterwards changes no version.
 """
 
@@ -88,6 +88,7 @@ from app.aftersales.models.service_order import (
 )
 from app.aftersales.services import order_money, workshop_status
 from app.aftersales.services.billing_package import (
+    article_cost,
     billed_quantity,
     invoices_of,
     mileage_of,
@@ -720,13 +721,11 @@ def _package_lines(lines: list[BilledLine]) -> list[dict[str, Any]]:
                 "text": position.text,
                 "minutes": str(billed.minutes) if billed.minutes is not None else None,
                 # KAN-964 criterion 7 (check 135): the quantity billed in the line's unit
-                # (`piece` for a fixed price), the article and the cost per line. Labour and text
-                # have no article and no cost; both come with the article position (criterion 1).
+                # (`piece` for a fixed price, the unit's name for an article), the article and the
+                # cost per line (PR-4, criterion 1). Labour and text have no article and no cost.
                 "quantity": str(quantity) if quantity is not None else None,
                 "unit": unit,
-                "articleId": None,
-                "articleNumber": None,
-                "cost": None,
+                **article_cost(position),
                 "unitPriceNet": str(price.shown(PriceEntry.NET)) if price else None,
                 "unitPriceGross": str(price.shown(PriceEntry.GROSS)) if price else None,
                 "vatRate": str(price.vat_rate) if price else None,

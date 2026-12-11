@@ -30,6 +30,7 @@ from app.aftersales.schemas.service_order import (
     JobCreate,
     JobUpdate,
     LabourRateProposalRead,
+    OrderArticleRead,
     PaymentCorrectionCreate,
     PositionCreate,
     PositionUpdate,
@@ -75,8 +76,9 @@ from app.core.config import get_settings
 from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import ModuleCode, may_read, require_entitlement, require_read, require_write
 from app.db import get_db, get_session_factory
+from app.parts.public import search_articles
 from app.planning.public import ConfirmedWarning
 from app.platform.public import get_active_user_acting_in
 from app.vehicle.public import has_vehicle_data_connection
@@ -104,9 +106,17 @@ def _locked(db: Session, principal: Principal, order_id: uuid.UUID, if_match: in
     return order
 
 
+def _sees_cost(principal: Principal) -> bool:
+    """«See purchase prices and cost» (section 3.19, ruling 198; check 153): an article line's cost."""
+
+    return may_read("parts_purchase_prices", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager)
+
+
 def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> ServiceOrderRead:
     order = service.get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
-    return order_read.order_read(db, order=order, group_id=principal.group_id, reader_id=principal.user_id)
+    return order_read.order_read(
+        db, order=order, group_id=principal.group_id, reader_id=principal.user_id, sees_cost=_sees_cost(principal)
+    )
 
 
 def _read_after(
@@ -116,7 +126,8 @@ def _read_after(
     and worked out — the write added or deleted none of those rows after it."""
 
     return order_read.order_read(
-        db, order=order, group_id=principal.group_id, refreshed=refreshed, reader_id=principal.user_id
+        db, order=order, group_id=principal.group_id, refreshed=refreshed, reader_id=principal.user_id,
+        sees_cost=_sees_cost(principal),
     )
 
 
@@ -194,7 +205,9 @@ def create_service_order(
         vehicle_id=body.vehicle_id,
         vehicle_configuration_id=body.vehicle_configuration_id,
     )
-    return order_read.order_read(db, order=order, group_id=principal.group_id, reader_id=principal.user_id)
+    return order_read.order_read(
+        db, order=order, group_id=principal.group_id, reader_id=principal.user_id, sees_cost=_sees_cost(principal)
+    )
 
 
 @router.get(
@@ -305,6 +318,23 @@ def get_labour_rate_proposal(
     order = service.get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
     proposal = positions.propose_rate(db, order=order, category_id=labour_category_id)
     return order_read.proposal_read(proposal, positions.time_unit_in_force(db, order=order))
+
+
+@router.get("/service-orders/{order_id}/articles", response_model=list[OrderArticleRead])
+def search_order_articles(
+    order_id: uuid.UUID,
+    q: str = Query(default="", max_length=200),
+    principal: Principal = Depends(require_read(_READ)),
+    db: Session = Depends(get_db),
+):
+    """KAN-964 PR-4 (D13 «Artikel», decision 141): the Betrieb's active articles every word of `q`
+    finds, by number, at most 25, each with the price a new line would take now at the order's
+    location (decision 105, its source and basis) — no word, no article."""
+
+    order = service.get_order_or_404(db, tenant_id=principal.tenant_id, order_id=order_id)
+    sees_cost = _sees_cost(principal)
+    found = search_articles(db, dealership_id=order.tenant_id, location_id=order.location_id, q=q)
+    return [order_read.article_read(article, sees_cost=sees_cost) for article in found]
 
 
 # --- the customer's answer (KAN-811) -----------------------------------------------------------
@@ -659,6 +689,8 @@ def add_position(
             unit_price=body.unit_price,
             price_entered=body.price_entered,
             check_needed=body.check_needed,
+            article_id=body.article_id,
+            quantity=body.quantity,
         ),
         confirmed=body.confirm_while_clocked,
     )
@@ -712,6 +744,8 @@ def change_position(
             unit_price=body.unit_price,
             price_entered=body.price_entered,
             check_needed=body.check_needed,
+            quantity=body.quantity,
+            quantity_set="quantity" in sent,
             category_set="labour_category_id" in sent,
             time_set="time" in sent,
             price_set="unit_price" in sent,

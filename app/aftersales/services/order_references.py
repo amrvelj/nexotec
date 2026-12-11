@@ -40,6 +40,9 @@ three-column pattern. Aftersales reads them only through each owner's
   billing, cancelled — table 3.1) keep the name they were billed under and are
   only restamped, so the gauge stays true. Prices and rate provenance are
   never touched (ruling 178).
+- **An article line's article** (KAN-964 PR-4): the same job re-reads each
+  article line's number and name through `parts.public.article_labels`, open
+  orders taking the current ones, frozen orders restamped only.
 - **A write racing a merge** is serialised by a transaction advisory lock on
   the contact's or the car's id (`service_order.lock_order_contacts`, `lock_order_vehicle`),
   which creating an order and changing its people take before they read the
@@ -85,6 +88,7 @@ from app.core.base import utcnow
 from app.core.errors import NotFoundError
 from app.core.merge_chain import locked_end_of_chain
 from app.core.outbox_model import OutboxMessage
+from app.parts.public import article_labels
 from app.platform.public import get_location_labels, get_user_display_labels, labour_category_labels
 from app.vehicle.public import (
     find_merged_vehicle_ids,
@@ -370,6 +374,59 @@ def _refresh_position_labels(
         report.restamped += len(restamp)
 
 
+def _refresh_article_labels(
+    db: Session, batch: list[ServiceOrder], *, now: dt.datetime, report: RefreshReport
+) -> None:
+    """KAN-964 PR-4 (rule 2): the article lines of `batch`'s orders take their article's current
+    number and name on an open order, a frozen order's keep theirs; both are restamped — as a
+    labour position's category name (KAN-845). Prices and costs are never touched (decision 107)."""
+
+    orders = {order.id: order for order in batch}
+    positions = list(
+        db.scalars(
+            select(ServiceOrderPosition)
+            .where(ServiceOrderPosition.service_order_id.in_(orders), ServiceOrderPosition.article_id.is_not(None))
+            .order_by(ServiceOrderPosition.id)
+            .with_for_update(key_share=True, skip_locked=True)
+        )
+    )
+    if not positions:
+        return
+    by_tenant: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for position in positions:
+        assert position.article_id is not None
+        by_tenant.setdefault(position.tenant_id, set()).add(position.article_id)
+    labels = {
+        tenant_id: article_labels(db, dealership_id=tenant_id, article_ids=ids) for tenant_id, ids in by_tenant.items()
+    }
+    restamp: list[uuid.UUID] = []
+    for position in positions:
+        assert position.article_id is not None
+        found = labels[position.tenant_id].get(position.article_id)
+        if found is None:
+            report.positions_unresolved.append(position.id)
+            continue
+        name = found.name[:LABEL_LENGTH]
+        if (found.number, name) == (position.article_number, position.article_label):
+            restamp.append(position.id)
+        elif orders[position.service_order_id].state not in OPEN_STATES:
+            report.positions_kept.append(position.id)
+            restamp.append(position.id)
+        else:
+            report.positions_changed.append((position.id, position.article_label, name))
+            position.article_number, position.article_label = found.number, name
+            position.article_label_refreshed_at = now
+    db.flush()
+    if restamp:
+        db.execute(
+            update(ServiceOrderPosition)
+            .where(ServiceOrderPosition.id.in_(restamp))
+            .values(article_label_refreshed_at=now, updated_at=ServiceOrderPosition.updated_at)
+            .execution_options(synchronize_session=False)
+        )
+        report.restamped += len(restamp)
+
+
 def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = None) -> RefreshReport:
     """Re-read every order's labels — its three contacts, its car and its
     location — and its labour positions' category names, in id order, one
@@ -439,6 +496,7 @@ def refresh_order_labels(db: Session, *, commit: Callable[[], None] | None = Non
             )
             report.restamped += len(order_ids)
         _refresh_position_labels(db, batch, now=now, report=report)
+        _refresh_article_labels(db, batch, now=now, report=report)
         _refresh_stay_labels(db, batch, now=now, report=report)
         _refresh_clock_labels(db, batch, now=now, report=report)
         finish()
@@ -552,6 +610,8 @@ _STAMP_COLUMNS = (
     # KAN-866: the responsible advisor's name.
     ServiceOrder.advisor_label_refreshed_at,
     ServiceOrderPosition.labour_category_label_refreshed_at,
+    # KAN-964 PR-4: an article line's copy of its article's number and name.
+    ServiceOrderPosition.article_label_refreshed_at,
     # KAN-813: the stay's copies of its car and location.
     ServiceStay.vehicle_label_refreshed_at,
     ServiceStay.location_label_refreshed_at,

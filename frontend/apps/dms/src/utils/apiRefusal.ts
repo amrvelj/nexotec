@@ -635,6 +635,10 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_job_time_clocked',
       'service_order_labour_category_unknown',
       'service_order_labour_rate_missing',
+      // KAN-964 PR-4 — the article on the job.
+      'service_order_article_inactive',
+      'service_order_article_price_missing',
+      'service_order_article_unknown',
       'service_order_position_incomplete',
       'service_order_position_time_clocked',
       'service_order_price_negative',
