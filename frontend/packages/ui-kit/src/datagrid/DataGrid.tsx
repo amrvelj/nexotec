@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
@@ -10,11 +10,10 @@ import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
-import { forwardRowClickToLink } from "./rowClick";
+import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { useHiddenSides } from "./useHiddenSides";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 
-type LinkLike = ComponentType<{ to: string; children?: ReactNode; style?: CSSProperties; className?: string }>;
 
 const ACTION_COLUMN_WIDTH = 48;
 const SELECTION_COLUMN_WIDTH = 40;
@@ -343,53 +342,14 @@ export function DataGrid<T>({
     event.preventDefault();
     scrollRef.current.scrollLeft += event.deltaY;
   };
-  // KAN-1101 (§ Keyboard): one row at a time is in the tab order (a roving
-  // tabindex); ↑ ↓ move the focus from row to row, scrolling a row outside the
-  // rendered window into it first. Enter opens the row, ⌘↵ / Ctrl+↵ opens a row
-  // with a link in a new tab, Space toggles the row's selection (it never opens
-  // the row), Esc clears a selection before anything around the grid closes.
-  const [focusIndex, setFocusIndex] = useState(0);
-  const pendingFocus = useRef<number | null>(null);
-  const tabStop = tableRows.length === 0 ? -1 : Math.min(focusIndex, tableRows.length - 1);
-  const focusRow = (index: number) => {
-    setFocusIndex(index);
-    pendingFocus.current = index;
-    virtualizer.scrollToIndex?.(index);
-  };
-  useEffect(() => {
-    const index = pendingFocus.current;
-    if (index === null || !scrollRef.current) return;
-    const element = scrollRef.current.querySelector<HTMLElement>(`[data-row-index="${index}"]`);
-    if (element) {
-      pendingFocus.current = null;
-      element.focus();
-    }
+  // KAN-1101 (§ Keyboard): the rows' keys (DataGridRow.tsx, `useRowKeys`).
+  const { tabStop, setFocusIndex, onRowKeyDown } = useRowKeys({
+    rowCount: tableRows.length,
+    scrollRef,
+    scrollToIndex: (index) => virtualizer.scrollToIndex?.(index),
+    selection,
+    toggleOne,
   });
-  const onRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, index: number, href: string | undefined, rowId: string, activate?: () => void) => {
-    // A key in a cell's own control (a checkbox, the row menu, a field) is that control's.
-    if (event.target !== event.currentTarget) return;
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const next = event.key === "ArrowDown" ? Math.min(index + 1, tableRows.length - 1) : Math.max(index - 1, 0);
-      if (next !== index) focusRow(next);
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      if (href && (event.metaKey || event.ctrlKey)) {
-        window.open(href, "_blank", "noopener");
-      } else if (href) {
-        event.currentTarget.querySelector<HTMLAnchorElement>(":scope > a.dg-row-link")?.click();
-      } else {
-        activate?.();
-      }
-    } else if (event.key === " ") {
-      event.preventDefault();
-      if (selection) toggleOne(rowId);
-    } else if (event.key === "Escape" && selection && selection.selectedIds.size > 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      selection.onSelectionChange(new Set());
-    }
-  };
 
   const onGridKeyDown = (event: React.KeyboardEvent) => {
     if (!scrollRef.current) return;
@@ -828,84 +788,6 @@ function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void })
       onMouseDown={onMouseDown}
       onClick={(e) => e.stopPropagation()} // a resize drag's own trailing click must not also toggle sort
     />
-  );
-}
-
-function Row({
-  children,
-  style,
-  href,
-  Link,
-  onActivate,
-  index,
-  tabStop,
-  onFocus,
-  onKeyDown,
-}: {
-  children: ReactNode;
-  style: CSSProperties;
-  href?: string;
-  Link?: LinkLike;
-  onActivate?: () => void;
-  index: number;
-  tabStop: boolean;
-  onFocus: () => void;
-  onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
-}) {
-  // KAN-1101: every row is reachable by keyboard; the grid's keys (DataGrid,
-  // `onRowKeyDown`) are the same whether the row opens, is picked or neither.
-  const focusProps = {
-    tabIndex: tabStop ? 0 : -1,
-    "data-row-index": index,
-    onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
-      if (event.target === event.currentTarget) onFocus();
-    },
-    onKeyDown,
-  };
-  const rowStyle: CSSProperties = {
-    ...style,
-    display: "flex",
-    alignItems: "center",
-    borderBottom: `1px solid ${slate[1]}`,
-    ...(onActivate && !href ? { cursor: "pointer" } : {}),
-  };
-  // "A link inside a cell wins over the row click" (§ The Data Grid) is
-  // impossible if the row itself IS the `<a>` — a real link rendered by a
-  // cell's own `cell` renderer would then be an invalid `<a>` nested inside
-  // another `<a>`, and the browser resolves that by ignoring the inner one
-  // entirely. Instead the row-level link is a plain sibling, absolutely
-  // positioned to cover the row and placed FIRST in the DOM (`.dg-row-link`
-  // in datagrid.css); cell content renders after it, unpositioned, so it
-  // stays out of that stacking level UNLESS a specific cell explicitly
-  // opts a real link/button into it with its own `position: relative` —
-  // exactly the escape hatch a future "this cell IS a link" column needs.
-  // KAN-946: a click a pinned (sticky) cell caught goes to the link (rowClick.ts).
-  if (href) {
-    const Component = Link ?? "a";
-    return (
-      <div role="row" style={rowStyle} className="dg-row" onClick={forwardRowClickToLink} {...focusProps}>
-        <Component to={href} href={href} tabIndex={-1} aria-hidden="true" className="dg-row-link" />
-        {children}
-      </div>
-    );
-  }
-  if (onActivate) {
-    return (
-      <div
-        role="row"
-        style={rowStyle}
-        className="dg-row"
-        onClick={onActivate}
-        {...focusProps}
-      >
-        {children}
-      </div>
-    );
-  }
-  return (
-    <div role="row" style={rowStyle} className="dg-row" {...focusProps}>
-      {children}
-    </div>
   );
 }
 
