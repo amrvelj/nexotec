@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, FileText, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { ServiceOrderJobAnswerRead, ServiceOrderJobRead } from '../../../../api/types'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 
@@ -89,7 +89,7 @@ export function AnsweredLinesTable({ lines, testId }: { lines: AnsweredLine[]; t
     if (line.kind === 'text' || line.quantity == null) return ''
     if (line.kind === 'labour_fixed') return '1'
     // KAN-964 PR-4: an article's quantity in its unit, as kept.
-    if (line.kind === 'article') return [String(decimal(line.quantity)), line.unit].filter(Boolean).join(' ')
+    if (line.kind === 'article') return [formatNumber(decimal(line.quantity)), line.unit].filter(Boolean).join(' ')
     return line.timeUnit ? formatLabourTime(t, line.quantity, line.timeUnit) : line.quantity
   }
   return (

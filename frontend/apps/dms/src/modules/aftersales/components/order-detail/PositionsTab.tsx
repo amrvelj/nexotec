@@ -11,7 +11,7 @@ import type {
   ServiceOrderRead,
 } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
@@ -90,7 +90,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
     // KAN-964 PR-4: an article's quantity in its unit.
     if (position.kind === 'article') {
       if (position.quantity == null) return '—'
-      const shown = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(decimal(position.quantity))
+      const shown = formatNumber(decimal(position.quantity))
       return position.article ? `${shown} ${position.article.unit}` : shown
     }
     return position.time ? formatLabourTime(t, position.time.quantity, position.time.unit) : '—'
