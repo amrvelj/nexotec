@@ -635,6 +635,8 @@ export type ServiceOrderCancel = Schemas['ServiceOrderCancel']
 export type ServiceOrderJobRead = Schemas['JobRead']
 export type ServiceOrderJobCreate = Schemas['JobCreate']
 export type ServiceOrderPositionRead = Schemas['PositionRead']
+// KAN-964 PR-5: an article as D13's search finds it for an order.
+export type OrderArticleRead = Schemas['OrderArticleRead']
 export type ServiceOrderPositionCreate = Schemas['PositionCreate']
 export type ServiceOrderPositionUpdate = Schemas['PositionUpdate']
 export type ServiceOrderPayerTotalRead = Schemas['PayerTotalRead']
