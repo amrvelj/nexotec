@@ -160,6 +160,35 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
     )
   })
 
+  it('says the storno is repeated once the connection is on, when a marketplace still holds the car (KAN-766)', async () => {
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /\/purchase\/storno$/,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict',
+              message: 'The autoscout24 connection is switched off.',
+              details: { reason: 'marketplace_connection_disabled', channel: 'autoscout24' },
+            },
+          }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderTab(BOUGHT, { onPurchaseStornoed: vi.fn() })
+    await openPurchaseBlock(user)
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') }))
+    await user.type(
+      screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.storno.reasonLabel')) }),
+      'Falsch gebucht',
+    )
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.submit') }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toBe(i18n.t('stockDetail.purchase.storno.connectionDisabled', { channel: 'AutoScout24' }))
+  })
+
   it('says nothing more when the car was published nowhere', async () => {
     installFakeBackend([{ method: 'POST', match: /\/purchase\/storno$/, handler: () => STORNOED }])
     const onPurchaseStornoed = vi.fn()

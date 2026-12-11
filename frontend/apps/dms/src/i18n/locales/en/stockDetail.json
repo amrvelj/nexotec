@@ -105,7 +105,8 @@
       "withdrawnTitle": "Removed from publication",
       "withdrawnBody": "The purchase is cancelled. The vehicle was removed from publication: {{channels}}.",
       "withdrawnOk": "OK",
-      "withdrawnWebsite": "own website"
+      "withdrawnWebsite": "own website",
+      "connectionDisabled": "The {{channel}} connection is switched off, and {{channel}} still shows the vehicle. Switch it on under Administration › Integrations, then cancel the purchase again: the vehicle is withdrawn everywhere as it is."
     },
     "missing": {
       "supplier": "Choose a supplier.",

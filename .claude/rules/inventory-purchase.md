@@ -48,7 +48,10 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   left stock, a contract on the car that requested its invoice (from Stock's contract projection,
   `events-stock-sales.md`), or — before anything is written — a channel whose marketplace still
   holds the listing while the Betrieb has no enabled connection for it (409
-  `marketplace_connection_disabled`, KAN-735's rule for the dealer's unpublish).
+  `marketplace_connection_disabled`, KAN-735's rule for the dealer's unpublish; the dialog says to
+  switch it on and storno again). That refusal is the builder's recommendation, put to Anto on
+  KAN-766 (2026-12-11) — the alternative is KAN-718's: unpublish locally, record it as not
+  delivered, tell the user.
 - **The storno takes the car off every channel by itself** (Anto, KAN-766, 2026-12-11, superseding
   KAN-747's refusal `purchase_storno_published`): each published marketplace through
   `publishing.record_unpublished` (its `unpublished` fact; the feed withdraws it there) and the

@@ -657,6 +657,37 @@ def test_storno_of_a_published_car_takes_it_off_the_marketplace_and_the_website_
     assert audit.after["withdrawnFrom"] == ["autoscout24", "website"]
 
 
+def test_storno_of_a_car_the_marketplace_holds_goes_through_while_its_connection_is_on(client, db_session):
+    """KAN-766: the marketplace still shows the car (`at_marketplace`) and the
+    Betrieb's connection is enabled, so the feed can withdraw it — the storno
+    unpublishes it like any published car (the refusal is only for a
+    connection that is off)."""
+    from app.integration.models.connection import ConnectionStatus
+    from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
+    from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
+    from tests.inventory.test_inventory_marketplace_transmission import _make_connection, _make_provider
+
+    token = _token(client)
+    item = _bought(client, db_session, token)
+    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
+    tenant_id = db_session.get(StockItem, uuid.UUID(item["id"])).tenant_id
+    connection = _make_connection(db_session, _make_provider(db_session), tenant_id=tenant_id)
+    db_session.add(
+        IntegrationSecretRef(
+            connection_id=connection.id, slot=SecretSlot.PASSWORD, secret_ref=f"infisical://{uuid.uuid4()}"
+        )
+    )
+    connection.status = ConnectionStatus.CONNECTED
+    db_session.commit()
+
+    response = _storno(client, token, item)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["withdrawnFrom"] == ["autoscout24"]
+    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
+    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
+
+
 def test_storno_of_a_car_published_nowhere_names_no_channel(client, db_session):
     token = _token(client)
     item = _bought(client, db_session, token)

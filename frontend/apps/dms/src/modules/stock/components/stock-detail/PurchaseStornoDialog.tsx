@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { Button, Checkbox, Group, Modal, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
+import { ApiError, api } from '../../../../api/client'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { PurchaseStornoRead, StockItemRead } from '../../../../api/types'
@@ -90,7 +90,16 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
       onClose()
       if (updated.withdrawnFrom.length > 0) setWithdrawnFrom(updated.withdrawnFrom)
     } catch (err) {
-      setSubmitError(apiRefusalText(t, err, 'stockDetail.purchase.storno.failed'))
+      // KAN-766: the storno's own way out — switch the connection on, then
+      // storno again (the general refusal text says «then unpublish»).
+      if (err instanceof ApiError && err.details?.reason === 'marketplace_connection_disabled') {
+        const channel = String(err.details.channel ?? '')
+        setSubmitError(
+          t('stockDetail.purchase.storno.connectionDisabled', { channel: MARKETPLACE_NAMES[channel] ?? channel }),
+        )
+      } else {
+        setSubmitError(apiRefusalText(t, err, 'stockDetail.purchase.storno.failed'))
+      }
     } finally {
       setSubmitting(false)
     }

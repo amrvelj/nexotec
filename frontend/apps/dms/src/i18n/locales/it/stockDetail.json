@@ -105,7 +105,8 @@
       "withdrawnTitle": "Ritirato dalla pubblicazione",
       "withdrawnBody": "L'acquisto è stornato. Il veicolo è stato ritirato dalla pubblicazione: {{channels}}.",
       "withdrawnOk": "OK",
-      "withdrawnWebsite": "sito web proprio"
+      "withdrawnWebsite": "sito web proprio",
+      "connectionDisabled": "Il collegamento con {{channel}} è disattivato e {{channel}} mostra ancora il veicolo. Lo attivi in Amministrazione › Integrazioni e poi storni di nuovo l'acquisto: il veicolo viene così ritirato ovunque."
     },
     "missing": {
       "supplier": "Scelga un fornitore.",
