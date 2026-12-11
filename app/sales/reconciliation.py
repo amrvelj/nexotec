@@ -253,9 +253,9 @@ def deal_row_checks() -> list[StateCheck]:
     """KAN-408 (rule 10): a deal row that disagrees with its live entity."""
 
     contract_row = StateCheck(
-        label="sales_deal row differs from its contract (buyer, car, stock number, seller, number, status or "
-        "documents), "
-        "or names a cancelled contract whose offer is free again",
+        # KAN-1131: a label fits reconciliation_orphan.check_label (128);
+        # the columns compared are _row_differs_from's, not listed here.
+        label="sales_deal row differs from its contract's grid columns, or names a cancelled contract",
         source_model=SalesDeal,
         source_row_id_column=SalesDeal.id,
         where=lambda: SalesDeal.contract_id.is_not(None)
@@ -271,9 +271,7 @@ def deal_row_checks() -> list[StateCheck]:
         .exists(),
     )
     offer_row = StateCheck(
-        label="sales_deal row differs from its offer (buyer, car, stock number, seller, number, status or "
-        "documents), "
-        "or shows the offer while it has a live contract",
+        label="sales_deal row differs from its offer's grid columns, or shows an offer with a live contract",
         source_model=SalesDeal,
         source_row_id_column=SalesDeal.id,
         where=lambda: SalesDeal.contract_id.is_(None)
