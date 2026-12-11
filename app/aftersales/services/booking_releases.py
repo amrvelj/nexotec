@@ -193,6 +193,8 @@ def _publish_decided(
                 "cause": cause.value,
                 "jobId": str(job_id) if job_id is not None else None,
                 "jobName": job.name if job is not None else None,
+                # KAN-1121: n of «Ergänzung n» beside the plain name, null on any other job (ADR-345).
+                "jobAdditionNumber": job.addition_number if job is not None else None,
                 "decidedBy": str(actor_id) if actor_id is not None else None,
                 "advisorUserId": str(order.advisor_user_id) if order.advisor_user_id is not None else None,
                 "bookingIds": [str(row.booking_id) for row in rows],

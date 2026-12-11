@@ -57,6 +57,7 @@
     "denied": "Il browser blocca le notifiche di Nexotec. Le consenta nelle impostazioni del browser.",
     "failed": "Non è stato possibile configurare il push su questo dispositivo."
   },
+  "additionJob": "Integrazione {{number}}: {{name}}",
   "events": {
     "newDeviceLogin": {
       "title": "Accesso da un nuovo dispositivo",

@@ -169,6 +169,15 @@ def _workshop_job_link(payload: dict) -> str:
     return f"/workshop/jobs/{uuid.UUID(str(payload['jobId']))}"
 
 
+def _job_addition_number(payload: dict) -> dict[str, int]:
+    """KAN-1121 (ADR-345): an addition job's n travels beside its plain name, and the SPA words
+    «Ergänzung n: <name>» in the reader's language. Absent on any other job, and on a fact
+    stated before the key existed: such a notification reads its plain name, as before."""
+
+    number = payload.get("jobAdditionNumber")
+    return {"jobAdditionNumber": int(number)} if number is not None else {}
+
+
 def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage) -> None:
     """KAN-861 (ruling 48): Aftersales' fact that the customer stopped a job
     whose clocks ran becomes each clocked person's `assignment` notification —
@@ -189,6 +198,7 @@ def handle_service_order_job_stopped_message(db: Session, message: OutboxMessage
         # The job's name as the desk typed it, cut to the parameter bound (FR-A-50: the
         # push carries the title only, never this text).
         "jobName": str(message.payload["jobName"])[:64],
+        **_job_addition_number(message.payload),
     }
     for user_id in people:
         if user_id not in acting:
@@ -235,6 +245,7 @@ def handle_service_order_position_done_message(db: Session, message: OutboxMessa
         # As typed at the desk, cut to the parameter bound (FR-A-50: the push carries the
         # title only, never these texts).
         "jobName": str(message.payload["jobName"])[:64],
+        **_job_addition_number(message.payload),
         "positionText": str(message.payload["positionText"])[:64],
     }
     if done_for and uuid.UUID(done_by) in acting:
@@ -413,6 +424,7 @@ def handle_service_order_booking_release_decided_message(db: Session, message: O
             # The job's name as the desk typed it, cut to the parameter bound (FR-A-50: the
             # push carries the title only, never this text).
             "jobName": str(payload.get("jobName") or "")[:64],
+            **_job_addition_number(payload),
             # A closed code: the bundle words the body per cause (i18next's context).
             "cause": cause,
             "count": len(payload.get("bookingIds") or []),
