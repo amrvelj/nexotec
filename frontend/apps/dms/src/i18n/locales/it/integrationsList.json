@@ -112,5 +112,19 @@
       "pneu": "Pneumatici e cerchi",
       "energielabel": "Etichetta energetica"
     }
+  },
+  "deliveryReports": {
+    "label": "Rapporti di consegna",
+    "ready": "Configurati",
+    "notSetUp": "Non configurati — i messaggi restano «Inviato»",
+    "unavailable": "Non ancora disponibili — i messaggi restano «Inviato»",
+    "webhookUrl": "URL del webhook",
+    "verifyToken": "Token di verifica",
+    "copy": "Copiare",
+    "copied": "Copiato",
+    "metaSteps": "Nella sua app Meta, sotto WhatsApp › Configurazione, inserisca l'URL del webhook e il token di verifica, si abboni al campo «messages» e imposti qui l'App Secret della sua app (Impostazioni dell'app › Di base).",
+    "appSecretHint": "Facoltativo. Serve solo ai rapporti di consegna; WhatsApp invia anche senza.",
+    "title": "Configurare i rapporti di consegna — {{provider}}",
+    "done": "Fatto"
   }
 }

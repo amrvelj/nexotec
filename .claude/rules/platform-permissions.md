@@ -40,4 +40,5 @@ platform-users.md (KAN-615). Last verified against main@ddd3bda (2026-12-07). --
   role table.
 - **Money rows exclude the technician** (KAN-869): stock, sales, valuation rows read `_NOT_TECHNICIAN`; routers
   gate with `require_read` (`test_technician_reads_no_money.py`).
+- Reading is the Betrieb's setting: `platform-read-access.md`.
 - No policy limits in v1 (D-A-18): no `dealer_policy_limit`, screen or row.

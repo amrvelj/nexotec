@@ -133,5 +133,8 @@
   "service_order_clock_outside_stay": "Das Fahrzeug war nicht während der ganzen Zeit hier; Arbeitszeit liegt zwischen Annahme und Abgabe.",
   "service_order_billing_vehicle_record_missing": "Der Fahrzeugdatensatz des Auftrags kann nicht gelesen werden: Das Paket kann das Fahrzeug nicht benennen. Bitte den Support informieren.",
   "service_order_addition_taken_over": "Die angenommenen Änderungen dieser Ergänzung sind schon in die Gruppe übernommen. Ändern Sie dort die Positionen.",
-  "service_order_addition_not_more": "Diese Position fragt eine Änderung einer angenommenen Position an. Kostet sie nicht mehr als angenommen, ändern Sie die angenommene Position selbst."
+  "service_order_addition_not_more": "Diese Position fragt eine Änderung einer angenommenen Position an. Kostet sie nicht mehr als angenommen, ändern Sie die angenommene Position selbst.",
+  "service_order_article_inactive": "Dieser Artikel ist nicht mehr aktiv und kommt auf keinen Auftrag.",
+  "service_order_article_price_missing": "Für diesen Artikel ist an diesem Standort kein Preis erfasst. Erfassen Sie den Preis.",
+  "service_order_article_unknown": "Dieser Artikel gehört nicht zu diesem Betrieb."
 }

@@ -17,11 +17,13 @@
   "kind": {
     "labour_fixed": "Travail",
     "labour_time": "Travail",
-    "text": "Texte"
+    "text": "Texte",
+    "article": "Article"
   },
   "kindDetail": {
     "labour_fixed": "prix fixe",
-    "labour_time": "au temps"
+    "labour_time": "au temps",
+    "article": "N° art. {{number}}"
   },
   "timeUnit": {
     "hours": "h",

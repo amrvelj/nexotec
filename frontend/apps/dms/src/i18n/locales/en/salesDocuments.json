@@ -52,7 +52,10 @@
     },
     "status": {
       "sent": "Sent",
-      "failed": "Not delivered"
+      "failed": "Not delivered",
+      "delivered": "Delivered",
+      "undelivered": "Not delivered",
+      "read": "Read"
     },
     "chip": "{{status}} · {{channel}} · {{date}}",
     "success": "The document was sent by {{channel}}.",

@@ -133,5 +133,8 @@
   "service_order_clock_outside_stay": "Il veicolo non era qui per tutto quel tempo; il tempo di lavoro si colloca tra la sua accettazione e la sua consegna.",
   "service_order_billing_vehicle_record_missing": "La scheda del veicolo dell'ordine non può essere letta: il pacchetto non può indicare il veicolo. Informi il supporto.",
   "service_order_addition_taken_over": "Le modifiche accettate di questa integrazione sono già riprese nel gruppo. Modifichi lì le posizioni.",
-  "service_order_addition_not_more": "Questa posizione chiede una modifica di una posizione accettata. Se non costa più di quanto accettato, modifichi direttamente la posizione accettata."
+  "service_order_addition_not_more": "Questa posizione chiede una modifica di una posizione accettata. Se non costa più di quanto accettato, modifichi direttamente la posizione accettata.",
+  "service_order_article_inactive": "Questo articolo non è più attivo e non può essere inserito in un ordine.",
+  "service_order_article_price_missing": "Per questo articolo non è registrato alcun prezzo in questa sede. Inserisca il prezzo.",
+  "service_order_article_unknown": "Questo articolo non appartiene a questa azienda."
 }

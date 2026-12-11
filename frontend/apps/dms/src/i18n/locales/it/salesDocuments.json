@@ -52,7 +52,10 @@
     },
     "status": {
       "sent": "Inviato",
-      "failed": "Non recapitato"
+      "failed": "Non recapitato",
+      "delivered": "Recapitato",
+      "undelivered": "Non recapitato",
+      "read": "Letto"
     },
     "chip": "{{status}} · {{channel}} · {{date}}",
     "success": "Il documento è stato inviato via {{channel}}.",

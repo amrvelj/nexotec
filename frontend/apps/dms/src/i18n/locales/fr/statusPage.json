@@ -41,7 +41,9 @@
       "expiring": "{{provider}} · {{connection}} : l'accès expire dans {{days, number}} jours.",
       "expired": "{{provider}} · {{connection}} : l'accès a expiré.",
       "error": "{{provider}} · {{connection}} : le dernier test de connexion a échoué.",
-      "notTested": "{{provider}} · {{connection}} : pas encore testé."
+      "notTested": "{{provider}} · {{connection}} : pas encore testé.",
+      "deliveryReportsNotSetUp": "{{provider}} · {{connection}} : les accusés de remise ne sont pas configurés — les messages restent «Envoyé». Indiquez la clé secrète de l'app et saisissez l'URL du webhook dans votre app Meta.",
+      "deliveryReportsUnavailable": "{{provider}} · {{connection}} : les accusés de remise ne sont pas encore disponibles — les messages restent «Envoyé». Rien à faire de votre côté."
     },
     "nexotec": {
       "ok": "Tous les services de Nexotec fonctionnent normalement.",

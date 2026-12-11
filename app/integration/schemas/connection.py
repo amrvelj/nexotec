@@ -64,6 +64,20 @@ class SecretSlotRead(CamelModel):
     rotated_at: dt.datetime | None
 
 
+class DeliveryReportsRead(CamelModel):
+    """KAN-217 PR-8 (Anto, 2026-12-11, Q2 option 1): whether the provider's
+    delivery reports reach Nexotec. For WhatsApp, the webhook URL and the
+    verify token the manager copies into the Meta app (null while this
+    deployment has no public API address), and whether the App Secret is
+    stored — a flag, never the secret. `ready` false: messages stay
+    «Gesendet»."""
+
+    ready: bool
+    webhook_url: str | None
+    verify_token: str | None
+    app_secret_set: bool
+
+
 class ConnectionRead(CamelModel):
     id: uuid.UUID
     provider_id: uuid.UUID
@@ -93,6 +107,8 @@ class ConnectionRead(CamelModel):
     entitlements: list[EntitlementRead] = Field(default_factory=list)
     # KAN-918: one per licence option probed, empty for a provider without probes.
     entitlement_probes: list[EntitlementProbeRead] = Field(default_factory=list)
+    # KAN-217 PR-8: null for a provider without delivery reports.
+    delivery_reports: DeliveryReportsRead | None = None
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime

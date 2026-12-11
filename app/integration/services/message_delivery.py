@@ -28,8 +28,10 @@ function:
    `failed` row with a closed code, never the caller's 500. The caller's
    session is neither written nor committed.
 
-Delivery reports (the providers' status callbacks) update the row in a later
-PR (KAN-217 PR-7, ADR-204).
+Delivery reports (the providers' status callbacks, KAN-217 PR-8) move the
+row forward later (`services/delivery_reports.py`): an SMS names its own
+status callback URL with a one-time token, of which only the hash is kept
+here; a WhatsApp message is matched by its `wamid`.
 """
 
 import dataclasses
@@ -52,7 +54,7 @@ from app.integration.adapters.messaging_base import (
     check_message,
 )
 from app.integration.models.mail import DeliveryChannel, DeliveryStatus, MessageDelivery
-from app.integration.services import messaging
+from app.integration.services import delivery_reports, messaging
 from app.integration.services.mail_sending import DeliveryRecord, failure_code_of, send_contact_mail
 from app.platform.public import MessageChannel, get_message_type
 
@@ -282,6 +284,9 @@ def _send_on_own_session(
         if connection is None:  # switched off between the check and now
             raise messaging.not_connected(channel)
         connection_id = connection.id
+        callback = delivery_reports.mint_sms_callback() if isinstance(message, SmsMessage) else None
+        if callback is not None:
+            message = dataclasses.replace(cast(SmsMessage, message), status_callback=callback.url)
         provider_message_id: str | None = None
         provider_status: str | None = None
         failure: BaseException | None = None
@@ -319,6 +324,8 @@ def _send_on_own_session(
             provider_message_id=provider_message_id,
             provider_status=(provider_status or None) and provider_status[:32],
             sent_at=now,
+            # Only a message the provider accepted gets reports.
+            callback_token_hash=callback.token_hash if callback is not None and failure is None else None,
             created_by=author_user_id,
             updated_by=author_user_id,
         )

@@ -38,6 +38,7 @@ from app.platform.identity.models.notification import Notification, PushSubscrip
 from app.platform.identity.models.user_labour_category import UserLabourCategory
 from app.platform.identity.models.user_preference import UserPreference
 from app.platform.organisation.models.contact_group import DealershipContactGroup
+from app.platform.organisation.models.role_read_access import RoleReadAccess
 from app.vehicle.models.vehicle_history import VehicleAccessory
 from tests.route_walk import api_routes
 
@@ -165,6 +166,12 @@ POST_WITHOUT_IF_MATCH = {
     # KAN-217 PR-5: sends the document (an unversioned, append-only row) and
     # writes a delivery record and a secure link; nothing versioned changes.
     "/v1/sales/documents/{document_id}/send": "a delivery record and a secure link for an unversioned document",
+    # KAN-217 PR-8: Meta's signed delivery report. The caller is the provider,
+    # which holds no version of anything; the report moves unversioned
+    # delivery rows forward only (a state rule) and writes a call-log row —
+    # the connection row itself does not change.
+    "/v1/integrations/messaging/{connection_id}/meta-webhook": "KAN-217 PR-8: a provider's signed delivery report; "
+    "it moves unversioned delivery rows forward only and writes a call-log row; the connection does not change",
     "/v1/integrations/connections/{connection_id}/test": "a provider call, its call-log row and the connection's "
     "health stamp (status, last error, last verified) — the gateway's own observation, not an edit; the version "
     "does not move",
@@ -196,6 +203,17 @@ UNVERSIONED = {
             "a Betrieb's contact-group switch (KAN-466): the row exists or it does not, and the same state twice "
             "changes nothing"
         ),
+    ),
+    ("PUT", "/v1/dealerships/{dealership_id}/read-access/{role}/{module}"): (
+        RoleReadAccess,
+        (
+            "one cell of a Betrieb's read setting (KAN-872, ADR-348): the PUT carries the cell's whole state, "
+            "and the same state twice changes nothing — the contact-group switch's reasoning"
+        ),
+    ),
+    ("DELETE", "/v1/dealerships/{dealership_id}/read-access/{role}/{module}"): (
+        RoleReadAccess,
+        "one cell of a Betrieb's read setting put back to its default (KAN-872): the row goes or was not there",
     ),
     ("DELETE", "/v1/vehicle-mdm/{vehicle_id}/accessories/{accessory_id}"): (VehicleAccessory, "an accessory row"),
     ("PATCH", "/v1/contacts/{contact_id}/phones/{phone_id}"): (ContactPhone, "a contact channel row (ADR-067)"),

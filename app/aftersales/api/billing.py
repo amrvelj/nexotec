@@ -37,14 +37,23 @@ from app.aftersales.services.service_order import get_order_or_404
 from app.core.auth import Principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    may_read,
+    read_settings_of,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.platform.public import get_group_display_labels
 
 router = APIRouter(
     tags=["aftersales"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 _DESK = "service_orders"
@@ -52,6 +61,24 @@ _DESK = "service_orders"
 
 def _finding(f: billing.Finding) -> BillingFindingRead:
     return BillingFindingRead(reason=f.code, message=f.message, job_ids=list(f.job_ids), position_ids=list(f.position_ids))
+
+
+# KAN-964 PR-4 (section 3.19, ruling 198; checks 152, 153): a line's cost is shown only with «see
+# purchase prices and cost»; the package keeps it whoever reads (Finance's hand-over, ADR-278 (4)).
+_COST_KEYS = ("unitCost", "cost", "costMissing")
+
+
+def _package_read(db: Session, principal: Principal, package) -> BillingPackageRead:
+    payload = billing_package.package_payload(package)
+    sees_cost = may_read(
+        "parts_purchase_prices",
+        roles=principal.roles,
+        is_dealer_manager=principal.is_dealer_manager,
+        settings=read_settings_of(db, principal),
+    )
+    if not sees_cost:
+        payload["lines"] = [{**line, **{key: None for key in _COST_KEYS if key in line}} for line in payload["lines"]]
+    return BillingPackageRead.model_validate(payload)
 
 
 def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead:
@@ -112,7 +139,7 @@ def _read(db: Session, principal: Principal, order_id: uuid.UUID) -> BillingRead
             code=terms.code, days=terms.days, source=terms.source, locked=terms.locked,
             contact_code=terms.contact_code, order_code=terms.order_code,
         ),
-        package=None if package is None else BillingPackageRead.model_validate(billing_package.package_payload(package)),
+        package=None if package is None else _package_read(db, principal, package),
         package_versions=[
             BillingPackageVersionRead(
                 package_id=v.id, version=v.version_number, made_at=v.made_at, made_by_label=made_by.get(v.made_by),

@@ -31,9 +31,12 @@ from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import (
     ModuleCode,
+    ReadModule,
     holds_entitlement,
     may_read,
+    read_settings_of,
     require_entitlement,
+    require_module_read,
     require_read,
     require_write,
 )
@@ -67,7 +70,7 @@ from app.parts.services.article_links import ArticleRef
 router = APIRouter(
     tags=["parts-articles"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 settings = get_settings()
@@ -111,7 +114,10 @@ def read_article(db: Session, article: Article, principal: Principal) -> PartsAr
     from one, only with `parts_purchase_prices`."""
 
     sees_purchase = may_read(
-        "parts_purchase_prices", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+        "parts_purchase_prices",
+        roles=principal.roles,
+        is_dealer_manager=principal.is_dealer_manager,
+        settings=read_settings_of(db, principal),
     )
     view = articles.view(db, article)
     return PartsArticleRead(
@@ -362,7 +368,10 @@ def get_price_history(
     guard(db, dealership_id, principal)
     article = articles.get_article_or_404(db, dealership_id=dealership_id, article_id=article_id)
     sees_purchase = may_read(
-        "parts_purchase_prices", roles=principal.roles, is_dealer_manager=principal.is_dealer_manager
+        "parts_purchase_prices",
+        roles=principal.roles,
+        is_dealer_manager=principal.is_dealer_manager,
+        settings=read_settings_of(db, principal),
     )
     rows = article_prices.price_history(db, article)
     locations = {row.id: row for row in db.scalars(select(PartsLocation).where(PartsLocation.id.in_({r.parts_location_id for r in rows})))}

@@ -40,7 +40,9 @@
       "expiring": "{{provider}} · {{connection}}: access expires in {{days, number}} days.",
       "expired": "{{provider}} · {{connection}}: access has expired.",
       "error": "{{provider}} · {{connection}}: the last connection test failed.",
-      "notTested": "{{provider}} · {{connection}}: not tested yet."
+      "notTested": "{{provider}} · {{connection}}: not tested yet.",
+      "deliveryReportsNotSetUp": "{{provider}} · {{connection}}: delivery reports are not set up — messages stay «Sent». Set the App Secret and enter the webhook URL in your Meta app.",
+      "deliveryReportsUnavailable": "{{provider}} · {{connection}}: delivery reports are not available yet — messages stay «Sent». Nothing to do on your side."
     },
     "nexotec": {
       "ok": "All Nexotec services are running normally.",

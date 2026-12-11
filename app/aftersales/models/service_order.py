@@ -16,7 +16,8 @@ Three tables, all Aftersales' own:
   slices add values) and the customer's answer (table 3.2; recorded with
   KAN-811).
 - `service_order_position` — what a job holds (table 3.3): labour at a
-  fixed price, labour by time, or text.
+  fixed price, labour by time, text, or an article (KAN-964 PR-4; slice 2,
+  section 3.3).
 
 **The order is the aggregate** (KAN-810): it alone carries a `version`.
 Every change to the order, a job or a position moves it and takes
@@ -81,6 +82,12 @@ UNIT_PRICE_TYPE = Numeric(12, 4)
 VAT_RATE_TYPE = Numeric(5, 2)
 # Labour time is typed with two decimals, in hours or in work units (ruling 183).
 TIME_TYPE = Numeric(9, 2)
+# KAN-964 PR-4: an article's quantity in its unit, three decimals (ADR-261 (1)).
+QUANTITY_TYPE = Numeric(12, 3)
+# Parts' unit name (`parts_unit.name`) as the line keeps it.
+UNIT_LABEL_LENGTH = 100
+# Parts' article number (`parts_article.number`) as the line keeps it.
+ARTICLE_NUMBER_LENGTH = 60
 WORK_UNITS_PER_HOUR_TYPE = Numeric(7, 2)
 
 LABEL_LENGTH = 200
@@ -134,6 +141,9 @@ class PositionKind(str, enum.Enum):
     LABOUR_FIXED = "labour_fixed"
     LABOUR_TIME = "labour_time"
     TEXT = "text"
+    # KAN-964 PR-4 (slice 2, section 3.3; ADR-275 (1)): a part — one line per item the customer
+    # answers, never split or merged because of its supply.
+    ARTICLE = "article"
 
 
 class PositionState(str, enum.Enum):
@@ -158,6 +168,16 @@ class RateSource(str, enum.Enum):
     # The category's rate at the order's location on the order's day (platform's labour_rate).
     CATEGORY_RATE = "category_rate"
     # Typed by the advisor.
+    TYPED = "typed"
+
+
+class ArticlePriceSource(str, enum.Enum):
+    """Where an article position's price came from (ruling 18: the line names its source;
+    decision 105's order — Parts' `PriceSource` — or typed by the advisor)."""
+
+    MANUAL = "manual"
+    LIST = "list"
+    PURCHASE_MARKUP = "purchase_markup"
     TYPED = "typed"
 
 
@@ -406,8 +426,8 @@ class ServiceOrderJobAnswerLine(PrimaryKeyMixin, TenantScopedMixin, TimestampMix
     changed or deleted since). The price as typed (`unit_price`, `price_entered`, `vat_rate`)
     and the figures shown then (per unit and for the line, net and gross, to the Rappen for
     the line); `quantity` and `time_unit`/`work_units_per_hour` as typed (null for a text,
-    1 for a fixed price). Never changed, refused by the database (ADR-276). The article comes
-    with the article position (AS2-02)."""
+    1 for a fixed price; an article's quantity with its article and unit, KAN-964 PR-4). Never
+    changed, refused by the database (ADR-276)."""
 
     __tablename__ = "service_order_job_answer_line"
 
@@ -429,7 +449,18 @@ class ServiceOrderJobAnswerLine(PrimaryKeyMixin, TenantScopedMixin, TimestampMix
     sort_index: Mapped[int] = mapped_column(Integer, nullable=False)
     kind: Mapped[PositionKind] = mapped_column(StoredEnum(PositionKind, length=16), nullable=False)
     text: Mapped[str] = mapped_column(String(1000), nullable=False)
-    quantity: Mapped[Decimal | None] = mapped_column(TIME_TYPE, nullable=True)
+    # The time as typed, 1 at a fixed price, an article's quantity in its unit (KAN-964 PR-4:
+    # three decimals, ADR-261 (1)); null for a text.
+    quantity: Mapped[Decimal | None] = mapped_column(QUANTITY_TYPE, nullable=True)
+    # KAN-964 PR-4 (ADR-278 (1): «text, kind, article, quantity, unit…»): the article and its unit
+    # as they stood at the answer — a copy, never refreshed.
+    article_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the parts context (Article.id). No DB-level FK; a copy."
+    )
+    article_number: Mapped[str | None] = mapped_column(
+        String(ARTICLE_NUMBER_LENGTH), nullable=True, info=IDENTIFIER_TEXT
+    )
+    unit_label: Mapped[str | None] = mapped_column(String(UNIT_LABEL_LENGTH), nullable=True)
     time_unit: Mapped[LabourTimeUnit | None] = mapped_column(StoredEnum(LabourTimeUnit, length=16), nullable=True)
     work_units_per_hour: Mapped[Decimal | None] = mapped_column(WORK_UNITS_PER_HOUR_TYPE, nullable=True)
     unit_price: Mapped[Decimal | None] = mapped_column(UNIT_PRICE_TYPE, nullable=True)
@@ -445,6 +476,17 @@ class ServiceOrderJobAnswerLine(PrimaryKeyMixin, TenantScopedMixin, TimestampMix
 # (the migration `fd5db9e1b7dd` installs the same trigger).
 refuse_changes_on(ServiceOrderJobAnswer.__table__)  # type: ignore[arg-type]
 refuse_changes_on(ServiceOrderJobAnswerLine.__table__)  # type: ignore[arg-type]
+
+
+# KAN-964 PR-4: what an article line carries, and that no other kind carries it.
+ARTICLE_SHAPE = (
+    "(kind = 'article' AND article_id IS NOT NULL AND article_number IS NOT NULL AND article_label IS NOT NULL "
+    "AND article_label_refreshed_at IS NOT NULL AND quantity IS NOT NULL AND unit_label IS NOT NULL "
+    "AND time_quantity IS NULL AND labour_category_id IS NULL) "
+    "OR (kind <> 'article' AND article_id IS NULL AND article_number IS NULL AND article_label IS NULL "
+    "AND article_label_refreshed_at IS NULL AND quantity IS NULL AND unit_label IS NULL "
+    "AND price_source IS NULL AND unit_cost IS NULL AND in_house = false)"
+)
 
 
 class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
@@ -465,6 +507,11 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
             "AND done_reason IS NOT NULL AND length(trim(done_reason)) > 0)",
             name="ck_service_order_position_done_for",
         ),
+        # KAN-964 PR-4 (section 3.3): an article line names its article, quantity and unit; no
+        # other kind carries any of the article's fields.
+        CheckConstraint(ARTICLE_SHAPE, name="ck_service_order_position_article"),
+        CheckConstraint("quantity IS NULL OR quantity > 0", name="ck_service_order_position_quantity"),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_service_order_position_unit_cost"),
     )
 
     service_order_id: Mapped[uuid.UUID] = mapped_column(
@@ -531,6 +578,33 @@ class ServiceOrderPosition(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, B
     # «Prüfung nötig» on a labour position (section 3.6): copied from a service-catalogue
     # package (KAN-818, check 44); the quality check that reads it is KAN-815.
     check_needed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+
+    # KAN-964 PR-4: the article position (slice 2, section 3.3; ADR-275 (1)). The article is
+    # Parts' (rule 2's three-column pattern: its id, its name as the label with our number beside
+    # it, and when they were read — refreshed nightly on an open order, `order_references`).
+    article_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, index=True, comment="Owned by the parts context (Article.id). No DB-level FK."
+    )
+    article_number: Mapped[str | None] = mapped_column(
+        String(ARTICLE_NUMBER_LENGTH), nullable=True, info=IDENTIFIER_TEXT
+    )
+    article_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
+    article_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # The quantity in the article's unit (decision 189: above zero, whole unless the unit takes
+    # decimals), and that unit's name as it stood when the line was made.
+    quantity: Mapped[Decimal | None] = mapped_column(QUANTITY_TYPE, nullable=True)
+    unit_label: Mapped[str | None] = mapped_column(String(UNIT_LABEL_LENGTH), nullable=True)
+    # Where the price came from (ruling 18; decision 105, or typed). The price itself is
+    # `unit_price`/`price_entered`/`vat_rate`, as for labour (one money calculation).
+    price_source: Mapped[ArticlePriceSource | None] = mapped_column(
+        StoredEnum(ArticlePriceSource, length=16), nullable=True
+    )
+    # The cost per unit, net (decisions 103, 104; ruling 192): the article's purchase price when
+    # the line was made; null: none was kept — «cost missing», the cost counts as 0.
+    unit_cost: Mapped[Decimal | None] = mapped_column(UNIT_PRICE_TYPE, nullable=True)
+    # Ruling 192: the article was ticked «in the house, is not ordered» when the line was made —
+    # the line needs neither «ordered» nor «arrived» (AS2-03 reads it).
+    in_house: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
 
 
 QUALITY_CHECK_NOTE_LENGTH = 1000

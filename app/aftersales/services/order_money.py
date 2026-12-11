@@ -9,7 +9,9 @@ Every figure comes from the one money calculation in `app.core.money`:
   price: the hours are exact (`labour_hours`: 9 AW at 12 per hour is ¾ h),
   so the amount is hours × the hourly rate, whatever unit shows the time
   (ruling 183). A **fixed-price** labour position is one line of one at its
-  price. A text position carries no money;
+  price. A text position carries no money. An **article** position (KAN-964
+  PR-4) is a `MoneyLine` of its quantity in the article's unit at its price per
+  unit;
 - the order's **total** is `payer_totals` per payer (the billing category;
   one in this slice), in two parts: the jobs already accepted, and the jobs
   still open (draft or waiting for the answer). A declined job counts in
@@ -74,6 +76,9 @@ def position_line(
     price = position_price(position)
     if price is None or position.kind is PositionKind.TEXT:
         return None
+    if position.kind is PositionKind.ARTICLE:
+        assert position.quantity is not None, "an article line keeps its quantity"
+        return MoneyLine(quantity=position.quantity, price=price, payer=payer)
     if position.kind is PositionKind.LABOUR_TIME:
         if billed_minutes is not None:
             return MoneyLine(quantity=Fraction(billed_minutes) / 60, price=price, payer=payer)
@@ -92,6 +97,9 @@ def kept_line(line: ServiceOrderJobAnswerLine, *, payer: str) -> MoneyLine | Non
     if line.kind is PositionKind.TEXT or line.unit_price is None or line.price_entered is None or line.vat_rate is None:
         return None
     price = Price(amount=line.unit_price, entered=line.price_entered, vat_rate=line.vat_rate)
+    if line.kind is PositionKind.ARTICLE:
+        assert line.quantity is not None, "a kept article line keeps its quantity"
+        return MoneyLine(quantity=line.quantity, price=price, payer=payer)
     if line.kind is not PositionKind.LABOUR_TIME:
         return MoneyLine(quantity=1, price=price, payer=payer)
     if line.quantity is None or line.time_unit is None:

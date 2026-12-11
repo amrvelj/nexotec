@@ -24,7 +24,8 @@ from tests.aftersales.service_order_support import (
 # (one read for the whole order). KAN-1103: while a check is offered, whether the reader clocked
 # (`qualityCheckSelf`) — one read, not reached here (the work is not done). A new read on the
 # path raises this deliberately, never per job or position.
-CEILING = 20
+# KAN-872: the Betrieb's read setting, asked once by the module gate (ADR-348).
+CEILING = 21
 
 
 def _order(client, db, *, jobs: int, positions: int):

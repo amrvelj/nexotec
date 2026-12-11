@@ -63,12 +63,15 @@ LINE_FIELDS = (
     "text", "labour_category_id", "labour_category_label", "labour_category_label_refreshed_at",
     "time_quantity", "time_unit", "work_units_per_hour", "unit_price", "price_entered", "vat_rate",
     "rate_source", "labour_rate_id", "rate_valid_from", "priced_at", "priced_by", "check_needed",
+    # KAN-964 PR-4: an article line's article, quantity, unit, price source, cost and «in the house».
+    "article_id", "article_number", "article_label", "article_label_refreshed_at", "quantity", "unit_label",
+    "price_source", "unit_cost", "in_house",
 )
 
 
 # What moves the line's total: a change of only the text or «Prüfung nötig» asks nothing.
 MONEY_FIELDS = ("labour_category_id", "time_quantity", "time_unit", "work_units_per_hour", "unit_price",
-                "price_entered", "vat_rate")
+                "price_entered", "vat_rate", "quantity")
 
 
 def line_state(position: ServiceOrderPosition) -> dict[str, Any]:

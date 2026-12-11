@@ -24,6 +24,7 @@ from app.integration.api.captions import router as integration_captions_router
 from app.integration.api.connections import router as integration_connections_router
 from app.integration.api.google_business_profile import router as integration_business_profile_router
 from app.integration.api.mail import router as integration_mail_router
+from app.integration.api.messaging_webhooks import router as integration_messaging_webhooks_router
 from app.integration.api.providers import router as integration_providers_router
 from app.inventory.api.group import router as inventory_group_router
 from app.inventory.api.ledger import router as inventory_ledger_router
@@ -66,6 +67,7 @@ from app.platform.organisation.api.contact_groups import router as contact_group
 from app.platform.organisation.api.dealerships import router as dealerships_router
 from app.platform.organisation.api.locations import router as locations_router
 from app.platform.organisation.api.number_ranges import router as number_ranges_router
+from app.platform.organisation.api.role_read_access import router as role_read_access_router
 from app.platform.reference.api.reference_data import router as reference_data_router
 from app.platform.reference.api.ui_translations import router as ui_translations_router
 from app.reporting.api.public_stock import router as public_stock_router
@@ -114,6 +116,7 @@ api_v1_router.include_router(parts_suppliers_router)
 api_v1_router.include_router(parts_articles_router)
 api_v1_router.include_router(parts_article_shelf_router)
 api_v1_router.include_router(contact_groups_router)
+api_v1_router.include_router(role_read_access_router)
 api_v1_router.include_router(dealer_groups_router)
 api_v1_router.include_router(outbox_drain_router)
 api_v1_router.include_router(platform_recovery_router)
@@ -156,6 +159,7 @@ api_v1_router.include_router(integration_providers_router)
 api_v1_router.include_router(integration_connections_router)
 api_v1_router.include_router(integration_ai_prompts_router)
 api_v1_router.include_router(integration_mail_router)
+api_v1_router.include_router(integration_messaging_webhooks_router)
 api_v1_router.include_router(integration_business_profile_router)
 api_v1_router.include_router(integration_call_payloads_router)
 api_v1_router.include_router(integration_captions_router)
