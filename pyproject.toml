@@ -422,6 +422,7 @@ forbidden_modules = [
     "app.integration.reconciliation",
     "app.integration.schemas",
     "app.integration.services",
+    "app.integration.settings",
 ]
 allow_indirect_imports = true
 

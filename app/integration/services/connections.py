@@ -19,7 +19,7 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
-from app.integration.adapters.messaging_base import MESSAGING_PROVIDER_CODES
+from app.integration.adapters.messaging_base import MESSAGING_PROVIDER_CODES, META_WHATSAPP, new_verify_token
 from app.integration.models.call_log import IntegrationCallLog
 from app.integration.models.connection import (
     ConnectionEnvironment,
@@ -314,6 +314,9 @@ def create_connection(
         display_name=data.display_name,
         environment=data.environment,
         config=data.config,
+        # KAN-217 PR-8 (Q2 option 1): the token the manager copies into the
+        # Meta app beside the webhook URL; generated here, never chosen.
+        webhook_verify_token=new_verify_token() if provider.provider_code == META_WHATSAPP else None,
         created_by=actor_id,
         updated_by=actor_id,
     )
@@ -641,14 +644,16 @@ def set_secret(
     only the resulting pointer.
 
     KAN-602 (Anto, 2026-11-10, option A): a connection holds only the slots
-    its provider declares in `required_secret_slots`. Any other slot is
+    its provider declares in `required_secret_slots` (or, KAN-217 PR-8, in
+    `optional_secret_slots`). Any other slot is
     refused before anything reaches the secrets manager — a credential no
     adapter ever resolves only widens the stored-credential surface.
     `remove_secret` still clears any slot, so a stray reference stored
     before this rule can be removed.
     """
 
-    allowed = list(provider_service.get_provider_or_404(db, connection.provider_id).required_secret_slots or [])
+    provider = provider_service.get_provider_or_404(db, connection.provider_id)
+    allowed = [*(provider.required_secret_slots or []), *(provider.optional_secret_slots or [])]
     if slot.value not in allowed:
         raise UnprocessableEntityError(
             f"This connection's provider does not use the '{slot.value}' credential.",

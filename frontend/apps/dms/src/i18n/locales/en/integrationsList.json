@@ -112,5 +112,19 @@
       "pneu": "Tyres and rims",
       "energielabel": "Energy label"
     }
+  },
+  "deliveryReports": {
+    "label": "Delivery reports",
+    "ready": "Set up",
+    "notSetUp": "Not set up — messages stay «Sent»",
+    "unavailable": "Not available yet — messages stay «Sent»",
+    "webhookUrl": "Webhook URL",
+    "verifyToken": "Verify token",
+    "copy": "Copy",
+    "copied": "Copied",
+    "metaSteps": "In your Meta app, under WhatsApp › Configuration, enter the webhook URL and the verify token, subscribe to the «messages» field, and set your app's App Secret here (App settings › Basic).",
+    "appSecretHint": "Optional. Only the delivery reports need it; WhatsApp sends without it.",
+    "title": "Set up delivery reports — {{provider}}",
+    "done": "Done"
   }
 }

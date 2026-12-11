@@ -26,6 +26,7 @@ calls `services/messaging.py::send` with a verdict already taken from
 
 import enum
 import re
+import secrets
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -51,6 +52,13 @@ MESSAGING_PROVIDER_CODES = (TWILIO, META_WHATSAPP)
 CHANNEL_PROVIDER: dict[MessagingChannel, str] = {MessagingChannel.SMS: TWILIO, MessagingChannel.WHATSAPP: META_WHATSAPP}
 
 
+def new_verify_token() -> str:
+    """KAN-217 PR-8: a `meta_whatsapp` connection's webhook verify token —
+    256 random bits, URL-safe (43 characters)."""
+
+    return secrets.token_urlsafe(32)
+
+
 def require_e164(number: str) -> str:
     """The recipient's number as the providers take it, or a ValueError — a
     caller hands a number already normalised by Contacts (ADR-067); anything
@@ -65,6 +73,10 @@ def require_e164(number: str) -> str:
 class SmsMessage:
     to: str
     body: str
+    # KAN-217 PR-8: the URL Twilio posts this message's delivery reports to —
+    # it carries the message's own one-time token (`services/delivery_reports`).
+    # None: no reports for this message.
+    status_callback: str | None = field(default=None, repr=False)
     channel: MessagingChannel = field(default=MessagingChannel.SMS, init=False)
 
 
@@ -92,6 +104,8 @@ class WhatsAppTextMessage:
 
 OutboundMessage = SmsMessage | WhatsAppTemplateMessage | WhatsAppTextMessage
 
+# Twilio's limit on a StatusCallback URL.
+STATUS_CALLBACK_MAX = 2048
 # Twilio's own limit on one message's body; Meta's on a text message's.
 SMS_BODY_MAX = 1600
 WHATSAPP_TEXT_MAX = 4096
@@ -110,6 +124,11 @@ def check_message(message: OutboundMessage) -> OutboundMessage:
     if isinstance(message, SmsMessage):
         if not message.body or len(message.body) > SMS_BODY_MAX:
             raise ValueError(f"An SMS body holds 1 to {SMS_BODY_MAX} characters.")
+        callback = message.status_callback
+        if callback is not None and (
+            not callback.startswith(("https://", "http://")) or len(callback) > STATUS_CALLBACK_MAX
+        ):
+            raise ValueError("An SMS status callback is an http(s) URL.")
     elif isinstance(message, WhatsAppTextMessage):
         if not message.body or len(message.body) > WHATSAPP_TEXT_MAX:
             raise ValueError(f"A WhatsApp text holds 1 to {WHATSAPP_TEXT_MAX} characters.")

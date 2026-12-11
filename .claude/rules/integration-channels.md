@@ -13,6 +13,8 @@ paths:
   - "app/integration/services/messag*.py"
   - "app/integration/services/gbp_*.py"
   - "app/integration/services/send_readiness.py"
+  - "app/integration/services/delivery_reports.py"
+  - "app/integration/api/messaging_webhooks.py"
   - "alembic/versions/integration/*_kan215_*.py"
   - "alembic/versions/integration/*_kan217_*.py"
   - "alembic/versions/integration/*_kan226_*.py"
@@ -72,6 +74,21 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   `whatsapp_template_not_approved`; free text never sent). It writes **exactly one
   `integration_message_delivery` row per send** on its own session (ADR-047), failure included, and
   never raises after its refusals.
+
+## Delivery reports (KAN-217 PR-8; Anto 2026-12-11, Q1 option 2, Q2 option 1)
+- Nexotec's only routes a provider calls (`api/messaging_webhooks.py`, `services/delivery_reports.py`).
+  **Twilio**: each SMS names its own `StatusCallback` with a random one-time token in the query string
+  (never logged, KAN-829); only its SHA-256 is on the delivery row, cleared at a final report; never
+  the Auth Token. **Meta**: one webhook per `meta_whatsapp` connection, its GET challenge against the
+  connection's generated `webhook_verify_token`, each POST verified by `X-Hub-Signature-256` with the
+  optional `app_secret` slot **before** parsing; a `wamid` matched within that connection only.
+  Every refusal is the same bare 404; a body above 64 KiB is 422.
+- **Forward only**: sent → delivered → read (WhatsApp only); undelivered only from sent; a failed
+  send never moves. One call-log row per call that names a connection (no number, no text, no
+  `cost_units`); `ScopedIdempotentRoute` keeps an `Idempotency-Key` under the authenticated Betrieb.
+- `DMS_PUBLIC_API_BASE_URL` (`app/integration/settings.py`; `config.py` is preserved) — unset, no
+  report can arrive: chips stay «Gesendet», the status page says so (`deliveryReportsUnavailable`);
+  WhatsApp without its App Secret is `deliveryReportsNotSetUp`.
 
 ## Google Business Profile (KAN-226)
 - **One platform-only provider** (`google_business_profile`): Nexotec's own OAuth client is the one

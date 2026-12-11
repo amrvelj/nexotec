@@ -11,6 +11,7 @@ import { BusinessProfileSection } from './businessProfile/BusinessProfileSection
 import { ConnectionUsageModal } from '../components/ConnectionUsageModal'
 import { ConnectionProbeResults, ConnectionTestOutcome, useConnectionTest } from '../components/ConnectionTest'
 import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
+import { MetaWebhookSetup, deliveryReportsStateLabel } from '../components/DeliveryReportsSetup'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
 import { useFieldHint } from '../hooks/useFieldHint'
@@ -144,6 +145,14 @@ export function IntegrationDealerView() {
                   <KeyValueRow label={t('integrationsList.fields.lastVerified')}>
                     {connection.lastVerifiedAt ? formatDate(connection.lastVerifiedAt, locale) : '—'}
                   </KeyValueRow>
+                  {connection.deliveryReports && (
+                    <KeyValueRow label={t('integrationsList.deliveryReports.label')}>
+                      {deliveryReportsStateLabel(t, connection.deliveryReports)}
+                    </KeyValueRow>
+                  )}
+                  {/* Kept on the card once ready too: «ready» says the App Secret is
+                      stored, not that the Meta app was given the URL. */}
+                  {connection.deliveryReports && <MetaWebhookSetup reports={connection.deliveryReports} />}
                   <ConnectionProbeResults connection={connection} />
                   {connectionTest.result?.connectionId === connection.id && (
                     <Stack gap={0} mt="xs">
@@ -172,7 +181,7 @@ export function IntegrationDealerView() {
                           onToggleEnabled: () => void toggleEnabled(connection),
                           onDelete: () => setDeletingFor(connection),
                           onBindLocation: () => setBindingFor(connection),
-                        }, provider.requiredSecretSlots)}
+                        }, secretSlotsOf(provider))}
                       />
                     </Group>
                   </Group>
@@ -213,7 +222,7 @@ export function IntegrationDealerView() {
       <BindLocationModal connection={bindingFor} onClose={() => setBindingFor(null)} onBound={() => void invalidate()} />
       <RotateSecretModal
         connection={rotatingFor}
-        requiredSecretSlots={rotatingFor ? providersById.get(rotatingFor.providerId)?.requiredSecretSlots ?? [] : []}
+        requiredSecretSlots={secretSlotsOf(rotatingFor ? providersById.get(rotatingFor.providerId) : undefined)}
         onClose={() => setRotatingFor(null)}
         onRotated={() => void invalidate()}
       />
@@ -227,8 +236,14 @@ export function IntegrationDealerView() {
   )
 }
 
+/** KAN-217 PR-8: every slot a connection may hold — the required, then the optional (the Meta App Secret). */
+function secretSlotsOf(provider: IntegrationProviderRead | undefined): string[] {
+  return provider ? [...provider.requiredSecretSlots, ...(provider.optionalSecretSlots ?? [])] : []
+}
+
 const AUTO_I_DAT_PROVIDER_CODE = 'auto_i_dat'
 const AI_CATEGORY = 'ai'
+const APP_SECRET_SLOT = 'app_secret'
 
 function ConnectDialog({
   provider,
@@ -260,6 +275,11 @@ function ConnectDialog({
   // setzen» repairs it.
   const [secretFailure, setSecretFailure] = useState<string | null>(null)
   useEffect(() => setSecretFailure(null), [provider])
+  // KAN-217 PR-8 (Q2 option 1): a WhatsApp connection is followed by its
+  // delivery-report setup — the webhook URL and verify token to copy into the
+  // Meta app — before the dialog closes onto the card.
+  const [connected, setConnected] = useState<IntegrationConnectionRead | null>(null)
+  useEffect(() => setConnected(null), [provider])
   // KAN-266 — the create carries one key per connection attempt: a retry of
   // a failed create replays its first answer. Once the create succeeded the
   // key is renewed (KAN-603): a refused secret write is said as such and the
@@ -287,7 +307,7 @@ function ConnectDialog({
     // The connection exists from here on: a new attempt is a new submission.
     createKey.renew()
     try {
-      for (const slot of provider.requiredSecretSlots) {
+      for (const slot of secretSlotsOf(provider)) {
         const value = secrets[slot]
         if (value) await api.put(`/integrations/connections/${created.id}/secrets/${slot}`, { secretValue: value })
       }
@@ -299,6 +319,12 @@ function ConnectDialog({
         const path = `/integrations/connections/${created.id}/test`
         await api.post(path, undefined, { 'Idempotency-Key': crypto.randomUUID() }).catch(() => undefined)
       }
+      if (created.deliveryReports?.webhookUrl) {
+        const fresh = await api.get<IntegrationConnectionRead>(`/integrations/connections/${created.id}`).catch(() => created)
+        setConnected(fresh)
+        onCreatedWithoutSecret()
+        return
+      }
       onConnected()
     } catch (err) {
       setSecretFailure(apiRefusalText(t, err, 'integrationsList.connectModal.secretFailedFallback'))
@@ -306,6 +332,23 @@ function ConnectDialog({
     } finally {
       setSubmitting(false)
     }
+  }
+
+  if (connected?.deliveryReports) {
+    const reports = connected.deliveryReports
+    return (
+      <Modal opened onClose={onConnected} title={t('integrationsList.deliveryReports.title', { provider: provider.displayName })}>
+        <Stack gap="sm">
+          <Text size="sm">
+            {t('integrationsList.deliveryReports.label')}: {deliveryReportsStateLabel(t, reports)}
+          </Text>
+          <MetaWebhookSetup reports={reports} />
+          <Group justify="flex-end">
+            <Button onClick={onConnected}>{t('integrationsList.deliveryReports.done')}</Button>
+          </Group>
+        </Stack>
+      </Modal>
+    )
   }
 
   if (secretFailure !== null) {
@@ -357,10 +400,13 @@ function ConnectDialog({
             }}
           />
         ))}
-        {provider.requiredSecretSlots.map((slot) => (
+        {secretSlotsOf(provider).map((slot) => (
           <TextInput
             key={slot}
-            label={t(`integrationEnums.secretSlot.${slot}`, slot)}
+            {...hint(
+              t(`integrationEnums.secretSlot.${slot}`, slot),
+              slot === APP_SECRET_SLOT ? t('integrationsList.deliveryReports.appSecretHint') : undefined,
+            )}
             type="password"
             value={secrets[slot] ?? ''}
             onChange={(e) => {

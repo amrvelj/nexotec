@@ -39,7 +39,10 @@ The wire formats, checked against the providers' public documentation on
   form-encoded `To`, `Body` and either `MessagingServiceSid` (an `MG…` sender
   configured at Twilio) or `From` (a number or an alphanumeric sender ID);
   HTTP Basic with an API key (`SK…` sid and its secret). The answer's `sid`
-  (`SM…`) and `status` (`queued`, `accepted`). «Test connection»:
+  (`SM…`) and `status` (`queued`, `accepted`). `StatusCallback` (KAN-217
+  PR-8), when the message names one: Twilio posts `MessageSid`,
+  `MessageStatus` and `ErrorCode` there as the status changes
+  (https://www.twilio.com/docs/messaging/guides/track-outbound-message-status). «Test connection»:
   `GET …/Accounts/{AccountSid}/Messages.json?PageSize=1` — a Standard API key
   may not read the Accounts resource itself (https://www.twilio.com/docs/iam/api-keys).
 - Meta WhatsApp Cloud API: `POST https://graph.facebook.com/{version}/{phone-number-id}/messages`,
@@ -50,6 +53,8 @@ The wire formats, checked against the providers' public documentation on
   «Test connection»: `GET …/{phone-number-id}?fields=display_phone_number,verified_name`.
 """
 
+import hashlib
+import hmac
 import re
 import uuid
 from collections.abc import Callable
@@ -287,6 +292,9 @@ class TwilioSmsAdapter(_HttpMessagingAdapter):
         auth = self._auth()
         url = f"{_TWILIO_BASE}/Accounts/{account_sid}/Messages.json"
         form = {"To": sms.to, sender_field: sender, "Body": sms.body}
+        if sms.status_callback:
+            # KAN-217 PR-8: Twilio posts this message's status changes there.
+            form["StatusCallback"] = sms.status_callback
         body = self._call("messages_create", lambda client: client.post(url, data=form, auth=auth))
         sid = body.get("sid")
         if not isinstance(sid, str) or not sid:
@@ -415,3 +423,42 @@ def _register() -> None:
 
 
 _register()
+
+
+# -- KAN-217 PR-8: Meta's signed webhook calls ---------------------------------
+
+META_SIGNATURE_HEADER = "X-Hub-Signature-256"
+_META_SIGNATURE = re.compile(r"sha256=([0-9a-f]{64})")
+
+
+def meta_webhook_signature_valid(
+    db: Session, connection: IntegrationConnection, *, body: bytes, signature_header: str | None
+) -> bool:
+    """Whether `body` is signed by the connection's Meta app: Meta sends
+    `X-Hub-Signature-256: sha256=<hex HMAC-SHA256 of the raw body, keyed by
+    the App Secret>`
+    (https://developers.facebook.com/docs/graph-api/webhooks/getting-started#validate-payloads).
+    Checked before anything in the body is read. A connection without an
+    App Secret, a missing or malformed header, or a secrets manager that
+    cannot answer is False — never an exception the caller could tell apart
+    from a wrong signature. The secret is read in memory for this one check,
+    audited like every resolution, and never logged."""
+
+    match = _META_SIGNATURE.fullmatch((signature_header or "").strip().lower())
+    if match is None:
+        return False
+    try:
+        secret = secrets_backend.resolve_secret(connection_id=connection.id, slot=SecretSlot.APP_SECRET.value)
+    except Exception:  # noqa: BLE001 — unreadable is unverifiable: refused like a wrong signature
+        return False
+    record_audit_event(
+        db,
+        entity_type="integration_secret_ref",
+        entity_id=connection.id,
+        tenant_id=connection.tenant_id,
+        action="secret_resolved",
+        actor_id=None,
+        reason=f"slot={SecretSlot.APP_SECRET.value} purpose=delivery_report",
+    )
+    expected = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, match.group(1))

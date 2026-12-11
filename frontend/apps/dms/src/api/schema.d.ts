@@ -4345,6 +4345,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/messaging/twilio-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Twilio Status
+         * @description Twilio's status callback for one SMS (the module docstring).
+         */
+        post: operations["receive_twilio_status_v1_integrations_messaging_twilio_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/messaging/{connection_id}/meta-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Answer Meta Subscription
+         * @description Meta's subscription check: the challenge back, for the connection's
+         *     own verify token only.
+         */
+        get: operations["answer_meta_subscription_v1_integrations_messaging__connection_id__meta_webhook_get"];
+        put?: never;
+        /**
+         * Receive Meta Report
+         * @description Meta's signed status reports for the connection's phone number.
+         */
+        post: operations["receive_meta_report_v1_integrations_messaging__connection_id__meta_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/providers": {
         parameters: {
             query?: never;
@@ -10702,6 +10747,7 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            deliveryReports?: components["schemas"]["DeliveryReportsRead"] | null;
             /** Displayname */
             displayName: string;
             /** Enabled */
@@ -12468,6 +12514,25 @@ export interface components {
              * @default false
              */
             confirm?: boolean;
+        };
+        /**
+         * DeliveryReportsRead
+         * @description KAN-217 PR-8 (Anto, 2026-12-11, Q2 option 1): whether the provider's
+         *     delivery reports reach Nexotec. For WhatsApp, the webhook URL and the
+         *     verify token the manager copies into the Meta app (null while this
+         *     deployment has no public API address), and whether the App Secret is
+         *     stored — a flag, never the secret. `ready` false: messages stay
+         *     «Gesendet».
+         */
+        DeliveryReportsRead: {
+            /** Appsecretset */
+            appSecretSet: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Verifytoken */
+            verifyToken: string | null;
+            /** Webhookurl */
+            webhookUrl: string | null;
         };
         /**
          * DepartureKind
@@ -17508,6 +17573,8 @@ export interface components {
             displayName: string;
             /** Docsurl */
             docsUrl?: string | null;
+            /** Optionalsecretslots */
+            optionalSecretSlots?: string[];
             /** Providercode */
             providerCode: string;
             /** Requiredconfigkeys */
@@ -17630,6 +17697,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Optionalsecretslots */
+            optionalSecretSlots: string[];
             /** Platformonly */
             platformOnly: boolean;
             /** Providercode */
@@ -18704,7 +18773,7 @@ export interface components {
          * SecretSlot
          * @enum {string}
          */
-        SecretSlot: "password" | "client_secret" | "refresh_token" | "certificate" | "api_key" | "access_token";
+        SecretSlot: "password" | "client_secret" | "refresh_token" | "certificate" | "api_key" | "access_token" | "app_secret";
         /**
          * SecretSlotRead
          * @description The slot's own metadata only — never `secretRef`, never a value.
@@ -33699,6 +33768,114 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_twilio_status_v1_integrations_messaging_twilio_status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. A retry with the same key and the same request gets the original response; the same key with a different request is a 409. Keys are kept for at least 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No SMS awaits a report under this token. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_meta_subscription_v1_integrations_messaging__connection_id__meta_webhook_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meta's challenge, echoed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_meta_report_v1_integrations_messaging__connection_id__meta_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Hub-Signature-256"?: string | null;
+                /** @description Optional. A retry with the same key and the same request gets the original response; the same key with a different request is a 409. Keys are kept for at least 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No connection verifies this signature. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
