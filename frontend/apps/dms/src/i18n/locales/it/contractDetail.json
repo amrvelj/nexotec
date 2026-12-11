@@ -19,7 +19,8 @@
       "title": "Contratto non annullato",
       "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — lo verifichi e lo annulli di nuovo.",
       "generic": "Non è stato possibile annullare il contratto. Riprovi."
-    }
+    },
+    "reopenFailed": "Non è stato possibile riaprire il contratto. Riprovi."
   },
   "actions": {
     "confirm": "Conferma contratto",
@@ -34,7 +35,8 @@
     "requestInvoiceDisabledNotConfirmed": "Possibile solo dopo la conferma del contratto.",
     "requestInvoiceDisabledNotPurchased": "Il veicolo non è ancora stato acquistato — la fattura può essere richiesta non appena l'acquisto è registrato in stock.",
     "requestInvoiceDisabledAlreadyRequested": "La fattura è già stata richiesta il {{date}}.",
-    "requestInvoiceDisabledLegacy": "Vendita ripresa dal vecchio sistema — già fatturata lì."
+    "requestInvoiceDisabledLegacy": "Vendita ripresa dal vecchio sistema — già fatturata lì.",
+    "reopen": "Riapri"
   },
   "requestInvoice": {
     "title": "Richiedi fattura",
@@ -65,5 +67,8 @@
     "title": "Completare il contratto",
     "hint": "Finché il contratto non è confermato, il contatto, il veicolo, la composizione del prezzo e la permuta possono essere completati o modificati qui. La conferma lo congela.",
     "pricedWithoutInputsNoBuyer": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Il suo prezzo non può più essere modificato. Scelga l'acquirente qui sotto, poi potrà essere confermato così com'è — oppure lo annulli."
+  },
+  "reopenDisabled": {
+    "signed": "Un contratto firmato resta chiuso dopo l'annullamento. Crei un nuovo contratto."
   }
 }

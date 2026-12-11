@@ -220,12 +220,14 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
 
     if entity is SalesContract:
         number: Any = SalesContract.contract_number
+        signed = SalesDeal.contract_signed_at.is_distinct_from(SalesContract.signed_at)  # KAN-928
         documents = _documents(SalesContract, DocumentOwnerType.OFFER, SalesContract.offer_id) + _documents(
             SalesContract, DocumentOwnerType.CONTRACT, SalesContract.id
         )
     else:
         number = SalesOffer.offer_number
         documents = _documents(SalesOffer, DocumentOwnerType.OFFER, SalesOffer.id)
+        signed = SalesDeal.contract_signed_at.is_not(None)
     return or_(
         SalesDeal.number.is_distinct_from(number),
         SalesDeal.status.is_distinct_from(entity.status),
@@ -237,6 +239,7 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         SalesDeal.owner_user_id.is_distinct_from(entity.owner_user_id),
         SalesDeal.vehicle_changed_at.is_distinct_from(entity.vehicle_changed_at),  # KAN-553
         SalesDeal.documents_count != documents,
+        signed,
     )
 
 

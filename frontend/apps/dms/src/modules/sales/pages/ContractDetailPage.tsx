@@ -27,7 +27,8 @@ import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/con
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
-import { buildDealTakeOverAction } from '../components/dealRowMenu'
+import { buildDealTakeOverAction, buildReopenContractAction, useContractLifecycle } from '../components/dealRowMenu'
+import { useCanWrite } from '../../../auth/useCanWrite'
 import { useAuth } from '../../../auth/AuthContext'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
@@ -92,6 +93,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-943 — a leasing figure waiting out its debounce holds it too.
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   const overlay = useOverlay()
+  // KAN-928 — «Wieder öffnen» on a cancelled contract.
+  const canWriteContracts = useCanWrite('sales_contracts')
+  const contractLifecycle = useContractLifecycle()
 
   const contractQuery = useQuery({
     queryKey: ['sales-contract', id],
@@ -379,9 +383,18 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // one priced without inputs, whose seller alone may change (Anto, 2026-10-28).
   const ownerSelect = <DealOwnerSelect deal={contract} onChange={(ownerUserId) => patchContract({ ownerUserId })} />
 
+  // KAN-928 — «Wieder öffnen» on a cancelled contract (the list row's own
+  // definition, ADR-061); hidden for a role that may not write contracts.
+  const reopenAction =
+    canWriteContracts && contract.status === 'cancelled'
+      ? buildReopenContractAction(t, contract, contractLifecycle.pendingContractId === contract.id, () =>
+          void contractLifecycle.reopen(contract.id, contract)
+        )
+      : null
+
   const overflowActions: RowMenuGroups = {
     navigate: [],
-    edit: [takeOverAction],
+    edit: [takeOverAction, ...(reopenAction ? [reopenAction] : [])],
     destructive: [
       {
         label: t('contractDetail.actions.cancel'),
@@ -404,6 +417,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {confirmError && (
         <Alert color="red" title={t('contractDetail.errors.confirmRefused.title')} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
           {confirmError}
+        </Alert>
+      )}
+      {contractLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractLifecycle.clearError}>
+          {contractLifecycle.error}
         </Alert>
       )}
       {cancelError && (

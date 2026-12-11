@@ -303,3 +303,31 @@ def cancel_contract(
         db, contract=contract, reason=body.reason, actor_id=principal.user_id, session_factory=session_factory
     )
     return _contract_read(contract)
+
+
+@router.post("/sales/contracts/{contract_id}/reopen", response_model=ContractRead)
+def reopen_contract(
+    contract_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
+    contract cancelled before signing is pending again. 409
+    `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
+    contract stays closed), `offer_cancelled`, `offer_already_contracted`;
+    the buyer is held to the attach rules again (`contact_do_not_contact`,
+    `contact_merged`). Read without a lock here: the service locks the offer
+    before the contract (`sales.md`) and checks If-Match under that lock."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
+    contract = contract_service.reopen_contract(
+        db,
+        contract=contract,
+        version_seen=if_match,
+        group_id=principal.group_id,
+        actor_id=principal.user_id,
+        session_factory=session_factory,
+    )
+    return _contract_read(contract)

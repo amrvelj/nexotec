@@ -219,6 +219,84 @@ export function buildDeleteOfferAction(
   }
 }
 
+export interface ReopenContractTarget {
+  status: string
+  /** When the contract was signed — the contract's `signedAt`, a deal row's
+   * `contractSignedAt`; null for one never signed. */
+  signedAt?: string | null
+}
+
+/**
+ * KAN-928 (FR-S-10; Anto, 2026-12-11, option 1) — «Wieder öffnen» on a
+ * cancelled contract, the ONE definition the contract's overflow and the
+ * Sales list's contract row render (ADR-061). Only a contract cancelled
+ * before signing reopens (back to pending); one signed and then cancelled
+ * stays closed and says so before the click (the API refuses it,
+ * `contract_signed_before_cancel`). Hidden by the caller for a role that may
+ * not write contracts (ADR-104).
+ */
+export function buildReopenContractAction(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  contract: ReopenContractTarget,
+  busy: boolean,
+  onReopen: () => void
+): RowMenuAction {
+  const disabledReason = busy
+    ? t('offerDetail.lifecycleBusy')
+    : contract.signedAt != null
+      ? t('contractDetail.reopenDisabled.signed')
+      : undefined
+  return {
+    label: t('contractDetail.actions.reopen'),
+    icon: <RotateCcw size={16} />,
+    onClick: onReopen,
+    disabled: disabledReason !== undefined,
+    disabledReason,
+  }
+}
+
+type ContractVersion = Pick<SalesContractRead, 'version'>
+
+/** «Wieder öffnen» on a contract (KAN-928). A list row carries no version,
+ * so the contract is read first; a screen that holds it passes it as
+ * `known`, so its own version guards the write (a stale one is a 409). One
+ * Idempotency-Key per contract and version: a retry after a lost response
+ * replays the reopen. A refusal is said in the UI language. */
+export function useContractLifecycle(options: { onReopened?: (contract: SalesContractRead) => void } = {}) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const reopenKey = useIdempotencyKey()
+  const [error, setError] = useState<string | null>(null)
+  const [pendingContractId, setPendingContractId] = useState<string | null>(null)
+
+  const reopen = async (contractId: string, known?: ContractVersion) => {
+    setPendingContractId(contractId)
+    setError(null)
+    try {
+      const version = (known ?? (await api.get<SalesContractRead>(`/sales/contracts/${contractId}`))).version
+      const path = `/sales/contracts/${contractId}/reopen`
+      const reopened = await api.post<SalesContractRead>(path, undefined, {
+        ...reopenKey.headers([path, version]),
+        'If-Match': String(version),
+      })
+      reopenKey.renew()
+      queryClient.setQueryData(['sales-contract', contractId], reopened)
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
+        queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
+        ...(reopened.offerId ? [queryClient.invalidateQueries({ queryKey: ['sales-offer', reopened.offerId] })] : []),
+      ])
+      options.onReopened?.(reopened)
+    } catch (err) {
+      setError(apiRefusalText(t, err, 'contractDetail.errors.reopenFailed'))
+    } finally {
+      setPendingContractId(null)
+    }
+  }
+
+  return { reopen, error, clearError: () => setError(null), pendingContractId }
+}
+
 type OfferVersion = Pick<SalesOfferRead, 'version'>
 
 /** «Wieder öffnen» and «Löschen» (KAN-928 PR-2). A list row carries no
@@ -458,6 +536,8 @@ export interface DealRowMenuTarget extends TakeOverTarget, CreateContractTarget 
   offerId: string | null
   /** The contract the row is; null on an offer row. */
   contractId: string | null
+  /** KAN-928: a contract row's signature (`DealRead.contractSignedAt`). */
+  contractSignedAt?: string | null
 }
 
 /**
@@ -486,9 +566,15 @@ export function buildDealRowActions(
     /** KAN-944 — «Offerte stornieren» on a draft or sent offer row, for a role that may write offers. */
     cancellingOffer?: boolean
     onCancelOffer?: (offerId: string) => void
+    /** KAN-928 — «Wieder öffnen» on a cancelled contract row, for a role that may write contracts. */
+    canWriteContracts?: boolean
+    contractLifecycleBusy?: boolean
+    onReopenContract?: (contractId: string) => void
   }
 ): RowMenuGroups {
-  const { offerId } = row
+  const { offerId, contractId } = row
+  const cancelledContract =
+    handlers.canWriteContracts === true && row.entityType === 'contract' && row.status === 'cancelled' && contractId != null
   const cancelledOffer =
     handlers.canWriteOffers === true && row.entityType === 'offer' && row.status === 'cancelled' && offerId != null
   const busy = handlers.offerLifecycleBusy === true
@@ -508,6 +594,16 @@ export function buildDealRowActions(
       buildDealTakeOverAction(t, row, handlers.currentUserId, handlers.onTakeOver),
       ...(cancelledOffer && handlers.onReopenOffer
         ? [buildReopenOfferAction(t, busy, () => handlers.onReopenOffer?.(offerId))]
+        : []),
+      ...(cancelledContract && handlers.onReopenContract
+        ? [
+            buildReopenContractAction(
+              t,
+              { status: row.status, signedAt: row.contractSignedAt },
+              handlers.contractLifecycleBusy === true,
+              () => handlers.onReopenContract?.(contractId)
+            ),
+          ]
         : []),
     ],
     // KAN-921 — an offer row's «Vertrag erstellen», the sent offer's own

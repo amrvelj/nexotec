@@ -18,7 +18,7 @@ are serialised rather than interleaved.
 import datetime as dt
 import uuid
 
-from sqlalchemy import String, UniqueConstraint
+from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, utcnow
@@ -39,4 +39,9 @@ class InventoryCancelledContract(PrimaryKeyMixin, TenantScopedMixin, Base):
     contract_denorm_refreshed_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
     # When Sales cancelled it (the event's occurred_at), not when Stock heard.
     cancelled_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # KAN-928: the `reopenCount` of the life that was cancelled. A contract
+    # cancelled before signing can be reopened and confirmed: its confirmation
+    # (a higher count) is not cancelled by this record; a later cancellation
+    # raises the count.
+    reopen_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)

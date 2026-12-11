@@ -22,5 +22,7 @@
   "contract_priced_without_inputs": "Dieser Vertrag wurde bepreist, bevor Verträge ihre Preisgrundlagen speicherten. Er kann so bestätigt oder storniert, aber nicht mehr angepasst werden.",
   "missing_address": "Für diesen Kontakt ist keine Adresse hinterlegt. Erfassen Sie eine aktuelle Wohnadresse im Kontaktdatensatz, bevor der Vertrag bestätigt werden kann.",
   "offer_has_contract": "Zu dieser Offerte gibt es den Vertrag {{contractNumber}} – Änderungen bitte im Vertrag vornehmen.",
-  "trade_in_valuation_expired": "Die Eintauschbewertung dieses Vertrags ist abgelaufen, daher kann der Vertrag nicht bestätigt werden. Stornieren Sie ihn und erstellen Sie einen neuen Vertrag aus einer Offerte mit einer aktuellen Bewertung."
+  "trade_in_valuation_expired": "Die Eintauschbewertung dieses Vertrags ist abgelaufen, daher kann der Vertrag nicht bestätigt werden. Stornieren Sie ihn und erstellen Sie einen neuen Vertrag aus einer Offerte mit einer aktuellen Bewertung.",
+  "contract_not_cancelled": "Dieser Vertrag ist nicht storniert – nur ein stornierter Vertrag kann wieder geöffnet werden.",
+  "contract_signed_before_cancel": "Dieser Vertrag wurde unterzeichnet und danach storniert – er bleibt geschlossen. Erstellen Sie einen neuen Vertrag."
 }

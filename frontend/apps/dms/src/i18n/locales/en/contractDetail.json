@@ -19,7 +19,8 @@
       "title": "Contract not cancelled",
       "staleVersion": "This contract changed since the page was loaded. It has been reloaded — review it and cancel again.",
       "generic": "The contract could not be cancelled. Please try again."
-    }
+    },
+    "reopenFailed": "The contract could not be reopened. Please try again."
   },
   "actions": {
     "confirm": "Confirm contract",
@@ -34,7 +35,8 @@
     "requestInvoiceDisabledNotConfirmed": "Only possible once the contract is confirmed.",
     "requestInvoiceDisabledNotPurchased": "The vehicle has not been purchased yet — the invoice can be requested once its purchase is booked in stock.",
     "requestInvoiceDisabledAlreadyRequested": "The invoice was already requested on {{date}}.",
-    "requestInvoiceDisabledLegacy": "Sale migrated from the legacy system — already invoiced there."
+    "requestInvoiceDisabledLegacy": "Sale migrated from the legacy system — already invoiced there.",
+    "reopen": "Reopen"
   },
   "requestInvoice": {
     "title": "Request invoice",
@@ -65,5 +67,8 @@
     "title": "Complete the contract",
     "hint": "Until the contract is confirmed, its contact, vehicle, price build-up and trade-in can be added or adjusted here. Confirming freezes it.",
     "pricedWithoutInputsNoBuyer": "This contract was priced before contracts kept their pricing inputs. Its price can no longer be adjusted. Pick its buyer below, then it can be confirmed as it stands — or cancel it."
+  },
+  "reopenDisabled": {
+    "signed": "A signed contract stays closed after its cancellation. Create a new contract."
   }
 }

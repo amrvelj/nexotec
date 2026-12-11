@@ -243,12 +243,11 @@ describe('the Sales list — a cancelled offer row offers «Wieder öffnen» and
     expect(backend.callsTo(/^\/sales\/offers\/o-9$/, 'DELETE')[0].headers.get('If-Match')).toBe('8')
   })
 
-  it('offers neither on an open offer row nor on a contract row', async () => {
+  // A cancelled contract row offers the contract's own «Wieder öffnen» since
+  // KAN-928's contract half, never «Löschen» (contractReopen.render.test.tsx).
+  it('offers neither on an open offer row', async () => {
     const user = userEvent.setup()
-    list([
-      deal({ status: 'open' }),
-      deal({ id: 'k-2', entityType: 'contract', status: 'cancelled', contractId: 'k2', contractNumber: 'V-2026-0002', number: 'V-2026-0002', contactLabel: 'Beat Brunner' }),
-    ])
+    list([deal({ status: 'open' })])
 
     await screen.findByText('Ursula Vogt')
     for (const button of screen.getAllByRole('button', { name: 'Zeilenaktionen' })) {

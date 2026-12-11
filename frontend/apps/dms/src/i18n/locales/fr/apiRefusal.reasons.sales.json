@@ -22,5 +22,7 @@
   "contract_priced_without_inputs": "Ce contrat a été chiffré avant que les contrats ne conservent leurs bases de prix. Il peut être confirmé ou annulé tel quel, mais plus ajusté.",
   "missing_address": "Aucune adresse n'est enregistrée pour ce contact. Ajoutez une adresse de domicile actuelle à la fiche contact avant de pouvoir confirmer le contrat.",
   "offer_has_contract": "Cette offre a le contrat {{contractNumber}} – veuillez faire les modifications dans le contrat.",
-  "trade_in_valuation_expired": "L'évaluation de reprise de ce contrat a expiré ; le contrat ne peut donc pas être confirmé. Annulez-le et créez un nouveau contrat à partir d'une offre avec une évaluation à jour."
+  "trade_in_valuation_expired": "L'évaluation de reprise de ce contrat a expiré ; le contrat ne peut donc pas être confirmé. Annulez-le et créez un nouveau contrat à partir d'une offre avec une évaluation à jour.",
+  "contract_not_cancelled": "Ce contrat n'est pas annulé – seul un contrat annulé peut être rouvert.",
+  "contract_signed_before_cancel": "Ce contrat a été signé puis annulé – il reste clos. Créez un nouveau contrat."
 }

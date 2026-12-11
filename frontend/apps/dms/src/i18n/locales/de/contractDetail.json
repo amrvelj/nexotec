@@ -19,7 +19,8 @@
       "title": "Vertrag nicht storniert",
       "staleVersion": "Dieser Vertrag hat sich seit dem Laden der Seite geändert. Er wurde neu geladen — bitte prüfen und erneut stornieren.",
       "generic": "Der Vertrag konnte nicht storniert werden. Bitte erneut versuchen."
-    }
+    },
+    "reopenFailed": "Der Vertrag konnte nicht wieder geöffnet werden. Bitte erneut versuchen."
   },
   "actions": {
     "confirm": "Vertrag bestätigen",
@@ -34,7 +35,8 @@
     "requestInvoiceDisabledNotConfirmed": "Erst nach der Bestätigung des Vertrags möglich.",
     "requestInvoiceDisabledNotPurchased": "Das Fahrzeug ist noch nicht eingekauft – die Rechnung kann angefordert werden, sobald der Einkauf im Bestand erfasst ist.",
     "requestInvoiceDisabledAlreadyRequested": "Die Rechnung wurde bereits am {{date}} angefordert.",
-    "requestInvoiceDisabledLegacy": "Aus dem Altsystem übernommener Verkauf — dort bereits fakturiert."
+    "requestInvoiceDisabledLegacy": "Aus dem Altsystem übernommener Verkauf — dort bereits fakturiert.",
+    "reopen": "Wieder öffnen"
   },
   "requestInvoice": {
     "title": "Rechnung anfordern",
@@ -65,5 +67,8 @@
     "title": "Vertrag vervollständigen",
     "hint": "Solange der Vertrag nicht bestätigt ist, lassen sich Kontakt, Fahrzeug, Preisaufbau und Eintauschfahrzeug hier ergänzen oder anpassen. Mit der Bestätigung wird er eingefroren.",
     "pricedWithoutInputsNoBuyer": "Dieser Vertrag wurde bepreist, bevor Verträge ihre Preisgrundlagen speicherten. Sein Preis kann nicht mehr angepasst werden. Wählen Sie unten den Käufer, dann kann er so bestätigt werden – oder stornieren Sie ihn."
+  },
+  "reopenDisabled": {
+    "signed": "Ein unterzeichneter Vertrag bleibt nach dem Storno geschlossen. Erstellen Sie einen neuen Vertrag."
   }
 }

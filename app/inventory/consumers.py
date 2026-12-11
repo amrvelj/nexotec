@@ -54,7 +54,7 @@ from app.inventory.models.stock_item_publishing import (
 from app.inventory.services import feed_window, listing_withdrawal, marketplace_transmission, vehicle_merge
 from app.inventory.services.pipeline import handle_sales_contract_confirmed
 from app.inventory.services.reservation import record_contract_cancelled
-from app.inventory.services.sales_contract import apply_contract_message
+from app.inventory.services.sales_contract import apply_contract_message, reopen_count_of
 from app.inventory.services.supplier_labels import repoint_merged_supplier
 from app.inventory.services.supplier_lock import lock_supplier_contact
 
@@ -207,11 +207,12 @@ def handle_sales_contract_cancelled_message(db: Session, message: OutboxMessage)
         contract_id=message.aggregate_id,
         contract_label=message.payload["contractNumber"],
         cancelled_at=message.occurred_at,
+        reopen_count=reopen_count_of(message.payload),
     )
 
 
 def handle_sales_contract_fact_message(db: Session, message: OutboxMessage) -> None:
-    """KAN-630 — one of Sales' four contract facts merged into Stock's
+    """KAN-630 — one of Sales' five contract facts (KAN-928: the reopen) merged into Stock's
     projection (order-free, so redelivery and reordering change nothing; the
     harness makes a redelivery a no-op in the first place)."""
 
