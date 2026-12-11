@@ -203,6 +203,12 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     # StockItem.active_reservation_id shape (no DB FK, cross-context id).
     reservation_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
     signed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # KAN-928 (Anto, 2026-12-11, option 1): how often «Wieder öffnen» brought
+    # this contract back from a cancellation before signing. Every
+    # `sales.contract.*` fact carries it (`reopenCount`, contract_envelope),
+    # so Stock's order-free projection can tell a fact of the contract's
+    # second life from one of its first: «cancelled is final» holds per count.
+    reopen_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     delivery_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     # KAN-539 (Anto, 2026-11-03, option A): «Rechnung anfordern» happens once
     # per contract. Set by request_invoice in the same transaction as the

@@ -68,6 +68,7 @@ def test_the_worker_registers_one_consumer_per_contract_fact():
         "sales.contract.confirmed",
         "sales.contract.invoice_requested",
         "sales.contract.cancelled",
+        "sales.contract.reopened",  # KAN-928
     }
 
 

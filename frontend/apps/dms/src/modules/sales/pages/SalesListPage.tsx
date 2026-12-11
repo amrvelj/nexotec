@@ -37,7 +37,7 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'sales.deals.list'
@@ -246,6 +246,8 @@ export function SalesListPage() {
   const offerLifecycle = useOfferLifecycle()
   // KAN-944 — «Offerte stornieren» on a draft or sent offer's row.
   const offerCancel = useCancelOffer()
+  // KAN-928 — «Wieder öffnen» on a cancelled contract's row.
+  const contractLifecycle = useContractLifecycle()
   const takeOverRow = (row: SalesDealRead) =>
     void takeOver.takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
 
@@ -276,6 +278,11 @@ export function SalesListPage() {
       {offerLifecycle.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={offerLifecycle.clearError}>
           {offerLifecycle.error}
+        </Alert>
+      )}
+      {contractLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractLifecycle.clearError}>
+          {contractLifecycle.error}
         </Alert>
       )}
       {offerLifecycle.dialog}
@@ -439,6 +446,9 @@ export function SalesListPage() {
               onDeleteOffer: (offerId) => offerLifecycle.askDelete(offerId, row.number),
               cancellingOffer: offerCancel.pendingOfferId === row.offerId,
               onCancelOffer: (offerId) => offerCancel.askCancel(offerId, row.number),
+              canWriteContracts: canCreateContract,
+              contractLifecycleBusy: contractLifecycle.pendingContractId === row.contractId,
+              onReopenContract: (contractId) => void contractLifecycle.reopen(contractId),
             })
           }
         />

@@ -65,6 +65,7 @@ from app.inventory.services.configuration_holding import (
     settle_ordered_configuration,
 )
 from app.inventory.services.reservation import contract_is_cancelled, lock_contract, reserve_and_flush
+from app.inventory.services.sales_contract import reopen_count_of
 from app.inventory.services.stock_item import (
     CONFIGURATION_INDEX,
     _build_and_flush_stock_item,
@@ -208,6 +209,9 @@ def _handle_sales_contract_confirmed(
     db: Session, *, tenant_id: uuid.UUID, payload: dict[str, Any], copies: list[uuid.UUID]
 ) -> None:
     contract_id = payload["contractId"]
+    # KAN-928: the life of the contract this confirmation is of — a record
+    # of an earlier life's cancellation does not cancel it.
+    reopen_count = reopen_count_of(payload)
 
     manual_configuration = payload.get("manualConfiguration")
     if manual_configuration is not None:
@@ -233,7 +237,7 @@ def _handle_sales_contract_confirmed(
             # fact Sales links the car by. A redelivery finds the car already
             # reserved for this contract and does nothing more.
             if reused.reserved_by_contract_id != uuid.UUID(contract_id) and not contract_is_cancelled(
-                db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id)
+                db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id), reopen_count=reopen_count
             ):
                 reserve_and_flush(db, item=reused, contract_id=uuid.UUID(contract_id))
                 publish_reassigned(db, item=reused, contract_id=uuid.UUID(contract_id))
@@ -257,7 +261,9 @@ def _handle_sales_contract_confirmed(
             # Stock already knows is cancelled: the cancellation can be consumed
             # before this confirmation, when the confirmation's first delivery
             # failed and is retried after backoff.
-            if created and not contract_is_cancelled(db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id)):
+            if created and not contract_is_cancelled(
+                db, tenant_id=tenant_id, contract_id=uuid.UUID(contract_id), reopen_count=reopen_count
+            ):
                 reserve_and_flush(db, item=ordered, contract_id=uuid.UUID(contract_id))
 
     trade_in = payload.get("tradeIn")

@@ -9,6 +9,7 @@ import { installFakeBackend, status, type FakeBackend } from '../../../../test/f
 import { contact } from '../../../../test/fixtures'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
 import { toContactDealRows } from './OffersContractsTab'
+import { buildDealRowActions } from '../../../sales'
 import type { SalesContractRead, SalesOfferRead } from '../../../../api/types'
 
 // KAN-45 / FR-06 tab 3, ADR-050 — the "Transactions" tab read the retired
@@ -67,6 +68,31 @@ describe('toContactDealRows (KAN-45)', () => {
 
   it('is empty for a contact with neither', () => {
     expect(toContactDealRows([], [])).toEqual([])
+  })
+
+  // KAN-928 — a cancelled contract row offers «Wieder öffnen», disabled with its
+  // reason when the contract was signed: the row carries the contract's `signedAt`.
+  it('carries a contract row\'s signature into the row menu\'s «Wieder öffnen»', () => {
+    const t = i18n.t.bind(i18n) as unknown as (key: string, options?: Record<string, unknown>) => string
+    const handlers = {
+      currentUserId: 'user-1',
+      onOpen: () => {},
+      onTakeOver: () => {},
+      canCreateContract: true,
+      creatingContract: false,
+      onCreateContract: () => {},
+      canWriteContracts: true,
+      onReopenContract: () => {},
+    }
+    const reopenOf = (signedAt: string | null) => {
+      const [row] = toContactDealRows([], [contract({ status: 'cancelled', signedAt } as Partial<SalesContractRead>)])
+      expect(row.contractSignedAt).toBe(signedAt)
+      return buildDealRowActions(t, row, handlers).edit?.find((a) => a.label === i18n.t('contractDetail.actions.reopen'))
+    }
+    expect(reopenOf(null)?.disabled).toBe(false)
+    const signed = reopenOf('2026-12-01T10:00:00Z')
+    expect(signed?.disabled).toBe(true)
+    expect(signed?.disabledReason).toBe(i18n.t('contractDetail.reopenDisabled.signed'))
   })
 })
 

@@ -61,6 +61,7 @@ from app.inventory.services.reservation import (
     record_contract_cancelled,
     reserve_and_flush,
 )
+from app.inventory.services.sales_contract import reopen_count_of
 
 _MANUAL_REF_PREFIX = "contract:"
 _MANUAL_REF_SUFFIX = ":manual"
@@ -118,6 +119,8 @@ class _Cancellation:
     tenant_id: uuid.UUID | None
     contract_label: str
     cancelled_at: dt.datetime
+    # KAN-928 (ADR-347): the life of the contract that was cancelled.
+    reopen_count: int = 0
 
 
 @dataclasses.dataclass(frozen=True)
@@ -137,10 +140,17 @@ def _contract_id_from_ref(pipeline_ref: str) -> uuid.UUID | None:
 
 def _read_phase(
     db: Session,
-) -> tuple[dict[uuid.UUID, _ManualItem], dict[uuid.UUID, uuid.UUID | None], dict[uuid.UUID, _Cancellation]]:
+) -> tuple[
+    dict[uuid.UUID, _ManualItem], dict[uuid.UUID, uuid.UUID | None], dict[uuid.UUID, _Cancellation], dict[uuid.UUID, int]
+]:
     """Phase 1: Stock's manual items, and Sales' published confirmations and
     cancellations, keyed by contract id. A contract's earliest cancellation
-    with a tenant wins when Sales emitted it twice."""
+    with a tenant wins when Sales emitted it twice.
+
+    KAN-928 (ADR-347): a contract cancelled before signing can be reopened.
+    Only a cancellation of the contract's newest life counts (the highest
+    `reopenCount` any of its facts carries); a contract cancelled, reopened
+    and signed is live."""
 
     items: dict[uuid.UUID, _ManualItem] = {}
     for item_id, tenant_id, pipeline_ref in db.execute(
@@ -160,12 +170,22 @@ def _read_phase(
     ):
         confirmations[contract_id] = tenant_id
 
+    newest: dict[uuid.UUID, int] = {}
+    for contract_id, payload in db.execute(
+        select(OutboxMessage.aggregate_id, OutboxMessage.payload).where(
+            OutboxMessage.event_type.like("sales.contract.%")
+        )
+    ):
+        newest[contract_id] = max(newest.get(contract_id, 0), reopen_count_of(payload))
+
     cancellations: dict[uuid.UUID, _Cancellation] = {}
     for message in db.scalars(
         select(OutboxMessage)
         .where(OutboxMessage.event_type == "sales.contract.cancelled")
         .order_by(OutboxMessage.occurred_at)
     ):
+        if reopen_count_of(message.payload) < newest.get(message.aggregate_id, 0):
+            continue  # the cancellation of a life that is over (KAN-928)
         known = cancellations.get(message.aggregate_id)
         if known is not None and (known.tenant_id is not None or message.tenant_id is None):
             continue
@@ -173,8 +193,9 @@ def _read_phase(
             tenant_id=message.tenant_id,
             contract_label=message.payload["contractNumber"],
             cancelled_at=message.occurred_at,
+            reopen_count=reopen_count_of(message.payload),
         )
-    return items, confirmations, cancellations
+    return items, confirmations, cancellations, newest
 
 
 def _backfill_cancelled(
@@ -197,7 +218,9 @@ def _backfill_cancelled(
         return line(BackfillOutcome.TENANT_MISMATCH, f"item tenant {item.tenant_id}")
 
     lock_contract(db, tenant_id=tenant_id, contract_id=contract_id)
-    if contract_is_cancelled(db, tenant_id=tenant_id, contract_id=contract_id):
+    if contract_is_cancelled(
+        db, tenant_id=tenant_id, contract_id=contract_id, reopen_count=cancellation.reopen_count
+    ):
         return line(BackfillOutcome.CANCELLATION_ALREADY_RECORDED)
     held = db.scalar(
         select(func.count())
@@ -214,12 +237,19 @@ def _backfill_cancelled(
         contract_id=contract_id,
         contract_label=cancellation.contract_label,
         cancelled_at=cancellation.cancelled_at,
+        reopen_count=cancellation.reopen_count,
     )
     return line(BackfillOutcome.CANCELLATION_RECORDED, f"released {held} item(s)" if held else "")
 
 
 def _backfill_live(
-    db: Session, *, contract_id: uuid.UUID, item: _ManualItem, confirmed_tenant_id: uuid.UUID | None, confirmed: bool
+    db: Session,
+    *,
+    contract_id: uuid.UUID,
+    item: _ManualItem,
+    confirmed_tenant_id: uuid.UUID | None,
+    confirmed: bool,
+    reopen_count: int = 0,
 ) -> BackfillLine:
     def line(outcome: BackfillOutcome, detail: str = "") -> BackfillLine:
         return BackfillLine(
@@ -237,7 +267,7 @@ def _backfill_live(
         return line(BackfillOutcome.TENANT_MISMATCH, f"confirmation tenant {confirmed_tenant_id}")
 
     lock_contract(db, tenant_id=item.tenant_id, contract_id=contract_id)
-    if contract_is_cancelled(db, tenant_id=item.tenant_id, contract_id=contract_id):
+    if contract_is_cancelled(db, tenant_id=item.tenant_id, contract_id=contract_id, reopen_count=reopen_count):
         # Stock recorded a cancellation Sales' log does not show.
         return line(BackfillOutcome.CANCELLATION_RECORDED_WITHOUT_EVENT)
     stock_item = db.scalar(
@@ -267,7 +297,7 @@ def _backfill_live(
 
 
 def backfill_manual_configuration_reservations(db: Session, *, commit: bool) -> BackfillReport:
-    items, confirmations, cancellations = _read_phase(db)
+    items, confirmations, cancellations, newest = _read_phase(db)
     db.rollback()  # end phase 1's read transaction before any write
 
     lines: list[BackfillLine] = []
@@ -284,6 +314,7 @@ def backfill_manual_configuration_reservations(db: Session, *, commit: bool) -> 
                     item=items[contract_id],
                     confirmed_tenant_id=confirmations.get(contract_id),
                     confirmed=contract_id in confirmations,
+                    reopen_count=newest.get(contract_id, 0),
                 )
             if commit:
                 db.commit()

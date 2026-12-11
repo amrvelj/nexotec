@@ -1,12 +1,15 @@
 """Stock's projection of Sales' contracts (KAN-630, ADR-131): what Stock knows
 of a contract from Sales' own facts, and what its two rules read.
 
-Fed by four facts Sales publishes through the outbox, one consumer each
+Fed by five facts Sales publishes through the outbox, one consumer each
 (`CONSUMERS`, registered in app/worker.py), and by the backfill
 (`apply_backfilled_contract`, `record_backfill`) for contracts older than
 the consumers. Every write is a merge that is order-free and idempotent:
-the status only rises (`RANK`, cancelled final), the invoice request and
-its car are set once, so a redelivered or overtaken fact changes nothing.
+the status only rises (`RANK`, cancelled final) within one life of the
+contract — a reopen (KAN-928, `sales.contract.reopened`) starts a new one, and
+every fact carries the life it is of (`reopenCount`), so the merge compares
+(reopen count, rank) — the invoice request and its car are set once, so a
+redelivered or overtaken fact changes nothing.
 
 A projection is late by the outbox's delay. The two rules it serves would
 be weakened by a late answer in one direction each — the sweep freeing a
@@ -41,7 +44,7 @@ import uuid
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from sqlalchemy import ColumnElement, exists, select
+from sqlalchemy import ColumnElement, exists, func, select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -61,6 +64,7 @@ CREATED = "sales.contract.created"
 CONFIRMED = "sales.contract.confirmed"
 INVOICE_REQUESTED = "sales.contract.invoice_requested"
 CANCELLED = "sales.contract.cancelled"
+REOPENED = "sales.contract.reopened"
 
 # Event type -> Stock's consumer of it (app/worker.py registers exactly these).
 CONSUMERS: dict[str, str] = {
@@ -68,6 +72,7 @@ CONSUMERS: dict[str, str] = {
     CONFIRMED: "inventory.sales_contract_projection_on_confirmed",
     INVOICE_REQUESTED: "inventory.sales_contract_projection_on_invoice_requested",
     CANCELLED: "inventory.sales_contract_projection_on_cancelled",
+    REOPENED: "inventory.sales_contract_projection_on_reopened",
 }
 
 # The status each fact proves. «Rechnung anfordern» needs a confirmed
@@ -77,6 +82,9 @@ _STATUS_OF: dict[str, ProjectedContractStatus] = {
     CONFIRMED: ProjectedContractStatus.CONFIRMED,
     INVOICE_REQUESTED: ProjectedContractStatus.CONFIRMED,
     CANCELLED: ProjectedContractStatus.CANCELLED,
+    # KAN-928: a contract cancelled before signing, pending again — in a
+    # later life (a higher reopen count) than its cancellation.
+    REOPENED: ProjectedContractStatus.PENDING,
 }
 
 # Bound parameters per query: far below the driver's limit (65535).
@@ -94,6 +102,16 @@ class ContractFact:
     contract_label: str | None = None
     invoice_requested_at: dt.datetime | None = None
     stock_item_id: uuid.UUID | None = None
+    # KAN-928: the life of the contract the fact is of (0 before any reopen).
+    reopen_count: int = 0
+
+
+def reopen_count_of(payload: dict | None) -> int:
+    """The `reopenCount` a `sales.contract.*` payload carries; 0 for a fact
+    written before Sales stated it (no contract was reopened then)."""
+
+    value = (payload or {}).get("reopenCount")
+    return int(value) if value is not None else 0
 
 
 def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.datetime) -> bool:
@@ -113,6 +131,7 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
             tenant_id=fact.tenant_id,
             contract_id=fact.contract_id,
             status=fact.status,
+            reopen_count=fact.reopen_count,
             contract_label=fact.contract_label,
             contract_label_refreshed_at=observed_at if fact.contract_label is not None else None,
             stock_item_id=fact.stock_item_id,
@@ -135,7 +154,13 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
         .execution_options(populate_existing=True)
     ).one()
     changed = False
-    if RANK[fact.status] > RANK[row.status]:
+    if fact.reopen_count > row.reopen_count:
+        # A fact of a later life: the contract was reopened since what the
+        # row states, so its status is this fact's, whatever the rank.
+        row.reopen_count = fact.reopen_count
+        row.status = fact.status
+        changed = True
+    elif fact.reopen_count == row.reopen_count and RANK[fact.status] > RANK[row.status]:
         row.status = fact.status
         changed = True
     if fact.invoice_requested_at is not None and row.invoice_requested_at is None:
@@ -157,7 +182,7 @@ def apply_contract_fact(db: Session, fact: ContractFact, *, observed_at: dt.date
 
 
 def apply_contract_message(db: Session, message: OutboxMessage) -> None:
-    """One of Sales' four contract facts, as its consumer receives it. The
+    """One of Sales' five contract facts, as its consumer receives it. The
     contract is the message's aggregate."""
 
     if message.tenant_id is None:
@@ -173,12 +198,35 @@ def apply_contract_message(db: Session, message: OutboxMessage) -> None:
             contract_label=payload.get("contractNumber"),
             invoice_requested_at=message.occurred_at if message.event_type == INVOICE_REQUESTED else None,
             stock_item_id=uuid.UUID(stock_item_id) if stock_item_id else None,
+            reopen_count=reopen_count_of(payload),
         ),
         observed_at=message.occurred_at,
     )
 
 
 # --- what the rules read ------------------------------------------------------------
+
+
+def newest_life(db: Session, *, tenant_id: uuid.UUID, contract_id: uuid.UUID) -> int:
+    """KAN-928 (ADR-347): the latest life of the contract Stock knows of —
+    the highest `reopenCount` any of Sales' contract facts carries, applied
+    or not (the outbox row is written in Sales' business transaction, rule
+    4), or the projection holds. A fact of an earlier life arrived late:
+    its effects on a car (a release) belong to a life that is over."""
+
+    in_outbox = db.scalar(
+        select(func.max(func.coalesce(OutboxMessage.payload["reopenCount"].as_integer(), 0))).where(
+            OutboxMessage.tenant_id == tenant_id,
+            OutboxMessage.aggregate_id == contract_id,
+            OutboxMessage.event_type.in_(list(CONSUMERS)),
+        )
+    )
+    projected = db.scalar(
+        select(InventorySalesContract.reopen_count).where(
+            InventorySalesContract.tenant_id == tenant_id, InventorySalesContract.contract_id == contract_id
+        )
+    )
+    return max(in_outbox or 0, projected or 0)
 
 
 def backfill_recorded(db: Session) -> bool:
@@ -243,11 +291,56 @@ def contracts_with_unapplied_facts(
     return found
 
 
+def lives_in_outbox(db: Session, *, tenant_id: uuid.UUID, contract_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """KAN-928 (ADR-347): the newest life (`reopenCount`) each of
+    `contract_ids` has a fact of in the outbox, applied or not. Read before
+    the projection (module docstring, «Read order»)."""
+
+    ids = list(dict.fromkeys(contract_ids))
+    lives: dict[uuid.UUID, int] = {}
+    for start in range(0, len(ids), _CHUNK):
+        rows = db.execute(
+            select(
+                OutboxMessage.aggregate_id,
+                func.max(func.coalesce(OutboxMessage.payload["reopenCount"].as_integer(), 0)),
+            )
+            .where(
+                OutboxMessage.tenant_id == tenant_id,
+                OutboxMessage.aggregate_id.in_(ids[start : start + _CHUNK]),
+                OutboxMessage.event_type.in_(list(CONSUMERS)),
+            )
+            .group_by(OutboxMessage.aggregate_id)
+        ).all()
+        lives.update({contract_id: int(life or 0) for contract_id, life in rows})
+    return lives
+
+
+def projected_lives(
+    db: Session, *, tenant_id: uuid.UUID, contract_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """KAN-928: the life (`reopen_count`) the projection holds for each of
+    `contract_ids` it knows."""
+
+    ids = list(dict.fromkeys(contract_ids))
+    lives: dict[uuid.UUID, int] = {}
+    for start in range(0, len(ids), _CHUNK):
+        rows = db.execute(
+            select(InventorySalesContract.contract_id, InventorySalesContract.reopen_count).where(
+                InventorySalesContract.tenant_id == tenant_id,
+                InventorySalesContract.contract_id.in_(ids[start : start + _CHUNK]),
+            )
+        ).all()
+        lives.update({row.contract_id: row.reopen_count for row in rows})
+    return lives
+
+
 def contract_with_invoice_requested(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> str | None:
     """KAN-146's question, answered by Stock (KAN-630): the number of a
     contract on this car, not cancelled, whose invoice Sales requested —
     held by the projection, or committed by Sales and not applied yet — else
-    None. A contract the projection knows as cancelled never counts."""
+    None. A contract the projection knows as cancelled never counts — in the
+    life the request was made in or a later one (KAN-928: a reopened
+    contract's request is not swallowed by its first life's cancellation)."""
 
     # Outbox first, projection second — the order is the safety (module
     # docstring, «Read order»): a request applied between the two reads is
@@ -256,6 +349,7 @@ def contract_with_invoice_requested(db: Session, *, tenant_id: uuid.UUID, stock_
         InventorySalesContract.tenant_id == tenant_id,
         InventorySalesContract.contract_id == OutboxMessage.aggregate_id,
         InventorySalesContract.status == ProjectedContractStatus.CANCELLED,
+        InventorySalesContract.reopen_count >= func.coalesce(OutboxMessage.payload["reopenCount"].as_integer(), 0),
     )
     in_flight = db.scalars(
         select(OutboxMessage)
@@ -301,6 +395,7 @@ def apply_backfilled_contract(
     stock_item_id: uuid.UUID | None,
     invoice_requested_at: dt.datetime | None,
     read_at: dt.datetime,
+    reopen_count: int = 0,
 ) -> bool:
     """One contract as Sales holds it, merged as any fact is (so a fact
     consumed meanwhile is never overwritten by an older read). `status` is
@@ -316,6 +411,7 @@ def apply_backfilled_contract(
             contract_label=contract_number,
             invoice_requested_at=invoice_requested_at,
             stock_item_id=stock_item_id if invoice_requested_at is not None else None,
+            reopen_count=reopen_count,
         ),
         observed_at=read_at,
     )

@@ -22,7 +22,9 @@ KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
   in the consumer transaction that creates it; a trade-in's is not. Stock releases it on
   `sales.contract.cancelled` (matching `reserved_by_contract_id`) and records the cancellation in
   `inventory_cancelled_contract` (the contract number as rule 2's label), so a confirmation
-  delivered after it creates the item unreserved. Both consumers take a per-contract advisory lock
+  delivered after it creates the item unreserved — per life of the contract (KAN-928, ADR-347:
+  a confirmation of a later `reopenCount` is not cancelled by the record, and a late cancellation
+  of an earlier life is recorded and releases nothing). Both consumers take a per-contract advisory lock
   first, so two workers cannot interleave them. Reconciliation checks the record's `contract_id`
   and `tenant_id`.
 - **A stock car's reservation is Sales' synchronous call** (ADR-047 Pattern B):
@@ -43,7 +45,8 @@ KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
   committed then (`reservation_sweep._verdict_under_lock`: outbox, projection, `updated_at`).
 - **`scripts/backfill_manual_configuration_reservations.py`** repairs items created unreserved and
   cancellations not recorded before this: it learns which contracts are cancelled from the
-  `sales.contract.cancelled` events in the outbox, never from Sales' tables; a contract confirmed
+  `sales.contract.cancelled` events in the outbox, never from Sales' tables — only a cancellation
+  of the contract's newest life counts (KAN-928); a contract confirmed
   and never cancelled (invoiced included, even once its car left stock) gets its item reserved
   through `reserve_and_flush`; an item held by another contract, or one Stock released before, is
   reported, never overwritten. It publishes what the production path publishes (`migrations.md`).

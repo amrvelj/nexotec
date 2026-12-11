@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.core.outbox import OutboxEvent, publish
 from app.sales.models.contract import SalesContract
 from app.sales.models.offer import SalesOffer
+from app.sales.services.contract_events import contract_envelope
 from app.sales.services.offer_events import offer_envelope
 
 SLOT_VEHICLE = "vehicle"
@@ -46,18 +47,20 @@ def publish_configuration_attached(
     """Writes the outbox row in the caller's transaction (rule 4); the
     caller has flushed the deal and owns the commit."""
 
+    number: dict[str, str | int]
     if isinstance(deal, SalesContract):
         event_type, aggregate_type, number = (
             "sales.contract.configuration_attached",
             "sales_contract",
-            # ADR-253 (KAN-926): the contract's common envelope.
-            {"contractId": str(deal.id), "contractNumber": deal.contract_number},
+            # ADR-253 (KAN-926): the contract's common envelope, with the
+            # life it is of (KAN-928, ADR-347).
+            contract_envelope(deal),
         )
     else:
         event_type, aggregate_type, number = (
             "sales.offer.configuration_attached",
             "sales_offer",
-            offer_envelope(deal),  # ADR-253: the offer's common envelope (KAN-928)
+            dict(offer_envelope(deal)),  # ADR-253: the offer's common envelope (KAN-928)
         )
     publish(
         db,

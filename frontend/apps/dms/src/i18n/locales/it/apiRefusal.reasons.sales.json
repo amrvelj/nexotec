@@ -22,5 +22,7 @@
   "contract_priced_without_inputs": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Può essere confermato o annullato così com'è, ma non più modificato.",
   "missing_address": "Per questo contatto non è registrato alcun indirizzo. Aggiunga un indirizzo di domicilio attuale alla scheda contatto prima di poter confermare il contratto.",
   "offer_has_contract": "Questa offerta ha il contratto {{contractNumber}} – apporti le modifiche nel contratto.",
-  "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Lo annulli e crei un nuovo contratto da un'offerta con una valutazione aggiornata."
+  "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Lo annulli e crei un nuovo contratto da un'offerta con una valutazione aggiornata.",
+  "contract_not_cancelled": "Questo contratto non è annullato – solo un contratto annullato può essere riaperto.",
+  "contract_signed_before_cancel": "Questo contratto è stato firmato e poi annullato – resta chiuso. Crei un nuovo contratto."
 }
