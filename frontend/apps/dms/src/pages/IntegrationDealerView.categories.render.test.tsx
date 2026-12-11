@@ -26,6 +26,7 @@ const providers = (): IntegrationProviderPage => ({
       capabilityCodes: [],
       requiredConfigKeys: [],
       requiredSecretSlots: [],
+      optionalSecretSlots: [],
       supportsSandbox: false, platformOnly: false,
       docsUrl: null,
       version: 1,

@@ -21,6 +21,7 @@ const provider = (id: string, code: string, name: string, category: string) => (
   capabilityCodes: [],
   requiredConfigKeys: [],
   requiredSecretSlots: [],
+  optionalSecretSlots: [],
   supportsSandbox: false, platformOnly: false,
   docsUrl: null,
   version: 1,
