@@ -334,7 +334,7 @@ def authenticate_meta(
     if connection is None or not has_app_secret(db, connection.id):
         return None
     if not meta_webhook_signature_valid(db, connection, body=body, signature_header=signature_header):
-        db.rollback()
+        db.commit()  # the secret resolution's audit row, if the secret was read
         _log_call(db, connection, operation=META_OPERATION, started=started, answered=404)
         return None
     db.commit()  # the secret resolution's audit row

@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 import pytest
 from sqlalchemy import select
 
+from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
 from app.core.base import utcnow
 from app.core.idempotency_model import IdempotencyRecord
@@ -310,6 +311,9 @@ def test_a_forged_signature_is_a_404_changes_nothing_and_is_noted_on_the_call_lo
     assert _reload(db_session, delivery).status == DeliveryStatus.SENT
     calls = _calls(db_session, connection)
     assert [(c.capability, c.status, c.http_status) for c in calls] == [("webhook", CallStatus.ERROR, 404)] * 4
+    # The App Secret was read for the two well-formed signatures, each read audited.
+    audited = db_session.scalars(select(AuditEvent).where(AuditEvent.action == "secret_resolved")).all()
+    assert [(a.entity_id, a.reason) for a in audited] == [(connection.id, "slot=app_secret purpose=delivery_report")] * 2
 
 
 def test_without_an_app_secret_or_on_an_unknown_connection_every_report_is_the_same_404(client, db_session, app_secret):
