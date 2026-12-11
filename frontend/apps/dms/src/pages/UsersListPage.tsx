@@ -439,6 +439,8 @@ export function UsersListPage() {
                 views={savedViews.views}
                 onApplyView={(view) => {
                   setAppliedViewId(view.id)
+                  // KAN-1127 (ADR-058): a view is its sort as well as its columns.
+                  if (view.snapshot.sort) setSort(view.snapshot.sort)
                   if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
                 }}
                 onSaveCurrentAsView={(name) => savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: [] })}

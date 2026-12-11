@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status } from '../test/fakeBackend'
 import { location } from '../test/fixtures'
 import { UsersListPage } from './UsersListPage'
+import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../test/savedViewUrl'
 
 // KAN-200 — Dealer Administration › Users: the list shows each person's
 // status (an expired invitation as such, FR-A-11), the manager flag and the
@@ -293,6 +294,30 @@ describe('UsersListPage (KAN-200)', () => {
     await waitFor(() => {
       const calls = backend.callsTo(/\/dealerships\/dealership-1\/users$/)
       expect(calls[calls.length - 1].params.get('sort')).toBe('lastName:asc')
+    })
+  })
+
+  it('KAN-1127: applying a saved view puts its sort into the URL and the request, over the sort the URL held', async () => {
+    seedSavedView('administration.users.list', {
+      id: 'v1',
+      name: 'Nach Nachname',
+      snapshot: { sort: [{ field: 'lastName', direction: 'desc' }], filters: [] },
+    })
+    const backend = installFakeBackend(routes())
+    renderWithProviders(
+      <>
+        <SavedViewUrlProbe />
+        <UsersListPage />
+      </>,
+      { route: '/administration/users?sort=lastLoginAt:desc' },
+    )
+    await screen.findByText('Anna Keller')
+
+    await applySavedView(userEvent.setup(), i18n.t('usersAdmin.allView'), 'Nach Nachname')
+    await expectViewInUrl('lastName:desc', [])
+    await waitFor(() => {
+      const calls = backend.callsTo(/\/dealerships\/dealership-1\/users$/)
+      expect(calls[calls.length - 1].params.get('sort')).toBe('lastName:desc')
     })
   })
 
