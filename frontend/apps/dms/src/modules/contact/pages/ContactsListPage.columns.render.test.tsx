@@ -153,8 +153,7 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     // K-2002 has none of these set — every new cell renders "—", never a crash.
     const rowTwo = screen.getByRole('row', { name: /K-2002/ })
     expect(within(rowTwo).getAllByText('—').length).toBeGreaterThan(0)
-  }, 20000) // 13 userEvent.click() toggles, each a real pointer/focus/click sequence — same
-  // "CI's runners need real headroom" reasoning as the 60000ms override below, just fewer clicks
+  })
 
   it('VAT status confirmed is a column, hidden by default, rendered as a tick (KAN-295)', async () => {
     route([
@@ -180,33 +179,44 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
     await screen.findByText('K-1001')
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    // The trigger by its aria-label, not a role query over the whole page (KAN-1115).
+    await userEvent.click(screen.getByLabelText(i18n.t('common.columnPanel.trigger')))
 
     // The panel's checkboxes are the ones wrapped in a <label>; the grid's
-    // own select-all / row checkboxes carry an aria-label instead.
-    const panelBoxes = () =>
-      screen.getAllByRole('checkbox').filter((box): box is HTMLInputElement => Boolean(box.closest('label')))
+    // own select-all / row checkboxes carry an aria-label instead. Read once
+    // from the DOM (KAN-1115): a role query walks the whole page's
+    // accessibility tree, and a toggle re-renders the grid, never the panel's
+    // inputs — each box is checked to still be in the document before it is
+    // clicked.
+    const boxes = Array.from(document.querySelectorAll<HTMLInputElement>('label input[type="checkbox"]'))
+    expect(boxes.length).toBeGreaterThanOrEqual(45) // 48 ContactRead columns (KAN-51 Half 1 complete)
 
-    const total = panelBoxes().length
-    expect(total).toBeGreaterThanOrEqual(45) // 48 ContactRead columns (KAN-51 Half 1 complete)
+    // The grid surviving a toggle: its table is still there and still shows
+    // the contact's number. Read from the table's text, not a text query over
+    // the page: the toggles are the test's cost, not the check after each.
+    const gridSurvives = () => {
+      const table = document.querySelector<HTMLElement>('[role="table"]')
+      expect(table).not.toBeNull()
+      expect(table?.textContent).toContain('K-1001')
+    }
 
-    for (let i = 0; i < total; i += 1) {
-      const box = panelBoxes()[i]
+    for (const box of boxes) {
+      expect(box).toBeInTheDocument()
       if (box.disabled) continue
       fireEvent.click(box)
-      expect(screen.getAllByText('K-1001').length).toBeGreaterThan(0)
+      gridSurvives()
     }
 
     // A formerly-hidden column is now on screen …
     expect(screen.getAllByRole('columnheader', { name: new RegExp(columnHeader('phoneMobile'), 'i') }).length).toBeGreaterThan(0)
     // … and toggling them all back leaves the grid intact.
-    for (let i = 0; i < total; i += 1) {
-      const box = panelBoxes()[i]
+    for (const box of boxes) {
+      expect(box).toBeInTheDocument()
       if (box.disabled || !box.checked) continue
       fireEvent.click(box)
     }
-    expect(screen.getAllByText('K-1001').length).toBeGreaterThan(0)
-  }, 60000) // toggles every column twice (96 renders at 48 columns) — CI's runners need real headroom here, not just local-machine timing
+    gridSurvives()
+  })
 
   // KAN-577 (Anto, 2026-11-07, option A; UI/UX Specification § Composite
   // cells, FR-UI-03): compact inlines the secondary as default does — it is

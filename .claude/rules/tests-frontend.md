@@ -26,7 +26,10 @@ paths:
   teardown drains React's queued Scheduler work (`src/test/setup.ts`). The ui-kit does the same
   with its own `testTheme`, a setup whose `matchMedia` reports reduced motion and
   `renderTestsMountMantineWithTestTheme.test.ts`; it has no teardown drain.
-- **i18n in tests:** `src/test/setup.ts` waits for `i18nReady`, so every test starts in German. A
+- **i18n in tests:** `src/test/setup.ts` loads the texts (`src/test/texts.ts`) for every render test, so it
+  starts in German. A node-environment test gets them only by importing `test/texts` first (KAN-1114: they
+  cost ~0.6 s a file); `architecture/node-tests-load-their-texts.test.ts` refuses a node test that imports the
+  i18n runtime without it, unless listed as reading no text. A
   test that reads `fr`/`it` text through `getFixedT` or `getResource` before anything switched to
   it calls `await i18n.loadLanguages(lng)` first. Tests never start the runtime translations
   (no network); `runtimeTranslations.render.test.tsx` does, and resets them. Keys:

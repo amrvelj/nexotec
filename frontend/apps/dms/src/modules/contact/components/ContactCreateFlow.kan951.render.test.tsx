@@ -7,9 +7,35 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import { ContactCreateFlow } from './ContactCreateFlow'
+import frApiRefusal from '../../../i18n/locales/fr/apiRefusal.json'
+import itApiRefusal from '../../../i18n/locales/it/apiRefusal.json'
+import enApiRefusal from '../../../i18n/locales/en/apiRefusal.json'
 import { ContactCreateDialog } from './ContactCreateDialog'
 import { COMPACT_PHONE_INPUT_MIN_WIDTH } from '../../../components/PhoneInput'
 import { OverviewTab } from './contact-detail/OverviewTab'
+
+
+/**
+ * The flow's own «Weiter» / «Kontakt erstellen» by its label (KAN-1116): a role
+ * query walks the whole form's accessibility tree, about 90 ms a time here.
+ */
+function flowButton(label: string): HTMLButtonElement {
+  const buttons = screen
+    .getAllByText(label)
+    .map((text) => text.closest('button'))
+    .filter((button): button is HTMLButtonElement => button !== null)
+  expect(buttons).toHaveLength(1)
+  return buttons[0]
+}
+/**
+ * Puts `text` into `field` as one paste (KAN-1116): what these tests pin is the
+ * value, its format check and the submit, never the keystrokes, and typing key
+ * by key re-rendered the whole create form once per character.
+ */
+async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
+  await user.click(field)
+  await user.paste(text)
+}
 
 // KAN-951 (E2E on staging, 2026-12-03) — in the new-contact dialog «keine-email»
 // with its row's «Speichern» was taken as a saved row with no word, and «12»
@@ -35,14 +61,24 @@ function installCreateBackend(post: (body: unknown) => unknown = (body) => ({ id
 }
 
 async function toDetails(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
+  await user.click(flowButton(i18n.t('contactCreate.actions.next')))
+  await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+}
+
+/**
+ * Step 2 as these tests start it (KAN-1116): the flow opened on an individual,
+ * as an «Add» with a type does (`initialContactType`), so no test pays for
+ * step 1 and its «Weiter». Step 1 → 2 itself is walked by the focus test and
+ * the dialog's width test (kan951).
+ */
+async function atDetails() {
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
 }
 
 async function fillName(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
-  await toDetails(user)
-  await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
-  await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
+  await atDetails()
+  await enter(user, container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
+  await enter(user, container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
 }
 
 /** The channel group headed `heading` (its row group sits beside the heading). */
@@ -55,15 +91,15 @@ afterEach(async () => {
 })
 
 describe('ContactCreateFlow — a channel row refuses a value without its format (KAN-951)', () => {
-  it('refuses «keine-email» in its row, says what is expected, and keeps it out of the rows', async () => {
+  it('refuses «keine-email» in its row, says what is expected, and keeps it out of the rows (de; fr, it, en on the strings)', async () => {
     const user = userEvent.setup()
     installCreateBackend()
-    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await toDetails(user)
+    renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
+    await atDetails()
 
     const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
     await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
+    await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
     await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
 
     const alert = await within(emails).findByRole('alert')
@@ -71,48 +107,39 @@ describe('ContactCreateFlow — a channel row refuses a value without its format
     // Still the add row: nothing was taken over as a saved row.
     expect(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') })).toBeInTheDocument()
     expect(within(emails).queryByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') })).not.toBeInTheDocument()
+
+    // The same refusal in the other languages is the same key, checked on its
+    // strings (KAN-1116: one mount per language re-rendered the whole form and
+    // loaded each language whole): said in each, and not in German.
+    for (const shard of [frApiRefusal, itApiRefusal, enApiRefusal]) {
+      expect(shard.fields.emailAddress).toBeTruthy()
+      expect(shard.fields.emailAddress).not.toBe(DE.email)
+    }
   })
 
   it('refuses «12» in a phone row and says what is expected', async () => {
     const user = userEvent.setup()
     installCreateBackend()
-    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await toDetails(user)
+    renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
+    await atDetails()
 
     const phones = channelGroup(i18n.t('contactDetail.contactPoints.phoneNumbers'))
     await user.click(within(phones).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addPhone'), 'i') }))
-    await user.type(within(phones).getByRole('textbox', { name: i18n.t('contactDetail.phoneInput.number') }), '12')
+    await enter(user, within(phones).getByRole('textbox', { name: i18n.t('contactDetail.phoneInput.number') }), '12')
     await user.click(within(phones).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
 
     expect(await within(phones).findByRole('alert')).toHaveTextContent(DE.phone)
   })
 
-  for (const lng of ['fr', 'it', 'en'] as const) {
-    it(`says the e-mail format in the user's language (${lng})`, async () => {
-      await i18n.changeLanguage(lng)
-      const user = userEvent.setup()
-      installCreateBackend()
-      renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-      await toDetails(user)
-      const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
-      await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-      await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
-      await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
-      const alert = await within(emails).findByRole('alert')
-      expect(alert).toHaveTextContent(i18n.t('apiRefusal.fields.emailAddress'))
-      expect(alert).not.toHaveTextContent(DE.email)
-    })
-  }
-
   it('refuses an unsaved invalid e-mail at «Kontakt erstellen», sending nothing', async () => {
     const user = userEvent.setup()
     const backend = installCreateBackend()
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
     await fillName(user, container)
     const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
     await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+    await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'keine-email')
+    await user.click(flowButton(i18n.t('contactCreate.actions.submit')))
 
     expect(await screen.findByText(DE.email)).toBeInTheDocument()
     expect(backend.callsTo(/^\/contacts$/, 'POST')).toHaveLength(0)
@@ -129,12 +156,12 @@ describe('ContactCreateFlow — a channel row refuses a value without its format
         },
       }),
     )
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
     await fillName(user, container)
     const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
     await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.invalid')
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+    await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.invalid')
+    await user.click(flowButton(i18n.t('contactCreate.actions.submit')))
 
     expect(await screen.findByText(DE.email)).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('apiRefusal.invalid'))).not.toBeInTheDocument()
@@ -151,7 +178,6 @@ describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () 
     !!el && Array.from(el.childNodes).some((n) => n.nodeType === 3 && n.textContent?.trim() === label)
 
   it('shows every field Contact 360 shows for the record (an individual contact)', async () => {
-    const user = userEvent.setup()
     installCreateBackend()
     const fields = i18n.t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
 
@@ -183,8 +209,8 @@ describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () 
     expect(shown.map(([key]) => key)).toEqual(expect.arrayContaining(['title', 'gender', 'website', 'contactGroups', 'advisor', 'paymentTerms']))
 
     // … the create form shows too.
-    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await toDetails(user)
+    renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
+    await atDetails()
     const missing = shown.filter(([, label]) => screen.queryAllByText(ownText(label)).length === 0).map(([key]) => key)
     expect(missing).toEqual([])
   })
@@ -193,16 +219,16 @@ describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () 
     const user = userEvent.setup()
     const created = vi.fn()
     const backend = installCreateBackend()
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={created} onCancel={() => {}} />)
     await fillName(user, container)
-    await user.type(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.title') }), 'Dr.')
-    await user.type(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.website') }), 'muster.ch')
-    await user.type(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.iban') }), 'CH93 0076 2011 6238 5295 7')
-    await user.click(screen.getByRole('checkbox', { name: i18n.t('contactDetail.overview.fields.newsletter') }))
+    await enter(user, screen.getByLabelText(i18n.t('contactDetail.overview.fields.title')), 'Dr.')
+    await enter(user, screen.getByLabelText(i18n.t('contactDetail.overview.fields.website')), 'muster.ch')
+    await enter(user, screen.getByLabelText(i18n.t('contactDetail.overview.fields.iban')), 'CH93 0076 2011 6238 5295 7')
+    await user.click(screen.getByLabelText(i18n.t('contactDetail.overview.fields.newsletter')))
     const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
     await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+    await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')
+    await user.click(flowButton(i18n.t('contactCreate.actions.submit')))
 
     await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
     const [post] = backend.callsTo(/^\/contacts$/, 'POST')
@@ -227,7 +253,7 @@ describe('ContactCreateFlow — step 2 opens on its first field (KAN-951)', () =
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
     await toDetails(user)
 
-    const submit = screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') })
+    const submit = flowButton(i18n.t('contactCreate.actions.submit'))
     await waitFor(() => expect(document.activeElement).not.toBe(submit))
     const language = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.correspondenceLanguage')) })
     expect(document.activeElement).toBe(language)
@@ -246,7 +272,7 @@ describe('ContactCreateDialog — a saved channel row stays on one line (KAN-951
     await toDetails(user)
     const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
     await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-    await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')
+    await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')
     await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
 
     // The saved row's template (KAN-460): its fixed columns, the value column's

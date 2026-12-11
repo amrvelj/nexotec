@@ -6,6 +6,32 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { ContactCreateFlow } from './ContactCreateFlow'
+import frContactCreate from '../../../i18n/locales/fr/contactCreate.json'
+import itContactCreate from '../../../i18n/locales/it/contactCreate.json'
+import enContactCreate from '../../../i18n/locales/en/contactCreate.json'
+
+
+/**
+ * The flow's own «Weiter» / «Kontakt erstellen» by its label (KAN-1116): a role
+ * query walks the whole form's accessibility tree, about 90 ms a time here.
+ */
+function flowButton(label: string): HTMLButtonElement {
+  const buttons = screen
+    .getAllByText(label)
+    .map((text) => text.closest('button'))
+    .filter((button): button is HTMLButtonElement => button !== null)
+  expect(buttons).toHaveLength(1)
+  return buttons[0]
+}
+/**
+ * Puts `text` into `field` as one paste (KAN-1116): what these tests pin is the
+ * value, its format check and the submit, never the keystrokes, and typing key
+ * by key re-rendered the whole create form once per character.
+ */
+async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
+  await user.click(field)
+  await user.paste(text)
+}
 
 // KAN-924 — «Kontakt erstellen» ignored an e-mail typed into its channel row
 // until that row's own «Speichern» was clicked, then said «Fügen Sie
@@ -28,11 +54,16 @@ function installCreateBackend() {
   ])
 }
 
+/**
+ * Step 2 as these tests start it (KAN-1116): the flow opened on an individual,
+ * as an «Add» with a type does (`initialContactType`), so no test pays for
+ * step 1 and its «Weiter». Step 1 → 2 itself is walked in
+ * ContactCreateFlow.kan951.render.test.tsx.
+ */
 async function fillName(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
-  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
-  await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
-  await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
+  await enter(user, container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
+  await enter(user, container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
 }
 
 afterEach(async () => {
@@ -40,36 +71,44 @@ afterEach(async () => {
 })
 
 describe('ContactCreateFlow — the channel rule (KAN-924)', () => {
-  for (const lng of ['de', 'fr', 'it', 'en'] as const) {
-    it(`says the rule at the channels before any submit, and marks it there after one (${lng})`, async () => {
-      await i18n.changeLanguage(lng)
-      const user = userEvent.setup()
-      const backend = installCreateBackend()
-      const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-      await fillName(user, container)
+  // The flow is walked once, in German; French, Italian and English are the
+  // same two keys, checked on their strings (KAN-1116: one mount per language
+  // re-rendered the whole form and loaded each language whole).
+  it('says the rule at the channels before any submit, and marks it there after one (de; fr, it, en on the strings)', async () => {
+    const user = userEvent.setup()
+    const backend = installCreateBackend()
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
+    await fillName(user, container)
 
-      const rule = screen.getByTestId('contact-point-rule')
-      expect(rule).toHaveTextContent(RULE[lng])
-      expect(rule).not.toHaveAttribute('role', 'alert')
+    const rule = () => screen.getByTestId('contact-point-rule')
+    expect(rule()).toHaveTextContent(RULE.de)
+    expect(rule()).not.toHaveAttribute('role', 'alert')
 
-      await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
-      expect(screen.getByTestId('contact-point-rule')).toHaveAttribute('role', 'alert')
-      expect(screen.getByTestId('contact-point-rule')).toHaveTextContent(i18n.t('contactCreate.validation.contactPointRequired'))
-      expect(backend.callsTo(/^\/contacts$/, 'POST')).toHaveLength(0)
-    })
-  }
+    await user.click(flowButton(i18n.t('contactCreate.actions.submit')))
+    expect(rule()).toHaveAttribute('role', 'alert')
+    expect(rule()).toHaveTextContent(i18n.t('contactCreate.validation.contactPointRequired'))
+    expect(backend.callsTo(/^\/contacts$/, 'POST')).toHaveLength(0)
+
+    // Read from the shards, not by loading each language whole into i18n.
+    const shards = [['fr', frContactCreate], ['it', itContactCreate], ['en', enContactCreate]] as const
+    for (const [lng, shard] of shards) {
+      expect(shard.contactPointRule).toBe(RULE[lng])
+      expect(shard.validation.contactPointRequired).toBeTruthy()
+      expect(shard.validation.contactPointRequired).not.toBe(i18n.t('contactCreate.validation.contactPointRequired'))
+    }
+  })
 
   it('counts and sends an e-mail typed into its row without the row\'s own «Speichern»', async () => {
     const user = userEvent.setup()
     const created = vi.fn()
     const backend = installCreateBackend()
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={created} onCancel={() => {}} />)
     await fillName(user, container)
 
     await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-    await user.type(container.querySelector<HTMLInputElement>('input[type="email"]')!, 'anna@example.ch')
+    await enter(user, container.querySelector<HTMLInputElement>('input[type="email"]')!, 'anna@example.ch')
     // No «Speichern» on the row: straight to «Kontakt erstellen».
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+    await user.click(flowButton(i18n.t('contactCreate.actions.submit')))
 
     await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
     expect(screen.queryByText(i18n.t('contactCreate.validation.contactPointRequired'))).not.toBeInTheDocument()

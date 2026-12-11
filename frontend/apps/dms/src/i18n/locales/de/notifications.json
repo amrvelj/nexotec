@@ -57,6 +57,7 @@
     "denied": "Der Browser blockiert Benachrichtigungen für Nexotec. Erlauben Sie sie in den Browsereinstellungen.",
     "failed": "Push konnte auf diesem Gerät nicht eingerichtet werden."
   },
+  "additionJob": "Ergänzung {{number}}: {{name}}",
   "events": {
     "newDeviceLogin": {
       "title": "Anmeldung von einem neuen Gerät",
