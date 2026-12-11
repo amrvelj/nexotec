@@ -1037,6 +1037,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # `service_order_time_to_bill` row — a child of the order nothing else references; the
         # order's audit row keeps what was chosen.
         "/v1/service-orders/{order_id}/positions/{position_id}/time-to-bill",
+        # KAN-872: a cell of a Betrieb's read setting put back to its default — the stored row
+        # (`role_read_access`, platform's own) goes, the change is audited on the Betrieb, and
+        # nothing else holds its id.
+        "/v1/dealerships/{dealership_id}/read-access/{role}/{module}",
         # KAN-808: a planner list entry (S7) no resource uses. Planning's own rows; no
         # other context holds their ids, and an entry in use is refused (409).
         "/v1/dealerships/{dealership_id}/planning/workplace-types/{entry_id}",
