@@ -12,7 +12,7 @@ import type {
   ServiceOrderPositionUpdate,
 } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
-import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { formatCurrencyChf } from '../../../../utils/format'
 import { decimal } from '../../serviceOrderOptions'
 
 /** A price as the advisor typed it, net or gross (decision 15, as for labour). '' while emptied. */
@@ -278,8 +278,8 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
                           {marks(article)}
                         </Stack>
                       </Table.Td>
-                      <Table.Td ta="right" ff="monospace">
-                        {article.proposal ? formatNumber(decimal(article.proposal.amount), 2) : ''}
+                      <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
+                        {article.proposal ? formatCurrencyChf(decimal(article.proposal.amount)) : ''}
                       </Table.Td>
                     </Table.Tr>
                   ))}
