@@ -356,3 +356,28 @@ def test_the_backfill_reprojects_a_row_left_in_a_cancelled_contracts_shape(clien
     assert (row.entity_type, row.number, row.contract_id) == ("offer", freed["offerNumber"], None)
     assert db_session.get(SalesDeal, uuid.UUID(counted_wrong["id"])).documents_count == 1
     assert reproject(db_session, commit=True) == ([], [])
+
+
+def test_the_nightly_run_persists_a_deal_row_finding(client, db_session):
+    """KAN-1131: the finding goes through run_reconciliation and is stored —
+    a label longer than reconciliation_orphan.check_label lost the whole
+    Sales run on Postgres at its commit (StringDataRightTruncation)."""
+
+    from sqlalchemy import select
+
+    from app.core.reconciliation import ReconciliationAlarm, run_reconciliation
+    from app.core.reconciliation_model import ReconciliationOrphan
+    from app.sales.reconciliation import deal_row_checks
+
+    _dealership, _seller, offer, _contract = _offer_with_buyer_and_contract(client)
+    db_session.get(SalesDeal, uuid.UUID(offer["id"])).contact_label = "Somebody Else"
+    db_session.commit()
+
+    with pytest.raises(ReconciliationAlarm) as alarm:
+        run_reconciliation(db_session, context="sales", checks=deal_row_checks())
+
+    stored = db_session.scalars(
+        select(ReconciliationOrphan).where(ReconciliationOrphan.run_id == alarm.value.run.id)
+    ).all()
+    assert [(o.source_table, o.source_row_id) for o in stored] == [("sales_deal", uuid.UUID(offer["id"]))]
+    assert "from its contract" in stored[0].check_label
