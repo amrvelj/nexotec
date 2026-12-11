@@ -216,10 +216,13 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   }
 
   // KAN-146: «Einkauf stornieren» answered with the item back in pipeline;
-  // its Wagenbuch gained the counter-entry.
+  // its Wagenbuch gained the counter-entry. KAN-766: it also took the car off
+  // every marketplace and the website, so the Publikation tab reads them anew.
   const purchaseStornoed = (updated: StockItemRead) => {
     queryClient.setQueryData(['stock-item', id], updated)
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })
+    void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'publishing'] })
+    void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'website-listing'] })
   }
 
   const recordCost = async (data: { category: LedgerCategory; amount: string; occurredAt: string; sourceRef: string }) => {

@@ -225,7 +225,8 @@ class StockItemRead(CamelModel):
         default=None,
         description=(
             "KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» "
-            "offers this contact as the supplier with one click (never preselected). Null on every other item."
+            "opens with this contact preselected as the supplier, which the user can change (KAN-820). "
+            "Null on every other item."
         ),
     )
     order_date: dt.date | None
