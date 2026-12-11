@@ -102,6 +102,7 @@ def backfill(*, commit: bool, session_factory: Callable[[], Session] = SessionLo
                 stock_item_id=fact.stock_item_id,
                 invoice_requested_at=fact.invoice_requested_at,
                 read_at=read_at,
+                reopen_count=fact.reopen_count,
             ):
                 report.rows_written += 1
         record_backfill(db, contracts_read=report.contracts_read, rows_written=report.rows_written)

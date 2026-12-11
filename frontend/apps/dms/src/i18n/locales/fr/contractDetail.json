@@ -19,7 +19,8 @@
       "title": "Contrat non annulé",
       "staleVersion": "Ce contrat a changé depuis le chargement de la page. Il a été rechargé — vérifiez-le et annulez-le à nouveau.",
       "generic": "Le contrat n’a pas pu être annulé. Veuillez réessayer."
-    }
+    },
+    "reopenFailed": "Le contrat n'a pas pu être rouvert. Veuillez réessayer."
   },
   "actions": {
     "confirm": "Confirmer le contrat",
@@ -34,7 +35,8 @@
     "requestInvoiceDisabledNotConfirmed": "Possible seulement une fois le contrat confirmé.",
     "requestInvoiceDisabledNotPurchased": "Le véhicule n'est pas encore acheté — la facture peut être demandée dès que son achat est saisi dans le stock.",
     "requestInvoiceDisabledAlreadyRequested": "La facture a déjà été demandée le {{date}}.",
-    "requestInvoiceDisabledLegacy": "Vente reprise de l'ancien système — déjà facturée là-bas."
+    "requestInvoiceDisabledLegacy": "Vente reprise de l'ancien système — déjà facturée là-bas.",
+    "reopen": "Rouvrir"
   },
   "requestInvoice": {
     "title": "Demander la facture",
@@ -65,5 +67,9 @@
     "title": "Compléter le contrat",
     "hint": "Tant que le contrat n'est pas confirmé, le contact, le véhicule, la composition du prix et la reprise peuvent être complétés ou ajustés ici. La confirmation le fige.",
     "pricedWithoutInputsNoBuyer": "Ce contrat a été chiffré avant que les contrats ne conservent leurs bases de prix. Son prix ne peut plus être ajusté. Choisissez l'acheteur ci-dessous, puis il pourra être confirmé tel quel — ou annulez-le."
-  }
+  },
+  "reopenDisabled": {
+    "signed": "Un contrat signé reste clos après son annulation. Créez un nouveau contrat."
+  },
+  "lifecycleBusy": "En cours …"
 }

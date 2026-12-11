@@ -6051,6 +6051,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Contract
+         * @description KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
+         *     contract cancelled before signing is pending again. 409
+         *     `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
+         *     contract stays closed), `offer_cancelled`, `offer_already_contracted`;
+         *     the buyer is held to the attach rules again (`contact_do_not_contact`,
+         *     `contact_merged`). Read without a lock here: the service locks the offer
+         *     before the contract (`sales.md`) and checks If-Match under that lock.
+         */
+        post: operations["reopen_contract_v1_sales_contracts__contract_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/request-invoice": {
         parameters: {
             query?: never;
@@ -12007,6 +12033,8 @@ export interface components {
             contractId: string | null;
             /** Contractnumber */
             contractNumber: string | null;
+            /** Contractsignedat */
+            contractSignedAt?: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -37918,6 +37946,44 @@ export interface operations {
                 "application/json": components["schemas"]["LineItemsReplaceRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_contract_v1_sales_contracts__contract_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

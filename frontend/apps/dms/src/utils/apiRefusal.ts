@@ -288,6 +288,9 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-928 PR-2 — «Wieder öffnen» / «Löschen» on a cancelled offer.
       'offer_has_contract_record',
       'offer_not_cancelled',
+      // KAN-928 — «Wieder öffnen» on a cancelled contract.
+      'contract_not_cancelled',
+      'contract_signed_before_cancel',
       'page_invalid',
       'passkey_key_not_accepted',
       'passkey_not_verified',

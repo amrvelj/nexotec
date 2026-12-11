@@ -31,6 +31,8 @@ class ContractFacts:
     status: str
     stock_item_id: uuid.UUID | None
     invoice_requested_at: dt.datetime | None
+    # KAN-928: how often the contract was reopened (its facts' `reopenCount`).
+    reopen_count: int = 0
 
 
 def list_contract_facts(db: Session, *, after: uuid.UUID | None, limit: int) -> list[ContractFacts]:
@@ -44,6 +46,7 @@ def list_contract_facts(db: Session, *, after: uuid.UUID | None, limit: int) -> 
         SalesContract.status,
         SalesContract.stock_item_id,
         SalesContract.invoice_requested_at,
+        SalesContract.reopen_count,
     ).order_by(SalesContract.id)
     if after is not None:
         stmt = stmt.where(SalesContract.id > after)
@@ -55,6 +58,7 @@ def list_contract_facts(db: Session, *, after: uuid.UUID | None, limit: int) -> 
             status=row.status.value,
             stock_item_id=row.stock_item_id,
             invoice_requested_at=row.invoice_requested_at,
+            reopen_count=row.reopen_count,
         )
         for row in db.execute(stmt.limit(limit)).all()
     ]

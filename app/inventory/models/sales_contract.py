@@ -12,8 +12,9 @@ existed before. Written only by Stock; Sales' tables are never read here
 
 Delivery is at-least-once and unordered, so every write is a merge that
 gives the same row whatever order the facts arrive in: the status only
-moves up `_RANK` (cancelled is final), `invoice_requested_at` and
-`stock_item_id` are set once.
+moves up `_RANK` (cancelled is final) within one life of the contract — a
+reopen (KAN-928) starts a new one, `reopen_count` — and
+`invoice_requested_at` and `stock_item_id` are set once.
 """
 
 import datetime as dt
@@ -41,7 +42,9 @@ class ProjectedContractStatus(str, enum.Enum):
 
 
 # The order a contract moves in: pending -> confirmed -> invoiced, and
-# pending or confirmed -> cancelled, which is final. A fact never lowers it.
+# pending or confirmed -> cancelled, which is final for that life of the
+# contract. A fact never lowers it; only a fact of a later life (a higher
+# `reopen_count`, KAN-928) sets it afresh.
 RANK: dict[ProjectedContractStatus, int] = {
     ProjectedContractStatus.PENDING: 0,
     ProjectedContractStatus.CONFIRMED: 1,
@@ -75,6 +78,12 @@ class InventorySalesContract(PrimaryKeyMixin, TenantScopedMixin, Base):
     # When Sales requested the invoice («Rechnung anfordern»): the event's
     # occurred_at, or Sales' column when the backfill wrote it.
     invoice_requested_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # KAN-928: Sales' `reopenCount` of the newest life of the contract a fact
+    # stated. A contract cancelled before signing can be reopened; its facts
+    # then carry a higher count, and the merge compares (count, RANK): a fact
+    # of a later life wins whatever the status, one of an earlier life never
+    # changes the status. «Cancelled is final» holds within one life.
+    reopen_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     updated_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
 

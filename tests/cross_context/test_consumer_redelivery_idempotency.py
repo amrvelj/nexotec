@@ -47,6 +47,7 @@ from app.sales.models.contract import SalesContract
 from app.sales.models.offer import SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.services.contract import cancel_contract, request_invoice
+from app.sales.services.contract_reopen import reopen_contract
 from app.sales.services.invoice_handover import HandoverPlate
 from app.sales.services.stock_item_purchase import record_stock_item_purchased
 from app.vehicle.models.plate import VehiclePlate
@@ -61,6 +62,7 @@ from tests.inventory.test_inventory_marketplace_transmission import (
     _make_ready_item,
     _register_fake,
 )
+from tests.inventory.test_kan928_contract_reopen_in_stock import _pending_manual_contract
 from tests.sales.test_sales_manual_configuration_link import (
     _confirmed_manual_contract,
     _dealership,
@@ -150,7 +152,19 @@ def _contract_projection(event_type: str, status: ProjectedContractStatus):
 
     def fixture(db_session, engine, monkeypatch):
         dealership = _dealership(db_session)
-        contract = _confirmed_manual_contract(db_session, engine, dealership)
+        if event_type == "sales.contract.reopened":
+            # KAN-928: a contract cancelled before signing, then reopened.
+            pending, group_id = _pending_manual_contract(db_session, dealership)
+            cancelled = cancel_contract(
+                db_session, contract=pending, reason="Später", actor_id=uuid.uuid4(),
+                session_factory=_session_factory(engine),
+            )
+            contract = reopen_contract(
+                db_session, contract=cancelled, version_seen=cancelled.version, group_id=group_id,
+                actor_id=uuid.uuid4(), session_factory=_session_factory(engine),
+            )
+        else:
+            contract = _confirmed_manual_contract(db_session, engine, dealership)
         if event_type == "sales.contract.invoice_requested":
             item = _stock_creates_the_pipeline_item(db_session, contract)
             _deliver_added(db_session, item)
@@ -1821,6 +1835,9 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "inventory.sales_contract_projection_on_cancelled": _contract_projection(
         "sales.contract.cancelled", ProjectedContractStatus.CANCELLED
+    ),
+    "inventory.sales_contract_projection_on_reopened": _contract_projection(
+        "sales.contract.reopened", ProjectedContractStatus.PENDING
     ),
     "sales.stock_item_added": _stock_item_added,
     "sales.stock_item_purchased": _stock_item_purchased,
