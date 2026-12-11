@@ -213,6 +213,10 @@ services:
       # one).
       - key: DMS_APP_BASE_URL
         value: https://dms-staging-tb9w.onrender.com
+      # KAN-217 PR-8 (ADR-350): the API's public address, where Twilio and Meta send
+      # their delivery reports. The SPA and the API share this origin on staging.
+      - key: DMS_PUBLIC_API_BASE_URL
+        value: https://dms-staging-tb9w.onrender.com
       # KAN-384: argon2id for about 250 ms a verify on this instance. At the
       # defaults (t=3, 64 MiB, p=4) staging logged a median of 497–700 ms over
       # ten starts (2026-12-08…10, «argon2id verify timing»), in two groups:

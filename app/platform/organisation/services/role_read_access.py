@@ -39,6 +39,7 @@ from app.core.permissions import (
     ReadSettings,
     default_read_setting,
     effective_read_setting,
+    forget_read_settings,
     set_read_settings_reader,
 )
 from app.platform.organisation.models.dealership import Dealership
@@ -129,6 +130,11 @@ def set_cell(
         raise UnprocessableEntityError(f"The role '{role.value}' has no read setting.")
     if with_prices and not may_read:
         raise UnprocessableEntityError("«With prices» needs «may read».")
+    if may_read and not with_prices:
+        # Until the private figures are withheld from a role reading «ohne Preise» (KAN-872 PR-3),
+        # such a cell would open the module with its figures — the opposite of the manager's
+        # choice. Refused until then; no screen offers it before PR-3 either (ADR-349).
+        raise UnprocessableEntityError("«May read without prices» is not available yet.")
     db.scalars(select(Dealership.id).where(Dealership.id == dealership_id).with_for_update(key_share=True)).one()
     row = db.scalars(
         select(RoleReadAccess).where(
@@ -164,6 +170,7 @@ def set_cell(
             row.with_prices = with_prices
             row.updated_by = actor_id
         db.flush()
+        forget_read_settings(db, dealership_id)
         record_audit_event(
             db,
             entity_type="dealership",

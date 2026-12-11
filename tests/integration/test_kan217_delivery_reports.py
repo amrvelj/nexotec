@@ -572,3 +572,17 @@ def test_without_a_public_api_address_no_report_can_arrive_and_the_status_page_s
     assert {item.message_key for item in items.values()} == {"statusPage.items.integration.deliveryReportsUnavailable"}
     assert len(items) == 2 and all(item.link is None for item in items.values())
     assert delivery_reports.mint_sms_callback() is None
+
+
+def test_the_providers_calls_are_authenticated_off_the_event_loop():
+    """The review of 2026-12-11: the lookup and the App Secret's resolution are blocking I/O, so the
+    authenticating dependencies are plain functions FastAPI runs in its threadpool; only the bounded
+    body read is a coroutine."""
+
+    import inspect
+
+    from app.integration.api import messaging_webhooks
+
+    assert inspect.iscoroutinefunction(messaging_webhooks._bounded_body)
+    assert not inspect.iscoroutinefunction(messaging_webhooks._twilio_call)
+    assert not inspect.iscoroutinefunction(messaging_webhooks._meta_call)

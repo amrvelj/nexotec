@@ -339,7 +339,7 @@ def test_the_setting_opens_a_module_to_a_role_the_matrix_kept_out(client, engine
     assert client.get("/v1/inventory/stock-items", headers=technician).status_code == 403
     assert client.get("/v1/service-orders", headers=salesperson).status_code == 403
 
-    assert _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False).status_code == 200
+    assert _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=True).status_code == 200
     assert _set(client, dealership_id, manager, "sales", "workshop", may_read=True, with_prices=True).status_code == 200
 
     assert client.get("/v1/inventory/stock-items", headers=technician).status_code == 200
@@ -418,7 +418,7 @@ def test_a_user_with_several_roles_reads_a_module_if_any_role_may(client, engine
     # Neither role reads the stock now (the technician by default).
     assert client.get("/v1/inventory/stock-items", headers=both).status_code == 403
 
-    assert _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False).status_code == 200
+    assert _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=True).status_code == 200
     assert client.get("/v1/inventory/stock-items", headers=both).status_code == 200
 
     settings = {(S, STOCK): ReadSetting(False, False), (T, STOCK): ReadSetting(True, False)}
@@ -459,9 +459,9 @@ def test_every_change_is_audited_with_who_before_and_after(client, engine):
         roles=frozenset({S}), is_dealer_manager=True,
     ))
 
-    first = _set(client, dealership_id, manager, "sales", "stock", may_read=True, with_prices=False)
-    again = _set(client, dealership_id, manager, "sales", "stock", may_read=True, with_prices=False)
-    second = _set(client, dealership_id, manager, "sales", "stock", may_read=False, with_prices=False)
+    first = _set(client, dealership_id, manager, "sales", "stock", may_read=False, with_prices=False)
+    again = _set(client, dealership_id, manager, "sales", "stock", may_read=False, with_prices=False)
+    second = _set(client, dealership_id, manager, "sales", "stock", may_read=True, with_prices=True)
     assert (first.status_code, again.status_code, second.status_code) == (200, 200, 200)
 
     session = _session(engine)
@@ -478,10 +478,11 @@ def test_every_change_is_audited_with_who_before_and_after(client, engine):
     assert all(row.actor_id == manager_id and row.tenant_id == uuid.UUID(dealership_id) for row in audited)
     assert audited[0].before == {"role_read_access": {"role": "sales", "module": "stock", "mayRead": True,
                                                      "withPrices": True, "isDefault": True}}
-    assert audited[0].after == {"role_read_access": {"role": "sales", "module": "stock", "mayRead": True,
+    assert audited[0].after == {"role_read_access": {"role": "sales", "module": "stock", "mayRead": False,
                                                     "withPrices": False, "isDefault": False}}
-    assert audited[1].before["role_read_access"]["withPrices"] is False
-    assert audited[1].after["role_read_access"]["mayRead"] is False
+    assert audited[1].before["role_read_access"]["mayRead"] is False
+    assert audited[1].after["role_read_access"] == {"role": "sales", "module": "stock", "mayRead": True,
+                                                    "withPrices": True, "isDefault": False}
 
 
 def test_another_betriebs_setting_is_404_and_changes_nothing_here(client, engine):
@@ -514,7 +515,7 @@ def test_it_is_copied_from_a_sister_betrieb(client, engine):
     in_source = bearer(token(tenant_id=source, user_id=user["id"], is_dealer_manager=True))
     in_target = bearer(token(tenant_id=target, user_id=user["id"], is_dealer_manager=True))
 
-    assert _set(client, source, in_source, "technician", "stock", may_read=True, with_prices=False).status_code == 200
+    assert _set(client, source, in_source, "technician", "stock", may_read=True, with_prices=True).status_code == 200
     assert _set(client, source, in_source, "sales", "workshop", may_read=True, with_prices=True).status_code == 200
     assert _set(client, target, in_target, "sales", "workshop", may_read=False, with_prices=False).status_code == 200
     assert _set(client, target, in_target, "auditor", "sales", may_read=False, with_prices=False).status_code == 200
@@ -530,7 +531,7 @@ def test_it_is_copied_from_a_sister_betrieb(client, engine):
     assert outcomes == {item["key"]: item["outcome"] for item in preview.json()["items"]}
 
     technician_stock = _cell(client, target, in_target, "technician", "stock")
-    assert (technician_stock["mayRead"], technician_stock["withPrices"], technician_stock["isDefault"]) == (True, False, False)
+    assert (technician_stock["mayRead"], technician_stock["withPrices"], technician_stock["isDefault"]) == (True, True, False)
     assert _cell(client, target, in_target, "sales", "workshop")["mayRead"] is True
     # A cell the source leaves at the default leaves the target's as it is.
     assert _cell(client, target, in_target, "auditor", "sales")["mayRead"] is False
@@ -566,11 +567,11 @@ def test_the_session_reports_the_readable_modules(client, engine, login):
     assert "stock_items" in sales_me["writableCapabilities"]
 
     manager = _manager(engine, dealership_id)
-    assert _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False).status_code == 200
+    assert _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=True).status_code == 200
     assert _set(client, dealership_id, manager, "sales", "stock", may_read=False, with_prices=False).status_code == 200
 
     me = client.get("/v1/auth/me", headers=technician_cookie).json()
-    assert {"module": "stock", "withPrices": False} in me["readableModules"]
+    assert {"module": "stock", "withPrices": True} in me["readableModules"]
     sales_me = client.get("/v1/auth/me", headers=sales_cookie).json()
     assert "stock" not in {m["module"] for m in sales_me["readableModules"]}
     # Its routes answer 403, so the session no longer offers the stock's actions.
@@ -578,3 +579,14 @@ def test_the_session_reports_the_readable_modules(client, engine, login):
     assert sales_me["writableCapabilities"] == writable_capabilities(
         roles=frozenset({S}), is_dealer_manager=False, settings={(S, STOCK): ReadSetting(False, False)}
     )
+
+
+def test_may_read_without_prices_is_refused_until_the_figures_are_withheld(client, engine):
+    """Until KAN-872 PR-3 withholds the private figures, a cell «darf lesen, ohne Preise» would open
+    the module with its figures — the opposite of the manager's choice. It is refused (ADR-349)."""
+
+    dealership_id = _betrieb(client, engine)
+    manager = _manager(engine, dealership_id)
+    refused = _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False)
+    assert refused.status_code == 422, refused.text
+    assert _cell(client, dealership_id, manager, "technician", "stock")["isDefault"] is True

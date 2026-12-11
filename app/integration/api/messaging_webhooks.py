@@ -69,8 +69,11 @@ def _not_found() -> NotFoundError:
     return NotFoundError("Not found.")
 
 
-async def _twilio_call(request: Request, db: Session = Depends(get_db)) -> tuple[TwilioCall, bytes]:
-    body = await _bounded_body(request)
+def _twilio_call(
+    request: Request, body: bytes = Depends(_bounded_body), db: Session = Depends(get_db)
+) -> tuple[TwilioCall, bytes]:
+    # Only the bounded body read is async; the lookup is a plain `def`, so FastAPI runs its
+    # database work in the threadpool, never on the event loop.
     call = delivery_reports.authenticate_twilio(db, request.query_params.get(delivery_reports.TOKEN_QUERY_PARAMETER))
     if call is None:
         raise _not_found()
@@ -81,13 +84,15 @@ async def _twilio_call(request: Request, db: Session = Depends(get_db)) -> tuple
     return call, body
 
 
-async def _meta_call(
+def _meta_call(
     connection_id: uuid.UUID,
     request: Request,
+    body: bytes = Depends(_bounded_body),
     signature: str | None = Header(default=None, alias=META_SIGNATURE_HEADER),
     db: Session = Depends(get_db),
 ) -> tuple[IntegrationConnection, bytes]:
-    body = await _bounded_body(request)
+    # A plain `def`: the App Secret's resolution (the secrets manager) and the database run in the
+    # threadpool, never blocking the event loop; only the bounded body read above is async.
     connection = delivery_reports.authenticate_meta(db, connection_id, body=body, signature_header=signature)
     if connection is None or connection.tenant_id is None:
         raise _not_found()

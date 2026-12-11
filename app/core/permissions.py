@@ -427,6 +427,7 @@ def may_read(
 # the setting arrives as a callback, the way the entitlement version reader below does.
 ReadSettingsReader = Callable[[Session, uuid.UUID], ReadSettings]
 _read_settings_reader: ReadSettingsReader | None = None
+_READ_SETTINGS_MEMO = "nexotec.read_settings"
 
 
 def set_read_settings_reader(reader: ReadSettingsReader) -> None:
@@ -442,7 +443,19 @@ def read_settings_of(db: Session, principal: Principal) -> ReadSettings:
         return _NO_SETTINGS
     if _read_settings_reader is None:
         raise RuntimeError("read settings: no reader registered (platform not loaded)")
-    return _read_settings_reader(db, principal.tenant_id)
+    # One read per session and Betrieb: the module gate, the row gate and a route's own price
+    # check (an article line's cost, a part's purchase price) share it, so a request asks the
+    # table once (the statement ceilings, KAN-996/KAN-1039). A write of a cell forgets it.
+    memo = db.info.setdefault(_READ_SETTINGS_MEMO, {})
+    if principal.tenant_id not in memo:
+        memo[principal.tenant_id] = _read_settings_reader(db, principal.tenant_id)
+    return memo[principal.tenant_id]
+
+
+def forget_read_settings(db: Session, dealership_id: uuid.UUID) -> None:
+    """Drop the session's memo of a Betrieb's stored cells — called by the writer of a cell."""
+
+    db.info.get(_READ_SETTINGS_MEMO, {}).pop(dealership_id, None)
 
 
 def principal_read_settings(

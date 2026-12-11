@@ -29,8 +29,8 @@ import secrets
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import context, op
 
+from alembic import context, op
 from app.core.enum_type import enum_check_condition, enum_check_name
 from app.core.types import UTCDateTime
 
