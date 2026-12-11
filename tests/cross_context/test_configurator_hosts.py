@@ -462,7 +462,8 @@ def test_a_valuation_from_a_record_configuration_writes_no_vehicle(db_session):
     assert valuation.configuration_id == config.id
     assert valuation.vehicle_id is None
     assert (valuation.vehicle_make, valuation.vehicle_model, valuation.vehicle_trim) == ("Subaru", "Justy", "G3X Limousine")
-    assert valuation.vehicle_plate == "ZH123456"
+    # KAN-1111: the configuration's plate, in the register's spelling.
+    assert valuation.vehicle_plate == "ZH 123456"
     assert valuation.vehicle_vin == "JF1GD2DA03G000001"
     assert valuation.mileage == 148000
 
