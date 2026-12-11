@@ -52,7 +52,7 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   without an offer keeps its own row. Generating a document re-projects it.
 - **A cancelled offer reopens** (ADR-269) to `status_before_cancel` (none: draft) **or is soft-deleted**
   (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
-- **A contract cancelled before signing reopens to pending** (Anto, KAN-928, option 1; ADR-339):
+- **A contract cancelled before signing reopens to pending** (Anto, KAN-928, option 1; ADR-347):
   `reopen_contract`, If-Match, offer locked before the contract, refused when signed
   (`contract_signed_before_cancel`), when its offer is cancelled or has another live contract,
   and for a do-not-contact or merged buyer; a departed seller → the unassigned queue; the
