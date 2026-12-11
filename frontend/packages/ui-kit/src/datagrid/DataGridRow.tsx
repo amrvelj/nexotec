@@ -46,7 +46,9 @@ export function useRowKeys<T>({
   const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, href: string | undefined, rowId: string, activate?: () => void) => {
     // Esc while the grid holds a selection clears it, wherever in the row the focus is (the row's
     // checkbox, its ⋯ button): a selection is cleared before anything around the grid closes.
-    if (event.key === "Escape" && selection && selection.selectedIds.size > 0) {
+    // A key from a portaled child (the open ⋯ menu, a dialog a cell mounts) reaches the row through
+    // React's tree but is not in the row's DOM: that Esc closes its own popup and keeps the selection.
+    if (event.key === "Escape" && selection && selection.selectedIds.size > 0 && event.currentTarget.contains(event.target as Node)) {
       event.preventDefault();
       event.stopPropagation();
       selection.onSelectionChange(new Set());

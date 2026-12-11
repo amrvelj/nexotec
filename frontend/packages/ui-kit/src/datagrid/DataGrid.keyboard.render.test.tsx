@@ -203,6 +203,24 @@ describe("DataGrid § Keyboard", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("Esc in the row's open ⋯ menu closes the menu and keeps the selection", async () => {
+    const user = userEvent.setup();
+    render(
+      <MantineProvider theme={testTheme}>
+        <Grid
+          initiallySelected={["a"]}
+          rowActions={() => ({ edit: [{ label: "Bearbeiten", icon: null, onClick: () => {} }] })}
+        />
+      </MantineProvider>,
+    );
+    await user.click(screen.getAllByRole("button", { name: FR_DATA_GRID_LABELS.rowActionsLabel })[1]);
+    const item = await screen.findByRole("menuitem", { name: "Bearbeiten" });
+    item.focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menuitem", { name: "Bearbeiten" })).toBeNull());
+    expect(checkbox("Alfa").checked).toBe(true);
+  });
+
   it("a key in a cell's own control stays that control's", async () => {
     const user = userEvent.setup();
     render(<Grid />);
