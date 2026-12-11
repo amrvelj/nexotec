@@ -19,6 +19,7 @@ from app.inventory.api.stock_item_read import stock_item_reads as _stock_item_re
 from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import (
+    PurchaseStornoRead,
     StockItemConditionChange,
     StockItemConfigurationAttach,
     StockItemCreateRequest,
@@ -289,7 +290,7 @@ def record_purchase(
     return _stock_item_read(db, item)
 
 
-@router.post("/inventory/stock-items/{stock_item_id}/purchase/storno", response_model=StockItemRead)
+@router.post("/inventory/stock-items/{stock_item_id}/purchase/storno", response_model=PurchaseStornoRead)
 def storno_purchase(
     stock_item_id: uuid.UUID,
     body: PurchaseStornoRequest,
@@ -302,8 +303,12 @@ def storno_purchase(
 
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
-    item = purchase_service.storno_purchase(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(db, item)
+    outcome = purchase_service.storno_and_withdraw(db, item=item, data=body, actor_id=principal.user_id)
+    return PurchaseStornoRead(
+        **_stock_item_read(db, outcome.item).model_dump(),
+        withdrawn_from=outcome.withdrawn_from,
+        still_shown_on=outcome.still_shown_on,
+    )
 
 
 @router.patch("/inventory/stock-items/{stock_item_id}/purchase/notional-input-tax", response_model=StockItemRead)

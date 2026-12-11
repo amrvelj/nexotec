@@ -17948,6 +17948,154 @@ export interface components {
          */
         PublishingState: "not_published" | "published";
         /**
+         * PurchaseStornoRead
+         * @description KAN-766 (Anto, 2026-12-11): what «Einkauf stornieren» answers — the
+         *     car as every stock-item route returns it, plus the channels the storno
+         *     took it off, so the screen tells the user it was removed from publication.
+         */
+        PurchaseStornoRead: {
+            ageingBucket?: components["schemas"]["AgeingBucket"] | null;
+            /** Baseprice */
+            basePrice: string | null;
+            /** Bodystyle */
+            bodyStyle: string | null;
+            condition: components["schemas"]["StockItemCondition"];
+            /**
+             * Conditionchangetargets
+             * @description KAN-926 (PRD-Stock K-11): the conditions «Zustand ändern» may set
+             *     from the one the car has — the dialog offers only these.
+             */
+            readonly conditionChangeTargets: components["schemas"]["StockItemCondition"][];
+            /** Configurationid */
+            configurationId?: string | null;
+            /** Configurationlabel */
+            configurationLabel?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Daysinstock */
+            daysInStock?: number | null;
+            /** Effectiveprice */
+            effectivePrice: string | null;
+            /** Expecteddelivery */
+            expectedDelivery: string | null;
+            /** Exteriorcolour */
+            exteriorColour: string | null;
+            /** Firstregistrationdate */
+            firstRegistrationDate: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instockat */
+            inStockAt: string | null;
+            /** Isinvoiceable */
+            isInvoiceable: boolean;
+            /** Leftstockat */
+            leftStockAt: string | null;
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /** Listprice */
+            listPrice: string | null;
+            /** Locationid */
+            locationId: string | null;
+            /** Locationlabel */
+            locationLabel: string | null;
+            /** Notionalinputtaxamount */
+            notionalInputTaxAmount: string | null;
+            /** Notionalinputtaxapplicable */
+            notionalInputTaxApplicable: boolean | null;
+            /** Notionalinputtaxoverridden */
+            notionalInputTaxOverridden: boolean;
+            /** Notionalinputtaxrate */
+            notionalInputTaxRate: string | null;
+            /** Odometerkm */
+            odometerKm: number | null;
+            /** Orderdate */
+            orderDate: string | null;
+            /** Pipelineref */
+            pipelineRef: string | null;
+            /** Purchasedate */
+            purchaseDate: string | null;
+            /** Purchaseinvoiceref */
+            purchaseInvoiceRef: string | null;
+            /** Purchaseprice */
+            purchasePrice: string | null;
+            reservationState: components["schemas"]["ReservationState"];
+            /**
+             * Reservedbycontractid
+             * @description KAN-920: the Sales contract holding this car's reservation (Sales' id, rule 2). Null when the car is not reserved.
+             */
+            reservedByContractId?: string | null;
+            /**
+             * Reservedbycontractnumber
+             * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
+             */
+            reservedByContractNumber?: string | null;
+            /**
+             * Stillshownon
+             * @description KAN-766 (Anto, 2026-12-11, option B): of `withdrawnFrom`'s marketplaces, those that still show the car — the marketplace holds the listing and the Betrieb's connection for it is switched off, so no feed can withdraw it there until the connection is on again. Empty in every other case.
+             */
+            stillShownOn: string[];
+            /** Stocknumber */
+            stockNumber: string;
+            /**
+             * Suppliercontactid
+             * @description KAN-465: the supplier contact the purchase booking named (contact context, a contact with the supplier role). Null before a booking and on one booked before KAN-465, which keeps only its label.
+             */
+            supplierContactId?: string | null;
+            /** Supplierisvatregistered */
+            supplierIsVatRegistered: boolean | null;
+            /**
+             * Supplierlabel
+             * @description KAN-465: the supplier's name beside `supplierContactId` (rule 2's copy, refreshed nightly); on a booking from before KAN-465, the name typed then.
+             */
+            supplierLabel?: string | null;
+            /**
+             * Tradeincontactid
+             * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» opens with this contact preselected as the supplier, which the user can change (KAN-820). Null on every other item.
+             */
+            tradeInContactId?: string | null;
+            /**
+             * Tradeinsignedat
+             * @description KAN-461 (ADR-060): when the trade-in's contract was signed — a grid column. Null on every other item.
+             */
+            tradeInSignedAt?: string | null;
+            /**
+             * Tradeinvin
+             * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
+             */
+            tradeInVin?: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Valuationrefamount */
+            valuationRefAmount: string | null;
+            /** Valuationrefid */
+            valuationRefId: string | null;
+            /** Valuationrefsource */
+            valuationRefSource: string | null;
+            /** Valuationrefvaluedat */
+            valuationRefValuedAt: string | null;
+            /** Vehicleid */
+            vehicleId: string | null;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string | null;
+            /**
+             * Withdrawnfrom
+             * @description The channels the storno took the car off, in this order: each marketplace it was published on (its channel code, e.g. `autoscout24`), then `website` when it was shown on the Betrieb's own website. Empty when it was published nowhere.
+             */
+            withdrawnFrom: string[];
+        };
+        /**
          * PurchaseStornoRequest
          * @description FR-I-05 (KAN-146): «Einkauf stornieren» is audited with its reason —
          *     required, never empty.
@@ -20030,7 +20178,7 @@ export interface components {
             supplierLabel?: string | null;
             /**
              * Tradeincontactid
-             * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» offers this contact as the supplier with one click (never preselected). Null on every other item.
+             * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» opens with this contact preselected as the supplier, which the user can change (KAN-820). Null on every other item.
              */
             tradeInContactId?: string | null;
             /**
@@ -34765,7 +34913,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StockItemRead"];
+                    "application/json": components["schemas"]["PurchaseStornoRead"];
                 };
             };
             /** @description Validation Error */

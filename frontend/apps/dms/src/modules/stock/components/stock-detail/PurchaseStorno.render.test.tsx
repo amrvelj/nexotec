@@ -11,7 +11,7 @@ import { installFakeBackend, status } from '../../../../test/fakeBackend'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { DetailsTab } from './DetailsTab'
 import { WagenbuchTab } from './WagenbuchTab'
-import type { LedgerEntryRead, StockItemRead } from '../../../../api/types'
+import type { LedgerEntryRead, PurchaseStornoRead, StockItemRead } from '../../../../api/types'
 
 // KAN-146 (PRD-Stock FR-I-05; Anto, 2026-11-05) — «Einkauf stornieren» on
 // the stock detail's purchase card: the role that books the purchase reverses
@@ -36,9 +36,11 @@ const BOUGHT: StockItemRead = {
   supplierIsVatRegistered: true, supplierContactId: null, supplierLabel: 'Auto Grossist AG', valuationRefAmount: null, valuationRefId: null,
   valuationRefSource: null, valuationRefValuedAt: null, createdAt: NOW, updatedAt: NOW, version: 4,
 }
-const STORNOED: StockItemRead = {
+const STORNOED: PurchaseStornoRead = {
   ...BOUGHT, lifecycleStatus: 'pipeline', inStockAt: null, isInvoiceable: false, purchaseDate: null,
   purchasePrice: null, supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, notionalInputTaxApplicable: null, version: 5,
+  withdrawnFrom: [],
+  stillShownOn: [],
 }
 
 function renderTab(item: StockItemRead, props: Partial<Parameters<typeof DetailsTab>[0]> = {}) {
@@ -126,24 +128,18 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
     expect(screen.queryByText(/has requested the invoice/)).not.toBeInTheDocument()
   })
 
-  it('says a published car is unpublished first, naming the marketplaces (KAN-747)', async () => {
+  it('tells the user in a pop-up that the storno took the car off its marketplaces and the website (KAN-766)', async () => {
     await i18n.changeLanguage('fr')
     installFakeBackend([
       {
         method: 'POST',
         match: /\/purchase\/storno$/,
-        handler: () =>
-          status(409, {
-            error: {
-              code: 'conflict',
-              message: 'Stock item ST-1001 is published on autoscout24 — unpublish it first.',
-              details: { reason: 'purchase_storno_published', channels: ['autoscout24'], stockItemId: 's1' },
-            },
-          }),
+        handler: () => ({ ...STORNOED, withdrawnFrom: ['autoscout24', 'website'] }),
       },
     ])
+    const onPurchaseStornoed = vi.fn()
     const user = userEvent.setup()
-    renderTab(BOUGHT, { onPurchaseStornoed: vi.fn() })
+    renderTab(BOUGHT, { onPurchaseStornoed })
     await openPurchaseBlock(user)
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') }))
     await user.type(
@@ -152,11 +148,59 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
     )
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.submit') }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe(
-      i18n.t('apiRefusal.reasons.purchase_storno_published', { channels: 'AutoScout24' }),
+    const popup = await screen.findByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.withdrawnTitle') })
+    expect(onPurchaseStornoed).toHaveBeenCalled()
+    expect(within(popup).queryByRole('status')).toBeNull()
+    expect(popup.textContent).toContain(
+      i18n.t('stockDetail.purchase.storno.withdrawnBody', {
+        channels: `AutoScout24, ${i18n.t('stockDetail.purchase.storno.withdrawnWebsite')}`,
+      }),
     )
-    expect(screen.queryByText(/unpublish it first/)).not.toBeInTheDocument()
+    await user.click(within(popup).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.withdrawnOk') }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.withdrawnTitle') })).toBeNull(),
+    )
+  })
+
+  it('warns in the pop-up that a marketplace still shows the car while its connection is off (KAN-766, option B)', async () => {
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: /\/purchase\/storno$/,
+        handler: () => ({ ...STORNOED, withdrawnFrom: ['autoscout24'], stillShownOn: ['autoscout24'] }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderTab(BOUGHT, { onPurchaseStornoed: vi.fn() })
+    await openPurchaseBlock(user)
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') }))
+    await user.type(
+      screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.storno.reasonLabel')) }),
+      'Falsch gebucht',
+    )
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.submit') }))
+
+    const popup = await screen.findByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.withdrawnTitle') })
+    expect(within(popup).getByRole('status').textContent).toBe(
+      i18n.t('stockDetail.purchase.storno.withdrawnStillShown', { channels: 'AutoScout24' }),
+    )
+  })
+
+  it('says nothing more when the car was published nowhere', async () => {
+    installFakeBackend([{ method: 'POST', match: /\/purchase\/storno$/, handler: () => STORNOED }])
+    const onPurchaseStornoed = vi.fn()
+    const user = userEvent.setup()
+    renderTab(BOUGHT, { onPurchaseStornoed })
+    await openPurchaseBlock(user)
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.storno.button') }))
+    await user.type(
+      screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.storno.reasonLabel')) }),
+      'Falsch gebucht',
+    )
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.submit') }))
+
+    await waitFor(() => expect(onPurchaseStornoed).toHaveBeenCalledWith(STORNOED))
+    expect(screen.queryByText(i18n.t('stockDetail.purchase.storno.withdrawnTitle'))).toBeNull()
   })
 
   it('stays visible but disabled, with the reason, on a car that has left stock', async () => {

@@ -2,7 +2,7 @@
   "title": "Mise en service",
   "subtitle": "Ce dont votre entreprise a besoin avant de travailler. Chaque point est déduit de vos données – réglez-le sur l'écran lié.",
   "pendingNotice": "Votre entreprise est en cours de configuration. Jusqu'à l'activation, seuls l'administration et « Mon compte » sont accessibles.",
-  "activeNotice": "Votre entreprise est active. Si un point manque à nouveau plus tard, seule l'action qui en a besoin est bloquée.",
+  "activeNotice": "Votre entreprise est active. Si un point manque à nouveau plus tard, tout au plus l'action qui en a besoin est bloquée – certains points ne bloquent rien.",
   "loadError": "La mise en service n'a pas pu être chargée.",
   "complete": "Fait",
   "missing": "Ouvert",
@@ -133,6 +133,6 @@
     }
   },
   "settingItem": {
-    "description": "Le réglage a une valeur pour l'entreprise. La valeur d'un site ne la remplace pas."
+    "description": "Le réglage a une valeur pour l'entreprise. La valeur d'un site s'applique à ce site, mais ne remplit pas ce point."
   }
 }

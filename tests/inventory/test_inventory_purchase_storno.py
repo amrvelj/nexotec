@@ -68,9 +68,7 @@ def _audit_actions(db_session, item_id: str) -> list[str]:
     db_session.expire_all()
     return list(
         db_session.scalars(
-            select(AuditEvent.action)
-            .where(AuditEvent.entity_id == uuid.UUID(item_id))
-            .order_by(AuditEvent.id)
+            select(AuditEvent.action).where(AuditEvent.entity_id == uuid.UUID(item_id)).order_by(AuditEvent.id)
         )
     )
 
@@ -275,7 +273,12 @@ def test_the_einstandspreis_is_never_booked_by_hand(client, db_session):
 
     response = client.post(
         f"/v1/inventory/stock-items/{item['id']}/ledger-entries",
-        json={"category": "einstandspreis", "amount": "8000.00", "occurredAt": "2026-10-30T10:00:00Z", "sourceRef": str(uuid.uuid4())},
+        json={
+            "category": "einstandspreis",
+            "amount": "8000.00",
+            "occurredAt": "2026-10-30T10:00:00Z",
+            "sourceRef": str(uuid.uuid4()),
+        },
         headers=_auth(token),
     )
 
@@ -294,8 +297,12 @@ def test_a_hand_booking_cannot_take_the_purchase_keys(client, db_session, prefix
 
     response = client.post(
         f"/v1/inventory/stock-items/{item['id']}/ledger-entries",
-        json={"category": "aufbereitung", "amount": "250.00", "occurredAt": "2026-10-30T10:00:00Z",
-              "sourceRef": f"{prefix}{purchase_entry.id}"},
+        json={
+            "category": "aufbereitung",
+            "amount": "250.00",
+            "occurredAt": "2026-10-30T10:00:00Z",
+            "sourceRef": f"{prefix}{purchase_entry.id}",
+        },
         headers=_auth(token),
     )
 
@@ -335,7 +342,13 @@ def _signed_contract_on_bought_car(db_session, engine):
     group_id = uuid.uuid4()
     item = _stock_item(db_session, dealership.id)
     contract = _contract_on(db_session, dealership.id, group_id, item)
-    confirm_contract(db_session, contract=contract, group_id=group_id, actor_id=uuid.uuid4(), session_factory=_session_factory(engine))
+    confirm_contract(
+        db_session,
+        contract=contract,
+        group_id=group_id,
+        actor_id=uuid.uuid4(),
+        session_factory=_session_factory(engine),
+    )
     _book_purchase(db_session, item)
     _deliver(db_session, _message(db_session, "inventory.stock_item.purchased", item.id))
     db_session.refresh(contract)
@@ -359,7 +372,9 @@ def test_a_storno_makes_the_contract_not_invoiceable_and_keeps_its_reservation(d
     assert contract.is_invoiceable is False
     assert item.reservation_state.value == "reserved"
     assert item.reserved_by_contract_id == contract.id
-    assert db_session.scalar(select(SalesStockItemPurchase).where(SalesStockItemPurchase.stock_item_id == item.id)) is None
+    assert (
+        db_session.scalar(select(SalesStockItemPurchase).where(SalesStockItemPurchase.stock_item_id == item.id)) is None
+    )
     with pytest.raises(ConflictError) as excinfo:
         request_invoice(db_session, contract=contract, actor_id=uuid.uuid4(), group_id=uuid.uuid4())
     assert excinfo.value.details == {"reason": "vehicle_not_purchased"}
@@ -401,7 +416,9 @@ def _refused_as_invoiced(db_session, item, contract) -> None:
         storno_purchase(db_session, item=item, data=PurchaseStornoRequest(reason="Zu spät."), actor_id=uuid.uuid4())
 
     assert excinfo.value.details == {
-        "reason": "purchase_storno_invoice_requested", "contractNumber": contract.contract_number, "stockItemId": str(item.id),
+        "reason": "purchase_storno_invoice_requested",
+        "contractNumber": contract.contract_number,
+        "stockItemId": str(item.id),
     }
     db_session.rollback()
     db_session.refresh(item)
@@ -459,7 +476,10 @@ def test_storno_after_the_contract_with_the_request_was_cancelled_goes_through(d
     request_invoice(db_session, contract=contract, actor_id=uuid.uuid4(), group_id=uuid.uuid4())
     db_session.refresh(contract)
     cancel_contract(
-        db_session, contract=contract, reason="Kunde tritt zurück.", actor_id=uuid.uuid4(),
+        db_session,
+        contract=contract,
+        reason="Kunde tritt zurück.",
+        actor_id=uuid.uuid4(),
         session_factory=_session_factory(engine),
     )
     feed_projection(db_session)
@@ -502,7 +522,6 @@ def _finding_labels(db_session) -> set[str]:
     return set()
 
 
-
 def test_a_hand_booked_einstandspreis_from_before_kan_146_is_reversed_too(client, db_session):
     """Until KAN-146 the purchase posted nothing and the Einstandspreis was
     booked by hand. A storno leaves the car's Einstandspreis at zero either
@@ -513,9 +532,14 @@ def test_a_hand_booked_einstandspreis_from_before_kan_146_is_reversed_too(client
     stored = db_session.get(StockItem, uuid.UUID(item["id"]))
     db_session.add(
         StockItemLedger(
-            tenant_id=stored.tenant_id, stock_item_id=stored.id, category=LedgerCategory.EINSTANDSPREIS,
-            direction=LedgerDirection.COST, amount=Decimal("8000.00"),
-            occurred_at=dt.datetime(2026, 9, 1, tzinfo=dt.UTC), source_ref=str(uuid.uuid4()), is_auto=False,
+            tenant_id=stored.tenant_id,
+            stock_item_id=stored.id,
+            category=LedgerCategory.EINSTANDSPREIS,
+            direction=LedgerDirection.COST,
+            amount=Decimal("8000.00"),
+            occurred_at=dt.datetime(2026, 9, 1, tzinfo=dt.UTC),
+            source_ref=str(uuid.uuid4()),
+            is_auto=False,
         )
     )
     db_session.commit()
@@ -556,41 +580,171 @@ def test_reconciliation_reports_an_invoice_requested_for_a_car_stock_does_not_ho
     assert label in _finding_labels(db_session)
 
 
-def _publication(db_session, item: dict, channel, state) -> None:
+def _publication(db_session, item: dict, channel, state, *, at_marketplace: bool = False) -> None:
     from app.inventory.models.stock_item_publishing import StockItemPublishing
 
     stored = db_session.get(StockItem, uuid.UUID(item["id"]))
     db_session.add(
-        StockItemPublishing(tenant_id=stored.tenant_id, stock_item_id=stored.id, channel=channel, state=state)
+        StockItemPublishing(
+            tenant_id=stored.tenant_id,
+            stock_item_id=stored.id,
+            channel=channel,
+            state=state,
+            at_marketplace=at_marketplace,
+        )
     )
     db_session.commit()
 
 
-def test_storno_of_a_car_published_on_a_marketplace_is_refused(client, db_session):
-    """KAN-747 decision 2, option C (Anto, 2026-11-18): a car the Betrieb has not
-    bought must not stay online — the storno is refused while any marketplace
-    holds it as published, naming the channels; nothing is reversed."""
+def _on_website(db_session, item: dict) -> None:
+    from app.inventory.models.website_listing import StockItemWebsiteListing
+
+    stored = db_session.get(StockItem, uuid.UUID(item["id"]))
+    row = StockItemWebsiteListing(
+        tenant_id=stored.tenant_id, stock_item_id=stored.id, is_listed=True, listed_at=utcnow(), revision=1
+    )
+    row.version = 1
+    db_session.add(row)
+    db_session.commit()
+
+
+def _publishing_state(db_session, item: dict):
+    from app.inventory.models.stock_item_publishing import StockItemPublishing
+
+    db_session.expire_all()
+    return db_session.scalar(
+        select(StockItemPublishing.state).where(StockItemPublishing.stock_item_id == uuid.UUID(item["id"]))
+    )
+
+
+def _website_listed(db_session, item: dict) -> bool | None:
+    from app.inventory.models.website_listing import StockItemWebsiteListing
+
+    db_session.expire_all()
+    return db_session.scalar(
+        select(StockItemWebsiteListing.is_listed).where(StockItemWebsiteListing.stock_item_id == uuid.UUID(item["id"]))
+    )
+
+
+def test_storno_of_a_published_car_takes_it_off_the_marketplace_and_the_website_by_itself(client, db_session):
+    """KAN-766 (Anto, 2026-12-11, superseding KAN-747's refusal): a car the
+    Betrieb has not bought must not stay online, and the storno does it — every
+    marketplace it is published on is unpublished (the dealer's own write and
+    its `unpublished` fact, whose feed withdraws it there) and its website
+    listing withdrawn, in the storno's transaction; the answer names both so
+    the screen can tell the user, and the audit row records it."""
     from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
 
     token = _token(client)
     item = _bought(client, db_session, token)
     _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED)
-    # (Until KAN-1081 an unpublished second channel stood beside it and was left out of `channels`;
-    # that an unpublished row holds nothing is the next test's.)
-    entries_before = len(_ledger(db_session, item["id"]))
+    _on_website(db_session, item)
 
     response = _storno(client, token, item)
 
-    assert response.status_code == 409, response.text
-    assert response.json()["error"]["details"] == {
-        "reason": "purchase_storno_published",
-        "channels": ["autoscout24"],
-        "stockItemId": item["id"],
-    }
-    assert len(_ledger(db_session, item["id"])) == entries_before
-    assert _events(db_session, item["id"]).count("inventory.stock_item.storno") == 0
+    assert response.status_code == 200, response.text
+    assert response.json()["withdrawnFrom"] == ["autoscout24", "website"]
+    assert response.json()["lifecycleStatus"] == "pipeline"
+    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
+    assert _website_listed(db_session, item) is False
+    events = _events(db_session, item["id"])
+    assert events.count("inventory.stock_item.storno") == 1
+    assert events.count("inventory.stock_item.unpublished") == 1
+    assert events.count("inventory.stock_item.website_listing_changed") == 1
+    audit = db_session.scalar(
+        select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(item["id"]), AuditEvent.action == "purchase_storno")
+    )
+    assert audit.after["withdrawnFrom"] == ["autoscout24", "website"]
+
+
+def test_storno_of_a_car_the_marketplace_holds_goes_through_while_its_connection_is_on(client, db_session):
+    """KAN-766: the marketplace still shows the car (`at_marketplace`) and the
+    Betrieb's connection is enabled, so the feed can withdraw it — the storno
+    unpublishes it like any published car (the refusal is only for a
+    connection that is off)."""
+    from app.integration.models.connection import ConnectionStatus
+    from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
+    from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
+    from tests.inventory.test_inventory_marketplace_transmission import _make_connection, _make_provider
+
+    token = _token(client)
+    item = _bought(client, db_session, token)
+    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
+    tenant_id = db_session.get(StockItem, uuid.UUID(item["id"])).tenant_id
+    connection = _make_connection(db_session, _make_provider(db_session), tenant_id=tenant_id)
+    db_session.add(
+        IntegrationSecretRef(
+            connection_id=connection.id, slot=SecretSlot.PASSWORD, secret_ref=f"infisical://{uuid.uuid4()}"
+        )
+    )
+    connection.status = ConnectionStatus.CONNECTED
+    db_session.commit()
+
+    response = _storno(client, token, item)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["withdrawnFrom"] == ["autoscout24"]
+    assert response.json()["stillShownOn"] == []
+    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
+    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
+
+
+def test_storno_of_a_car_published_nowhere_names_no_channel(client, db_session):
+    token = _token(client)
+    item = _bought(client, db_session, token)
+
+    response = _storno(client, token, item)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["withdrawnFrom"] == []
+    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 0
+
+
+def test_storno_goes_through_while_a_marketplace_holds_the_listing_and_its_connection_is_off(client, db_session):
+    """KAN-766 (Anto, 2026-12-11, option B): the marketplace still shows the
+    car (`at_marketplace`) and the Betrieb has no enabled connection, so no
+    feed can take it off there now. The storno is not refused: the listing is
+    unpublished here, the next feed attempt records it as not delivered
+    (KAN-718: `at_marketplace` stays, so reconciliation and offboarding still
+    see it), and the answer names the channel in `stillShownOn` for the
+    pop-up's warning."""
+    from app.inventory.models.stock_item_publishing import (
+        MarketplaceChannel,
+        PublishingState,
+        StockItemPublishing,
+        TransmissionStatus,
+    )
+    from app.inventory.services import marketplace_transmission
+
+    token = _token(client)
+    item = _bought(client, db_session, token)
+    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
+    _on_website(db_session, item)
+
+    response = _storno(client, token, item)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["withdrawnFrom"] == ["autoscout24", "website"]
+    assert response.json()["stillShownOn"] == ["autoscout24"]
+    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
+    assert _website_listed(db_session, item) is False
+    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
+    audit = db_session.scalar(
+        select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(item["id"]), AuditEvent.action == "purchase_storno")
+    )
+    assert audit.after["stillShownOn"] == ["autoscout24"]
+
+    stored = db_session.get(StockItem, uuid.UUID(item["id"]))
+    marketplace_transmission.assemble_and_transmit(
+        db_session, tenant_id=stored.tenant_id, channel=MarketplaceChannel.AUTOSCOUT24
+    )
     db_session.expire_all()
-    assert db_session.get(StockItem, uuid.UUID(item["id"])).purchase_price is not None
+    row = db_session.scalar(select(StockItemPublishing).where(StockItemPublishing.stock_item_id == stored.id))
+    assert (row.state, row.transmission_status, row.at_marketplace) == (
+        PublishingState.NOT_PUBLISHED,
+        TransmissionStatus.FAILED,
+        True,
+    )
 
 
 def test_storno_of_a_car_unpublished_everywhere_goes_through(client, db_session):
@@ -655,8 +809,11 @@ def test_a_publish_racing_a_storno_waits_for_it_and_is_then_refused(client, db_s
     db_session.expire_all()
     from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing
 
-    assert db_session.scalar(
-        select(StockItemPublishing).where(
-            StockItemPublishing.stock_item_id == stored.id, StockItemPublishing.state == PublishingState.PUBLISHED
+    assert (
+        db_session.scalar(
+            select(StockItemPublishing).where(
+                StockItemPublishing.stock_item_id == stored.id, StockItemPublishing.state == PublishingState.PUBLISHED
+            )
         )
-    ) is None
+        is None
+    )

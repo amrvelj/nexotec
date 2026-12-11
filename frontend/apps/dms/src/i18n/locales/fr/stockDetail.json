@@ -101,7 +101,12 @@
       "failed": "L'achat n'a pas pu être annulé.",
       "leftStock": "Impossible : le véhicule a quitté le stock.",
       "returnedToContact": "Le véhicule retourne au contact",
-      "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré."
+      "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré.",
+      "withdrawnTitle": "Retiré de la publication",
+      "withdrawnBody": "L'achat est annulé. Le véhicule a été retiré de la publication : {{channels}}.",
+      "withdrawnOk": "OK",
+      "withdrawnWebsite": "propre site web",
+      "withdrawnStillShown": "{{channels}} affiche toujours le véhicule, car la connexion est désactivée. Réactivez-la sous Administration › Intégrations pour que l'annonce y soit retirée."
     },
     "missing": {
       "supplier": "Choisissez un fournisseur.",

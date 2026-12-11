@@ -182,7 +182,7 @@ describe('SetupChecklistPage (KAN-214)', () => {
     const row = within(table).getByRole('row', { name: (n) => n.startsWith('Wartezeit') })
     // What completes it: the Betrieb's own value (ADR-216), never values at the locations alone.
     expect(
-      within(row).getByText('Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts ersetzt ihn nicht.'),
+      within(row).getByText('Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts gilt dort, erfüllt diesen Punkt aber nicht.'),
     ).toBeInTheDocument()
     expect(within(row).getByText(i18n.t('setup.missing'))).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute(
