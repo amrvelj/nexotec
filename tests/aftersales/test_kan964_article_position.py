@@ -409,3 +409,23 @@ def test_an_open_orders_article_line_takes_the_articles_new_name_overnight(clien
     assert (row.article_label, row.article_number) == ("Wischerblatt 600 mm", "WB-600")
     assert any(changed[0] == row.id for changed in report.positions_changed)
     assert row.price_entered is PriceEntry.NET
+
+
+def test_check_153_the_betriebs_read_setting_with_prices_shows_the_cost_and_without_hides_it(
+    client, db_session, betrieb, piece, group
+):
+    """KAN-872 meets KAN-964: an article line's cost follows the Betrieb's read setting, as Parts'
+    own purchase-price check does — Werkstatt «mit Preisen» opens it to a role, «ohne» keeps it shut."""
+
+    article = _article(client, betrieb, unit=piece, group=group, purchasePrice="10.00")
+    order, job_id = _job_order(client, db_session, betrieb)
+    order = _ok(_add_article(client, betrieb, order, job_id, article), 201)
+    finance = headers(betrieb, AccessRole.FINANCE)
+
+    def cost_seen(with_prices: bool):
+        _ok(client.put(f"/v1/dealerships/{betrieb.id}/read-access/finance/workshop",
+                       json={"mayRead": True, "withPrices": with_prices}, headers=_boss(betrieb)))
+        return _line(_ok(client.get(f"/v1/service-orders/{order['id']}", headers=finance)))["cost"]
+
+    assert cost_seen(True) == {"unitCost": "10.0000", "lineCost": "20.00", "missing": False}
+    assert cost_seen(False) is None
