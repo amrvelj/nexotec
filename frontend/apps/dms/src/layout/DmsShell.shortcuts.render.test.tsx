@@ -106,10 +106,12 @@ describe('the global shortcuts through the shell (KAN-946)', () => {
     expect(sheet).toHaveTextContent(i18n.t('shell.shortcuts.edit'))
     expect(sheet).toHaveTextContent('Strg+K')
     // KAN-1101: the grid's and the form's keys, once they work.
-    for (const key of ['newTab', 'rowFocus', 'select', 'submit']) {
+    for (const key of ['newTab', 'rowFocus', 'select']) {
       expect(sheet).toHaveTextContent(i18n.t(`shell.shortcuts.${key}`))
     }
     expect(sheet).toHaveTextContent('Leertaste')
-    expect(sheet).toHaveTextContent('Auswahl aufheben')
+    expect(sheet).toHaveTextContent('in einer Rasterzeile die Auswahl aufheben')
+    // Not every dialog answers ⌘↵ yet (only FormDialog): the sheet does not claim it.
+    expect(sheet).not.toHaveTextContent('Formular absenden')
   })
 })

@@ -315,6 +315,11 @@ describe('UsersListPage (KAN-200)', () => {
 
     await applySavedView(userEvent.setup(), i18n.t('usersAdmin.allView'), 'Nach Nachname')
     await expectViewInUrl('lastName:desc', [])
+    // … and into the grid preference (its local mirror), the fallback when a URL carries no sort.
+    await waitFor(() => {
+      const stored = JSON.parse(window.localStorage.getItem('dms.preferences.grid.administration.users.list') ?? '{}')
+      expect(JSON.stringify(stored)).toContain('"field":"lastName","direction":"desc"')
+    })
     await waitFor(() => {
       const calls = backend.callsTo(/\/dealerships\/dealership-1\/users$/)
       expect(calls[calls.length - 1].params.get('sort')).toBe('lastName:desc')

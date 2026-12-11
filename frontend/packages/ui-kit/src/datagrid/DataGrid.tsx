@@ -503,6 +503,7 @@ export function DataGrid<T>({
                                 checked={isSelected}
                                 label={selection.selectRowLabel(row.original)}
                                 onChange={() => toggleOne(rowId)}
+                                holdsSelection={(selection?.selectedIds.size ?? 0) > 0}
                               />
                             </SelectCell>
                           );
@@ -869,11 +870,22 @@ function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinnedEdge?
   );
 }
 
-function SelectRowCheckbox({ checked, label, onChange }: { checked: boolean; label: string; onChange: () => void }) {
+function SelectRowCheckbox({ checked, label, onChange, holdsSelection }: { checked: boolean; label: string; onChange: () => void; holdsSelection: boolean }) {
   // Sits in the sticky SelectCell (`position: sticky`), which already paints above
   // `.dg-row-link` — see Row's own comment. `stopPropagation` is a
   // defensive backstop, not what makes this clickable.
-  return <input type="checkbox" checked={checked} onChange={onChange} aria-label={label} onClick={(e) => e.stopPropagation()} />;
+  // KAN-1101: Mantine's Modal reads this flag on the key's own target, so the checkbox carries it
+  // as its row does while the grid holds a selection (Esc clears the selection, not the dialog).
+  return (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      aria-label={label}
+      onClick={(e) => e.stopPropagation()}
+      data-mantine-stop-propagation={holdsSelection ? "true" : undefined}
+    />
+  );
 }
 
 /** § Composite cells, one line (`compact`, `default`): «Primary · secondary».

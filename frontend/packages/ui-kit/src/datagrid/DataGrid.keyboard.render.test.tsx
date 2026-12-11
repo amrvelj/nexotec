@@ -183,6 +183,26 @@ describe("DataGrid § Keyboard", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("Esc from the row's own checkbox clears the selection too, and inside a Mantine Modal leaves the dialog open", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <MantineProvider theme={testTheme}>
+        <Modal opened onClose={onClose} title="Dialog">
+          <Grid initiallySelected={["a", "b"]} />
+        </Modal>
+      </MantineProvider>,
+    );
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    checkbox("Bravo").focus();
+    await user.keyboard("{Escape}");
+    expect(checkbox("Alfa").checked).toBe(false);
+    expect(checkbox("Bravo").checked).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("a key in a cell's own control stays that control's", async () => {
     const user = userEvent.setup();
     render(<Grid />);

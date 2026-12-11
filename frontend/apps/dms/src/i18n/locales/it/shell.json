@@ -94,12 +94,11 @@
     "sidebar": "Comprimere o espandere la barra laterale",
     "primary": "Creare una nuova voce («Nuovo …» dell'elenco)",
     "edit": "Modificare la riga o la scheda selezionata",
-    "escape": "Svuotare la ricerca, annullare la selezione o chiudere la finestra",
+    "escape": "Svuotare la ricerca o chiudere la finestra; in una riga della griglia, annullare la selezione",
     "open": "Aprire la riga selezionata",
     "newTab": "Aprire la riga selezionata in una nuova scheda",
     "rowFocus": "Spostare il focus della riga in su o in giù nella griglia",
     "select": "Selezionare o deselezionare la riga",
-    "submit": "In una finestra: inviare il modulo",
     "sheet": "Mostrare tutte le scorciatoie",
     "keys": {
       "ctrlK": "Ctrl+K",

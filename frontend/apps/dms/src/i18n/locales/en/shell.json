@@ -94,12 +94,11 @@
     "sidebar": "Toggle the sidebar",
     "primary": "Create a new entry (the list's «New …»)",
     "edit": "Edit the focused row or record",
-    "escape": "Clear the search, clear the selection or close the dialog",
+    "escape": "Clear the search or close the dialog; in a grid row, clear the selection",
     "open": "Open the focused row",
     "newTab": "Open the focused row in a new tab",
     "rowFocus": "Move the row focus up or down in a grid",
     "select": "Select or deselect the focused row",
-    "submit": "In a dialog: submit the form",
     "sheet": "Show all shortcuts",
     "keys": {
       "ctrlK": "Ctrl+K",

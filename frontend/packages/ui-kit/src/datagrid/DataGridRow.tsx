@@ -44,7 +44,15 @@ export function useRowKeys<T>({
     }
   });
   const onRowKeyDown = (event: KeyboardEvent<HTMLDivElement>, index: number, href: string | undefined, rowId: string, activate?: () => void) => {
-    // A key in a cell's own control (a checkbox, the row menu, a field) is that control's.
+    // Esc while the grid holds a selection clears it, wherever in the row the focus is (the row's
+    // checkbox, its ⋯ button): a selection is cleared before anything around the grid closes.
+    if (event.key === "Escape" && selection && selection.selectedIds.size > 0) {
+      event.preventDefault();
+      event.stopPropagation();
+      selection.onSelectionChange(new Set());
+      return;
+    }
+    // Any other key in a cell's own control (a checkbox, the row menu, a field) is that control's.
     if (event.target !== event.currentTarget) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
@@ -62,10 +70,6 @@ export function useRowKeys<T>({
     } else if (event.key === " ") {
       event.preventDefault();
       if (selection) toggleOne(rowId);
-    } else if (event.key === "Escape" && selection && selection.selectedIds.size > 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      selection.onSelectionChange(new Set());
     }
   };
 
