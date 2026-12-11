@@ -69,6 +69,7 @@ describe('OfferWorkspace — «Offerte stornieren» in the draft’s overflow (K
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => DRAFT },
       { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
       { method: 'GET', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { method: 'GET', match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
       { method: 'GET', match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
       { method: 'POST', match: /^\/sales\/offers\/o1\/cancel$/, handler: () => ({ ...DRAFT, status: 'cancelled', version: 5 }) },
     ])

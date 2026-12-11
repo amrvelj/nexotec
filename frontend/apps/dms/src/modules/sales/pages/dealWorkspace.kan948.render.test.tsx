@@ -224,6 +224,7 @@ describe('the sent offer (KAN-948)', () => {
       session,
       { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => OPEN },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
       { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Test User' }] }) },
     ])
     renderWithProviders(

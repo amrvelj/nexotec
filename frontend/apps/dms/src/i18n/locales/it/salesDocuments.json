@@ -64,5 +64,30 @@
       "generic": "Non è stato possibile inviare il documento.",
       "loadOptions": "Non è stato possibile caricare le opzioni di invio."
     }
+  },
+  "versions": {
+    "title": "Versioni",
+    "empty": "Nessuna versione registrata. Una versione nasce alla creazione di un documento.",
+    "loadError": "Non è stato possibile caricare le versioni.",
+    "version": "Versione",
+    "versionNumber": "Versione {{n}}",
+    "createdAt": "Creata il",
+    "createdBy": "da",
+    "grossPrice": "Prezzo IVA incl.",
+    "compare": "Confronta con l'attuale",
+    "compareTitle": "Versione {{n}} e attuale",
+    "current": "Attuale",
+    "changed": "modificato",
+    "signed": "firmata",
+    "unknownUser": "Sconosciuto",
+    "fields": {
+      "vehicle": "Veicolo",
+      "listPrice": "Prezzo di listino",
+      "accessoriesTotal": "Accessori",
+      "discountAmount": "Sconto",
+      "tradeIn": "Permuta",
+      "tradeInValue": "Valore di permuta",
+      "payable": "Da pagare"
+    }
   }
 }

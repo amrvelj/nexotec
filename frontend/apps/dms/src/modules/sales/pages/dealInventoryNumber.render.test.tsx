@@ -143,6 +143,7 @@ describe('the sent offer and the signed contract show it in their header (KAN-57
     const backend = installFakeBackend([
       { match: /^\/sales\/offers\/o1$/, handler: () => OFFER },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
 
@@ -154,6 +155,7 @@ describe('the sent offer and the signed contract show it in their header (KAN-57
     const backend = installFakeBackend([
       { match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
       <Routes>
@@ -171,6 +173,7 @@ describe('the sent offer and the signed contract show it in their header (KAN-57
     installFakeBackend([
       { match: /^\/sales\/offers\/o1$/, handler: () => OFFER },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
 

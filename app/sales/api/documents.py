@@ -30,10 +30,12 @@ from app.sales.schemas.document import (
     SendChannelOptionRead,
     SendOptionsRead,
 )
+from app.sales.schemas.version import VersionPage, VersionRead
 from app.sales.services import contract as contract_service
 from app.sales.services import document as document_service
 from app.sales.services import message_send
 from app.sales.services import offer as offer_service
+from app.sales.services import versions as version_service
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -204,3 +206,34 @@ def send_document(
         failure_code=record.failure_code,
         provider_status=record.provider_status,
     )
+
+
+# --- FR-S-13 (KAN-928 PR-3): the versions, newest first ---------------------------------------------
+
+
+@router.get("/sales/offers/{offer_id}/versions", response_model=VersionPage)
+def list_offer_versions(
+    offer_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """The offer's versions: one per generated document. Another Betrieb's or a deleted offer is
+    a 404, as its documents are; the rows themselves stay (FR-S-13)."""
+
+    offer_service.get_offer_or_404(db, principal.tenant_id, offer_id)
+    rows = version_service.list_offer_versions(db, tenant_id=principal.tenant_id, offer_id=offer_id)
+    return VersionPage(items=[VersionRead.model_validate(row, from_attributes=True) for row in rows])
+
+
+@router.get("/sales/contracts/{contract_id}/versions", response_model=VersionPage)
+def list_contract_versions(
+    contract_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """The contract's versions: one per generated document, and its final one at signing.
+    Another Betrieb's contract is a 404."""
+
+    contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
+    rows = version_service.list_contract_versions(db, tenant_id=principal.tenant_id, contract_id=contract_id)
+    return VersionPage(items=[VersionRead.model_validate(row, from_attributes=True) for row in rows])

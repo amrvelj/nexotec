@@ -38,6 +38,7 @@ function install({ failFirstConfirm = false, failFirstCancel = false } = {}) {
   return installFakeBackend([
     { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     {
       method: 'POST',
       match: /^\/sales\/contracts\/k1\/confirm$/,

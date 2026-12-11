@@ -64,5 +64,30 @@
       "generic": "Das Dokument konnte nicht gesendet werden.",
       "loadOptions": "Die Versandoptionen konnten nicht geladen werden."
     }
+  },
+  "versions": {
+    "title": "Versionen",
+    "empty": "Keine Version erfasst. Eine Version entsteht beim Erstellen eines Dokuments.",
+    "loadError": "Die Versionen konnten nicht geladen werden.",
+    "version": "Version",
+    "versionNumber": "Version {{n}}",
+    "createdAt": "Erstellt am",
+    "createdBy": "von",
+    "grossPrice": "Preis inkl. MWST",
+    "compare": "Vergleichen mit aktuell",
+    "compareTitle": "Version {{n}} und aktuell",
+    "current": "Aktuell",
+    "changed": "geändert",
+    "signed": "unterzeichnet",
+    "unknownUser": "Unbekannt",
+    "fields": {
+      "vehicle": "Fahrzeug",
+      "listPrice": "Listenpreis",
+      "accessoriesTotal": "Zubehör",
+      "discountAmount": "Rabatt",
+      "tradeIn": "Eintausch",
+      "tradeInValue": "Eintauschwert",
+      "payable": "Zu bezahlen"
+    }
   }
 }
