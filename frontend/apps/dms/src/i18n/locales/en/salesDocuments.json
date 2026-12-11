@@ -87,7 +87,14 @@
       "discountAmount": "Discount",
       "tradeIn": "Trade-in",
       "tradeInValue": "Trade-in value",
-      "payable": "To pay"
-    }
+      "payable": "To pay",
+      "basePrice": "Base price",
+      "optionsTotal": "Options",
+      "discount": "Discount (as entered)",
+      "leasingDownPayment": "Leasing: down payment",
+      "leasingTermMonths": "Leasing: term (months)",
+      "leasingKmPerYear": "Leasing: km per year"
+    },
+    "linesNote": "The individual options and accessories are in the version's document."
   }
 }

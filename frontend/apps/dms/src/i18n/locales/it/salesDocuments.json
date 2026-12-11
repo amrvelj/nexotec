@@ -87,7 +87,14 @@
       "discountAmount": "Sconto",
       "tradeIn": "Permuta",
       "tradeInValue": "Valore di permuta",
-      "payable": "Da pagare"
-    }
+      "payable": "Da pagare",
+      "basePrice": "Prezzo base",
+      "optionsTotal": "Opzioni",
+      "discount": "Sconto (inserito)",
+      "leasingDownPayment": "Leasing: anticipo",
+      "leasingTermMonths": "Leasing: durata (mesi)",
+      "leasingKmPerYear": "Leasing: km all'anno"
+    },
+    "linesNote": "Le singole opzioni e gli accessori sono nel documento della versione."
   }
 }

@@ -84,4 +84,20 @@ describe('SalesVersionsSection (FR-S-13)', () => {
     expect(await screen.findByText(t('salesDocuments.versions.empty'))).toBeInTheDocument()
     expect(await screen.findByTestId('sales-version-2')).toHaveTextContent(t('salesDocuments.versions.signed'))
   })
+
+  it('a version that differs only in its leasing term reads as changed (review of KAN-928 PR-3)', async () => {
+    const user = userEvent.setup()
+    const leased = { ...version(1, '34000.00'), pricing: { ...version(1, '34000.00').pricing, discountAmount: '2000.00', leasingTermMonths: 36 } }
+    installFakeBackend([{ method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [leased] }) }])
+    renderWithProviders(<SalesVersionsSection ownerType="contract" ownerId="k1" current={{ ...CURRENT, leasingTermMonths: 48 }} />)
+
+    const row = await screen.findByTestId('sales-version-1')
+    await user.click(within(row).getByRole('button', { name: t('salesDocuments.versions.compare') }))
+    const term = await screen.findByTestId('compare-leasingTermMonths')
+    expect(term.dataset.differs).toBe('true')
+    expect(term).toHaveTextContent('36')
+    expect(term).toHaveTextContent('48')
+    expect(screen.getByTestId('compare-grossPrice').dataset.differs).toBe('false')
+    expect(screen.getByText(t('salesDocuments.versions.linesNote'))).toBeInTheDocument()
+  })
 })

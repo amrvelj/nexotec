@@ -87,7 +87,14 @@
       "discountAmount": "Rabatt",
       "tradeIn": "Eintausch",
       "tradeInValue": "Eintauschwert",
-      "payable": "Zu bezahlen"
-    }
+      "payable": "Zu bezahlen",
+      "basePrice": "Basispreis",
+      "optionsTotal": "Optionen",
+      "discount": "Rabatt (erfasst)",
+      "leasingDownPayment": "Leasing: Anzahlung",
+      "leasingTermMonths": "Leasing: Laufzeit (Monate)",
+      "leasingKmPerYear": "Leasing: km pro Jahr"
+    },
+    "linesNote": "Die einzelnen Optionen und das Zubehör stehen im Dokument der Version."
   }
 }

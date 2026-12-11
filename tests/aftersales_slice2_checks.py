@@ -270,10 +270,22 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan964_article_position.py::test_check_200_an_in_house_line_carries_the_purchase_price_as_cost_and_does_not_stop_rechnungsbereit",
     ),
     # KAN-964 PR-4, at the API: an article line's cost and a price worked out from the purchase
-    # price are left out without «see purchase prices and cost». D13 and D17 add theirs (PR-5).
+    # price are left out without «see purchase prices and cost». PR-5: D13 shows the purchase price
+    # and D17 the cost only where the server sent them.
     ("KAN-964", 153): (
         "tests/aftersales/test_kan964_article_position.py::test_check_153_without_see_purchase_prices_the_order_shows_no_cost_and_no_price_from_the_purchase_price",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: the purchase price shows only when the server sends it",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: without the right, no purchase price is shown",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::lists the article lines with number, quantity in the unit, price and its source; no cost without the right",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: the cost shows where the server sent it, «Einstand fehlt» when none was kept",
     ),
+    # KAN-964 PR-5: D13 and D17 read the order, which the technician is refused.
+    ("KAN-964", 152): (
+        "tests/aftersales/test_kan964_article_position.py::test_check_152_the_technician_reads_neither_the_order_nor_its_article_search",
+        "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 152: the technician, refused the order, sees no price on «Teile»",
+    ),
+    # KAN-964, check 198: D13's quantity is not asked «far above» on the line (Q1, default (a) while
+    # Anto has not answered): it is asked when booking out against the line (AS2-04, KAN-965).
     # KAN-1005 PR-1: the answer keeps its lines; a job with an answer is removed, never deleted;
     # the database refuses a change.
     ("KAN-1005", 213): (

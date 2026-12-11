@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Group, Loader, Modal, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
-import { formatCurrencyChf, formatDateTime } from '../../../utils/format'
+import { formatCurrencyChf, formatDateTime, formatNumber } from '../../../utils/format'
 import type { SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
 
 /** What the current offer or contract says now, for the side-by-side view (the same keys a version keeps). */
@@ -17,6 +17,13 @@ export interface SalesVersionCurrent {
   tradeInValue?: string | null
   payable?: string | null
   tradeInLabel?: string | null
+  basePrice?: string | null
+  optionsTotal?: string | null
+  discountType?: string | null
+  discountValue?: string | null
+  leasingDownPayment?: string | null
+  leasingTermMonths?: number | null
+  leasingKmPerYear?: number | null
 }
 
 export interface SalesVersionsSectionProps {
@@ -27,7 +34,13 @@ export interface SalesVersionsSectionProps {
 
 type Row = { key: string; label: string; then: string; now: string }
 
-const money = (value: unknown) => (value == null || value === '' ? '—' : formatCurrencyChf(Number(value)))
+// The kit's formatter takes the API's decimal string itself (ADR-076 as amended): never through a float.
+const money = (value: unknown) =>
+  value == null || value === '' ? '—' : formatCurrencyChf(typeof value === 'number' ? value : String(value))
+const count = (value: unknown) => (value == null || value === '' ? '—' : formatNumber(Number(value)))
+/** A discount as it was entered: a percentage, or an amount in CHF. */
+const discount = (type: unknown, value: unknown) =>
+  value == null || value === '' ? '—' : type === 'percent' ? `${formatNumber(Number(value))} %` : money(value)
 const text = (value: unknown) => (value == null || value === '' ? '—' : String(value))
 
 /** The vehicle as a version recorded it: the snapshot's label, else its make and model. */
@@ -61,13 +74,19 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
     const tradeIn = (version.tradeIn ?? null) as Record<string, unknown> | null
     return [
       { key: 'vehicle', label: t('salesDocuments.versions.fields.vehicle'), then: snapshotVehicle(version.vehicleSnapshot as Record<string, unknown> | null), now: text(current.vehicleLabel) },
+      { key: 'basePrice', label: t('salesDocuments.versions.fields.basePrice'), then: money(pricing.basePrice), now: money(current.basePrice) },
+      { key: 'optionsTotal', label: t('salesDocuments.versions.fields.optionsTotal'), then: money(pricing.optionsTotal), now: money(current.optionsTotal) },
       { key: 'listPrice', label: t('salesDocuments.versions.fields.listPrice'), then: money(pricing.listPrice), now: money(current.listPrice) },
       { key: 'accessoriesTotal', label: t('salesDocuments.versions.fields.accessoriesTotal'), then: money(pricing.accessoriesTotal), now: money(current.accessoriesTotal) },
+      { key: 'discount', label: t('salesDocuments.versions.fields.discount'), then: discount(pricing.discountType, pricing.discountValue), now: discount(current.discountType, current.discountValue) },
       { key: 'discountAmount', label: t('salesDocuments.versions.fields.discountAmount'), then: money(pricing.discountAmount), now: money(current.discountAmount) },
       { key: 'grossPrice', label: t('salesDocuments.versions.grossPrice'), then: money(pricing.grossPrice), now: money(current.grossPrice) },
       { key: 'tradeIn', label: t('salesDocuments.versions.fields.tradeIn'), then: text(tradeIn?.label), now: text(current.tradeInLabel) },
       { key: 'tradeInValue', label: t('salesDocuments.versions.fields.tradeInValue'), then: money(tradeIn?.value), now: money(current.tradeInValue) },
       { key: 'payable', label: t('salesDocuments.versions.fields.payable'), then: money(pricing.payable), now: money(current.payable) },
+      { key: 'leasingDownPayment', label: t('salesDocuments.versions.fields.leasingDownPayment'), then: money(pricing.leasingDownPayment), now: money(current.leasingDownPayment) },
+      { key: 'leasingTermMonths', label: t('salesDocuments.versions.fields.leasingTermMonths'), then: count(pricing.leasingTermMonths), now: count(current.leasingTermMonths) },
+      { key: 'leasingKmPerYear', label: t('salesDocuments.versions.fields.leasingKmPerYear'), then: count(pricing.leasingKmPerYear), now: count(current.leasingKmPerYear) },
     ]
   }
 
@@ -160,6 +179,11 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
               })}
             </Table.Tbody>
           </Table>
+          )}
+        {compared && (
+          <Text size="xs" c="dimmed" mt="sm">
+            {t('salesDocuments.versions.linesNote')}
+          </Text>
         )}
       </Modal>
     </Stack>

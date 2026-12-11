@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import type { OrderArticleRead, ServiceOrderPositionRead, ServiceOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { PositionDialog } from './PositionDialog'
@@ -265,5 +265,30 @@ describe('D17 «Teile» (KAN-964 PR-5)', () => {
   it('an order without articles says so', async () => {
     renderPartsTab(order())
     expect(await screen.findByTestId('parts-empty')).toHaveTextContent(t('serviceOrder.parts.empty'))
+  })
+})
+
+describe('check 152 on D17 (KAN-964 PR-5)', () => {
+  it('check 152: the technician, refused the order, sees no price on «Teile»', async () => {
+    const technician: FakeRoute = {
+      ...me,
+      handler: () => {
+        const session = (me.handler as () => { user: Record<string, unknown> } & Record<string, unknown>)()
+        return { ...session, user: { ...session.user, role: 'technician', accessRoles: ['technician'] }, writableCapabilities: [] }
+      },
+    }
+    installFakeBackend([
+      technician,
+      { method: 'GET', match: new RegExp(`^/service-orders/${ORDER_ID}$`), handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
+    ])
+    renderWithProviders(
+      <Routes>
+        <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
+      </Routes>,
+      { route: `/aftersales/orders/${ORDER_ID}?tab=parts` },
+    )
+    expect((await screen.findAllByText(t('serviceOrder.loadError'))).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/CHF/)).toBeNull()
+    expect(screen.queryByTestId('parts-table')).toBeNull()
   })
 })

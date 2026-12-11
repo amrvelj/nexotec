@@ -87,7 +87,14 @@
       "discountAmount": "Rabais",
       "tradeIn": "Reprise",
       "tradeInValue": "Valeur de reprise",
-      "payable": "À payer"
-    }
+      "payable": "À payer",
+      "basePrice": "Prix de base",
+      "optionsTotal": "Options",
+      "discount": "Rabais (saisi)",
+      "leasingDownPayment": "Leasing : acompte",
+      "leasingTermMonths": "Leasing : durée (mois)",
+      "leasingKmPerYear": "Leasing : km par an"
+    },
+    "linesNote": "Les options et accessoires détaillés figurent dans le document de la version."
   }
 }
