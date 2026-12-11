@@ -372,7 +372,12 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
         <SegmentedControl
           aria-label={t('serviceOrder.positionDialog.kindLabel')}
           value={kindTab}
-          onChange={(value) => setKindTab(value as KindTab)}
+          onChange={(value) => {
+            // KAN-950: what a submit found missing belongs to the type it was sent as; another type
+            // starts clean, its fields red only after its own submit.
+            setShowMissing(false)
+            setKindTab(value as KindTab)
+          }}
           data={[
             { value: 'labour', label: t('serviceOrder.positionDialog.kinds.labour') },
             { value: 'text', label: t('serviceOrder.positionDialog.kinds.text') },
@@ -471,6 +476,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             checked={byTime}
             disabled={editing}
             onChange={(e) => {
+              setShowMissing(false)
               setByTime(e.currentTarget.checked)
               // KAN-851: a typed figure does not carry across this toggle — a rate per hour and a
               // fixed price are different amounts of money, so it no longer applies (Anto,

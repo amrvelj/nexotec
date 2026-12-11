@@ -220,6 +220,23 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     expect(onCreated).not.toHaveBeenCalled()
   })
 
+  it('KAN-950: what is missing is an alert with its icon, and it goes once the order is complete', async () => {
+    const user = userEvent.setup()
+    install([{ method: 'POST', match: /^\/service-orders$/, handler: () => order() }])
+    renderDialog()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    const alert = await screen.findByTestId('order-create-missing')
+    expect(alert).toHaveAttribute('role', 'alert')
+    expect(alert.querySelector('svg')).not.toBeNull()
+
+    // The car and its keeper chosen: nothing is missing any more, so nothing stays on screen.
+    await searchAndPick(user, 'AG 525440', /AG 525440/)
+    await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss'))
+    expect(screen.queryByTestId('order-create-missing')).not.toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('serviceOrders.create.missing.vehicle'))).not.toBeInTheDocument()
+  })
+
   it('an ordering party chosen while the keeper is read is kept; the keeper is not proposed over it', async () => {
     const user = userEvent.setup()
     let release: (value: unknown) => void = () => {}

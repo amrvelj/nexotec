@@ -127,6 +127,23 @@ describe('the position dialog (KAN-810, D13)', () => {
     })
   })
 
+  it('KAN-950: a change of the position type starts clean; its fields are marked only after its own submit', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderDialog()
+
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    expect(await screen.findByText(t('serviceOrder.positionDialog.missing.category'))).toBeInTheDocument()
+
+    await user.click(screen.getByRole('radio', { name: t('serviceOrder.positionDialog.kinds.text') }))
+    expect(screen.queryByText(t('serviceOrder.positionDialog.missing.text'))).not.toBeInTheDocument()
+    expect(screen.queryByText(t('serviceOrder.positionDialog.missing.category'))).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: t('serviceOrder.positionDialog.save') }))
+    expect(await screen.findByText(t('serviceOrder.positionDialog.missing.text'))).toBeInTheDocument()
+    expect(backend.callsTo(POSITIONS, 'POST')).toHaveLength(0)
+  })
+
   it('a text position carries its description only', async () => {
     const user = userEvent.setup()
     const backend = install()
