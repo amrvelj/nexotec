@@ -849,7 +849,14 @@ function NavItem({
       <span style={{ position: "relative", display: "flex" }}>
         <Icon size={18} strokeWidth={2} />
       </span>
-      {!collapsed && <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{item.label}</span>}
+      {!collapsed && (
+        // KAN-946 (§ i18n: no ellipsis on a label): a label longer than the
+        // sidebar («Utilisateurs de la plateforme») wraps onto a second line,
+        // a single long word hyphenated in the page's language — never cut.
+        <span data-nav-label="" style={{ minWidth: 0, whiteSpace: "normal", lineHeight: 1.3, overflowWrap: "break-word", hyphens: "auto" }}>
+          {item.label}
+        </span>
+      )}
       {!collapsed && isSoon && (
         <span
           style={{
