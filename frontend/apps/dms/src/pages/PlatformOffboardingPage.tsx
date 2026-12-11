@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Checkbox, Group, Modal, Paper, Select, SimpleGrid, Stack, Text, Textarea, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, LogOut, ShieldCheck } from 'lucide-react'
@@ -13,6 +12,7 @@ import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly, formatDateTime } from '../utils/format'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 /** Every Betrieb, page by page (the cursor list caps a page at 100). */
 async function allDealerships(): Promise<DealershipPage['items']> {
@@ -44,7 +44,7 @@ export function PlatformOffboardingPage() {
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('shell.nav.administration'), t('offboarding.title')])
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const dealershipId = searchParams.get('dealershipId') ?? ''
   const [confirming, setConfirming] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
@@ -83,10 +83,7 @@ export function PlatformOffboardingPage() {
   const choose = (value: string | null) => {
     setError(null)
     setNotice(null)
-    const next = new URLSearchParams(searchParams)
-    if (value) next.set('dealershipId', value)
-    else next.delete('dealershipId')
-    setSearchParams(next, { replace: true })
+    patchSearchParams({ dealershipId: value || null })
   }
 
   const offboard = useMutation({

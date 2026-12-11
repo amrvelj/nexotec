@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Badge, Button, Select, Stack, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
@@ -17,6 +16,7 @@ import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useMissingFields } from '../../../shared/useMissingFields'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'vehicleMdm.mappingGaps'
 
@@ -55,21 +55,13 @@ export function MappingGapsQueue({ paramPrefix = '' }: MappingGapsQueueProps) {
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { density, setDensity } = useUiPreferencesContext()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
 
   const qParam = `${paramPrefix}q`
   const [query, setQuery] = useState(() => searchParams.get(qParam) ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
   useEffect(() => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (debouncedQuery) next.set(qParam, debouncedQuery)
-        else next.delete(qParam)
-        return next
-      },
-      { replace: true },
-    )
+    patchSearchParams({ [qParam]: debouncedQuery || null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedQuery])
 

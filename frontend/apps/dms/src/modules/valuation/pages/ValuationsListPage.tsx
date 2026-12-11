@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
@@ -43,6 +43,7 @@ import type { ValuationPage, ValuationRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'valuations.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -76,24 +77,12 @@ export function ValuationsListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
 
   const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
   const chip = (searchParams.get('chip') as Chip | null) ?? 'all'
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true }
-    )
-  }
+  const updateUrl = patchSearchParams
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)

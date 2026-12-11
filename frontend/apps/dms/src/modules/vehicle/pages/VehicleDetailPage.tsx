@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Badge, Loader } from '@mantine/core'
 import { Car } from 'lucide-react'
@@ -32,6 +32,7 @@ import type {
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { stockOpenState } from '../../stock'
 import { MergeVehicleDialog } from '../components/vehicle-detail/MergeVehicleDialog'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const DEFAULT_TAB = 'identity'
 
@@ -48,7 +49,7 @@ const DEFAULT_TAB = 'identity'
 export function VehicleDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { t } = useTranslation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const queryClient = useQueryClient()
   const activeTab = searchParams.get('tab') ?? DEFAULT_TAB
   const [contactSearch, setContactSearch] = useState('')
@@ -66,15 +67,7 @@ export function VehicleDetailPage() {
   const salesEntitled = entitlements.includes('sales')
 
   const setActiveTab = (tab: string) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (tab === DEFAULT_TAB) next.delete('tab')
-        else next.set('tab', tab)
-        return next
-      },
-      { replace: true },
-    )
+    patchSearchParams({ tab: tab === DEFAULT_TAB ? null : tab })
   }
 
   const vehicleQuery = useQuery({

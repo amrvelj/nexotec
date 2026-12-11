@@ -1,5 +1,4 @@
 import { useMemo } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Group, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { DetailTabs, useSetBreadcrumb } from '@nexotec/ui-kit'
@@ -10,6 +9,7 @@ import { useAuth } from '../../../auth/AuthContext'
 import { CatalogueBrowseGrid } from '../components/catalogue/CatalogueBrowseGrid'
 import { catalogueModeOptions } from '../catalogueOptions'
 import type { CatalogueBrowseMode } from '../../../api/types'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const TABS = ['browse', 'mapping-gaps', 'brands', 'captions'] as const
 type Tab = (typeof TABS)[number]
@@ -29,7 +29,7 @@ type Tab = (typeof TABS)[number]
 export function CatalogueBrowsePage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.masterData'), t('catalogueBrowse.title')])
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const { user } = useAuth()
   const isPlatformStaff = user?.accessRoles.includes('platform_admin') ?? false
 
@@ -40,15 +40,7 @@ export function CatalogueBrowsePage() {
   const mode: CatalogueBrowseMode = searchParams.get('mode') === 'record' ? 'record' : 'build'
 
   const setParam = (key: string, value: string | null) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (value === null) next.delete(key)
-        else next.set(key, value)
-        return next
-      },
-      { replace: true },
-    )
+    patchSearchParams({ [key]: value })
   }
 
   const modeOptions = useMemo(() => catalogueModeOptions(t), [t])

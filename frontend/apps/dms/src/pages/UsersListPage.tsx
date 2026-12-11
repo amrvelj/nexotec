@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -49,6 +48,7 @@ import {
 import { formatDateOnly, formatDateTime, todayLocalIsoDate } from '../utils/format'
 import { useActionBarLabels } from '../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'administration.users.list'
 const DEFAULT_SORT: SortSpec[] = [
@@ -81,26 +81,14 @@ export function UsersListPage() {
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const chip = (searchParams.get('status') as Chip | null) ?? 'all'
   // ADR-056: the sort is part of the shareable URL; the grid preference is
   // the fallback when the URL carries none.
   const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
   const sortParam = sortSpecToQueryParam(sort)
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true },
-    )
-  }
+  const updateUrl = patchSearchParams
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)

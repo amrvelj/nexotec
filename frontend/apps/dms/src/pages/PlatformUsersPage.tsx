@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { Alert, Button, Group, Modal, Stack, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -25,6 +24,7 @@ import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { columnRegistryOf } from '../utils/columnRegistry'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const STAFF_KEY = ['platform', 'staff'] as const
 
@@ -60,7 +60,7 @@ export function PlatformUsersPage() {
   const labels = useDataGridLabels()
   const { density } = useUiPreferencesContext()
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const staffUserId = searchParams.get('staffUserId') ?? ''
   const gridPrefs = useGridPreferences('platformStaff', { sort: [{ field: 'name', direction: 'asc' }] })
   const [sort, setSort] = useSortInUrl(gridPrefs, 'platformStaffSort')
@@ -175,10 +175,7 @@ export function PlatformUsersPage() {
   const picked = (staff.data ?? []).find((entry) => entry.id === staffUserId)
 
   const pick = (id: string | null) => {
-    const next = new URLSearchParams(searchParams)
-    if (id) next.set('staffUserId', id)
-    else next.delete('staffUserId')
-    setSearchParams(next, { replace: true })
+    patchSearchParams({ staffUserId: id || null })
   }
 
   // ADR-061: the one definition of what can be done to a staff member from the list.

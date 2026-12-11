@@ -1,10 +1,11 @@
 import { useEffect, type ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Alert, Anchor, Container, Group, Paper, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { Trans, useTranslation } from 'react-i18next'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../i18n'
 import { useDocumentTitle } from '../../shared/documentTitle'
 import { GOOGLE_PRIVACY_URL, GOOGLE_TERMS_URL, LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../config/legalPages'
+import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 
 // KAN-452: the layout the two public legal pages share — Terms of Use and
 // Privacy Policy, served without a session (Google's Places API policies
@@ -52,7 +53,7 @@ export function ReviewPendingMarker() {
 
 export function LegalDocument({ title, sections }: { title: string; sections: LegalSection[] }) {
   const { t, i18n } = useTranslation()
-  const [params, setParams] = useSearchParams()
+  const [params, patchSearchParams] = useSearchParamsPatch()
   const requested = params.get('lang')
   // KAN-924: the browser tab names the document and «Nexotec».
   useDocumentTitle(title)
@@ -78,9 +79,7 @@ export function LegalDocument({ title, sections }: { title: string; sections: Le
             aria-label={t('legal.language')}
             value={current}
             onChange={(value) => {
-              const next = new URLSearchParams(params)
-              next.set('lang', value)
-              setParams(next, { replace: true })
+              patchSearchParams({ lang: value })
             }}
             data={SUPPORTED_LANGUAGES.map((lng) => ({ value: lng, label: lng.toUpperCase() }))}
           />
