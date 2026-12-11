@@ -458,7 +458,8 @@ export function DetailsTab({
                 {vehicleQuery.data?.vehicleNumber ?? t('stockDetail.identity.openVehicle')}
               </Anchor>
             ) : (
-              t('common.notSet')
+              // KAN-1123: an item without a vehicle record reads as the kit's italic empty-field label.
+              <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
             )}
           </KeyValueRow>
         </OverviewCard>

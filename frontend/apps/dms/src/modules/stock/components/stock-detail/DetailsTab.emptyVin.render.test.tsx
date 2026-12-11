@@ -49,6 +49,13 @@ describe('DetailsTab — an empty VIN (KAN-1123)', () => {
     expect(value.style.fontStyle).toBe('italic')
   })
 
+  it('renders an absent vehicle number the same way (found on the same tab)', () => {
+    renderTab({ ...ITEM, vin: null, tradeInVin: null, vehicleId: null })
+    const label = screen.getByText(i18n.t('stockDetail.identity.vehicleNumber'))
+    const value = within(label.parentElement as HTMLElement).getByText(i18n.t('common.notSet'))
+    expect(value).toHaveAttribute('data-empty-field')
+  })
+
   it('shows a VIN that is there as plain text', () => {
     renderTab(ITEM)
     const value = screen.getByText('WVWZZZ1KZ00000001')
