@@ -45,5 +45,5 @@ platform-users.md (KAN-615). Last verified against main@ddd3bda (2026-12-07). --
   gate with `require_read` (`test_technician_reads_no_money.py`).
 - **Reading is the Betrieb's setting** (KAN-872, ADR-348): `role_read_access` (role × `ReadModule`; no
   row = the matrix); `require_read` of a `READ_MODULE_ROWS` row and the router gate
-  `require_module_read` ask platform's registered reader — 403 on every route, writes included.
+  `require_module_read` ask platform's reader — 403 on every route, writes too.
 - No policy limits in v1 (D-A-18): no `dealer_policy_limit`, screen or row.

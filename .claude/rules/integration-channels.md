@@ -76,7 +76,7 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   never raises after its refusals.
 
 ## Delivery reports (KAN-217 PR-8; Anto 2026-12-11, Q1 option 2, Q2 option 1)
-- Nexotec's only routes a provider calls (`api/messaging_webhooks.py`, `services/delivery_reports.py`).
+- The only routes a provider calls (`api/messaging_webhooks.py`, `services/delivery_reports.py`).
   **Twilio**: each SMS names its own `StatusCallback` with a random one-time token in the query string
   (never logged, KAN-829); only its SHA-256 is on the delivery row, cleared at a final report; never
   the Auth Token. **Meta**: one webhook per `meta_whatsapp` connection, its GET challenge against the
@@ -87,7 +87,7 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   send never moves. One call-log row per call that names a connection (no number, no text, no
   `cost_units`); `ScopedIdempotentRoute` keeps an `Idempotency-Key` under the authenticated Betrieb.
 - `DMS_PUBLIC_API_BASE_URL` (`app/integration/settings.py`; `config.py` is preserved) — unset, no
-  report can arrive: chips stay «Gesendet», the status page says so (`deliveryReportsUnavailable`);
+  report arrives: chips stay «Gesendet», the status page says so (`deliveryReportsUnavailable`);
   WhatsApp without its App Secret is `deliveryReportsNotSetUp`.
 
 ## Google Business Profile (KAN-226)
