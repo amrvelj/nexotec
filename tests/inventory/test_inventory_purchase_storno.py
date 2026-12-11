@@ -684,6 +684,7 @@ def test_storno_of_a_car_the_marketplace_holds_goes_through_while_its_connection
 
     assert response.status_code == 200, response.text
     assert response.json()["withdrawnFrom"] == ["autoscout24"]
+    assert response.json()["stillShownOn"] == []
     assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
     assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
 
@@ -699,34 +700,51 @@ def test_storno_of_a_car_published_nowhere_names_no_channel(client, db_session):
     assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 0
 
 
-def test_storno_is_refused_while_a_marketplace_holds_the_listing_and_no_connection_could_withdraw_it(
-    client, db_session
-):
-    """KAN-766 with KAN-735's rule for the dealer's unpublish: the marketplace
-    still shows the car (`at_marketplace`) and the Betrieb has no enabled
-    connection, so no feed could take it off — the storno is refused before
-    anything is written, rather than say the car is gone while it stays live."""
-    from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
+def test_storno_goes_through_while_a_marketplace_holds_the_listing_and_its_connection_is_off(client, db_session):
+    """KAN-766 (Anto, 2026-12-11, option B): the marketplace still shows the
+    car (`at_marketplace`) and the Betrieb has no enabled connection, so no
+    feed can take it off there now. The storno is not refused: the listing is
+    unpublished here, the next feed attempt records it as not delivered
+    (KAN-718: `at_marketplace` stays, so reconciliation and offboarding still
+    see it), and the answer names the channel in `stillShownOn` for the
+    pop-up's warning."""
+    from app.inventory.models.stock_item_publishing import (
+        MarketplaceChannel,
+        PublishingState,
+        StockItemPublishing,
+        TransmissionStatus,
+    )
+    from app.inventory.services import marketplace_transmission
 
     token = _token(client)
     item = _bought(client, db_session, token)
     _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
     _on_website(db_session, item)
-    entries_before = len(_ledger(db_session, item["id"]))
 
     response = _storno(client, token, item)
 
-    assert response.status_code == 409, response.text
-    assert response.json()["error"]["details"] == {
-        "reason": "marketplace_connection_disabled",
-        "channel": "autoscout24",
-    }
-    assert len(_ledger(db_session, item["id"])) == entries_before
-    assert _publishing_state(db_session, item) == PublishingState.PUBLISHED
-    assert _website_listed(db_session, item) is True
-    assert _events(db_session, item["id"]).count("inventory.stock_item.storno") == 0
+    assert response.status_code == 200, response.text
+    assert response.json()["withdrawnFrom"] == ["autoscout24", "website"]
+    assert response.json()["stillShownOn"] == ["autoscout24"]
+    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
+    assert _website_listed(db_session, item) is False
+    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
+    audit = db_session.scalar(
+        select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(item["id"]), AuditEvent.action == "purchase_storno")
+    )
+    assert audit.after["stillShownOn"] == ["autoscout24"]
+
+    stored = db_session.get(StockItem, uuid.UUID(item["id"]))
+    marketplace_transmission.assemble_and_transmit(
+        db_session, tenant_id=stored.tenant_id, channel=MarketplaceChannel.AUTOSCOUT24
+    )
     db_session.expire_all()
-    assert db_session.get(StockItem, uuid.UUID(item["id"])).purchase_price is not None
+    row = db_session.scalar(select(StockItemPublishing).where(StockItemPublishing.stock_item_id == stored.id))
+    assert (row.state, row.transmission_status, row.at_marketplace) == (
+        PublishingState.NOT_PUBLISHED,
+        TransmissionStatus.FAILED,
+        True,
+    )
 
 
 def test_storno_of_a_car_unpublished_everywhere_goes_through(client, db_session):

@@ -45,7 +45,7 @@ describe('StockDetailPage — «Einkauf stornieren» refreshes the publication r
       {
         method: 'POST',
         match: new RegExp(`^/inventory/stock-items/${ID}/purchase/storno$`),
-        handler: () => ({ ...ITEM, lifecycleStatus: 'pipeline', purchasePrice: null, version: 4, withdrawnFrom: ['website'] }),
+        handler: () => ({ ...ITEM, lifecycleStatus: 'pipeline', purchasePrice: null, version: 4, withdrawnFrom: ['website'], stillShownOn: [] }),
       },
     ])
     const user = userEvent.setup()

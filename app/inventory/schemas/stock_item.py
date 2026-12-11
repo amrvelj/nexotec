@@ -299,6 +299,13 @@ class PurchaseStornoRead(StockItemRead):
             "website. Empty when it was published nowhere."
         ),
     )
+    still_shown_on: list[str] = Field(
+        description=(
+            "KAN-766 (Anto, 2026-12-11, option B): of `withdrawnFrom`'s marketplaces, those that still show the "
+            "car — the marketplace holds the listing and the Betrieb's connection for it is switched off, so no "
+            "feed can withdraw it there until the connection is on again. Empty in every other case."
+        ),
+    )
 
 
 class StockItemConditionChange(CamelModel):

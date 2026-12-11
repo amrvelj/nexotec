@@ -31,7 +31,7 @@ from app.inventory.services import website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.pipeline import promote_and_flush
 from app.inventory.services.price_rules import refuse_amount_negative, refuse_price_not_positive
-from app.inventory.services.publishing import published_channels, record_unpublished, refuse_while_connection_off
+from app.inventory.services.publishing import held_without_connection, published_channels, record_unpublished
 from app.inventory.services.sales_contract import contract_with_invoice_requested
 from app.inventory.services.stock_item import (
     configuration_vin_differs,
@@ -350,6 +350,10 @@ class StornoOutcome:
     # `MarketplaceChannel` value), then `WEBSITE_CHANNEL`; empty when it was
     # published nowhere.
     withdrawn_from: list[str]
+    # KAN-766 (Anto, 2026-12-11, option B): of those marketplaces, the ones
+    # that still show the car — their connection is switched off, so no feed
+    # can withdraw it there until it is switched on again.
+    still_shown_on: list[str]
 
 
 def storno_purchase(
@@ -386,9 +390,12 @@ def storno_and_withdraw(
     the Betrieb's website listing is withdrawn, all in this transaction; the
     result names them (`withdrawnFrom`) so the screen can say so. A
     marketplace that still holds the listing while the Betrieb has no enabled
-    connection for it refuses the storno before anything is written (409
-    `marketplace_connection_disabled`, KAN-735's rule for the dealer's
-    unpublish): no feed could withdraw it there. Since KAN-630 (ADR-131) Stock answers that from its own
+    connection for it does not refuse the storno (Anto, 2026-12-11, option
+    B): the listing is unpublished here all the same, its feed is recorded
+    as not delivered (KAN-718: `at_marketplace` stays, reconciliation reports
+    it), and the result names the channel in `stillShownOn` so the screen
+    says the marketplace shows the car until the connection is on again.
+    Since KAN-630 (ADR-131) Stock answers that from its own
     projection of Sales' contract facts, counting a request Sales has
     committed that the projection has not applied yet — so the outbox's
     delay never lets a storno through that the direct read would have
@@ -434,9 +441,10 @@ def storno_and_withdraw(
             },
         )
     published_on = published_channels(db, item)
-    for channel in published_on:
-        # KAN-766: before anything is written — a listing no feed could withdraw.
-        refuse_while_connection_off(db, item=item, channel=channel)
+    # KAN-766 (Anto, option B): read before the unpublish writes anything.
+    still_shown_on = [
+        channel.value for channel in published_on if held_without_connection(db, item=item, channel=channel)
+    ]
 
     before = _purchase_facts(item)
     stornoed_purchase_date = item.purchase_date
@@ -482,6 +490,7 @@ def storno_and_withdraw(
             **_purchase_facts(item),
             "returnedToContact": data.returned_to_contact,
             "withdrawnFrom": withdrawn_from,
+            "stillShownOn": still_shown_on,
         },
         reason=data.reason,
     )
@@ -510,7 +519,7 @@ def storno_and_withdraw(
     )
     db.commit()
     db.refresh(item)
-    return StornoOutcome(item=item, withdrawn_from=withdrawn_from)
+    return StornoOutcome(item=item, withdrawn_from=withdrawn_from, still_shown_on=still_shown_on)
 
 
 def override_notional_input_tax(

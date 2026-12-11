@@ -106,7 +106,7 @@
       "withdrawnBody": "L'achat est annulé. Le véhicule a été retiré de la publication : {{channels}}.",
       "withdrawnOk": "OK",
       "withdrawnWebsite": "propre site web",
-      "connectionDisabled": "La connexion à {{channel}} est désactivée et {{channel}} affiche toujours le véhicule. Activez-la sous Administration › Intégrations, puis annulez à nouveau l'achat : le véhicule est alors retiré partout."
+      "withdrawnStillShown": "{{channels}} affiche toujours le véhicule, car la connexion est désactivée. Réactivez-la sous Administration › Intégrations pour que l'annonce y soit retirée."
     },
     "missing": {
       "supplier": "Choisissez un fournisseur.",

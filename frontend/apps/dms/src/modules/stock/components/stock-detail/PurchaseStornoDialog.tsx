@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { Button, Checkbox, Group, Modal, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { FormDialog } from '@nexotec/ui-kit'
-import { ApiError, api } from '../../../../api/client'
+import { FormDialog, semantic } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { PurchaseStornoRead, StockItemRead } from '../../../../api/types'
@@ -37,7 +37,9 @@ interface PurchaseStornoDialogProps {
  * KAN-766 (Anto, 2026-12-11): the storno takes the car off every marketplace
  * and the Betrieb's own website by itself; the answer names them
  * (`withdrawnFrom`) and a pop-up tells the user it was removed from
- * publication. Published nowhere, nothing more is said.
+ * publication. Published nowhere, nothing more is said. A marketplace that
+ * still shows the car because its connection is off (`stillShownOn`; Anto,
+ * 2026-12-11, option B) is named with a warning in the same pop-up.
  */
 
 // Brand names, the same in every language (ChannelPublishCard's own list).
@@ -57,6 +59,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [withdrawnFrom, setWithdrawnFrom] = useState<string[] | null>(null)
+  const [stillShownOn, setStillShownOn] = useState<string[]>([])
   // KAN-266: a retried submit replays the first answer instead of a 409.
   const idempotency = useIdempotencyKey()
 
@@ -88,18 +91,12 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
       idempotency.renew()
       onStornoed(updated)
       onClose()
-      if (updated.withdrawnFrom.length > 0) setWithdrawnFrom(updated.withdrawnFrom)
-    } catch (err) {
-      // KAN-766: the storno's own way out — switch the connection on, then
-      // storno again (the general refusal text says «then unpublish»).
-      if (err instanceof ApiError && err.details?.reason === 'marketplace_connection_disabled') {
-        const channel = String(err.details.channel ?? '')
-        setSubmitError(
-          t('stockDetail.purchase.storno.connectionDisabled', { channel: MARKETPLACE_NAMES[channel] ?? channel }),
-        )
-      } else {
-        setSubmitError(apiRefusalText(t, err, 'stockDetail.purchase.storno.failed'))
+      if (updated.withdrawnFrom.length > 0) {
+        setStillShownOn(updated.stillShownOn)
+        setWithdrawnFrom(updated.withdrawnFrom)
       }
+    } catch (err) {
+      setSubmitError(apiRefusalText(t, err, 'stockDetail.purchase.storno.failed'))
     } finally {
       setSubmitting(false)
     }
@@ -174,6 +171,13 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
               channels: channelNames,
             })}
           </Text>
+          {stillShownOn.length > 0 && (
+            <Text size="sm" c={semantic.warning.text} role="status">
+              {t('stockDetail.purchase.storno.withdrawnStillShown', {
+                channels: stillShownOn.map((channel) => MARKETPLACE_NAMES[channel] ?? channel).join(', '),
+              })}
+            </Text>
+          )}
           <Group justify="flex-end">
             <Button onClick={() => setWithdrawnFrom(null)} data-autofocus>
               {t('stockDetail.purchase.storno.withdrawnOk')}

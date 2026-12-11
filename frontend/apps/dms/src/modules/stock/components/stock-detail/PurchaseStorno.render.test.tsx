@@ -40,6 +40,7 @@ const STORNOED: PurchaseStornoRead = {
   ...BOUGHT, lifecycleStatus: 'pipeline', inStockAt: null, isInvoiceable: false, purchaseDate: null,
   purchasePrice: null, supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, notionalInputTaxApplicable: null, version: 5,
   withdrawnFrom: [],
+  stillShownOn: [],
 }
 
 function renderTab(item: StockItemRead, props: Partial<Parameters<typeof DetailsTab>[0]> = {}) {
@@ -149,6 +150,7 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
 
     const popup = await screen.findByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.withdrawnTitle') })
     expect(onPurchaseStornoed).toHaveBeenCalled()
+    expect(within(popup).queryByRole('status')).toBeNull()
     expect(popup.textContent).toContain(
       i18n.t('stockDetail.purchase.storno.withdrawnBody', {
         channels: `AutoScout24, ${i18n.t('stockDetail.purchase.storno.withdrawnWebsite')}`,
@@ -160,19 +162,12 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
     )
   })
 
-  it('says the storno is repeated once the connection is on, when a marketplace still holds the car (KAN-766)', async () => {
+  it('warns in the pop-up that a marketplace still shows the car while its connection is off (KAN-766, option B)', async () => {
     installFakeBackend([
       {
         method: 'POST',
         match: /\/purchase\/storno$/,
-        handler: () =>
-          status(409, {
-            error: {
-              code: 'conflict',
-              message: 'The autoscout24 connection is switched off.',
-              details: { reason: 'marketplace_connection_disabled', channel: 'autoscout24' },
-            },
-          }),
+        handler: () => ({ ...STORNOED, withdrawnFrom: ['autoscout24'], stillShownOn: ['autoscout24'] }),
       },
     ])
     const user = userEvent.setup()
@@ -185,8 +180,10 @@ describe('«Einkauf stornieren» (KAN-146)', () => {
     )
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.submit') }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toBe(i18n.t('stockDetail.purchase.storno.connectionDisabled', { channel: 'AutoScout24' }))
+    const popup = await screen.findByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.withdrawnTitle') })
+    expect(within(popup).getByRole('status').textContent).toBe(
+      i18n.t('stockDetail.purchase.storno.withdrawnStillShown', { channels: 'AutoScout24' }),
+    )
   })
 
   it('says nothing more when the car was published nowhere', async () => {

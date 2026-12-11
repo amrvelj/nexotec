@@ -18034,6 +18034,11 @@ export interface components {
              * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
              */
             reservedByContractNumber?: string | null;
+            /**
+             * Stillshownon
+             * @description KAN-766 (Anto, 2026-12-11, option B): of `withdrawnFrom`'s marketplaces, those that still show the car — the marketplace holds the listing and the Betrieb's connection for it is switched off, so no feed can withdraw it there until the connection is on again. Empty in every other case.
+             */
+            stillShownOn: string[];
             /** Stocknumber */
             stockNumber: string;
             /**

@@ -224,8 +224,21 @@ def refuse_while_connection_off(db: Session, *, item: StockItem, channel: Market
     unpublished as before. Only this dealer's action asks: the offboarding
     withdrawal (`listing_withdrawal.py`) calls `record_unpublished` directly
     and keeps KAN-718's behaviour (recorded as not delivered, reported,
-    offboarding held). KAN-766: the storno, which unpublishes every channel
-    by itself, asks the same before it writes anything."""
+    offboarding held). KAN-766: the storno is not refused either (Anto,
+    2026-12-11, option B) — it asks `held_without_connection` and tells the user."""
+
+    if not held_without_connection(db, item=item, channel=channel):
+        return
+    raise ConflictError(
+        f"The {channel.value} connection is switched off: the marketplace still shows this listing.",
+        details={"reason": "marketplace_connection_disabled", "channel": channel.value},
+    )
+
+
+def held_without_connection(db: Session, *, item: StockItem, channel: MarketplaceChannel) -> bool:
+    """The marketplace still holds the listing (`at_marketplace`, what the
+    last delivered feed held) and the Betrieb has no enabled connection for
+    the channel, so no feed can withdraw it there now."""
 
     held = db.scalar(
         select(StockItemPublishing.at_marketplace).where(
@@ -233,13 +246,8 @@ def refuse_while_connection_off(db: Session, *, item: StockItem, channel: Market
         )
     )
     if not held:
-        return
-    if get_enabled_connection(db, tenant_id=item.tenant_id, provider_code=channel.value) is not None:
-        return
-    raise ConflictError(
-        f"The {channel.value} connection is switched off: the marketplace still shows this listing.",
-        details={"reason": "marketplace_connection_disabled", "channel": channel.value},
-    )
+        return False
+    return get_enabled_connection(db, tenant_id=item.tenant_id, provider_code=channel.value) is None
 
 
 def record_unpublished(

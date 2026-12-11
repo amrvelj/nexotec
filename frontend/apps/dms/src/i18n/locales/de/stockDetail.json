@@ -106,7 +106,7 @@
       "withdrawnBody": "Der Einkauf ist storniert. Das Fahrzeug wurde von der Veröffentlichung genommen: {{channels}}.",
       "withdrawnOk": "OK",
       "withdrawnWebsite": "eigene Website",
-      "connectionDisabled": "Die Verbindung zu {{channel}} ist ausgeschaltet, und {{channel}} zeigt das Fahrzeug noch an. Schalten Sie sie unter Verwaltung › Integrationen ein und stornieren Sie den Einkauf dann erneut: Das Fahrzeug wird dabei überall zurückgezogen."
+      "withdrawnStillShown": "{{channels}} zeigt das Fahrzeug weiterhin an, weil die Verbindung ausgeschaltet ist. Schalten Sie sie unter Verwaltung › Integrationen wieder ein, damit das Inserat dort zurückgezogen wird."
     },
     "missing": {
       "supplier": "Wählen Sie einen Lieferanten.",
