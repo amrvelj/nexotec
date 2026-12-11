@@ -101,7 +101,12 @@
       "failed": "Der Einkauf konnte nicht storniert werden.",
       "leftStock": "Nicht möglich: Das Fahrzeug hat den Bestand verlassen.",
       "returnedToContact": "Das Fahrzeug geht an den Kontakt zurück",
-      "returnedToContactHint": "Der Kontakt, der es eingetauscht hat, wird wieder als Eigentümer und Halter geführt. Ohne Haken bleibt seine Fahrzeughistorie, wie der Einkauf sie geschrieben hat."
+      "returnedToContactHint": "Der Kontakt, der es eingetauscht hat, wird wieder als Eigentümer und Halter geführt. Ohne Haken bleibt seine Fahrzeughistorie, wie der Einkauf sie geschrieben hat.",
+      "withdrawnTitle": "Von der Veröffentlichung genommen",
+      "withdrawnBody": "Der Einkauf ist storniert. Das Fahrzeug wurde von der Veröffentlichung genommen: {{channels}}.",
+      "withdrawnOk": "OK",
+      "withdrawnWebsite": "eigene Website",
+      "withdrawnStillShown": "{{channels}} zeigt das Fahrzeug weiterhin an, weil die Verbindung ausgeschaltet ist. Schalten Sie sie unter Verwaltung › Integrationen wieder ein, damit das Inserat dort zurückgezogen wird."
     },
     "missing": {
       "supplier": "Wählen Sie einen Lieferanten.",

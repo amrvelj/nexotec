@@ -114,7 +114,13 @@
     "checklistItemRegressed": {
       "title": "Un punto della configurazione è aperto",
       "body": "Il punto «{{item}}» della lista di configurazione non è soddisfatto.",
-      "body_blocked": "Il punto «{{item}}» della lista di configurazione non è soddisfatto. Finché non è completato, l'azione che ne ha bisogno è bloccata."
+      "body_blocked": "Il punto «{{item}}» della lista di configurazione non è soddisfatto. {{blocked}}",
+      "blockedSentence": {
+        "invoice_issue": "Finché non è completato, le fatture sono bloccate.",
+        "numbered_document": "Finché non è completato, i documenti numerati sono bloccati.",
+        "marketplace_publishing": "Finché non è completato, la pubblicazione sui portali è bloccata.",
+        "other": "Finché non è completato, l'azione che ne ha bisogno è bloccata."
+      }
     },
     "statusItemDegraded": {
       "title": "La pagina di stato non è più verde",

@@ -2,7 +2,7 @@
   "title": "Einrichtung",
   "subtitle": "Was Ihr Betrieb braucht, bevor er arbeitet. Jeder Punkt wird aus Ihren Daten abgeleitet – erledigen Sie ihn auf dem verlinkten Bildschirm.",
   "pendingNotice": "Ihr Betrieb wird eingerichtet. Bis zur Aktivierung erreichen Sie nur die Verwaltung und «Mein Konto».",
-  "activeNotice": "Ihr Betrieb ist aktiv. Fehlt ein Punkt später wieder, ist nur die Aktion gesperrt, die ihn braucht.",
+  "activeNotice": "Ihr Betrieb ist aktiv. Fehlt ein Punkt später wieder, ist höchstens die Aktion gesperrt, die ihn braucht – manche Punkte sperren nichts.",
   "loadError": "Die Einrichtung konnte nicht geladen werden.",
   "complete": "Erledigt",
   "missing": "Offen",
@@ -133,6 +133,6 @@
     }
   },
   "settingItem": {
-    "description": "Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts ersetzt ihn nicht."
+    "description": "Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts gilt dort, erfüllt diesen Punkt aber nicht."
   }
 }

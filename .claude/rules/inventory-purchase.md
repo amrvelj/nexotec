@@ -46,12 +46,20 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   reopens that contact as owner and keeper (`contact-vehicle-party.md`).
 - A reserved car may be stornoed; the reservation stays. **Refused:** no booked purchase, a car that
   left stock, a contract on the car that requested its invoice (from Stock's contract projection,
-  `events-stock-sales.md`), or a car published on any marketplace (409 `purchase_storno_published`,
-  `channels`; the seller unpublishes first — the storno never unpublishes). Publish takes the
-  item's row lock, so it cannot race a storno past this. The Betrieb's website is not covered
-  (open with Anto, KAN-766).
+  `events-stock-sales.md`).
+- **The storno takes the car off every channel by itself** (Anto, KAN-766, 2026-12-11, superseding
+  KAN-747's refusal `purchase_storno_published`): each published marketplace through
+  `publishing.record_unpublished` (its `unpublished` fact; the feed withdraws it there) and the
+  website listing (`website_listing.unlist_in_transaction`), in the storno's transaction; the answer
+  (`PurchaseStornoRead.withdrawnFrom`: channel codes, then `website`) and the audit row name them, and
+  `PurchaseStornoDialog` tells the user in a pop-up. Publish takes the item's row lock, so it cannot
+  race a storno past this. **A marketplace that still holds the listing while the connection is off
+  does not refuse it** (Anto, 2026-12-11, option B; unlike the dealer's own unpublish, KAN-735): the
+  listing is unpublished here, its feed recorded as not delivered (KAN-718: `at_marketplace` stays,
+  reconciliation reports it), and `stillShownOn` names the channel so the pop-up says the marketplace
+  shows the car until the connection is switched on again.
 - **KAN-146's decisions, as Anto ruled them (KAN-747, 2026-11-18: A, C, A, A):** «Rechnung
-  angefordert» counts as invoiced (1 A); a published car refuses the storno (2 C, above);
+  angefordert» counts as invoiced (1 A); a published car refused the storno (2 C) until KAN-766 (above);
   `einstandspreis` stays closed to hand booking with the two keys reserved (3 A); the days in stock
   restart at the next booking (4 A). A storno and «Rechnung anfordern» can still race (no shared
   lock); Sales' reconciliation reports the result (`sales-reconciliation.md`).

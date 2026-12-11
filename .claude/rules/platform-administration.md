@@ -55,8 +55,10 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   done and the manager accepted the current ToS and DPA (D-A-34); `POST /v1/dealerships/{id}/activation`
   freezes the ranges, sets `active` + `activated_at` and publishes `platform.dealership.activated`.
   Until then `session_guard` 404s every non-administration route. After activation a missing item
-  blocks only its own action (`platform.public.require_setup_item_for`) and the nightly job raises
-  `administration.checklist_item_regressed` — never for a Betrieb the migration set active
+  blocks at most its own action (`platform.public.require_setup_item_for`) — an item may block
+  nothing (a setting item whose declaration names no action) — and the nightly job raises
+  `administration.checklist_item_regressed`, whose body names the blocked action
+  (`notifications.events.checklistItemRegressed.blockedSentence.<code>`, KAN-830) — never for a Betrieb the migration set active
   (`activated_at` null). Production never asks for or activates on a draft (< 1.0) ToS/DPA.
   An acceptance names the manager, or instead a `system_reason`: KAN-345's system path into
   `accept_legal_document`, taken by the test Betrieb's seed alone, refused in production (KAN-962 D4).

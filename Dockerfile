@@ -3,9 +3,17 @@
 # services): the same web/worker split render.yaml documents (where the
 # worker is not provisioned on staging — KAN-234). Different process, not
 # a second deployable.
+#
+# What this file is for (KAN-1120): staging does NOT run it — render.yaml
+# builds natively (`runtime: python`, its own buildCommand). It has two
+# users: `make up` (docker-compose.yml's `app` and `worker`) and the
+# `docker build` step of pr-light and of the nightly static job, which
+# proves the image still builds. It follows what staging runs: Python 3.13,
+# the Node major Render builds the SPA with (24), the same build env apart
+# from VITE_OUTBOX_WORKER_ABSENT (compose provisions the worker).
 
 # --- frontend build stage ------------------------------------------------
-FROM node:22-slim AS frontend-build
+FROM node:24-slim AS frontend-build
 WORKDIR /build/frontend
 
 # Manifests first, for Docker layer caching — `npm ci` at the workspace
@@ -45,9 +53,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/*
 
+# Dependencies before the code (KAN-1120): the install layer depends on
+# pyproject.toml alone, so a change under app/ no longer re-installs every
+# dependency. The editable install needs a package to find (`app*`), so an
+# empty `app/__init__.py` stands in for it; the editable finder maps `app` to
+# /app/app, where the real package is copied next.
 COPY pyproject.toml ./
+RUN mkdir app && touch app/__init__.py && pip install --no-cache-dir -e .
 COPY app/ app/
-RUN pip install --no-cache-dir -e .
 
 COPY alembic.ini ./
 COPY alembic/ alembic/
