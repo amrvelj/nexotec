@@ -165,6 +165,12 @@ POST_WITHOUT_IF_MATCH = {
     # KAN-217 PR-5: sends the document (an unversioned, append-only row) and
     # writes a delivery record and a secure link; nothing versioned changes.
     "/v1/sales/documents/{document_id}/send": "a delivery record and a secure link for an unversioned document",
+    # KAN-217 PR-8: Meta's signed delivery report. The caller is the provider,
+    # which holds no version of anything; the report moves unversioned
+    # delivery rows forward only (a state rule) and writes a call-log row —
+    # the connection row itself does not change.
+    "/v1/integrations/messaging/{connection_id}/meta-webhook": "KAN-217 PR-8: a provider's signed delivery report; "
+    "it moves unversioned delivery rows forward only and writes a call-log row; the connection does not change",
     "/v1/integrations/connections/{connection_id}/test": "a provider call, its call-log row and the connection's "
     "health stamp (status, last error, last verified) — the gateway's own observation, not an edit; the version "
     "does not move",

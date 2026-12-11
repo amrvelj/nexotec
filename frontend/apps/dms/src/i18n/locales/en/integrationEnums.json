@@ -16,7 +16,8 @@
     "refresh_token": "Refresh token",
     "certificate": "Certificate",
     "api_key": "API key",
-    "access_token": "Access token"
+    "access_token": "Access token",
+    "app_secret": "App secret"
   },
   "configKey": {
     "username": "Username",

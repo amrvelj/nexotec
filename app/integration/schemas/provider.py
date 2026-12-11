@@ -13,6 +13,8 @@ class ProviderCreate(CamelModel):
     display_name: str
     auth_type: str
     required_secret_slots: list[str] = Field(default_factory=list)
+    # KAN-217 PR-8: slots a connection may hold but works without.
+    optional_secret_slots: list[str] = Field(default_factory=list)
     required_config_keys: list[str] = Field(default_factory=list)
     capability_codes: list[str] = Field(default_factory=list)
     docs_url: str | None = None
@@ -34,6 +36,9 @@ class ProviderRead(CamelModel):
     display_name: str
     auth_type: str
     required_secret_slots: list[str]
+    # KAN-217 PR-8: slots a connection may hold but works without (the Meta
+    # App Secret, which only the WhatsApp delivery reports need).
+    optional_secret_slots: list[str]
     required_config_keys: list[str]
     capability_codes: list[str]
     docs_url: str | None

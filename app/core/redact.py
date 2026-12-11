@@ -30,6 +30,9 @@ SECRET_FIELDS = frozenset(
         # KAN-217 PR-4 (ADR-193): a secure document link's token travels in
         # this request header, never in a URL a proxy or an access log keeps.
         "x-document-link", "X-Document-Link", "x_document_link",
+        # KAN-217 PR-8: the Meta App Secret's slot name and the verify token a
+        # webhook's subscription check carries.
+        "app_secret", "verify_token", "hub.verify_token",
     }
 )
 

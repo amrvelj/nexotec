@@ -8,6 +8,7 @@ and is the only caller who may see across tenants or create a
 platform-scoped connection.
 """
 
+import dataclasses
 import datetime as dt
 import uuid
 
@@ -32,6 +33,7 @@ from app.integration.schemas.connection import (
     ConnectionRead,
     ConnectionUpdate,
     DeleteConnectionRequest,
+    DeliveryReportsRead,
     EntitlementProbeRead,
     EntitlementRead,
     SecretSlotRead,
@@ -40,7 +42,7 @@ from app.integration.schemas.connection import (
     UsageRead,
 )
 from app.integration.services import connections as connection_service
-from app.integration.services import gateway
+from app.integration.services import delivery_reports, gateway
 from app.integration.services import providers as provider_service
 from app.integration.services.account_identifier import account_identifier
 
@@ -70,6 +72,7 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
     secret_slots = connection_service.list_secret_slots(db, connection_id=connection.id)
     entitlements = connection_service.list_entitlements(db, connection_id=connection.id)
     probes = connection_service.list_probe_outcomes(db, connection_id=connection.id)
+    reports = delivery_reports.setup_for(db, connection, provider.provider_code)
     return ConnectionRead(
         id=connection.id,
         provider_id=connection.provider_id,
@@ -92,6 +95,7 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
         secret_slots=[SecretSlotRead.model_validate(s, from_attributes=True) for s in secret_slots],
         entitlements=[EntitlementRead.model_validate(e, from_attributes=True) for e in entitlements],
         entitlement_probes=[EntitlementProbeRead.model_validate(p, from_attributes=True) for p in probes],
+        delivery_reports=DeliveryReportsRead(**dataclasses.asdict(reports)) if reports is not None else None,
         version=connection.version,
         created_at=connection.created_at,
         updated_at=connection.updated_at,

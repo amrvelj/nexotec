@@ -112,5 +112,19 @@
       "pneu": "Reifen und Felgen",
       "energielabel": "Energieetikette"
     }
+  },
+  "deliveryReports": {
+    "label": "Zustellberichte",
+    "ready": "Eingerichtet",
+    "notSetUp": "Nicht eingerichtet — Nachrichten bleiben «Gesendet»",
+    "unavailable": "Noch nicht verfügbar — Nachrichten bleiben «Gesendet»",
+    "webhookUrl": "Webhook-URL",
+    "verifyToken": "Verify-Token",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "metaSteps": "Tragen Sie in Ihrer Meta-App unter WhatsApp › Konfiguration die Webhook-URL und das Verify-Token ein, abonnieren Sie das Feld «messages» und setzen Sie hier das App-Secret Ihrer App (App-Einstellungen › Allgemein).",
+    "appSecretHint": "Optional. Nur die Zustellberichte brauchen es; WhatsApp sendet auch ohne.",
+    "title": "Zustellberichte einrichten — {{provider}}",
+    "done": "Fertig"
   }
 }

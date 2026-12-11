@@ -16,7 +16,8 @@
     "refresh_token": "Jeton de rafraîchissement",
     "certificate": "Certificat",
     "api_key": "Clé API",
-    "access_token": "Jeton d'accès"
+    "access_token": "Jeton d'accès",
+    "app_secret": "Clé secrète de l'app"
   },
   "configKey": {
     "username": "Nom d'utilisateur",

@@ -41,7 +41,9 @@
       "expiring": "{{provider}} · {{connection}}: l'accesso scade tra {{days, number}} giorni.",
       "expired": "{{provider}} · {{connection}}: l'accesso è scaduto.",
       "error": "{{provider}} · {{connection}}: l'ultimo test di collegamento non è riuscito.",
-      "notTested": "{{provider}} · {{connection}}: non ancora testato."
+      "notTested": "{{provider}} · {{connection}}: non ancora testato.",
+      "deliveryReportsNotSetUp": "{{provider}} · {{connection}}: i rapporti di consegna non sono configurati — i messaggi restano «Inviato». Imposti l'App Secret e inserisca l'URL del webhook nella sua app Meta.",
+      "deliveryReportsUnavailable": "{{provider}} · {{connection}}: i rapporti di consegna non sono ancora disponibili — i messaggi restano «Inviato». Nessuna azione da parte sua."
     },
     "nexotec": {
       "ok": "Tutti i servizi di Nexotec funzionano normalmente.",
