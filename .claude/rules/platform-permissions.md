@@ -43,19 +43,7 @@ platform-users.md (KAN-615). Last verified against main@ddd3bda (2026-12-07). --
   role table.
 - **Money rows exclude the technician** (KAN-869): stock, sales, valuation rows read `_NOT_TECHNICIAN`; routers
   gate with `require_read` (`test_technician_reads_no_money.py`).
-- **What a role may read is the Betrieb's setting** (KAN-872, ADR-348; PR-2 built): `role_read_access`
-  (organisation), one row per Betrieb × role × `ReadModule` (Bestand, Verkauf, Bewertungen, Werkstatt):
-  «darf lesen», «mit Preisen». No row = the default = today's matrix (`default_read_setting`;
-  `test_kan872_*` walks every route against it). Kontakte and Fahrzeuge are always readable (no row,
-  CHECK-enforced); platform staff and the manager read everything with prices; several roles: any
-  may. `READ_MODULE_ROWS` says which matrix rows a switch covers — not `workshop_clock` (the
-  technician's phone) nor platform's own administration rows (`labour_rates`). `require_read` of such
-  a row and `require_module_read(ReadModule.X)` — a router-level gate on every inventory, sales,
-  valuation, aftersales (not the phone), planning and parts router, after the entitlement gate
-  (`test_module_routers_carry_read_gate.py`) — read the cells through the reader platform registers
-  (`set_read_settings_reader`): 403 on every route, writes included; module off stays 404.
-  API `GET/PUT /v1/dealerships/{id}/read-access[/{role}/{module}]` (row `dealership_users`, idempotent
-  PUT, no If-Match), audited, copy subset `role_read_access`; the session's `readableModules`, and
-  `writableCapabilities` leaves out a closed module's rows. «Ohne Preise» is stored and reported
-  only until PR-3 hides the figures; the screen is PR-4.
+- **Reading is the Betrieb's setting** (KAN-872, ADR-348): `role_read_access` (role × `ReadModule`; no
+  row = the matrix); `require_read` of a `READ_MODULE_ROWS` row and the router gate
+  `require_module_read` ask platform's registered reader — 403 on every route, writes included.
 - No policy limits in v1 (D-A-18): no `dealer_policy_limit`, screen or row.
