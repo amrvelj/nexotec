@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Pencil } from "lucide-react";
 import { Popover, TextInput } from "@mantine/core";
 import { useInsideGridCell } from "../datagrid/cellContainment";
@@ -27,6 +27,10 @@ interface InlineEditFieldBaseProps {
   isEmpty?: boolean;
   /** Shown when `isEmpty` — translated by the caller (KAN-422). */
   emptyLabel: string;
+  /** KAN-1113 — the value's accessible name as a button: the field and the
+   * verb, «Kilometerstand bearbeiten», in the UI language (the app's
+   * `common.editField`). The value itself is its description. */
+  editLabel: string;
   /** ADR-220 (KAN-805) — drawn instead of the italic `emptyLabel` when
    * `isEmpty`, for a caller whose empty state carries meaning and must not
    * look like an empty field: the settings screen's «not set» badge and a
@@ -80,6 +84,7 @@ export function InlineEditField({
   value,
   isEmpty,
   emptyLabel,
+  editLabel,
   emptyDisplay,
   emptyAction,
   editValue,
@@ -104,6 +109,17 @@ export function InlineEditField({
   // The editor field focus left for «reload», so Shift+Tab returns to it.
   const leftFieldRef = useRef<HTMLElement | null>(null);
   const refusalTextId = useId();
+  // KAN-1113: an edit ended with Enter or Esc gives the focus back to the
+  // value it was opened from; one ended by moving away (a blur) leaves it
+  // where the user put it.
+  const displayRef = useRef<HTMLSpanElement>(null);
+  const focusBackRef = useRef(false);
+  useEffect(() => {
+    if (!editing && focusBackRef.current) {
+      focusBackRef.current = false;
+      displayRef.current?.focus();
+    }
+  }, [editing]);
 
   const startEdit = () => {
     if (disabled) return;
@@ -114,16 +130,18 @@ export function InlineEditField({
 
   const cancel = () => {
     committingRef.current = true;
+    focusBackRef.current = true;
     setEditing(false);
   };
 
-  const commit = async (overrideValue?: string) => {
+  const commit = async (overrideValue?: string, focusBack = false) => {
     if (committingRef.current) return;
     committingRef.current = true;
     const raw = overrideValue ?? draft;
     setSaving(true);
     try {
       await onSave(raw);
+      focusBackRef.current = focusBack;
       setEditing(false);
       setError(null);
     } catch (err) {
@@ -145,7 +163,7 @@ export function InlineEditField({
       onKeyDown: (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          void commit();
+          void commit(undefined, true);
         } else if (e.key === "Escape") {
           e.preventDefault();
           cancel();
@@ -220,7 +238,7 @@ export function InlineEditField({
           if (e.key === "Enter") {
             if (inPopover) return;
             e.preventDefault();
-            void commit();
+            void commit(undefined, true);
           } else if (e.key === "Escape") {
             e.preventDefault();
             cancel();
@@ -286,8 +304,10 @@ export function InlineEditField({
 
   return (
     <InlineEditDisplay
+      ref={displayRef}
       isEmpty={isEmpty}
       emptyLabel={emptyLabel}
+      editLabel={editLabel}
       emptyDisplay={emptyDisplay}
       emptyAction={emptyAction}
       disabled={disabled}
@@ -304,6 +324,11 @@ export interface InlineEditDisplayProps {
   isEmpty?: boolean;
   /** Shown when `isEmpty` — translated by the caller. */
   emptyLabel: string;
+  /** KAN-1113 — the accessible name as a button, «Kilometerstand
+   * bearbeiten», translated by the caller (`common.editField`). */
+  editLabel: string;
+  /** Takes the focus back when an edit ends with Enter or Esc. */
+  ref?: Ref<HTMLSpanElement>;
   /** ADR-220 — drawn instead of `emptyLabel` when `isEmpty`. */
   emptyDisplay?: ReactNode;
   /** KAN-923 — the action an empty editable value shows («Preis erfassen»). */
@@ -324,12 +349,15 @@ export function InlineEditDisplay({
   children,
   isEmpty,
   emptyLabel,
+  editLabel,
+  ref,
   emptyDisplay,
   emptyAction,
   disabled,
   onStartEdit,
 }: InlineEditDisplayProps) {
   const [hovering, setHovering] = useState(false);
+  const valueId = useId();
   const editable = !disabled;
   let shown: ReactNode;
   if (!isEmpty) shown = <span>{children}</span>;
@@ -343,9 +371,29 @@ export function InlineEditDisplay({
   else shown = <EmptyFieldLabel>{emptyLabel}</EmptyFieldLabel>;
   return (
     <span
+      ref={ref}
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
       onClick={editable ? onStartEdit : undefined}
+      // KAN-1113: a keyboard reaches and opens it — a button named for the
+      // field it edits, its value the description; a disabled value is plain
+      // text, out of the tab order.
+      role={editable ? "button" : undefined}
+      tabIndex={editable ? 0 : undefined}
+      aria-label={editable ? editLabel : undefined}
+      aria-describedby={editable ? valueId : undefined}
+      onKeyDown={
+        editable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                // The key is this value's: never the grid row's «open».
+                e.stopPropagation();
+                onStartEdit();
+              }
+            }
+          : undefined
+      }
       data-inline-editable={editable ? "" : undefined}
       style={{
         display: "inline-flex",
@@ -358,7 +406,9 @@ export function InlineEditDisplay({
         backgroundColor: hovering && editable ? purple[0] : undefined,
       }}
     >
-      {shown}
+      <span id={valueId} style={{ display: "contents" }}>
+        {shown}
+      </span>
       {editable && (
         <Pencil
           size={12}

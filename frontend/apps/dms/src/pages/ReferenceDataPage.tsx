@@ -158,6 +158,8 @@ export function ReferenceDataPage() {
                 value={value[field]}
                 isEmpty={empty}
                 emptyLabel={t('referenceData.required')}
+                // KAN-1113: a button named for the value's code and language.
+                editLabel={t('common.editField', { field: `${value.valueCode} · ${LANGUAGE_ENDONYMS[LANGUAGE_ORDER[index]]}` })}
                 describeError={describeError}
                 isConflict={isStaleVersion}
                 onReload={() => void refetch()}

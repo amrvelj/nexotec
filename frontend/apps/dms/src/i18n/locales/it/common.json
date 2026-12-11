@@ -20,6 +20,7 @@
   },
   "cancel": "Annulla",
   "notSet": "Non impostato",
+  "editField": "Modifica {{field}}",
   "yes": "Sì",
   "no": "No",
   "save": "Salva",

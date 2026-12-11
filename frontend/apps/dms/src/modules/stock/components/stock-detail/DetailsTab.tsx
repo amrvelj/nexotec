@@ -295,6 +295,7 @@ export function DetailsTab({
                 editValue={odometerKm != null ? String(odometerKm) : ''}
                 isEmpty={odometerKm == null}
                 emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
                 emptyAction={t('stockDetail.spec.enterOdometer')}
                 // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
                 // place, below the item's current reading saved only once confirmed; empty clears it.
@@ -397,6 +398,7 @@ export function DetailsTab({
               editValue={item.listPrice ?? ''}
               isEmpty={item.listPrice == null}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.listPrice') })}
               // KAN-923: an empty editable price shows its action, never a blank.
               emptyAction={t('stockDetail.commercial.enterPrice')}
               onSave={savePrice('listPrice')}
@@ -413,6 +415,7 @@ export function DetailsTab({
               editValue={item.effectivePrice ?? ''}
               isEmpty={item.effectivePrice == null}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
               // KAN-923: an empty editable price shows its action, never a blank.
               emptyAction={t('stockDetail.commercial.enterPrice')}
               onSave={savePrice('effectivePrice')}
@@ -440,6 +443,7 @@ export function DetailsTab({
               <InlineEditField
                 value={item.vehicleLabel}
                 emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.identity.vehicleLabel') })}
                 onSave={(v) => onSaveField({ vehicleLabel: v })}
                 describeError={describeError}
                 isConflict={isStaleVersion}

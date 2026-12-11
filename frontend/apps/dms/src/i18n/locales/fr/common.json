@@ -20,6 +20,7 @@
   },
   "cancel": "Annuler",
   "notSet": "Non renseigné",
+  "editField": "Modifier {{field}}",
   "yes": "Oui",
   "no": "Non",
   "save": "Enregistrer",

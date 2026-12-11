@@ -94,12 +94,16 @@ function TextField({
   reloadLabel,
   emptyLabel,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   return (
     <KeyValueRow label={label}>
       <InlineEditField
         value={value ?? ''}
         isEmpty={!value}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         onSave={(raw) => onSaveField({ [patchKey]: raw.trim() || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
         isConflict={isConflict}
@@ -122,12 +126,16 @@ function DateField({
   locale,
   emptyLabel,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   return (
     <KeyValueRow label={label}>
       <InlineEditField
         value={value ? formatDateOnly(value, locale) : ''}
         isEmpty={!value}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -176,6 +184,9 @@ function SelectField({
   /** Shown, never edited — a field the user's role may not write (KAN-464 Q3). */
   readOnly?: boolean
 }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const displayLabel = options.find((o) => o.value === value)?.label
   if (readOnly) {
     return (
@@ -190,6 +201,7 @@ function SelectField({
         value={displayLabel ?? ''}
         isEmpty={!value}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -220,6 +232,9 @@ function WebsiteField({
   onSaveField,
   emptyLabel,
 }: Pick<FieldProps, 'onSaveField' | 'emptyLabel'> & { label: string; value: string | null }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const [draft, setDraft] = useState(value ?? '')
   const [editing, setEditing] = useState(false)
   const commit = () => {
@@ -242,13 +257,13 @@ function WebsiteField({
           <a href={value} target="_blank" rel="noreferrer noopener" style={{ color: purple[6] }}>
             {value}
           </a>
-          <button type="button" onClick={() => { setDraft(value); setEditing(true) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: slate[4], fontSize: 12 }}>
+          <button type="button" aria-label={editLabel} onClick={() => { setDraft(value); setEditing(true) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: slate[4], fontSize: 12 }}>
             ✎
           </button>
         </Group>
       ) : (
         // KAN-923: the kit's look of an editable value — the pencil at rest.
-        <InlineEditDisplay isEmpty emptyLabel={emptyLabel} onStartEdit={() => { setDraft(''); setEditing(true) }}>
+        <InlineEditDisplay isEmpty emptyLabel={emptyLabel} editLabel={editLabel} onStartEdit={() => { setDraft(''); setEditing(true) }}>
           {null}
         </InlineEditDisplay>
       )}
@@ -272,6 +287,9 @@ function MoneyField({
   reloadLabel,
   emptyLabel,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const asNumber = value != null && value !== '' ? Number(value) : null
   return (
     <KeyValueRow label={label}>
@@ -279,6 +297,7 @@ function MoneyField({
         value={asNumber != null && !Number.isNaN(asNumber) ? formatCurrencyChf(asNumber) : ''}
         isEmpty={value == null || value === ''}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw.trim() || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -299,6 +318,9 @@ function NotesField({
   onSaveField,
   emptyLabel,
 }: Pick<FieldProps, 'onSaveField' | 'emptyLabel'> & { label: string; value: string | null }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const [draft, setDraft] = useState(value ?? '')
   const [editing, setEditing] = useState(false)
   return (
@@ -321,6 +343,7 @@ function NotesField({
         <InlineEditDisplay
           isEmpty={!value}
           emptyLabel={emptyLabel}
+        editLabel={editLabel}
           onStartEdit={() => {
             setDraft(value ?? '')
             setEditing(true)
@@ -499,6 +522,7 @@ function AddressField({
       <InlineEditDisplay
         isEmpty={!addr}
         emptyLabel={t('common.notSet')}
+        editLabel={t('common.editField', { field: t('contactDetail.overview.fields.address') })}
         emptyAction={t('contactDetail.overview.enterAddress')}
         onStartEdit={startEdit}
       >
