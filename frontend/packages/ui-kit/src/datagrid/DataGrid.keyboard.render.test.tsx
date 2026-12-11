@@ -1,18 +1,23 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { MantineProvider, Modal } from "@mantine/core";
+import { testTheme } from "../test/testTheme";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataGrid, type DataGridProps } from "./DataGrid";
 import type { GridColumnDef } from "./types";
 import { FR_DATA_GRID_LABELS } from "../test/frenchLabels";
 
 // jsdom has no layout: render every row (as DataGrid.rowActivate's test does).
+// `rendered.from` stands in for scrolling: rows before it are outside the window.
+const rendered = vi.hoisted(() => ({ from: 0 }));
 vi.mock("@tanstack/react-virtual", () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
     const size = estimateSize();
     return {
-      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })).filter((item) => item.index >= rendered.from),
       getTotalSize: () => count * size,
       measure: () => {},
     };
@@ -68,6 +73,10 @@ const rows = () => screen.getAllByRole("row").filter((r) => r.classList.contains
 const checkbox = (name: string) => screen.getByRole("checkbox", { name: `Choisir ${name}` }) as HTMLInputElement;
 
 describe("DataGrid § Keyboard", () => {
+  afterEach(() => {
+    rendered.from = 0;
+  });
+
   it("puts one row in the tab order and moves the focus with ↓ and ↑, stopping at the ends", async () => {
     const user = userEvent.setup();
     render(<Grid rowHref={(r) => `/x/${r.id}`} />);
@@ -141,6 +150,37 @@ describe("DataGrid § Keyboard", () => {
     expect(outer).not.toHaveBeenCalled();
     await user.keyboard("{Escape}");
     expect(outer).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps a rendered row in the tab order when the focused one scrolls out of the window", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Grid rowHref={(r) => `/x/${r.id}`} />);
+    rows()[0].focus();
+    await user.keyboard("{ArrowDown}");
+    expect(rows().map((r) => r.tabIndex)).toEqual([-1, 0, -1]);
+    rendered.from = 2; // scrolled: only Charlie is rendered
+    rerender(<Grid rowHref={(r) => `/x/${r.id}`} />);
+    expect(rows().map((r) => r.tabIndex)).toEqual([0]);
+  });
+
+  it("inside a Mantine Modal, Esc on a row with a selection clears it and leaves the dialog open", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <MantineProvider theme={testTheme}>
+        <Modal opened onClose={onClose} title="Dialog">
+          <Grid initiallySelected={["a"]} />
+        </Modal>
+      </MantineProvider>,
+    );
+    // The modal's focus trap takes the focus once mounted; the user then moves to the row.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    rows()[0].focus();
+    await user.keyboard("{Escape}");
+    expect(checkbox("Alfa").checked).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("a key in a cell's own control stays that control's", async () => {

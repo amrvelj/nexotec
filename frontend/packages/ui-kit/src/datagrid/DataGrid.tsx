@@ -343,13 +343,18 @@ export function DataGrid<T>({
     scrollRef.current.scrollLeft += event.deltaY;
   };
   // KAN-1101 (§ Keyboard): the rows' keys (DataGridRow.tsx, `useRowKeys`).
-  const { tabStop, setFocusIndex, onRowKeyDown } = useRowKeys({
+  const { tabStop: focusStop, setFocusIndex, onRowKeyDown } = useRowKeys({
     rowCount: tableRows.length,
     scrollRef,
     scrollToIndex: (index) => virtualizer.scrollToIndex?.(index),
     selection,
     toggleOne,
   });
+
+  // KAN-1101 review: the row the keyboard left may scroll out of the rendered
+  // window (or a re-sort may move past it) — then the first rendered row is the
+  // tab stop, so Tab always reaches the grid's rows.
+  const tabStop = virtualItems.some((item) => item.index === focusStop) ? focusStop : (virtualItems[0]?.index ?? -1);
 
   const onGridKeyDown = (event: React.KeyboardEvent) => {
     if (!scrollRef.current) return;
@@ -465,6 +470,7 @@ export function DataGrid<T>({
                       key={row.id}
                       index={virtualRow.index}
                       tabStop={virtualRow.index === tabStop}
+                      holdsSelection={(selection?.selectedIds.size ?? 0) > 0}
                       onFocus={() => setFocusIndex(virtualRow.index)}
                       onKeyDown={(event) =>
                         onRowKeyDown(event, virtualRow.index, href, rowId, onRowActivate ? () => onRowActivate(row.original) : undefined)

@@ -80,6 +80,7 @@ export function Row({
   onActivate,
   index,
   tabStop,
+  holdsSelection,
   onFocus,
   onKeyDown,
 }: {
@@ -90,6 +91,8 @@ export function Row({
   onActivate?: () => void;
   index: number;
   tabStop: boolean;
+  /** The grid holds a selection: Esc on this row clears it and goes no further. */
+  holdsSelection: boolean;
   onFocus: () => void;
   onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 }) {
@@ -97,6 +100,9 @@ export function Row({
   // `onRowKeyDown`) are the same whether the row opens, is picked or neither.
   const focusProps = {
     tabIndex: tabStop ? 0 : -1,
+    // Mantine's Modal closes on a capture-phase window listener a row's handler cannot stop; it
+    // (and the kit's escapeOwnership) leave an Escape from an element carrying this flag alone.
+    "data-mantine-stop-propagation": holdsSelection ? "true" : undefined,
     "data-row-index": index,
     onFocus: (event: FocusEvent<HTMLDivElement>) => {
       if (event.target === event.currentTarget) onFocus();

@@ -5,6 +5,10 @@ import { closeAllEntries, popEntry, pushEntry } from "./overlayStack";
 import { escapeBelongsToAPopupInside } from "./escapeOwnership";
 import { initialFocusTarget } from "./initialFocus";
 
+/** The layer's close button: its distance from the corner and its size, in px. */
+const CLOSE_BUTTON_INSET = 16;
+const CLOSE_BUTTON_SIZE = 32;
+
 export interface OverlayEntry {
   /** Unique per push — used as the React key and as the target of a
    * `pop`/`replaceTop` call from outside the stack's own top-of-stack
@@ -173,14 +177,14 @@ export function OverlayProvider({
             aria-label={closeLabel}
             style={{
               position: "fixed",
-              top: 16,
-              right: 16,
+              top: CLOSE_BUTTON_INSET,
+              right: CLOSE_BUTTON_INSET,
               zIndex: zIndex.overlay + index + 1,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 32,
-              height: 32,
+              width: CLOSE_BUTTON_SIZE,
+              height: CLOSE_BUTTON_SIZE,
               border: `1px solid ${slate[2]}`,
               borderRadius: radius.full,
               background: white,
@@ -198,8 +202,10 @@ export function OverlayProvider({
   );
 }
 
-// The layer's close button: 16 px from the corner, 32 px wide (above).
-const CLOSE_BUTTON_CLEARANCE = 16 + 32 + 16;
+// The layer's close button sits in the content's top-right corner (OverlayContent keeps clear of it).
+const CLOSE_BUTTON_CLEARANCE = CLOSE_BUTTON_INSET + CLOSE_BUTTON_SIZE + CLOSE_BUTTON_INSET;
+// The foot of the page, as the shell's main area leaves it (AppShell).
+const PAGE_FOOT = 60;
 
 /**
  * KAN-948 — a screen shown in an overlay layer gets the page's padding there:
@@ -212,7 +218,7 @@ export function OverlayContent({ children }: { children: ReactNode }) {
   return (
     <div
       data-overlay-content=""
-      style={{ padding: `${spacing.xl} ${CLOSE_BUTTON_CLEARANCE}px 60px ${spacing.xl}` }}
+      style={{ padding: `${spacing.xl} ${CLOSE_BUTTON_CLEARANCE}px ${PAGE_FOOT}px ${spacing.xl}` }}
     >
       {children}
     </div>
