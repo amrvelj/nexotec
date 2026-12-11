@@ -40,6 +40,13 @@ function interpolation(t: TFunction, notification: NotificationRead): Record<str
   // KAN-805: a checklist item blocking an action says so (`body_blocked`);
   // one blocking nothing only tells (Anto, 2026-11-24).
   if (typeof params.blocks === 'string') params.context = 'blocked'
+  // KAN-1121 (ADR-345): an addition job is named «Ergänzung n: <name>» in the reader's language, as on
+  // the phone and the planner — from a key of the notifications' own, as this hook is start-up code,
+  // which reads core texts only (KAN-992). A notification without the number (any other job, or one
+  // stored before the key) names the plain job, as before.
+  if (typeof params.jobName === 'string' && typeof params.jobAdditionNumber === 'number') {
+    params.jobName = t('notifications.additionJob', { number: params.jobAdditionNumber, name: params.jobName })
+  }
   // KAN-866: released planner bookings are worded per cause (`body_job_declined`, …) — this event only.
   if (notification.eventCode === 'assignment.workshop_bookings_released' && typeof params.cause === 'string') {
     params.context = params.cause

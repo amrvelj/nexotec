@@ -7,6 +7,29 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { ContactCreateFlow } from './ContactCreateFlow'
 
+
+/**
+ * The flow's own «Weiter» / «Kontakt erstellen» by its label (KAN-1116): a role
+ * query walks the whole form's accessibility tree, about 90 ms a time here.
+ */
+function flowButton(label: string): HTMLButtonElement {
+  const buttons = screen
+    .getAllByText(label)
+    .map((text) => text.closest('button'))
+    .filter((button): button is HTMLButtonElement => button !== null)
+  expect(buttons).toHaveLength(1)
+  return buttons[0]
+}
+/**
+ * Puts `text` into `field` as one paste (KAN-1116): what these tests pin is the
+ * value, its format check and the submit, never the keystrokes, and typing key
+ * by key re-rendered the whole create form once per character.
+ */
+async function enter(user: ReturnType<typeof userEvent.setup>, field: HTMLElement, text: string) {
+  await user.click(field)
+  await user.paste(text)
+}
+
 // KAN-1046 (review of KAN-951): a saved e-mail row edited in place was judged only at
 // «Kontakt erstellen», in the form; the advisor could not be cleared (D-24: nullable,
 // clearable); the contact-groups label was a Text beside the field, not its label.
@@ -25,11 +48,16 @@ function installCreateBackend() {
   ])
 }
 
+/**
+ * Step 2 as these tests start it (KAN-1116): the flow opened on an individual,
+ * as an «Add» with a type does (`initialContactType`), so no test pays for
+ * step 1 and its «Weiter». Step 1 → 2 itself is walked in
+ * ContactCreateFlow.kan951.render.test.tsx.
+ */
 async function toDetails(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
-  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
-  await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
-  await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
+  await enter(user, container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
+  await enter(user, container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
 }
 
 function emailGroup(): HTMLElement {
@@ -39,7 +67,7 @@ function emailGroup(): HTMLElement {
 async function saveEmail(user: ReturnType<typeof userEvent.setup>, value: string) {
   const emails = emailGroup()
   await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
-  await user.type(within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), value)
+  await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), value)
   await user.click(within(emails).getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
   await waitFor(() => expect(within(emails).queryByRole('button', { name: i18n.t('contactDetail.contactPoints.save') })).not.toBeInTheDocument())
 }
@@ -48,20 +76,20 @@ describe('ContactCreateFlow — a saved row edited in place is refused in its ro
   it('says the format in the row once the edited value leaves its field, and clears it once corrected', async () => {
     const user = userEvent.setup()
     installCreateBackend()
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
     await toDetails(user, container)
     await saveEmail(user, 'anna@example.ch')
 
     const emails = emailGroup()
     const saved = within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') })
     await user.clear(saved)
-    await user.type(saved, 'keine-email')
+    await enter(user, saved, 'keine-email')
     await user.tab()
 
     expect(await within(emails).findByRole('alert')).toHaveTextContent(EMAIL_FORMAT)
 
     await user.clear(saved)
-    await user.type(saved, 'anna@muster.ch')
+    await enter(user, saved, 'anna@muster.ch')
     await user.tab()
     await waitFor(() => expect(within(emails).queryByRole('alert')).not.toBeInTheDocument())
   })
@@ -72,7 +100,7 @@ describe('ContactCreateFlow — the advisor can be cleared (KAN-1046, D-24)', ()
     const user = userEvent.setup()
     const created = vi.fn()
     const backend = installCreateBackend()
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={created} onCancel={() => {}} />)
     await toDetails(user, container)
     await saveEmail(user, 'anna@example.ch')
 
@@ -81,7 +109,7 @@ describe('ContactCreateFlow — the advisor can be cleared (KAN-1046, D-24)', ()
     await user.click(screen.getByLabelText(i18n.t('common.clear')))
     expect(advisor).toHaveValue('')
 
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+    await user.click(flowButton(i18n.t('contactCreate.actions.submit')))
     await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
     const [post] = backend.callsTo(/^\/contacts$/, 'POST')
     expect(post.body).toHaveProperty('advisorId', null)
@@ -92,7 +120,7 @@ describe('ContactCreateFlow — the contact-groups label is its field\'s (KAN-10
   it('ties «Kontaktgruppen» to the MultiSelect as its label', async () => {
     const user = userEvent.setup()
     installCreateBackend()
-    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
     await toDetails(user, container)
 
     const label = i18n.t('contactDetail.overview.fields.contactGroups')

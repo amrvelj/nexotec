@@ -242,6 +242,8 @@ def _publish_stopped(
                 "orderNumber": order.order_number,
                 "jobId": str(job.id),
                 "jobName": job.name,
+                # KAN-1121: n of «Ergänzung n» beside the plain name, null on any other job (ADR-345).
+                "jobAdditionNumber": job.addition_number,
                 "hoursBilled": job.hours_billed,
                 "stoppedAt": job.stopped_at.isoformat() if job.stopped_at else None,
                 "stoppedBy": str(job.stopped_by) if job.stopped_by else None,

@@ -169,6 +169,48 @@ describe('the inbox (KAN-216)', () => {
     expect(screen.getAllByText('Planeinträge freigegeben')).toHaveLength(2)
   })
 
+  it('KAN-1121: a technician told about an addition job reads «Ergänzung n: <name>», the accepted job its name', async () => {
+    const stopped = (id: string, params: Record<string, string | number>) =>
+      notification({
+        id,
+        eventCode: 'assignment.workshop_job_stopped',
+        family: 'assignment',
+        titleKey: 'notifications.events.workshopJobStopped.title',
+        bodyKey: 'notifications.events.workshopJobStopped.body',
+        params: { orderNumber: 'WA-2026-0406', jobName: 'Bremsen vorne', ...params },
+        link: '/workshop/jobs/job-1',
+      })
+    const done = notification({
+      id: 'n-11',
+      eventCode: 'assignment.workshop_position_done',
+      family: 'assignment',
+      titleKey: 'notifications.events.workshopPositionDone.title',
+      bodyKey: 'notifications.events.workshopPositionDone.body',
+      params: { orderNumber: 'WA-2026-0406', jobName: 'Bremsen vorne', jobAdditionNumber: 1, positionText: 'Scheiben' },
+      link: '/workshop/jobs/job-2',
+    })
+    renderInbox([
+      {
+        method: 'GET',
+        match: /\/me\/notifications$/,
+        // n-9: the addition; n-10: the accepted job (no number, as one stored before KAN-1121 reads).
+        handler: () => ({ items: [stopped('n-9', { jobAdditionNumber: 2 }), stopped('n-10', {}), done], nextCursor: null }),
+      },
+    ])
+
+    expect(
+      await screen.findByText(
+        'Die Gruppe «Ergänzung 2: Bremsen vorne» auf dem Auftrag WA-2026-0406 wurde gestoppt. Sie sind nicht mehr darauf gestempelt – arbeiten Sie nicht weiter an dieser Gruppe.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Die Gruppe «Bremsen vorne» auf dem Auftrag WA-2026-0406 wurde gestoppt. Sie sind nicht mehr darauf gestempelt – arbeiten Sie nicht weiter an dieser Gruppe.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/der Gruppe «Ergänzung 1: Bremsen vorne» auf dem Auftrag WA-2026-0406/)).toBeInTheDocument()
+  })
+
   it('marks one read, one unread again, and all read', async () => {
     const user = userEvent.setup()
     const backend = renderInbox([

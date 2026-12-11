@@ -93,13 +93,17 @@ jobs:
       # one red run shows every problem; the job is red if any step is.
       # The PR's commits (base..head), verified findings only; `--fail` turns a finding red. The
       # image gets the checkout read-only and no token (see the job's permissions above).
+      # Pinned by digest (KAN-1124): a moving tag would change the scanner without a commit of ours.
+      # This digest is TruffleHog 3.100.1, the image `latest` named on 2026-12-11. Moving it is a PR
+      # of its own: README «Running tests», «The secret scan's pinned image», says how.
       - name: secret scan (TruffleHog, verified findings only)
         if: ${{ !cancelled() }}
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          docker run --rm -v "$PWD:/repo:ro" ghcr.io/trufflesecurity/trufflehog:latest \
+          docker run --rm -v "$PWD:/repo:ro" \
+            ghcr.io/trufflesecurity/trufflehog@sha256:9c7a8325d43a4af2960d3f21d61a08981d8a1bf0542e007efa2e47097e386452 \
             git file:///repo --since-commit "$BASE_SHA" --branch "$HEAD_SHA" \
             --only-verified --fail --no-update
       - uses: actions/setup-python@v5

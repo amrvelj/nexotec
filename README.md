@@ -317,6 +317,25 @@ database it uses (unless `-q` hides the header, as `scripts/dev/check`'s
 own step titles name the lane instead), and the short summary prints each
 skip reason, so a fast-lane run never reads like the lane of record.
 
+### The secret scan's pinned image (KAN-1124)
+
+`pr-light`'s secret scan runs TruffleHog's image pinned by digest
+(`.github/workflows/pr.yml`), never by a tag such as `latest`, so the scanner
+changes only with a commit of ours; `tests/test_pr_light_token.py` refuses an
+image run by tag. Dependabot cannot see an image inside a `run:` line, so the
+pin is moved by hand, in a PR of its own, when a TruffleHog release is wanted
+(a new detector, a fix):
+
+```bash
+TOKEN=$(curl -s "https://ghcr.io/token?scope=repository:trufflesecurity/trufflehog:pull" | python3 -c "import sys, json; print(json.load(sys.stdin)['token'])")
+curl -sI -H "Authorization: Bearer $TOKEN" \
+  -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json" \
+  https://ghcr.io/v2/trufflesecurity/trufflehog/manifests/<version> | grep -i docker-content-digest
+```
+
+Put the digest in `pr.yml` with the version in the comment above it; the PR's
+own `pr-light` run is the scan's test on the new image.
+
 ## Database migrations
 
 One chain per bounded context (PR-3, ADR-015), branched forward from a
