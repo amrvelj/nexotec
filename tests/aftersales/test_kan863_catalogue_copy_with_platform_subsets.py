@@ -14,6 +14,7 @@ from sqlalchemy import select, update
 
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
 from app.aftersales.services import service_packages as catalogue
+from app.aftersales.services.service_catalogue_copier import ServiceCatalogueCopier
 from app.core.audit_model import AuditEvent
 from app.core.permissions import ModuleCode
 from app.platform.administration.services.configuration_copy import SUMMARY_ACTION
@@ -167,7 +168,7 @@ def test_a_copier_failing_after_platforms_commit_leaves_a_copy_that_is_safe_to_r
         raise RuntimeError("the catalogue copier failed")
 
     with monkeypatch.context() as patch:
-        patch.setattr(catalogue.ServiceCatalogueCopier, "_copy", broken)
+        patch.setattr(ServiceCatalogueCopier, "_copy", broken)
         with pytest.raises(RuntimeError):
             _copy(client, target, in_target, source, dry_run=False, subsets=(CATEGORIES, CATALOGUE))
 

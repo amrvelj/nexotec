@@ -240,7 +240,8 @@
       "subset_not_available": "Dieser Bereich kann zurzeit nicht übernommen werden.",
       "time_unit_differs": "Die Zeiten dieses Pakets sind in einer anderen Einheit erfasst, als dieser Betrieb sie erfasst.",
       "package_inactive_here": "Hier gibt es ein Paket dieses Namens, das inaktiv ist; es bleibt, wie es ist.",
-      "article_missing": "Dieser Betrieb hat keinen aktiven Artikel mit der Nummer eines Artikels dieses Pakets."
+      "article_missing": "Dieser Betrieb hat keinen aktiven Artikel mit der Nummer eines Artikels dieses Pakets.",
+      "article_quantity_unfit": "Die Einheit eines Artikels dieses Pakets nimmt in diesem Betrieb dessen Menge nicht an (nur ganze Zahlen)."
     }
   },
   "correspondence": {

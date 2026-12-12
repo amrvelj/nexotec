@@ -51,6 +51,7 @@ const KNOWN_REASONS = new Set([
   'labour_category_missing',
   // KAN-964 PR-6: a package's article the target Betrieb lacks (found by its number).
   'article_missing',
+  'article_quantity_unfit',
   'module_not_held',
   'package_inactive_here',
   'subset_not_available',

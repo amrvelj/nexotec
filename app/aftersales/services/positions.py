@@ -456,8 +456,8 @@ def _article(
     return article
 
 
-def _apply_article(position: ServiceOrderPosition, article: ArticleForLine) -> None:
-    """The article's copies on a new line (rule 2's pattern), its unit, «in the house» and its
+def apply_article(position: ServiceOrderPosition, article: ArticleForLine) -> None:
+    """The one rule for what a new article line copies (also the catalogue's, KAN-964 PR-6). The article's copies on a new line (rule 2's pattern), its unit, «in the house» and its
     cost per unit — the purchase price in force now (decisions 103, 104; ruling 192)."""
 
     position.article_id = article.article_id
@@ -609,7 +609,7 @@ def add_position(
         position.check_needed = bool(data.check_needed)
     if article is not None:
         assert data.quantity is not None
-        _apply_article(position, article)
+        apply_article(position, article)
         _apply_quantity(position, data.quantity, article)
     _apply_price(db, order, position, data, actor_id=actor_id, category_checked=kind in _LABOUR, article=article)
     # KAN-1005 PR-6 (D3 = A, check 136): a new priced line on a job accepted with a price is an

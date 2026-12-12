@@ -62,7 +62,6 @@ write is audited; writes commit here.
 
 from __future__ import annotations
 
-import datetime as dt
 import hashlib
 import uuid
 from collections.abc import Callable
@@ -70,7 +69,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_order import (
@@ -98,26 +97,21 @@ from app.aftersales.services.positions import _snapshot as position_snapshot
 from app.aftersales.services.positions import propose_rate
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
 from app.aftersales.services.service_order import record_order_change, refuse_frozen
-from app.core import configuration_copy as seam
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.concurrency import check_version
-from app.core.configuration_copy import CopiedItem
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.i18n import SwissLanguage
 from app.core.text_collation import TextSortKey
 from app.parts.public import (
     ArticleForLine,
     ArticleForPackage,
-    active_articles_by_number,
     article_for_line,
-    article_labels,
     articles_for_package,
     check_quantity,
 )
 from app.platform.public import (
     get_dealership_or_404,
-    labour_categories_of_dealership,
     labour_category_labels,
     labour_time_unit,
 )
@@ -563,7 +557,10 @@ def change_package(
     commit: bool = True,
 ) -> tuple[ServicePackage, list[ServicePackagePosition]]:
     """Replaces the package's content (the aggregate, If-Match). A write that
-    changes nothing writes nothing: no version, no audit row. `expected_version`
+    changes nothing writes nothing: no version, no audit row. Its input is
+    checked under the catalogue lock and the package's row lock (KAN-964
+    PR-6): it needs the articles the package holds now, which keep an
+    article set inactive since; the Platform and Parts reads run under them. `expected_version`
     None is the configuration copy's own write, which holds the row lock."""
 
     lock_catalogue(db, dealership_id)
@@ -700,7 +697,7 @@ def copy_package_onto_job(
             # location now, with its source; the cost and «in the house» as the article has them.
             assert item.article_id is not None and item.quantity is not None
             article = articles[item.article_id]
-            order_positions._apply_article(position, article)
+            order_positions.apply_article(position, article)
             position.quantity = item.quantity
             assert article.proposed_price is not None and article.price_source is not None
             position.unit_price, position.price_entered = article.proposed_price, article.price_entered
@@ -778,400 +775,3 @@ def _articles_for_job(
             ) from None
         found[item.article_id] = article
     return found
-
-
-# --- the nightly label refresh (rule 2, rule 10) ----------------------------------------------
-
-
-@dataclass
-class PackageLabelReport:
-    changed: list[tuple[uuid.UUID, str | None, str]] = field(default_factory=list)
-    unresolved: list[uuid.UUID] = field(default_factory=list)
-    restamped: int = 0
-
-
-_BATCH = 500
-
-
-def refresh_package_labels(db: Session, *, commit: Callable[[], None] | None = None) -> PackageLabelReport:
-    """Re-reads every package position's labour-category name through
-    `platform.public`, in id order, one commit per batch read FOR NO KEY UPDATE
-    SKIP LOCKED. A copy refreshed on purpose: no package version moves. A
-    category that names nothing is left alone (reconciliation reports it)."""
-
-    finish = commit or db.commit
-    report = PackageLabelReport()
-    _refresh_category_labels(db, report, finish)
-    _refresh_article_labels(db, report, finish)
-    return report
-
-
-def _refresh_category_labels(db: Session, report: PackageLabelReport, finish: Callable[[], None]) -> None:
-    last_id: uuid.UUID | None = None
-    while True:
-        stmt = (
-            select(ServicePackagePosition)
-            .where(ServicePackagePosition.labour_category_id.is_not(None))
-            .order_by(ServicePackagePosition.id)
-            .limit(_BATCH)
-            .with_for_update(key_share=True, skip_locked=True)
-        )
-        if last_id is not None:
-            stmt = stmt.where(ServicePackagePosition.id > last_id)
-        batch = list(db.scalars(stmt))
-        if not batch:
-            return
-        last_id = batch[-1].id
-        now = utcnow()
-        by_tenant: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for position in batch:
-            assert position.labour_category_id is not None
-            by_tenant.setdefault(position.tenant_id, set()).add(position.labour_category_id)
-        labels = {
-            tenant_id: labour_category_labels(db, dealership_id=tenant_id, category_ids=sorted(ids))
-            for tenant_id, ids in by_tenant.items()
-        }
-        restamp: list[uuid.UUID] = []
-        for position in batch:
-            assert position.labour_category_id is not None
-            found = labels[position.tenant_id].get(position.labour_category_id)
-            if found is None:
-                report.unresolved.append(position.id)
-                continue
-            current = found.name[:CATEGORY_LABEL_LENGTH]
-            if current == position.labour_category_label:
-                restamp.append(position.id)
-                continue
-            report.changed.append((position.id, position.labour_category_label, current))
-            position.labour_category_label = current
-            position.labour_category_label_refreshed_at = now
-        db.flush()
-        if restamp:
-            db.execute(
-                update(ServicePackagePosition)
-                .where(ServicePackagePosition.id.in_(restamp))
-                .values(labour_category_label_refreshed_at=now, updated_at=ServicePackagePosition.updated_at)
-                .execution_options(synchronize_session=False)
-            )
-            report.restamped += len(restamp)
-        finish()
-
-
-def _refresh_article_labels(db: Session, report: PackageLabelReport, finish: Callable[[], None]) -> None:
-    """KAN-964 PR-6: the article positions' number and name, through `parts.public`, as the
-    categories are refreshed. An article that names nothing is left alone (reported)."""
-
-    last_id: uuid.UUID | None = None
-    while True:
-        stmt = (
-            select(ServicePackagePosition)
-            .where(ServicePackagePosition.article_id.is_not(None))
-            .order_by(ServicePackagePosition.id)
-            .limit(_BATCH)
-            .with_for_update(key_share=True, skip_locked=True)
-        )
-        if last_id is not None:
-            stmt = stmt.where(ServicePackagePosition.id > last_id)
-        batch = list(db.scalars(stmt))
-        if not batch:
-            return
-        last_id = batch[-1].id
-        now = utcnow()
-        by_tenant: dict[uuid.UUID, set[uuid.UUID]] = {}
-        for position in batch:
-            assert position.article_id is not None
-            by_tenant.setdefault(position.tenant_id, set()).add(position.article_id)
-        labels = {
-            tenant_id: article_labels(db, dealership_id=tenant_id, article_ids=ids)
-            for tenant_id, ids in by_tenant.items()
-        }
-        restamp: list[uuid.UUID] = []
-        for position in batch:
-            assert position.article_id is not None
-            found = labels[position.tenant_id].get(position.article_id)
-            if found is None:
-                report.unresolved.append(position.id)
-                continue
-            name = found.name[:ARTICLE_LABEL_LENGTH]
-            if (found.number, name) == (position.article_number, position.article_label):
-                restamp.append(position.id)
-                continue
-            report.changed.append((position.id, position.article_label, name))
-            position.article_number, position.article_label = found.number, name
-            position.article_label_refreshed_at = now
-        db.flush()
-        if restamp:
-            db.execute(
-                update(ServicePackagePosition)
-                .where(ServicePackagePosition.id.in_(restamp))
-                .values(article_label_refreshed_at=now, updated_at=ServicePackagePosition.updated_at)
-                .execution_options(synchronize_session=False)
-            )
-            report.restamped += len(restamp)
-        finish()
-
-
-def oldest_package_label_age_seconds(db: Session) -> float | None:
-    """Age of the stalest label in the catalogue — a labour category's or, since KAN-964 PR-6, an
-    article's — the worker's `dms.label.age_seconds{label="aftersales.package"}` (rule 10). None
-    when no package position names either."""
-
-    stamps = [
-        db.scalar(select(func.min(column)).where(column.is_not(None)))
-        for column in (
-            ServicePackagePosition.labour_category_label_refreshed_at,
-            ServicePackagePosition.article_label_refreshed_at,
-        )
-    ]
-    present = [stamp if stamp.tzinfo is not None else stamp.replace(tzinfo=dt.UTC)
-               for stamp in stamps if stamp is not None]
-    if not present:
-        return None
-    stamp = min(present)
-    return (utcnow() - stamp).total_seconds()
-
-
-# --- «copy configuration from a sister Betrieb» (criterion 7) ---------------------------------
-
-
-def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per_hour: Decimal | None) -> str:
-    """What the commit's write does to a package the dry run cannot write
-    (KAN-863). One whose category arrives cannot equal a package of the
-    target's (that category's id does not exist yet), so a package of the same
-    name is overwritten; one blocked only by the arriving unit is unchanged
-    exactly when its content already equals what the commit writes — the
-    comparison `change_package` makes, on the same snapshot. `per_hour`: the
-    O19 the commit writes its labour positions with."""
-
-    if mine is None:
-        return seam.CREATED
-    if any(item.kind is PackagePositionKind.LABOUR and item.labour_category_id is None for item in data.positions):
-        return seam.OVERWRITTEN
-    # The positions the commit would write, never added to the session.
-    wanted = [
-        ServicePackagePosition(
-            kind=item.kind,
-            text=_clean(item.text),
-            labour_category_id=item.labour_category_id,
-            time_quantity=item.time,
-            time_unit=item.time_unit,
-            work_units_per_hour=per_hour if item.kind is PackagePositionKind.LABOUR else None,
-            check_needed=bool(item.check_needed) if item.kind is PackagePositionKind.LABOUR else False,
-            article_id=item.article_id,
-            quantity=item.quantity,
-        )
-        for item in data.positions
-    ]
-    after = {
-        **snapshot(mine, wanted),
-        "name": _clean_name(data.name),
-        "nameTranslations": _clean_translations(data.name_translations),
-        "isActive": data.is_active,
-    }
-    return seam.UNCHANGED if after == snapshot(mine, positions_of(db, [mine.id])[mine.id]) else seam.OVERWRITTEN
-
-
-class ServiceCatalogueCopier:
-    """The catalogue's part of KAN-220's copy (`app.core.configuration_copy`),
-    registered at the composition root; platform runs it after its own
-    subsets (KAN-863), and it commits — the dry run: rolls back — its own
-    session.
-
-    Every **active** package of the source (an inactive one is offered nowhere)
-    is written into the target through this module's own write path — a
-    package of the same name (case ignored) is overwritten, else created; a
-    package the target holds that the source lacks is kept (absent = kept, as
-    for texts). The copy is independent: nothing names the source.
-
-    - A labour category is matched in the target by its name, case ignored,
-      among the target's active categories (the categories are platform's,
-      copied by its `labour_rate_categories` subset, KAN-832); a package one
-      of whose categories the target lacks is skipped whole
-      (`labour_category_missing`) — a package lands whole or not at all.
-    - An article is the Betrieb's own (KAN-964 PR-6): it is found in the target
-      by its number among the target's active articles; a package one of
-      whose articles the target lacks is skipped whole (`article_missing`).
-      The quantity is copied as it is; the target's unit rule is checked on
-      the write, as for a package typed there.
-    - A package's times keep their unit (ruling 183); a package whose unit or
-      work units per hour differ from what the target has in force is skipped
-      (`time_unit_differs`) rather than converted.
-    - Platform's subsets of the same copy run first (KAN-863, ADR-241): in a
-      commit their categories and O18/O19 are committed and found as any
-      other. In a dry run they were rolled back, so a package blocked **only**
-      by what arrives (`arriving`: a category name created, the O18/O19
-      written) is predicted, not written: `created`, or for an active package
-      of the same name `overwritten` — `unchanged` only when its positions
-      already equal what the commit would write. Every other package runs the
-      very same writes as the commit.
-    - A package the target holds under the name and has set inactive is left
-      as the manager left it (`package_inactive_here`): a copy never undoes a
-      deactivation, as the contact-group copy never switches a group off.
-    """
-
-    subset: str = "service_catalogue"
-    module: str | None = "aftersales"
-
-    def copy(
-        self,
-        session_factory: Callable[[], Session],
-        *,
-        source_dealership_id: uuid.UUID,
-        target_dealership_id: uuid.UUID,
-        actor_id: uuid.UUID | None,
-        dry_run: bool,
-        arriving: seam.Arriving,
-    ) -> list[CopiedItem]:
-        """On a session of its own (rule 12): committed, or — the dry run —
-        rolled back after the very same writes, so the preview is the commit
-        (a package blocked only by what arrives is predicted, KAN-863)."""
-
-        db = session_factory()
-        try:
-            # KAN-855, as KAN-834 for platform's copy: every write sits inside
-            # one savepoint of the copier's own, and the dry run rolls back to
-            # it. `change_package`'s own savepoint is then never the outermost
-            # transaction, which a driver that opens its transaction only at
-            # the first write (pysqlite) would commit on its RELEASE — the
-            # preview would be written after all.
-            outer = db.begin_nested()
-            items = self._copy(
-                db, source_dealership_id=source_dealership_id, target_dealership_id=target_dealership_id,
-                actor_id=actor_id, arriving=arriving if dry_run else {},
-            )
-            if dry_run:
-                outer.rollback()
-                db.rollback()
-            else:
-                outer.commit()
-                db.commit()
-            return items
-        except BaseException:
-            db.rollback()
-            raise
-        finally:
-            db.close()
-
-    def _copy(
-        self,
-        db: Session,
-        *,
-        source_dealership_id: uuid.UUID,
-        target_dealership_id: uuid.UUID,
-        actor_id: uuid.UUID | None,
-        arriving: seam.Arriving,
-    ) -> list[CopiedItem]:
-        """`arriving` is empty in a commit: what platform's subsets brought is committed then."""
-
-        lock_catalogue(db, target_dealership_id)
-        packages = list_packages(db, dealership_id=source_dealership_id, active_only=True)
-        positions = positions_of(db, [package.id for package in packages])
-        source_names = {
-            label.id: label.name for label in labour_categories_of_dealership(db, dealership_id=source_dealership_id)
-        }
-        target_categories = {
-            label.name.lower(): label.id
-            for label in labour_categories_of_dealership(db, dealership_id=target_dealership_id)
-            if label.is_active
-        }
-        source_articles = article_labels(
-            db, dealership_id=source_dealership_id,
-            article_ids={row.article_id for rows in positions.values() for row in rows if row.article_id is not None},
-        )
-        target_articles = active_articles_by_number(
-            db, dealership_id=target_dealership_id, numbers={label.number for label in source_articles.values()},
-        )
-        unit, per_hour = _unit_in_force(db, target_dealership_id)()
-        # KAN-863: what this copy's platform subsets bring (a dry run only).
-        arriving_categories = {
-            str(name).lower() for name in arriving.get(seam.ARRIVING_LABOUR_RATE_CATEGORIES, {})
-        } - set(target_categories)
-        settings_arriving = arriving.get(seam.ARRIVING_SETTINGS, {})
-        after_unit, after_per_hour = unit, per_hour
-        if settings_arriving:
-            after = labour_time_unit(db, dealership_id=target_dealership_id, location_id=None,
-                                     pending=settings_arriving)
-            after_unit = LabourTimeUnit(after.unit)
-            after_per_hour = after.work_units_per_hour
-        existing = {
-            package.name.lower(): package for package in list_packages(db, dealership_id=target_dealership_id)
-        }
-        items: list[CopiedItem] = []
-        for package in packages:
-            rows = positions[package.id]
-            skip = None
-            # Blocked only by what arrives with this copy (a dry run): predicted.
-            predicted = False
-            inputs: list[PackagePositionInput] = []
-            for row in rows:
-                if row.kind is PackagePositionKind.TEXT:
-                    inputs.append(PackagePositionInput(kind=row.kind, text=row.text))
-                    continue
-                if row.kind is PackagePositionKind.ARTICLE:
-                    assert row.article_id is not None
-                    label = source_articles.get(row.article_id)
-                    target_article = target_articles.get(label.number) if label is not None else None
-                    if target_article is None:
-                        skip = "article_missing"
-                        break
-                    inputs.append(PackagePositionInput(kind=row.kind, text=row.text, article_id=target_article,
-                                                       quantity=row.quantity))
-                    continue
-                assert row.labour_category_id is not None
-                name = source_names.get(row.labour_category_id, row.labour_category_label or "")
-                target_category = target_categories.get(name.lower())
-                if target_category is None and name.lower() in arriving_categories:
-                    predicted = True
-                elif target_category is None:
-                    skip = "labour_category_missing"
-                    break
-                if row.time_unit is not after_unit or row.work_units_per_hour != after_per_hour:
-                    skip = "time_unit_differs"
-                    break
-                if row.time_unit is not unit or row.work_units_per_hour != per_hour:
-                    predicted = True
-                inputs.append(
-                    PackagePositionInput(
-                        kind=row.kind,
-                        text=row.text,
-                        labour_category_id=target_category,
-                        time=row.time_quantity,
-                        time_unit=row.time_unit,
-                        check_needed=row.check_needed,
-                    )
-                )
-            if skip is not None:
-                items.append(CopiedItem(key=package.name, outcome=seam.SKIPPED, label=package.name, reason=skip))
-                continue
-            data = PackageInput(
-                name=package.name,
-                name_translations=dict(package.name_translations) if package.name_translations else None,
-                is_active=True,
-                positions=inputs,
-            )
-            mine = existing.get(package.name.lower())
-            if mine is not None and not mine.is_active:
-                items.append(CopiedItem(key=package.name, outcome=seam.SKIPPED, label=package.name,
-                                        reason="package_inactive_here"))
-                continue
-            if predicted:
-                items.append(CopiedItem(key=package.name, outcome=_predicted(db, mine, data, after_per_hour),
-                                        label=package.name))
-                continue
-            if mine is None:
-                create_package(db, dealership_id=target_dealership_id, actor_id=actor_id, data=data, commit=False)
-                items.append(CopiedItem(key=package.name, outcome=seam.CREATED, label=package.name))
-                continue
-            before = mine.version
-            changed, _ = change_package(
-                db,
-                dealership_id=target_dealership_id,
-                package_id=mine.id,
-                expected_version=None,
-                actor_id=actor_id,
-                data=data,
-                commit=False,
-            )
-            outcome = seam.OVERWRITTEN if changed.version != before else seam.UNCHANGED
-            items.append(CopiedItem(key=package.name, outcome=outcome, label=package.name))
-        return items

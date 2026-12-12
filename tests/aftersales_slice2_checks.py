@@ -278,6 +278,9 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: without the right, no purchase price is shown",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::lists the article lines with number, quantity in the unit, price and its source; no cost without the right",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: the cost shows where the server sent it, «Einstand fehlt» when none was kept",
+        # KAN-964 PR-6: the catalogue's article rows and search carry no price and no cost at all.
+        "tests/aftersales/test_kan964_package_articles.py::test_the_catalogue_searches_the_betriebs_active_articles_and_only_its_writer_may",
+        "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
     ),
     # KAN-964 PR-5: D13 and D17 read the order, which the technician is refused.
     ("KAN-964", 152): (
@@ -302,6 +305,10 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ),
     # KAN-964, check 198: D13's quantity is not asked «far above» on the line (Q1, default (a) while
     # Anto has not answered): it is asked when booking out against the line (AS2-04, KAN-965).
+    # KAN-964 PR-6: a package's article quantity is not asked «far above» either: ruling 200 measures
+    # each screen against its own figure, and a package has none (nothing is needed, held or on the
+    # shelf yet); the quantity follows Parts' one rule for a quantity (`check_quantity`, tested in
+    # `test_criterion_5_refusals`).
     # KAN-1005 PR-1: the answer keeps its lines; a job with an answer is removed, never deleted;
     # the database refuses a change.
     ("KAN-1005", 213): (

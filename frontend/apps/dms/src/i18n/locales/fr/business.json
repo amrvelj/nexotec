@@ -241,7 +241,8 @@
       "subset_not_available": "Ce domaine ne peut pas être repris pour l'instant.",
       "time_unit_differs": "Les temps de ce forfait sont saisis dans une autre unité que celle de cette entreprise.",
       "package_inactive_here": "Un forfait de ce nom existe ici et est inactif ; il reste tel quel.",
-      "article_missing": "Cette entreprise n'a pas d'article actif portant le numéro d'un article de ce forfait."
+      "article_missing": "Cette entreprise n'a pas d'article actif portant le numéro d'un article de ce forfait.",
+      "article_quantity_unfit": "Dans cette entreprise, l'unité d'un article de ce forfait n'accepte pas sa quantité (nombres entiers uniquement)."
     }
   },
   "correspondence": {

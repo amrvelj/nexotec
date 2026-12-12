@@ -21,6 +21,7 @@ import pytest
 from sqlalchemy import select
 
 from app.aftersales.models.service_package import ServicePackagePosition
+from app.aftersales.services import package_labels
 from app.aftersales.services import service_packages as catalogue
 from app.core.auth import AccessRole
 from app.core.permissions import ModuleCode
@@ -312,7 +313,7 @@ def test_a_packages_article_takes_the_articles_new_name_overnight(client, db_ses
     _ok(client.patch(_parts(betrieb, f"articles/{article['id']}"), json={"name": "Wischerblatt 600 mm"},
                      headers={**_boss(betrieb), "If-Match": str(article["version"])}))
 
-    report = catalogue.refresh_package_labels(db_session)
+    report = package_labels.refresh_package_labels(db_session)
 
     db_session.expire_all()
     row = db_session.scalars(select(ServicePackagePosition).where(
@@ -321,7 +322,7 @@ def test_a_packages_article_takes_the_articles_new_name_overnight(client, db_ses
     assert (row.id, "Wischerblatt", "Wischerblatt 600 mm") in report.changed
     # The version of the package does not move for a label (rule 2).
     assert _ok(client.get(f"{_base(betrieb)}/{package['id']}", headers=headers(betrieb)))["version"] == package["version"]
-    assert catalogue.oldest_package_label_age_seconds(db_session) is not None
+    assert package_labels.oldest_package_label_age_seconds(db_session) is not None
 
 
 def _seed_article_package(engine, dealership: str, name: str, article_id: uuid.UUID, quantity: str = "2") -> None:
@@ -335,9 +336,10 @@ def _seed_article_package(engine, dealership: str, name: str, article_id: uuid.U
 
 
 def _parts_article(client, dealership: str, request_headers: dict, number: str, name: str = "Wischerblatt",
-                   ) -> uuid.UUID:
+                   takes_decimals: bool = False) -> uuid.UUID:
     base = f"/v1/dealerships/{dealership}/parts"
-    unit = _ok(client.post(f"{base}/units", json={"name": f"Stk {number}"}, headers=request_headers), 201)["id"]
+    unit = _ok(client.post(f"{base}/units", json={"name": f"Stk {number}", "takesDecimals": takes_decimals},
+                           headers=request_headers), 201)["id"]
     group = _ok(client.post(f"{base}/article-groups", json={"name": f"Teile {number}"}, headers=request_headers),
                 201)["id"]
     created = _ok(client.post(f"{base}/articles", json={"number": number, "name": name,
@@ -364,6 +366,28 @@ def test_a_sister_betriebs_copy_finds_the_article_by_its_number_or_skips_the_pac
         (package,) = catalogue.list_packages(db, dealership_id=uuid.UUID(target))
         (position,) = catalogue.positions_of(db, [package.id])[package.id]
         assert (position.article_id, position.quantity) == (in_target_article, Decimal("2.000"))
+
+
+def test_a_sister_copy_skips_a_package_whose_quantity_the_targets_unit_does_not_take(client, engine):
+    """One unfit package is skipped by name; the rest of the catalogue is copied (ADR-353 (3)),
+    in the preview as in the commit — never a refusal of the whole copy."""
+
+    source, target, _, in_target, in_source = _pair(client, engine)
+    _entitle(engine, source, target, modules=(ModuleCode.AFTERSALES,))
+    oil_in_source = _parts_article(client, source, in_source, "OEL-1", name="Motorenöl", takes_decimals=True)
+    wiper_in_source = _parts_article(client, source, in_source, "WB-600")
+    _parts_article(client, target, in_target, "OEL-1", name="Motorenöl")  # whole numbers only here
+    _parts_article(client, target, in_target, "WB-600")
+    _seed_article_package(engine, source, "Ölwechsel", oil_in_source, quantity="4.5")
+    _seed_article_package(engine, source, "Wischer vorne", wiper_in_source)
+
+    for dry_run in (True, False):
+        done = _copy(client, target, in_target, source, dry_run=dry_run, subsets=("service_catalogue",))
+        assert done.status_code == 200, done.text
+        items = {item["key"]: (item["outcome"], item["reason"]) for item in done.json()["items"]}
+        assert items == {"Ölwechsel": ("skipped", "article_quantity_unfit"), "Wischer vorne": ("created", None)}
+    with _session(engine) as db:
+        assert [p.name for p in catalogue.list_packages(db, dealership_id=uuid.UUID(target))] == ["Wischer vorne"]
 
 
 # --- criterion 6: the parts of the job on the phone (P7) ----------------------------------------
