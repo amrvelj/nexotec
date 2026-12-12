@@ -53,10 +53,10 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   `details.reason` (`REASON_KEYS` — `apiRefusal.test.ts` and its backend twin
   `tests/test_frontend_knows_backend_refusals.py` fail on a `"reason": "…"` in `app/` it does not
   translate (a `NAME` constant, KAN-796; another value: `tests/refusal_reason_value_sites.json`,
-  KAN-801), unless `utils/notARefusalReasons.json` lists it as a log or event value, or a refusal
-  no SPA request can reach, and where; the vitest file pins the twin, KAN-679/KAN-732; a value the
-  details carry goes through `REASON_PARAMS`); a 403, 404 and schema 422 by status; anything else, a business rule
-  refused without a reason included, is the screen's own key — so give such a refusal a `details.reason`. A screen with its own wording for a reason
+  KAN-801), unless `utils/notARefusalReasons.json` lists it (a log or event value, or a refusal
+  the SPA never gets) and where; the vitest file pins the twin, KAN-679/KAN-732; a details value
+  goes through `REASON_PARAMS`); a 403, 404 and schema 422 by status; anything else, a business
+  rule refused without a reason, is the screen's own key — so give it a `details.reason`. A screen with its own wording for a reason
   (merge, contract confirmation, business data) keeps its helper.
   `architecture/no-api-error-message-render.test.ts` refuses a `.message` render in the app and
   the kit (its allow-list: `ConfiguratorOverlay`'s `HostCommitError`, `FormDialog`'s
