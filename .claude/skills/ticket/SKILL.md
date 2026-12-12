@@ -299,9 +299,10 @@ re-check to the session either way.
 
 1. `gh api 'repos/{owner}/{repo}/pulls/<n>' --jq '{merged, merged_at, merge_commit_sha, html_url}'`
    (REST; or the MCP tools). Not merged → stop and say so.
-2. **Confirm CI** (KAN-619): `scripts/dev/gate close`. It reads the active ticket's PR - the
-   branch's if its title or branch names the ticket, else the one PR that does; several or none →
-   it refuses and asks for `--pr <n>` (KAN-1052). It refuses until that PR is merged, then reads
+2. **Confirm CI** (KAN-619): `scripts/dev/gate close --pr <n>`, `<n>` the PR the ticket's In Review
+   callout names (KAN-1052; the hook cannot read Notion). Without `--pr` it reads the active ticket's
+   PR - the branch's if its title or branch names the ticket, else the one PR that does; several or
+   none → it refuses and asks for `--pr <n>`. It refuses until that PR is merged, then reads
    the merged PR's checks (its head and its merge commit) and the latest completed nightly run of
    `test.yml` on `main`. A check that **failed** (exit 3, the jobs named): do **not** set Done — file
    a Bug ticket on the board (Status Backlog, the board's format) naming the failing job and the

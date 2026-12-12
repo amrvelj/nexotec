@@ -2652,6 +2652,21 @@ def types_check_status(words):
         any(STATUS_WRITE_PATH.search(w) for w in words[1:])
 
 
+def selection_tag(selection):
+    """The few words of a KAN-1075 selection that the `nexotec/check` status carries right after the
+    scope, ahead of the counts, so the 140-character cut never takes them: «selected 92 test modules»
+    or «whole backend suite». The full selection is in the record and the evidence trailer."""
+    text = str(selection or "").strip()
+    if not text or text == "none":
+        return ""
+    if text.startswith("whole suite"):
+        return "whole backend suite"
+    picked = re.match(r"selected (\d+) test modules", text)
+    if picked:
+        return "selected {} test modules".format(picked.group(1))
+    return text[:40]
+
+
 def check_status_payload(checks, tree):
     """The `nexotec/check` status for a commit whose tree is `tree`, built from the recorded check
     (`state["checks"]`) - or None when that record is not a pass for exactly this tree. A
@@ -2667,9 +2682,9 @@ def check_status_payload(checks, tree):
         scope = ", ".join(lanes) + " only"
     else:
         scope = "all lanes"
-    description = "{} · tree {} · {}".format(scope, tree[:12], checks.get("counts") or "no test counts recorded")
-    if checks.get("selection"):  # KAN-1075: which backend tests ran; last, so the cut takes its tail
-        description += " · " + str(checks["selection"])
+    tag = selection_tag(checks.get("selection"))  # KAN-1075: which backend tests ran, before the cut can reach it
+    description = "{}{} · tree {} · {}".format(scope, " · " + tag if tag else "", tree[:12],
+                                               checks.get("counts") or "no test counts recorded")
     if len(description) > CHECK_STATUS_MAX:
         description = description[:CHECK_STATUS_MAX - 1] + "…"
     return {"state": "success", "context": CHECK_STATUS_CONTEXT, "description": description}
@@ -2858,11 +2873,10 @@ def evidence_verdict(root, commit):
         scope = lanes + " only"
     else:
         scope = "all lanes"
-    # The provenance comes first: a long count line or selection is what the 140-character cut takes.
-    description = "evidence commit (status write refused) · {} · tree {} · {}".format(
-        scope, tree[:12], fields.get("counts") or "no test counts recorded")
-    if fields.get("selection") and fields["selection"] != "none":  # KAN-1075
-        description += " · " + fields["selection"]
+    # The provenance and the selection's tag come first: a long count line is what the 140-character cut takes.
+    tag = selection_tag(fields.get("selection"))  # KAN-1075
+    description = "evidence commit (status write refused) · {}{} · tree {} · {}".format(
+        scope, " · " + tag if tag else "", tree[:12], fields.get("counts") or "no test counts recorded")
     if len(description) > CHECK_STATUS_MAX:
         description = description[:CHECK_STATUS_MAX - 1] + "…"
     return {"state": "success", "context": CHECK_STATUS_CONTEXT, "description": description}
@@ -3740,7 +3754,7 @@ def pick_ticket_pull(ticket, own, pulls, number=None):
     if number is not None:
         pull = known.get(number)
         if pull is None:
-            return None, "PR #{} is not among the repository's recent pull requests.".format(number)
+            return None, "PR #{} does not exist in this repository.".format(number)
         if not names_ticket(pull, ticket):
             return None, "PR #{} («{}») does not name {} in its title or branch.".format(
                 number, pull.get("title") or "", ticket)
@@ -3773,7 +3787,14 @@ def ticket_pull(root, ticket, branch, number=None):
     pulls, problem = gh_api(root, "repos/{owner}/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=100")
     if problem:
         return None, problem
-    return pick_ticket_pull(ticket, own, pulls or [], number)
+    pulls = list(pulls or [])
+    if number is not None and not any(p.get("number") == number for p in pulls + ([own] if own else [])):
+        named, problem = gh_api(root, "repos/{{owner}}/{{repo}}/pulls/{}".format(number))  # older than the last 100
+        if problem:
+            return None, "PR #{} cannot be read: {}".format(number, problem)
+        if isinstance(named, dict):
+            pulls.append(named)
+    return pick_ticket_pull(ticket, own, pulls, number)
 
 
 def merged_ci(root, pull):
@@ -4838,6 +4859,19 @@ def selftest():
             assert ticket_pull("/", "KAN-917", "kan-1044-drift-audit") == (pr_460, None)
             assert ticket_pull("/", "KAN-1044", "kan-1044-drift-audit") == (pr_514, None)
             assert ticket_pull("/", None, "kan-1044-drift-audit") == (pr_514, None)  # no active ticket: the branch's
+            # a PR named with --pr that is older than the last 100 is fetched by its number
+            pr_88 = {"number": 88, "title": "KAN-917: the first part", "head": {"ref": "kan-917-a"},
+                     "state": "closed", "merged_at": "2026-10-01T10:00:00Z"}
+            asked = []
+
+            def older(*a, **k):
+                path = a[0][2]
+                asked.append(path)
+                body = pr_88 if path.endswith("/pulls/88") else ([pr_514] if "head=" in path else [pr_514, pr_460])
+                return subprocess.CompletedProcess(a[0], 0, json.dumps(body), "")
+            subprocess.run = older
+            assert ticket_pull("/", "KAN-917", "kan-1044-drift-audit", 88) == (pr_88, None)
+            assert any(path.endswith("/pulls/88") for path in asked), asked
         finally:
             shutil.which = real_which
         assert names_ticket(pr_461, "KAN-9170") and not names_ticket(pr_461, "KAN-917")
@@ -4849,7 +4883,7 @@ def selftest():
         assert pick_ticket_pull("KAN-917", pr_514, [pr_460, dict(pr_460, number=470)], number=460) == (pr_460, None)
         assert "does not name KAN-917" in pick_ticket_pull("KAN-917", pr_514, [pr_460], number=514)[1]
         assert "gate close --pr" in pick_ticket_pull("KAN-5", pr_514, [pr_460])[1]
-        assert "not among" in pick_ticket_pull("KAN-917", None, [pr_460], number=999)[1]
+        assert "does not exist" in pick_ticket_pull("KAN-917", None, [pr_460], number=999)[1]
         pages = iter([json.dumps({"check_runs": green * 50}), json.dumps({"check_runs": green[:1]})])
         subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a[0], 0, next(pages), "")
         runs, problem = gh_api_pages("/", "repos/{owner}/{repo}/commits/x/check-runs", key="check_runs")
@@ -4886,15 +4920,22 @@ def selftest():
         "frontend · tree aaaaaaaaaaaa · no test counts recorded"  # never "all lanes" on a record that cannot say
     assert check_status_payload(dict(passed, lanes=[]), tree_a)["description"].startswith("no lane covers")
     assert len(check_status_payload(dict(passed, counts="x" * 300), tree_a)["description"]) == CHECK_STATUS_MAX
-    # KAN-1075: a backend lane that ran a selection says so, after the counts
+    # KAN-1075: a backend lane that ran a selection says so, ahead of the counts the cut may take
     picked = check_status_payload(dict(passed, lanes=["backend"], not_run=["frontend"], counts="pytest 812 passed",
                                        selection="selected 92 test modules, 7013 known tests left out (map 1a2b3c4d)"),
                                   tree_a)
-    assert picked["description"] == ("backend only · tree aaaaaaaaaaaa · pytest 812 passed · selected 92 test "
-                                     "modules, 7013 known tests left out (map 1a2b3c4d)"), picked
+    assert picked["description"] == ("backend only · selected 92 test modules · tree aaaaaaaaaaaa · "
+                                     "pytest 812 passed"), picked
     long_pick = check_status_payload(dict(passed, lanes=["backend"], not_run=["frontend"], counts="pytest 812 passed",
                                           selection="whole suite (" + "x" * 200 + ")"), tree_a)["description"]
-    assert len(long_pick) == CHECK_STATUS_MAX and "pytest 812 passed · whole suite" in long_pick, long_pick
+    assert long_pick == "backend only · whole backend suite · tree aaaaaaaaaaaa · pytest 812 passed", long_pick
+    five = check_status_payload(dict(passed, lanes=["api-types", "config", "migrations", "backend", "frontend"],
+                                     not_run=["deploy"], counts="api-types ok, ui-kit vitest 363 passed, "
+                                     "dms vitest 3003 passed, pytest 3686 passed, alembic heads 13",
+                                     selection="selected 323 test modules, 455 known tests left out (map cdcfcf46)"),
+                                tree_a)["description"]
+    assert len(five) == CHECK_STATUS_MAX and " only · selected 323 test modules · tree " in five, five
+    assert selection_tag("none") == "" and selection_tag("") == "" and selection_tag(None) == ""
     # the status is not typed: a write naming the context is refused, a read or a search is not
     for typed in ("gh api -X POST repos/o/r/statuses/abc -f state=success -f context=nexotec/check",
                   "gh api repos/o/r/statuses/abc --method POST --field context=nexotec/check",
@@ -5244,7 +5285,7 @@ def selftest():
         picked = git(repo, "commit-tree", tree, "-p", base, "-m", evidence_message(
             dict(checks, selection="selected 92 test modules, 7013 known tests left out (map 1a2b3c4d)"), tree))[1]
         said = evidence_verdict(repo, picked)["description"]
-        assert "backend only · tree " in said and " · selected 92 test modules" in said, said
+        assert "backend only · selected 92 test modules · tree " in said, said
         assert " · none" not in evidence_verdict(repo, made)["description"]
         # KAN-1118: the trailer says what each lane took and the load at the end; not recorded reads so
         fields = parse_evidence(commit_facts(repo, made)[3])

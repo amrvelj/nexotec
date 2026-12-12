@@ -2,9 +2,11 @@
 
 A small repository is recorded with real per-test coverage (the contexts pytest-cov and
 tests/coverage_map_plugin.py write), turned into a map by scripts/coverage_map.py, and each rule of
-the selection is tried against a diff of it: a change reaches the tests that ran the file, a
-module-level change also the modules importing it, a new module or test support module what imports
-it, a migration the tests that name Alembic, and what the map cannot answer runs everything.
+the selection is tried against a diff of it: a change in a function body reaches the tests that ran
+the file, a module-level change under app/ runs everything (app.main builds routes, the API schema
+and the registries from it at import), one under scripts/ the modules importing it, a new module or
+test support module what imports it, a migration the tests that name Alembic, and what the map
+cannot answer runs everything.
 The registry case is the one KAN-997's layer order missed (criterion 2): a sales provider called by
 platform code at run time.
 """
@@ -68,6 +70,7 @@ FILES = {
 
 
         def label():
+            "The label of an offer."
             return "offer"
 
 
@@ -119,6 +122,26 @@ FILES = {
 
         CHECKS = [make(1)]
         """,
+    "scripts/limits.py": "LIMIT = 5\n",
+    "scripts/report.py": """\
+        from scripts.limits import LIMIT
+
+
+        def report(n):
+            return n * LIMIT
+        """,
+    "scripts/wired.py": """\
+        from scripts.limits import LIMIT
+
+
+        def make(n):
+            return n * LIMIT
+
+
+        CHECKS = [make(1)]
+        """,
+    "tests/tooling/test_report.py": "from scripts.report import report\n\n\ndef test_report():\n"
+                                    "    assert report(1)\n",
     "app/platform/__init__.py": "",
     "app/platform/user.py": """\
         from app.registry import open_items
@@ -152,13 +175,15 @@ import sys
 
 import coverage
 
-cov = coverage.Coverage(data_file=sys.argv[1], source=["app"])
+cov = coverage.Coverage(data_file=sys.argv[1], source=["app", "scripts"])
 cov.start()
 import app.main  # noqa: E402,F401  (context "": import time)
 import app.sales.checks  # noqa: E402,F401
 import app.platform.user as user  # noqa: E402
 import app.sales.api as api  # noqa: E402
 import app.sales.offer as offer  # noqa: E402
+import scripts.report as report  # noqa: E402
+import scripts.wired  # noqa: E402,F401
 
 cov.switch_context("shared|session|")
 offer.shared_setup()
@@ -168,6 +193,7 @@ for nodeid, call in [
     ("tests/sales/test_offer.py::test_catalogue", offer.catalogue),
     ("tests/sales/test_api.py::test_route", api.route),
     ("tests/platform/test_user.py::test_deactivate", user.deactivate),
+    ("tests/tooling/test_report.py::test_report", lambda: report.report(2)),
 ]:
     cov.switch_context(nodeid + "|run")
     call()
@@ -248,15 +274,31 @@ def test_a_provider_called_through_a_registry_runs_the_test_that_called_it(repo)
     assert sel.tests == {"tests/platform/test_user.py::test_deactivate"}
 
 
-def test_a_module_level_change_runs_the_tests_of_every_module_importing_it(repo):
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("RATE = 2", "RATE = 3"),  # a constant
+        ("def price(n):", "def price(n=1):"),  # a signature: FastAPI reads it into the route and its dependencies
+        ('"The label of an offer."', '"An offer\'s label."'),  # a docstring: the API schema's description
+        ("# a line of the string, not a comment", "# another line of the string"),  # a `#` line inside a string
+    ],
+)
+def test_a_module_level_change_under_app_runs_the_whole_suite(repo, old, new):
+    """ADR-354: app.main builds the routes, the API schema and the registries from module-level
+    definitions at import, outside any test, so a test reading them is never credited to the file."""
     root, data = repo
-    _edit(root, "app/sales/offer.py", "RATE = 2", "RATE = 3")
+    _edit(root, "app/sales/offer.py", old, new)
     sel = _select(root, data)
-    assert sel.whole_suite is None
-    # api.py imports offer: its test runs; test modules importing either run whole
-    assert "tests/sales/test_api.py::test_route" in sel.tests
-    assert {"tests/sales/test_offer.py", "tests/sales/test_api.py"} <= sel.modules
-    assert "tests/platform/test_user.py::test_deactivate" not in sel.tests  # through app.main only: not followed
+    assert sel.whole_suite and "app/sales/offer.py changed outside a function body" in sel.whole_suite, sel.whole_suite
+
+
+def test_a_module_level_change_under_scripts_runs_the_tests_of_every_module_importing_it(repo):
+    root, data = repo
+    _edit(root, "scripts/report.py", "from scripts.limits import LIMIT", "from scripts.limits import LIMIT\n\nUNIT = 1")
+    sel = _select(root, data)
+    assert sel.whole_suite is None, sel.whole_suite
+    assert sel.tests == {"tests/tooling/test_report.py::test_report"}
+    assert "tests/tooling/test_report.py" in sel.modules and "tests/sales/test_offer.py" not in sel.modules
 
 
 def test_a_comment_changes_no_test(repo):
@@ -279,7 +321,10 @@ def test_a_comment_changes_no_test(repo):
         ("tests/named_support.py", "Y = 1", "Y = 2", "tests/conftest.py loads or names it"),
         ("app/main.py", "register(SalesProvider())", "register(SalesProvider())\nregister(SalesProvider())",
          "a composition root"),
-        ("app/sales/rules.py", "LIMIT = 5", "LIMIT = 6", "app/sales/checks.py imports what changed and ran make"),
+        ("app/sales/rules.py", "LIMIT = 5", "LIMIT = 6", "changed outside a function body"),
+        # a function that ran at import reads what changed: in a module importing it, or in the module itself
+        ("scripts/limits.py", "LIMIT = 5", "LIMIT = 6", "scripts/wired.py ran make at import time"),
+        ("scripts/wired.py", "CHECKS = [make(1)]", "CHECKS = [make(2)]", "scripts/wired.py ran make at import time"),
         ("app/sales/api.py", "def route():", "@router.get(\"/x\")\ndef route():", "a route"),
     ],
 )
@@ -310,14 +355,6 @@ def test_core_data_files_and_dependencies_run_the_whole_suite(repo, rel, reason)
     assert sel.whole_suite and reason in sel.whole_suite, sel.whole_suite
 
 
-def test_a_hash_line_inside_a_string_is_a_change(repo):
-    root, data = repo
-    _edit(root, "app/sales/offer.py", "# a line of the string, not a comment", "# another line of the string")
-    sel = _select(root, data)
-    assert sel.whole_suite is None
-    assert "tests/sales/test_offer.py" in sel.modules  # module level: what imports offer runs
-
-
 def test_a_new_plain_function_is_a_change_to_its_own_file(repo):
     root, data = repo
     _edit(root, "app/sales/offer.py", "def label():", "def discount(n):\n    return n - 1\n\n\ndef label():")
@@ -343,18 +380,17 @@ def test_a_new_function_is_module_level_where_more_than_its_name_reaches_it(repo
     _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
     _edit(root, "app/sales/offer.py", "def label():", "def discount(n):\n    return n - 1\n\n\ndef label():")
     sel = _select(root, data)
-    assert sel.whole_suite is None, sel.whole_suite
-    assert "tests/sales/test_offer.py" in sel.modules
+    assert sel.whole_suite and "changed outside a function body" in sel.whole_suite, sel.whole_suite
 
 
 def test_a_decorated_or_rebinding_new_function_is_module_level(repo):
     root, data = repo
     _edit(root, "app/sales/offer.py", "def label():", "@functools.wraps(price)\ndef discount(n):\n    return n\n\n\n"
           "def label():")
-    assert "tests/sales/test_offer.py" in _select(root, data).modules
+    assert "changed outside a function body" in (_select(root, data).whole_suite or "")
     _git(root, "checkout", "-q", "--", ".")
     _edit(root, "app/sales/offer.py", "RATE = 2", "RATE = 2\n\n\ndef functools():\n    return 1")
-    assert "tests/sales/test_offer.py" in _select(root, data).modules  # rebinds an imported name
+    assert "changed outside a function body" in (_select(root, data).whole_suite or "")  # rebinds an imported name
 
 
 def test_a_new_module_runs_the_tests_of_what_imports_it(repo):
@@ -362,12 +398,18 @@ def test_a_new_module_runs_the_tests_of_what_imports_it(repo):
     (root / "app/sales/discount.py").write_text("OFF = 1\n")
     sel = _select(root, data)
     assert sel.whole_suite is None and sel.tests == set()  # nothing imports it yet: no test reaches it
-    _edit(root, "app/sales/api.py", "from app.sales.offer import price", "from app.sales.discount import OFF\n"
-          "from app.sales.offer import price")
+    # imported inside a function body: the importer's body changed, and the new module is reached through it
+    _edit(root, "app/sales/api.py", "    return price(3)", "    from app.sales.discount import OFF\n\n"
+          "    return price(3) - OFF")
     sel = _select(root, data)
-    assert sel.whole_suite is None
+    assert sel.whole_suite is None, sel.whole_suite
     assert "tests/sales/test_api.py::test_route" in sel.tests and "tests/sales/test_api.py" in sel.modules
     assert "tests/platform/test_user.py::test_deactivate" not in sel.tests
+    # imported at module level: that import is a module-level change under app/, so everything runs
+    _git(root, "checkout", "-q", "--", ".")
+    _edit(root, "app/sales/api.py", "from app.sales.offer import price", "from app.sales.discount import OFF\n"
+          "from app.sales.offer import price")
+    assert "app/sales/api.py changed outside a function body" in (_select(root, data).whole_suite or "")
 
 
 def test_a_new_module_runs_the_whole_suite_where_app_imports_by_a_computed_name(repo):
@@ -410,10 +452,12 @@ def test_a_migration_runs_the_whole_suite_once_conftest_runs_alembic(repo):
 
 def test_a_deleted_module_runs_the_tests_of_a_module_still_importing_it(repo):
     root, data = repo
-    (root / "app/sales/offer.py").unlink()
+    (root / "scripts/report.py").unlink()
     sel = _select(root, data)
-    assert sel.whole_suite is None
-    assert "tests/sales/test_api.py::test_route" in sel.tests and "tests/sales/test_api.py" in sel.modules
+    assert sel.whole_suite is None, sel.whole_suite
+    assert "tests/tooling/test_report.py" in sel.modules
+    (root / "app/sales/offer.py").unlink()  # under app/: module level, so everything runs
+    assert "app/sales/offer.py changed outside a function body" in (_select(root, data).whole_suite or "")
 
 
 def test_a_changed_test_module_runs_whole(repo):

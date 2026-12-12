@@ -105,8 +105,10 @@ def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeyp
 
 # KAN-1075: a selection runs the same pytest over the modules it names, the plugin deselecting within
 # them; --full never asks for one; a selection that fails runs the whole suite and says why.
-def test_a_selection_runs_its_modules_and_full_never_selects(check, monkeypatch):
+def test_a_selection_runs_its_modules_and_full_never_selects(check, monkeypatch, tmp_path):
     ran: list[tuple[list[str], dict]] = []
+    # never the checkout's own plan: a check running this test hands that file to its workers
+    monkeypatch.setattr(check, "selection_plan_path", lambda: str(tmp_path / "plan.json"))
     monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append((list(cmd), kw.get("env") or {})) or True)
     monkeypatch.setattr(check, "ensure_postgres", lambda: True)
     monkeypatch.setattr(check, "recreate_db", lambda name: True)
@@ -116,6 +118,7 @@ def test_a_selection_runs_its_modules_and_full_never_selects(check, monkeypatch)
     assert check.lane_backend(fast=False)
     cmd, env = next((c, e) for c, e in ran if "pytest" in c)
     assert cmd == [check.PY, *check.backend_pytest(), "-p", "tests.coverage_map_plugin", *plan["modules"]]
+    assert env["NEXOTEC_TEST_SELECTION"] == str(tmp_path / "plan.json")
     with open(env["NEXOTEC_TEST_SELECTION"]) as fh:
         assert json.load(fh) == plan
     ran.clear()
@@ -400,3 +403,25 @@ def test_the_counts_are_recorded_in_lane_order(check, monkeypatch):
                                           "pytest 5 passed"])
     assert check.ordered_counts() == ["pytest 5 passed", "pytest cross-tree 2 passed", "ui-kit vitest 3 passed",
                                       "dms vitest 9 passed"]
+
+
+# KAN-1118: the pass records what each lane took and the load at the end, for the evidence trailer
+def test_each_lane_records_its_seconds_and_the_seconds_field_lists_them_in_run_order(check, monkeypatch, tmp_path):
+    clock = iter([100.0, 112.4, 200.0, 290.6])
+    monkeypatch.setattr(check.time, "time", lambda: next(clock))
+    check.SECONDS.clear()
+    results = check.run_lanes(["config", "backend"], {"config": lambda: True, "backend": lambda: True},
+                              str(tmp_path / "side.log"))
+    assert results == {"config": True, "backend": True}
+    assert check.SECONDS == {"config": 12, "backend": 91}
+    assert check.seconds_field(["config", "backend", "frontend"], 958.4) == "config:12,backend:91,total:958"
+
+
+def test_the_load_average_is_three_figures_or_nothing(check, monkeypatch):
+    monkeypatch.setattr(check.os, "getloadavg", lambda: (4.123, 6.0, 7.689))
+    assert check.load_average() == "4.12 6.00 7.69"
+
+    def missing():
+        raise OSError("no load average here")
+    monkeypatch.setattr(check.os, "getloadavg", missing)
+    assert check.load_average() == ""

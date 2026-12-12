@@ -18,12 +18,13 @@ reach, or the whole suite with the reason. A changed file reaches a test:
   change - nothing runs it at import, and what calls it names it and so changes too (unless a star
   import or a lookup of module members by a computed name exists: then as below);
 - a change outside every function body (an import, a constant, a class attribute, a decorator, a
-  method added to a class): also through every module that imports the file, directly or through others, and
-  every test that executed one of them or whose own module imports one - stopping at the
-  composition roots (app/main.py, app/worker.py), whose import-time work every test already ran;
-- a new module: the same way, through the modules that import it - no test has run it, so a test
-  reaches it only through an import (unless code under app/ imports by a computed name: then every
-  test runs);
+  signature, a docstring, a method added to a class): under app/, every test - app.main builds the
+  routes, the API schema and the registries from module-level definitions at import, outside any
+  test; under scripts/, through every module that imports the file, directly or through others, and
+  every test that executed one of them or whose own module imports one;
+- a new module: through the modules that import it, the same way - no test has run it, so a test
+  reaches it only through an import, and an import outside a function body is itself a module-level
+  change (unless code under app/ imports by a computed name: then every test runs);
 - a test support module (tests/, not a test module): through the test modules that import it;
 - a migration or Alembic's environment (alembic/, alembic.ini): the test schema comes from the
   metadata, not the migrations, so through the test modules that name Alembic (themselves or
@@ -38,8 +39,9 @@ The whole suite runs instead when the map cannot answer: no map, a map not on HE
 more than MAX_AGE commits of main old, or a change to pyproject.toml, app/core/, a data file under
 app/, tests/conftest.py or what it imports or names, a file under tests/ that is not Python, a file
 that existed but that no test ran when the map was recorded, a composition root (app/main.py,
-app/worker.py), a line that adds, removes or moves a route, a function that ran at import time or in a
-shared fixture, or a cached function; a migration, once tests/conftest.py imports Alembic; a
+app/worker.py), a change outside every function body under app/, a line that adds, removes or moves
+a route, a function that ran at import time or in a shared fixture or a module-level change reaching
+one, or a cached function; a migration, once tests/conftest.py imports Alembic; a
 new module, once code under app/ imports by a computed name.
 
 What it cannot see (ADR-354): a test whose code path changed on main after the map was recorded
@@ -98,6 +100,12 @@ MEMBER_LOOKUP = re.compile(r"inspect\.getmembers|sys\.modules\[|getattr\([^,()]*
 # shadowing would let this go (KAN-1144).
 ROUTE_TABLE = re.compile(r"@\w+\.(?:get|post|put|patch|delete|head|options|api_route|route)\(|\binclude_router\(|"
                          r"\bAPIRouter\(|\badd_api_route\(|\bmount\(")
+# Why a change outside every function body under app/ runs every test: app.main builds the route
+# table, the API schema and the registries from what modules define (decorators, signatures,
+# defaults, schema fields, docstrings, constants) at import, outside any test. A test that reads
+# them - a route walk, the OpenAPI document, a request refused by a dependency before the route's
+# own lines run - is never credited to the file.
+APP_MODULE_LEVEL = "app.main builds the routes, the API schema and the registries from it at import, outside any test"
 CONFTEST = "tests/conftest.py"
 # The test schema comes from the metadata (tests/conftest.py's create_all), not from the migrations: a
 # migration or Alembic's environment reaches only a test that runs Alembic or reads its files.
@@ -111,13 +119,25 @@ NAMES_ALEMBIC = re.compile(r"\balembic\b")
 @dataclass(frozen=True)
 class Span:
     qualname: str
-    first: int  # the first line of the body (a decorated statement starts at its first decorator)
+    first: int  # the first line of the body, after a docstring (a decorated statement starts at its first decorator)
     last: int
     decorators: frozenset[str]
 
 
 def _first_line(node: ast.stmt) -> int:
     return min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+
+
+def _body_first_line(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
+    """The first line of what runs when the function is called. A docstring is not in it: the def
+    statement stores it at import (`__doc__`), and FastAPI reads a route's into the API schema."""
+    body = fn.body
+    if (isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant)
+            and isinstance(body[0].value.value, str)):
+        if len(body) == 1:
+            return (fn.end_lineno or fn.lineno) + 1  # nothing but a docstring: no body line
+        return _first_line(body[1])
+    return _first_line(body[0])
 
 
 def _decorator_name(node: ast.expr) -> str:
@@ -140,7 +160,7 @@ def function_spans(source: str) -> list[Span] | None:
         for child in ast.iter_child_nodes(node):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 name = prefix + child.name
-                spans.append(Span(name, _first_line(child.body[0]), child.end_lineno or child.lineno,
+                spans.append(Span(name, _body_first_line(child), child.end_lineno or child.lineno,
                                   frozenset(_decorator_name(d) for d in child.decorator_list)))
                 visit(child, name + ".<locals>.")
             elif isinstance(child, ast.ClassDef):
@@ -614,6 +634,8 @@ def select(data: dict, repo: Repo) -> Selection:
         cached = sorted(change.decorators & CACHE_DECORATORS)
         if cached:
             return sel.run_all(f"{rel} changed: a function under @{cached[0]} keeps its result across tests")
+        if change.module_level and rel.startswith("app/"):
+            return sel.run_all(f"{rel} changed outside a function body: {APP_MODULE_LEVEL}")
         if change.module_level:
             module_level.add(rel)
         elif change.functions:
@@ -650,13 +672,14 @@ def select(data: dict, repo: Repo) -> Selection:
         reached |= {rel for rel in graph if BACKEND_CODE.match(rel) and imports_alembic(_read(repo.root, rel))}
     if module_level:
         closure = importers_closure(graph, module_level)
-        # A function that ran at import time in a file importing a changed one (a registry's
-        # register_*, say) may read what changed; what it did then belongs to no test.
-        wiring = sorted(rel for rel in closure - module_level
+        # A function that ran at import time in a changed file, or in a file importing one (a
+        # registry's register_*, say), may read what changed; what it did then belongs to no test.
+        wiring = sorted(rel for rel in closure
                         if rel not in COMPOSITION_ROOTS and (files.get(rel) or {}).get("import"))
         if wiring:
             first = files[wiring[0]]["import"][0]
-            return sel.run_all(f"{wiring[0]} imports what changed and ran {first} at import time or in a shared fixture")
+            return sel.run_all(f"{wiring[0]} ran {first} at import time or in a shared fixture, and it is or "
+                               "imports what changed")
         reached |= closure
         sel.modules.update(rel for rel in closure if TEST_MODULE.match(rel) and os.path.exists(
             os.path.join(repo.root, rel)))

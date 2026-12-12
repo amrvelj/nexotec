@@ -559,6 +559,13 @@ def backend_selection():
 SELECTION = []
 
 
+def selection_plan_path():
+    """Where the backend lane hands its selection to the pytest workers (NEXOTEC_TEST_SELECTION): the
+    checkout's own git directory, so two checkouts never read each other's plan."""
+    return os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
+                        "nexotec-check-selection.json")
+
+
 def lane_backend(fast, full=False):
     ok = step("ruff (CI: ruff check app tests scripts)", [os.path.join(VENV_BIN, "ruff"), "check", "app", "tests", "scripts"])
     ok &= step("mypy (as a module; CI: mypy app scripts)", [PY, "-m", "mypy", "app", "scripts"])
@@ -581,8 +588,7 @@ def lane_backend(fast, full=False):
     print("\n--- backend tests: " + note, flush=True)
     args = backend_pytest()
     if plan is not None:
-        plan_path = os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
-                                 "nexotec-check-selection.json")
+        plan_path = selection_plan_path()
         with open(plan_path, "w", encoding="utf-8") as fh:
             json.dump(plan, fh)
         env["NEXOTEC_TEST_SELECTION"] = plan_path
