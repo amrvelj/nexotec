@@ -3230,7 +3230,7 @@ def carry_note(event):
 
 
 # --------------------------------------------------------------------------
-# The check across a merge of main (KAN-998, ADR-154 as amended)
+# The check across a merge of main (KAN-998, ADR-358)
 # --------------------------------------------------------------------------
 
 # A file BOTH sides change that makes the merged tree run in full, with the reason.

@@ -25,7 +25,7 @@ map the nightly run publishes on `ci/coverage-map` (scripts/coverage_map.py says
 suite and the reason where the map cannot tell; `--full` always runs the whole suite. The record,
 the evidence commit and the `nexotec/check` status name which.
 
-KAN-998 (ADR-154 as amended): on a clean merge of main into a tree whose pass is on record, only
+KAN-998 (ADR-358): on a clean merge of main into a tree whose pass is on record, only
 what both sides reach runs again - the lanes both choose, the backend tests both reach - and the
 rest is carried from the first parent, recorded with both shas (merge_carry_plan says when not).
 
@@ -589,7 +589,7 @@ def hooks_module():
 
 
 def merge_carry_plan():
-    """KAN-998 (ADR-154 as amended): when HEAD is a clean merge of main into a tree whose pass is on record,
+    """KAN-998 (ADR-358): when HEAD is a clean merge of main into a tree whose pass is on record,
     the hook's merge_check_plan with this script's lane choice and the coverage map's selection for each
     side - the ticket's change over main's tip, and main's new commits over the ticket's tree. None for no
     merge; a plan with `carry` False and the reason when the normal run follows. Any failure is a normal

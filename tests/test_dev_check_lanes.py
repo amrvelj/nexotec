@@ -478,7 +478,7 @@ def test_bootstrap_provides_the_layout_lanes_browser():
     assert "npx playwright install chromium" in text and "PLAYWRIGHT_BROWSERS_PATH" in text
 
 
-# --- KAN-998 (ADR-154 as amended): a run carried across a clean merge of main
+# --- KAN-998 (ADR-358): a run carried across a clean merge of main
 
 
 def _carry(check, monkeypatch, **plan):

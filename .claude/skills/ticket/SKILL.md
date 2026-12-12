@@ -292,7 +292,7 @@ re-check to the session either way.
    <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
 4. `scripts/dev/check` always, then `git push -u origin HEAD`. On a clean merge of main into a tree
-   whose pass is on record, the check runs only what both sides reach (KAN-998, ADR-154 as amended):
+   whose pass is on record, the check runs only what both sides reach (KAN-998, ADR-358):
    each lane both the ticket and main's new commits choose, the backend's whole-program checks when
    both changed backend code, and the backend tests both reach by the coverage map; the rest is carried
    from the first parent, recorded with both shas. A conflict or edited merge, a side that selects the
