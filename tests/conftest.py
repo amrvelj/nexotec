@@ -425,6 +425,25 @@ def _postgres_schema():
         _drop_worker_database()
 
 
+def release_engine(eng) -> None:
+    """A finished test's engine, let go of (KAN-1140).
+
+    `dispose()` closes its connections. The ORM also caches each mapper's flush statements
+    (`Mapper._compiled_cache`, up to 100 a mapper) keyed by the engine's dialect, so with an
+    engine per test every test's dialect and compiled INSERT/UPDATE/DELETE statements stayed
+    in those caches: the second half of a `-n auto` worker's growth to ~4 GB. The caches are
+    emptied here; the next test fills them again for its own dialect. (One engine per worker
+    instead would keep the caches warm, but tests attach listeners to `engine`.)
+    `tests/test_client_fixture_releases_its_engine.py` pins that nothing keeps it."""
+
+    eng.dispose()
+    for registry in (Base.registry, DemoBase.registry):
+        for mapper in registry.mappers:
+            cache = mapper.__dict__.get("_compiled_cache")
+            if cache is not None:
+                cache.clear()
+
+
 @pytest.fixture()
 def engine(_postgres_schema, request):
     eng = _make_engine()
@@ -432,11 +451,11 @@ def engine(_postgres_schema, request):
         _create_all(eng)
         yield eng
         _drop_all(eng)
-        eng.dispose()
+        release_engine(eng)
         return
     _postgres_schema.reset()
     yield eng
-    eng.dispose()
+    release_engine(eng)
     _postgres_schema.check_sessions_closed(request.node.nodeid)
 
 

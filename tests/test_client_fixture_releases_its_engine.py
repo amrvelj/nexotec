@@ -1,37 +1,60 @@
-"""KAN-1140: the engine a `client` test used is released when the test ends.
+"""KAN-1140: the engine a test used, and its dialect, are released when the test ends.
 
-FastAPI (0.141) classifies every dependency callable through `lru_cache(maxsize=4096)`
-caches keyed by the callable itself (`fastapi.dependencies.models`) and keeps an entry
-after the override is popped. The `client` fixture used to override `get_db` and
-`get_session_factory` with closures made per test, so every test's session factory, engine
-and the engine's compiled-statement cache stayed reachable from those caches: 5–20 MB a
-test, until a `pytest -n auto` worker grew to ~4 GB and was OOM-killed near the end of the
-Postgres lane («worker 'gw0' crashed»). The overrides are now two module-level functions
-(`tests/conftest.py`), so a finished test's engine has no referrer left.
+Two things kept every test's engine alive for the rest of a `pytest` run, 5–20 MB a test,
+until a `-n auto` worker grew to ~4 GB and was OOM-killed near the end of the Postgres lane
+(«worker 'gw0' crashed»):
 
-The test drives the fixture's own body (`client_on`) on an engine of its own, sends a
-request that resolves `get_db` (so the override goes through FastAPI's caches), leaves the
-block as a test's teardown does, and asserts the engine is collectable. Proved red against
-the closures.
+1. FastAPI (0.141) classifies every dependency callable through `lru_cache(maxsize=4096)`
+   caches keyed by the callable itself (`fastapi.dependencies.models`) and keeps an entry
+   after the override is popped. The `client` fixture overrode `get_db` and
+   `get_session_factory` with closures made per test, each holding the test's engine. The
+   overrides are now two module-level functions (`tests/conftest.py`, `client_on`).
+2. The ORM caches each mapper's flush statements (`Mapper._compiled_cache`) keyed by the
+   engine's dialect, so every test's dialect and compiled statements stayed there.
+   `release_engine` (the `engine` fixture's teardown) empties those caches.
+
+Each test drives the fixture's own code on an engine of its own, then asserts the engine or
+its dialect is collectable. Both were proved red: the first against the closures, the second
+without the cache clearing.
 """
 
 import gc
+import uuid
 import weakref
 
-from tests.conftest import _make_engine, client_on
+from sqlalchemy.orm import Session
+
+from tests.conftest import _make_engine, client_on, release_engine
+from tests.demo_models import DemoWidget
 
 
-def test_a_finished_clients_engine_is_collectable():
+def test_a_finished_clients_engine_is_collectable(_postgres_schema):
     engine = _make_engine()
     with client_on(engine) as test_client:
         # The sign-in resolves `get_db` and `get_session_factory` through the overrides.
         answer = test_client.post("/v1/auth/login", json={"email": "nobody@example.invalid", "password": "x" * 12})
         assert answer.status_code in (400, 401, 422)
-    engine.dispose()
+    release_engine(engine)
     seen = weakref.ref(engine)
     del engine, test_client, answer
     gc.collect()
     assert seen() is None, (
         "a finished test's engine is still reachable: something keeps the client fixture's session "
         "factory alive (a per-test override closure in FastAPI's classification caches?)"
+    )
+
+
+def test_an_orm_flush_leaves_no_dialect_behind(_postgres_schema):
+    engine = _make_engine()
+    with Session(engine) as session:
+        session.add(DemoWidget(tenant_id=uuid.uuid4(), name="kan-1140"))
+        session.flush()  # the mapper's INSERT goes through `Mapper._compiled_cache`
+        session.rollback()
+    dialect = weakref.ref(engine.dialect)
+    release_engine(engine)
+    del engine, session
+    gc.collect()
+    assert dialect() is None, (
+        "a finished test's dialect is still reachable: an ORM mapper's flush cache keeps it "
+        "(release_engine must empty `Mapper._compiled_cache`)"
     )
