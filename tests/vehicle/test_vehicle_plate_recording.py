@@ -6,7 +6,6 @@ names: record ZH 123456 on a car, search «ZH 123456», get that car.
 
 import datetime as dt
 import uuid
-from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select
@@ -17,13 +16,20 @@ from app.core.config import get_settings
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.services.plate_read_guard import ACTION_PLATE_READ, PLATE_READ_ENTITY_TYPE
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+from tests.swiss_day_support import FROZEN_INSTANT, freeze_swiss_clock
 
 OUR_BETRIEB = uuid.uuid4()
 OUR_GROUP = uuid.uuid4()
 THEIR_BETRIEB = uuid.uuid4()
 THEIR_GROUP = uuid.uuid4()
-# The register's own «today» — the Swiss day the search resolves against.
-TODAY = dt.datetime.now(ZoneInfo("Europe/Zurich")).date()
+# The Swiss day the application reads, held still for every test of this
+# module (KAN-1139): never a day taken from the wall clock at import.
+TODAY = FROZEN_INSTANT.date()
+
+
+@pytest.fixture(autouse=True)
+def _the_swiss_day_stands_still(monkeypatch):
+    assert freeze_swiss_clock(monkeypatch) == TODAY
 
 
 def _headers(*, tenant=OUR_BETRIEB, group=OUR_GROUP, user=None, **extra) -> dict[str, str]:

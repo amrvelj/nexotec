@@ -13,7 +13,6 @@ through `consume_once` with the handler `app/worker.py` registers.
 
 import datetime as dt
 import uuid
-from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select
@@ -40,8 +39,16 @@ from tests.sales.test_sales_manual_configuration_link import (
     _stock_buys_it,
     _stock_creates_the_pipeline_item,
 )
+from tests.swiss_day_support import FROZEN_INSTANT, freeze_swiss_clock
 
-TODAY = dt.datetime.now(ZoneInfo("Europe/Zurich")).date()
+# The Swiss day the application reads, held still for every test of this
+# module (KAN-1139): never a day taken from the wall clock at import.
+TODAY = FROZEN_INSTANT.date()
+
+
+@pytest.fixture(autouse=True)
+def _the_swiss_day_stands_still(monkeypatch):
+    assert freeze_swiss_clock(monkeypatch) == TODAY
 SOLD_VIN = "WVGZZZE2ZNP000004"  # what _stock_buys_it promotes the car with
 
 

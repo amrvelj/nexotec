@@ -36,10 +36,17 @@ class HandoverPlate:
     move_from: Sequence[tuple[uuid.UUID, int]] = ()
 
 
+def _clock() -> dt.datetime:
+    """The wall clock `swiss_today` reads — one seam, so a test can hold the
+    day still across midnight (KAN-1139)."""
+
+    return dt.datetime.now(dt.UTC)
+
+
 def swiss_today() -> dt.date:
     """The day invoicing is requested, in Switzerland — never the UTC day."""
 
-    return dt.datetime.now(ZoneInfo(get_settings().session_timezone)).date()
+    return _clock().astimezone(ZoneInfo(get_settings().session_timezone)).date()
 
 
 def handover_payload(
