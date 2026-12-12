@@ -27,6 +27,7 @@ import { NoShowDialog } from '../components/order-detail/NoShowDialog'
 import { OrderAdvisorSelect } from '../components/order-detail/OrderAdvisorSelect'
 import { JobNameDialog } from '../components/order-detail/OrderDialogs'
 import { OverviewTab } from '../components/order-detail/OverviewTab'
+import { PartsTab, partLines } from '../components/order-detail/PartsTab'
 import { PlanningTab } from '../components/order-detail/PlanningTab'
 import { PositionsTab } from '../components/order-detail/PositionsTab'
 import { ReceptionTab } from '../components/order-detail/ReceptionTab'
@@ -38,8 +39,8 @@ import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
-type Tab = 'positions' | 'overview' | 'planning' | 'reception' | 'work' | 'billing' | 'history'
-const TABS: Tab[] = ['positions', 'overview', 'planning', 'reception', 'work', 'billing', 'history']
+type Tab = 'positions' | 'parts' | 'overview' | 'planning' | 'reception' | 'work' | 'billing' | 'history'
+const TABS: Tab[] = ['positions', 'parts', 'overview', 'planning', 'reception', 'work', 'billing', 'history']
 
 /**
  * KAN-812 (criterion 3, check 20; «the advisor is told»): what a change of the order released
@@ -76,7 +77,7 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * «Fahrzeug ist da», «Auftrag stornieren»). «Gruppe hinzufügen» sits on the
  * positions tab, as the design draws it; «Position» on each job.
  * `?dialog=answer` opens D8, `?dialog=arrival` D14 and `?dialog=no-show` D16 (the list's row menu).
- * Tabs: Positionen, Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verrechnung
+ * Tabs: Positionen, Teile (D17, KAN-964 PR-5), Übersicht, Planung (PL3, KAN-812), Annahme, Arbeit & Zeit (D10, KAN-815), Verrechnung
  * (D11 «Rechnungsbereit», KAN-816), Verlauf
  * (the tab is in the URL). KAN-815, KAN-891: the header carries «Kontrolle nicht bestanden» (a failed check still open).
  * KAN-866: the responsible advisor under the header, changed in place (If-Match).
@@ -295,6 +296,8 @@ export function ServiceOrderDetailPage() {
       <DetailTabs
         tabs={[
           { id: 'positions', label: t('serviceOrder.tabs.positions'), count: order.jobs.reduce((n, job) => n + job.positions.length, 0) },
+          // KAN-964 PR-5: D17 «Teile», the order's article lines.
+          { id: 'parts', label: t('serviceOrder.tabs.parts'), count: partLines(order).length },
           { id: 'overview', label: t('serviceOrder.tabs.overview') },
           {
             id: 'planning',
@@ -314,6 +317,7 @@ export function ServiceOrderDetailPage() {
       {tab === 'positions' && (
         <PositionsTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} onAddJob={() => setAddJobOpen(true)} />
       )}
+      {tab === 'parts' && <PartsTab order={order} />}
       {tab === 'overview' && <OverviewTab order={order} canWrite={canWrite} frozen={frozen} onOrder={setOrder} onReload={reload} />}
       {tab === 'planning' && (
         <PlanningTab order={order} canWrite={canWrite} frozen={frozen} onAppointment={setAppointmentKind} onBook={setBookJob} />

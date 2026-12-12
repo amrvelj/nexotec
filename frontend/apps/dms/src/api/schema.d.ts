@@ -6257,6 +6257,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Contract Versions
+         * @description The contract's versions: one per generated document, and its final one at signing.
+         *     Another Betrieb's contract is a 404.
+         */
+        get: operations["list_contract_versions_v1_sales_contracts__contract_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/deals": {
         parameters: {
             query?: never;
@@ -6578,6 +6599,27 @@ export interface paths {
          * @description KAN-553 (ADR-115) — «Ignorieren»: the offer keeps its frozen car.
          */
         post: operations["dismiss_offer_vehicle_change_v1_sales_offers__offer_id__vehicle_refresh_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/offers/{offer_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offer Versions
+         * @description The offer's versions: one per generated document. Another Betrieb's or a deleted offer is
+         *     a 404, as its documents are; the rows themselves stay (FR-S-13).
+         */
+        get: operations["list_offer_versions_v1_sales_offers__offer_id__versions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -22541,6 +22583,54 @@ export interface components {
             id: string;
             /** Stocknumber */
             stockNumber: string;
+        };
+        /**
+         * VersionKind
+         * @enum {string}
+         */
+        VersionKind: "generated" | "confirmed";
+        /** VersionPage */
+        VersionPage: {
+            /** Items */
+            items: components["schemas"]["VersionRead"][];
+        };
+        /**
+         * VersionRead
+         * @description One version as it was written: the snapshot, the pricing build-up and the trade-in as
+         *     plain JSON blocks (camelCase keys, amounts as decimal strings), the actor's name as it stood.
+         */
+        VersionRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string | null;
+            /** Createdbylabel */
+            createdByLabel: string | null;
+            /** Documentid */
+            documentId: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["VersionKind"];
+            /** Pricing */
+            pricing: {
+                [key: string]: unknown;
+            };
+            /** Tradein */
+            tradeIn: {
+                [key: string]: unknown;
+            } | null;
+            /** Vehiclesnapshot */
+            vehicleSnapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Versionnumber */
+            versionNumber: number;
         };
         /**
          * VinEntry
@@ -38765,6 +38855,41 @@ export interface operations {
             };
         };
     };
+    list_contract_versions_v1_sales_contracts__contract_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_deals_v1_sales_deals_get: {
         parameters: {
             query?: {
@@ -39557,6 +39682,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_offer_versions_v1_sales_offers__offer_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                offer_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPage"];
                 };
             };
             /** @description Validation Error */

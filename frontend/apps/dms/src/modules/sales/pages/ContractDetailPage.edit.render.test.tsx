@@ -127,6 +127,7 @@ function renderPage() {
 const baseRoutes = (contract: () => SalesContractRead) => [
   { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => contract() },
   { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+  { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
   { match: /^\/sales\/contracts\/k1\/line-items$/, handler: () => ({ items: [] }) },
 ]
 

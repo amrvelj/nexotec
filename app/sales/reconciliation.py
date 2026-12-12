@@ -82,6 +82,7 @@ from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
+from app.sales.models.version import SalesContractVersion, SalesOfferVersion
 from app.sales.services.ownership import offer_is_open
 from app.valuation.public import (
     valuation_exists,
@@ -102,7 +103,9 @@ CONTEXT = "sales"
 _OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
 
 # Every Sales table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (SalesOffer, SalesContract, SalesDeal, SalesLineItem, SalesDocument)
+ACTOR_TABLES = (
+    SalesOffer, SalesContract, SalesDeal, SalesLineItem, SalesDocument, SalesOfferVersion, SalesContractVersion
+)
 
 _Deal = type[SalesOffer] | type[SalesContract]
 
@@ -564,6 +567,19 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=SalesDocument.id,
         source_fk_column=SalesDocument.rendered_by,
         nullable=True,
+    ),
+    # KAN-928 PR-3 (FR-S-13): the versions' Betrieb.
+    dealership_reference_check(
+        label="sales_offer_version.tenant_id -> dealership.id",
+        source_model=SalesOfferVersion,
+        source_row_id_column=SalesOfferVersion.id,
+        source_fk_column=SalesOfferVersion.tenant_id,
+    ),
+    dealership_reference_check(
+        label="sales_contract_version.tenant_id -> dealership.id",
+        source_model=SalesContractVersion,
+        source_row_id_column=SalesContractVersion.id,
+        source_fk_column=SalesContractVersion.tenant_id,
     ),
     dealership_reference_check(
         label="sales_stock_item_purchase.tenant_id -> dealership.id",

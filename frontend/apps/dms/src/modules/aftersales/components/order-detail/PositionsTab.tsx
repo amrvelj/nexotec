@@ -131,21 +131,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   const positionMenu = (job: ServiceOrderJobRead, position: ServiceOrderPositionRead): RowMenuGroups => {
     const editReason = reasonFor(job)
     const deleteReason = editReason ?? (position.holdsFailedCheck ? heldReason : null)
-    // KAN-964 PR-4: an article line is changed in D13's «Artikel» (PR-5); until then it is shown
-    // and can be deleted, not edited here (the labour dialog would not know it).
-    if (position.kind === 'article') {
-      return {
-        destructive: [
-          {
-            label: t('serviceOrder.positions.delete'),
-            icon: <Trash2 size={14} />,
-            onClick: () => setPending({ kind: 'deletePosition', position }),
-            disabled: deleteReason !== null,
-            disabledReason: deleteReason ?? undefined,
-          },
-        ],
-      }
-    }
+    // KAN-964 PR-5: an article line is changed in D13's «Artikel», as every other line.
     return {
       edit: [
         {

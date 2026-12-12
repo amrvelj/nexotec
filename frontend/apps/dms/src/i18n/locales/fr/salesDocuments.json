@@ -64,5 +64,37 @@
       "generic": "Le document n’a pas pu être envoyé.",
       "loadOptions": "Les options d’envoi n’ont pas pu être chargées."
     }
+  },
+  "versions": {
+    "title": "Versions",
+    "empty": "Aucune version enregistrée. Une version naît à la création d'un document.",
+    "loadError": "Les versions n'ont pas pu être chargées.",
+    "version": "Version",
+    "versionNumber": "Version {{n}}",
+    "createdAt": "Créée le",
+    "createdBy": "par",
+    "grossPrice": "Prix TVA incl.",
+    "compare": "Comparer avec l'actuel",
+    "compareTitle": "Version {{n}} et actuel",
+    "current": "Actuel",
+    "changed": "modifié",
+    "signed": "signée",
+    "unknownUser": "Inconnu",
+    "fields": {
+      "vehicle": "Véhicule",
+      "listPrice": "Prix catalogue",
+      "accessoriesTotal": "Accessoires",
+      "discountAmount": "Rabais",
+      "tradeIn": "Reprise",
+      "tradeInValue": "Valeur de reprise",
+      "payable": "À payer",
+      "basePrice": "Prix de base",
+      "optionsTotal": "Options",
+      "discount": "Rabais (saisi)",
+      "leasingDownPayment": "Leasing : acompte",
+      "leasingTermMonths": "Leasing : durée (mois)",
+      "leasingKmPerYear": "Leasing : km par an"
+    },
+    "linesNote": "Les options et accessoires détaillés figurent dans le document de la version."
   }
 }

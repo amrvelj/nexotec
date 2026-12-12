@@ -456,3 +456,19 @@ def test_check_153_the_orders_history_shows_no_cost_without_see_purchase_prices(
 
     assert "unitCost" in cost_keys(_boss(betrieb))
     assert cost_keys(headers(betrieb, AccessRole.FINANCE)) == set()
+
+
+def test_check_152_the_technician_reads_neither_the_order_nor_its_article_search(
+    client, db_session, betrieb, piece, group
+):
+    """KAN-964 PR-5 (check 152): D13's search and D17's lines come from the order's reads, which the
+    technician is refused — so no screen of this PR shows him a price or a cost."""
+
+    article = _article(client, betrieb, unit=piece, group=group, listPrice="20.00", purchasePrice="8.00")
+    order, job_id = _job_order(client, db_session, betrieb)
+    order = _ok(_add_article(client, betrieb, order, job_id, article, quantity="1"), 201)
+    technician = headers(betrieb, AccessRole.TECHNICIAN)
+    for path in (f"/v1/service-orders/{order['id']}", f"/v1/service-orders/{order['id']}/articles?q=wisch"):
+        response = client.get(path, headers=technician)
+        assert response.status_code == 403, (path, response.text)
+        assert "20.00" not in response.text and "8.00" not in response.text

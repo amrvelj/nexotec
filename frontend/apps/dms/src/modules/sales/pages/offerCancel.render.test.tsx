@@ -71,6 +71,7 @@ function detail(offer: Partial<SalesOfferRead> = {}, routes: FakeRoute[] = [], c
       },
     },
     { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Test User' }] }) },
   ])
   renderWithProviders(

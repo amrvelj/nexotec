@@ -19,6 +19,7 @@ from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
+from app.sales.models.version import SalesContractVersion, SalesOfferVersion
 from app.sales.services.document import render_document_pdf
 
 
@@ -54,6 +55,10 @@ class SalesExporter(TableExporter):
                 SalesDeal,
                 SalesLineItem,
                 SalesDocument,
+                # KAN-928 PR-3 (FR-S-13, ADR-352): each generation's version, exported like the
+                # offer and contract it records (the same figures, ADR-049).
+                SalesOfferVersion,
+                SalesContractVersion,
                 SalesNumberSequence,
                 SalesStockItemPurchase,
             )

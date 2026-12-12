@@ -141,6 +141,8 @@ export function SalesDocumentsSection({
       const created = await api.post<SalesDocumentRead>(path, undefined, generateKey.headers([path]))
       generateKey.renew()
       await queryClient.invalidateQueries({ queryKey: ['sales-documents', ownerType, ownerId] })
+      // FR-S-13 (KAN-928 PR-3): a generation writes a version too.
+      void queryClient.invalidateQueries({ queryKey: ['sales-versions', ownerType, ownerId] })
       setSelectedId(created.id)
     } catch (err) {
       setGenerateError(generateRefusalMessage(err))

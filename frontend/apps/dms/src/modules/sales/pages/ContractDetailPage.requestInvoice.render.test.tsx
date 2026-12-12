@@ -42,6 +42,7 @@ function install(contract: SalesContractRead, onRequest: (req: FakeRequest) => u
   return installFakeBackend([
     { match: /^\/sales\/contracts\/k1$/, handler: () => contract },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     { method: 'POST', match: /^\/sales\/contracts\/k1\/request-invoice$/, handler: onRequest },
   ])
 }
