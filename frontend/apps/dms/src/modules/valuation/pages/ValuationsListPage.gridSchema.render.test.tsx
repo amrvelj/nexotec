@@ -14,7 +14,7 @@ import { ValuationsListPage } from './ValuationsListPage'
 // visibility, sortable headers and filter fields from the served schema
 // (`GET /valuations/grid-schema`), and sends each filter as one
 // `filter=field:op[:value]` to `/valuations`, beside the chips and the search.
-// The plate is neither a column nor a filter (ADR-039: search finds it).
+// The plate is neither a column nor a filter until Anto rules on it (KAN-461, 2026-12-12).
 
 // jsdom has no layout: render every row.
 vi.mock('@tanstack/react-virtual', () => ({

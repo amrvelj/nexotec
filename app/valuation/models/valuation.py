@@ -238,8 +238,10 @@ Valuation.grid_vehicle = column_property(  # type: ignore[attr-defined]
     deferred=True,
 )
 # The status, derived on read as `services/valuation.py::derive_status` derives it (ADR-066: never
-# stored): used, else draft, else expired once `valid_until` has passed, else valid. «Now» is the
-# database's statement clock here, the application's clock there - the same instant to the request.
+# stored): used, else draft, else expired once `valid_until` has passed, else valid. «Now» is
+# `now()` here - the start of the transaction - and the application's clock in derive_status: only a
+# valuation whose validity ends in the milliseconds between the two can read differently in the
+# filter and on its row.
 Valuation.grid_status = column_property(  # type: ignore[attr-defined]
     type_coerce(
         case(

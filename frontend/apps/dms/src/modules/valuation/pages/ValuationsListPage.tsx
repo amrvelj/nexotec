@@ -75,7 +75,7 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  * visibility are the served schema's (`…/valuations/grid-schema`), a column's id is
  * its schema field; each filter is sent as `filter=field:op[:value]`, beside the chips
  * and the search. Every fact of the valuation is a column (ADR-060); the plate is
- * not (ADR-039: search finds it).
+ * not, until Anto rules on it (KAN-461, 2026-12-12); search finds it.
  */
 export function ValuationsListPage() {
   const { t, i18n } = useTranslation()

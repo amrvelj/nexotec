@@ -2,8 +2,8 @@
 
 Every persisted fact of a valuation is a column or excluded with its reason; every column sorts
 both ways across pages and filters with the right rows; the derived status (ADR-066) sorts in the
-order a valuation passes it and filters as `derive_status` reads it; a plate is no column (ADR-039,
-Anto's ruling on the Vehicles list); anything outside the registry is 422; another Betrieb's
+order a valuation passes it and filters as `derive_status` reads it; the plate is no column until
+Anto rules on it (KAN-461, 2026-12-12); anything outside the registry is 422; another Betrieb's
 valuation never shows (ADR-029)."""
 
 import datetime as dt
@@ -142,7 +142,7 @@ def test_the_served_schema_lists_every_column_and_the_default_set(client):
     ]
     assert [o["value"] for o in fields["status"]["options"]] == ["draft", "valid", "expired", "used"]
     assert fields["status"]["options"][0]["labelKey"] == "valuationEnums.status.draft"
-    assert "vehiclePlate" not in fields, "a plate is never listed (ADR-039)"
+    assert "vehiclePlate" not in fields, "no plate column until Anto rules (KAN-461, 2026-12-12)"
 
 
 # --- Every field sorts, both ways, across pages --------------------------------------------------

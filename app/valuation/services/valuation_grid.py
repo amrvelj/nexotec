@@ -78,8 +78,10 @@ VALUATION_EXCLUDED_COLUMNS: dict[str, str] = {
     "contact_id": "the contact's id; shown by `contactLabel` (none: «Ohne Kunde», the chip)",
     "contact_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "vehicle_plate": (
-        "a plate is never listed (ADR-039; Anto's ruling on the Vehicles list, KAN-461 PR-3, option 1): a "
-        "valuation is found by its plate in the search box, in any spelling (KAN-1111); the detail shows it"
+        "held back for Anto's decision on KAN-461 (2026-12-12): the plate typed on the valuation is its own "
+        "tenant-private copy, not vehicle's register (ADR-039 and ADR-085 govern that one), and the list's rows "
+        "already carry it and the search box matches it (KAN-1111). The list had no plate column before; whether "
+        "it gets one is a question of what a user sees (ADR-060), so it stays as it was until he rules"
     ),
     "is_draft": "shown by `status` (draft), which it derives with `valid_until` and `used_at` (ADR-066)",
     "supersedes_valuation_id": "the earlier valuation's id; the detail links it («Neu bewerten», ADR-066)",
