@@ -49,12 +49,12 @@ def fixed(value: Decimal | None, places: int) -> str | None:
     if value is None:
         return None
     try:
-        fixed = value.quantize(Decimal(1).scaleb(-places))
+        at_scale = value.quantize(Decimal(1).scaleb(-places))
     except InvalidOperation:
         return str(value)
     # More decimals than the scale keeps is no spelling of a stored value: passed as written, so
     # a key reused with it is refused as another call, never replayed as the rounded one.
-    return format(fixed, "f") if fixed == value else str(value)
+    return format(at_scale, "f") if at_scale == value else str(value)
 
 
 def qty(value: Decimal | None) -> str | None:
