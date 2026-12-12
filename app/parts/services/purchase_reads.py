@@ -5,7 +5,8 @@
 - **`purchase_places`**: where every bought piece lies, with its value — owed by the supplier (by
   its purchase order), on the order shelf (by the order's line), on the list «Teile ohne Auftrag»
   (by its purchase order). For the tallies (ADR-260, ADR-274 (6)): it reads the whole Betrieb in
-  four queries and no page. A stock list that comes takes its own read, bounded and paged.
+  a few queries and no page (written off: the write-off movements, KAN-1006 PR-2).
+  A stock list that comes takes its own read, bounded and paged.
 
 A line's arrived figures are read from its journal (`arrived_on_line`), the share's from its row;
 the nightly reconciliation of AS2-03's bridge compares the two sides.
@@ -36,6 +37,7 @@ from app.parts.services.purchase_values import (
     ORDER_SHELF,
     OWED_BY_SUPPLIER,
     WITHOUT_ORDER,
+    WRITTEN_OFF,
     Arrival,
     PlacedPieces,
     Share,
@@ -85,9 +87,24 @@ def arrived_on_line(db: Session, line_id: uuid.UUID) -> tuple[Decimal, Decimal]:
     return arrived_on_lines(db, [line_id]).get(line_id, (_ZERO, _ZERO))
 
 
-def shares_ordered_on_line(db: Session, line_id: uuid.UUID) -> Decimal:
+def owed_on_line(db: Session, line_id: uuid.UUID) -> Decimal:
+    """What the supplier still owes on one line: ordered minus what arrived and was not taken back."""
+
+    line = db.get(PurchaseOrderLine, line_id)
+    assert line is not None
+    to_shares, surplus = arrived_on_line(db, line_id)
+    return line.quantity_ordered - to_shares - surplus
+
+
+def open_for_shares_on_line(db: Session, line_id: uuid.UUID) -> Decimal:
+    """What the line's shares still wait for, together."""
+
     return sum(
-        db.scalars(select(PurchaseShare.quantity_ordered).where(PurchaseShare.purchase_order_line_id == line_id)),
+        db.scalars(
+            select(PurchaseShare.quantity_ordered - PurchaseShare.quantity_arrived).where(
+                PurchaseShare.purchase_order_line_id == line_id
+            )
+        ),
         _ZERO,
     )
 
@@ -266,6 +283,22 @@ def purchase_places(db: Session, *, dealership_id: uuid.UUID) -> tuple[PlacedPie
                 row.value if row.value is not None else _ZERO,
                 row.quantity if row.value is None else _ZERO,
             )
+    # Written off (KAN-1006 PR-2): gone from the house's use, kept as a place with its value
+    # (section 3.11) — by the write-off, read from the journal's write-off movements.
+    for movement in db.scalars(
+        select(PurchaseMovement).where(
+            PurchaseMovement.tenant_id == dealership_id, PurchaseMovement.kind == MovementKind.WRITTEN_OFF
+        )
+    ):
+        line = line_by_id[movement.purchase_order_line_id]
+        order = orders[line.purchase_order_id]
+        quantity = movement.quantity_surplus
+        add(
+            (line.article_id, locations[order.parts_location_id], WRITTEN_OFF, movement.id),
+            quantity,
+            _ZERO if movement.unit_value is None else quantity * movement.unit_value,
+            quantity if movement.unit_value is None else _ZERO,
+        )
     return tuple(
         PlacedPieces(
             article_id=article_id,

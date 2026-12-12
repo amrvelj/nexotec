@@ -2669,6 +2669,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/parts/without-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Parts Without Order
+         * @description What lies on the list «Teile ohne Auftrag» now.
+         */
+        get: operations["list_parts_without_order_v1_dealerships__dealership_id__parts_without_order_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/without-order/{part_without_order_id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Off Part
+         * @description «Abschreiben»: pieces of one row leave the list, numbered, with a reason (ruling 193).
+         */
+        post: operations["write_off_part_v1_dealerships__dealership_id__parts_without_order__part_without_order_id__write_off_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/planning/blocks": {
         parameters: {
             query?: never;
@@ -15393,11 +15433,12 @@ export interface components {
         };
         /**
          * NumberRangeDocumentType
-         * @description The eleven document types the PRD's table names. Contact numbers stay
-         *     per group (`contact_number_sequence`) and are not here.
+         * @description The document types the PRD's table names — eleven, and the write-off of a part (KAN-1006
+         *     PR-2; slice 2, section 5 and check 206). Contact numbers stay per group
+         *     (`contact_number_sequence`) and are not here.
          * @enum {string}
          */
-        NumberRangeDocumentType: "offer" | "order_confirmation" | "sales_contract" | "purchase_contract" | "invoice" | "credit_note" | "dunning" | "service_order" | "parts_order" | "workshop_job" | "stock_number";
+        NumberRangeDocumentType: "offer" | "order_confirmation" | "sales_contract" | "purchase_contract" | "invoice" | "credit_note" | "dunning" | "service_order" | "parts_order" | "workshop_job" | "stock_number" | "parts_write_off";
         /** NumberRangeList */
         NumberRangeList: {
             /** Confirmedat */
@@ -16400,6 +16441,101 @@ export interface components {
             workUnitsPerHour: string | null;
         };
         /**
+         * PartWithoutOrderCostRead
+         * @description What only «see purchase prices and cost» shows (section 3.19; check 153). `unitValue` is
+         *     the purchase price net per unit the piece came with, `value` what the pieces on the row cost;
+         *     both null when it arrived without a price (check 134, «cost unknown»).
+         */
+        PartWithoutOrderCostRead: {
+            /** Unitvalue */
+            unitValue: string | null;
+            /** Value */
+            value: string | null;
+        };
+        /** PartWithoutOrderRead */
+        PartWithoutOrderRead: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Articlename */
+            articleName: string;
+            /** Articlenumber */
+            articleNumber: string;
+            /** Camewithordernumber */
+            cameWithOrderNumber: string | null;
+            /** Cause */
+            cause: string;
+            cost: components["schemas"]["PartWithoutOrderCostRead"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /**
+             * Purchaseorderid
+             * Format: uuid
+             */
+            purchaseOrderId: string;
+            /** Purchaseordernumber */
+            purchaseOrderNumber: string;
+            /**
+             * Quantity
+             * Format: decimal
+             */
+            quantity: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Suppliercontactid
+             * Format: uuid
+             */
+            supplierContactId: string;
+            /** Suppliername */
+            supplierName: string;
+            /** Unit */
+            unit: string | null;
+        };
+        /** PartWriteOffCreate */
+        PartWriteOffCreate: {
+            /**
+             * Quantity
+             * Format: decimal
+             */
+            quantity: string;
+            /** Reasonid */
+            reasonId?: string | null;
+            /** Reasontext */
+            reasonText?: string | null;
+        };
+        /** PartWriteOffRead */
+        PartWriteOffRead: {
+            /** Documentnumber */
+            documentNumber: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Quantity
+             * Format: decimal
+             */
+            quantity: string;
+            /** Reason */
+            reason: string;
+            remaining: components["schemas"]["PartWithoutOrderRead"];
+        };
+        /**
          * PartsArticleChipCount
          * @description How many articles a chip of T2 holds — exact below the count threshold, «at least count»
          *     above it (U-07), as the list's own total.
@@ -17158,6 +17294,13 @@ export interface components {
             sortOrder?: number | null;
             /** Takesdecimals */
             takesDecimals?: boolean | null;
+        };
+        /** PartsWithoutOrderList */
+        PartsWithoutOrderList: {
+            /** Items */
+            items: components["schemas"]["PartWithoutOrderRead"][];
+            /** Writeoffreasonslisted */
+            writeOffReasonsListed: boolean;
         };
         /** PartyRead */
         PartyRead: {
@@ -29998,6 +30141,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsUnitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_parts_without_order_v1_dealerships__dealership_id__parts_without_order_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsWithoutOrderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_off_part_v1_dealerships__dealership_id__parts_without_order__part_without_order_id__write_off_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                part_without_order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartWriteOffCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartWriteOffRead"];
                 };
             };
             /** @description Validation Error */

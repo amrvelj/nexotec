@@ -10,8 +10,15 @@ import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
-import { applyArticleFilters, buildArticleFilterFields, buildSupplierFilterFields, filterSuppliers } from '../modules/parts/partsOptions'
-import type { PartsSupplierRead } from '../api/types'
+import {
+  applyArticleFilters,
+  buildArticleFilterFields,
+  buildSupplierFilterFields,
+  buildWithoutOrderFilterFields,
+  filterPartsWithoutOrder,
+  filterSuppliers,
+} from '../modules/parts/partsOptions'
+import type { PartsSupplierRead, PartWithoutOrderRead } from '../api/types'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
@@ -61,6 +68,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/parts/pages/ArticlesListPage.tsx': 'applyArticleFilters',
   'modules/parts/components/SupplierArticlesGrid.tsx': 'applyArticleFilters',
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
+  'modules/parts/pages/WithoutOrderListPage.tsx': 'filterPartsWithoutOrder',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -77,6 +85,7 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
 /** Browser filter → the module that defines it (no endpoint: the rows are filtered where they are sorted). */
 const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterSuppliers: { module: 'modules/parts/partsOptions.ts' },
+  filterPartsWithoutOrder: { module: 'modules/parts/partsOptions.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -494,6 +503,19 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterSuppliers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
+    const fields = buildWithoutOrderFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'quantity'])
+    const empty: PartWithoutOrderRead = {
+      id: 'r', cause: 'surplus', articleId: 'a', articleNumber: '', articleName: '', unit: 'Stk', locationId: 'l',
+      purchaseOrderId: 'p', purchaseOrderNumber: '', supplierContactId: 's', supplierName: '', cameWithOrderNumber: null,
+      quantity: '0', since: '2026-12-12T10:00:00Z', cost: null,
+    }
+    const rowWith = (fieldId: string, value: unknown) =>
+      ({ ...empty, [fieldId]: fieldId === 'quantity' ? (value === null || value === undefined ? '' : String(value)) : value }) as PartWithoutOrderRead
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterPartsWithoutOrder(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('every covered grid renders a filter control and calls its mapper (KAN-1070: T14 and T15 «Artikel»)', () => {
     const found = Object.entries(COVERED_GRIDS).flatMap(([fileName, mapper]) => {
       const text = readFileSync(join(SRC_ROOT, fileName), 'utf8')
@@ -510,7 +532,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyArticleFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

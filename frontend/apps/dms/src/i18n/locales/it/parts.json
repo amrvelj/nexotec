@@ -1,7 +1,8 @@
 {
   "tabs": {
     "articles": "Articoli",
-    "suppliers": "Fornitori"
+    "suppliers": "Fornitori",
+    "withoutOrder": "Ricambi senza ordine"
   },
   "articles": {
     "title": "Articoli",
@@ -270,5 +271,49 @@
     "sectionLoadError": "Non è stato possibile caricare i dati ricambi del fornitore.",
     "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori.",
     "allArticlesView": "Tutti gli articoli"
+  },
+  "withoutOrder": {
+    "title": "Ricambi senza ordine",
+    "subtitle": "Ricambi che non appartengono più a nessun ordine: ciò che una confezione ha portato oltre le posizioni. Ammortizzare, usare per un altro ordine o restituire.",
+    "searchPlaceholder": "Cerchi articolo, ordinazione, fornitore o ordine",
+    "allView": "Tutti i ricambi",
+    "none": "Nessun ricambio senza ordine",
+    "noneHint": "Ciò che una confezione porta oltre le posizioni appare qui.",
+    "loadError": "Non è stato possibile caricare la lista.",
+    "note": "«Per un altro ordine» si sceglie sull'ordine, nella scheda «Ricambi». «Mettere a magazzino» e «Restituire» arrivano con le loro schermate.",
+    "columns": {
+      "article": "Articolo",
+      "articleName": "Descrizione",
+      "quantity": "Quantità",
+      "cause": "Motivo",
+      "purchaseOrder": "Ordinazione",
+      "supplier": "Fornitore",
+      "cameWith": "Arrivato con l'ordine",
+      "since": "Qui da",
+      "unitValue": "Prezzo d'acquisto",
+      "value": "Valore"
+    },
+    "cause": {
+      "surplus": "In eccesso da confezione"
+    },
+    "costUnknown": "Costo sconosciuto",
+    "rowMenu": {
+      "writeOff": "Ammortizzare"
+    },
+    "writeOff": {
+      "title": "Ammortizzare",
+      "intro": "{{article}}: {{quantity}} {{unit}} sulla lista.",
+      "quantity": "Quantità",
+      "reason": "Motivo",
+      "reasonTyped": "Motivo",
+      "reasonTypedHint": "L'azienda non ha motivi di ammortamento; inserisca il motivo.",
+      "reasonPick": "Scegliere un motivo",
+      "submit": "Ammortizzare",
+      "cancel": "Annullare",
+      "done": "Ammortizzato con il numero {{number}}.",
+      "error": "Non è stato possibile ammortizzare il ricambio.",
+      "quantityMissing": "Indichi la quantità.",
+      "reasonMissing": "Indichi un motivo."
+    }
   }
 }

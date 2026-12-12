@@ -554,8 +554,10 @@ def mark_arrived(
     unit_value = unit_price if unit_price is not None else line.unit_price
 
     open_for_share = share.quantity_ordered - share.quantity_arrived
-    _to_shares, surplus_arrived = purchase_reads.arrived_on_line(db, line.id)
-    open_beyond = line.quantity_ordered - purchase_reads.shares_ordered_on_line(db, line.id) - surplus_arrived
+    # What the line still owes beyond what its shares wait for. A share filled from the list
+    # (KAN-1006 PR-2) waits for nothing, so it is read as owed minus every share's open part,
+    # never as ordered minus the shares' quantities.
+    open_beyond = purchase_reads.owed_on_line(db, line.id) - purchase_reads.open_for_shares_on_line(db, line.id)
     to_share = min(quantity, open_for_share)
     surplus = quantity - to_share
     if surplus > open_beyond:
@@ -896,3 +898,9 @@ def change_expected_date(
     answer_share = purchase_reads.view(db, share)
     db.commit()
     return answer_share
+
+
+# The calls' shared shape, for the list's own call of the order (`without_order.assign_to_purpose`).
+replayed = _replayed
+remember = _remember
+check_purpose_shape = _check_purpose_shape

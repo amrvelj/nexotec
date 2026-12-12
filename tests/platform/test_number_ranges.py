@@ -30,6 +30,10 @@ from tests.postgres_only import ROW_LOCKS, SAVEPOINT_ROLLBACK
 OFFER = NumberRangeDocumentType.OFFER
 INVOICE = NumberRangeDocumentType.INVOICE
 _MIGRATION = Path(__file__).resolve().parents[2] / "alembic/versions/platform/2b478e186431_kan207_number_ranges.py"
+_SEEDING_MIGRATIONS = (
+    _MIGRATION,
+    _MIGRATION.parent / "7c2e5a9d4b18_kan1006_parts_write_off_number_range.py",
+)
 
 
 def _dealership(db, *, modules=(ModuleCode.SALES,)) -> Dealership:
@@ -59,12 +63,18 @@ def _range(db, dealership_id, document_type=OFFER) -> NumberRange:
 
 
 def test_the_migration_seeds_what_the_service_declares():
-    spec = importlib.util.spec_from_file_location("kan207_migration", _MIGRATION)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    """KAN-207 seeded the first eleven ranges; a later range is seeded by its own migration
+    (KAN-1006 PR-2: «Abschreibung»). Together they are what the service declares."""
+
+    seeded: set[tuple[str, str, bool]] = set()
+    for path in _SEEDING_MIGRATIONS:
+        spec = importlib.util.spec_from_file_location(path.stem, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        seeded |= set(module._SEEDS)
     declared = {(t.value, seed.pattern, seed.yearly_reset) for t, seed in service.SEEDS.items()}
-    assert set(module._SEEDS) == declared
-    assert {t for t, _, _ in module._SEEDS} == {t.value for t in NumberRangeDocumentType}
+    assert seeded == declared
+    assert {t for t, _, _ in seeded} == {t.value for t in NumberRangeDocumentType}
 
 
 def test_every_seed_is_a_valid_pattern_that_fits():
@@ -240,7 +250,7 @@ def test_a_range_out_of_digits_is_refused(db_session):
     assert refused.value.details == {"reason": "number_range_exhausted"}
 
 
-def test_a_new_betrieb_gets_its_eleven_ranges_unfrozen(db_session, client):
+def test_a_new_betrieb_gets_every_range_unfrozen(db_session, client):
     from tests.identity_support import create_dealership
 
     created = uuid.UUID(create_dealership(client))
@@ -408,7 +418,13 @@ def test_api_a_betrieb_with_aftersales_and_without_the_switch_parts_holds_the_pa
     dealership = _dealership(db_session, modules=(ModuleCode.AFTERSALES,))
     response = client.get(f"/v1/dealerships/{dealership.id}/number-ranges", headers=_headers(dealership))
     assert response.status_code == 200, response.text
-    assert [r["documentType"] for r in response.json()["items"]] == ["service_order", "parts_order", "workshop_job"]
+    # «Abschreibung» too (KAN-1006 PR-2): a part on the list is written off without the switch.
+    assert [r["documentType"] for r in response.json()["items"]] == [
+        "service_order",
+        "parts_order",
+        "workshop_job",
+        "parts_write_off",
+    ]
 
 
 def test_api_another_betriebs_ranges_are_not_found(client, db_session):

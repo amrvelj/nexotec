@@ -747,3 +747,8 @@ export type PartsArticleMerge = Schemas['PartsArticleMerge']
 export type PartsSupplierRead = Schemas['PartsSupplierRead']
 export type PartsSupplierPage = Schemas['PartsSupplierPage']
 export type PartsSupplierUpdate = Schemas['PartsSupplierUpdate']
+// KAN-1006 PR-2 — T11 «Teile ohne Auftrag»: the list and «Abschreiben».
+export type PartWithoutOrderRead = Schemas['PartWithoutOrderRead']
+export type PartsWithoutOrderList = Schemas['PartsWithoutOrderList']
+export type PartWriteOffCreate = Schemas['PartWriteOffCreate']
+export type PartWriteOffRead = Schemas['PartWriteOffRead']

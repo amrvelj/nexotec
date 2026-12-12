@@ -1,7 +1,8 @@
 {
   "tabs": {
     "articles": "Articles",
-    "suppliers": "Fournisseurs"
+    "suppliers": "Fournisseurs",
+    "withoutOrder": "Pièces sans ordre"
   },
   "articles": {
     "title": "Articles",
@@ -270,5 +271,49 @@
     "sectionLoadError": "Les données pièces du fournisseur n'ont pas pu être chargées.",
     "sectionLoadErrorHint": "Réessayez ou ouvrez le fournisseur sous Pièces › Fournisseurs.",
     "allArticlesView": "Tous les articles"
+  },
+  "withoutOrder": {
+    "title": "Pièces sans ordre",
+    "subtitle": "Pièces qui n'appartiennent plus à aucun ordre : ce qu'un emballage a apporté en plus des positions. Amortir, utiliser pour un autre ordre ou retourner.",
+    "searchPlaceholder": "Rechercher article, commande, fournisseur ou ordre",
+    "allView": "Toutes les pièces",
+    "none": "Aucune pièce sans ordre",
+    "noneHint": "Ce qu'un emballage apporte en plus des positions apparaît ici.",
+    "loadError": "La liste n'a pas pu être chargée.",
+    "note": "«Pour un autre ordre» se choisit sur l'ordre, dans son onglet «Pièces». «Mettre en stock» et «Retourner» arrivent avec leurs écrans.",
+    "columns": {
+      "article": "Article",
+      "articleName": "Désignation",
+      "quantity": "Quantité",
+      "cause": "Motif",
+      "purchaseOrder": "Commande",
+      "supplier": "Fournisseur",
+      "cameWith": "Arrivée avec l'ordre",
+      "since": "Ici depuis",
+      "unitValue": "Prix d'achat",
+      "value": "Valeur"
+    },
+    "cause": {
+      "surplus": "Surplus d'un emballage"
+    },
+    "costUnknown": "Coût inconnu",
+    "rowMenu": {
+      "writeOff": "Amortir"
+    },
+    "writeOff": {
+      "title": "Amortir",
+      "intro": "{{article}} : {{quantity}} {{unit}} sur la liste.",
+      "quantity": "Quantité",
+      "reason": "Motif",
+      "reasonTyped": "Motif",
+      "reasonTypedHint": "L'entreprise n'a pas de motifs d'amortissement ; saisissez le motif.",
+      "reasonPick": "Choisir un motif",
+      "submit": "Amortir",
+      "cancel": "Annuler",
+      "done": "Amorti sous le numéro {{number}}.",
+      "error": "La pièce n'a pas pu être amortie.",
+      "quantityMissing": "Indiquez la quantité.",
+      "reasonMissing": "Indiquez un motif."
+    }
   }
 }

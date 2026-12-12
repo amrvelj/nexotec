@@ -79,7 +79,9 @@ _PARTS_SWITCH_ROUTERS: frozenset[str] = frozenset({"app.parts.api.article_shelf"
 # third: section 3.19's left column, with the article groups' confirmation and default and «Listenpreis
 # bestätigen». «Keep on the shelf» (a new stock article, keep, off the shelf at one or every location)
 # sits on the first switch router, a fourth.
-_PARTS_GATED = (28, 4)
+# KAN-1006 PR-2: T11 «Teile ohne Auftrag» (list, write-off), a fifth router behind `aftersales` alone:
+# every Betrieb with Aftersales has the list (section 3.19).
+_PARTS_GATED = (30, 5)
 
 
 def _is_gated_module(module: str) -> bool:

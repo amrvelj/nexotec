@@ -1,5 +1,5 @@
 import { type BrowserFilterValue, type FilterFieldDef, type FilterPredicate, filterRowsInBrowser } from '@nexotec/ui-kit'
-import type { AreaSettingsRead, GridSchemaRead, PartsSupplierRead, PriceEntry } from '../../api/types'
+import type { AreaSettingsRead, GridSchemaRead, PartsSupplierRead, PartWithoutOrderRead, PriceEntry } from '../../api/types'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
 import { formatCurrencyChf } from '../../utils/format'
 
@@ -7,7 +7,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /**
  * «Teile» (KAN-963; slice 2, decision 185): one sidebar entry with a tab bar, one address per tab.
- * A tab appears when its screen ships — the articles (T2) now; «Teile heute» (KAN-969), «Zu
+ * A tab appears when its screen ships — the articles (T2), the suppliers (T14) and «Teile ohne Auftrag» (T11) now; «Teile heute» (KAN-969), «Zu
  * bestellen» (KAN-1006), «Bestellungen» (KAN-966), «Teile ohne Auftrag» and «Rücksendungen»
  * (KAN-967) with their tickets, «Lieferanten» (T14) with this ticket's next pull request.
  * The area is Aftersales' (ADR-258): the module switch «Parts» only adds shelf work.
@@ -16,6 +16,8 @@ export const PARTS_PATH = '/parts'
 
 export const PARTS_TABS = [
   { id: 'articles', labelKey: 'parts.tabs.articles' },
+  // KAN-1006 PR-2: T11, the list «Teile ohne Auftrag» — before «Lieferanten», in section 3.17's order.
+  { id: 'without-order', labelKey: 'parts.tabs.withoutOrder' },
   { id: 'suppliers', labelKey: 'parts.tabs.suppliers' },
 ] as const
 
@@ -86,6 +88,41 @@ export function pricesEnteredAt(area: AreaSettingsRead | undefined, locationId: 
   const slot = own && own.isSet && own.fitsDeclaration ? own : setting.dealership
   const choice = slot.isSet && slot.fitsDeclaration ? slot.value?.choice : null
   return choice === 'net' || choice === 'gross' ? choice : null
+}
+
+/** T11's text fields (KAN-1006 PR-2): every column but the figures and the date. */
+const WITHOUT_ORDER_TEXT_FIELDS = [
+  ['articleNumber', 'parts.withoutOrder.columns.article'],
+  ['articleName', 'parts.withoutOrder.columns.articleName'],
+  ['purchaseOrderNumber', 'parts.withoutOrder.columns.purchaseOrder'],
+  ['supplierName', 'parts.withoutOrder.columns.supplier'],
+  ['cameWithOrderNumber', 'parts.withoutOrder.columns.cameWith'],
+] as const
+
+/** T11's filter fields: one per text column, and the quantity, with only the conditions
+ * `filterPartsWithoutOrder` applies (ADR-338). */
+export function buildWithoutOrderFilterFields(t: Translate): FilterFieldDef[] {
+  return [
+    ...WITHOUT_ORDER_TEXT_FIELDS.map(([id, key]): FilterFieldDef => ({ id, label: t(key), type: 'text', conditions: ['contains', 'equals', 'notEquals'] })),
+    { id: 'quantity', label: t('parts.withoutOrder.columns.quantity'), type: 'number', numberFormat: 'ungrouped', conditions: ['equals', 'atLeast', 'atMost'] },
+  ]
+}
+
+/** T11 reads the Betrieb's list whole (it is short) and filters it where it sorts, in the browser
+ * (ADR-338); registered in `architecture/grid-filters-are-applied.test.ts`. */
+export function filterPartsWithoutOrder(
+  rows: readonly PartWithoutOrderRead[],
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  locale?: string,
+): PartWithoutOrderRead[] {
+  const offered = new Set(fields.map((field) => field.id))
+  const valueOf = (row: PartWithoutOrderRead, fieldId: string): BrowserFilterValue => {
+    if (!offered.has(fieldId)) return undefined
+    if (fieldId === 'quantity') return row.quantity === '' ? undefined : Number(row.quantity)
+    return row[fieldId as keyof PartWithoutOrderRead] as BrowserFilterValue
+  }
+  return filterRowsInBrowser(rows, predicates, valueOf, locale)
 }
 
 /** T14's text fields (KAN-1070): every column but the two day counts, labelled as the columns are. */

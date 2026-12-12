@@ -1,7 +1,8 @@
 {
   "tabs": {
     "articles": "Articles",
-    "suppliers": "Suppliers"
+    "suppliers": "Suppliers",
+    "withoutOrder": "Parts without an order"
   },
   "articles": {
     "title": "Articles",
@@ -269,5 +270,49 @@
     "sectionLoadError": "The supplier's parts data could not be loaded.",
     "sectionLoadErrorHint": "Try again, or open the supplier under Parts › Suppliers.",
     "allArticlesView": "All articles"
+  },
+  "withoutOrder": {
+    "title": "Parts without an order",
+    "subtitle": "Parts that no longer belong to an order: what a pack brought beyond the lines. Write off, use for another order or return.",
+    "searchPlaceholder": "Search article, purchase order, supplier or order",
+    "allView": "All parts",
+    "none": "No parts without an order",
+    "noneHint": "What a pack brings beyond the lines appears here.",
+    "loadError": "The list could not be loaded.",
+    "note": "«For another order» is chosen on the order, in its «Parts» tab. «Take on stock» and «Return» come with their screens.",
+    "columns": {
+      "article": "Article",
+      "articleName": "Name",
+      "quantity": "Quantity",
+      "cause": "Cause",
+      "purchaseOrder": "Purchase order",
+      "supplier": "Supplier",
+      "cameWith": "Came with order",
+      "since": "Here since",
+      "unitValue": "Purchase price",
+      "value": "Value"
+    },
+    "cause": {
+      "surplus": "Surplus from a pack"
+    },
+    "costUnknown": "Cost unknown",
+    "rowMenu": {
+      "writeOff": "Write off"
+    },
+    "writeOff": {
+      "title": "Write off",
+      "intro": "{{article}}: {{quantity}} {{unit}} lie on the list.",
+      "quantity": "Quantity",
+      "reason": "Reason",
+      "reasonTyped": "Reason",
+      "reasonTypedHint": "The business keeps no write-off reasons; type the reason.",
+      "reasonPick": "Choose a reason",
+      "submit": "Write off",
+      "cancel": "Cancel",
+      "done": "Written off as {{number}}.",
+      "error": "The part could not be written off.",
+      "quantityMissing": "Enter the quantity.",
+      "reasonMissing": "Give a reason."
+    }
   }
 }

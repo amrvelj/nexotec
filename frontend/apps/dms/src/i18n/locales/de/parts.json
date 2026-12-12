@@ -1,7 +1,8 @@
 {
   "tabs": {
     "articles": "Artikel",
-    "suppliers": "Lieferanten"
+    "suppliers": "Lieferanten",
+    "withoutOrder": "Teile ohne Auftrag"
   },
   "articles": {
     "title": "Artikel",
@@ -269,5 +270,49 @@
     "sectionLoadError": "Die Teiledaten des Lieferanten konnten nicht geladen werden.",
     "sectionLoadErrorHint": "Versuchen Sie es erneut oder öffnen Sie den Lieferanten unter Teile › Lieferanten.",
     "allArticlesView": "Alle Artikel"
+  },
+  "withoutOrder": {
+    "title": "Teile ohne Auftrag",
+    "subtitle": "Teile, die keinem Auftrag mehr gehören: was eine Packung über die Positionen hinaus gebracht hat. Abschreiben, für einen anderen Auftrag verwenden oder zurücksenden.",
+    "searchPlaceholder": "Artikel, Bestellung, Lieferant oder Auftrag suchen",
+    "allView": "Alle Teile",
+    "none": "Keine Teile ohne Auftrag",
+    "noneHint": "Was eine Packung über die Positionen hinaus bringt, erscheint hier.",
+    "loadError": "Die Liste konnte nicht geladen werden.",
+    "note": "«Für anderen Auftrag» wählen Sie am Auftrag, in seinem Register «Teile». «Ins Lager nehmen» und «Zurücksenden» kommen mit ihren Bildschirmen.",
+    "columns": {
+      "article": "Artikel",
+      "articleName": "Bezeichnung",
+      "quantity": "Menge",
+      "cause": "Grund",
+      "purchaseOrder": "Bestellung",
+      "supplier": "Lieferant",
+      "cameWith": "Kam mit Auftrag",
+      "since": "Hier seit",
+      "unitValue": "Einkaufspreis",
+      "value": "Wert"
+    },
+    "cause": {
+      "surplus": "Überzählig aus Packung"
+    },
+    "costUnknown": "Kosten unbekannt",
+    "rowMenu": {
+      "writeOff": "Abschreiben"
+    },
+    "writeOff": {
+      "title": "Abschreiben",
+      "intro": "{{article}}: {{quantity}} {{unit}} liegen auf der Liste.",
+      "quantity": "Menge",
+      "reason": "Grund",
+      "reasonTyped": "Grund",
+      "reasonTypedHint": "Der Betrieb führt keine Abschreibungsgründe; geben Sie den Grund ein.",
+      "reasonPick": "Grund wählen",
+      "submit": "Abschreiben",
+      "cancel": "Abbrechen",
+      "done": "Abgeschrieben als {{number}}.",
+      "error": "Das Teil konnte nicht abgeschrieben werden.",
+      "quantityMissing": "Geben Sie die Menge an.",
+      "reasonMissing": "Geben Sie einen Grund an."
+    }
   }
 }

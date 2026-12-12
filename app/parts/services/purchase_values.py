@@ -129,7 +129,8 @@ class ArrivalTakenBack:
 class PlacedPieces:
     """Bought pieces of one article at one location in one place (section 3.11): owed by the
     supplier (reference: the purchase order), on the order shelf (reference: the order's line),
-    on the list «Teile ohne Auftrag» (reference: the purchase order). `value` is what the pieces
+    on the list «Teile ohne Auftrag» (reference: the purchase order), written off (reference: the
+    write-off). `value` is what the pieces
     whose purchase price was known cost; pieces owed by the supplier are not bought yet and carry
     none."""
 
@@ -145,3 +146,53 @@ class PlacedPieces:
 OWED_BY_SUPPLIER = "owed_by_supplier"
 ORDER_SHELF = "order_shelf"
 WITHOUT_ORDER = "without_order"
+WRITTEN_OFF = "written_off"
+
+
+# --- the list «Teile ohne Auftrag» (KAN-1006 PR-2) ----------------------------------------------
+
+
+@dataclasses.dataclass(frozen=True)
+class PartWithoutOrderView:
+    """One row of the list as T11 draws it: what lies there, where it came from, since when.
+    `unit_value` and `value` are the purchase price and its value — the API hides them without
+    «see purchase prices and cost» (check 153); none when the arrival had no price (check 134)."""
+
+    part_without_order_id: uuid.UUID
+    cause: str
+    # The arrival that brought the pieces (a surplus); what they left with is its unit value.
+    arrival_id: uuid.UUID
+    article_id: uuid.UUID
+    location_id: uuid.UUID
+    purchase_order_id: uuid.UUID
+    purchase_order_number: str
+    purchase_order_line_id: uuid.UUID
+    supplier_contact_id: uuid.UUID
+    supplier_label: str
+    # The order the arrival was ticked for: where the surplus came from.
+    came_with_order_number: str | None
+    quantity: Decimal
+    unit_value: Decimal | None
+    value: Decimal | None
+    since: dt.datetime
+
+
+@dataclasses.dataclass(frozen=True)
+class WrittenOff:
+    write_off_id: uuid.UUID
+    document_number: str
+    quantity: Decimal
+    value: Decimal | None
+    reason: str
+    # What still lies on the list's row after it.
+    remaining: PartWithoutOrderView
+
+
+@dataclasses.dataclass(frozen=True)
+class TakenFromList:
+    """Pieces taken from the list for another order's line: the share they now lie in."""
+
+    movement_id: uuid.UUID
+    part_without_order_id: uuid.UUID
+    quantity: Decimal
+    share: Share
