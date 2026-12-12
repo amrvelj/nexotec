@@ -8,7 +8,8 @@ paths:
 ---
 <!-- Maintainer note. PRD-Sales v2 (S-D10); ADR-041/046/047/049/050/051/052/057/063/065/083/086/088/098/109/135.
 KAN-615 (2026-11-13) cut it to the invariants: screens in sales-screens.md, reconciliation in
-sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
+sales-reconciliation.md; KAN-1138 (2026-12-12) moved the seller and the contract rules to
+sales-seller.md and sales-contracts.md (the full-stack sales scenario's budget). Last verified against main@ddd3bda (2026-12-07). -->
 
 # Sales: offers, contracts, pricing, documents
 
@@ -31,10 +32,7 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   (ADR-052 addendum). An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy, never
   refreshed. Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
-- **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped (KAN-555,
-  ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
-  refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees
-  (`test_sales_contract_legacy_refusal.py`).
+- **ADR-050** — the legacy contract (`legacy_sale`) and **ADR-347**'s reopen of a contract cancelled before signing: `sales-contracts.md`.
 - **A contract starts from exactly one of an offer, a contact or a stock car**.
   From a car it is a pending contract with that car (Path A, in the creating transaction); the
   buyer is picked inside it through the one `offer.apply_contact_change` both hosts use.
@@ -52,10 +50,6 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   without an offer keeps its own row. Generating a document re-projects it.
 - **A cancelled offer reopens** (ADR-269) to `status_before_cancel` (none: draft) **or is soft-deleted**
   (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
-- **A contract cancelled before signing reopens to pending** (Anto, KAN-928 option 1; ADR-347;
-  `contract_reopen.py`): offer locked first; refused when signed, its offer cancelled or
-  contracted again, its buyer do-not-contact or merged. Every `sales.contract.*` fact carries
-  `reopenCount` (`contract_events.py`); the deal row's `contract_signed_at` disables it early.
 - **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
   `contact_attach_lock.py`) that a buyer attach, an offer copy, `sales.contact_merged` and any
   new write changing a deal's contact take (never a FOR SHARE read through `contact.public`,
@@ -65,51 +59,17 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   line items.
 
 ## The responsible seller (Anto)
-- `owner_user_id` + label on offer, contract and deal (rule 2): the creator by default when they
-  act in the Betrieb (`platform.public.get_active_user_acting_in` — homed or an active member,
-  active or invited; the contact advisor's rule too), a colleague after a hand-over, nobody once a
-  leaver's deals went to the unassigned queue (open offers and pending contracts; drafts stay
-  hidden). `created_by` stays who typed it (A-RULE-5). The PATCH takes `ownerUserId` (422 for
-  someone who cannot act there); alone, also on an open offer without a live contract and on a
-  pending contract priced without inputs. A contract takes its offer's seller only while that
-  seller is active or invited, else its creator. `services/ownership.py` is Sales' ownership
-  provider (`platform-users.md`, D-A-35). The labels follow a rename overnight
-  (`events-worker.md`); the buyer's name and language move on open work only, signed work keeps
-  its name, and an offer with a live contract of its own buyer mirrors it. `contact_locality`
-  stays unfilled (ruled).
+`owner_user_id` + label on offer, contract and deal (rule 2) — who it is, the PATCH `ownerUserId`, the
+hand-over and the labels: `sales-seller.md`.
 
 ## Price and VAT (ADR-057)
 One gross price (vehicle sales, ADR-212), the printed VAT line (ADR-098), the fiktiver Vorsteuerabzug, the pricing bounds
 and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
 
 ## Contract rules
-- **Purchase gate at invoicing, not at confirmation** (ADR-052, K-12, FR-I-12): `request_invoice` refuses a
-  car the replica shows as not bought. A contract may be confirmed — and the car reserved — first.
-  Confirming a manual configuration makes a pipeline item, created reserved by Stock and released
-  on `sales.contract.cancelled`; Sales records it on the contract from `inventory.stock_item.added`
-  (`vehicle_source` stays `manual`) and makes no reservation call for it.
-- A contract needs a vehicle and a price before confirmation and before its document
-  (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
-  `missing_price`.
-- **A pending contract is editable, a confirmed one frozen** (ADR-083): its edits run the offer's
-  own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
-  pricing inputs and line items, and a non-pending one refuses every write. **Never give the
-  contract a second copy of a pricing rule.**
-- **Every offer and contract route that changes the row loads it `for_update`**, so the second
-  of two saves is a stale-version 409 — If-Match alone would let an edit
-  land after signing. A trade-in save is one transaction holding that lock to its commit
-  (`test_sales_trade_in_lock.py`).
-- **A failed confirmation compensates** (releases its reservation, reverts "used") under the
-  contract's row lock on its own session, after ending its transactions; nothing once signed or
-  without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
-  (`valuation-trade-in.md`); an expired one refuses it, and a car that left stock cannot be signed
-  again (`vehicle_left_stock`).
-- An edit publishes no event — except a deal starting to hold a configuration id, which publishes
-  `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`).
-- `TradeInRequest.contactId` is deprecated: ignored but for its 404 (Anto, KAN-562).
-- **ADR-065** — a credit block stops contract confirmation, not the offer; an address-less
-  contact is gated at confirmation (D-20). Do-not-contact refuses the offer, a contract straight
-  from the contact, an attach and every confirmation; a merged contact every attach.
+Confirmation, the purchase gate, pending versus frozen (ADR-083), row locks on every write route, the
+compensation and ADR-065's gates: `sales-contracts.md`. **Never give the contract a second copy of a
+pricing rule** — its edits run the offer's own code (`PricedDeal`, `deal_editing`).
 
 ## Documents
 Rendering, wording and sending: `sales-documents.md`.
