@@ -68,7 +68,6 @@
       "contactGroups": "Contact groups",
       "roles": "Roles"
     },
-    "notSet": "Not set",
     "addressRequiredForContract": "No address on file — needed before a contract can be confirmed.",
     "addressForm": {
       "street": "Street",
@@ -92,7 +91,8 @@
       "title": "Remove the customer role?",
       "body": "The contact loses its status and its advisor; both belong to the customer role. The history records the change.",
       "confirm": "Remove role"
-    }
+    },
+    "enterAddress": "Enter address"
   },
   "contactPoints": {
     "phoneNumbers": "Phone numbers",

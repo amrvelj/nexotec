@@ -1,3 +1,4 @@
+import '../test/texts' // KAN-1114: this file reads texts, so it loads them first
 import { afterEach, describe, expect, it } from 'vitest'
 import i18n from './index'
 

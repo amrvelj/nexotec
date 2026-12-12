@@ -82,6 +82,7 @@ from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
+from app.sales.models.version import SalesContractVersion, SalesOfferVersion
 from app.sales.services.ownership import offer_is_open
 from app.valuation.public import (
     valuation_exists,
@@ -102,7 +103,9 @@ CONTEXT = "sales"
 _OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
 
 # Every Sales table with created_by / updated_by (KAN-243).
-ACTOR_TABLES = (SalesOffer, SalesContract, SalesDeal, SalesLineItem, SalesDocument)
+ACTOR_TABLES = (
+    SalesOffer, SalesContract, SalesDeal, SalesLineItem, SalesDocument, SalesOfferVersion, SalesContractVersion
+)
 
 _Deal = type[SalesOffer] | type[SalesContract]
 
@@ -220,12 +223,14 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
 
     if entity is SalesContract:
         number: Any = SalesContract.contract_number
+        signed = SalesDeal.contract_signed_at.is_distinct_from(SalesContract.signed_at)  # KAN-928
         documents = _documents(SalesContract, DocumentOwnerType.OFFER, SalesContract.offer_id) + _documents(
             SalesContract, DocumentOwnerType.CONTRACT, SalesContract.id
         )
     else:
         number = SalesOffer.offer_number
         documents = _documents(SalesOffer, DocumentOwnerType.OFFER, SalesOffer.id)
+        signed = SalesDeal.contract_signed_at.is_not(None)
     return or_(
         SalesDeal.number.is_distinct_from(number),
         SalesDeal.status.is_distinct_from(entity.status),
@@ -237,6 +242,7 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         SalesDeal.owner_user_id.is_distinct_from(entity.owner_user_id),
         SalesDeal.vehicle_changed_at.is_distinct_from(entity.vehicle_changed_at),  # KAN-553
         SalesDeal.documents_count != documents,
+        signed,
     )
 
 
@@ -253,9 +259,9 @@ def deal_row_checks() -> list[StateCheck]:
     """KAN-408 (rule 10): a deal row that disagrees with its live entity."""
 
     contract_row = StateCheck(
-        label="sales_deal row differs from its contract (buyer, car, stock number, seller, number, status or "
-        "documents), "
-        "or names a cancelled contract whose offer is free again",
+        # KAN-1131: a label fits reconciliation_orphan.check_label (128);
+        # the columns compared are _row_differs_from's, not listed here.
+        label="sales_deal row differs from its contract's grid columns, or names a cancelled contract whose offer is free again",
         source_model=SalesDeal,
         source_row_id_column=SalesDeal.id,
         where=lambda: SalesDeal.contract_id.is_not(None)
@@ -271,9 +277,7 @@ def deal_row_checks() -> list[StateCheck]:
         .exists(),
     )
     offer_row = StateCheck(
-        label="sales_deal row differs from its offer (buyer, car, stock number, seller, number, status or "
-        "documents), "
-        "or shows the offer while it has a live contract",
+        label="sales_deal row differs from its offer's grid columns, or shows an offer with a live contract",
         source_model=SalesDeal,
         source_row_id_column=SalesDeal.id,
         where=lambda: SalesDeal.contract_id.is_(None)
@@ -563,6 +567,19 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=SalesDocument.id,
         source_fk_column=SalesDocument.rendered_by,
         nullable=True,
+    ),
+    # KAN-928 PR-3 (FR-S-13): the versions' Betrieb.
+    dealership_reference_check(
+        label="sales_offer_version.tenant_id -> dealership.id",
+        source_model=SalesOfferVersion,
+        source_row_id_column=SalesOfferVersion.id,
+        source_fk_column=SalesOfferVersion.tenant_id,
+    ),
+    dealership_reference_check(
+        label="sales_contract_version.tenant_id -> dealership.id",
+        source_model=SalesContractVersion,
+        source_row_id_column=SalesContractVersion.id,
+        source_fk_column=SalesContractVersion.tenant_id,
     ),
     dealership_reference_check(
         label="sales_stock_item_purchase.tenant_id -> dealership.id",

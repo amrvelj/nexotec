@@ -19,13 +19,20 @@ from app.aftersales.services import clock_corrections, workshop_read
 from app.aftersales.services.service_order import get_order_or_404
 from app.core.auth import Principal
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 
 router = APIRouter(
     tags=["aftersales"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES))],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 # The desk's row (D3, D21): the role `aftersales` and the manager.

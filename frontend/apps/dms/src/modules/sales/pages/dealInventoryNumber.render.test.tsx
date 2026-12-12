@@ -72,6 +72,9 @@ async function opensTheStockDetail(backend: ReturnType<typeof installFakeBackend
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: stockNumberText() }))
   await waitFor(() => expect(backend.callsTo(/^\/inventory\/stock-items\/s1$/, 'GET').length).toBeGreaterThan(0))
+  // KAN-948: the stock detail stands in the overlay with the page's padding, not against the edge.
+  const layer = screen.getAllByRole('dialog').at(-1)!
+  expect(layer.querySelector('[data-overlay-content]')).not.toBeNull()
 }
 
 describe('the vehicle container shows the stock number beside the car (KAN-570)', () => {
@@ -140,6 +143,7 @@ describe('the sent offer and the signed contract show it in their header (KAN-57
     const backend = installFakeBackend([
       { match: /^\/sales\/offers\/o1$/, handler: () => OFFER },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
 
@@ -151,6 +155,7 @@ describe('the sent offer and the signed contract show it in their header (KAN-57
     const backend = installFakeBackend([
       { match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
       <Routes>
@@ -168,6 +173,7 @@ describe('the sent offer and the signed contract show it in their header (KAN-57
     installFakeBackend([
       { match: /^\/sales\/offers\/o1$/, handler: () => OFFER },
       { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(<OfferDetailContent offerId="o1" embedded />)
 

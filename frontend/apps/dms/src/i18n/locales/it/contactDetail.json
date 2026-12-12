@@ -68,7 +68,6 @@
       "contactGroups": "Gruppi di contatti",
       "roles": "Ruoli"
     },
-    "notSet": "Non impostato",
     "addressRequiredForContract": "Nessun indirizzo registrato — necessario prima di poter confermare un contratto.",
     "addressForm": {
       "street": "Via",
@@ -92,7 +91,8 @@
       "title": "Togliere il ruolo cliente?",
       "body": "Il contatto perde il suo stato e il suo consulente; entrambi appartengono al ruolo cliente. La cronologia registra la modifica.",
       "confirm": "Togliere il ruolo"
-    }
+    },
+    "enterAddress": "Inserire l'indirizzo"
   },
   "contactPoints": {
     "phoneNumbers": "Numeri di telefono",

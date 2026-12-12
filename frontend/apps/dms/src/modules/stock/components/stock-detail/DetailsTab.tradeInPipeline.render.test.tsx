@@ -95,9 +95,9 @@ describe('DetailsTab — a trade-in pipeline item before its purchase (KAN-1065)
     expect(backend).toBeTruthy()
   })
 
-  it('still says «Nicht gesetzt» on a car that is no trade-in and has no price', () => {
+  it('says «Effektivpreis: —» on a car that is no trade-in and has no price (KAN-923: the headline carries its label)', () => {
     renderTab({ ...PIPELINE_TRADE_IN, pipelineRef: null, tradeInVin: null, valuationRefAmount: null })
-    expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(i18n.t('common.notSet'))
+    expect(screen.getByTestId('stock-detail-headline')).toHaveTextContent(/^Effektivpreis: —$/)
   })
 
   it('a trade-in confirmed without a configuration takes first registration and km from its valuation', async () => {

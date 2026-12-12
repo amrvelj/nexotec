@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { CircleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { RowMenu, StickyActionFooter, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { OfferGenerateReviewModal } from '../components/OfferGenerateReviewModal'
 import {
@@ -71,14 +71,14 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // half-built offer must survive it intact).
   const openContactOverlay = () => {
     if (!contactId) return
-    overlay.push({ key: `contact-overlay-${contactId}`, content: <ContactDetailContent contactId={contactId} embedded /> })
+    overlay.push({ key: `contact-overlay-${contactId}`, content: <OverlayContent><ContactDetailContent contactId={contactId} embedded /></OverlayContent> })
   }
   // Same ADR-059 posture — KAN-64: the pricing section needs a way out to
   // the stock record when it turns out there is no price to build from.
   const stockItemId = offerQuery.data?.stockItemId ?? null
   const openStockItemOverlay = () => {
     if (!stockItemId) return
-    overlay.push({ key: `stock-overlay-${stockItemId}`, content: <StockDetailContent stockItemId={stockItemId} embedded /> })
+    overlay.push({ key: `stock-overlay-${stockItemId}`, content: <OverlayContent><StockDetailContent stockItemId={stockItemId} embedded /></OverlayContent> })
   }
 
   const [generateOpen, setGenerateOpen] = useState(false)

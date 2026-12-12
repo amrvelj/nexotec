@@ -2,7 +2,7 @@
 // pages/ContactDetailPage.tsx so other screens render it without importing a
 // page (ADR-161 amendment, KAN-636 step 2a: a module's door never names a page).
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Loader, User } from 'lucide-react'
 import { Alert } from '@mantine/core'
@@ -59,6 +59,7 @@ import type {
   SalesOfferRead,
 } from '../../../../api/types'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
+import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 
 const DEFAULT_TAB = 'overview'
 
@@ -104,7 +105,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   // nor offers to create one. Presentation only — the 404 is the boundary.
   const salesEntitled = entitlements.includes('sales')
   const canWriteExternalIds = user?.accessRoles.includes('platform_admin') ?? false
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const [embeddedTab, setEmbeddedTab] = useState(DEFAULT_TAB)
   const queryClient = useQueryClient()
   const requestedTab = embedded ? embeddedTab : (searchParams.get('tab') ?? DEFAULT_TAB)
@@ -140,15 +141,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       setEmbeddedTab(tab)
       return
     }
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        if (tab === DEFAULT_TAB) next.delete('tab')
-        else next.set('tab', tab)
-        return next
-      },
-      { replace: true }
-    )
+    patchSearchParams({ tab: tab === DEFAULT_TAB ? null : tab })
   }
 
   const contactQuery = useQuery({

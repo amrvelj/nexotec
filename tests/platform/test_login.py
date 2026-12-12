@@ -456,6 +456,7 @@ def test_auth_me_stops_listing_a_membership_revoked_after_login(client, login, d
         "user", "activeDealership", "memberships", "entitlements", "mfaEnrolmentRequired", "writableCapabilities",
         "isActiveDealershipManager",  # KAN-211: the session's own manager flag
         "legalAcceptanceDue",  # KAN-214: the ToS / DPA versions a manager still has to accept
+        "readableModules",  # KAN-872: the modules the session reads, each with its price flag
     }
     assert body["activeDealership"]["id"] == dealer_a
     assert [m["id"] for m in body["memberships"]] == [dealer_a]

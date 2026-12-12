@@ -190,6 +190,8 @@ export function SettingCell({
         value={own ?? ''}
         isEmpty={own === null}
         emptyLabel={emptyLabel}
+        // KAN-1113: the value is a button named for the setting and the column it edits.
+        editLabel={t('common.editField', { field: `${label} · ${ariaScope}` })}
         emptyDisplay={emptyDisplay}
         editValue={initialDraft}
         describeError={describeError}

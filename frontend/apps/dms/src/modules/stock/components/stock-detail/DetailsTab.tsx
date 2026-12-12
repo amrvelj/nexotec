@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
-import { FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
+import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
 import { HostConfigurationCard } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -248,29 +248,34 @@ export function DetailsTab({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {headline && (
+      {/* KAN-923 (Anto, 2026-12-08, option 1): the headline carries its label —
+          «Effektivpreis: CHF 24'900.00», and «Effektivpreis: —» before any price.
+          KAN-359 (Anto, option A): until a selling price is built, it is the
+          list price, captioned as such. KAN-1065 (Anto, 2026-12-08, option A):
+          a trade-in with no price shows its trade-in value; one with no
+          valuation shows no headline. */}
+      {(headline || !isTradeIn) && (
         <div style={{ fontSize: 28, fontWeight: 700 }} data-testid="stock-detail-headline">
-          {/* KAN-359 (Anto, option A): until a selling price is built, the
-              headline is the list price, captioned as such, never "not set".
-              KAN-1065 (Anto, 2026-12-08, option A): a trade-in with no price
-              shows its trade-in value, captioned «Eintauschwert»; one with no
-              valuation shows no headline. */}
-          {formatCurrencyChf(Number(headline.amount))}
-          {headline.kind === 'effective' && item.listPrice != null && item.listPrice !== item.effectivePrice && (
+          <span style={{ fontSize: 20, fontWeight: 500, color: slate[6] }} data-testid="stock-detail-headline-label">
+            {t('stockDetail.headline.label', {
+              label: t(
+                headline?.kind === 'list'
+                  ? 'stockDetail.commercial.listPrice'
+                  : headline?.kind === 'tradeInValue'
+                    ? 'stockDetail.headline.tradeInValueCaption'
+                    : 'stockDetail.commercial.effectivePrice',
+              ),
+            })}
+          </span>{' '}
+          {headline ? formatCurrencyChf(Number(headline.amount)) : '—'}
+          {headline?.kind === 'effective' && item.listPrice != null && item.listPrice !== item.effectivePrice && (
             <span style={{ marginLeft: 10, fontSize: 16, color: slate[4], textDecoration: 'line-through' }}>
               {formatCurrencyChf(Number(item.listPrice))}
             </span>
           )}
-          {headline.kind !== 'effective' && (
-            <div style={{ fontSize: 13, fontWeight: 400, color: slate[5] }}>
-              {t(headline.kind === 'list' ? 'stockDetail.headline.listPriceCaption' : 'stockDetail.headline.tradeInValueCaption')}
-            </div>
+          {headline?.kind === 'list' && (
+            <div style={{ fontSize: 13, fontWeight: 400, color: slate[5] }}>{t('stockDetail.headline.listPriceCaption')}</div>
           )}
-        </div>
-      )}
-      {!headline && !isTradeIn && (
-        <div style={{ fontSize: 28, fontWeight: 700 }} data-testid="stock-detail-headline">
-          {t('common.notSet')}
         </div>
       )}
 
@@ -290,6 +295,8 @@ export function DetailsTab({
                 editValue={odometerKm != null ? String(odometerKm) : ''}
                 isEmpty={odometerKm == null}
                 emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.spec.odometerKm') })}
+                emptyAction={t('stockDetail.spec.enterOdometer')}
                 // KAN-950 (Anto, 2026-12-03): the shared mileage field — a «-» or a decimal refused in
                 // place, below the item's current reading saved only once confirmed; empty clears it.
                 renderEditor={(editor) => (
@@ -332,8 +339,11 @@ export function DetailsTab({
                   {item.tradeInVin}
                   <span style={{ display: 'block', fontSize: 12, color: slate[5] }}>{t('stockDetail.spec.fromTradeIn')}</span>
                 </span>
+              ) : item.vin ? (
+                item.vin
               ) : (
-                item.vin ?? t('common.notSet')
+                // KAN-1123: an absent VIN is the kit's italic empty-field label, as every other empty value.
+                <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
               ),
           },
         ]}
@@ -388,6 +398,9 @@ export function DetailsTab({
               editValue={item.listPrice ?? ''}
               isEmpty={item.listPrice == null}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.listPrice') })}
+              // KAN-923: an empty editable price shows its action, never a blank.
+              emptyAction={t('stockDetail.commercial.enterPrice')}
               onSave={savePrice('listPrice')}
               renderEditor={chfEditor}
               describeError={describeError}
@@ -402,6 +415,9 @@ export function DetailsTab({
               editValue={item.effectivePrice ?? ''}
               isEmpty={item.effectivePrice == null}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
+              // KAN-923: an empty editable price shows its action, never a blank.
+              emptyAction={t('stockDetail.commercial.enterPrice')}
               onSave={savePrice('effectivePrice')}
               renderEditor={chfEditor}
               describeError={describeError}
@@ -427,6 +443,7 @@ export function DetailsTab({
               <InlineEditField
                 value={item.vehicleLabel}
                 emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.identity.vehicleLabel') })}
                 onSave={(v) => onSaveField({ vehicleLabel: v })}
                 describeError={describeError}
                 isConflict={isStaleVersion}
@@ -441,7 +458,8 @@ export function DetailsTab({
                 {vehicleQuery.data?.vehicleNumber ?? t('stockDetail.identity.openVehicle')}
               </Anchor>
             ) : (
-              t('common.notSet')
+              // KAN-1123: an item without a vehicle record reads as the kit's italic empty-field label.
+              <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
             )}
           </KeyValueRow>
         </OverviewCard>

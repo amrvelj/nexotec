@@ -77,7 +77,7 @@
   "service_order_check_work_not_done": "Die Arbeit an diesem Auftrag ist noch nicht erledigt; er kann noch nicht kontrolliert werden.",
   "service_order_check_not_needed": "Keine Position dieses Auftrags verlangt eine Qualitätskontrolle.",
   "service_order_check_passed_holds": "Dieser Auftrag hat die Qualitätskontrolle bestanden; eine neue Kontrolle ist möglich, sobald wieder Arbeit daran erledigt ist.",
-  "service_order_checker_clocked": "Sie haben an diesem Auftrag gearbeitet; eine andere Person kontrolliert ihn.",
+  "service_order_checker_clocked": "Sie haben an diesem Auftrag gearbeitet: Eine andere Person kontrolliert ihn, oder Sie geben einen Grund an und er gilt als Selbstkontrolle.",
   "service_order_check_note_required": "Bei «Nicht bestanden» ist eine Bemerkung nötig: Was ist nicht in Ordnung?",
   "service_order_checker_not_acting": "Sie arbeiten nicht in diesem Betrieb und können hier keine Arbeit kontrollieren.",
   "service_order_check_failed_open": "Für diese Arbeit ist eine nicht bestandene Qualitätskontrolle offen; sie bleibt, bis eine Kontrolle bestanden ist oder die Arbeit abgelehnt wird.",
@@ -133,5 +133,8 @@
   "service_order_clock_outside_stay": "Das Fahrzeug war nicht während der ganzen Zeit hier; Arbeitszeit liegt zwischen Annahme und Abgabe.",
   "service_order_billing_vehicle_record_missing": "Der Fahrzeugdatensatz des Auftrags kann nicht gelesen werden: Das Paket kann das Fahrzeug nicht benennen. Bitte den Support informieren.",
   "service_order_addition_taken_over": "Die angenommenen Änderungen dieser Ergänzung sind schon in die Gruppe übernommen. Ändern Sie dort die Positionen.",
-  "service_order_addition_not_more": "Diese Position fragt eine Änderung einer angenommenen Position an. Kostet sie nicht mehr als angenommen, ändern Sie die angenommene Position selbst."
+  "service_order_addition_not_more": "Diese Position fragt eine Änderung einer angenommenen Position an. Kostet sie nicht mehr als angenommen, ändern Sie die angenommene Position selbst.",
+  "service_order_article_inactive": "Dieser Artikel ist nicht mehr aktiv und kommt auf keinen Auftrag.",
+  "service_order_article_price_missing": "Für diesen Artikel ist an diesem Standort kein Preis erfasst. Erfassen Sie den Preis.",
+  "service_order_article_unknown": "Dieser Artikel gehört nicht zu diesem Betrieb."
 }

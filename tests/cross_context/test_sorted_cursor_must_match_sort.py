@@ -503,7 +503,8 @@ def test_discovery_finds_every_list_the_hand_list_named():
         "DEAL_SORT_FIELDS",
         "OFFER_SORT_FIELDS",
         "VALUATION_SORT_FIELDS",
-        "VEHICLE_MDM_SORT_FIELDS",
+        # KAN-461 PR-3 moved the Vehicles list onto the list-query layer.
+        "VEHICLE_COLUMNS",
         "STOCK_ITEM_COLUMNS",
     } <= found
 

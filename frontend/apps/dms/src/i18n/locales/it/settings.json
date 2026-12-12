@@ -94,16 +94,16 @@
     "inactive": "(inattiva)"
   },
   "notSet": {
-    "label": "Non definito",
+    "label": "Non impostato",
     "actsAs": "Senza valore vale: {{value}}",
     "refuses": "Senza valore, ciò che richiede questa impostazione viene rifiutato."
   },
   "inherited": "Dall'azienda: {{value}}",
   "inheritedMarker": "dall'azienda",
-  "stale": "Il valore salvato non è più valido – vale come non definito",
+  "stale": "Il valore salvato non è più valido – vale come non impostato",
   "staleClear": "Rimuovere il valore salvato",
   "clear": {
-    "dealership": "Non definito",
+    "dealership": "Non impostato",
     "location": "Riprendere il valore dell'azienda"
   },
   "value": {

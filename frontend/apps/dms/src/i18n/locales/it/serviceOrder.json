@@ -17,11 +17,13 @@
   "kind": {
     "labour_fixed": "Lavoro",
     "labour_time": "Lavoro",
-    "text": "Testo"
+    "text": "Testo",
+    "article": "Articolo"
   },
   "kindDetail": {
     "labour_fixed": "prezzo fisso",
-    "labour_time": "a tempo"
+    "labour_time": "a tempo",
+    "article": "N. art. {{number}}"
   },
   "timeUnit": {
     "hours": "h",
@@ -46,7 +48,8 @@
     "reception": "Accettazione",
     "planning": "Pianificazione",
     "work": "Lavoro e tempo",
-    "billing": "Fatturazione"
+    "billing": "Fatturazione",
+    "parts": "Ricambi"
   },
   "actions": {
     "open": "Apri",
@@ -108,7 +111,8 @@
     "kinds": {
       "labour": "Lavoro",
       "text": "Testo",
-      "package": "Dal catalogo"
+      "package": "Dal catalogo",
+      "article": "Articolo"
     },
     "text": "Denominazione",
     "labourCategory": "Categoria di manodopera",
@@ -140,7 +144,10 @@
       "category": "Scelga una categoria di manodopera.",
       "time": "Inserisca il tempo.",
       "price": "Inserisca un prezzo.",
-      "package": "Scelga un pacchetto."
+      "package": "Scelga un pacchetto.",
+      "article": "Scegliete un articolo.",
+      "quantity": "Inserite una quantità superiore a zero.",
+      "articlePrice": "Inserisca un prezzo."
     },
     "unitMoved": "Questa posizione è stata registrata in {{entry}}; l’azienda conta ora in {{now}}. Un tempo modificato si registra in {{now}}.",
     "grossPreview": "Calcolato dall’altro prezzo, solo per la visualizzazione; si salva il prezzo inserito per ultimo.",
@@ -377,6 +384,11 @@
     "note": "Osservazione",
     "noteMissing": "Per «Non superato» serve un'osservazione: che cosa non va?",
     "none": "Ancora nessun controllo qualità.",
+    "selfCheck": "Autocontrollo",
+    "selfCheckReason": "Motivo dell'autocontrollo",
+    "selfCheckReasonMissing": "Ha lavorato su questo ordine: indichi perché lo controlla personalmente.",
+    "selfCheckNotice": "Ha lavorato su questo ordine. Con un motivo lo controlla personalmente; il controllo è indicato come «Autocontrollo», con il motivo, il suo nome e l'ora.",
+    "selfCheckLine": "Autocontrollo: {{reason}}",
     "refusal": {
       "service_order_frozen": "L'ordine è chiuso; un controllo non è più possibile.",
       "service_order_check_work_not_done": "Il controllo è possibile non appena tutto il lavoro è terminato.",
@@ -496,5 +508,48 @@
     "takenOver": "Accettata e ripresa in «{{name}}».",
     "takenOverPart": "Le modifiche accettate sono riprese in «{{name}}»; un no o un'interruzione riguarda solo le posizioni qui.",
     "more": "+{{net}} · +{{gross}} IVA inclusa in più rispetto a quanto accettato"
+  },
+  "articleDialog": {
+    "search": "Cerca articolo",
+    "searchPlaceholder": "Numero d'articolo o descrizione",
+    "searchError": "Non è stato possibile cercare gli articoli.",
+    "noHits": "Nessun articolo attivo trovato.",
+    "textHint": "Se lasciata vuota, la posizione porta il nome dell'articolo.",
+    "number": "Numero d'articolo",
+    "unit": "Unità",
+    "priceNet": "Prezzo unitario, netto",
+    "priceGross": "Prezzo unitario, IVA incl.",
+    "proposal": "Proposta: {{source}} ({{entered}})",
+    "noProposal": "Nessuna proposta: inserite il prezzo, netto o IVA incl.",
+    "proposalAgain": "Al salvataggio vale il prezzo che l'articolo propone ora.",
+    "source": "Prezzo: {{source}}",
+    "entered": {
+      "net": "netto",
+      "gross": "IVA incl."
+    },
+    "withoutAsking": "Aggiungibile senza chiedere",
+    "unchecked": "Nuovo, non verificato",
+    "inHouse": "In casa, non si ordina",
+    "purchasePrice": "Costo netto: {{amount}}"
+  },
+  "articlePriceSource": {
+    "manual": "prezzo inserito sull'articolo",
+    "list": "prezzo di listino",
+    "purchase_markup": "prezzo d'acquisto con ricarico",
+    "typed": "inserito"
+  },
+  "parts": {
+    "empty": "Nessun articolo su questo ordine.",
+    "columns": {
+      "job": "Gruppo",
+      "number": "N. art.",
+      "text": "Descrizione",
+      "quantity": "Quantità",
+      "unitPriceNet": "Prezzo netto",
+      "lineNet": "Netto",
+      "lineGross": "IVA incl.",
+      "cost": "Costo"
+    },
+    "costMissing": "Costo mancante"
   }
 }

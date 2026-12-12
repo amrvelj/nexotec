@@ -19,7 +19,8 @@
     "ariaLabel": "Zeilendichte ändern"
   },
   "cancel": "Abbrechen",
-  "notSet": "Nicht gesetzt",
+  "notSet": "Nicht angegeben",
+  "editField": "{{field}} bearbeiten",
   "yes": "Ja",
   "no": "Nein",
   "save": "Speichern",

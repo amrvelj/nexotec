@@ -18,8 +18,9 @@
     "leftStock": "This vehicle left stock on {{date}} (sold)."
   },
   "headline": {
-    "listPriceCaption": "List price – selling price not built yet",
-    "tradeInValueCaption": "Trade-in value"
+    "listPriceCaption": "Selling price not built yet",
+    "tradeInValueCaption": "Trade-in value",
+    "label": "{{label}}:"
   },
   "spec": {
     "firstRegistrationDate": "First registration",
@@ -28,12 +29,14 @@
     "chassisNumber": "Chassis number",
     "vin": "VIN",
     "daysInStock": "Days in stock",
-    "fromTradeIn": "from the trade-in"
+    "fromTradeIn": "from the trade-in",
+    "enterOdometer": "Enter mileage"
   },
   "commercial": {
     "title": "Commercial",
     "listPrice": "List price",
-    "effectivePrice": "Effective price"
+    "effectivePrice": "Effective price",
+    "enterPrice": "Enter price"
   },
   "identity": {
     "title": "Vehicle",
@@ -98,7 +101,12 @@
       "failed": "The purchase could not be cancelled.",
       "leftStock": "Not possible: the vehicle has left stock.",
       "returnedToContact": "The car goes back to the contact",
-      "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it."
+      "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it.",
+      "withdrawnTitle": "Removed from publication",
+      "withdrawnBody": "The purchase is cancelled. The vehicle was removed from publication: {{channels}}.",
+      "withdrawnOk": "OK",
+      "withdrawnWebsite": "own website",
+      "withdrawnStillShown": "{{channels}} still shows the vehicle because the connection is switched off. Switch it on again under Administration › Integrations so that the listing is withdrawn there."
     },
     "missing": {
       "supplier": "Choose a supplier.",

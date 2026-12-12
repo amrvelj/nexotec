@@ -238,7 +238,7 @@ describe('address autocomplete — the detail screen and the Business screen (KA
     await screen.findAllByText(i18n.t('contactDetail.overview.cards.address'))
     const title = screen.getAllByText(i18n.t('contactDetail.overview.cards.address')).find((el) => el.tagName === 'DIV')!
     const card = title.parentElement!.parentElement as HTMLElement
-    await user.click(within(card).getAllByText(i18n.t('contactDetail.overview.notSet'))[0])
+    await user.click(within(card).getByText(i18n.t('contactDetail.overview.enterAddress')))
 
     await user.type(await screen.findByRole('textbox', { name: (n) => n.startsWith(searchLabel()) }), 'Bahnhofstrasse 12')
     await user.click(await screen.findByRole('option', { name: /Bahnhofstrasse 12\b/ }))

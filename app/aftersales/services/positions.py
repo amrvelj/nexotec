@@ -29,6 +29,19 @@ else the category rate at the order's location on the order's day) as it was
 typed in Dealer Administration, net or gross (ruling 177) — and the position
 keeps where it came from (check 11). A typed price is kept as typed, net or
 gross (check 12). A fixed price is always typed.
+
+**An article** (KAN-964 PR-4; slice 2, section 3.3; ADR-275 (1)): one line per
+item, naming Parts' article (`parts.public.article_for_line`, at the order's
+location) with its quantity in the article's unit (the one rule for a quantity,
+`parts.public.check_quantity`: above zero, whole unless the unit takes
+decimals). A price left out is the one Parts proposes now, in the order of
+decision 105, kept as Parts keeps it — net or with VAT (P7, check 105) — with its
+source (ruling 18); a typed price leads, as for labour. The line keeps the
+article's purchase price as its cost per unit (decisions 103, 104; ruling 192),
+none: «cost missing». A later price on the article changes no line (check 106).
+The money is the one calculation (`order_money.position_line`: quantity × price),
+so an article added to an accepted job is an addition like any priced line
+(`additions.target_job`, `settle_change`).
 """
 
 from __future__ import annotations
@@ -44,6 +57,9 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import ReleaseCause
 from app.aftersales.models.service_order import (
+    LABEL_LENGTH,
+    UNIT_LABEL_LENGTH,
+    ArticlePriceSource,
     BillingCategory,
     JobAnswerState,
     LabourTimeUnit,
@@ -69,6 +85,7 @@ from app.aftersales.services.service_order import record_order_change, refuse_fr
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.money import UNIT_PRICE_PLACES, PriceEntry
+from app.parts.public import ArticleForLine, article_for_line, check_quantity
 from app.platform.public import (
     LabourRateSource,
     get_dealership_or_404,
@@ -304,8 +321,12 @@ class PositionInput:
     price_entered: PriceEntry | None = None
     # «Prüfung nötig» (section 3.6, KAN-815): labour only; None on a change = left out.
     check_needed: bool | None = None
+    # KAN-964 PR-4: an article position's article (on a new line only) and its quantity.
+    article_id: uuid.UUID | None = None
+    quantity: Decimal | None = None
     category_set: bool = False
     time_set: bool = False
+    quantity_set: bool = False
     price_set: bool = False
     entered_set: bool = False
     unit_set: bool = False
@@ -338,16 +359,39 @@ def _snapshot(position: ServiceOrderPosition) -> dict[str, Any]:
         "rateSource": position.rate_source.value if position.rate_source else None,
         "labourRateId": str(position.labour_rate_id) if position.labour_rate_id else None,
         "checkNeeded": bool(position.check_needed),
+        # KAN-964 PR-4: the article line's own.
+        "articleId": str(position.article_id) if position.article_id else None,
+        "articleNumber": position.article_number,
+        "quantity": str(position.quantity) if position.quantity is not None else None,
+        "unit": position.unit_label,
+        "priceSource": position.price_source.value if position.price_source else None,
+        "unitCost": str(position.unit_cost) if position.unit_cost is not None else None,
+        "inHouse": bool(position.in_house),
     }
 
 
 def _refuse_shape(kind: PositionKind, *, category_id: uuid.UUID | None, time: Decimal | None,
-                  price: Decimal | None, entered: PriceEntry | None, check_needed: bool | None = None) -> None:
+                  price: Decimal | None, entered: PriceEntry | None, check_needed: bool | None = None,
+                  article_id: uuid.UUID | None = None, quantity: Decimal | None = None) -> None:
     """What each kind holds. A refusal names the field."""
 
     def refuse(field: str, message: str) -> None:
         raise UnprocessableEntityError(message, details={"reason": "service_order_position_incomplete", "field": field})
 
+    if kind is PositionKind.ARTICLE:
+        if category_id is not None or time is not None:
+            refuse("kind", "An article position carries no labour category or time.")
+        if check_needed:
+            refuse("checkNeeded", "Only labour can need a quality check.")
+        if article_id is None:
+            refuse("articleId", "An article position names its article.")
+        if quantity is None:
+            refuse("quantity", "An article position needs its quantity.")
+        if price is not None and entered is None:
+            refuse("priceEntered", "A typed price says whether it is net or with VAT.")
+        return
+    if article_id is not None or quantity is not None:
+        refuse("kind", "Only an article position names an article and a quantity.")
     if kind is PositionKind.TEXT:
         if category_id is not None or time is not None or price is not None:
             refuse("kind", "A text position carries no labour category, time or price.")
@@ -386,6 +430,52 @@ def _check_price(value: Decimal) -> None:
         )
 
 
+ARTICLE_UNKNOWN = "service_order_article_unknown"
+ARTICLE_INACTIVE = "service_order_article_inactive"
+ARTICLE_PRICE_MISSING = "service_order_article_price_missing"
+
+
+def _article(
+    db: Session, order: ServiceOrder, article_id: uuid.UUID, *, for_a_new_line: bool
+) -> ArticleForLine:
+    """The article as a line takes it at the order's location, now. Another Betrieb's id is
+    refused like one that names nothing (rule 7). A new line refuses an inactive or merged
+    article (section 3.1: «not offered on orders»); a line that has it keeps working with it."""
+
+    article = article_for_line(db, dealership_id=order.tenant_id, article_id=article_id, location_id=order.location_id)
+    if article is None:
+        raise UnprocessableEntityError(
+            "This article is not one of this business's.",
+            details={"reason": ARTICLE_UNKNOWN, "field": "articleId"},
+        )
+    if for_a_new_line and not article.is_active:
+        raise ConflictError(
+            "This article is no longer active, so it is not put on an order.",
+            details={"reason": ARTICLE_INACTIVE, "field": "articleId"},
+        )
+    return article
+
+
+def _apply_article(position: ServiceOrderPosition, article: ArticleForLine) -> None:
+    """The article's copies on a new line (rule 2's pattern), its unit, «in the house» and its
+    cost per unit — the purchase price in force now (decisions 103, 104; ruling 192)."""
+
+    position.article_id = article.article_id
+    position.article_number = article.number
+    position.article_label = article.name[:LABEL_LENGTH]
+    position.article_label_refreshed_at = utcnow()
+    position.unit_label = article.unit_name[:UNIT_LABEL_LENGTH]
+    position.in_house = article.in_house
+    position.unit_cost = article.purchase_price
+
+
+def _apply_quantity(position: ServiceOrderPosition, quantity: Decimal, article: ArticleForLine) -> None:
+    """Decision 189 through Parts' one rule for a quantity field: above zero, whole unless the
+    article's unit takes decimals, three decimals at most."""
+
+    position.quantity = check_quantity(quantity, takes_decimals=article.unit_takes_decimals, field="quantity")
+
+
 def _apply_time(db: Session, order: ServiceOrder, position: ServiceOrderPosition, data: PositionInput) -> None:
     """The time in the unit in force at the order's location, kept with that unit (check 48)."""
 
@@ -415,11 +505,13 @@ def _unit_would_move(db: Session, order: ServiceOrder, position: ServiceOrderPos
 
 def _apply_price(
     db: Session, order: ServiceOrder, position: ServiceOrderPosition, data: PositionInput, *, actor_id: uuid.UUID,
-    category_checked: bool = False,
+    category_checked: bool = False, article: ArticleForLine | None = None,
 ) -> None:
     """The typed price leads (check 12); without one, labour by time takes the rate
-    which applies here and names its source (check 11). `category_checked`: the caller has
-    just read the position's category as one of this Betrieb's (`_category_label`)."""
+    which applies here and names its source (check 11), and an article the price Parts
+    proposes now with its source (decision 105, ruling 18; `article` is required then).
+    `category_checked`: the caller has just read the position's category as one of this
+    Betrieb's (`_category_label`)."""
 
     if position.kind is PositionKind.TEXT:
         position.unit_price = position.price_entered = position.vat_rate = None
@@ -431,7 +523,21 @@ def _apply_price(
             "No VAT rate is set for this business yet, so no price can be entered.",
             details={"reason": "service_order_vat_rate_not_set"},
         )
-    if data.unit_price is not None:
+    if position.kind is PositionKind.ARTICLE:
+        if data.unit_price is not None:
+            _check_price(data.unit_price)
+            position.unit_price, position.price_entered = data.unit_price, data.price_entered
+            position.price_source = ArticlePriceSource.TYPED
+        else:
+            assert article is not None, "an article's price is proposed from the article"
+            if article.proposed_price is None or article.price_entered is None or article.price_source is None:
+                raise ConflictError(
+                    "No price is kept for this article at this location — type the price.",
+                    details={"reason": ARTICLE_PRICE_MISSING, "field": "unitPrice"},
+                )
+            position.unit_price, position.price_entered = article.proposed_price, article.price_entered
+            position.price_source = ArticlePriceSource(article.price_source)
+    elif data.unit_price is not None:
         _check_price(data.unit_price)
         position.unit_price, position.price_entered = data.unit_price, data.price_entered
         position.rate_source, position.labour_rate_id, position.rate_valid_from = RateSource.TYPED, None, None
@@ -473,8 +579,14 @@ def add_position(
     answers.refuse_stopped(job)
     answers.refuse_unconfirmed_change_while_clocked(db, order=order, job=job, confirmed=confirmed)
     _refuse_shape(kind, category_id=data.labour_category_id, time=data.time, price=data.unit_price,
-                  entered=data.price_entered, check_needed=data.check_needed)
-    text = (data.text or "").strip()
+                  entered=data.price_entered, check_needed=data.check_needed, article_id=data.article_id,
+                  quantity=data.quantity)
+    article = None
+    if kind is PositionKind.ARTICLE:
+        assert data.article_id is not None
+        article = _article(db, order, data.article_id, for_a_new_line=True)
+    # An article line's text is the article's name unless the advisor typed one.
+    text = (data.text or "").strip() or (article.name[:1000] if article is not None else "")
     if not text:
         raise UnprocessableEntityError(
             "A position needs its text.", details={"reason": "service_order_position_incomplete", "field": "text"}
@@ -495,7 +607,11 @@ def add_position(
         position.labour_category_label_refreshed_at = utcnow()
         _apply_time(db, order, position, data)
         position.check_needed = bool(data.check_needed)
-    _apply_price(db, order, position, data, actor_id=actor_id, category_checked=kind in _LABOUR)
+    if article is not None:
+        assert data.quantity is not None
+        _apply_article(position, article)
+        _apply_quantity(position, data.quantity, article)
+    _apply_price(db, order, position, data, actor_id=actor_id, category_checked=kind in _LABOUR, article=article)
     # KAN-1005 PR-6 (D3 = A, check 136): a new priced line on a job accepted with a price is an
     # asked addition (the one function, `additions.additions_of`) — it goes onto the job's
     # «Ergänzung», which alone waits for the answer. A text moves no amount (decision 31).
@@ -515,7 +631,8 @@ def add_position(
 
 
 def _price_facts(position: ServiceOrderPosition) -> tuple[Any, ...]:
-    return (position.unit_price, position.price_entered, position.rate_source, position.labour_rate_id)
+    return (position.unit_price, position.price_entered, position.rate_source, position.labour_rate_id,
+            position.price_source)
 
 
 def _refuse_change_shape(position: ServiceOrderPosition, data: PositionInput) -> None:
@@ -530,6 +647,17 @@ def _refuse_change_shape(position: ServiceOrderPosition, data: PositionInput) ->
         refuse("kind", "A text position carries no labour category, time or price.")
     if position.kind is PositionKind.TEXT and data.check_needed:
         refuse("checkNeeded", "Only labour can need a quality check.")
+    if position.kind is PositionKind.ARTICLE:
+        if data.category_set or data.time_set or data.unit_set:
+            refuse("kind", "An article position carries no labour category or time.")
+        if data.check_needed:
+            refuse("checkNeeded", "Only labour can need a quality check.")
+        if data.quantity_set and data.quantity is None:
+            refuse("quantity", "An article position needs its quantity.")
+        if data.price_set and data.unit_price is not None and data.price_entered is None:
+            refuse("priceEntered", "A typed price says whether it is net or with VAT.")
+    elif data.quantity_set:
+        refuse("kind", "Only an article position has a quantity.")
     if data.entered_set and not data.price_set:
         refuse("unitPrice", "Whether a price is net or with VAT is sent with the price.")
     # KAN-838: a time unit is checked against the time it came with (ADR-226), never
@@ -594,7 +722,9 @@ def change_position(
                 "A position needs its text.", details={"reason": "service_order_position_incomplete", "field": "text"}
             )
         position.text = text
-    if position.kind is not PositionKind.TEXT:
+    if position.kind is PositionKind.ARTICLE:
+        _change_article_line(db, order, position, data, actor_id=actor_id)
+    elif position.kind is not PositionKind.TEXT:
         category_id = data.labour_category_id if data.category_set else position.labour_category_id
         time = data.time if data.time_set else position.time_quantity
         category_changed = data.category_set and category_id != position.labour_category_id
@@ -646,6 +776,29 @@ def change_position(
         )
     db.commit()
     return position
+
+
+def _change_article_line(
+    db: Session, order: ServiceOrder, position: ServiceOrderPosition, data: PositionInput, *, actor_id: uuid.UUID
+) -> None:
+    """An article line's quantity and price (KAN-964 PR-4). The article itself is not changed —
+    another article is another line. `unitPrice: null` takes the price Parts proposes now; a
+    typed one leads. The quantity follows the article's unit as it is now."""
+
+    if not (data.quantity_set or data.price_set):
+        return
+    assert position.article_id is not None
+    article = _article(db, order, position.article_id, for_a_new_line=False)
+    if data.quantity_set and data.quantity is not None and data.quantity != position.quantity:
+        _apply_quantity(position, data.quantity, article)
+    if data.price_set:
+        priced = (_price_facts(position), position.priced_at, position.priced_by, position.vat_rate)
+        _apply_price(
+            db, order, position, PositionInput(unit_price=data.unit_price, price_entered=data.price_entered),
+            actor_id=actor_id, article=article,
+        )
+        if _price_facts(position) == priced[0]:
+            position.priced_at, position.priced_by, position.vat_rate = priced[1], priced[2], priced[3]
 
 
 CHECK_STILL_FAILED = "service_order_check_failed_open"

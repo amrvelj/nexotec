@@ -104,3 +104,15 @@ describe("Topbar breadcrumb — the dashboard is the root, screens are links (KA
     expect(link.style.whiteSpace).toBe("nowrap");
   });
 });
+
+// KAN-946 (Anto, 2026-12-11, option 1): the breadcrumb takes the free space
+// right of the search when it needs it; the search stays centred while the
+// trail fits. Measured in a real browser by the layout lane
+// (`apps/dms/e2e-layout/topbarBreadcrumb.layout.ts`); here the tracks are pinned.
+describe("Topbar — the breadcrumb may take the space right of the search (KAN-946)", () => {
+  it("sizes the left track from half the free space up to the trail's own width; the right one gives way", () => {
+    const { container } = render(<Topbar breadcrumb={["Données de base", "Contacts", "Nouveau contact"]} />);
+    const columns = (container.querySelector("header") as HTMLElement).style.gridTemplateColumns;
+    expect(columns).toMatch(/^minmax\(calc\(.*\), auto\) auto minmax\(0(px)?, 1fr\)$/);
+  });
+});

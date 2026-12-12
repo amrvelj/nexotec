@@ -1,9 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { radius, shadow, slate, white, zIndex } from "../tokens";
+import { radius, shadow, slate, spacing, white, zIndex } from "../tokens";
 import { closeAllEntries, popEntry, pushEntry } from "./overlayStack";
 import { escapeBelongsToAPopupInside } from "./escapeOwnership";
 import { initialFocusTarget } from "./initialFocus";
+
+/** The layer's close button: its distance from the corner and its size, in px. */
+const CLOSE_BUTTON_INSET = 16;
+const CLOSE_BUTTON_SIZE = 32;
 
 export interface OverlayEntry {
   /** Unique per push — used as the React key and as the target of a
@@ -173,14 +177,14 @@ export function OverlayProvider({
             aria-label={closeLabel}
             style={{
               position: "fixed",
-              top: 16,
-              right: 16,
+              top: CLOSE_BUTTON_INSET,
+              right: CLOSE_BUTTON_INSET,
               zIndex: zIndex.overlay + index + 1,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              width: 32,
-              height: 32,
+              width: CLOSE_BUTTON_SIZE,
+              height: CLOSE_BUTTON_SIZE,
               border: `1px solid ${slate[2]}`,
               borderRadius: radius.full,
               background: white,
@@ -195,6 +199,29 @@ export function OverlayProvider({
         </div>
       ))}
     </OverlayContext.Provider>
+  );
+}
+
+// The layer's close button sits in the content's top-right corner (OverlayContent keeps clear of it).
+const CLOSE_BUTTON_CLEARANCE = CLOSE_BUTTON_INSET + CLOSE_BUTTON_SIZE + CLOSE_BUTTON_INSET;
+// The foot of the page, as the shell's main area leaves it (AppShell).
+const PAGE_FOOT = 60;
+
+/**
+ * KAN-948 — a screen shown in an overlay layer gets the page's padding there:
+ * the layer itself is bare (a configurator brings its own), so a detail screen
+ * pushed as `content` touched the window's edge. The same padding as the
+ * shell's main area (AppShell), with the right side kept clear of the layer's
+ * own close button.
+ */
+export function OverlayContent({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-overlay-content=""
+      style={{ padding: `${spacing.xl} ${CLOSE_BUTTON_CLEARANCE}px ${PAGE_FOOT}px ${spacing.xl}` }}
+    >
+      {children}
+    </div>
   );
 }
 

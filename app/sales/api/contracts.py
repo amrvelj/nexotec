@@ -13,7 +13,14 @@ from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.pagination import SortPageParams
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.core.updated_since import UpdatedSince
 from app.db import get_db, get_session_factory
@@ -29,10 +36,10 @@ from app.sales.schemas.contract import (
 from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsReplaceRequest
 from app.sales.schemas.offer import AttachValuationRequest, TradeInRequest
 from app.sales.services import contract as contract_service
+from app.sales.services import contract_reopen, vehicle_change
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
 from app.sales.services import trade_in as trade_in_service
-from app.sales.services import vehicle_change
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.invoice_handover import HandoverPlate
 from app.sales.services.priced_deal import compute_containers, vehicle_condition
@@ -40,7 +47,7 @@ from app.sales.services.priced_deal import compute_containers, vehicle_condition
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
 # KAN-869: every route reads the «sales_contracts» row first — every role but the technician (decision 7).
-router = APIRouter(tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_contracts"))])
+router = APIRouter(tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_contracts")), Depends(require_module_read(ReadModule.SALES))])
 settings = get_settings()
 
 CONTRACT_SORT_FIELDS: dict[str, object] = {
@@ -301,5 +308,33 @@ def cancel_contract(
     check_version(contract.version, if_match, entity_name="SalesContract")
     contract = contract_service.cancel_contract(
         db, contract=contract, reason=body.reason, actor_id=principal.user_id, session_factory=session_factory
+    )
+    return _contract_read(contract)
+
+
+@router.post("/sales/contracts/{contract_id}/reopen", response_model=ContractRead)
+def reopen_contract(
+    contract_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
+    contract cancelled before signing is pending again. 409
+    `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
+    contract stays closed), `offer_cancelled`, `offer_already_contracted`;
+    the buyer is held to the attach rules again (`contact_do_not_contact`,
+    `contact_merged`). Read without a lock here: the service locks the offer
+    before the contract (`sales.md`) and checks If-Match under that lock."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
+    contract = contract_reopen.reopen_contract(
+        db,
+        contract=contract,
+        version_seen=if_match,
+        group_id=principal.group_id,
+        actor_id=principal.user_id,
+        session_factory=session_factory,
     )
     return _contract_read(contract)

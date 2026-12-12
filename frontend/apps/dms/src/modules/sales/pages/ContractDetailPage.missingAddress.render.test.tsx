@@ -30,6 +30,7 @@ function renderWithBuyer(buyer: ContactRead) {
   const backend = installFakeBackend([
     { match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/cust-1$/, handler: () => buyer },
   ])
   renderWithProviders(

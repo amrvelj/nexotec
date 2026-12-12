@@ -39,6 +39,7 @@ function refuseConfirm(reason: string, extra: Record<string, unknown> = {}) {
   return installFakeBackend([
     { match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     {
       method: 'POST',
       match: /^\/sales\/contracts\/k1\/confirm$/,
@@ -148,6 +149,7 @@ describe('ContractDetailPage — the confirm refusal is surfaced and localised (
     installFakeBackend([
       { match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
       {
         method: 'POST',
         match: /^\/sales\/contracts\/k1\/confirm$/,
@@ -182,6 +184,7 @@ describe('ContractDetailPage — an empty contract (KAN-66 / G-67) disables conf
         handler: () => ({ ...CONTRACT, vehicleSource: null, grossPrice: null }),
       },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderPage()
 
@@ -200,6 +203,7 @@ describe('ContractDetailPage — an empty contract (KAN-66 / G-67) disables conf
         handler: () => ({ ...CONTRACT, vehicleSource: 'stock', grossPrice: '32000.00' }),
       },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderPage()
 
@@ -215,6 +219,7 @@ describe('ContractDetailPage — a legacy sale cannot be cancelled (KAN-147)', (
     installFakeBackend([
       { match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...CONTRACT, status: 'confirmed', isLegacy: true }) },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     const user = userEvent.setup()
     renderPage()
@@ -229,6 +234,7 @@ describe('ContractDetailPage — a legacy sale cannot be cancelled (KAN-147)', (
     installFakeBackend([
       { match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...CONTRACT, status: 'confirmed', isLegacy: false }) },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     const user = userEvent.setup()
     renderPage()
@@ -246,6 +252,7 @@ describe('ContractDetailPage — the trade-in figure carries its source (KAN-101
     installFakeBackend([
       { match: /^\/sales\/contracts\/k1$/, handler: () => withTradeIn },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
       { match: /^\/valuations\/val-42$/, handler: () => ({ id: 'val-42', source: 'manual', status: 'used' }) },
     ])
     renderPage()
@@ -269,6 +276,7 @@ describe('ContractDetailPage — the buyer is picked in the contract (KAN-307)',
     installFakeBackend([
       { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => NO_BUYER },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderPage()
 
@@ -285,6 +293,7 @@ describe('ContractDetailPage — the buyer is picked in the contract (KAN-307)',
     const backend = installFakeBackend([
       { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => NO_BUYER },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
       {
         method: 'GET',
         match: /^\/contacts$/,

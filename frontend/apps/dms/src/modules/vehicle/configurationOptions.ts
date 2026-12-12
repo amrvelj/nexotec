@@ -18,108 +18,157 @@ export interface SpecFieldDef {
   kind: SpecFieldKind
   /** reference list code, for `kind: 'ref'` */
   listCode?: string
-  /** KAN-459 — how the read-only technical block shows the value: the unit
-   * after the number (a label that already ends in `(<unit>)` drops it
-   * there), the column's scale for a DECIMAL, and `year` / `yearMonth` for
-   * a year (`2019`, never `2'019`) or a `YYYYMM` production month. */
+  /** The unit, shown inside the input at its right edge (KAN-923: never in
+   * the label) and after the number in the read-only sheet (KAN-459); the
+   * column's scale for a DECIMAL; and `year` / `yearMonth` for a year
+   * (`2019`, never `2'019`) or a `YYYYMM` production month. */
   unit?: string
   fractionDigits?: number
   display?: 'year' | 'yearMonth'
-  /** i18n key under `configurator.spec.<key>` — falls back to
-   * `catalogueBrowse.columns.<key>` where a label already exists */
+  /** The catalogue's list price and its year: entered in the configurator,
+   * left out of the read-only technical data — commercial data stays out of
+   * it on the stock detail (KAN-459). */
+  commercial?: true
 }
 
+/** KAN-923 (Anto, 2026-12-08, option 1; UI/UX Specification «Editable values
+ * and the vehicle spec sheet») — the spec sheet's six named, foldable
+ * sections, in this order, in the configurator's «Spezifikation» and in the
+ * read-only technical data of the stock page, Vehicle 360 and the offer. */
+export type SpecSectionId = 'vehicleType' | 'powertrain' | 'weights' | 'consumption' | 'dimensions' | 'registration'
+
+/** The sheet's fields that are the configuration's own, not the spec
+ * block's (ADR-071) nor one of the five coded fields. */
+export type ConfigurationSheetFieldKey =
+  | 'brandDisplayName'
+  | 'modelGroupName'
+  | 'variantName'
+  | 'vin'
+  | 'firstRegistrationDate'
+  | 'mileageKm'
+
+export type SpecSheetField =
+  | { source: 'spec'; def: SpecFieldDef }
+  | { source: 'coded'; key: CodedFieldKey }
+  | { source: 'configuration'; key: ConfigurationSheetFieldKey }
+
+export interface SpecSectionDef {
+  id: SpecSectionId
+  titleKey: string
+  fields: SpecSheetField[]
+}
+
+const spec = (def: SpecFieldDef): SpecSheetField => ({ source: 'spec', def })
+const coded = (key: CodedFieldKey): SpecSheetField => ({ source: 'coded', key })
+const own = (key: ConfigurationSheetFieldKey): SpecSheetField => ({ source: 'configuration', key })
+
 /**
- * FR-C-05 — every field of the ADR-071 spec block is enterable by hand.
- * Grouped for the form; the grouping matches the model's own comment
- * blocks. `kind` drives which input renders.
+ * FR-C-05 — every field of the ADR-071 spec block is enterable by hand; with
+ * the five coded fields and the configuration's own (VIN, first
+ * registration, mileage, a manual configuration's names) each sits in
+ * exactly one section (`configurationOptions.sections.test.ts`). `kind`
+ * drives which input renders. Fields that fit no section by name:
+ * the catalogue codes, the classifications and the catalogue list price sit
+ * with the type they describe («Fahrzeugtyp»), doors and seats with the
+ * wheelbase («Abmessungen»), the mileage with the first registration and the
+ * type-approval class («Zulassung»).
  */
-export const SPEC_FIELD_GROUPS: { titleKey: string; fields: SpecFieldDef[] }[] = [
+export const SPEC_SECTIONS: SpecSectionDef[] = [
   {
-    titleKey: 'configurator.spec.groups.identity',
+    id: 'vehicleType',
+    titleKey: 'configurator.spec.groups.vehicleType',
     fields: [
-      { key: 'modelTypeName', kind: 'text' },
-      { key: 'trimName', kind: 'text' },
-      { key: 'modelYear', kind: 'int', display: 'year' },
-      { key: 'productionFrom', kind: 'int', display: 'yearMonth' },
-      { key: 'productionTo', kind: 'int', display: 'yearMonth' },
-    ],
-  },
-  {
-    titleKey: 'configurator.spec.groups.powertrain',
-    fields: [
-      { key: 'engineCycle', kind: 'ref', listCode: 'engine_cycle' },
-      { key: 'displacementCcm', kind: 'int', unit: 'cm³' },
-      { key: 'cylinders', kind: 'int' },
-      { key: 'gears', kind: 'int' },
-      { key: 'ps', kind: 'int' },
-      { key: 'kw', kind: 'int' },
-      { key: 'totalPs', kind: 'int' },
-      { key: 'totalKw', kind: 'int' },
-      { key: 'systemKw', kind: 'int' },
-    ],
-  },
-  {
-    titleKey: 'configurator.spec.groups.classification',
-    fields: [
+      own('brandDisplayName'),
+      own('modelGroupName'),
+      own('variantName'),
+      coded('vehicleKind'),
+      coded('fuelType'),
+      coded('bodyStyle'),
+      coded('drivetrain'),
+      coded('transmission'),
+      spec({ key: 'modelTypeName', kind: 'text' }),
+      spec({ key: 'trimName', kind: 'text' }),
+      spec({ key: 'modelYear', kind: 'int', display: 'year' }),
+      spec({ key: 'productionFrom', kind: 'int', display: 'yearMonth' }),
+      spec({ key: 'productionTo', kind: 'int', display: 'yearMonth' }),
       // KAN-587: «Fahrzeugklasse» is the size class (Kleinwagen … Luxusklasse);
       // the type-approval class (M1, N1 …) is its own field and list.
-      { key: 'vehicleClass', kind: 'ref', listCode: 'vehicle_class' },
-      { key: 'homologationClass', kind: 'ref', listCode: 'homologation_class' },
-      { key: 'valuationClassification', kind: 'ref', listCode: 'valuation_classification' },
-      { key: 'emissionStandard', kind: 'ref', listCode: 'emission_standard' },
+      spec({ key: 'vehicleClass', kind: 'ref', listCode: 'vehicle_class' }),
+      spec({ key: 'valuationClassification', kind: 'ref', listCode: 'valuation_classification' }),
+      spec({ key: 'werkscode', kind: 'text' }),
+      spec({ key: 'importcode', kind: 'text' }),
+      spec({ key: 'basePrice', kind: 'chf', commercial: true }),
+      spec({ key: 'basePriceYear', kind: 'int', commercial: true }),
     ],
   },
   {
-    titleKey: 'configurator.spec.groups.dimensions',
+    id: 'powertrain',
+    titleKey: 'configurator.spec.groups.powertrain',
     fields: [
-      { key: 'doors', kind: 'int' },
-      { key: 'seats', kind: 'int' },
-      { key: 'weightEmptyKg', kind: 'int', unit: 'kg' },
-      { key: 'weightTotalKg', kind: 'int', unit: 'kg' },
-      { key: 'payloadKg', kind: 'int', unit: 'kg' },
-      { key: 'towingCapacityKg', kind: 'int', unit: 'kg' },
-      { key: 'wheelbaseMm', kind: 'int', unit: 'mm' },
+      spec({ key: 'engineCycle', kind: 'ref', listCode: 'engine_cycle' }),
+      spec({ key: 'displacementCcm', kind: 'int', unit: 'cm³' }),
+      spec({ key: 'cylinders', kind: 'int' }),
+      spec({ key: 'gears', kind: 'int' }),
+      spec({ key: 'ps', kind: 'int' }),
+      spec({ key: 'kw', kind: 'int' }),
+      spec({ key: 'totalPs', kind: 'int' }),
+      spec({ key: 'totalKw', kind: 'int' }),
+      spec({ key: 'systemKw', kind: 'int' }),
     ],
   },
   {
+    id: 'weights',
+    titleKey: 'configurator.spec.groups.weights',
+    fields: [
+      spec({ key: 'weightEmptyKg', kind: 'int', unit: 'kg' }),
+      spec({ key: 'weightTotalKg', kind: 'int', unit: 'kg' }),
+      spec({ key: 'payloadKg', kind: 'int', unit: 'kg' }),
+      spec({ key: 'towingCapacityKg', kind: 'int', unit: 'kg' }),
+    ],
+  },
+  {
+    id: 'consumption',
     titleKey: 'configurator.spec.groups.consumption',
     fields: [
-      { key: 'consumptionMixed', kind: 'decimal', unit: 'l/100 km', fractionDigits: 1 },
-      { key: 'consumptionUrban', kind: 'decimal', unit: 'l/100 km', fractionDigits: 1 },
-      { key: 'consumptionExtraUrban', kind: 'decimal', unit: 'l/100 km', fractionDigits: 1 },
-      { key: 'consumptionNorm', kind: 'ref', listCode: 'consumption_norm' },
-      { key: 'co2Gkm', kind: 'int', unit: 'g/km' },
-      { key: 'energyConsumptionKwh', kind: 'decimal', unit: 'kWh', fractionDigits: 1 },
-      { key: 'batteryCapacityKwh', kind: 'decimal', unit: 'kWh', fractionDigits: 2 },
-      { key: 'rangeKm', kind: 'int', unit: 'km' },
-      { key: 'tankCapacityL', kind: 'int', unit: 'l' },
+      spec({ key: 'consumptionMixed', kind: 'decimal', unit: 'l/100 km', fractionDigits: 1 }),
+      spec({ key: 'consumptionUrban', kind: 'decimal', unit: 'l/100 km', fractionDigits: 1 }),
+      spec({ key: 'consumptionExtraUrban', kind: 'decimal', unit: 'l/100 km', fractionDigits: 1 }),
+      spec({ key: 'consumptionNorm', kind: 'ref', listCode: 'consumption_norm' }),
+      spec({ key: 'co2Gkm', kind: 'int', unit: 'g/km' }),
+      spec({ key: 'emissionStandard', kind: 'ref', listCode: 'emission_standard' }),
+      spec({ key: 'energyConsumptionKwh', kind: 'decimal', unit: 'kWh', fractionDigits: 1 }),
+      spec({ key: 'batteryCapacityKwh', kind: 'decimal', unit: 'kWh', fractionDigits: 2 }),
+      spec({ key: 'rangeKm', kind: 'int', unit: 'km' }),
+      spec({ key: 'tankCapacityL', kind: 'int', unit: 'l' }),
     ],
   },
   {
-    titleKey: 'configurator.spec.groups.codes',
+    id: 'dimensions',
+    titleKey: 'configurator.spec.groups.dimensions',
     fields: [
-      { key: 'werkscode', kind: 'text' },
-      { key: 'importcode', kind: 'text' },
+      spec({ key: 'doors', kind: 'int' }),
+      spec({ key: 'seats', kind: 'int' }),
+      spec({ key: 'wheelbaseMm', kind: 'int', unit: 'mm' }),
     ],
   },
   {
-    titleKey: 'configurator.spec.groups.price',
+    id: 'registration',
+    titleKey: 'configurator.spec.groups.registration',
     fields: [
-      { key: 'basePrice', kind: 'chf' },
-      { key: 'basePriceYear', kind: 'int' },
+      own('vin'),
+      own('firstRegistrationDate'),
+      own('mileageKm'),
+      spec({ key: 'homologationClass', kind: 'ref', listCode: 'homologation_class' }),
     ],
   },
 ]
 
-export const ALL_SPEC_FIELDS: SpecFieldDef[] = SPEC_FIELD_GROUPS.flatMap((g) => g.fields)
+/** The spec block's fields of a section, in its order. */
+export function specFieldsOf(section: SpecSectionDef): SpecFieldDef[] {
+  return section.fields.flatMap((f) => (f.source === 'spec' ? [f.def] : []))
+}
 
-/** KAN-459 — the read-only technical block (PRD-Stock FR-I-07 block 2):
- * the same registry, grouped the same way, minus the commercial `price`
- * group — commercial data stays last and collapsed on the stock detail. */
-export const TECHNICAL_SPEC_GROUPS: { titleKey: string; fields: SpecFieldDef[] }[] = SPEC_FIELD_GROUPS.filter(
-  (g) => g.titleKey !== 'configurator.spec.groups.price',
-)
+export const ALL_SPEC_FIELDS: SpecFieldDef[] = SPEC_SECTIONS.flatMap(specFieldsOf)
 
 /** KAN-96 — the five coded fields. They sit on the configuration itself,
  * not in the spec block (exactly like `CatalogueVariantRead`), and each
@@ -143,11 +192,12 @@ export const SPEC_REF_LIST_CODES: string[] = Array.from(
 )
 
 /** i18n key for a spec field's label — reuse the catalogue-browse column
- * label where it exists, else `configurator.spec.fields.<key>`. */
+ * label where it exists, else `configurator.spec.fields.<key>`. A column
+ * header that names its unit («Hubraum (cm³)», the grid's cells show bare
+ * numbers) is not reused: the sheet's label never names one (KAN-923). */
 const CATALOGUE_LABEL_KEYS = new Set([
   'trimName',
   'engineCycle',
-  'displacementCcm',
   'cylinders',
   'gears',
   'ps',
@@ -156,7 +206,6 @@ const CATALOGUE_LABEL_KEYS = new Set([
   'emissionStandard',
   'doors',
   'seats',
-  'co2Gkm',
   'basePrice',
   'modelYear',
   'productionFrom',

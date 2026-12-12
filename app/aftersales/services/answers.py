@@ -135,7 +135,7 @@ def _keep_lines(
     actor_id: uuid.UUID,
 ) -> None:
     """ADR-278 (1), check 213: every line of the job is copied beside the answer — text,
-    kind, quantity, unit, the price as typed and as shown, the VAT rate — so the order shows
+    kind, article, quantity, unit, the price as typed and as shown, the VAT rate — so the order shows
     what the customer answered whatever the lines become. A copy, never a link."""
 
     for position in sorted(positions, key=lambda p: (p.sort_index, p.id)):
@@ -145,6 +145,8 @@ def _keep_lines(
         quantity = (
             None if position.kind is PositionKind.TEXT
             else Decimal(1) if position.kind is PositionKind.LABOUR_FIXED
+            # KAN-964 PR-4: an article's quantity in its unit.
+            else position.quantity if position.kind is PositionKind.ARTICLE
             else position.time_quantity
         )
         db.add(
@@ -161,6 +163,10 @@ def _keep_lines(
                 quantity=quantity,
                 time_unit=position.time_unit if position.kind is PositionKind.LABOUR_TIME else None,
                 work_units_per_hour=position.work_units_per_hour if position.kind is PositionKind.LABOUR_TIME else None,
+                # KAN-964 PR-4 (ADR-278 (1)): the article and its unit, as they stood.
+                article_id=position.article_id,
+                article_number=position.article_number,
+                unit_label=position.unit_label,
                 unit_price=position.unit_price,
                 price_entered=position.price_entered,
                 vat_rate=position.vat_rate,
@@ -242,6 +248,8 @@ def _publish_stopped(
                 "orderNumber": order.order_number,
                 "jobId": str(job.id),
                 "jobName": job.name,
+                # KAN-1121: n of «Ergänzung n» beside the plain name, null on any other job (ADR-345).
+                "jobAdditionNumber": job.addition_number,
                 "hoursBilled": job.hours_billed,
                 "stoppedAt": job.stopped_at.isoformat() if job.stopped_at else None,
                 "stoppedBy": str(job.stopped_by) if job.stopped_by else None,

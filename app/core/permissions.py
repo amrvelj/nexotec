@@ -28,7 +28,8 @@ to prevent.
 import dataclasses
 import enum
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from types import MappingProxyType
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
@@ -246,31 +247,303 @@ for _name, _capability in CAPABILITY_MATRIX.items():
     )
 
 
-def _reads(cap: Capability, *, roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:
+# --- What a role may read is the Betrieb's setting (KAN-872, ADR-348) -----------------------
+
+
+class ReadModule(str, enum.Enum):
+    """The modules of the sidebar a Betrieb sets reading for, per role (KAN-872 Q1 A; the Dealer
+    Administration PRD, «Read access per role»). Kontakte and Fahrzeuge are listed because the
+    screen shows them, as fixed «immer lesbar» rows (Q3 A, ADR-348): no setting can close them."""
+
+    STOCK = "stock"  # Bestand
+    SALES = "sales"  # Verkauf
+    VALUATIONS = "valuations"  # Bewertungen
+    WORKSHOP = "workshop"  # Werkstatt
+    CONTACTS = "contacts"  # Kontakte — always readable
+    VEHICLES = "vehicles"  # Fahrzeuge — always readable
+
+
+ALWAYS_READABLE_MODULES: frozenset[ReadModule] = frozenset({ReadModule.CONTACTS, ReadModule.VEHICLES})
+CONFIGURABLE_READ_MODULES: tuple[ReadModule, ...] = tuple(m for m in ReadModule if m not in ALWAYS_READABLE_MODULES)
+# The rows of the setting: every functional role. Platform staff pass every gate and the manager
+# flag is no row — the manager reads every module with prices, as the matrix gives him (ADR-348).
+CONFIGURABLE_READ_ROLES: tuple[AccessRole, ...] = tuple(r for r in AccessRole if r is not AccessRole.PLATFORM_ADMIN)
+
+# The matrix rows each switch covers (Q1 A: «each covers every matrix row of that module»). A row
+# of no module here keeps the matrix's read cell for every Betrieb — Kontakte and Fahrzeuge
+# (contacts, vehicle MDM, configurations) among them, since they are always readable. The
+# technician's phone (`workshop_clock`) is his own work, not a read of the workshop: it stays the
+# matrix's, so a technician keeps his phone whatever the workshop switch says (KAN-869 is his
+# default, ADR-348). Administration rows served from platform's own routes (`labour_rates`, read
+# by the desk and by finance) stay the matrix's too: they are Verwaltung's, not the module's. Every
+# row listed has a non-empty `read_roles` (tests pin it): a stored
+# «may read» opens a row to a role, never a manager-only one.
+READ_MODULE_ROWS: dict[ReadModule, frozenset[str]] = {
+    ReadModule.STOCK: frozenset(
+        {
+            "stock_items",
+            "stock_acquisition",
+            "stock_condition",
+            "stock_vin_correction",
+            "wagenbuch",
+            "marketplace_publishing",
+            "stock_reservation",
+        }
+    ),
+    ReadModule.SALES: frozenset({"sales_offers", "sales_contracts", "contract_lifecycle", "commercial_figures"}),
+    ReadModule.VALUATIONS: frozenset({"valuations", "valuation_use_reversal"}),
+    ReadModule.WORKSHOP: frozenset(
+        {
+            "service_orders",
+            "planner",
+            "planner_resources",
+            "service_packages",
+            "parts",
+            "parts_articles",
+            "parts_master_data",
+            "parts_purchase_prices",
+        }
+    ),
+}
+_MODULE_OF_ROW: dict[str, ReadModule] = {row: module for module, rows in READ_MODULE_ROWS.items() for row in rows}
+# A row that is itself a price: a stored setting opens it only «mit Preisen» (Q2 B — the purchase
+# price and cost of parts are private figures). Hiding money fields inside a response is PR-3's.
+PRICE_ROWS: frozenset[str] = frozenset({"parts_purchase_prices"})
+
+
+@dataclasses.dataclass(frozen=True)
+class ReadSetting:
+    """One cell of the setting: «darf lesen» and «mit Preisen». `with_prices` never holds
+    without `may_read`."""
+
+    may_read: bool
+    with_prices: bool
+
+
+# The Betrieb's stored cells, by (role, module); a cell not stored is the default.
+ReadSettings = Mapping[tuple[AccessRole, ReadModule], ReadSetting]
+_NO_SETTINGS: ReadSettings = MappingProxyType({})
+
+
+def _matrix_reads(role: AccessRole, row: str) -> bool:
+    """Does the permission matrix alone let this role read the row — the one copy of that rule."""
+
+    return CAPABILITY_MATRIX[row].read_roles is None or role in (CAPABILITY_MATRIX[row].read_roles or frozenset())
+
+
+def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
+    """No stored cell: today's matrix (ADR-348). A role reads a module by default when it reads
+    any of the module's rows, with prices; Kontakte and Fahrzeuge every role."""
+
+    if module in ALWAYS_READABLE_MODULES:
+        return ReadSetting(may_read=True, with_prices=True)
+
+    def matrix_reads(row: str) -> bool:
+        return _matrix_reads(role, row)
+
+    reads = any(matrix_reads(row) for row in READ_MODULE_ROWS[module])
+    # «Mit Preisen» only when the matrix shows the role the module's private figures too (the
+    # review of 2026-12-11): finance reads workshop orders but no purchase price, so its default
+    # is «darf lesen, ohne Preise». A default may still read only part of a module
+    # (`default_is_partial`); a stored «darf lesen» opens all of it (ADR-349).
+    prices = reads and all(matrix_reads(row) for row in READ_MODULE_ROWS[module] & PRICE_ROWS)
+    return ReadSetting(may_read=reads, with_prices=prices)
+
+
+def default_is_partial(role: AccessRole, module: ReadModule) -> bool:
+    """The default reads some rows of the module but not all (today on Werkstatt: parts and the
+    auditor read the orders but not the planner; finance only the orders). Stored, «darf lesen»
+    opens every row — so the default is reported as partial, never as the same state as a stored
+    «darf lesen» (ADR-349). Worked out from the matrix, never listed."""
+
+    if module in ALWAYS_READABLE_MODULES:
+        return False
+    rows = READ_MODULE_ROWS[module]
+    reads = [_matrix_reads(role, r) for r in rows]
+    return any(reads) and not all(reads)
+
+
+def effective_read_setting(role: AccessRole, module: ReadModule, settings: ReadSettings) -> ReadSetting:
+    if module in ALWAYS_READABLE_MODULES:
+        return ReadSetting(may_read=True, with_prices=True)
+    return settings.get((role, module)) or default_read_setting(role, module)
+
+
+def _sees_everything(roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:
+    return AccessRole.PLATFORM_ADMIN in roles or is_dealer_manager
+
+
+def readable_modules(
+    *, roles: frozenset[AccessRole], is_dealer_manager: bool, settings: ReadSettings = _NO_SETTINGS
+) -> dict[ReadModule, bool]:
+    """The modules these roles read in the Betrieb, each with whether prices are shown — the
+    session's `readableModules`. A user with several roles reads a module if any of them may, with
+    prices if any of those has them (ADR-348); the manager and platform staff read every module
+    with prices."""
+
+    out: dict[ReadModule, bool] = {}
+    for module in ReadModule:
+        if _sees_everything(roles, is_dealer_manager) or module in ALWAYS_READABLE_MODULES:
+            out[module] = True
+            continue
+        cells = [effective_read_setting(role, module, settings) for role in roles if role in CONFIGURABLE_READ_ROLES]
+        if any(cell.may_read for cell in cells):
+            out[module] = any(cell.may_read and cell.with_prices for cell in cells)
+    return out
+
+
+def reads_module(
+    module: ReadModule, *, roles: frozenset[AccessRole], is_dealer_manager: bool, settings: ReadSettings = _NO_SETTINGS
+) -> bool:
+    return module in readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
+
+
+def _role_reads_row(role: AccessRole, capability: str, cap: Capability, settings: ReadSettings) -> bool:
+    module = _MODULE_OF_ROW.get(capability)
+    stored = settings.get((role, module)) if module is not None else None
+    if stored is None:
+        return cap.read_roles is None or role in cap.read_roles
+    if not stored.may_read or (capability in PRICE_ROWS and not stored.with_prices):
+        return False
+    return cap.read_roles is None or bool(cap.read_roles)
+
+
+def _reads(
+    cap: Capability,
+    *,
+    roles: frozenset[AccessRole],
+    is_dealer_manager: bool,
+    capability: str | None = None,
+    settings: ReadSettings = _NO_SETTINGS,
+) -> bool:
     if AccessRole.PLATFORM_ADMIN in roles:
         return True
-    if cap.read_roles is None or roles & cap.read_roles:
+    if capability is not None and capability in _MODULE_OF_ROW:
+        if any(_role_reads_row(role, capability, cap, settings) for role in roles):
+            return True
+    elif cap.read_roles is None or roles & cap.read_roles:
         return True
     return cap.manager_can_read and is_dealer_manager
 
 
-def may_read(capability: str, *, roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:
-    """The matrix's read cell for these roles — the one rule `require_read` enforces, for a
-    route that shows part of a record only to who may read another row (KAN-963: an article's
-    purchase price behind `parts_purchase_prices`)."""
+def may_read(
+    capability: str,
+    *,
+    roles: frozenset[AccessRole],
+    is_dealer_manager: bool,
+    settings: ReadSettings = _NO_SETTINGS,
+) -> bool:
+    """The read cell for these roles — the one rule `require_read` enforces, for a route that
+    shows part of a record only to who may read another row (KAN-963: an article's purchase price
+    behind `parts_purchase_prices`). `settings` are the Betrieb's stored cells
+    (`read_settings_of`); without them, the defaults."""
 
-    return _reads(CAPABILITY_MATRIX[capability], roles=roles, is_dealer_manager=is_dealer_manager)
+    return _reads(
+        CAPABILITY_MATRIX[capability],
+        roles=roles,
+        is_dealer_manager=is_dealer_manager,
+        capability=capability,
+        settings=settings,
+    )
+
+
+# Reads a Betrieb's stored cells. Registered by platform at import time
+# (app.platform.organisation.services.role_read_access): core never imports a bounded context, so
+# the setting arrives as a callback, the way the entitlement version reader below does.
+ReadSettingsReader = Callable[[Session, uuid.UUID], ReadSettings]
+_read_settings_reader: ReadSettingsReader | None = None
+_READ_SETTINGS_MEMO = "nexotec.read_settings"
+
+
+def set_read_settings_reader(reader: ReadSettingsReader) -> None:
+    global _read_settings_reader
+    _read_settings_reader = reader
+
+
+def read_settings_of(db: Session, principal: Principal) -> ReadSettings:
+    """The stored cells of the principal's active Betrieb — none read for the manager and platform
+    staff, who read everything whatever they say."""
+
+    if _sees_everything(principal.roles, principal.is_dealer_manager):
+        return _NO_SETTINGS
+    if _read_settings_reader is None:
+        raise RuntimeError("read settings: no reader registered (platform not loaded)")
+    # One read per session and Betrieb: the module gate, the row gate and a route's own price
+    # check (an article line's cost, a part's purchase price) share it, so a request asks the
+    # table once (the statement ceilings, KAN-996/KAN-1039). A write of a cell forgets it.
+    memo = db.info.setdefault(_READ_SETTINGS_MEMO, {})
+    if principal.tenant_id not in memo:
+        memo[principal.tenant_id] = _read_settings_reader(db, principal.tenant_id)
+    return memo[principal.tenant_id]
+
+
+def forget_read_settings(db: Session, dealership_id: uuid.UUID) -> None:
+    """Drop the session's memo of a Betrieb's stored cells — called by the writer of a cell."""
+
+    db.info.get(_READ_SETTINGS_MEMO, {}).pop(dealership_id, None)
+
+
+def principal_read_settings(
+    principal: Principal = Depends(get_current_principal), db: Session = Depends(get_db)
+) -> ReadSettings:
+    """Dependency: the active Betrieb's stored cells, read once per request (FastAPI caches a
+    dependency within one request, so the module gate and the row gate share the read)."""
+
+    return read_settings_of(db, principal)
 
 
 def require_read(capability: str):
-    """Dependency factory: `Depends(require_read("contacts"))`."""
+    """Dependency factory: `Depends(require_read("contacts"))`. A row of a module the Betrieb sets
+    reading for (`READ_MODULE_ROWS`) asks the Betrieb's setting; every other row the matrix."""
 
     cap = CAPABILITY_MATRIX[capability]
 
-    def _check(principal: Principal = Depends(get_current_principal)) -> Principal:
-        if _reads(cap, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+    if capability not in _MODULE_OF_ROW:
+
+        def _check(principal: Principal = Depends(get_current_principal)) -> Principal:
+            if _reads(cap, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager):
+                return principal
+            raise ForbiddenError(f"Not permitted to read '{capability}'.")
+
+        return _check
+
+    def _check_setting(
+        principal: Principal = Depends(get_current_principal),
+        settings: ReadSettings = Depends(principal_read_settings),
+    ) -> Principal:
+        if _reads(
+            cap,
+            roles=principal.roles,
+            is_dealer_manager=principal.is_dealer_manager,
+            capability=capability,
+            settings=settings,
+        ):
             return principal
         raise ForbiddenError(f"Not permitted to read '{capability}'.")
+
+    return _check_setting
+
+
+def require_module_read(module: ReadModule):
+    """Dependency factory for a router of a module the Betrieb sets reading for:
+    `APIRouter(dependencies=[Depends(require_entitlement(...)), Depends(require_module_read(ReadModule.X))])`.
+
+    A role that may not read the module gets 403 on every route of it, the writes included
+    (ADR-348) — the setting never grants a write (writing stays the matrix's), it closes the
+    module. Declared after the entitlement gate, so a module switched off stays 404 (D-A-04).
+    By default every role that writes a row of the module also reads one, so the gate changes
+    nothing until the Betrieb stores a cell."""
+
+    if module in ALWAYS_READABLE_MODULES:
+        raise ValueError(f"{module.value} is always readable; it has no gate.")
+
+    def _check(
+        principal: Principal = Depends(get_current_principal),
+        settings: ReadSettings = Depends(principal_read_settings),
+    ) -> Principal:
+        if reads_module(module, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager, settings=settings):
+            return principal
+        raise ForbiddenError(f"Not permitted to read the module '{module.value}'.")
 
     return _check
 
@@ -287,14 +560,25 @@ def may_write(capability: str, *, roles: frozenset[AccessRole], is_dealer_manage
     return cap.manager_can_write and is_dealer_manager
 
 
-def writable_capabilities(*, roles: frozenset[AccessRole], is_dealer_manager: bool) -> list[str]:
+def writable_capabilities(
+    *, roles: frozenset[AccessRole], is_dealer_manager: bool, settings: ReadSettings = _NO_SETTINGS
+) -> list[str]:
     """KAN-430 (Anto, 2026-10-30, option A): the matrix rows these roles may
     write, for the SPA to hide an action the user's role may never use —
     computed here so the frontend never keeps a second role table. The
     server's gates stay the authority; a standard-text delegation (FR-A-28)
-    opens a category beyond what this list says."""
+    opens a category beyond what this list says. A row of a module the Betrieb's
+    setting closes to these roles is left out (KAN-872): `require_module_read`
+    refuses every route of it, writes included. By default every writer of such
+    a row reads its module, so without stored cells the list is the matrix's."""
 
-    return sorted(name for name in CAPABILITY_MATRIX if may_write(name, roles=roles, is_dealer_manager=is_dealer_manager))
+    readable = readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
+    return sorted(
+        name
+        for name in CAPABILITY_MATRIX
+        if may_write(name, roles=roles, is_dealer_manager=is_dealer_manager)
+        and (name not in _MODULE_OF_ROW or _MODULE_OF_ROW[name] in readable)
+    )
 
 
 def require_write(capability: str):

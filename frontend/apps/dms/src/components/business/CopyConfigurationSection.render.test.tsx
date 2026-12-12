@@ -158,7 +158,7 @@ describe('CopyConfigurationSection (KAN-220)', () => {
     expect(table.getByText('Hinweis am Empfang')).toBeInTheDocument()
     expect(table.getByText('Wartezeit')).toBeInTheDocument()
     expect(
-      table.getByText('Der Wert passt nicht mehr zu dieser Einstellung und gilt dort als nicht gesetzt.'),
+      table.getByText('Der Wert passt nicht mehr zu dieser Einstellung und gilt dort als nicht angegeben.'),
     ).toBeInTheDocument()
     expect(table.getAllByText('Einstellungen')).toHaveLength(2)
   })

@@ -68,8 +68,16 @@ class MailLinkLeg(str, enum.Enum):
 
 
 class DeliveryStatus(str, enum.Enum):
+    """`sent` and `failed` are the send's own answer (KAN-217 PR-5); the
+    providers' delivery reports move a sent message forward (PR-8):
+    sent → delivered → read (WhatsApp only), or sent → undelivered. A report
+    never moves a status back (`services/delivery_reports.py`)."""
+
     SENT = "sent"
     FAILED = "failed"
+    DELIVERED = "delivered"
+    UNDELIVERED = "undelivered"
+    READ = "read"
 
 
 class DeliveryChannel(str, enum.Enum):
@@ -172,6 +180,18 @@ class MessageDelivery(PrimaryKeyMixin, TimestampMixin, TenantScopedMixin, Base):
             " OR (channel <> 'email' AND connection_id IS NOT NULL)",
             name="ck_integration_message_delivery_channel_source",
         ),
+        # KAN-217 PR-8: an SMS's delivery report names its delivery by the
+        # one-time callback token's hash — at most one row holds a hash.
+        Index(
+            "uq_integration_message_delivery_callback_token_hash",
+            "callback_token_hash",
+            unique=True,
+            postgresql_where=text("callback_token_hash IS NOT NULL"),
+            sqlite_where=text("callback_token_hash IS NOT NULL"),
+        ),
+        # A WhatsApp report names its message by Meta's `wamid`, matched
+        # within the connection the report arrived on only.
+        Index("ix_integration_message_delivery_connection_provider_message", "connection_id", "provider_message_id"),
     )
 
     channel: Mapped[DeliveryChannel] = mapped_column(StoredEnum(DeliveryChannel, length=16), nullable=False)
@@ -217,7 +237,13 @@ class MessageDelivery(PrimaryKeyMixin, TimestampMixin, TenantScopedMixin, Base):
     # A closed code when failed (`provider_unavailable`, `provider_refused`, ...); never the provider's text.
     failure_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     provider_message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    # The provider's own first status word (`queued`, `accepted`), an
-    # identifier only; delivery reports update it later (KAN-217 PR-7).
+    # The provider's own status word (`queued`, `accepted`; after a delivery
+    # report `delivered`, `undelivered`, `failed`, `read`), an identifier only.
     provider_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     sent_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), nullable=False)
+    # KAN-217 PR-8: when a delivery report last moved `status`.
+    status_updated_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # The SHA-256 (hex) of the random one-time token an SMS's status callback
+    # URL carries; never the token. Cleared once a final report arrived, so
+    # the token is used up.
+    callback_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)

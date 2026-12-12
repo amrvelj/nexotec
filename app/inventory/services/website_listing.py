@@ -188,6 +188,17 @@ def unlist_from_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | N
     return row
 
 
+def unlist_in_transaction(db: Session, *, item: StockItem, actor_id: uuid.UUID | None) -> bool:
+    """KAN-766: the car off the website inside the caller's transaction
+    (never commits) — the storno's own write. True when it was listed."""
+
+    row = get_listing(db, item, for_update=True)
+    if row is None or not row.is_listed:
+        return False
+    _unlist(db, item, row, actor_id)
+    return True
+
+
 def _unlist(db: Session, item: StockItem, row: StockItemWebsiteListing, actor_id: uuid.UUID | None) -> None:
     row.is_listed = False
     row.unlisted_at = utcnow()

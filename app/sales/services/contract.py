@@ -27,12 +27,14 @@ from app.inventory.public import release, reserve_for_contract
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
+from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services import ownership
 from app.sales.services.configuration_reference import publish_held_configurations
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
+from app.sales.services.contract_events import contract_envelope
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes, financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.invoice_handover import HandoverPlate, handover_payload, swiss_today
@@ -40,6 +42,7 @@ from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import has_trade_in, require_editable, require_pending
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
+from app.sales.services.versions import record_contract_version
 from app.valuation.public import consume_valuation_for_contract
 
 _EVENT_PRODUCER = "sales"
@@ -444,12 +447,6 @@ def _pricing_snapshot(contract: SalesContract) -> dict:
     }
 
 
-def contract_envelope(contract: SalesContract) -> dict[str, str]:
-    """ADR-253 (KAN-926): the keys every `sales.contract.*` fact carries."""
-
-    return {"contractId": str(contract.id), "contractNumber": contract.contract_number}
-
-
 def _stock_item_named(contract: SalesContract) -> dict[str, str | None]:
     """ADR-253: the stock item a contract on a stock car names, by id and by
     its stock number (the contract's three-column copy); null otherwise."""
@@ -690,6 +687,8 @@ def confirm_contract(
         contract.updated_by = actor_id
         contract.version += 1
         db.flush()
+        # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
+        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED)
 
         publish(
             db,

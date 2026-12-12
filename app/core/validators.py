@@ -386,3 +386,30 @@ class _DecimalStringSchema:
 
 
 DecimalStr = Annotated[Decimal, BeforeValidator(_refuse_json_number), _DecimalStringSchema()]
+
+
+# KAN-1111: a Kontrollschild typed outside the plate register (a valuation's
+# plate, a configuration's) is kept in the register's one spelling when it is
+# a Swiss plate — the canton, a space, 1 to 6 digits without a leading zero:
+# «ZH 348117», as `vehicle/services/plate.py::normalise_kontrollschild`
+# stores it and the SPA's `shared/plate.ts::formatPlate` prints it. Anything
+# else (a foreign or trade plate) is kept as typed, trimmed: the register is
+# the place that refuses, never a valuation.
+_SWISS_PLATE_RE = re.compile(r"^([A-Z]{2})([1-9]\d{0,5})$")
+
+
+def compact_plate(value: str) -> str:
+    """The plate without case, spaces, dots or dashes — what two spellings of
+    one plate share («zh-348 117» and «ZH 348117» → «ZH348117»)."""
+
+    return re.sub(r"[\s.\-]", "", value.upper())
+
+
+def normalise_plate_spelling(value: str | None) -> str | None:
+    if value is None:
+        return None
+    typed = value.strip()
+    match = _SWISS_PLATE_RE.fullmatch(compact_plate(typed))
+    if match and match.group(1) in CANTON_CODES:
+        return f"{match.group(1)} {match.group(2)}"
+    return typed or None

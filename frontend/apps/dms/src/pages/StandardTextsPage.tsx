@@ -3,7 +3,6 @@ import { Alert, Button, Group, Paper, Skeleton, Stack, Tabs, Text, Title } from 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router-dom'
 import {
   Badge,
   ColumnConfigPanel,
@@ -29,6 +28,7 @@ import { SUPPORTED_LANGUAGES, toSwissLocale, type SupportedLanguage } from '../i
 import { TEXT_CATEGORY_VALUES } from '../userOptions'
 import { columnRegistryOf } from '../utils/columnRegistry'
 import { formatDateTime } from '../utils/format'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const standardTextsKey = (dealershipId: string) => ['standard-texts', dealershipId]
 
@@ -70,7 +70,7 @@ export function StandardTextsPage() {
   const columnPanelLabels = useColumnPanelLabels()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs)
-  const [params, setParams] = useSearchParams()
+  const [params, patchSearchParams] = useSearchParamsPatch()
   const category = (TEXT_CATEGORY_VALUES as string[]).includes(params.get('category') ?? '')
     ? (params.get('category') as StandardTextCategory)
     : 'document'
@@ -197,14 +197,7 @@ export function StandardTextsPage() {
 
   const chooseCategory = (value: string | null) => {
     if (!value) return
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        next.set('category', value)
-        return next
-      },
-      { replace: true },
-    )
+    patchSearchParams({ category: value })
   }
 
   return (

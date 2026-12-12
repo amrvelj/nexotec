@@ -15,7 +15,7 @@ function field(emptyDisplay?: React.ReactNode) {
       <InlineEditField
         value=""
         isEmpty
-        emptyLabel="Nicht gesetzt"
+        editLabel="Wert bearbeiten" emptyLabel="Nicht angegeben"
         emptyDisplay={emptyDisplay}
         onSave={async () => {}}
         describeError={() => "x"}
@@ -26,7 +26,7 @@ function field(emptyDisplay?: React.ReactNode) {
 
 describe("InlineEditField's empty display (ADR-220)", () => {
   it("draws the caller's empty display instead of the italic label, and still opens for editing", async () => {
-    field(<span data-testid="badge">Nicht gesetzt</span>);
+    field(<span data-testid="badge">Nicht angegeben</span>);
     const badge = screen.getByTestId("badge");
     expect(badge.style.fontStyle).toBe("");
     await userEvent.setup().click(badge);
@@ -35,6 +35,6 @@ describe("InlineEditField's empty display (ADR-220)", () => {
 
   it("without one, empty is the italic label", () => {
     field();
-    expect(screen.getByText("Nicht gesetzt").style.fontStyle).toBe("italic");
+    expect(screen.getByText("Nicht angegeben").style.fontStyle).toBe("italic");
   });
 });

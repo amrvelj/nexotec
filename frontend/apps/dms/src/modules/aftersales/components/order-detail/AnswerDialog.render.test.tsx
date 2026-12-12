@@ -214,7 +214,8 @@ describe('D8 — the customer\'s answer (KAN-811)', () => {
     renderPage()
 
     const row = await screen.findByTestId('position-pos-2')
-    await user.click(within(row).getByRole('button', { name: t('serviceOrder.positions.delete') }))
+    await user.click(within(row).getByRole('button', { name: t('common.rowActionsLabel') }))
+    await user.click(await screen.findByRole('menuitem', { name: t('serviceOrder.positions.delete') }))
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.positions.confirmDelete') }))
     expect(await within(dialog).findByText(t('apiRefusal.reasons.service_order_job_clocked_confirm', { names: 'Marco Mechaniker' }))).toBeInTheDocument()

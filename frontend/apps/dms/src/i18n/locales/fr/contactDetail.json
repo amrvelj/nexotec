@@ -68,7 +68,6 @@
       "contactGroups": "Groupes de contacts",
       "roles": "Rôles"
     },
-    "notSet": "Non renseigné",
     "addressRequiredForContract": "Aucune adresse enregistrée — requise avant de pouvoir confirmer un contrat.",
     "addressForm": {
       "street": "Rue",
@@ -92,7 +91,8 @@
       "title": "Retirer le rôle client ?",
       "body": "Le contact perd son statut et son conseiller ; tous deux relèvent du rôle client. L’historique conserve la modification.",
       "confirm": "Retirer le rôle"
-    }
+    },
+    "enterAddress": "Saisir l'adresse"
   },
   "contactPoints": {
     "phoneNumbers": "Numéros de téléphone",

@@ -60,14 +60,18 @@ describe('contact address — detail screen (ADR-067, KAN-30)', () => {
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument()
   })
 
-  it('renders "Not set" for a missing address, and labels canton as derived', async () => {
+  it('offers «Adresse erfassen» with its pencil at rest for a missing address, and labels canton as derived', async () => {
     installFakeBackend(infraRoutes(null))
     renderDetail()
 
     await screen.findAllByText(i18n.t('contactDetail.overview.cards.address'))
-    // The address line and the canton row both fall back to the same
-    // empty-state label — both inside the Address card.
-    expect(within(addressCard()).getAllByText(i18n.t('contactDetail.overview.notSet')).length).toBe(2)
+    // KAN-923: the empty address line offers its action («Adresse erfassen»,
+    // pencil at rest); the derived canton, which nobody edits, reads the
+    // shared empty wording.
+    expect(within(addressCard()).getByText(i18n.t('contactDetail.overview.enterAddress'))).toBeInTheDocument()
+    expect(within(addressCard()).getByText(i18n.t('common.notSet'))).toBeInTheDocument()
+    const action = within(addressCard()).getByText(i18n.t('contactDetail.overview.enterAddress'))
+    expect(action.closest('[data-inline-editable]')?.querySelector('[data-inline-edit-pencil]')).not.toBeNull()
     expect(within(addressCard()).getByText(i18n.t('contactDetail.overview.fields.cantonDerived'))).toBeInTheDocument()
   })
 
@@ -109,9 +113,8 @@ describe('contact address — detail screen (ADR-067, KAN-30)', () => {
     const user = userEvent.setup()
 
     await screen.findAllByText(i18n.t('contactDetail.overview.cards.address'))
-    // The address line (AddressField's own clickable span) renders before
-    // the canton row within the same card.
-    await user.click(within(addressCard()).getAllByText(i18n.t('contactDetail.overview.notSet'))[0])
+    // The empty address line offers its action (KAN-923).
+    await user.click(within(addressCard()).getByText(i18n.t('contactDetail.overview.enterAddress')))
     await user.type(screen.getByLabelText(i18n.t('contactDetail.overview.addressForm.street')), 'Marktgasse')
     await user.type(screen.getByLabelText(i18n.t('contactDetail.overview.addressForm.houseNumber')), '5')
     await user.type(screen.getByLabelText(i18n.t('contactDetail.overview.addressForm.postalCode')), '3011')
@@ -222,7 +225,7 @@ describe('contact address — detail screen (ADR-067, KAN-30)', () => {
     const user = userEvent.setup()
 
     await screen.findAllByText(i18n.t('contactDetail.overview.cards.address'))
-    await user.click(within(addressCard()).getAllByText(i18n.t('contactDetail.overview.notSet'))[0])
+    await user.click(within(addressCard()).getByText(i18n.t('contactDetail.overview.enterAddress')))
     const street = screen.getByLabelText(i18n.t('contactDetail.overview.addressForm.street'))
     await user.type(street, 'Marktgase')
     await user.type(screen.getByLabelText(i18n.t('contactDetail.overview.addressForm.houseNumber')), '5')
@@ -287,7 +290,7 @@ describe('contact address — detail screen (ADR-067, KAN-30)', () => {
     const keys = () => backend.callsTo(/^\/contacts\/c1\/addresses$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
 
     await screen.findAllByText(i18n.t('contactDetail.overview.cards.address'))
-    await user.click(within(addressCard()).getAllByText(i18n.t('contactDetail.overview.notSet'))[0])
+    await user.click(within(addressCard()).getByText(i18n.t('contactDetail.overview.enterAddress')))
     await enter()
     await save()
     expect(await screen.findByText(i18n.t('contactDetail.errors.failedToSave'))).toBeInTheDocument()
@@ -299,7 +302,7 @@ describe('contact address — detail screen (ADR-067, KAN-30)', () => {
     await save()
     await waitFor(() => expect(backend.callsTo(/^\/contacts\/c1\/addresses\/addr-1$/, 'DELETE')).toHaveLength(1))
 
-    await user.click((await within(addressCard()).findAllByText(i18n.t('contactDetail.overview.notSet')))[0])
+    await user.click(await within(addressCard()).findByText(i18n.t('contactDetail.overview.enterAddress')))
     await enter()
     await save()
     await waitFor(() => expect(keys()).toHaveLength(2))

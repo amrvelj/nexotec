@@ -3,7 +3,7 @@ import { Checkbox, Group, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, 
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { InlineEditField, KeyValueRow, OverviewCard, chfInlineEditor, purple, radius, slate, white } from '@nexotec/ui-kit'
+import { InlineEditDisplay, InlineEditField, KeyValueRow, OverviewCard, chfInlineEditor, purple, radius, slate, white } from '@nexotec/ui-kit'
 import { BlockingFactsStrip } from './BlockingFactsStrip'
 import {
   translatedEmailTypeOptions,
@@ -94,12 +94,16 @@ function TextField({
   reloadLabel,
   emptyLabel,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   return (
     <KeyValueRow label={label}>
       <InlineEditField
         value={value ?? ''}
         isEmpty={!value}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         onSave={(raw) => onSaveField({ [patchKey]: raw.trim() || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
         isConflict={isConflict}
@@ -122,12 +126,16 @@ function DateField({
   locale,
   emptyLabel,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   return (
     <KeyValueRow label={label}>
       <InlineEditField
         value={value ? formatDateOnly(value, locale) : ''}
         isEmpty={!value}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -176,6 +184,9 @@ function SelectField({
   /** Shown, never edited — a field the user's role may not write (KAN-464 Q3). */
   readOnly?: boolean
 }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const displayLabel = options.find((o) => o.value === value)?.label
   if (readOnly) {
     return (
@@ -190,6 +201,7 @@ function SelectField({
         value={displayLabel ?? ''}
         isEmpty={!value}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -220,6 +232,9 @@ function WebsiteField({
   onSaveField,
   emptyLabel,
 }: Pick<FieldProps, 'onSaveField' | 'emptyLabel'> & { label: string; value: string | null }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const [draft, setDraft] = useState(value ?? '')
   const [editing, setEditing] = useState(false)
   const commit = () => {
@@ -242,14 +257,15 @@ function WebsiteField({
           <a href={value} target="_blank" rel="noreferrer noopener" style={{ color: purple[6] }}>
             {value}
           </a>
-          <button type="button" onClick={() => { setDraft(value); setEditing(true) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: slate[4], fontSize: 12 }}>
+          <button type="button" aria-label={editLabel} onClick={() => { setDraft(value); setEditing(true) }} style={{ border: 'none', background: 'none', cursor: 'pointer', color: slate[4], fontSize: 12 }}>
             ✎
           </button>
         </Group>
       ) : (
-        <span onClick={() => { setDraft(''); setEditing(true) }} style={{ cursor: 'pointer', fontStyle: 'italic', color: slate[3] }}>
-          {emptyLabel}
-        </span>
+        // KAN-923: the kit's look of an editable value — the pencil at rest.
+        <InlineEditDisplay isEmpty emptyLabel={emptyLabel} editLabel={editLabel} onStartEdit={() => { setDraft(''); setEditing(true) }}>
+          {null}
+        </InlineEditDisplay>
       )}
     </KeyValueRow>
   )
@@ -271,6 +287,9 @@ function MoneyField({
   reloadLabel,
   emptyLabel,
 }: FieldProps & { label: string; value: string | null; patchKey: keyof ContactUpdateInput }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const asNumber = value != null && value !== '' ? Number(value) : null
   return (
     <KeyValueRow label={label}>
@@ -278,6 +297,7 @@ function MoneyField({
         value={asNumber != null && !Number.isNaN(asNumber) ? formatCurrencyChf(asNumber) : ''}
         isEmpty={value == null || value === ''}
         emptyLabel={emptyLabel}
+        editLabel={editLabel}
         editValue={value ?? ''}
         onSave={(raw) => onSaveField({ [patchKey]: raw.trim() || null } as Partial<ContactUpdateInput>)}
         describeError={describeError}
@@ -298,6 +318,9 @@ function NotesField({
   onSaveField,
   emptyLabel,
 }: Pick<FieldProps, 'onSaveField' | 'emptyLabel'> & { label: string; value: string | null }) {
+  const { t } = useTranslation()
+  // KAN-1113: the value is a button named for the field it edits.
+  const editLabel = t('common.editField', { field: label })
   const [draft, setDraft] = useState(value ?? '')
   const [editing, setEditing] = useState(false)
   return (
@@ -316,15 +339,18 @@ function NotesField({
           }}
         />
       ) : (
-        <span
-          onClick={() => {
+        // KAN-923: the kit's look of an editable value — the pencil at rest.
+        <InlineEditDisplay
+          isEmpty={!value}
+          emptyLabel={emptyLabel}
+        editLabel={editLabel}
+          onStartEdit={() => {
             setDraft(value ?? '')
             setEditing(true)
           }}
-          style={{ cursor: 'pointer', whiteSpace: 'pre-wrap', fontStyle: value ? undefined : 'italic', color: value ? undefined : slate[3] }}
         >
-          {value || emptyLabel}
-        </span>
+          <span style={{ whiteSpace: 'pre-wrap' }}>{value}</span>
+        </InlineEditDisplay>
       )}
     </KeyValueRow>
   )
@@ -492,9 +518,16 @@ function AddressField({
     : ''
   return (
     <KeyValueRow label={t('contactDetail.overview.fields.address')}>
-      <span onClick={startEdit} style={{ cursor: 'pointer', fontStyle: addr ? undefined : 'italic', color: addr ? undefined : slate[3] }}>
-        {addr ? line : t('contactDetail.overview.notSet')}
-      </span>
+      {/* KAN-923: the kit's look of an editable value — the pencil at rest, «Adresse erfassen» when empty. */}
+      <InlineEditDisplay
+        isEmpty={!addr}
+        emptyLabel={t('common.notSet')}
+        editLabel={t('common.editField', { field: t('contactDetail.overview.fields.address') })}
+        emptyAction={t('contactDetail.overview.enterAddress')}
+        onStartEdit={startEdit}
+      >
+        {line}
+      </InlineEditDisplay>
     </KeyValueRow>
   )
 }
@@ -518,7 +551,7 @@ export function OverviewTab({
 }: OverviewTabProps) {
   const { t } = useTranslation()
   const { describeError, reloadLabel } = useInlineEditRefusal()
-  const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('contactDetail.overview.notSet') }
+  const fieldProps: FieldProps = { onSaveField, isConflict, onReload, describeError, reloadLabel, locale, emptyLabel: t('common.notSet') }
   const f = t('contactDetail.overview.fields', { returnObjects: true }) as Record<string, string>
   // KAN-50 / D-24 — everyone who may advise in the acting Betrieb (its
   // active users and its active members, KAN-410), for the advisor picker.
@@ -692,7 +725,7 @@ export function OverviewTab({
             waiting to be filled in (KAN-30). */}
         <KeyValueRow label={f.cantonDerived}>
           <span style={{ fontStyle: contact.address?.addressCanton ? undefined : 'italic', color: contact.address?.addressCanton ? undefined : slate[3] }}>
-            {contact.address?.addressCanton ?? t('contactDetail.overview.notSet')}
+            {contact.address?.addressCanton ?? t('common.notSet')}
           </span>
         </KeyValueRow>
       </OverviewCard>

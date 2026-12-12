@@ -17,11 +17,13 @@
   "kind": {
     "labour_fixed": "Labour",
     "labour_time": "Labour",
-    "text": "Text"
+    "text": "Text",
+    "article": "Article"
   },
   "kindDetail": {
     "labour_fixed": "fixed price",
-    "labour_time": "by time"
+    "labour_time": "by time",
+    "article": "Art. no. {{number}}"
   },
   "timeUnit": {
     "hours": "h",
@@ -46,7 +48,8 @@
     "reception": "Reception",
     "planning": "Planning",
     "work": "Work & time",
-    "billing": "Billing"
+    "billing": "Billing",
+    "parts": "Parts"
   },
   "actions": {
     "open": "Open",
@@ -108,7 +111,8 @@
     "kinds": {
       "labour": "Labour",
       "text": "Text",
-      "package": "From the catalogue"
+      "package": "From the catalogue",
+      "article": "Article"
     },
     "text": "Description",
     "labourCategory": "Labour category",
@@ -140,7 +144,10 @@
       "category": "Choose a labour category.",
       "time": "Enter the time.",
       "price": "Enter a price.",
-      "package": "Choose a package."
+      "package": "Choose a package.",
+      "article": "Choose an article.",
+      "quantity": "Enter a quantity above zero.",
+      "articlePrice": "Enter a price."
     },
     "unitMoved": "This position was entered in {{entry}}; the business now works in {{now}}. A changed time is entered in {{now}}.",
     "grossPreview": "Worked out from the other price, for display only; the price entered last is the one saved.",
@@ -373,6 +380,11 @@
     "note": "Note",
     "noteMissing": "A failed check needs a note: what is not right?",
     "none": "No quality check yet.",
+    "selfCheck": "Self-check",
+    "selfCheckReason": "Reason for the self-check",
+    "selfCheckReasonMissing": "You worked on this order: say why you check it yourself.",
+    "selfCheckNotice": "You worked on this order. With a reason you check it yourself; the check is shown as «Self-check», with the reason, your name and the time.",
+    "selfCheckLine": "Self-check: {{reason}}",
     "refusal": {
       "service_order_frozen": "The order is closed; it can no longer be checked.",
       "service_order_check_work_not_done": "The check is possible once all work is done.",
@@ -492,5 +504,48 @@
     "takenOver": "Accepted and taken over into “{{name}}”.",
     "takenOverPart": "The accepted changes are taken over into “{{name}}”; a no or a stop concerns only the lines here.",
     "more": "+{{net}} · +{{gross}} incl. VAT more than accepted"
+  },
+  "articleDialog": {
+    "search": "Search article",
+    "searchPlaceholder": "Article number or name",
+    "searchError": "The articles could not be searched.",
+    "noHits": "No active article found.",
+    "textHint": "Left empty, the line carries the article's name.",
+    "number": "Article number",
+    "unit": "Unit",
+    "priceNet": "Price per unit, net",
+    "priceGross": "Price per unit, incl. VAT",
+    "proposal": "Proposed: {{source}} ({{entered}})",
+    "noProposal": "No proposal: enter the price, net or incl. VAT.",
+    "proposalAgain": "On save, the price the article proposes now applies.",
+    "source": "Price: {{source}}",
+    "entered": {
+      "net": "net",
+      "gross": "incl. VAT"
+    },
+    "withoutAsking": "May be added without asking",
+    "unchecked": "New, not checked",
+    "inHouse": "In the house, not ordered",
+    "purchasePrice": "Cost net: {{amount}}"
+  },
+  "articlePriceSource": {
+    "manual": "price set on the article",
+    "list": "list price",
+    "purchase_markup": "purchase price with markup",
+    "typed": "typed"
+  },
+  "parts": {
+    "empty": "There is no article on this order.",
+    "columns": {
+      "job": "Group",
+      "number": "Art. no.",
+      "text": "Description",
+      "quantity": "Quantity",
+      "unitPriceNet": "Price net",
+      "lineNet": "Net",
+      "lineGross": "Incl. VAT",
+      "cost": "Cost"
+    },
+    "costMissing": "Cost missing"
   }
 }

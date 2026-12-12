@@ -60,6 +60,8 @@ _ALLOWED: dict[str, str] = {
     ),
     "app/platform/identity/session_guard.py::enforce_open_dealership": _BY_ID,
     "app/platform/organisation/services/contact_group.py::set_contact_group_enabled": _BY_ID + " (a row lock)",
+    "app/platform/organisation/services/role_read_access.py::set_cell": _BY_ID + " (a row lock)",
+    "app/platform/organisation/services/role_read_access.py::reset_cell": _BY_ID + " (a row lock)",
     "app/platform/organisation/services/dealership.py::get_dealership_for_update_or_404": _BY_ID,
     "app/platform/organisation/services/dealership.py::list_dealerships_by_ids": (
         "a user's home and memberships by id, for the session's Betrieb list — staff's home is the platform tenant"

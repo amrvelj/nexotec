@@ -1,12 +1,11 @@
 import type { LABEL_FIELD } from '../../../../hooks/useReferenceValueOptions'
-import type { CODED_FIELDS, SPEC_FIELD_GROUPS } from '../../configurationOptions'
+import type { CODED_FIELDS } from '../../configurationOptions'
 import type { ReferenceValueRead } from '../../../../api/types'
 import type { Draft } from './configuratorDraft'
 
 export type RefLabelRows = Record<string, { valueCode: string; label: string; active: boolean }[] | null>
 export type CodedValueRows = Record<string, ReferenceValueRead[] | null>
 export type LabelField = (typeof LABEL_FIELD)[keyof typeof LABEL_FIELD]
-export type SpecFieldGroupDef = (typeof SPEC_FIELD_GROUPS)[number]
 export type CodedFieldDef = (typeof CODED_FIELDS)[number]
 
 // --- field rules (pure; KAN-335) -------------------------------------

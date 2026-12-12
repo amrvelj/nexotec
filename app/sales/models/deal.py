@@ -108,6 +108,11 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     # KAN-553 (ADR-115): the live entity's «Fahrzeug im Lager geändert» flag,
     # for the grid's filter and marker.
     vehicle_changed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # KAN-928: when a contract row's contract was signed (null on an offer's
+    # row and for an unsigned contract) — so a row menu can disable
+    # «Wieder öffnen» on a contract signed and then cancelled, with its
+    # reason, before the click (ADR-061), as the contract's own page does.
+    contract_signed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
 # KAN-740 (ADR-190): the deal list's sort by responsible seller runs under the text sort collation;

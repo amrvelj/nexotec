@@ -14,6 +14,7 @@ from app.aftersales.models.order_planning import NoShowEnd, NoShowMenuRefusal, O
 from app.aftersales.models.service_order import (
     AnswerChannel,
     AnswerResult,
+    ArticlePriceSource,
     BillingCategory,
     JobAnswerState,
     LabourTimeUnit,
@@ -72,16 +73,23 @@ class JobUpdate(CamelModel):
 
 
 class PositionCreate(CamelModel):
-    """D13 «Position»: labour at a fixed price, labour by time, or text.
+    """D13 «Position»: labour at a fixed price, labour by time, text, or an article.
 
     Labour names its category. By time, `time` is typed in the Betrieb's unit
     at the order's location (hours or work units); `timeUnit`, when sent, is
     the unit the screen showed, and a different unit in force is refused
     rather than read in the wrong one. A price left out is proposed from the
-    Betrieb's labour rates (by time); a typed price leads, net or gross."""
+    Betrieb's labour rates (by time); a typed price leads, net or gross.
+
+    KAN-964 PR-4: an article names `articleId` and its `quantity` in the
+    article's unit; a price left out is the one Parts proposes now (decision
+    105); an empty `text` is the article's name."""
 
     kind: PositionKind
-    text: str = Field(max_length=1000)
+    text: str = Field(default="", max_length=1000)
+    # KAN-964 PR-4: the article position's article and quantity (a decimal string).
+    article_id: uuid.UUID | None = None
+    quantity: DecimalStr | None = None
     labour_category_id: uuid.UUID | None = None
     time: DecimalStr | None = None
     time_unit: LabourTimeUnit | None = None
@@ -95,9 +103,11 @@ class PositionCreate(CamelModel):
 
 class PositionUpdate(CamelModel):
     """Change a position. A field left out stays; `unitPrice: null` on labour
-    by time takes the proposed rate again."""
+    by time takes the proposed rate again, on an article the price Parts
+    proposes now. An article line's `quantity` is its own (KAN-964 PR-4)."""
 
     text: str | None = Field(default=None, max_length=1000)
+    quantity: DecimalStr | None = None
     labour_category_id: uuid.UUID | None = None
     time: DecimalStr | None = None
     time_unit: LabourTimeUnit | None = None
@@ -127,10 +137,14 @@ class ServiceOrderAnswersCreate(CamelModel):
 
 
 class QualityCheckCreate(CamelModel):
-    """D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note."""
+    """D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note. Somebody who
+    clocked on the order gives `selfCheckReason` and the check is a «Selbstkontrolle» (ruling
+    227, KAN-1103); optional, so no client breaks. A reason from somebody who did not clock on the
+    order is not kept: his check is not a self-check (a stale dialog never makes one)."""
 
     passed: bool
     note: str | None = Field(default=None, max_length=1000)
+    self_check_reason: str | None = Field(default=None, max_length=1000)
 
 
 class ArrivalCreate(CamelModel):
@@ -234,6 +248,27 @@ class LabourTimeRead(CamelModel):
     hours: Decimal
 
 
+class PositionArticleRead(CamelModel):
+    """KAN-964 PR-4: the article of an article line — Parts' id, our number and its name as the
+    line keeps them (refreshed nightly on an open order), the unit's name, «in the house»."""
+
+    article_id: uuid.UUID
+    number: str
+    name: str
+    unit: str
+    in_house: bool
+
+
+class PositionCostRead(CamelModel):
+    """KAN-964 PR-4 (decisions 103, 104): an article line's cost, net — per unit and for the line,
+    to the Rappen. `missing`: no purchase price was kept; the cost counts as 0 («cost missing»).
+    Only with «see purchase prices and cost» (section 3.19; check 153): null otherwise."""
+
+    unit_cost: Decimal
+    line_cost: Decimal
+    missing: bool
+
+
 class PositionRead(CamelModel):
     id: uuid.UUID
     job_id: uuid.UUID
@@ -280,6 +315,12 @@ class PositionRead(CamelModel):
     done_by_label: str | None = None
     done_recorded_by_label: str | None = None
     done_reason: str | None = None
+    # KAN-964 PR-4: an article line's article, its quantity in the article's unit, where its price
+    # came from (ruling 18), and its cost (null without «see purchase prices and cost»).
+    article: PositionArticleRead | None = None
+    quantity: Decimal | None = None
+    price_source: ArticlePriceSource | None = None
+    cost: PositionCostRead | None = None
 
 
 class AmountRead(CamelModel):
@@ -307,6 +348,39 @@ class JobAnswerLineRead(CamelModel):
     line_gross: Decimal | None
     # KAN-1005 PR-6: on an «Ergänzung», the accepted line this one asked to change as a whole.
     replaces_position_id: uuid.UUID | None = None
+    # KAN-964 PR-4 (ADR-278 (1)): an article line's article and unit as they stood.
+    article_id: uuid.UUID | None = None
+    article_number: str | None = None
+    unit: str | None = None
+
+
+class OrderArticleProposalRead(CamelModel):
+    """The price a new line of the article would take now (decision 105), as Parts keeps it (net
+    or with VAT, P7) and from where (ruling 18)."""
+
+    amount: Decimal
+    entered: PriceEntry
+    source: ArticlePriceSource
+
+
+class OrderArticleRead(CamelModel):
+    """KAN-964 PR-4: an article as the line dialog finds it for this order (at the order's
+    location). `proposal` null: no price — the advisor types; a proposal worked out from the
+    purchase price is left out, with `purchasePrice`, for a reader without «see purchase prices
+    and cost» (ruling 198)."""
+
+    article_id: uuid.UUID
+    number: str
+    name: str
+    unit: str
+    unit_takes_decimals: bool
+    article_group_name: str
+    may_add_without_asking: bool
+    in_house: bool
+    kept_on_shelf: bool
+    is_unchecked: bool
+    proposal: OrderArticleProposalRead | None
+    purchase_price: Decimal | None
 
 
 class JobAnswerRead(CamelModel):
@@ -429,6 +503,9 @@ class ServiceOrderSummary(CamelModel):
     advisor_user_id: uuid.UUID | None = None
     advisor_label: str | None = None
     waiting_for_answer: bool
+    # KAN-1136: a group can take an answer (a live job not stopped; check 150: one without a
+    # position can). False → the row menu disables «Antwort erfassen» with its reason.
+    has_answerable_job: bool
     created_at: dt.datetime
     # KAN-813, criterion 5: worked out, read from its projection; no endpoint sets it.
     workshop_status: WorkshopStatus = WorkshopStatus.PLANNED
@@ -457,7 +534,7 @@ class ServiceOrderSummary(CamelModel):
 class QualityCheckRefusal(str, enum.Enum):
     """Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
     no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
-    the server's answer to the POST, not the order's."""
+    `qualityCheckSelf` (ruling 227), not a refusal: he checks with a reason."""
 
     SERVICE_ORDER_FROZEN = "service_order_frozen"
     WORK_NOT_DONE = "service_order_check_work_not_done"
@@ -466,7 +543,8 @@ class QualityCheckRefusal(str, enum.Enum):
 
 
 class QualityCheckRead(CamelModel):
-    """One quality check (KAN-815, check 34): who, when, passed or not, the note."""
+    """One quality check (KAN-815, check 34): who, when, passed or not, the note; a
+    «Selbstkontrolle» with its reason (ruling 227, KAN-1103)."""
 
     id: uuid.UUID
     passed: bool
@@ -474,6 +552,8 @@ class QualityCheckRead(CamelModel):
     checked_by: uuid.UUID
     checked_by_label: str
     checked_at: dt.datetime
+    self_check: bool = False
+    self_check_reason: str | None = None
 
 
 class StayOrderRead(CamelModel):
@@ -714,6 +794,9 @@ class ServiceOrderRead(ServiceOrderSummary):
     quality_checks: list[QualityCheckRead] = Field(default_factory=list)
     # KAN-815 (D10): whether a check can be recorded now, or why not (null: it can).
     quality_check_refusal: QualityCheckRefusal | None = None
+    # Ruling 227 (KAN-1103): the reader clocked on this order — his check is a «Selbstkontrolle»
+    # and D10 asks him for the reason. False when the read names no reader.
+    quality_check_self: bool = False
     updated_at: dt.datetime
 
 

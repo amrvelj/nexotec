@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery } from '@tanstack/react-query'
@@ -37,7 +37,8 @@ import type { SalesDealPage, SalesDealRead } from '../../../api/types'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
-import { buildDealRowActions, useCancelOffer, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
+import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
+import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -55,7 +56,7 @@ export function SalesListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams, patchSearchParams] = useSearchParamsPatch()
 
   const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
   // § ADR-056 — search/sort/type-filter are the shareable-URL slice; the
@@ -70,19 +71,7 @@ export function SalesListPage() {
   // one more equality predicate in the URL, applied by the server.
   const vehicleChanged = searchParams.get('vehicle') === 'changed'
 
-  const updateUrl = (patch: Record<string, string | null>) => {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(patch)) {
-          if (value === null) next.delete(key)
-          else next.set(key, value)
-        }
-        return next
-      },
-      { replace: true }
-    )
-  }
+  const updateUrl = patchSearchParams
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)
@@ -257,6 +246,8 @@ export function SalesListPage() {
   const offerLifecycle = useOfferLifecycle()
   // KAN-944 — «Offerte stornieren» on a draft or sent offer's row.
   const offerCancel = useCancelOffer()
+  // KAN-928 — «Wieder öffnen» on a cancelled contract's row.
+  const contractLifecycle = useContractLifecycle()
   const takeOverRow = (row: SalesDealRead) =>
     void takeOver.takeOver(row.entityType, row.entityType === 'contract' ? (row.contractId ?? row.id) : (row.offerId ?? row.id))
 
@@ -287,6 +278,11 @@ export function SalesListPage() {
       {offerLifecycle.error && (
         <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={offerLifecycle.clearError}>
           {offerLifecycle.error}
+        </Alert>
+      )}
+      {contractLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractLifecycle.clearError}>
+          {contractLifecycle.error}
         </Alert>
       )}
       {offerLifecycle.dialog}
@@ -450,6 +446,9 @@ export function SalesListPage() {
               onDeleteOffer: (offerId) => offerLifecycle.askDelete(offerId, row.number),
               cancellingOffer: offerCancel.pendingOfferId === row.offerId,
               onCancelOffer: (offerId) => offerCancel.askCancel(offerId, row.number),
+              canWriteContracts: canCreateContract,
+              contractLifecycleBusy: contractLifecycle.pendingContractId === row.contractId,
+              onReopenContract: (contractId) => void contractLifecycle.reopen(contractId),
             })
           }
         />

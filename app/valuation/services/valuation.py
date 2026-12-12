@@ -27,7 +27,13 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityErr
 from app.core.outbox import OutboxEvent, publish
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.sorting import build_page_for_sort
-from app.core.validators import is_chassis_number, normalise_vin, require_vin_or_pre_1981_chassis_number
+from app.core.validators import (
+    compact_plate,
+    is_chassis_number,
+    normalise_plate_spelling,
+    normalise_vin,
+    require_vin_or_pre_1981_chassis_number,
+)
 from app.valuation.models.contract_carry import ContractCarryState
 from app.valuation.models.valuation import (
     Valuation,
@@ -268,7 +274,8 @@ def create_valuation(
         vehicle_make=vehicle_make,
         vehicle_model=vehicle_model,
         vehicle_trim=_from_configuration(data.vehicle_trim, "variant_name"),
-        vehicle_plate=_from_configuration(data.vehicle_plate, "licence_plate"),
+        # KAN-1111: a Swiss plate in the register's one spelling, «ZH 348117»; anything else as typed.
+        vehicle_plate=normalise_plate_spelling(_from_configuration(data.vehicle_plate, "licence_plate")),
         vehicle_vin=stored_vin,
         vehicle_first_registration=first_registration,
         mileage=mileage,
@@ -712,11 +719,21 @@ def list_valuations(
 
     if q:
         like = f"%{q}%"
+        # KAN-1111: a plate is found in any spelling — «ZH 348117», «zh348117», «ZH-348 117» — and finds a
+        # valuation stored before its spelling was normalised, so both sides are compared compacted.
+        compact_q = compact_plate(q)
+        plate_matches = (
+            func.replace(func.replace(func.replace(func.upper(Valuation.vehicle_plate), " ", ""), ".", ""), "-", "").like(
+                f"%{compact_q}%"
+            )
+            if compact_q
+            else Valuation.vehicle_plate.ilike(like)
+        )
         stmt = stmt.where(
             or_(
                 Valuation.valuation_number.ilike(like),
                 Valuation.vehicle_vin.ilike(like),
-                Valuation.vehicle_plate.ilike(like),
+                plate_matches,
                 Valuation.contact_label.ilike(like),
                 # KAN-922: ⌘K finds a valuation by its car too (make or model).
                 Valuation.vehicle_make.ilike(like),

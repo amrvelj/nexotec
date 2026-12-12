@@ -61,7 +61,7 @@
     "hint": "Saisissez une nouvelle valeur uniquement pour le(s) champ(s) à remplacer — le renouvellement remplace, il ne lit jamais la valeur actuelle.",
     "savedBeforeRefusal": "Déjà renouvelés : {{slots}}. Refusé pour « {{refused}} » :",
     "titleSet": "Définir les secrets — {{name}}",
-    "notSet": "non défini"
+    "notSet": "non renseigné"
   },
   "columns": {
     "dealership": "Entreprise",
@@ -112,5 +112,19 @@
       "pneu": "Pneus et jantes",
       "energielabel": "Étiquette énergie"
     }
+  },
+  "deliveryReports": {
+    "label": "Accusés de remise",
+    "ready": "Configurés",
+    "notSetUp": "Non configurés — les messages restent «Envoyé»",
+    "unavailable": "Pas encore disponibles — les messages restent «Envoyé»",
+    "webhookUrl": "URL du webhook",
+    "verifyToken": "Jeton de vérification",
+    "copy": "Copier",
+    "copied": "Copié",
+    "metaSteps": "Dans votre app Meta, sous WhatsApp › Configuration, saisissez l'URL du webhook et le jeton de vérification, abonnez-vous au champ «messages» et indiquez ici la clé secrète de votre app (Paramètres de l'app › Général).",
+    "appSecretHint": "Facultatif. Seuls les accusés de remise en ont besoin ; WhatsApp envoie aussi sans.",
+    "title": "Configurer les accusés de remise — {{provider}}",
+    "done": "Terminé"
   }
 }

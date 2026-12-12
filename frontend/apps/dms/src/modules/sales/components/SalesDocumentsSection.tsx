@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, UnstyledButton } from '@mantine/core'
 import { FileText, Send } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DocumentPreview } from '@nexotec/ui-kit'
+import { Badge, DocumentPreview, type BadgeTone } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
@@ -34,6 +34,19 @@ export interface SalesDocumentsSectionProps {
  * marginPanel`) — this component intentionally renders `marginPanel`-free
  * until then.
  */
+/**
+ * KAN-217 PR-8: the delivery chip follows the providers' reports — «Gesendet»
+ * until one arrives, then «Zugestellt», on WhatsApp «Gelesen» (Anto,
+ * 2026-12-11, Q1 option 2), or «Nicht zugestellt».
+ */
+const DELIVERY_TONES: Record<string, BadgeTone> = {
+  sent: 'informational',
+  delivered: 'success',
+  read: 'success',
+  undelivered: 'destructive',
+  failed: 'destructive',
+}
+
 export function SalesDocumentsSection({
   ownerType,
   ownerId,
@@ -128,6 +141,8 @@ export function SalesDocumentsSection({
       const created = await api.post<SalesDocumentRead>(path, undefined, generateKey.headers([path]))
       generateKey.renew()
       await queryClient.invalidateQueries({ queryKey: ['sales-documents', ownerType, ownerId] })
+      // FR-S-13 (KAN-928 PR-3): a generation writes a version too.
+      void queryClient.invalidateQueries({ queryKey: ['sales-versions', ownerType, ownerId] })
       setSelectedId(created.id)
     } catch (err) {
       setGenerateError(generateRefusalMessage(err))
@@ -144,7 +159,7 @@ export function SalesDocumentsSection({
   }
 
   const deliveryChip = (delivery: SalesDocumentDeliveryRead) => (
-    <Badge tone={delivery.status === 'sent' ? 'success' : 'destructive'} dot>
+    <Badge tone={DELIVERY_TONES[delivery.status] ?? 'slate'} dot>
       {t('salesDocuments.send.chip', {
         status: t(`salesDocuments.send.status.${delivery.status}`),
         channel: t(`salesDocuments.send.channel.${delivery.channel}`),

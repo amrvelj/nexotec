@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ActionIcon, Button, Group, Paper, Stack, Table, Text, Tooltip } from '@mantine/core'
 import { CircleStop, FileText, History, Pencil, Plus, Tag, Trash2, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, type BadgeTone } from '@nexotec/ui-kit'
+import { Badge, RowMenu, type BadgeTone, type RowMenuGroups } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
   JobAnswerState,
@@ -11,7 +11,7 @@ import type {
   ServiceOrderRead,
 } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf } from '../../../../utils/format'
+import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { ConfirmDeleteDialog, JobNameDialog } from './OrderDialogs'
@@ -87,6 +87,12 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   const quantity = (position: ServiceOrderPositionRead) => {
     if (position.kind === 'text') return ''
     if (position.kind === 'labour_fixed') return '1'
+    // KAN-964 PR-4: an article's quantity in its unit.
+    if (position.kind === 'article') {
+      if (position.quantity == null) return '—'
+      const shown = formatNumber(decimal(position.quantity))
+      return position.article ? `${shown} ${position.article.unit}` : shown
+    }
     return position.time ? formatLabourTime(t, position.time.quantity, position.time.unit) : '—'
   }
 
@@ -121,6 +127,33 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
   // stop — mirrored with its reason; the server decides (`service_order_check_failed_open`).
   const heldReason = t('apiRefusal.reasons.service_order_check_failed_open')
   const jobHoldsFail = (job: ServiceOrderJobRead) => job.positions.some((position) => position.holdsFailedCheck)
+
+  const positionMenu = (job: ServiceOrderJobRead, position: ServiceOrderPositionRead): RowMenuGroups => {
+    const editReason = reasonFor(job)
+    const deleteReason = editReason ?? (position.holdsFailedCheck ? heldReason : null)
+    // KAN-964 PR-5: an article line is changed in D13's «Artikel», as every other line.
+    return {
+      edit: [
+        {
+          label: t('serviceOrder.positions.edit'),
+          icon: <Pencil size={14} />,
+          onClick: () => setPending({ kind: 'position', jobId: job.id, position }),
+          disabled: editReason !== null,
+          disabledReason: editReason ?? undefined,
+          shortcut: 'edit',
+        },
+      ],
+      destructive: [
+        {
+          label: t('serviceOrder.positions.delete'),
+          icon: <Trash2 size={14} />,
+          onClick: () => setPending({ kind: 'deletePosition', position }),
+          disabled: deleteReason !== null,
+          disabledReason: deleteReason ?? undefined,
+        },
+      ],
+    }
+  }
 
   const jobCard = (job: ServiceOrderJobRead) => (
     <Paper key={job.id} withBorder radius="md" data-testid={`job-${job.id}`}>
@@ -221,7 +254,9 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                   {position.kind !== 'text' && (
                     <Text size="xs" c="dimmed">
                       {[
-                        t(`serviceOrder.kindDetail.${position.kind}`),
+                        position.kind === 'article'
+                          ? t('serviceOrder.kindDetail.article', { number: position.article?.number ?? '' })
+                          : t(`serviceOrder.kindDetail.${position.kind}`),
                         position.labourCategoryLabel,
                         position.kind === 'labour_fixed' && position.time
                           ? formatLabourTime(t, position.time.quantity, position.time.unit)
@@ -250,23 +285,9 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(position.lineNet)}</Table.Td>
                 <Table.Td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>{money(position.lineGross)}</Table.Td>
                 {canWrite && (
-                  <Table.Td style={{ whiteSpace: 'nowrap' }}>
-                    <Group gap={2} wrap="nowrap" justify="flex-end">
-                      <IconAction
-                        label={t('serviceOrder.positions.edit')}
-                        disabledReason={reasonFor(job)}
-                        onClick={() => setPending({ kind: 'position', jobId: job.id, position })}
-                      >
-                        <Pencil size={16} />
-                      </IconAction>
-                      <IconAction
-                        label={t('serviceOrder.positions.delete')}
-                        disabledReason={reasonFor(job) ?? (position.holdsFailedCheck ? heldReason : null)}
-                        onClick={() => setPending({ kind: 'deletePosition', position })}
-                      >
-                        <Trash2 size={16} />
-                      </IconAction>
-                    </Group>
+                  <Table.Td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    {/* KAN-950 (ADR-061): a position's actions are its row menu, not a pencil and a bin. */}
+                    <RowMenu groups={positionMenu(job, position)} ariaLabel={t('common.rowActionsLabel')} />
                   </Table.Td>
                 )}
               </Table.Tr>

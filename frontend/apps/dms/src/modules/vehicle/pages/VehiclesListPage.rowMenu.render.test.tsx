@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
-import type { VehicleMdmRead, VehicleSearchResult } from '../../../api/types'
+import type { VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { VehicleDetailPage } from './VehicleDetailPage'
 import { VehiclesListPage } from './VehiclesListPage'
 
@@ -32,9 +32,9 @@ const ID = 'veh-1'
 
 const vehicle = {
   id: ID, vin: 'WVWZZZ1JZXW000001', vehicleNumber: 'F-000001', stammnummer: null, typeApprovalNumber: null,
-  catalogueVariantId: null, mergedIntoVehicleId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active',
+  catalogueVariantId: null, mergedIntoVehicleId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active', identifierKind: 'vin',
   firstRegistrationDate: '1999-04-01', version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-} as VehicleMdmRead
+} as VehicleListItem
 
 const searchPage: VehicleSearchResult = {
   resolved: null,

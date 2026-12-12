@@ -34,7 +34,8 @@ LARGE = (3, 3)
 # the order's read: the order's status, time to bill, cash rounding, the answers' lines, the
 # group's user labels (2), the clocked jobs, the no-show refusal (2), the mileage, the bookings,
 # the no-show history. A new read on the path raises this deliberately, never per job or position.
-ANSWERS_SELECT_CEILING = 22
+# KAN-872 adds one on every road: the Betrieb's read setting, asked once by the module gate (ADR-348).
+ANSWERS_SELECT_CEILING = 23
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
 # declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
@@ -55,14 +56,16 @@ WRITES_PER_ANSWERED_JOB = 5
 # changed lines accepted since (what the customer agreed to), its open «Ergänzung», the order's
 # highest addition number and next job sort index (the new «Ergänzung») — each once, never per
 # job or position.
-POSITION_SELECT_CEILING = 38
+# KAN-872 adds one on every road: the Betrieb's read setting, asked once by the module gate (ADR-348).
+POSITION_SELECT_CEILING = 39
 # The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms
 # (the invoice recipient, the Betrieb's default) and the package. A check on the order adds one
 # (a clock started after it). KAN-964 criterion 7 adds one: the invoice recipient's addresses
 # (D2 = A, the «keine Adresse» warning), read once whatever the order holds.
-BILLING_CEILING = 17
+# KAN-872 adds one on every road: the Betrieb's read setting, asked once by the module gate (ADR-348).
+BILLING_CEILING = 18
 
 
 def _order(client, db, *, jobs: int, positions: int):
@@ -290,7 +293,8 @@ def test_the_history_of_an_added_position_keeps_it_as_entered(client, db_session
 # (the order now frozen), the package versions, their withdrawals and invoices, and the people's
 # names. Before KAN-1099: 48 — the order's rows read again for the stays' mileage, again for the
 # status refresh, and the invoice recipient again for the package's label.
-READY_FOR_BILLING_CEILING = 42
+# KAN-872 adds one on every road: the Betrieb's read setting, asked once by the module gate (ADR-348).
+READY_FOR_BILLING_CEILING = 43
 
 
 def _ready_order(client, db, *, jobs: int, positions: int):

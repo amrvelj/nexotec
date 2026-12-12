@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text } from '@mantine/core'
 import { Copy, ExternalLink, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, SalesStatusBadge, SalesTypeBadge, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { DetailHeader, SalesStatusBadge, SalesTypeBadge, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
@@ -22,6 +22,7 @@ import {
 } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
+import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { OfferWorkspaceContent } from './OfferWorkspacePage'
 import { StockDetailContent } from '../../stock'
@@ -260,7 +261,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
                 onOpen={() =>
                   overlay.push({
                     key: `stock-overlay-${offer.stockItemId}`,
-                    content: <StockDetailContent stockItemId={offer.stockItemId as string} embedded />,
+                    content: <OverlayContent><StockDetailContent stockItemId={offer.stockItemId as string} embedded /></OverlayContent>,
                   })
                 }
               />
@@ -354,6 +355,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         liveContractNumber={offer.liveContractNumber}
         offerCancelled={offer.status === 'cancelled'}
       />
+      <SalesVersionsSection ownerType="offer" ownerId={id} current={offer} />
     </div>
   )
 }

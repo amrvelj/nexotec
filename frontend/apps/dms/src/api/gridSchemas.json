@@ -2190,5 +2190,299 @@
         "type": "datetime"
       }
     ]
+  },
+  "/v1/vehicle-mdm/search": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "vehicleNumber",
+        "labelKey": "vehiclesList.columns.vehicleNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "vin",
+        "labelKey": "vehiclesList.columns.vin",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "make",
+        "labelKey": "vehiclesList.columns.make",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "model",
+        "labelKey": "vehiclesList.columns.model",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "variant",
+        "labelKey": "vehiclesList.columns.variant",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "firstRegistrationDate",
+        "labelKey": "vehiclesList.columns.firstRegistrationDate",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": true,
+        "field": "mileage",
+        "labelKey": "vehiclesList.columns.mileage",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": true,
+        "field": "vehicleStatus",
+        "labelKey": "vehiclesList.columns.status",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "vehiclesList.status.active",
+            "value": "active"
+          },
+          {
+            "labelKey": "vehiclesList.status.exported",
+            "value": "exported"
+          },
+          {
+            "labelKey": "vehiclesList.status.scrapped",
+            "value": "scrapped"
+          },
+          {
+            "labelKey": "vehiclesList.status.stolen",
+            "value": "stolen"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "stammnummer",
+        "labelKey": "vehiclesList.columns.stammnummer",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "typeApprovalNumber",
+        "labelKey": "vehiclesList.columns.typeApprovalNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "catalogueMatchStatus",
+        "labelKey": "vehiclesList.columns.matchStatus",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "vehiclesList.matchStatus.matched",
+            "value": "matched"
+          },
+          {
+            "labelKey": "vehiclesList.matchStatus.unverified",
+            "value": "unverified"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "identifierKind",
+        "labelKey": "vehiclesList.columns.identifierKind",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "vehiclesList.identifierKind.vin",
+            "value": "vin"
+          },
+          {
+            "labelKey": "vehiclesList.identifierKind.chassis_number",
+            "value": "chassis_number"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "ausstattungCodes",
+        "labelKey": "vehiclesList.columns.ausstattungCodes",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "extras",
+        "labelKey": "vehiclesList.columns.extras",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "eigenschaften",
+        "labelKey": "vehiclesList.columns.eigenschaften",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "providerAusstattung",
+        "labelKey": "vehiclesList.columns.providerAusstattung",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "createdAt",
+        "labelKey": "vehiclesList.columns.createdAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "updatedAt",
+        "labelKey": "vehiclesList.columns.updatedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      }
+    ]
   }
 }

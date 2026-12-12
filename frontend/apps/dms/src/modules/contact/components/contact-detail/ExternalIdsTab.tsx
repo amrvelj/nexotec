@@ -72,7 +72,7 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
         header: t('contactDetail.externalIds.columns.system'),
         cell: ({ row }) =>
           canWrite ? (
-            <InlineEditField value={row.original.systemName} emptyLabel={t('common.notSet')} onSave={(raw) => onUpdate(row.original.id, { systemName: raw })} describeError={describeError} />
+            <InlineEditField value={row.original.systemName} emptyLabel={t('common.notSet')} editLabel={t('common.editField', { field: t('contactDetail.externalIds.columns.system') })} onSave={(raw) => onUpdate(row.original.id, { systemName: raw })} describeError={describeError} />
           ) : (
             row.original.systemName
           ),
@@ -82,7 +82,7 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
         header: t('contactDetail.externalIds.columns.externalId'),
         cell: ({ row }) =>
           canWrite ? (
-            <InlineEditField value={row.original.externalId} emptyLabel={t('common.notSet')} onSave={(raw) => onUpdate(row.original.id, { externalId: raw })} describeError={describeError} />
+            <InlineEditField value={row.original.externalId} emptyLabel={t('common.notSet')} editLabel={t('common.editField', { field: t('contactDetail.externalIds.columns.externalId') })} onSave={(raw) => onUpdate(row.original.id, { externalId: raw })} describeError={describeError} />
           ) : (
             row.original.externalId
           ),

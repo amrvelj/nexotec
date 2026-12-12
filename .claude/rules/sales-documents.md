@@ -32,3 +32,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   e-mail or a secure link (`platform.public.issue_document_link`) to SMS/WhatsApp, and delivers through
   `integration.public.deliver_message` (`integration-channels.md`). Each side commits its own work
   (ADR-047); Sales writes nothing, and an unused link expires in 14 days.
+- **Versions (FR-S-13; KAN-928 PR-3, ADR-352).** Each generated document writes one immutable row,
+  `sales_offer_version` / `sales_contract_version` (`services/versions.py`), in the document's transaction:
+  the vehicle snapshot, the pricing build-up and the trade-in as JSON, the actor and his name as they
+  stood; a contract's signing writes its final row (`kind=confirmed`, no document). Editing a draft
+  writes none. Append-only (ADR-276); no backfill of older generations. `GET /v1/sales/{offers|contracts}/{id}/versions`,
+  newest first, 404 as the documents list; the detail's «Versionen» section compares one with the current deal.

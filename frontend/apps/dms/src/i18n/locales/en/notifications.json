@@ -57,6 +57,7 @@
     "denied": "The browser blocks notifications from Nexotec. Allow them in the browser settings.",
     "failed": "Push could not be set up on this device."
   },
+  "additionJob": "Addition {{number}}: {{name}}",
   "events": {
     "newDeviceLogin": {
       "title": "Sign-in from a new device",
@@ -113,7 +114,13 @@
     "checklistItemRegressed": {
       "title": "A setup item is open",
       "body": "The setup checklist item «{{item}}» is not met.",
-      "body_blocked": "The setup checklist item «{{item}}» is not met. Until it is, the action that needs it is blocked."
+      "body_blocked": "The setup checklist item «{{item}}» is not met. {{blocked}}",
+      "blockedSentence": {
+        "invoice_issue": "Until it is, invoices are blocked.",
+        "numbered_document": "Until it is, numbered documents are blocked.",
+        "marketplace_publishing": "Until it is, marketplace publishing is blocked.",
+        "other": "Until it is, the action that needs it is blocked."
+      }
     },
     "statusItemDegraded": {
       "title": "The status page is no longer green",

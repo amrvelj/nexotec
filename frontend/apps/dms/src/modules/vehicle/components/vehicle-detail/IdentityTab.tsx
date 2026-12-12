@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Badge, Button, Group, Select, Stack } from '@mantine/core'
 import { CalendarX, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge as KitBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, useOverlay } from '@nexotec/ui-kit'
+import { Badge as KitBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
@@ -162,7 +162,7 @@ export function IdentityTab({
   const openContactOverlay = (contactId: string) => {
     overlay.push({
       key: `contact-overlay-${contactId}`,
-      content: <ContactDetailContent contactId={contactId} embedded />,
+      content: <OverlayContent><ContactDetailContent contactId={contactId} embedded /></OverlayContent>,
       onClose: onContactOverlayClose,
     })
   }
@@ -193,6 +193,7 @@ export function IdentityTab({
             <InlineEditField
               value={vehicle.vin}
               emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('vehicleDetail.identity.vin') })}
               onSave={(v) => onSaveField({ vin: v.toUpperCase() })}
               describeError={describeError}
               isConflict={isStaleVersion}
@@ -210,6 +211,7 @@ export function IdentityTab({
             editValue={vehicle.stammnummer ?? ''}
             isEmpty={!vehicle.stammnummer}
             emptyLabel={t('common.notSet')}
+            editLabel={t('common.editField', { field: t('vehicleDetail.identity.stammnummer') })}
             onSave={(v) => onSaveField({ stammnummer: v || null })}
             describeError={describeError}
             isConflict={isStaleVersion}
@@ -222,6 +224,7 @@ export function IdentityTab({
             value={vehicle.typeApprovalNumber ?? ''}
             isEmpty={!vehicle.typeApprovalNumber}
             emptyLabel={t('common.notSet')}
+            editLabel={t('common.editField', { field: t('vehicleDetail.identity.typeApprovalNumber') })}
             onSave={(v) => onSaveField({ typeApprovalNumber: v || null })}
             describeError={describeError}
             isConflict={isStaleVersion}
@@ -235,6 +238,7 @@ export function IdentityTab({
             editValue={vehicle.firstRegistrationDate ?? ''}
             isEmpty={!vehicle.firstRegistrationDate}
             emptyLabel={t('common.notSet')}
+            editLabel={t('common.editField', { field: t('vehicleDetail.identity.firstRegistrationDate') })}
             onSave={(v) => onSaveField({ firstRegistrationDate: v || null })}
             describeError={describeError}
             isConflict={isStaleVersion}

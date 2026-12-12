@@ -166,6 +166,10 @@ function planningLines(t: Translate, entry: ServiceOrderHistoryEntryRead): strin
   if (entry.action === 'service_order_quality_checked') {
     const result = t(after.passed === true ? 'serviceOrder.qualityCheck.passed' : 'serviceOrder.qualityCheck.failed')
     lines.push(typeof after.note === 'string' && after.note !== '' ? `${result}: ${after.note}` : result)
+    // KAN-1103 (ruling 227): a self-check says so, with its reason.
+    if (after.selfCheck === true && typeof after.selfCheckReason === 'string') {
+      lines.push(t('serviceOrder.qualityCheck.selfCheckLine', { reason: after.selfCheckReason }))
+    }
   }
   const released = count(after.bookingsReleased)
   const kept = count(after.bookingsKept)

@@ -9,6 +9,7 @@ import {
   SalesStatusBadge,
   SalesTypeBadge,
   StatRow,
+  OverlayContent,
   useOverlay,
   useSetBreadcrumb,
   type RowMenuGroups,
@@ -22,11 +23,13 @@ import {
   useDealContact,
 } from '../components/deal-workspace/DealWorkspaceContainers'
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
+import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
-import { buildDealTakeOverAction } from '../components/dealRowMenu'
+import { buildDealTakeOverAction, buildReopenContractAction, useContractLifecycle } from '../components/dealRowMenu'
+import { useCanWrite } from '../../../auth/useCanWrite'
 import { useAuth } from '../../../auth/AuthContext'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
@@ -91,6 +94,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // KAN-943 — a leasing figure waiting out its debounce holds it too.
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   const overlay = useOverlay()
+  // KAN-928 — «Wieder öffnen» on a cancelled contract.
+  const canWriteContracts = useCanWrite('sales_contracts')
+  const contractLifecycle = useContractLifecycle()
 
   const contractQuery = useQuery({
     queryKey: ['sales-contract', id],
@@ -358,14 +364,14 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     if (!contract.contactId) return
     overlay.push({
       key: `contact-overlay-${contract.contactId}`,
-      content: <ContactDetailContent contactId={contract.contactId} embedded />,
+      content: <OverlayContent><ContactDetailContent contactId={contract.contactId} embedded /></OverlayContent>,
     })
   }
   const openStockItemOverlay = () => {
     if (!contract.stockItemId) return
     overlay.push({
       key: `stock-overlay-${contract.stockItemId}`,
-      content: <StockDetailContent stockItemId={contract.stockItemId} embedded />,
+      content: <OverlayContent><StockDetailContent stockItemId={contract.stockItemId} embedded /></OverlayContent>,
     })
   }
 
@@ -378,9 +384,18 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // one priced without inputs, whose seller alone may change (Anto, 2026-10-28).
   const ownerSelect = <DealOwnerSelect deal={contract} onChange={(ownerUserId) => patchContract({ ownerUserId })} />
 
+  // KAN-928 — «Wieder öffnen» on a cancelled contract (the list row's own
+  // definition, ADR-061); hidden for a role that may not write contracts.
+  const reopenAction =
+    canWriteContracts && contract.status === 'cancelled'
+      ? buildReopenContractAction(t, contract, contractLifecycle.pendingContractId === contract.id, () =>
+          void contractLifecycle.reopen(contract.id, contract)
+        )
+      : null
+
   const overflowActions: RowMenuGroups = {
     navigate: [],
-    edit: [takeOverAction],
+    edit: [takeOverAction, ...(reopenAction ? [reopenAction] : [])],
     destructive: [
       {
         label: t('contractDetail.actions.cancel'),
@@ -403,6 +418,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {confirmError && (
         <Alert color="red" title={t('contractDetail.errors.confirmRefused.title')} withCloseButton closeButtonLabel={t('common.dismiss')} onClose={() => setConfirmError(null)}>
           {confirmError}
+        </Alert>
+      )}
+      {contractLifecycle.error && (
+        <Alert color="red" role="alert" withCloseButton closeButtonLabel={t('common.dismiss')} onClose={contractLifecycle.clearError}>
+          {contractLifecycle.error}
         </Alert>
       )}
       {cancelError && (
@@ -531,6 +551,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       )}
 
       <SalesDocumentsSection ownerType="contract" ownerId={id} />
+      <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
 
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />
     </div>

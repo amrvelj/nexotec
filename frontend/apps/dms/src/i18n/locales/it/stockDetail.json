@@ -18,8 +18,9 @@
     "leftStock": "Questo veicolo è uscito dallo stock il {{date}} (venduto)."
   },
   "headline": {
-    "listPriceCaption": "Prezzo di listino – prezzo di vendita non ancora definito",
-    "tradeInValueCaption": "Valore di permuta"
+    "listPriceCaption": "Prezzo di vendita non ancora definito",
+    "tradeInValueCaption": "Valore di permuta",
+    "label": "{{label}}:"
   },
   "spec": {
     "firstRegistrationDate": "Prima immatricolazione",
@@ -28,12 +29,14 @@
     "chassisNumber": "Numero di telaio",
     "vin": "VIN",
     "daysInStock": "Giorni a magazzino",
-    "fromTradeIn": "dalla permuta"
+    "fromTradeIn": "dalla permuta",
+    "enterOdometer": "Inserire il chilometraggio"
   },
   "commercial": {
     "title": "Commerciale",
     "listPrice": "Prezzo di listino",
-    "effectivePrice": "Prezzo effettivo"
+    "effectivePrice": "Prezzo effettivo",
+    "enterPrice": "Inserire il prezzo"
   },
   "identity": {
     "title": "Veicolo",
@@ -98,7 +101,12 @@
       "failed": "Non è stato possibile stornare l'acquisto.",
       "leftStock": "Non possibile: il veicolo ha lasciato lo stock.",
       "returnedToContact": "Il veicolo torna al contatto",
-      "returnedToContactHint": "Il contatto che l'ha dato in permuta torna a essere proprietario e detentore. Senza spunta, la sua cronologia resta come l'ha registrata l'acquisto."
+      "returnedToContactHint": "Il contatto che l'ha dato in permuta torna a essere proprietario e detentore. Senza spunta, la sua cronologia resta come l'ha registrata l'acquisto.",
+      "withdrawnTitle": "Ritirato dalla pubblicazione",
+      "withdrawnBody": "L'acquisto è stornato. Il veicolo è stato ritirato dalla pubblicazione: {{channels}}.",
+      "withdrawnOk": "OK",
+      "withdrawnWebsite": "sito web proprio",
+      "withdrawnStillShown": "{{channels}} mostra ancora il veicolo perché il collegamento è disattivato. Lo riattivi in Amministrazione › Integrazioni affinché l'annuncio venga ritirato."
     },
     "missing": {
       "supplier": "Scelga un fornitore.",

@@ -10,7 +10,14 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
 from app.core.idempotent_route import IdempotentRoute
-from app.core.permissions import ModuleCode, require_entitlement, require_read, require_write
+from app.core.permissions import (
+    ModuleCode,
+    ReadModule,
+    require_entitlement,
+    require_module_read,
+    require_read,
+    require_write,
+)
 from app.db import get_db
 from app.integration.public import latest_deliveries
 from app.sales.models.document import DocumentOwnerType, SalesDocument
@@ -23,16 +30,18 @@ from app.sales.schemas.document import (
     SendChannelOptionRead,
     SendOptionsRead,
 )
+from app.sales.schemas.version import VersionPage, VersionRead
 from app.sales.services import contract as contract_service
 from app.sales.services import document as document_service
 from app.sales.services import message_send
 from app.sales.services import offer as offer_service
+from app.sales.services import versions as version_service
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
 # KAN-869: every route reads the «sales_offers» row first — every role but the technician (decision 7).
 router = APIRouter(
-    tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers"))]
+    tags=["sales"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("sales_offers")), Depends(require_module_read(ReadModule.SALES))]
 )
 
 
@@ -197,3 +206,34 @@ def send_document(
         failure_code=record.failure_code,
         provider_status=record.provider_status,
     )
+
+
+# --- FR-S-13 (KAN-928 PR-3): the versions, newest first ---------------------------------------------
+
+
+@router.get("/sales/offers/{offer_id}/versions", response_model=VersionPage)
+def list_offer_versions(
+    offer_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """The offer's versions: one per generated document. Another Betrieb's or a deleted offer is
+    a 404, as its documents are; the rows themselves stay (FR-S-13)."""
+
+    offer_service.get_offer_or_404(db, principal.tenant_id, offer_id)
+    rows = version_service.list_offer_versions(db, tenant_id=principal.tenant_id, offer_id=offer_id)
+    return VersionPage(items=[VersionRead.model_validate(row, from_attributes=True) for row in rows])
+
+
+@router.get("/sales/contracts/{contract_id}/versions", response_model=VersionPage)
+def list_contract_versions(
+    contract_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """The contract's versions: one per generated document, and its final one at signing.
+    Another Betrieb's contract is a 404."""
+
+    contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
+    rows = version_service.list_contract_versions(db, tenant_id=principal.tenant_id, contract_id=contract_id)
+    return VersionPage(items=[VersionRead.model_validate(row, from_attributes=True) for row in rows])

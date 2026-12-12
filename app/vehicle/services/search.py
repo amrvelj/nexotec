@@ -8,15 +8,15 @@ import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, undefer
 
 from app.core.config import get_settings
+from app.core.list_query import ListQuery, run_list_query
 from app.core.own_session import own_session
-from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
-from app.core.sorting import build_page_for_sort
 from app.core.validators import is_valid_vin, normalise_vin
 from app.vehicle.models.catalogue import ModelGroup, ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
+from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
 from app.vehicle.services.merge import resolve_merged_id
@@ -166,55 +166,69 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
             # plate group, which the register can no longer hold.
             group_ids = {r.plate_group_id for r in rows if r.plate_group_id is not None}
             is_wechselschild = len(group_ids) == 1 and len(rows) == 2
-            candidates = [
-                VehiclePickerCandidate(
-                    id=r.vehicle_id, vehicle_number=_vehicle_number(db, r.vehicle_id), vin=_vin(db, r.vehicle_id),
-                    plate=r.plate, plate_group_id=r.plate_group_id, is_conflict=not is_wechselschild,
-                )
-                for r in rows
-            ]
+            candidates = [_candidate(db, r, is_conflict=not is_wechselschild) for r in rows]
             return SearchResolution(resolved=None, picker_candidates=candidates)
         return SearchResolution(resolved=None, picker_candidates=[])
 
     return None
 
 
-def _vehicle_number(db: Session, vehicle_id: uuid.UUID) -> str:
-    vehicle = db.get(VehicleMdm, vehicle_id)
-    return vehicle.vehicle_number if vehicle else ""
+def _candidate(db: Session, row: VehiclePlate, *, is_conflict: bool) -> VehiclePickerCandidate:
+    """A picker row: the plate's car by number and VIN, and — KAN-950 — its make and model."""
 
-
-def _vin(db: Session, vehicle_id: uuid.UUID) -> str:
-    vehicle = db.get(VehicleMdm, vehicle_id)
-    return vehicle.vin if vehicle else ""
+    vehicle = db.get(VehicleMdm, row.vehicle_id)
+    return VehiclePickerCandidate(
+        id=row.vehicle_id,
+        vehicle_number=vehicle.vehicle_number if vehicle else "",
+        vin=vehicle.vin if vehicle else "",
+        plate=row.plate,
+        plate_group_id=row.plate_group_id,
+        is_conflict=is_conflict,
+        make=vehicle.make if vehicle else None,
+        model=vehicle.model if vehicle else None,
+    )
 
 
 def filter_vehicles(
-    db: Session, *, query: str | None, params: SortPageParams
+    db: Session, *, text: str | None, query: ListQuery
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
     """The ordinary grid filter path — anything that didn't resolve as an
-    identifier. Filters on the vehicle's own fields only; filtering by
-    brand/model/variant name is FR-V-01's catalogue search, a distinct
-    surface from this list per the PRD's own module split, not folded in
-    here.
+    identifier. `text` matches the vehicle's own VIN and vehicle number;
+    filtering by brand/model/variant name is FR-V-01's catalogue search, a
+    distinct surface from this list per the PRD's own module split, not
+    folded in here.
+
+    KAN-461 PR-3: `query` carries the grid's predicates and sort over the
+    column registry (`services/vehicle_grid.py`), ANDed with `text`.
 
     Returns (page, next_cursor, total, total_is_estimate): sorted by the
-    caller's sort fields (KAN-161) and counted before the page is cut.
+    query's sort fields and counted before the page is cut.
     """
 
-    stmt = select(VehicleMdm).where(VehicleMdm.merged_into_vehicle_id.is_(None))
-    if query:
-        like = f"%{query}%"
+    stmt = select(VehicleMdm)
+    if text:
+        like = f"%{text}%"
         stmt = stmt.where(or_(VehicleMdm.vin.ilike(like), VehicleMdm.vehicle_number.ilike(like)))
-    total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
-    stmt = paginate_query_sorted(stmt, model=VehicleMdm, params=params)
-    # KAN-949: each row names its make and model (`VehicleMdmRead`) — the catalogue chain is
-    # loaded with the page, never lazily per row.
+    # KAN-949: each row names its make, model and variant — the catalogue chain is loaded with
+    # the page, never lazily per row; so is the mileage cell (KAN-461 PR-3) and every worked-out
+    # column the page sorts on, which the next page's cursor reads from the last row.
+    worked_out = {VehicleMdm.grid_mileage} | {  # type: ignore[attr-defined]
+        field.column for field in query.sort_fields if field.column.key.startswith("grid_")
+    }
     stmt = stmt.options(
         joinedload(VehicleMdm.catalogue_variant).options(
             joinedload(ModelVariant.model_group).options(joinedload(ModelGroup.brand))
-        )
+        ),
+        *(undefer(getattr(VehicleMdm, column.key)) for column in worked_out),
     )
-    rows = list(db.scalars(stmt).all())
-    page, next_cursor = build_page_for_sort(rows, params)
-    return page, next_cursor, total, total_is_estimate
+    # vehicle-mdm is global (a VIN is decoded manufacturer data, ADR-043): no tenant or
+    # group owns a record, so the list's scope is the live records — a merged-away
+    # duplicate is a tombstone, never a row (FR-V-12).
+    return run_list_query(
+        db,
+        stmt,
+        model=VehicleMdm,
+        scope=[VehicleMdm.merged_into_vehicle_id.is_(None)],
+        query=query,
+        count_threshold=get_settings().count_exact_threshold,
+    )

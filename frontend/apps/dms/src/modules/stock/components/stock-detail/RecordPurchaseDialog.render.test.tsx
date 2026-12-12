@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import i18n from '../../../../i18n'
 import { installFakeBackend, status } from '../../../../test/fakeBackend'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -476,13 +476,24 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     expect(screen.queryByText(i18n.t('stockDetail.purchase.supplier.vatFromContactUnconfirmed'))).toBeNull()
   })
 
-  it("offers the trade-in's contact with one click, never preselected", async () => {
+  it("preselects the trade-in's contact as the supplier, which the user can change (KAN-820)", async () => {
     installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => ({ ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller' }) }])
     renderWithProviders(<RecordPurchaseDialog opened tradeInContactId="c-trade" onClose={() => {}} onSubmit={async () => {}} />)
 
+    await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller'))
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.change') }))
+    // «Ändern» is not undone by the preselection; the contact stays offered with one click.
     const offer = await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.useTradeInContact', { name: 'Anna Keller' }) })
     expect(screen.queryByTestId('purchase-supplier')).toBeNull()
     fireEvent.click(offer)
     expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller')
+  })
+
+  it('preselects nothing on a car that is not a trade-in (the picker contract)', async () => {
+    installFakeBackend([])
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+
+    expect(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') })).toBeInTheDocument()
+    expect(screen.queryByTestId('purchase-supplier')).toBeNull()
   })
 })

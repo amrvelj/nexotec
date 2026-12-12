@@ -59,6 +59,7 @@ from app.platform.organisation.models.location_schedule import LocationClosure
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.platform.organisation.models.number_range import NumberRange
 from app.platform.organisation.models.publishing_profile import LocationLeadRouting, PublishingProfile
+from app.platform.organisation.models.role_read_access import RoleReadAccess
 from app.platform.organisation.models.setting_value import SettingState, SettingValue, SettingValueChange
 from app.platform.organisation.services.labour_rate_settings import TIME_UNIT_KEY, WORK_UNITS, WORK_UNITS_PER_HOUR_KEY
 from app.platform.organisation.services.reconciliation_targets import dealership_group_of
@@ -116,6 +117,7 @@ ACTOR_TABLES = (
     LabourRate,  # created_by / updated_by: who typed it, who withdrew it (KAN-806)
     LabourRateAgreement,  # created_by / updated_by (KAN-806)
     UserLabourCategory,  # created_by / updated_by: who allocated the user (KAN-806)
+    RoleReadAccess,  # created_by / updated_by: the manager who set the cell (KAN-872)
 )
 
 # KAN-412 (FR-AU-24, rule 10): a revoked grant's provider end is recorded by

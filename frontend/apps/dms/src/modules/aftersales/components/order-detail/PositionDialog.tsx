@@ -26,6 +26,7 @@ import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
+import { useArticleLine } from './ArticleLineFields'
 
 interface PositionDialogProps {
   opened: boolean
@@ -39,7 +40,8 @@ interface PositionDialogProps {
 }
 
 // KAN-818: «Aus dem Katalog» — a package from the service catalogue, copied onto the job.
-type KindTab = 'labour' | 'text' | 'package'
+// KAN-964 PR-5: «Artikel» — an article line (slice 2, section 3.3; `ArticleLineFields`).
+type KindTab = 'labour' | 'text' | 'package' | 'article'
 
 /** A price as the advisor typed it: the amount and which of the two it is (decision 15).
  * An emptied field is `''`: the advisor is typing, nothing is proposed into it. */
@@ -123,7 +125,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     setTyped(null)
     setBackToProposal(false)
     setProposalChosen(false)
-    setKindTab(position?.kind === 'text' ? 'text' : 'labour')
+    setKindTab(position?.kind === 'text' ? 'text' : position?.kind === 'article' ? 'article' : 'labour')
     setPackageId(null)
     setText(position?.text ?? '')
     setCategoryId(position?.labourCategoryId ?? null)
@@ -134,6 +136,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
 
   const labour = kindTab === 'labour'
   const fromCatalogue = kindTab === 'package'
+  const ofArticle = kindTab === 'article'
   const kind: PositionKind = !labour ? 'text' : byTime ? 'labour_time' : 'labour_fixed'
 
   const categories = useQuery({
@@ -164,7 +167,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const dealership = useQuery({
     queryKey: ['dealership', dealershipId],
     queryFn: () => api.get<DealershipRead>(`/dealerships/${dealershipId}`),
-    enabled: opened && labour && dealershipId !== '',
+    enabled: opened && (labour || ofArticle) && dealershipId !== '',
   })
 
   const categoryOptions = useMemo(() => {
@@ -236,9 +239,26 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     typed !== null
       ? typed.amount !== ''
       : (editing && !backToProposal && position?.unitPrice != null) || (byTime && proposal.data?.found === true)
+  // KAN-964 PR-5: the article line's own fields; its VAT rate for the preview is the line's, else the Betrieb's.
+  const article = useArticleLine({
+    opened: opened && ofArticle,
+    orderId: order.id,
+    position: position?.kind === 'article' ? position : null,
+    vatRate:
+      position?.unitPrice?.vatRate != null
+        ? decimal(position.unitPrice.vatRate)
+        : dealership.data?.vatRate != null
+          ? decimal(dealership.data.vatRate)
+          : null,
+    showMissing,
+  })
   const missing = {
     package: fromCatalogue && packageId === null,
-    text: !fromCatalogue && text.trim() === '',
+    // An empty name on an article line is the article's own name (the server's rule).
+    text: !fromCatalogue && !ofArticle && text.trim() === '',
+    article: ofArticle && article.missing.article,
+    quantity: ofArticle && article.missing.quantity,
+    articlePrice: ofArticle && article.missing.price,
     category: labour && categoryId === null,
     time: labour && byTime && time === '',
     price: labour && categoryId !== null && !priceKnown,
@@ -257,7 +277,19 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
     try {
       let updated: ServiceOrderRead
       const headers = { 'If-Match': String(order.version) }
-      if (fromCatalogue && packageId !== null) {
+      if (ofArticle) {
+        if (!position) {
+          const body = article.createBody()
+          if (confirmed) body.confirmWhileClocked = true
+          const path = `/service-orders/${order.id}/jobs/${jobId}/positions`
+          updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
+          idempotency.renew()
+        } else {
+          const body = article.updateBody()
+          if (confirmed) body.confirmWhileClocked = true
+          updated = await api.patch<ServiceOrderRead>(`/service-orders/${order.id}/positions/${position.id}`, body, headers)
+        }
+      } else if (fromCatalogue && packageId !== null) {
         const path = `/service-orders/${order.id}/jobs/${jobId}/service-packages`
         const body = confirmed ? { servicePackageId: packageId, confirmWhileClocked: true } : { servicePackageId: packageId }
         updated = await api.post<ServiceOrderRead>(path, body, { ...headers, ...idempotency.headers([path, body]) })
@@ -372,9 +404,15 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
         <SegmentedControl
           aria-label={t('serviceOrder.positionDialog.kindLabel')}
           value={kindTab}
-          onChange={(value) => setKindTab(value as KindTab)}
+          onChange={(value) => {
+            // KAN-950: what a submit found missing belongs to the type it was sent as; another type
+            // starts clean, its fields red only after its own submit.
+            setShowMissing(false)
+            setKindTab(value as KindTab)
+          }}
           data={[
             { value: 'labour', label: t('serviceOrder.positionDialog.kinds.labour') },
+            { value: 'article', label: t('serviceOrder.positionDialog.kinds.article') },
             { value: 'text', label: t('serviceOrder.positionDialog.kinds.text') },
             { value: 'package', label: t('serviceOrder.positionDialog.kinds.package') },
           ]}
@@ -419,7 +457,8 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
           )}
         </Stack>
       )}
-      {!fromCatalogue && (
+      {ofArticle && article.fields}
+      {!fromCatalogue && !ofArticle && (
       <TextInput
         label={t('serviceOrder.positionDialog.text')}
         value={text}
@@ -471,6 +510,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
             checked={byTime}
             disabled={editing}
             onChange={(e) => {
+              setShowMissing(false)
               setByTime(e.currentTarget.checked)
               // KAN-851: a typed figure does not carry across this toggle — a rate per hour and a
               // fixed price are different amounts of money, so it no longer applies (Anto,

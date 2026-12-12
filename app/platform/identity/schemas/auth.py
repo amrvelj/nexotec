@@ -3,7 +3,7 @@ import uuid
 
 from pydantic import Field
 
-from app.core.permissions import ModuleCode
+from app.core.permissions import ModuleCode, ReadModule
 from app.core.schemas import CamelModel
 from app.platform.identity.schemas.legal import LegalAcceptanceDue
 from app.platform.identity.schemas.user import UserRead
@@ -22,6 +22,14 @@ class DealershipMembershipSummary(CamelModel):
     # SPA then shows the manager the checklist and everyone else «Betrieb wird
     # eingerichtet». Presentation only: the gate is the server's.
     status: DealershipStatus
+
+
+class ReadableModule(CamelModel):
+    """KAN-872 (ADR-348): a module of the sidebar this user reads in the active Betrieb, and
+    whether its private figures are shown («mit Preisen»)."""
+
+    module: ReadModule
+    with_prices: bool
 
 
 class LoginResponse(CamelModel):
@@ -68,6 +76,14 @@ class LoginResponse(CamelModel):
         description=(
             "The permission-matrix rows this user may write in the active dealership. The SPA hides an action "
             "outside them; the API's own gate on each write stays the authority."
+        ),
+    )
+    readable_modules: list[ReadableModule] = Field(
+        default_factory=list,
+        description=(
+            "The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role "
+            "(KAN-872), Kontakte and Fahrzeuge always — each with whether prices are shown. The SPA hides what is "
+            "not listed; the API's own gates stay the authority."
         ),
     )
 

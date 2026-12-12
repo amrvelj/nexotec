@@ -33,6 +33,9 @@ class SecretSlot(str, enum.Enum):
     # KAN-217 PR-3: the Betrieb's own access token at Meta's WhatsApp Cloud
     # API (a system user's token; Twilio's API key secret is `api_key`).
     ACCESS_TOKEN = "access_token"
+    # KAN-217 PR-8: the Meta app's App Secret, which signs the app's webhook
+    # calls (`X-Hub-Signature-256`). Optional on `meta_whatsapp`.
+    APP_SECRET = "app_secret"
 
 
 class IntegrationSecretRef(PrimaryKeyMixin, TimestampMixin, Base):

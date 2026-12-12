@@ -3183,6 +3183,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/read-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Read Access */
+        get: operations["get_read_access_v1_dealerships__dealership_id__read_access_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/read-access/{role}/{module}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Read Access */
+        put: operations["set_read_access_v1_dealerships__dealership_id__read_access__role___module__put"];
+        post?: never;
+        /**
+         * Reset Read Access
+         * @description Back to the default: the stored cell goes and the matrix decides again (200 with the cell).
+         */
+        delete: operations["reset_read_access_v1_dealerships__dealership_id__read_access__role___module__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/setting-areas": {
         parameters: {
             query?: never;
@@ -4306,6 +4344,51 @@ export interface paths {
         post?: never;
         /** Disconnect Own Mailbox */
         delete: operations["disconnect_own_mailbox_v1_integrations_mail_own_mailbox__mailbox_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/messaging/twilio-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive Twilio Status
+         * @description Twilio's status callback for one SMS (the module docstring).
+         */
+        post: operations["receive_twilio_status_v1_integrations_messaging_twilio_status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/messaging/{connection_id}/meta-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Answer Meta Subscription
+         * @description Meta's subscription check: the challenge back, for the connection's
+         *     own verify token only.
+         */
+        get: operations["answer_meta_subscription_v1_integrations_messaging__connection_id__meta_webhook_get"];
+        put?: never;
+        /**
+         * Receive Meta Report
+         * @description Meta's signed status reports for the connection's phone number.
+         */
+        post: operations["receive_meta_report_v1_integrations_messaging__connection_id__meta_webhook_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6051,6 +6134,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Contract
+         * @description KAN-928 (FR-S-10, «Wieder öffnen»; Anto, 2026-12-11, option 1): a
+         *     contract cancelled before signing is pending again. 409
+         *     `contract_not_cancelled`, `contract_signed_before_cancel` (a signed
+         *     contract stays closed), `offer_cancelled`, `offer_already_contracted`;
+         *     the buyer is held to the attach rules again (`contact_do_not_contact`,
+         *     `contact_merged`). Read without a lock here: the service locks the offer
+         *     before the contract (`sales.md`) and checks If-Match under that lock.
+         */
+        post: operations["reopen_contract_v1_sales_contracts__contract_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/request-invoice": {
         parameters: {
             query?: never;
@@ -6142,6 +6251,27 @@ export interface paths {
          * @description KAN-553 (ADR-115) — «Ignorieren» on a pending contract.
          */
         post: operations["dismiss_contract_vehicle_change_v1_sales_contracts__contract_id__vehicle_refresh_dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sales/contracts/{contract_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Contract Versions
+         * @description The contract's versions: one per generated document, and its final one at signing.
+         *     Another Betrieb's contract is a 404.
+         */
+        get: operations["list_contract_versions_v1_sales_contracts__contract_id__versions_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6475,6 +6605,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/offers/{offer_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Offer Versions
+         * @description The offer's versions: one per generated document. Another Betrieb's or a deleted offer is
+         *     a 404, as its documents are; the rows themselves stay (FR-S-13).
+         */
+        get: operations["list_offer_versions_v1_sales_offers__offer_id__versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/service-orders": {
         parameters: {
             query?: never;
@@ -6628,6 +6779,28 @@ export interface paths {
          * @description D14 «Fahrzeug ist da»: the car of the order is here (check 22-24).
          */
         post: operations["receive_car_v1_service_orders__order_id__arrival_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/service-orders/{order_id}/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Order Articles
+         * @description KAN-964 PR-4 (D13 «Artikel», decision 141): the Betrieb's active articles every word of `q`
+         *     finds, by number, at most 25, each with the price a new line would take now at the order's
+         *     location (decision 105, its source and basis) — no word, no article.
+         */
+        get: operations["search_order_articles_v1_service_orders__order_id__articles_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7049,7 +7222,8 @@ export interface paths {
         /**
          * Record Quality Check
          * @description D10 «Qualitätskontrolle» (section 3.6, checks 32-34): passed, or not passed with a
-         *     note. Refused for somebody who clocked on the order (ruling 43, check 33).
+         *     note. Somebody who clocked on the order checks it only with a reason, as a «Selbstkontrolle»
+         *     (ruling 43 as amended by ruling 227, check 33).
          */
         post: operations["record_quality_check_v1_service_orders__order_id__quality_checks_post"];
         delete?: never;
@@ -7574,6 +7748,26 @@ export interface paths {
         patch: operations["update_brand_v1_vehicle_mdm_brands__brand_id__patch"];
         trace?: never;
     };
+    "/v1/vehicle-mdm/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Vehicle Grid Schema
+         * @description KAN-461: the Vehicles grid's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The Kontrollschild is not a field: it is found by exact match in the search box (`q`, FR-V-06; ADR-039).
+         */
+        get: operations["get_vehicle_grid_schema_v1_vehicle_mdm_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/vehicle-mdm/lookup": {
         parameters: {
             query?: never;
@@ -7645,7 +7839,8 @@ export interface paths {
          *     loose: a half-typed vehicle number (`F-0001`) or VIN prefix (`VF1`)
          *     looks like a plate, and must still filter; a real identifier that
          *     matches nothing filters to an empty page, i.e. "no such vehicle".
-         *     `sort`, the cursor and the count apply to `filtered` only.
+         *     `sort`, `filter`, the cursor and the count apply to `filtered` only;
+         *     a malformed `sort` or `filter` is 422 even when `q` resolves.
          *
          *     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
          *     "resolves above the grid") by reading the unfiltered page itself.
@@ -8297,6 +8492,13 @@ export interface components {
          * @enum {string}
          */
         ArticleKind: "without_stock" | "stock";
+        /**
+         * ArticlePriceSource
+         * @description Where an article position's price came from (ruling 18: the line names its source;
+         *     decision 105's order — Parts' `PriceSource` — or typed by the advisor).
+         * @enum {string}
+         */
+        ArticlePriceSource: "manual" | "list" | "purchase_markup" | "typed";
         /** AttachValuationRequest */
         AttachValuationRequest: {
             /**
@@ -10646,6 +10848,7 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            deliveryReports?: components["schemas"]["DeliveryReportsRead"] | null;
             /** Displayname */
             displayName: string;
             /** Enabled */
@@ -11900,7 +12103,7 @@ export interface components {
          * CopySubset
          * @enum {string}
          */
-        CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "settings" | "labour_rate_categories" | "service_catalogue";
+        CopySubset: "standard_texts" | "document_template" | "number_ranges" | "contact_groups" | "role_read_access" | "settings" | "labour_rate_categories" | "service_catalogue";
         /**
          * CorrectedClockRead
          * @description A clock with its corrections, oldest first — the phone after «korrigieren», and the
@@ -11985,6 +12188,8 @@ export interface components {
             contractId: string | null;
             /** Contractnumber */
             contractNumber: string | null;
+            /** Contractsignedat */
+            contractSignedAt?: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -12412,6 +12617,25 @@ export interface components {
              * @default false
              */
             confirm?: boolean;
+        };
+        /**
+         * DeliveryReportsRead
+         * @description KAN-217 PR-8 (Anto, 2026-12-11, Q2 option 1): whether the provider's
+         *     delivery reports reach Nexotec. For WhatsApp, the webhook URL and the
+         *     verify token the manager copies into the Meta app (null while this
+         *     deployment has no public API address), and whether the App Secret is
+         *     stored — a flag, never the secret. `ready` false: messages stay
+         *     «Gesendet».
+         */
+        DeliveryReportsRead: {
+            /** Appsecretset */
+            appSecretSet: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Verifytoken */
+            verifyToken: string | null;
+            /** Webhookurl */
+            webhookUrl: string | null;
         };
         /**
          * DepartureKind
@@ -13227,6 +13451,10 @@ export interface components {
          *     `unitPrice` and the line's figures as they were shown then.
          */
         JobAnswerLineRead: {
+            /** Articleid */
+            articleId?: string | null;
+            /** Articlenumber */
+            articleNumber?: string | null;
             /**
              * Id
              * Format: uuid
@@ -13249,6 +13477,8 @@ export interface components {
             /** Text */
             text: string;
             timeUnit: components["schemas"]["LabourTimeUnit"] | null;
+            /** Unit */
+            unit?: string | null;
             unitPrice: components["schemas"]["UnitPriceRead"] | null;
             /** Workunitsperhour */
             workUnitsPerHour: string | null;
@@ -14544,6 +14774,11 @@ export interface components {
              * @default false
              */
             mfaEnrolmentRequired?: boolean;
+            /**
+             * Readablemodules
+             * @description The modules of the sidebar this user reads in the active dealership — the Betrieb's setting per role (KAN-872), Kontakte and Fahrzeuge always — each with whether prices are shown. The SPA hides what is not listed; the API's own gates stay the authority.
+             */
+            readableModules?: components["schemas"]["ReadableModule"][];
             user: components["schemas"]["UserRead"];
             /**
              * Writablecapabilities
@@ -15642,6 +15877,52 @@ export interface components {
             label: string;
             /** Price */
             price: string;
+        };
+        /**
+         * OrderArticleProposalRead
+         * @description The price a new line of the article would take now (decision 105), as Parts keeps it (net
+         *     or with VAT, P7) and from where (ruling 18).
+         */
+        OrderArticleProposalRead: {
+            /** Amount */
+            amount: string;
+            entered: components["schemas"]["PriceEntry"];
+            source: components["schemas"]["ArticlePriceSource"];
+        };
+        /**
+         * OrderArticleRead
+         * @description KAN-964 PR-4: an article as the line dialog finds it for this order (at the order's
+         *     location). `proposal` null: no price — the advisor types; a proposal worked out from the
+         *     purchase price is left out, with `purchasePrice`, for a reader without «see purchase prices
+         *     and cost» (ruling 198).
+         */
+        OrderArticleRead: {
+            /** Articlegroupname */
+            articleGroupName: string;
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Isunchecked */
+            isUnchecked: boolean;
+            /** Keptonshelf */
+            keptOnShelf: boolean;
+            /** Mayaddwithoutasking */
+            mayAddWithoutAsking: boolean;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            proposal: components["schemas"]["OrderArticleProposalRead"] | null;
+            /** Purchaseprice */
+            purchasePrice: string | null;
+            /** Unit */
+            unit: string;
+            /** Unittakesdecimals */
+            unitTakesDecimals: boolean;
         };
         /**
          * OrderBookingKind
@@ -17201,16 +17482,56 @@ export interface components {
             entry: components["schemas"]["PlatformStaffEntry"];
         };
         /**
+         * PositionArticleRead
+         * @description KAN-964 PR-4: the article of an article line — Parts' id, our number and its name as the
+         *     line keeps them (refreshed nightly on an open order), the unit's name, «in the house».
+         */
+        PositionArticleRead: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Inhouse */
+            inHouse: boolean;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * PositionCostRead
+         * @description KAN-964 PR-4 (decisions 103, 104): an article line's cost, net — per unit and for the line,
+         *     to the Rappen. `missing`: no purchase price was kept; the cost counts as 0 («cost missing»).
+         *     Only with «see purchase prices and cost» (section 3.19; check 153): null otherwise.
+         */
+        PositionCostRead: {
+            /** Linecost */
+            lineCost: string;
+            /** Missing */
+            missing: boolean;
+            /** Unitcost */
+            unitCost: string;
+        };
+        /**
          * PositionCreate
-         * @description D13 «Position»: labour at a fixed price, labour by time, or text.
+         * @description D13 «Position»: labour at a fixed price, labour by time, text, or an article.
          *
          *     Labour names its category. By time, `time` is typed in the Betrieb's unit
          *     at the order's location (hours or work units); `timeUnit`, when sent, is
          *     the unit the screen showed, and a different unit in force is refused
          *     rather than read in the wrong one. A price left out is proposed from the
          *     Betrieb's labour rates (by time); a typed price leads, net or gross.
+         *
+         *     KAN-964 PR-4: an article names `articleId` and its `quantity` in the
+         *     article's unit; a price left out is the one Parts proposes now (decision
+         *     105); an empty `text` is the article's name.
          */
         PositionCreate: {
+            /** Articleid */
+            articleId?: string | null;
             /**
              * Checkneeded
              * @default false
@@ -17225,8 +17546,13 @@ export interface components {
             /** Labourcategoryid */
             labourCategoryId?: string | null;
             priceEntered?: components["schemas"]["PriceEntry"] | null;
-            /** Text */
-            text: string;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
             /** Time */
             time?: string | null;
             timeUnit?: components["schemas"]["LabourTimeUnit"] | null;
@@ -17275,11 +17601,13 @@ export interface components {
          * PositionKind
          * @enum {string}
          */
-        PositionKind: "labour_fixed" | "labour_time" | "text";
+        PositionKind: "labour_fixed" | "labour_time" | "text" | "article";
         /** PositionRead */
         PositionRead: {
+            article?: components["schemas"]["PositionArticleRead"] | null;
             /** Checkneeded */
             checkNeeded: boolean;
+            cost?: components["schemas"]["PositionCostRead"] | null;
             /** Doneat */
             doneAt?: string | null;
             /** Doneby */
@@ -17316,12 +17644,15 @@ export interface components {
             lineGross: string | null;
             /** Linenet */
             lineNet: string | null;
+            priceSource?: components["schemas"]["ArticlePriceSource"] | null;
             /** Pricedat */
             pricedAt: string | null;
             /** Pricedby */
             pricedBy: string | null;
             /** Pricedbylabel */
             pricedByLabel?: string | null;
+            /** Quantity */
+            quantity?: string | null;
             rateSource: components["schemas"]["RateSource"] | null;
             /** Ratevalidfrom */
             rateValidFrom: string | null;
@@ -17352,7 +17683,8 @@ export interface components {
         /**
          * PositionUpdate
          * @description Change a position. A field left out stays; `unitPrice: null` on labour
-         *     by time takes the proposed rate again.
+         *     by time takes the proposed rate again, on an article the price Parts
+         *     proposes now. An article line's `quantity` is its own (KAN-964 PR-4).
          */
         PositionUpdate: {
             /** Checkneeded */
@@ -17365,6 +17697,8 @@ export interface components {
             /** Labourcategoryid */
             labourCategoryId?: string | null;
             priceEntered?: components["schemas"]["PriceEntry"] | null;
+            /** Quantity */
+            quantity?: string | null;
             /** Text */
             text?: string | null;
             /** Time */
@@ -17447,6 +17781,8 @@ export interface components {
             displayName: string;
             /** Docsurl */
             docsUrl?: string | null;
+            /** Optionalsecretslots */
+            optionalSecretSlots?: string[];
             /** Providercode */
             providerCode: string;
             /** Requiredconfigkeys */
@@ -17569,6 +17905,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Optionalsecretslots */
+            optionalSecretSlots: string[];
             /** Platformonly */
             platformOnly: boolean;
             /** Providercode */
@@ -17898,6 +18236,154 @@ export interface components {
          */
         PublishingState: "not_published" | "published";
         /**
+         * PurchaseStornoRead
+         * @description KAN-766 (Anto, 2026-12-11): what «Einkauf stornieren» answers — the
+         *     car as every stock-item route returns it, plus the channels the storno
+         *     took it off, so the screen tells the user it was removed from publication.
+         */
+        PurchaseStornoRead: {
+            ageingBucket?: components["schemas"]["AgeingBucket"] | null;
+            /** Baseprice */
+            basePrice: string | null;
+            /** Bodystyle */
+            bodyStyle: string | null;
+            condition: components["schemas"]["StockItemCondition"];
+            /**
+             * Conditionchangetargets
+             * @description KAN-926 (PRD-Stock K-11): the conditions «Zustand ändern» may set
+             *     from the one the car has — the dialog offers only these.
+             */
+            readonly conditionChangeTargets: components["schemas"]["StockItemCondition"][];
+            /** Configurationid */
+            configurationId?: string | null;
+            /** Configurationlabel */
+            configurationLabel?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Daysinstock */
+            daysInStock?: number | null;
+            /** Effectiveprice */
+            effectivePrice: string | null;
+            /** Expecteddelivery */
+            expectedDelivery: string | null;
+            /** Exteriorcolour */
+            exteriorColour: string | null;
+            /** Firstregistrationdate */
+            firstRegistrationDate: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Instockat */
+            inStockAt: string | null;
+            /** Isinvoiceable */
+            isInvoiceable: boolean;
+            /** Leftstockat */
+            leftStockAt: string | null;
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /** Listprice */
+            listPrice: string | null;
+            /** Locationid */
+            locationId: string | null;
+            /** Locationlabel */
+            locationLabel: string | null;
+            /** Notionalinputtaxamount */
+            notionalInputTaxAmount: string | null;
+            /** Notionalinputtaxapplicable */
+            notionalInputTaxApplicable: boolean | null;
+            /** Notionalinputtaxoverridden */
+            notionalInputTaxOverridden: boolean;
+            /** Notionalinputtaxrate */
+            notionalInputTaxRate: string | null;
+            /** Odometerkm */
+            odometerKm: number | null;
+            /** Orderdate */
+            orderDate: string | null;
+            /** Pipelineref */
+            pipelineRef: string | null;
+            /** Purchasedate */
+            purchaseDate: string | null;
+            /** Purchaseinvoiceref */
+            purchaseInvoiceRef: string | null;
+            /** Purchaseprice */
+            purchasePrice: string | null;
+            reservationState: components["schemas"]["ReservationState"];
+            /**
+             * Reservedbycontractid
+             * @description KAN-920: the Sales contract holding this car's reservation (Sales' id, rule 2). Null when the car is not reserved.
+             */
+            reservedByContractId?: string | null;
+            /**
+             * Reservedbycontractnumber
+             * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
+             */
+            reservedByContractNumber?: string | null;
+            /**
+             * Stillshownon
+             * @description KAN-766 (Anto, 2026-12-11, option B): of `withdrawnFrom`'s marketplaces, those that still show the car — the marketplace holds the listing and the Betrieb's connection for it is switched off, so no feed can withdraw it there until the connection is on again. Empty in every other case.
+             */
+            stillShownOn: string[];
+            /** Stocknumber */
+            stockNumber: string;
+            /**
+             * Suppliercontactid
+             * @description KAN-465: the supplier contact the purchase booking named (contact context, a contact with the supplier role). Null before a booking and on one booked before KAN-465, which keeps only its label.
+             */
+            supplierContactId?: string | null;
+            /** Supplierisvatregistered */
+            supplierIsVatRegistered: boolean | null;
+            /**
+             * Supplierlabel
+             * @description KAN-465: the supplier's name beside `supplierContactId` (rule 2's copy, refreshed nightly); on a booking from before KAN-465, the name typed then.
+             */
+            supplierLabel?: string | null;
+            /**
+             * Tradeincontactid
+             * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» opens with this contact preselected as the supplier, which the user can change (KAN-820). Null on every other item.
+             */
+            tradeInContactId?: string | null;
+            /**
+             * Tradeinsignedat
+             * @description KAN-461 (ADR-060): when the trade-in's contract was signed — a grid column. Null on every other item.
+             */
+            tradeInSignedAt?: string | null;
+            /**
+             * Tradeinvin
+             * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
+             */
+            tradeInVin?: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Valuationrefamount */
+            valuationRefAmount: string | null;
+            /** Valuationrefid */
+            valuationRefId: string | null;
+            /** Valuationrefsource */
+            valuationRefSource: string | null;
+            /** Valuationrefvaluedat */
+            valuationRefValuedAt: string | null;
+            /** Vehicleid */
+            vehicleId: string | null;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string | null;
+            /**
+             * Withdrawnfrom
+             * @description The channels the storno took the car off, in this order: each marketplace it was published on (its channel code, e.g. `autoscout24`), then `website` when it was shown on the Betrieb's own website. Empty when it was published nowhere.
+             */
+            withdrawnFrom: string[];
+        };
+        /**
          * PurchaseStornoRequest
          * @description FR-I-05 (KAN-146): «Einkauf stornieren» is audited with its reason —
          *     required, never empty.
@@ -18032,17 +18518,23 @@ export interface components {
         };
         /**
          * QualityCheckCreate
-         * @description D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note.
+         * @description D10 «Qualitätskontrolle» (KAN-815): passed or not; a fail needs its note. Somebody who
+         *     clocked on the order gives `selfCheckReason` and the check is a «Selbstkontrolle» (ruling
+         *     227, KAN-1103); optional, so no client breaks. A reason from somebody who did not clock on the
+         *     order is not kept: his check is not a self-check (a stale dialog never makes one).
          */
         QualityCheckCreate: {
             /** Note */
             note?: string | null;
             /** Passed */
             passed: boolean;
+            /** Selfcheckreason */
+            selfCheckReason?: string | null;
         };
         /**
          * QualityCheckRead
-         * @description One quality check (KAN-815, check 34): who, when, passed or not, the note.
+         * @description One quality check (KAN-815, check 34): who, when, passed or not, the note; a
+         *     «Selbstkontrolle» with its reason (ruling 227, KAN-1103).
          */
         QualityCheckRead: {
             /**
@@ -18066,12 +18558,19 @@ export interface components {
             note: string | null;
             /** Passed */
             passed: boolean;
+            /**
+             * Selfcheck
+             * @default false
+             */
+            selfCheck?: boolean;
+            /** Selfcheckreason */
+            selfCheckReason?: string | null;
         };
         /**
          * QualityCheckRefusal
          * @description Why D10 offers no check now (KAN-815): the order is frozen, the work is not done,
          *     no position needs the check, or a pass still holds (KAN-880). Whether the reader clocked on the order (check 33) is
-         *     the server's answer to the POST, not the order's.
+         *     `qualityCheckSelf` (ruling 227), not a refusal: he checks with a reason.
          * @enum {string}
          */
         QualityCheckRefusal: "service_order_frozen" | "service_order_check_work_not_done" | "service_order_check_not_needed" | "service_order_check_passed_holds";
@@ -18081,6 +18580,70 @@ export interface components {
          * @enum {string}
          */
         RateSource: "agreement" | "category_rate" | "typed";
+        /** ReadAccessCellRead */
+        ReadAccessCellRead: {
+            /**
+             * Alwaysreadable
+             * @description Kontakte and Fahrzeuge: readable for every role, never switched off.
+             */
+            alwaysReadable: boolean;
+            /**
+             * Isdefault
+             * @description No value stored: the platform's default (today's permission matrix).
+             */
+            isDefault: boolean;
+            /**
+             * Ispartial
+             * @description A default that reads only part of the module, worked out from the permission matrix (today on Werkstatt: parts, the auditor and finance). Storing «darf lesen» opens the whole module.
+             */
+            isPartial: boolean;
+            /**
+             * Mayread
+             * @description «darf lesen»: stored, the role reads every route of the module; as a default, what the permission matrix gives it (see isPartial).
+             */
+            mayRead: boolean;
+            module: components["schemas"]["ReadModule"];
+            role: components["schemas"]["AccessRole"];
+            /**
+             * Withprices
+             * @description «mit Preisen»: the module's private figures are shown. Stored and reported; hiding them is KAN-872 PR-3.
+             */
+            withPrices: boolean;
+        };
+        /** ReadAccessCellWrite */
+        ReadAccessCellWrite: {
+            /** Mayread */
+            mayRead: boolean;
+            /** Withprices */
+            withPrices: boolean;
+        };
+        /**
+         * ReadAccessRead
+         * @description Every role × module of the Betrieb. The dealer manager is no row: he reads every module
+         *     with prices.
+         */
+        ReadAccessRead: {
+            /** Items */
+            items: components["schemas"]["ReadAccessCellRead"][];
+        };
+        /**
+         * ReadModule
+         * @description The modules of the sidebar a Betrieb sets reading for, per role (KAN-872 Q1 A; the Dealer
+         *     Administration PRD, «Read access per role»). Kontakte and Fahrzeuge are listed because the
+         *     screen shows them, as fixed «immer lesbar» rows (Q3 A, ADR-348): no setting can close them.
+         * @enum {string}
+         */
+        ReadModule: "stock" | "sales" | "valuations" | "workshop" | "contacts" | "vehicles";
+        /**
+         * ReadableModule
+         * @description KAN-872 (ADR-348): a module of the sidebar this user reads in the active Betrieb, and
+         *     whether its private figures are shown («mit Preisen»).
+         */
+        ReadableModule: {
+            module: components["schemas"]["ReadModule"];
+            /** Withprices */
+            withPrices: boolean;
+        };
         /** RecordCostRequest */
         RecordCostRequest: {
             /**
@@ -18571,7 +19134,7 @@ export interface components {
          * SecretSlot
          * @enum {string}
          */
-        SecretSlot: "password" | "client_secret" | "refresh_token" | "certificate" | "api_key" | "access_token";
+        SecretSlot: "password" | "client_secret" | "refresh_token" | "certificate" | "api_key" | "access_token" | "app_secret";
         /**
          * SecretSlotRead
          * @description The slot's own metadata only — never `secretRef`, never a value.
@@ -18744,6 +19307,8 @@ export interface components {
             driver: components["schemas"]["PartyRead"] | null;
             /** Dropoffat */
             dropOffAt?: string | null;
+            /** Hasanswerablejob */
+            hasAnswerableJob: boolean;
             /**
              * Id
              * Format: uuid
@@ -18776,6 +19341,11 @@ export interface components {
              */
             qualityCheckFailed?: boolean;
             qualityCheckRefusal?: components["schemas"]["QualityCheckRefusal"] | null;
+            /**
+             * Qualitycheckself
+             * @default false
+             */
+            qualityCheckSelf?: boolean;
             /** Qualitychecks */
             qualityChecks?: components["schemas"]["QualityCheckRead"][];
             /** Readyforbillingat */
@@ -18851,6 +19421,8 @@ export interface components {
             driver?: components["schemas"]["PartyRead"] | null;
             /** Dropoffat */
             dropOffAt?: string | null;
+            /** Hasanswerablejob */
+            hasAnswerableJob: boolean;
             /**
              * Id
              * Format: uuid
@@ -19015,6 +19587,20 @@ export interface components {
             /** Options */
             options: components["schemas"]["OptionInput"][];
         };
+        /**
+         * SettableReadModule
+         * @description The modules a cell can be stored for (`CONFIGURABLE_READ_MODULES`; a test holds the two
+         *     equal): Kontakte and Fahrzeuge are always readable and take none.
+         * @enum {string}
+         */
+        SettableReadModule: "stock" | "sales" | "valuations" | "workshop";
+        /**
+         * SettableReadRole
+         * @description The roles a cell can be stored for: every functional role (`CONFIGURABLE_READ_ROLES`; a
+         *     test holds the two equal). Platform staff pass every gate; the manager flag is no role.
+         * @enum {string}
+         */
+        SettableReadRole: "sales" | "aftersales" | "parts" | "inventory" | "finance" | "technician" | "auditor";
         /** SettingAreaList */
         SettingAreaList: {
             /** Items */
@@ -19962,7 +20548,7 @@ export interface components {
             supplierLabel?: string | null;
             /**
              * Tradeincontactid
-             * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» offers this contact as the supplier with one click (never preselected). Null on every other item.
+             * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» opens with this contact preselected as the supplier, which the user can change (KAN-820). Null on every other item.
              */
             tradeInContactId?: string | null;
             /**
@@ -21292,6 +21878,77 @@ export interface components {
             contactId: string;
             role: components["schemas"]["VehiclePartyRole"];
         };
+        /**
+         * VehicleIdentifierKind
+         * @description What a record's `vin` holds (KAN-535, ADR-103 as amended). A car
+         *     first registered before 1981 may carry a chassis number of 1–17 letters
+         *     and digits that is no ISO 3779 VIN (KAN-353); its record is unique by
+         *     that number together with its make (Anto, 2026-11-13, option A), since
+         *     short chassis numbers repeat across makes.
+         * @enum {string}
+         */
+        VehicleIdentifierKind: "vin" | "chassis_number";
+        /**
+         * VehicleListItem
+         * @description KAN-461 PR-3: one row of the Vehicles grid — the record and every column
+         *     the grid schema names (ADR-060: every persisted field is available as a
+         *     column), the worked-out ones read with the page. The Kontrollschild is not
+         *     one of them (ADR-039: found by exact match in the search box).
+         */
+        VehicleListItem: {
+            /** Ausstattungcodes */
+            ausstattungCodes?: string[];
+            catalogueMatchStatus: components["schemas"]["CatalogueMatchStatus"];
+            /** Cataloguevariantid */
+            catalogueVariantId: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Eigenschaften */
+            eigenschaften?: string[];
+            /** Extras */
+            extras?: string[];
+            /** Firstregistrationdate */
+            firstRegistrationDate: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            identifierKind: components["schemas"]["VehicleIdentifierKind"];
+            /** Make */
+            make?: string | null;
+            /** Mergedintovehicleid */
+            mergedIntoVehicleId: string | null;
+            /** Mileage */
+            mileage?: number | null;
+            /** Model */
+            model?: string | null;
+            /** Providerausstattung */
+            providerAusstattung?: {
+                [key: string]: string;
+            };
+            /** Stammnummer */
+            stammnummer: string | null;
+            /** Typeapprovalnumber */
+            typeApprovalNumber: string | null;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Variant */
+            variant?: string | null;
+            /** Vehiclenumber */
+            vehicleNumber: string;
+            vehicleStatus: components["schemas"]["VehicleStatus"];
+            /** Version */
+            version: number;
+            /** Vin */
+            vin: string;
+        };
         /** VehicleMdmCreate */
         VehicleMdmCreate: {
             /** Cataloguevariantid */
@@ -21384,7 +22041,7 @@ export interface components {
         /** VehicleMdmPage */
         VehicleMdmPage: {
             /** Items */
-            items: components["schemas"]["VehicleMdmRead"][];
+            items: components["schemas"]["VehicleListItem"][];
             /** Nextcursor */
             nextCursor: string | null;
             /** Total */
@@ -21563,6 +22220,10 @@ export interface components {
             id: string;
             /** Isconflict */
             isConflict: boolean;
+            /** Make */
+            make: string | null;
+            /** Model */
+            model: string | null;
             /** Plate */
             plate: string | null;
             /** Plategroupid */
@@ -21922,6 +22583,54 @@ export interface components {
             id: string;
             /** Stocknumber */
             stockNumber: string;
+        };
+        /**
+         * VersionKind
+         * @enum {string}
+         */
+        VersionKind: "generated" | "confirmed";
+        /** VersionPage */
+        VersionPage: {
+            /** Items */
+            items: components["schemas"]["VersionRead"][];
+        };
+        /**
+         * VersionRead
+         * @description One version as it was written: the snapshot, the pricing build-up and the trade-in as
+         *     plain JSON blocks (camelCase keys, amounts as decimal strings), the actor's name as it stood.
+         */
+        VersionRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Createdby */
+            createdBy: string | null;
+            /** Createdbylabel */
+            createdByLabel: string | null;
+            /** Documentid */
+            documentId: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["VersionKind"];
+            /** Pricing */
+            pricing: {
+                [key: string]: unknown;
+            };
+            /** Tradein */
+            tradeIn: {
+                [key: string]: unknown;
+            } | null;
+            /** Vehiclesnapshot */
+            vehicleSnapshot: {
+                [key: string]: unknown;
+            } | null;
+            /** Versionnumber */
+            versionNumber: number;
         };
         /**
          * VinEntry
@@ -30756,6 +31465,119 @@ export interface operations {
             };
         };
     };
+    get_read_access_v1_dealerships__dealership_id__read_access_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAccessRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_read_access_v1_dealerships__dealership_id__read_access__role___module__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                role: components["schemas"]["SettableReadRole"];
+                module: components["schemas"]["SettableReadModule"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadAccessCellWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAccessCellRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_read_access_v1_dealerships__dealership_id__read_access__role___module__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                role: components["schemas"]["SettableReadRole"];
+                module: components["schemas"]["SettableReadModule"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadAccessCellRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_setting_areas_v1_dealerships__dealership_id__setting_areas_get: {
         parameters: {
             query?: never;
@@ -33416,6 +34238,114 @@ export interface operations {
             };
         };
     };
+    receive_twilio_status_v1_integrations_messaging_twilio_status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Optional. A retry with the same key and the same request gets the original response; the same key with a different request is a 409. Keys are kept for at least 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No SMS awaits a report under this token. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    answer_meta_subscription_v1_integrations_messaging__connection_id__meta_webhook_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meta's challenge, echoed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    receive_meta_report_v1_integrations_messaging__connection_id__meta_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Hub-Signature-256"?: string | null;
+                /** @description Optional. A retry with the same key and the same request gets the original response; the same key with a different request is a 409. Keys are kept for at least 24 hours. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No connection verifies this signature. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_providers_v1_integrations_providers_get: {
         parameters: {
             query?: never;
@@ -34626,7 +35556,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StockItemRead"];
+                    "application/json": components["schemas"]["PurchaseStornoRead"];
                 };
             };
             /** @description Validation Error */
@@ -37685,6 +38615,44 @@ export interface operations {
             };
         };
     };
+    reopen_contract_v1_sales_contracts__contract_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_invoice_v1_sales_contracts__contract_id__request_invoice_post: {
         parameters: {
             query?: never;
@@ -37874,6 +38842,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_contract_versions_v1_sales_contracts__contract_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPage"];
                 };
             };
             /** @description Validation Error */
@@ -38692,6 +39695,41 @@ export interface operations {
             };
         };
     };
+    list_offer_versions_v1_sales_offers__offer_id__versions_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                offer_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_service_orders_v1_service_orders_get: {
         parameters: {
             query?: {
@@ -39065,6 +40103,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceOrderRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_order_articles_v1_service_orders__order_id__articles_get: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderArticleRead"][];
                 };
             };
             /** @description Validation Error */
@@ -41033,6 +42108,39 @@ export interface operations {
             };
         };
     };
+    get_vehicle_grid_schema_v1_vehicle_mdm_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lookup_shared_identity_v1_vehicle_mdm_lookup_get: {
         parameters: {
             query?: {
@@ -41154,7 +42262,9 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
-                /** @description e.g. 'vin:asc,vehicleStatus:desc' */
+                /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed with each other and with `q`'s filter). Fields, operators and enum values come from `GET /v1/vehicle-mdm/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, day counts 0–36500; relative dates resolve in Europe/Zurich. Applies to `filtered` only. */
+                filter?: string[] | null;
+                /** @description Any grid-schema field, e.g. 'make:asc,mileage:desc' */
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;

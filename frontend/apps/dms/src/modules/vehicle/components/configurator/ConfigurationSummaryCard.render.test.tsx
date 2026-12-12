@@ -124,6 +124,7 @@ function renderIn(host: string, c: ConfigurationRead) {
 }
 
 const coded = { vehicleKind: 'passenger_car', fuelType: 'petrol', bodyStyle: 'hatchback', drivetrain: 'fwd', transmission: 'automatic' }
+const noCoded = { vehicleKind: null, fuelType: null, bodyStyle: null, drivetrain: null, transmission: null }
 
 describe('ConfigurationSummaryCard', () => {
   it('renders the same accessible text in every host, sharing one batched label request (KAN-940)', async () => {
@@ -278,7 +279,7 @@ describe('ConfigurationSummaryCard first registration date (KAN-333)', () => {
   })
 
   // KAN-547 / KAN-479 (ADR-042): the Energieetikette names the year it applied
-  // to, in the technical block's «Verbrauch & Energie»; absent is «Nicht gesetzt».
+  // to, in the technical block's «Verbrauch & Emissionen»; absent is «Nicht angegeben».
   it('shows the Energieetikette with its year in the technical block, and «not set» without one', async () => {
     installFakeBackend(listRoutes())
     const { unmount } = renderCard(
@@ -416,9 +417,10 @@ describe('ConfigurationSummaryCard — provider texts, wheels, label links', () 
 })
 
 // KAN-1042: under PresentMode the customer reads only what is set — no
-// «Nicht gesetzt» row, no group left without a value, and no first
+// «Nicht angegeben» row, no section left without a value, and no first
 // registration or mileage, which the present view's hero facts already show.
-// The advisor's card is unchanged.
+// The advisor's card is unchanged. KAN-923: the technical data is the spec
+// sheet's six sections (the coded fields in «Fahrzeugtyp»), then the colours.
 describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
   const sparse = config({
     ...coded,
@@ -440,14 +442,14 @@ describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
     const block = screen.getByTestId('configuration-technical-data')
     await waitFor(() => expect(block).toHaveTextContent(groupTitle('powertrain')))
     expect(card).not.toHaveTextContent(i18n.t('common.notSet'))
-    // The groups with something set stay, with only their set rows.
-    expect(block).toHaveTextContent(groupTitle('identity'))
+    // The sections with something set stay, with only their set rows.
+    expect(block).toHaveTextContent(groupTitle('vehicleType'))
     expect(block).toHaveTextContent('GTI')
     expect(block).toHaveTextContent(groupTitle('colours'))
     expect(block).toHaveTextContent('Deep Black')
     expect(block).not.toHaveTextContent(i18n.t('configurator.colour.interior'))
-    // Groups where nothing is set are gone, heading included.
-    for (const key of ['classification', 'dimensions', 'consumption', 'codes']) {
+    // Sections where nothing is set are gone, heading included.
+    for (const key of ['weights', 'dimensions', 'consumption', 'registration']) {
       expect(block).not.toHaveTextContent(groupTitle(key))
     }
     expect(block).not.toHaveTextContent(i18n.t('configurator.spec.fields.energyLabel'))
@@ -462,7 +464,8 @@ describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
     renderCard(
       <PresentMode onExit={() => {}} exitLabel="Beenden">
         <ConfigurationSummaryCard
-          configuration={config({ ...coded, exteriorColour: null, energyRating: null, spec: {} })}
+          // KAN-923: the coded fields are in the block's «Fahrzeugtyp» now, so none is set here either.
+          configuration={config({ ...noCoded, exteriorColour: null, energyRating: null, spec: {} })}
           technicalDataColumns={4}
         />
       </PresentMode>,
@@ -473,14 +476,14 @@ describe('ConfigurationSummaryCard — present mode (KAN-1042)', () => {
     expect(card).not.toHaveTextContent(i18n.t('configurator.summary.technicalData'))
   })
 
-  it("keeps the advisor's card as it is: «Nicht gesetzt», every group, first registration and mileage", async () => {
+  it("keeps the advisor's card as it is: «Nicht angegeben», every section, first registration and mileage", async () => {
     installFakeBackend(listRoutes())
     renderCard(<ConfigurationSummaryCard configuration={sparse} technicalDataColumns={4} />)
     const card = screen.getByTestId('configuration-summary-card')
     const block = screen.getByTestId('configuration-technical-data')
     await waitFor(() => expect(block).toHaveTextContent(groupTitle('powertrain')))
     expect(block).toHaveTextContent(i18n.t('common.notSet'))
-    for (const key of ['identity', 'powertrain', 'classification', 'dimensions', 'consumption', 'codes', 'colours']) {
+    for (const key of ['vehicleType', 'powertrain', 'weights', 'consumption', 'dimensions', 'registration', 'colours']) {
       expect(block).toHaveTextContent(groupTitle(key))
     }
     expect(block).toHaveTextContent(i18n.t('configurator.colour.interior'))

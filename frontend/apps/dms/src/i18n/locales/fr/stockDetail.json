@@ -18,8 +18,9 @@
     "leftStock": "Ce véhicule a quitté le stock le {{date}} (vendu)."
   },
   "headline": {
-    "listPriceCaption": "Prix catalogue – prix de vente pas encore établi",
-    "tradeInValueCaption": "Valeur de reprise"
+    "listPriceCaption": "Prix de vente pas encore établi",
+    "tradeInValueCaption": "Valeur de reprise",
+    "label": "{{label}} :"
   },
   "spec": {
     "firstRegistrationDate": "1re mise en circulation",
@@ -28,12 +29,14 @@
     "chassisNumber": "Numéro de châssis",
     "vin": "VIN",
     "daysInStock": "Jours en stock",
-    "fromTradeIn": "de la reprise"
+    "fromTradeIn": "de la reprise",
+    "enterOdometer": "Saisir le kilométrage"
   },
   "commercial": {
     "title": "Commercial",
     "listPrice": "Prix catalogue",
-    "effectivePrice": "Prix effectif"
+    "effectivePrice": "Prix effectif",
+    "enterPrice": "Saisir le prix"
   },
   "identity": {
     "title": "Véhicule",
@@ -98,7 +101,12 @@
       "failed": "L'achat n'a pas pu être annulé.",
       "leftStock": "Impossible : le véhicule a quitté le stock.",
       "returnedToContact": "Le véhicule retourne au contact",
-      "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré."
+      "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré.",
+      "withdrawnTitle": "Retiré de la publication",
+      "withdrawnBody": "L'achat est annulé. Le véhicule a été retiré de la publication : {{channels}}.",
+      "withdrawnOk": "OK",
+      "withdrawnWebsite": "propre site web",
+      "withdrawnStillShown": "{{channels}} affiche toujours le véhicule, car la connexion est désactivée. Réactivez-la sous Administration › Intégrations pour que l'annonce y soit retirée."
     },
     "missing": {
       "supplier": "Choisissez un fournisseur.",

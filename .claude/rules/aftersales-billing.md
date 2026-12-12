@@ -68,5 +68,6 @@ Last verified against main@ddd3bda (2026-12-07). -->
   ADR-327; a caller of `test_plate_in_house_read_callers.py`; `vehicle_plate_recorded` false on a version made before the
   plate was asked — «nicht festgehalten», not «ohne Kontrollschild». The plate value then travels in the package's facts
   (`…ready_for_billing`, `…_taken_back`) and the Betrieb's data export, as the copy shown on the order), and per line
-  `quantity`/`unit`/`articleId`/`articleNumber`/`cost` (article and cost null until the article position). A version made
+  `quantity`/`unit`/`articleId`/`articleNumber`/`articleName`/`unitCost`/`cost`/`costMissing` (`billing_package.article_cost`, KAN-964 PR-4;
+  null on labour and text; the read hides the cost without `parts_purchase_prices`). A version made
   before reads `contents_recorded = false` with those fields null; nothing is filled in afterwards.

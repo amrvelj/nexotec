@@ -205,14 +205,14 @@ def unpublish(
     if not confirm:
         raise BadRequestError("Unpublishing is a confirmed destructive action — resend with confirm=true.")
 
-    _refuse_while_connection_off(db, item=item, channel=channel)
+    refuse_while_connection_off(db, item=item, channel=channel)
     row = record_unpublished(db, item=item, channel=channel, actor_id=actor_id)
     db.commit()
     db.refresh(row)
     return row
 
 
-def _refuse_while_connection_off(db: Session, *, item: StockItem, channel: MarketplaceChannel) -> None:
+def refuse_while_connection_off(db: Session, *, item: StockItem, channel: MarketplaceChannel) -> None:
     """KAN-735 (Anto, 2026-11-15; ADR-062 as amended): the dealer's unpublish
     is refused while the marketplace still holds the listing
     (`at_marketplace`, what the last delivered feed held) and the Betrieb has
@@ -224,7 +224,21 @@ def _refuse_while_connection_off(db: Session, *, item: StockItem, channel: Marke
     unpublished as before. Only this dealer's action asks: the offboarding
     withdrawal (`listing_withdrawal.py`) calls `record_unpublished` directly
     and keeps KAN-718's behaviour (recorded as not delivered, reported,
-    offboarding held)."""
+    offboarding held). KAN-766: the storno is not refused either (Anto,
+    2026-12-11, option B) — it asks `held_without_connection` and tells the user."""
+
+    if not held_without_connection(db, item=item, channel=channel):
+        return
+    raise ConflictError(
+        f"The {channel.value} connection is switched off: the marketplace still shows this listing.",
+        details={"reason": "marketplace_connection_disabled", "channel": channel.value},
+    )
+
+
+def held_without_connection(db: Session, *, item: StockItem, channel: MarketplaceChannel) -> bool:
+    """The marketplace still holds the listing (`at_marketplace`, what the
+    last delivered feed held) and the Betrieb has no enabled connection for
+    the channel, so no feed can withdraw it there now."""
 
     held = db.scalar(
         select(StockItemPublishing.at_marketplace).where(
@@ -232,13 +246,8 @@ def _refuse_while_connection_off(db: Session, *, item: StockItem, channel: Marke
         )
     )
     if not held:
-        return
-    if get_enabled_connection(db, tenant_id=item.tenant_id, provider_code=channel.value) is not None:
-        return
-    raise ConflictError(
-        f"The {channel.value} connection is switched off: the marketplace still shows this listing.",
-        details={"reason": "marketplace_connection_disabled", "channel": channel.value},
-    )
+        return False
+    return get_enabled_connection(db, tenant_id=item.tenant_id, provider_code=channel.value) is None
 
 
 def record_unpublished(

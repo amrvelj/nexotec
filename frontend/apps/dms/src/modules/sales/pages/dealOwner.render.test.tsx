@@ -170,6 +170,7 @@ describe('Contract detail — the seller picker and «Übernehmen» (KAN-405)', 
       SELLERS,
       { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
       { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
       { match: /^\/sales\/contracts\/k1\/line-items$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
@@ -218,6 +219,7 @@ describe('A sent offer — the seller alone may change (KAN-405, option A)', () 
       { method: 'GET', match: /^\/sales\/offers\/o-9$/, handler: () => OPEN_OFFER },
       { method: 'PATCH', match: /^\/sales\/offers\/o-9$/, handler: () => ({ ...OPEN_OFFER, ownerUserId: null, ownerLabel: null, version: 5 }) },
       { match: /^\/sales\/offers\/o-9\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o-9\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
       <Routes>
@@ -247,6 +249,7 @@ describe('A sent offer — «Übernehmen» in the overflow (KAN-405)', () => {
       { method: 'GET', match: /^\/sales\/offers\/o-9$/, handler: () => unassigned },
       { method: 'PATCH', match: /^\/sales\/offers\/o-9$/, handler: () => ({ ...unassigned, ownerUserId: 'user-1', ownerLabel: 'Test Advisor', version: 5 }) },
       { match: /^\/sales\/offers\/o-9\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o-9\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
       <Routes>
@@ -279,6 +282,7 @@ describe('A sent offer with a live contract — the seller is changed on the con
       SELLERS,
       { method: 'GET', match: /^\/sales\/offers\/o-9$/, handler: () => contracted },
       { match: /^\/sales\/offers\/o-9\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o-9\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
       <Routes>
@@ -306,6 +310,7 @@ describe('A sent offer with a live contract — the seller is changed on the con
       SELLERS,
       { method: 'GET', match: /^\/sales\/offers\/o-9$/, handler: () => ({ ...OPEN_OFFER, liveContractId: null, liveContractNumber: null }) },
       { match: /^\/sales\/offers\/o-9\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/offers\/o-9\/versions$/, handler: () => ({ items: [] }) },
     ])
     renderWithProviders(
       <Routes>

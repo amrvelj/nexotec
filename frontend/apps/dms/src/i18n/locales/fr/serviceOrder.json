@@ -17,11 +17,13 @@
   "kind": {
     "labour_fixed": "Travail",
     "labour_time": "Travail",
-    "text": "Texte"
+    "text": "Texte",
+    "article": "Article"
   },
   "kindDetail": {
     "labour_fixed": "prix fixe",
-    "labour_time": "au temps"
+    "labour_time": "au temps",
+    "article": "N° art. {{number}}"
   },
   "timeUnit": {
     "hours": "h",
@@ -46,7 +48,8 @@
     "reception": "Réception",
     "planning": "Planification",
     "work": "Travail & temps",
-    "billing": "Facturation"
+    "billing": "Facturation",
+    "parts": "Pièces"
   },
   "actions": {
     "open": "Ouvrir",
@@ -108,7 +111,8 @@
     "kinds": {
       "labour": "Travail",
       "text": "Texte",
-      "package": "Du catalogue"
+      "package": "Du catalogue",
+      "article": "Article"
     },
     "text": "Désignation",
     "labourCategory": "Catégorie de main-d'œuvre",
@@ -140,7 +144,10 @@
       "category": "Choisissez une catégorie de main-d’œuvre.",
       "time": "Saisissez le temps.",
       "price": "Saisissez un prix.",
-      "package": "Choisissez un forfait."
+      "package": "Choisissez un forfait.",
+      "article": "Choisissez un article.",
+      "quantity": "Saisissez une quantité supérieure à zéro.",
+      "articlePrice": "Saisissez un prix."
     },
     "unitMoved": "Cette position a été saisie en {{entry}} ; l’entreprise compte désormais en {{now}}. Un temps modifié est saisi en {{now}}.",
     "grossPreview": "Calculé à partir de l’autre prix, pour affichage seulement ; le prix saisi en dernier est celui enregistré.",
@@ -377,6 +384,11 @@
     "note": "Remarque",
     "noteMissing": "Une remarque est nécessaire pour « Non réussi » : qu'est-ce qui ne va pas ?",
     "none": "Aucun contrôle qualité pour l'instant.",
+    "selfCheck": "Autocontrôle",
+    "selfCheckReason": "Motif de l'autocontrôle",
+    "selfCheckReasonMissing": "Vous avez travaillé sur cet ordre : indiquez pourquoi vous le contrôlez vous-même.",
+    "selfCheckNotice": "Vous avez travaillé sur cet ordre. Avec un motif, vous le contrôlez vous-même ; le contrôle est affiché comme « Autocontrôle », avec le motif, votre nom et l'heure.",
+    "selfCheckLine": "Autocontrôle : {{reason}}",
     "refusal": {
       "service_order_frozen": "L'ordre est clos ; un contrôle n'est plus possible.",
       "service_order_check_work_not_done": "Le contrôle est possible dès que tout le travail est terminé.",
@@ -496,5 +508,48 @@
     "takenOver": "Accepté et repris dans «{{name}}».",
     "takenOverPart": "Les modifications acceptées sont reprises dans «{{name}}»; un refus ou un arrêt ne concerne que les positions ici.",
     "more": "+{{net}} · +{{gross}} TVA incluse de plus que ce qui a été accepté"
+  },
+  "articleDialog": {
+    "search": "Rechercher un article",
+    "searchPlaceholder": "Numéro d'article ou désignation",
+    "searchError": "Les articles n'ont pas pu être recherchés.",
+    "noHits": "Aucun article actif trouvé.",
+    "textHint": "Laissée vide, la position porte le nom de l'article.",
+    "number": "Numéro d'article",
+    "unit": "Unité",
+    "priceNet": "Prix unitaire, net",
+    "priceGross": "Prix unitaire, TVA incl.",
+    "proposal": "Proposition : {{source}} ({{entered}})",
+    "noProposal": "Aucune proposition : saisissez le prix, net ou TVA incl.",
+    "proposalAgain": "À l'enregistrement, le prix proposé maintenant par l'article s'applique.",
+    "source": "Prix : {{source}}",
+    "entered": {
+      "net": "net",
+      "gross": "TVA incl."
+    },
+    "withoutAsking": "Ajout sans demande possible",
+    "unchecked": "Nouveau, non vérifié",
+    "inHouse": "En stock maison, non commandé",
+    "purchasePrice": "Prix de revient net : {{amount}}"
+  },
+  "articlePriceSource": {
+    "manual": "prix saisi sur l'article",
+    "list": "prix catalogue",
+    "purchase_markup": "prix d'achat avec majoration",
+    "typed": "saisi"
+  },
+  "parts": {
+    "empty": "Aucun article sur cet ordre.",
+    "columns": {
+      "job": "Groupe",
+      "number": "N° d'art.",
+      "text": "Désignation",
+      "quantity": "Quantité",
+      "unitPriceNet": "Prix net",
+      "lineNet": "Net",
+      "lineGross": "TVA incl.",
+      "cost": "Prix de revient"
+    },
+    "costMissing": "Prix de revient manquant"
   }
 }

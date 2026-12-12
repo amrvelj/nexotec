@@ -5,7 +5,7 @@ is not tenant data — `auto-i-dat` is the same catalogue entry regardless of
 which dealer eventually connects to it.
 """
 
-from sqlalchemy import JSON, Boolean, String
+from sqlalchemy import JSON, Boolean, String, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
@@ -32,6 +32,12 @@ class IntegrationProvider(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base)
     # dialog — the same "a catalogue row, never a schema change" posture
     # as required_secret_slots, just for `IntegrationConnection.config`.
     required_config_keys: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    # KAN-217 PR-8: slots a connection may hold but works without — the Meta
+    # App Secret (`app_secret`): WhatsApp sends without it, and only its
+    # delivery reports need it. `set_secret` accepts these beside the required.
+    optional_secret_slots: Mapped[list[str]] = mapped_column(
+        JSON, nullable=False, default=list, server_default=text("'[]'")
+    )
     capability_codes: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     docs_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     supports_sandbox: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

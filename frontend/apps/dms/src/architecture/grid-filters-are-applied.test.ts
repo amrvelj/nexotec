@@ -13,6 +13,7 @@ import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modu
 import { applyArticleFilters, buildArticleFilterFields, buildSupplierFilterFields, filterSuppliers } from '../modules/parts/partsOptions'
 import type { PartsSupplierRead } from '../api/types'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
+import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
 
@@ -54,6 +55,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/stock/pages/StockListPage.tsx': 'applyStockFilters',
   'modules/stock/components/GroupStockGrid.tsx': 'applyGroupStockFilters',
   'modules/contact/pages/ContactsListPage.tsx': 'applyContactFilters',
+  'modules/vehicle/pages/VehiclesListPage.tsx': 'applyVehicleFilters',
   'modules/vehicle/components/catalogue/CatalogueBrowseGrid.tsx': 'applyCatalogueFilters',
   'modules/aftersales/pages/ServiceOrdersListPage.tsx': 'applyServiceOrderFilters',
   'modules/parts/pages/ArticlesListPage.tsx': 'applyArticleFilters',
@@ -66,6 +68,7 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyStockFilters: { module: 'modules/stock/stockOptions.ts', endpoint: '/v1/inventory/stock-items' },
   applyGroupStockFilters: { module: 'modules/stock/stockOptions.ts', endpoint: '/v1/inventory/groups/mine/stock-items' },
   applyContactFilters: { module: 'modules/contact/contactOptions.ts', endpoint: '/v1/contacts' },
+  applyVehicleFilters: { module: 'modules/vehicle/vehicleListOptions.ts', endpoint: '/v1/vehicle-mdm/search' },
   applyCatalogueFilters: { module: 'modules/vehicle/catalogueOptions.ts', endpoint: '/v1/catalogue/variants' },
   applyServiceOrderFilters: { module: 'modules/aftersales/serviceOrderOptions.ts', endpoint: '/v1/service-orders' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
@@ -341,6 +344,41 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     }
   })
 
+  it('Vehicles: every field and condition of the served grid schema is offered and sent (KAN-461 PR-3)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/vehicle-mdm/search']
+    const fields = buildVehicleFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
+    // The Kontrollschild is not enumerable (ADR-039, ADR-085): never a filter.
+    expect(fields.map((f) => f.id)).not.toContain('plate')
+    // Every condition the endpoint serves is offered, but an enum's `in`
+    // (the builder's select holds one value).
+    for (const field of schema.fields) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
+    const apply: Mapper = (params, predicates) => applyVehicleFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyVehicleFilters.endpoint))).toEqual([])
+    const params = new URLSearchParams()
+    applyVehicleFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'make', type: 'text', condition: 'contains', value: 'Alfa' },
+        { id: 'b', fieldId: 'mileage', type: 'number', condition: 'between', value: 10000, valueTo: 50000 },
+        { id: 'c', fieldId: 'identifierKind', type: 'select', condition: 'isNot', value: 'chassis_number' },
+        { id: 'd', fieldId: 'firstRegistrationDate', type: 'date', condition: 'before', value: '1981-01-01' },
+        { id: 'e', fieldId: 'updatedAt', type: 'date', condition: 'inTheLastDays', days: 30 },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual([
+      'make:contains:Alfa',
+      'mileage:between:10000,50000',
+      'identifierKind:isNot:chassis_number',
+      'firstRegistrationDate:before:1981-01-01',
+      'updatedAt:inTheLastDays:30',
+    ])
+  })
+
   it('no grid declares a filter on a column by hand (KAN-461 PR-2)', () => {
     for (const file of Object.keys(COVERED_GRIDS)) {
       const { fields, problems } = columnFilterFields(file, readFileSync(join(SRC_ROOT, file), 'utf8'))
@@ -471,7 +509,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
-    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyArticleFilters']
+    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyArticleFilters']
     const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())

@@ -58,8 +58,18 @@ refused when they are built (``TypeError``): a POST with query parameters or a
 form/file body, and an endpoint that takes ``Response`` to set cookies or
 headers. Such a route keeps a plain router until the mechanism grows to cover
 it.
+
+**A POST with no principal** (a provider's signed status report, KAN-217 PR-8)
+is a ``ScopedIdempotentRoute``: it has no token to take the tenant from, so
+one of its own dependencies authenticates the call (a signature, a one-time
+token) and names the scope the key is kept under through
+``set_idempotency_scope`` — the tenant the authenticated call belongs to and
+the path the record stores. The key is looked up only after that dependency
+has run, as after authentication on every other route; a route of this class
+that never names a scope is a programming error (500), never an unkeyed run.
 """
 
+import dataclasses
 import datetime as dt
 import functools
 import inspect
@@ -279,7 +289,65 @@ async def _keyed_request(
     return keyed
 
 
-def _with_idempotency_key(endpoint: Callable[..., Any]) -> Callable[..., Any]:
+@dataclasses.dataclass(frozen=True)
+class IdempotencyScope:
+    """What a ``ScopedIdempotentRoute``'s own authentication names: the
+    tenant its key is kept under and the path the record stores (it may say
+    more than the URL path, e.g. which record the call authenticated for)."""
+
+    tenant_id: uuid.UUID
+    path: str
+
+
+_SCOPE_ATTR = "idempotency_scope"
+
+
+def set_idempotency_scope(request: Request, scope: IdempotencyScope) -> None:
+    """Called by a ``ScopedIdempotentRoute``'s authenticating dependency once
+    the call is authenticated, before the key is looked up."""
+
+    if not scope.path.startswith("/"):
+        raise ValueError("An idempotency scope's path starts with '/' (the daily purge takes those).")
+    setattr(request.state, _SCOPE_ATTR, scope)
+
+
+async def _scoped_keyed_request(
+    request: Request,
+    idempotency_key: Annotated[
+        str | None,
+        Header(
+            alias=IDEMPOTENCY_KEY_HEADER,
+            max_length=255,
+            description=(
+                "Optional. A retry with the same key and the same request gets the original response; the same "
+                "key with a different request is a 409. Keys are kept for at least 24 hours."
+            ),
+        ),
+        AfterValidator(_refuse_reserved_key),
+    ] = None,
+    db: Session = Depends(get_db),
+) -> _KeyedRequest | None:
+    scope: IdempotencyScope | None = getattr(request.state, _SCOPE_ATTR, None)
+    if scope is None:
+        raise RuntimeError(
+            f"POST {request.url.path}: a ScopedIdempotentRoute's dependencies named no idempotency scope"
+        )
+    if not idempotency_key:
+        return None
+    raw = await request.body()
+    body: Any
+    try:
+        body = json.loads(raw) if raw else None
+    except ValueError:
+        body = raw.decode("utf-8", "replace")
+    keyed = _KeyedRequest(key=idempotency_key, tenant_id=scope.tenant_id, path=scope.path, body=body, bind=own_bind(db))
+    setattr(request.state, _STATE_ATTR, keyed)
+    return keyed
+
+
+def _with_idempotency_key(
+    endpoint: Callable[..., Any], keyed_dependency: Callable[..., Any] = _keyed_request
+) -> Callable[..., Any]:
     """The endpoint plus one trailing dependency, `_keyed_request`, resolved
     after every dependency the endpoint declares — so authentication and
     permission checks run before a stored response is ever replayed."""
@@ -291,7 +359,7 @@ def _with_idempotency_key(endpoint: Callable[..., Any]) -> Callable[..., Any]:
     if any(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) for p in signature.parameters.values()):
         raise TypeError(f"IdempotentRoute cannot wrap {endpoint.__qualname__}: it takes *args or **kwargs")
     keyed_param = inspect.Parameter(
-        _KEYED_REQUEST_PARAM, inspect.Parameter.KEYWORD_ONLY, default=Depends(_keyed_request), annotation=Any
+        _KEYED_REQUEST_PARAM, inspect.Parameter.KEYWORD_ONLY, default=Depends(keyed_dependency), annotation=Any
     )
 
     wrapper: Callable[..., Any]
@@ -347,10 +415,12 @@ class IdempotentRoute(APIRoute):
     """Every POST on a router built with this class honours Idempotency-Key
     (module docstring). Other methods are untouched."""
 
+    keyed_dependency: Callable[..., Any] = staticmethod(_keyed_request)
+
     def __init__(self, path: str, endpoint: Callable[..., Any], **kwargs: Any) -> None:
         self.honours_idempotency_key = "POST" in {m.upper() for m in kwargs.get("methods") or ()}
         if self.honours_idempotency_key:
-            endpoint = _with_idempotency_key(endpoint)
+            endpoint = _with_idempotency_key(endpoint, type(self).keyed_dependency)
         super().__init__(path, endpoint, **kwargs)
         if self.honours_idempotency_key:
             _refuse_unsupported(self)
@@ -377,6 +447,13 @@ class IdempotentRoute(APIRoute):
             return response
 
         return settle_idempotency_key
+
+
+class ScopedIdempotentRoute(IdempotentRoute):
+    """A POST with no principal whose own dependency authenticates the call
+    and names its ``IdempotencyScope`` (module docstring)."""
+
+    keyed_dependency = staticmethod(_scoped_keyed_request)
 
 
 async def _settle(step: Callable[..., None], *args: Any) -> None:

@@ -1,8 +1,9 @@
 """argon2id password hashing (KAN-196, D-A-12; Authentication & Identity,
 Credentials). The only module that touches a password hash. Parameters come
-from settings and are stored in the encoded hash itself, so raising the
-policy never invalidates anyone: `needs_rehash` says a stored hash is below
-policy and the login path rehashes it after a successful verify. Verify is
+from settings and are stored in the encoded hash itself, so changing the
+policy never invalidates anyone: `needs_rehash` says a stored hash was
+written with other parameters (stronger or weaker) and the login path
+rehashes it after a successful verify (KAN-384, ADR-342). Verify is
 the library's constant-time compare — never `==`.
 
 `DUMMY_HASH` is a real argon2id hash of a random secret, verified when the

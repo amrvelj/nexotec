@@ -254,6 +254,31 @@ describe('the workshop order list (KAN-810, D1)', () => {
     await screen.findByRole('menuitem', { name: new RegExp(i18n.t('serviceOrder.actions.open')) })
     expect(screen.queryByRole('menuitem', { name: new RegExp(i18n.t('serviceOrder.actions.cancel')) })).not.toBeInTheDocument()
   })
+
+  it('KAN-1136: a row whose order has no group that can take an answer disables «Antwort erfassen» with its reason', async () => {
+    install(ALL_GATED_CAPABILITIES, [summary({ hasAnswerableJob: false })])
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+
+    const recordAnswer = (n: string) => n.startsWith(i18n.t('serviceOrder.actions.recordAnswer'))
+    expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeDisabled()
+    expect(screen.getByText(i18n.t('serviceOrder.answer.noJobs'))).toBeInTheDocument()
+  })
+
+  it('KAN-1136: a row whose order has a group that can take an answer keeps «Antwort erfassen» enabled', async () => {
+    install(ALL_GATED_CAPABILITIES, [summary()])
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+
+    const recordAnswer = (n: string) => n.startsWith(i18n.t('serviceOrder.actions.recordAnswer'))
+    expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeEnabled()
+  })
 })
 
 // ui-formats.md: a date-only value (the order date, a backend dt.date) names a calendar day and

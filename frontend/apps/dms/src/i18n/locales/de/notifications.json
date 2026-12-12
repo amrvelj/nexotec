@@ -57,6 +57,7 @@
     "denied": "Der Browser blockiert Benachrichtigungen für Nexotec. Erlauben Sie sie in den Browsereinstellungen.",
     "failed": "Push konnte auf diesem Gerät nicht eingerichtet werden."
   },
+  "additionJob": "Ergänzung {{number}}: {{name}}",
   "events": {
     "newDeviceLogin": {
       "title": "Anmeldung von einem neuen Gerät",
@@ -113,7 +114,13 @@
     "checklistItemRegressed": {
       "title": "Ein Punkt der Einrichtung ist offen",
       "body": "Der Punkt «{{item}}» der Einrichtungs-Checkliste ist nicht erfüllt.",
-      "body_blocked": "Der Punkt «{{item}}» der Einrichtungs-Checkliste ist nicht erfüllt. Bis er erledigt ist, ist die Aktion gesperrt, die ihn braucht."
+      "body_blocked": "Der Punkt «{{item}}» der Einrichtungs-Checkliste ist nicht erfüllt. {{blocked}}",
+      "blockedSentence": {
+        "invoice_issue": "Bis er erledigt ist, sind Rechnungen gesperrt.",
+        "numbered_document": "Bis er erledigt ist, sind nummerierte Dokumente gesperrt.",
+        "marketplace_publishing": "Bis er erledigt ist, ist die Veröffentlichung auf Marktplätzen gesperrt.",
+        "other": "Bis er erledigt ist, ist die Aktion gesperrt, die ihn braucht."
+      }
     },
     "statusItemDegraded": {
       "title": "Die Statusseite ist nicht mehr grün",

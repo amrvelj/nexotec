@@ -220,6 +220,23 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     expect(onCreated).not.toHaveBeenCalled()
   })
 
+  it('KAN-950: what is missing is an alert with its icon, and it goes once the order is complete', async () => {
+    const user = userEvent.setup()
+    install([{ method: 'POST', match: /^\/service-orders$/, handler: () => order() }])
+    renderDialog()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    const alert = await screen.findByTestId('order-create-missing')
+    expect(alert).toHaveAttribute('role', 'alert')
+    expect(alert.querySelector('svg')).not.toBeNull()
+
+    // The car and its keeper chosen: nothing is missing any more, so nothing stays on screen.
+    await searchAndPick(user, 'AG 525440', /AG 525440/)
+    await waitFor(() => expect(screen.getByTestId('head-contact')).toHaveTextContent('Reto Wyss'))
+    expect(screen.queryByTestId('order-create-missing')).not.toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('serviceOrders.create.missing.vehicle'))).not.toBeInTheDocument()
+  })
+
   it('an ordering party chosen while the keeper is read is kept; the keeper is not proposed over it', async () => {
     const user = userEvent.setup()
     let release: (value: unknown) => void = () => {}
@@ -466,5 +483,50 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     expect(screen.getByTestId('head-vehicle')).toHaveTextContent('ZH 862 001 · Volkswagen Golf')
     expect(screen.getByText(i18n.t('serviceOrders.vinMissing.badge'))).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceOrders.create.beforeVin.plate')) })).not.toBeInTheDocument()
+  })
+
+  it('KAN-950: every vehicle hit names the car by make and model; a record not matched yet keeps its number', async () => {
+    const kia = { ...VEHICLE, make: 'Kia', model: 'Sportage' }
+    const search = (q: string | null) => {
+      if (q === 'U5YH5814ALL099999') return { resolved: { ...kia, vin: 'U5YH5814ALL099999', currentPlate: null, currentPlateWithheld: false }, pickerCandidates: [], filtered: EMPTY_PAGE }
+      if (q === 'ZH 1') {
+        return {
+          resolved: null,
+          pickerCandidates: [
+            { id: 'vehicle-1', vehicleNumber: 'F-000123', vin: 'W1KBMRB80MN6DTN3X', plate: 'ZH 1', plateGroupId: 'g', isConflict: false, make: 'Kia', model: 'Sportage' },
+            { id: 'vehicle-2', vehicleNumber: 'F-000124', vin: 'WVWZZZ1KZAW000001', plate: 'ZH 1', plateGroupId: 'g', isConflict: false, make: null, model: null },
+          ],
+          filtered: EMPTY_PAGE,
+        }
+      }
+      return {
+        resolved: null,
+        pickerCandidates: [],
+        filtered: { ...EMPTY_PAGE, items: [kia, { ...VEHICLE, id: 'vehicle-3', vehicleNumber: 'F-000125', make: null, model: null }], total: 2 },
+      }
+    }
+    install([{ method: 'GET', match: /^\/vehicle-mdm\/search$/, handler: (req) => search(req.params.get('q')) }])
+    const user = userEvent.setup()
+    renderDialog()
+    const input = await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') })
+    const number = (vehicleNumber: string) => i18n.t('serviceOrders.create.vehicleRow', { vehicleNumber })
+
+    // The VIN found: «Kia Sportage» with the vehicle number below (it read «Fahrzeug F-000123» alone).
+    await user.type(input, 'U5YH5814ALL099999')
+    const byVin = await screen.findByRole('option', { name: /Kia Sportage/ })
+    expect(byVin).toHaveTextContent(number('F-000123'))
+
+    // A Wechselschild pair: each car by make and model beside its VIN; an unmatched one by its VIN.
+    await user.clear(input)
+    await user.type(input, 'ZH 1')
+    expect(await screen.findByRole('option', { name: /Kia Sportage · W1KBMRB80MN6DTN3X/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /WVWZZZ1KZAW000001/ })).not.toHaveTextContent(/Kia/)
+
+    // The list's rows: the matched record by make and model, the other by its number.
+    await user.clear(input)
+    await user.type(input, 'F-0001')
+    const unmatched = await screen.findByRole('option', { name: new RegExp(number('F-000125')) })
+    expect(unmatched).not.toHaveTextContent(/Kia/)
+    expect(screen.getByRole('option', { name: /Kia Sportage/ })).toHaveTextContent(number('F-000123'))
   })
 })

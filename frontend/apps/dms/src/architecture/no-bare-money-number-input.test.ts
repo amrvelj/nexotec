@@ -45,6 +45,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('plannerResources.entryDialog.factor')", // a counted-time factor, 0.01–9.99 (KAN-808)
   "t('plannerResources.resourceDialog.sortOrder')", // a position in the planner (KAN-808)
   "t('partsAdmin.entryDialog.markup')", // an article group's markup, a percentage (KAN-963)
+  "t('serviceOrder.positionDialog.quantity')", // an article line's quantity in the article's unit (KAN-964 PR-5)
   // The workshop order's position dialog: a labour time in hours or work units (KAN-810, ruling 183);
   // its two prices render ChfInputs (the CHF file list below).
   'labourTimeLabel',
@@ -146,6 +147,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/sales/components/deal-workspace/DealLeasingContainer.tsx',
         // KAN-810: a position's price, net and incl. VAT (D13).
         'modules/aftersales/components/order-detail/PositionDialog.tsx',
+        // KAN-964 PR-5: an article line's price per unit, net and incl. VAT (D13 «Artikel»).
+        'modules/aftersales/components/order-detail/ArticleLineFields.tsx',
         // KAN-963: an article's purchase price, list price and price set by hand (T4).
         'modules/parts/components/ArticleDialog.tsx',
         // KAN-816: the order's cost ceiling «Kostendach» (D11).
