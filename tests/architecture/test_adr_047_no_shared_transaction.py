@@ -383,6 +383,8 @@ _READS = {
     "app.parts.public.search_articles",
     "app.parts.public.article_labels",
     "app.parts.public.check_quantity",
+    # KAN-1141: builds the NOT EXISTS Aftersales' nightly reconciliation runs; reads nothing itself.
+    "app.parts.public.article_not_of_dealership",
     # KAN-259: builds the EXISTS Sales' nightly reconciliation runs; reads nothing itself.
     "app.contact.public.contact_in_group",
     "app.contact.public.contact_is_merged",  # KAN-581: the same, for a row naming a merged contact

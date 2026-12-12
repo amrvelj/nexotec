@@ -16,7 +16,8 @@ price proposed now in the order of decision 105 with its source and basis, and t
 the order's nightly label refresh; `check_quantity` the one rule for a quantity field (section 3.1). For the worker's heartbeat: the age of the stalest supplier
 and location label (`oldest_supplier_label_age_seconds`, `oldest_location_label_age_seconds`,
 ADR-267). For the type generator: the articles
-list's grid schema (`article_grid_schema`).
+list's grid schema (`article_grid_schema`). For Aftersales' nightly reconciliation only (KAN-1141,
+ADR-107): `article_not_of_dealership`, a line naming no article of its Betrieb.
 """
 
 from app.parts.services.article_for_line import (
@@ -32,6 +33,7 @@ from app.parts.services.data_export import PartsExporter
 from app.parts.services.field_rules import check_quantity
 from app.parts.services.locations import oldest_location_label_age_seconds
 from app.parts.services.parts_settings import register_settings
+from app.parts.services.reconciliation_targets import article_not_of_dealership
 from app.parts.services.setup_checklist import article_groups_checklist_item
 from app.parts.services.suppliers import oldest_supplier_label_age_seconds
 
@@ -44,6 +46,7 @@ __all__ = [
     "article_grid_schema",
     "article_groups_checklist_item",
     "article_labels",
+    "article_not_of_dealership",
     "check_quantity",
     "oldest_location_label_age_seconds",
     "oldest_supplier_label_age_seconds",
