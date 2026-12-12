@@ -87,7 +87,7 @@ from app.integration.errors import (
 )
 from app.integration.models.connection import IntegrationConnection
 from app.integration.models.secret_ref import SecretSlot
-from app.integration.services import secrets_backend
+from app.integration.services import secrets_backend, webhook_guard
 from app.integration.services.metering import ProviderRequest, provider_request
 
 TWILIO_ACCOUNT_SID_KEY = "accountSid"
@@ -441,24 +441,32 @@ def meta_webhook_signature_valid(
     Checked before anything in the body is read. A connection without an
     App Secret, a missing or malformed header, or a secrets manager that
     cannot answer is False — never an exception the caller could tell apart
-    from a wrong signature. The secret is read in memory for this one check,
-    audited like every resolution, and never logged."""
+    from a wrong signature. The secret is read in memory, audited like every
+    resolution, never logged, and kept a few minutes for the next call
+    (`services/webhook_guard.py`, KAN-1137)."""
 
     match = _META_SIGNATURE.fullmatch((signature_header or "").strip().lower())
     if match is None:
         return False
+
+    def resolve() -> str:
+        value = secrets_backend.resolve_secret(connection_id=connection.id, slot=SecretSlot.APP_SECRET.value)
+        record_audit_event(
+            db,
+            entity_type="integration_secret_ref",
+            entity_id=connection.id,
+            tenant_id=connection.tenant_id,
+            action="secret_resolved",
+            actor_id=None,
+            reason=f"slot={SecretSlot.APP_SECRET.value} purpose=delivery_report",
+        )
+        return value
+
     try:
-        secret = secrets_backend.resolve_secret(connection_id=connection.id, slot=SecretSlot.APP_SECRET.value)
+        # KAN-1137: kept a few minutes per connection, keyed like the auto-i-dat token (its
+        # `version` and `rotated_at`), so a flood of forged calls cannot drive the secrets manager.
+        secret = webhook_guard.GUARD.secret(connection.id, (connection.version, connection.rotated_at), resolve)
     except Exception:  # noqa: BLE001 — unreadable is unverifiable: refused like a wrong signature
         return False
-    record_audit_event(
-        db,
-        entity_type="integration_secret_ref",
-        entity_id=connection.id,
-        tenant_id=connection.tenant_id,
-        action="secret_resolved",
-        actor_id=None,
-        reason=f"slot={SecretSlot.APP_SECRET.value} purpose=delivery_report",
-    )
     expected = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
     return hmac.compare_digest(expected, match.group(1))
