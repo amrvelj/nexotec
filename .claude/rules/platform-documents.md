@@ -143,4 +143,6 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   the current value read-only, and states the freeze before the first number. **The offer and the workshop
   order draw from it today** (the offer: no `continue_after` since KAN-540, ADR-159; the workshop order,
   `SERVICE_ORDER`, since KAN-810 — `aftersales/services/service_order.py::create_order`, at the order's
-  location); contracts, stock numbers, workshop jobs and the rest switch in their own tickets.
+  location) and the parts order (`PARTS_ORDER`, «Teilebestellung», a range of the module Aftersales since
+  KAN-1006, ruling 190 — `parts/services/purchases.py::order_for_purposes`); contracts, stock numbers, workshop
+  jobs and the rest switch in their own tickets.
