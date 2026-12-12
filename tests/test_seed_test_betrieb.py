@@ -8,8 +8,11 @@ rest of the staff; the last section's tests read that set-up and run a workshop 
 """
 
 import datetime as dt
+import gc
 import pathlib
+import time
 import uuid
+import weakref
 
 import pytest
 import yaml
@@ -37,6 +40,7 @@ from app.platform.organisation.models.dealership import Dealership, DealershipSt
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from scripts import seed_staging_demo, seed_test_betrieb
 from tests import setup_checklist_support as checklist
+from tests.conftest import _create_all, _make_engine, release_engine
 from tests.identity_support import create_dealership
 from tests.vin_support import unique_vin
 
@@ -115,6 +119,20 @@ def _counts(db_session) -> tuple[int, ...]:
         db_session.scalar(select(func.count()).select_from(model))
         for model in (Dealership, User, Credential, AuditEvent, OutboxMessage, AuthEvent)
     )
+
+
+def _collected(ref: weakref.ref, seconds: float = 2.0) -> bool:
+    """Whether `ref`'s object is collected within `seconds` (a TestClient's portal thread can hold
+    a frame a moment after the last request; a kept reference never clears)."""
+
+    deadline = time.monotonic() + seconds
+    while True:
+        gc.collect()
+        if ref() is None:
+            return True
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
 
 
 def _mfa_enforced(db_session, dealership: Dealership) -> bool:
@@ -781,6 +799,28 @@ def test_the_set_up_leaves_the_applications_overrides_as_it_found_them(seed, cli
     seed()
 
     assert fastapi_app.dependency_overrides == before
+
+
+def test_the_set_up_lets_go_of_the_database_it_ran_on(seed, _postgres_schema):
+    """KAN-1140's fault, here in the seed: FastAPI keeps every dependency override it has seen
+    (`lru_cache` keyed by the callable), so an override made per run would keep that run's session
+    factory, its engine and the engine's compiled statements alive for the rest of the process -
+    about 3 MB a test here. Run on an engine of its own, the set-up leaves that engine collectable."""
+
+    on_test_engine = seed_test_betrieb.SessionLocal  # the `seed` fixture's, on the test's engine
+    own = _make_engine()
+    if _postgres_schema is None:  # the SQLite fast lane: a fresh in-memory database
+        _create_all(own)
+    seed_test_betrieb.SessionLocal = sessionmaker(bind=own, autoflush=False, autocommit=False, expire_on_commit=False)
+    try:
+        seed()
+    finally:
+        seed_test_betrieb.SessionLocal = on_test_engine
+    release_engine(own)
+    seen = weakref.ref(own)
+    del own
+
+    assert _collected(seen), "something the set-up handed the application still holds its engine"
 
 
 def test_a_workshop_order_goes_from_reception_to_ready_for_billing_on_what_the_seed_set_up(seed, db_session, client):

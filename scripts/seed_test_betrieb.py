@@ -75,7 +75,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.audit import list_audit_events, record_audit_event
 from app.core.auth import AccessRole
@@ -526,6 +526,26 @@ def _load_application() -> "tuple[type[TestClient], FastAPI]":
     return TestClient, application
 
 
+# The set-up's two dependency overrides are these module-level functions, never closures made per
+# run: FastAPI keeps every dependency callable it has seen in `lru_cache`s keyed by the callable,
+# also after the override is gone, so a closure would keep its run's session factory and engine
+# alive for the rest of the process (KAN-1140, the same fault in the tests' `client` fixture). The
+# run's factory sits in `_SET_UP_SESSION_FACTORY` only while the set-up signs in and writes.
+_SET_UP_SESSION_FACTORY: list[sessionmaker[Session]] = []
+
+
+def _set_up_session_factory() -> sessionmaker[Session]:
+    return _SET_UP_SESSION_FACTORY[-1]
+
+
+def _set_up_db() -> Iterator[Session]:
+    db = _set_up_session_factory()()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
 @contextlib.contextmanager
 def _signed_in_as_manager(
     test_client: "type[TestClient]", application: "FastAPI", password: str
@@ -535,24 +555,16 @@ def _signed_in_as_manager(
     Betrieb's users have none) - and signed out again at the end. The request log is kept quiet:
     the seed says what it did."""
 
-    factory = SessionLocal
-
-    def _db() -> Iterator[Session]:
-        db = factory()
-        try:
-            yield db
-        finally:
-            db.close()
-
+    # Not `with TestClient(...)`: that would start the application's own background runners.
+    client = test_client(application, base_url="https://testserver")
     saved = dict(application.dependency_overrides)
-    application.dependency_overrides[get_db] = _db
-    application.dependency_overrides[get_session_factory] = lambda: factory
+    _SET_UP_SESSION_FACTORY.append(SessionLocal)
+    application.dependency_overrides[get_db] = _set_up_db
+    application.dependency_overrides[get_session_factory] = _set_up_session_factory
     quiet = [logging.getLogger(name) for name in ("app.http", "httpx")]
     levels = [logger.level for logger in quiet]
     for logger in quiet:
         logger.setLevel(logging.WARNING)
-    # Not `with TestClient(...)`: that would start the application's own background runners.
-    client = test_client(application, base_url="https://testserver")
     try:
         response = client.post("/v1/auth/login", json={"email": USERS[0].email, "password": password})
         if response.status_code == 200 and response.json().get("mfaRequired"):
@@ -572,6 +584,7 @@ def _signed_in_as_manager(
             logger.setLevel(level)
         application.dependency_overrides.clear()
         application.dependency_overrides.update(saved)
+        _SET_UP_SESSION_FACTORY.pop()
 
 
 def _business(api: _Api, missing: set[str]) -> None:
