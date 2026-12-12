@@ -37,16 +37,16 @@ const SEARCH: Record<string, VehicleSearchResult> = {
   'TG 41277': {
     resolved: null,
     pickerCandidates: [
-      { id: TARGET.id, vehicleNumber: TARGET.vehicleNumber, vin: TARGET.vin, plate: 'TG 41277', plateGroupId: 'grp-1', isConflict: false },
-      { id: PAIR.id, vehicleNumber: PAIR.vehicleNumber, vin: PAIR.vin, plate: 'TG 41277', plateGroupId: 'grp-1', isConflict: false },
+      { id: TARGET.id, vehicleNumber: TARGET.vehicleNumber, vin: TARGET.vin, plate: 'TG 41277', plateGroupId: 'grp-1', isConflict: false, make: null, model: null },
+      { id: PAIR.id, vehicleNumber: PAIR.vehicleNumber, vin: PAIR.vin, plate: 'TG 41277', plateGroupId: 'grp-1', isConflict: false, make: null, model: null },
     ],
     filtered: EMPTY_PAGE,
   },
   'VD 178204': {
     resolved: null,
     pickerCandidates: [
-      { id: TARGET.id, vehicleNumber: TARGET.vehicleNumber, vin: TARGET.vin, plate: 'VD 178204', plateGroupId: null, isConflict: true },
-      { id: PAIR.id, vehicleNumber: PAIR.vehicleNumber, vin: PAIR.vin, plate: 'VD 178204', plateGroupId: null, isConflict: true },
+      { id: TARGET.id, vehicleNumber: TARGET.vehicleNumber, vin: TARGET.vin, plate: 'VD 178204', plateGroupId: null, isConflict: true, make: null, model: null },
+      { id: PAIR.id, vehicleNumber: PAIR.vehicleNumber, vin: PAIR.vin, plate: 'VD 178204', plateGroupId: null, isConflict: true, make: null, model: null },
     ],
     filtered: EMPTY_PAGE,
   },

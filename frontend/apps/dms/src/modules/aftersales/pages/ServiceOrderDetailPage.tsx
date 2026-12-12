@@ -167,7 +167,8 @@ export function ServiceOrderDetailPage() {
   // KAN-950: «Antwort erfassen» leads only while a group can take an answer (D8 lists the groups
   // not stopped; a group without a position can, check 150). An open order without one leads
   // with «Gruppe hinzufügen» — the dialog the positions tab opens.
-  const noJobYet = !frozen && !order.jobs.some((job) => !job.stopped)
+  // KAN-1136: the server's `hasAnswerableJob`, the one the row menu reads too.
+  const noJobYet = !frozen && !order.hasAnswerableJob
   // Check 23: a car that is here is not received a second time — disabled with its reason.
   const carHere = Boolean(order.stay && !order.stay.departedAt)
   const arrivalReason = frozenReason ?? (carHere ? t('serviceOrder.arrival.alreadyHere') : undefined)

@@ -528,7 +528,7 @@ def test_the_expired_step_is_told_apart_from_a_wrong_code(client, login, db_sess
     assert typo.json()["error"]["details"] is None
 
 
-def test_every_wrong_second_step_answer_counts_on_the_account(client, login, db_session):
+def test_every_wrong_second_step_answer_counts_on_the_account(client, login, db_session, monkeypatch):
     """Across challenges: a password holder cannot buy fresh guesses per
     login — every wrong answer at the MFA step is a failure on the account
     (the password step does not clear them), the backoff applies from the
@@ -536,6 +536,7 @@ def test_every_wrong_second_step_answer_counts_on_the_account(client, login, db_
     exhausted or abandoned (the fourth review's seventy-five-guess probe)."""
 
     from app.platform.identity.models.credential import Credential
+    from app.platform.identity.services import identity as identity_service
 
     dealership = create_dealership(client)
     anna = create_user(client, dealership)
@@ -561,11 +562,19 @@ def test_every_wrong_second_step_answer_counts_on_the_account(client, login, db_
     assert credential().failed_login_attempts == 4
     # The backoff holds at the MFA step too: a right code inside it is refused
     # and the challenge ends.
+    # KAN-1135: the throttle's clock is held one second
+    # after the failure, inside the 4-second backoff of the fourth, however
+    # long a loaded machine takes to send the request.
     challenge = login.login(anna, STRONG_PASSWORD).json()["challengeId"]
     row = credential()
     row.last_failed_at = dt.datetime.now(dt.UTC)
     db_session.commit()
-    inside = client.post("/v1/auth/mfa/verify", json={"challengeId": challenge, "code": _fresh_code(db_session, secret)})
+    held = row.last_failed_at + dt.timedelta(seconds=1)
+    with monkeypatch.context() as clock:
+        clock.setattr(identity_service, "utcnow", lambda: held)
+        inside = client.post(
+            "/v1/auth/mfa/verify", json={"challengeId": challenge, "code": _fresh_code(db_session, secret)}
+        )
     assert inside.status_code == 401
     assert inside.json()["error"]["details"] == {"step": "expired"}
     rewind()

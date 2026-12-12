@@ -503,6 +503,9 @@ class ServiceOrderSummary(CamelModel):
     advisor_user_id: uuid.UUID | None = None
     advisor_label: str | None = None
     waiting_for_answer: bool
+    # KAN-1136: a group can take an answer (a live job not stopped; check 150: one without a
+    # position can). False → the row menu disables «Antwort erfassen» with its reason.
+    has_answerable_job: bool
     created_at: dt.datetime
     # KAN-813, criterion 5: worked out, read from its projection; no endpoint sets it.
     workshop_status: WorkshopStatus = WorkshopStatus.PLANNED

@@ -16,6 +16,7 @@ from app.core.own_session import own_session
 from app.core.validators import is_valid_vin, normalise_vin
 from app.vehicle.models.catalogue import ModelGroup, ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
+from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
 from app.vehicle.services.merge import resolve_merged_id
@@ -165,27 +166,27 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
             # plate group, which the register can no longer hold.
             group_ids = {r.plate_group_id for r in rows if r.plate_group_id is not None}
             is_wechselschild = len(group_ids) == 1 and len(rows) == 2
-            candidates = [
-                VehiclePickerCandidate(
-                    id=r.vehicle_id, vehicle_number=_vehicle_number(db, r.vehicle_id), vin=_vin(db, r.vehicle_id),
-                    plate=r.plate, plate_group_id=r.plate_group_id, is_conflict=not is_wechselschild,
-                )
-                for r in rows
-            ]
+            candidates = [_candidate(db, r, is_conflict=not is_wechselschild) for r in rows]
             return SearchResolution(resolved=None, picker_candidates=candidates)
         return SearchResolution(resolved=None, picker_candidates=[])
 
     return None
 
 
-def _vehicle_number(db: Session, vehicle_id: uuid.UUID) -> str:
-    vehicle = db.get(VehicleMdm, vehicle_id)
-    return vehicle.vehicle_number if vehicle else ""
+def _candidate(db: Session, row: VehiclePlate, *, is_conflict: bool) -> VehiclePickerCandidate:
+    """A picker row: the plate's car by number and VIN, and — KAN-950 — its make and model."""
 
-
-def _vin(db: Session, vehicle_id: uuid.UUID) -> str:
-    vehicle = db.get(VehicleMdm, vehicle_id)
-    return vehicle.vin if vehicle else ""
+    vehicle = db.get(VehicleMdm, row.vehicle_id)
+    return VehiclePickerCandidate(
+        id=row.vehicle_id,
+        vehicle_number=vehicle.vehicle_number if vehicle else "",
+        vin=vehicle.vin if vehicle else "",
+        plate=row.plate,
+        plate_group_id=row.plate_group_id,
+        is_conflict=is_conflict,
+        make=vehicle.make if vehicle else None,
+        model=vehicle.model if vehicle else None,
+    )
 
 
 def filter_vehicles(

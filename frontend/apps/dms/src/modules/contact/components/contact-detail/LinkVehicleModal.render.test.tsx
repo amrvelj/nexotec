@@ -32,8 +32,8 @@ const SEARCH: Record<string, VehicleSearchResult> = {
   'TG 41277': {
     resolved: null,
     pickerCandidates: [
-      { id: TARGET.id, vehicleNumber: TARGET.vehicleNumber, vin: TARGET.vin, plate: 'TG 41277', plateGroupId: 'g', isConflict: false },
-      { id: PAIR.id, vehicleNumber: PAIR.vehicleNumber, vin: PAIR.vin, plate: 'TG 41277', plateGroupId: 'g', isConflict: false },
+      { id: TARGET.id, vehicleNumber: TARGET.vehicleNumber, vin: TARGET.vin, plate: 'TG 41277', plateGroupId: 'g', isConflict: false, make: null, model: null },
+      { id: PAIR.id, vehicleNumber: PAIR.vehicleNumber, vin: PAIR.vin, plate: 'TG 41277', plateGroupId: 'g', isConflict: false, make: null, model: null },
     ],
     filtered: EMPTY_PAGE,
   },

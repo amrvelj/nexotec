@@ -44,8 +44,8 @@ const SEARCH: Record<string, VehicleSearchResult> = {
   'BE 77777': {
     resolved: null,
     pickerCandidates: [
-      { id: FLEET[0].id, vehicleNumber: FLEET[0].vehicleNumber, vin: FLEET[0].vin, plate: 'BE 77777', plateGroupId: 'pg-77777', isConflict: false },
-      { id: FLEET[2].id, vehicleNumber: FLEET[2].vehicleNumber, vin: FLEET[2].vin, plate: 'BE 77777', plateGroupId: 'pg-77777', isConflict: false },
+      { id: FLEET[0].id, vehicleNumber: FLEET[0].vehicleNumber, vin: FLEET[0].vin, plate: 'BE 77777', plateGroupId: 'pg-77777', isConflict: false, make: null, model: null },
+      { id: FLEET[2].id, vehicleNumber: FLEET[2].vehicleNumber, vin: FLEET[2].vin, plate: 'BE 77777', plateGroupId: 'pg-77777', isConflict: false, make: null, model: null },
     ],
     filtered: EMPTY_PAGE,
   },

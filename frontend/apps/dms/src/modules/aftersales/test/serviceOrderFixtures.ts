@@ -26,6 +26,8 @@ export function summary(overrides: Partial<ServiceOrderSummary> = {}): ServiceOr
     vehicleId: 'vehicle-1',
     vehicleLabel: 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X',
     waitingForAnswer: false,
+    // KAN-1136: a list row of an order with a group that can take an answer.
+    hasAnswerableJob: true,
     createdAt: '2026-11-26T08:10:00Z',
     workshopStatus: 'planned',
     noShowRefusal: 'service_order_no_show_no_appointment',
@@ -79,6 +81,12 @@ export const TEXT_POSITION: ServiceOrderPositionRead = {
 }
 
 export function order(overrides: Partial<ServiceOrderRead> = {}): ServiceOrderRead {
+  const built = buildOrder(overrides)
+  // KAN-1136: as the server works it out — a live group not stopped — unless a test says otherwise.
+  return { ...built, hasAnswerableJob: overrides.hasAnswerableJob ?? built.jobs.some((job) => !job.stopped) }
+}
+
+function buildOrder(overrides: Partial<ServiceOrderRead>): ServiceOrderRead {
   return {
     ...summary(),
     invoiceRecipient: { contactId: 'contact-1', label: 'Reto Wyss' },

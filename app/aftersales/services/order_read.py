@@ -82,7 +82,7 @@ from app.aftersales.services import (
 )
 from app.aftersales.services import answers as answer_service
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
-from app.aftersales.services.service_order import ENTITY_TYPE, waiting_for_answer_ids
+from app.aftersales.services.service_order import ENTITY_TYPE, answerable_order_ids, waiting_for_answer_ids
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
 from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
@@ -258,7 +258,9 @@ def _user_labels(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, user_
     return users
 
 
-def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRefusal | None = None) -> ServiceOrderSummary:
+def summary(
+    order: ServiceOrder, *, waiting: bool, answerable: bool, no_show_refusal: NoShowMenuRefusal | None = None
+) -> ServiceOrderSummary:
     return ServiceOrderSummary(
         id=order.id,
         version=order.version,
@@ -275,6 +277,7 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
         advisor_user_id=order.advisor_user_id,
         advisor_label=order.advisor_label,
         waiting_for_answer=waiting,
+        has_answerable_job=answerable,
         created_at=order.created_at,
         # KAN-813: the projection's, through the order's read-only expression.
         workshop_status=order.workshop_status or WorkshopStatus.PLANNED,  # type: ignore[attr-defined]
@@ -301,9 +304,14 @@ def summary(order: ServiceOrder, *, waiting: bool, no_show_refusal: NoShowMenuRe
 
 
 def summaries(db: Session, orders: list[ServiceOrder]) -> list[ServiceOrderSummary]:
-    waiting = waiting_for_answer_ids(db, [order.id for order in orders])
+    ids = [order.id for order in orders]
+    waiting = waiting_for_answer_ids(db, ids)
+    answerable = answerable_order_ids(db, ids)
     refusals = appointment.no_show_refusals(db, orders)
-    return [summary(order, waiting=order.id in waiting, no_show_refusal=refusals[order.id]) for order in orders]
+    return [
+        summary(order, waiting=order.id in waiting, answerable=order.id in answerable, no_show_refusal=refusals[order.id])
+        for order in orders
+    ]
 
 
 def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: list[ServiceStay]) -> StayRead | None:
@@ -530,6 +538,7 @@ def order_read(
     base = summary(
         order,
         waiting=any(job.answer_state.value == "waiting" for job in jobs),
+        answerable=any(job.stopped_at is None for job in jobs),
         no_show_refusal=no_show_refusal,
     )
     check_refusal = _check_refusal(db, order, inputs=refreshed.inputs if refreshed is not None else None, rows=rows)

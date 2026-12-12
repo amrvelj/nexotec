@@ -12,6 +12,8 @@ interface RowMenuOrder {
   noShowRefusal?: NoShowMenuRefusal | null
   /** KAN-817 (check 41): a cancelled order whose car is still here — «Fahrzeug geht: festhalten». */
   carStillHere?: boolean
+  /** KAN-1136: the server's — a group can take an answer (a live group not stopped, check 150). */
+  hasAnswerableJob: boolean
 }
 
 /**
@@ -68,12 +70,19 @@ export function buildServiceOrderRowMenu(t: Translate, order: RowMenuOrder, hand
   const open = OPEN_STATES.has(order.state)
   const edit = []
   if (handlers.onRecordAnswer) {
+    // KAN-1136 (ADR-061): with no group that can take an answer, D8 would open on «Keine Gruppe kann
+    // eine Antwort erhalten» — the entry is disabled with that reason instead.
+    const reason = !open
+      ? t('serviceOrder.actions.frozen')
+      : order.hasAnswerableJob
+        ? undefined
+        : t('serviceOrder.answer.noJobs')
     edit.push({
       label: t('serviceOrder.actions.recordAnswer'),
       icon: <UserCheck size={16} />,
       onClick: handlers.onRecordAnswer,
-      disabled: !open,
-      disabledReason: open ? undefined : t('serviceOrder.actions.frozen'),
+      disabled: reason !== undefined,
+      disabledReason: reason,
     })
   }
   if (handlers.onPlan) {

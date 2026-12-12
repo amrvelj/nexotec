@@ -19307,6 +19307,8 @@ export interface components {
             driver: components["schemas"]["PartyRead"] | null;
             /** Dropoffat */
             dropOffAt?: string | null;
+            /** Hasanswerablejob */
+            hasAnswerableJob: boolean;
             /**
              * Id
              * Format: uuid
@@ -19419,6 +19421,8 @@ export interface components {
             driver?: components["schemas"]["PartyRead"] | null;
             /** Dropoffat */
             dropOffAt?: string | null;
+            /** Hasanswerablejob */
+            hasAnswerableJob: boolean;
             /**
              * Id
              * Format: uuid
@@ -22216,6 +22220,10 @@ export interface components {
             id: string;
             /** Isconflict */
             isConflict: boolean;
+            /** Make */
+            make: string | null;
+            /** Model */
+            model: string | null;
             /** Plate */
             plate: string | null;
             /** Plategroupid */
