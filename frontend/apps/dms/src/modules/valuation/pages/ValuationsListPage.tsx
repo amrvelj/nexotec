@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CarFront, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -11,8 +11,11 @@ import {
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  type FilterPredicate,
   type GridColumnDef,
+  offeredPredicates,
   OverviewShellRegion,
+  type SavedView,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
@@ -37,9 +40,10 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatCurrencyChf, formatDate, formatKilometres } from '../../../utils/format'
-import { translatedValuationStatusLabel } from '../valuationOptions'
-import type { ValuationPage, ValuationRead } from '../../../api/types'
+import { formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatKilometres } from '../../../utils/format'
+import { applyValuationFilters, buildValuationFilterFields, translatedValuationStatusLabel } from '../valuationOptions'
+import type { GridSchemaRead, ValuationPage, ValuationRead } from '../../../api/types'
+import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -55,6 +59,24 @@ function vehicleLabel(row: ValuationRead): string {
   return [row.vehicleMake, row.vehicleModel, row.vehicleTrim].filter(Boolean).join(' ') || row.vehicleVin || '—'
 }
 
+function parseFiltersParam(raw: string): FilterPredicate[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
+  } catch {
+    // A hand-edited or truncated URL opens with no filters rather than failing.
+    return []
+  }
+}
+
+/**
+ * The valuations list. KAN-461 PR-4a: on the list-query layer (ADR-179) — every
+ * column sorts server-side, the sortable headers, the filter fields and the default
+ * visibility are the served schema's (`…/valuations/grid-schema`), a column's id is
+ * its schema field; each filter is sent as `filter=field:op[:value]`, beside the chips
+ * and the search. Every fact of the valuation is a column (ADR-060); the plate is
+ * not (ADR-039: search finds it).
+ */
 export function ValuationsListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -79,8 +101,20 @@ export function ValuationsListPage() {
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
 
-  const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
+  // The served registry: which headers sort, which fields filter, which columns show by default.
+  // Fetched once; the list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
+  const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
+    queryKey: ['grid-schema', 'valuations'],
+    queryFn: () => api.get<GridSchemaRead>('/valuations/grid-schema'),
+    staleTime: Infinity,
+  })
+  const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
+  // A sort from the URL (hand-edited, or a stale link) keeps only the fields the API sorts by.
+  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
+    sortableFields.has(s.field),
+  )
   const chip = (searchParams.get('chip') as Chip | null) ?? 'all'
+  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
 
   const updateUrl = patchSearchParams
 
@@ -88,6 +122,13 @@ export function ValuationsListPage() {
     gridPrefs.setSort(next)
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
   }
+  const setPredicates = (next: FilterPredicate[]) => {
+    updateUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
+  }
+  // The filter fields are the served schema's; empty until it has arrived (the list waits for it).
+  const filterFields = useMemo(() => buildValuationFilterFields(t, gridSchema), [t, gridSchema])
+  // KAN-458: a predicate from the URL or a saved view this grid does not offer is neither sent nor shown.
+  const predicates = offeredPredicates(urlPredicates, filterFields)
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -102,18 +143,20 @@ export function ValuationsListPage() {
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['valuations', GRID_KEY, debouncedQuery, sortParam, chip],
+      queryKey: ['valuations', GRID_KEY, debouncedQuery, sortParam, predicates, chip],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
         const params = new URLSearchParams()
         if (debouncedQuery) params.set('q', debouncedQuery)
         if (sortParam) params.set('sort', sortParam)
         if (chip !== 'all') params.set('chip', chip)
+        applyValuationFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
         return api.get<ValuationPage>(`/valuations?${params.toString()}`)
       },
       initialPageParam: null as string | null,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
+      enabled: gridSchema !== undefined,
     })
 
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
@@ -126,7 +169,7 @@ export function ValuationsListPage() {
         id: 'valuationNumber',
         header: t('valuationsList.columns.number'),
         cell: ({ row }) => row.original.valuationNumber,
-        meta: { sortField: 'valuationNumber', pinned: 'left', mono: true, locked: true },
+        meta: { pinned: 'left', mono: true, locked: true },
       },
       {
         id: 'vehicle',
@@ -142,13 +185,13 @@ export function ValuationsListPage() {
         id: 'mileage',
         header: t('valuationsList.columns.mileage'),
         cell: ({ row }) => (row.original.mileage != null ? formatKilometres(row.original.mileage) : '—'),
-        meta: { sortField: 'mileage', align: 'right' },
+        meta: { align: 'right' },
       },
       {
         id: 'finalOffer',
         header: t('valuationsList.columns.finalOffer'),
         cell: ({ row }) => formatCurrencyChf(Number(row.original.finalOffer)),
-        meta: { sortField: 'finalOffer', align: 'right' },
+        meta: { align: 'right' },
       },
       {
         id: 'source',
@@ -164,28 +207,92 @@ export function ValuationsListPage() {
         id: 'validUntil',
         header: t('valuationsList.columns.validUntil'),
         cell: ({ row }) => formatDate(row.original.validUntil, locale),
-        meta: { sortField: 'validUntil', align: 'right' },
+        meta: { align: 'right' },
       },
       // KAN-190 (ADR-060): the configuration's label, rule 2's copy on the valuation.
       {
         id: 'configurationLabel',
         header: t('valuationsList.columns.configuration'),
         cell: ({ row }) => row.original.configurationLabel ?? '—',
-        meta: { defaultVisible: false },
+      },
+      // KAN-461 PR-4a (ADR-060): the valuation's other facts — the served schema hides them by default.
+      {
+        id: 'vehicleMake',
+        header: t('valuationsList.columns.make'),
+        cell: ({ row }) => row.original.vehicleMake ?? '',
+      },
+      {
+        id: 'vehicleModel',
+        header: t('valuationsList.columns.model'),
+        cell: ({ row }) => row.original.vehicleModel ?? '',
+      },
+      {
+        id: 'vehicleTrim',
+        header: t('valuationsList.columns.trim'),
+        cell: ({ row }) => row.original.vehicleTrim ?? '',
+      },
+      {
+        id: 'vehicleVin',
+        header: t('valuationsList.columns.vin'),
+        cell: ({ row }) => row.original.vehicleVin ?? '',
+        meta: { mono: true },
+      },
+      {
+        id: 'vehicleFirstRegistration',
+        header: t('valuationsList.columns.firstRegistration'),
+        cell: ({ row }) => (row.original.vehicleFirstRegistration ? formatDateOnly(row.original.vehicleFirstRegistration, locale) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'providerValue',
+        header: t('valuationsList.columns.providerValue'),
+        cell: ({ row }) => (row.original.providerValue != null ? formatCurrencyChf(Number(row.original.providerValue)) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'note',
+        header: t('valuationsList.columns.note'),
+        cell: ({ row }) => row.original.note ?? '',
+      },
+      {
+        id: 'validFrom',
+        header: t('valuationsList.columns.validFrom'),
+        cell: ({ row }) => formatDateOnly(row.original.validFrom, locale),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'usedAt',
+        header: t('valuationsList.columns.usedAt'),
+        cell: ({ row }) => (row.original.usedAt ? formatDateTime(row.original.usedAt, locale) : ''),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'createdAt',
+        header: t('valuationsList.columns.createdAt'),
+        cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'updatedAt',
+        header: t('valuationsList.columns.updatedAt'),
+        cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
+        meta: { align: 'right' },
       },
     ],
     [t, locale]
   )
 
+  // Default visibility is the served registry's — a column it does not show by default is one click away.
+  const defaultVisible = useMemo(() => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])), [gridSchema])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       columns.map((c) => ({
         id: String(c.id),
         label: typeof c.header === 'string' ? c.header : String(c.id),
-        defaultVisible: c.meta?.defaultVisible ?? true,
+        defaultVisible: defaultVisible.get(String(c.id)) ?? false,
         locked: c.meta?.locked,
       })),
-    [columns]
+    [columns, defaultVisible]
   )
   // A user with no saved layout sees the documented default subset, the
   // rest one click away (ADR-060): DataGrid without a layout would render
@@ -199,7 +306,7 @@ export function ValuationsListPage() {
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
 
-  const isFiltered = debouncedQuery.length > 0
+  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== 'all'
   const currentViewName =
     (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('valuationsList.allView')
 
@@ -264,20 +371,28 @@ export function ValuationsListPage() {
                 labels={viewsAndFiltersLabels}
                 currentViewName={currentViewName}
                 views={savedViews.views}
-                onApplyView={(view) => {
+                onApplyView={(view: SavedView) => {
                   setAppliedViewId(view.id)
                   if (view.snapshot.sort) setSort(view.snapshot.sort)
                   if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+                  if (view.snapshot.filters) setPredicates(view.snapshot.filters)
                 }}
                 onSaveCurrentAsView={(name) =>
-                  savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: [] })
+                  savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
                 }
                 onDeleteView={savedViews.deleteView}
                 onSetDefaultView={savedViews.setDefaultView}
-                fields={[]}
-                predicates={[]}
-                onPredicatesChange={() => {}}
-                onResetFilters={() => {}}
+                fields={filterFields}
+                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+                predicates={predicates}
+                onPredicatesChange={(next) => {
+                  setPredicates(next)
+                  setAppliedViewId(null)
+                }}
+                onResetFilters={() => {
+                  setPredicates([])
+                  setAppliedViewId(null)
+                }}
               />
             }
             columnsSlot={
@@ -297,16 +412,18 @@ export function ValuationsListPage() {
           getRowId={(row) => row.id}
           sort={sort}
           onSortChange={setSort}
+          sortableFields={sortableFields}
           density={density}
           rowHref={rowHref}
           linkComponent={Link}
-          loading={isLoading}
+          // A failed schema read is said, never an endless skeleton (as the workshop orders, KAN-848).
+          loading={!schemaFailed && (isLoading || gridSchema === undefined)}
           refetching={isRefetching && !isLoading}
           fetchingNextPage={isFetchingNextPage}
           hasNextPage={Boolean(hasNextPage)}
           onLoadMore={() => fetchNextPage()}
-          error={isError ? t('valuationsList.loadError') : null}
-          onRetry={() => refetch()}
+          error={isError || schemaFailed ? t('valuationsList.loadError') : null}
+          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
           total={total}
           totalIsEstimate={totalIsEstimate}
           isFiltered={isFiltered}
@@ -326,7 +443,14 @@ export function ValuationsListPage() {
             title: t('valuationsList.emptyFilteredState.title'),
             description: t('valuationsList.emptyFilteredState.description'),
             action: (
-              <Button variant="default" onClick={() => setQuery('')}>
+              <Button
+                variant="default"
+                onClick={() => {
+                  setQuery('')
+                  setPredicates([])
+                  updateUrl({ chip: null })
+                }}
+              >
                 {t('valuationsList.emptyFilteredState.action')}
               </Button>
             ),

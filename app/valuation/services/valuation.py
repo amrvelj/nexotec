@@ -24,9 +24,8 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
+from app.core.list_query import ListQuery, run_list_query
 from app.core.outbox import OutboxEvent, publish
-from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
-from app.core.sorting import build_page_for_sort
 from app.core.validators import (
     compact_plate,
     is_chassis_number,
@@ -696,9 +695,12 @@ def list_valuations(
     chip: str | None,
     q: str | None,
     created_by: uuid.UUID | None,
-    params: SortPageParams,
+    query: ListQuery,
 ) -> tuple[list[Valuation], str | None, int, bool]:
-    stmt = select(Valuation).where(Valuation.tenant_id == tenant_id)
+    """The valuation list (KAN-461 PR-4a): the chip and the search box as before, ANDed with the
+    grid's `filter` predicates and sorted by any registry field (`services/valuation_grid.py`),
+    inside the tenant's scope (ADR-029: tenant-private even within a group)."""
+    stmt = select(Valuation)
 
     now = utcnow()
     if chip == "valid":
@@ -741,8 +743,7 @@ def list_valuations(
             )
         )
 
-    total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
-    stmt = paginate_query_sorted(stmt, model=Valuation, params=params)
-    rows = list(db.scalars(stmt).all())
-    items, next_cursor = build_page_for_sort(rows, params)
-    return items, next_cursor, total, total_is_estimate
+    return run_list_query(
+        db, stmt, model=Valuation, scope=[Valuation.tenant_id == tenant_id], query=query,
+        count_threshold=get_settings().count_exact_threshold,
+    )

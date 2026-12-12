@@ -28,8 +28,8 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, JSON, Boolean, Date, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DECIMAL, JSON, Boolean, Date, ForeignKey, Integer, String, case, func, type_coerce
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
@@ -222,3 +222,45 @@ class ValuationDeduction(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Bas
     label: Mapped[str] = mapped_column(String(200), nullable=False)
     amount: Mapped[Decimal] = mapped_column(DECIMAL(12, 2), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+# KAN-461 PR-4a (ADR-179): the valuation list's worked-out columns, never stored - deferred, so no
+# other read loads them. «Fahrzeug» is what the list's cell shows: make, model and trim, else the VIN.
+Valuation.grid_vehicle = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        func.coalesce(
+            func.nullif(func.concat_ws(" ", Valuation.vehicle_make, Valuation.vehicle_model, Valuation.vehicle_trim), ""),
+            Valuation.vehicle_vin,
+        ),
+        String(),
+    ).label("grid_vehicle"),
+    deferred=True,
+)
+# The status, derived on read as `services/valuation.py::derive_status` derives it (ADR-066: never
+# stored): used, else draft, else expired once `valid_until` has passed, else valid. «Now» is the
+# database's statement clock here, the application's clock there - the same instant to the request.
+Valuation.grid_status = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            (Valuation.used_at.is_not(None), "used"),
+            (Valuation.is_draft.is_(True), "draft"),
+            (Valuation.valid_until < func.now(), "expired"),
+            else_="valid",
+        ),
+        String(),
+    ).label("grid_status"),
+    deferred=True,
+)
+# The status sorts in the order a valuation passes it: draft, valid, expired, used.
+Valuation.grid_status_rank = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            (Valuation.used_at.is_not(None), 4),
+            (Valuation.is_draft.is_(True), 1),
+            (Valuation.valid_until < func.now(), 3),
+            else_=2,
+        ),
+        Integer(),
+    ).label("grid_status_rank"),
+    deferred=True,
+)

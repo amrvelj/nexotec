@@ -13,6 +13,7 @@ from app.contact.public import contact_grid_schema
 from app.inventory.public import stock_item_grid_schema
 from app.main import app
 from app.parts.public import article_grid_schema
+from app.valuation.public import valuation_grid_schema
 from app.vehicle.public import vehicle_grid_schema
 
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "frontend" / "apps" / "dms" / "openapi.json"
@@ -31,6 +32,8 @@ GRID_SCHEMAS = {
     "/v1/dealerships/{dealership_id}/parts/articles": article_grid_schema,
     # KAN-461 PR-3: the Vehicles list (its rows are `filtered` of the one search box, FR-V-06).
     "/v1/vehicle-mdm/search": vehicle_grid_schema,
+    # KAN-461 PR-4a: the valuation list.
+    "/v1/valuations": valuation_grid_schema,
 }
 
 

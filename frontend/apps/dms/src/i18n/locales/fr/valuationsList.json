@@ -22,7 +22,18 @@
     "source": "Source",
     "status": "Statut",
     "validUntil": "Valide jusqu’au",
-    "configuration": "Configuration"
+    "configuration": "Configuration",
+    "make": "Marque",
+    "model": "Modèle",
+    "trim": "Version",
+    "vin": "NIV",
+    "firstRegistration": "Première mise en circulation",
+    "providerValue": "Valeur du fournisseur",
+    "note": "Note",
+    "validFrom": "Valide dès le",
+    "usedAt": "Utilisée le",
+    "createdAt": "Créée le",
+    "updatedAt": "Modifiée le"
   },
   "emptyState": {
     "title": "Aucune évaluation",
@@ -30,8 +41,8 @@
   },
   "emptyFilteredState": {
     "title": "Aucun résultat",
-    "description": "Aucune évaluation ne correspond à la recherche actuelle.",
-    "action": "Réinitialiser la recherche"
+    "description": "Aucune évaluation ne correspond à la recherche ou au filtre actuels.",
+    "action": "Réinitialiser la recherche et le filtre"
   },
   "rowActions": {
     "open": "Ouvrir"
