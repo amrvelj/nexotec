@@ -49,6 +49,7 @@ from sqlalchemy import (
     Numeric,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -303,8 +304,8 @@ class PurchaseMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
             "uq_parts_purchase_movement_reverses",
             "reverses_id",
             unique=True,
-            postgresql_where="reverses_id IS NOT NULL",
-            sqlite_where="reverses_id IS NOT NULL",
+            postgresql_where=text("reverses_id IS NOT NULL"),
+            sqlite_where=text("reverses_id IS NOT NULL"),
         ),
         CheckConstraint("quantity_to_share >= 0", name="ck_parts_purchase_movement_quantity_to_share"),
         CheckConstraint("quantity_surplus >= 0", name="ck_parts_purchase_movement_quantity_surplus"),
