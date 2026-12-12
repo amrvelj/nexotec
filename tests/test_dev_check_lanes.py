@@ -543,7 +543,7 @@ def _merged_repo(tmp_path, main_file):
     git("switch", "-q", "-c", "ticket")
     commit("app/parts/stock.py", "x = 2\n")
     first_tree = subprocess.run(["git", "rev-parse", "HEAD^{tree}"], cwd=work, capture_output=True,
-                                text=True).stdout.strip()
+                                text=True, check=True).stdout.strip()
     git("switch", "-q", "main")
     commit(main_file, "y = 1\n")
     git("push", "-q", "origin", "main")
@@ -563,7 +563,8 @@ class _FakeMap:
         return 0, ""
 
     def checkout_repo(self, root, base, commit, frontend_reading_tests):
-        out = subprocess.run(["git", "diff", "--name-only", base, "HEAD"], cwd=root, capture_output=True, text=True)
+        out = subprocess.run(["git", "diff", "--name-only", base, "HEAD"], cwd=root, capture_output=True, text=True,
+                             check=True)
         return type("Repo", (), {"changed": out.stdout.split(), "changed_since_map": []})()
 
     def select(self, data, repo):
