@@ -15,6 +15,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.aftersales.models.service_order import ServiceOrderPosition
 from app.aftersales.models.service_package import ServicePackage, ServicePackagePosition
+from app.aftersales.services import package_labels
 from app.aftersales.services import service_packages as catalogue
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
@@ -576,12 +577,12 @@ def test_the_nightly_refresh_takes_a_renamed_categorys_name_and_the_gauge_reads_
                           expected_version=1, actor_id=None, name="Mechanik & Service")
     db_session.commit()
 
-    report = catalogue.refresh_package_labels(db_session)
+    report = package_labels.refresh_package_labels(db_session)
 
     assert len(report.changed) == 1 and report.unresolved == []
     db_session.expire_all()
     row = db_session.scalar(select(ServicePackagePosition).where(ServicePackagePosition.labour_category_id.is_not(None)))
     assert row.labour_category_label == "Mechanik & Service"
     assert db_session.get(ServicePackage, uuid.UUID(package["id"])).version == 1  # a copy refreshed, no version
-    age = catalogue.oldest_package_label_age_seconds(db_session)
+    age = package_labels.oldest_package_label_age_seconds(db_session)
     assert age is not None and age < 60

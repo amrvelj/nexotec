@@ -1,6 +1,6 @@
 {
   "title": "Servicekatalog",
-  "subtitle": "Pakete mit Arbeits- und Textpositionen und ihren Zeiten, die der Empfang mit einem Schritt auf eine Gruppe übernimmt. Der Preis ist die Zeit zum Stundenansatz des Auftrags.",
+  "subtitle": "Pakete mit Arbeits-, Text- und Artikelpositionen, die der Empfang mit einem Schritt auf eine Gruppe übernimmt. Der Preis ist die Zeit zum Stundenansatz des Auftrags und für einen Artikel sein Preis an diesem Tag.",
   "add": "Paket erfassen",
   "edit": "Bearbeiten",
   "editNamed": "{{name}} bearbeiten",
@@ -16,6 +16,8 @@
   "checkBadge": "Prüfung nötig",
   "positionCount_one": "{{count, number}} Position ({{labour, number}} Arbeit)",
   "positionCount_other": "{{count, number}} Positionen ({{labour, number}} Arbeit)",
+  "articleCount_one": "{{count, number}} Artikel",
+  "articleCount_other": "{{count, number}} Artikel",
   "columns": {
     "name": "Paket",
     "positions": "Positionen",
@@ -42,7 +44,8 @@
   },
   "kinds": {
     "labour": "Arbeit",
-    "text": "Text"
+    "text": "Text",
+    "article": "Artikel"
   },
   "languages": {
     "de": "Deutsch",
@@ -72,12 +75,23 @@
     "checkNeeded": "Prüfung nötig",
     "checkNeededHint": "Die Arbeit bekommt eine Qualitätskontrolle durch jemanden, der nicht daran gearbeitet hat.",
     "addLabour": "Arbeit hinzufügen",
-    "addText": "Text hinzufügen"
+    "addText": "Text hinzufügen",
+    "addArticle": "Artikel hinzufügen",
+    "articleSearch": "Artikel",
+    "articleSearchPlaceholder": "Nummer oder Bezeichnung",
+    "articleSearchError": "Die Artikelsuche ist fehlgeschlagen.",
+    "noArticleHits": "Kein aktiver Artikel gefunden.",
+    "otherArticle": "Anderen Artikel wählen",
+    "articleInactive": "Inaktiv",
+    "articleTextHint": "Leer gelassen, steht auf dem Auftrag die Bezeichnung des Artikels.",
+    "quantity": "Menge"
   },
   "missing": {
     "name": "Geben Sie einen Namen ein.",
     "text": "Geben Sie den Text ein.",
     "category": "Wählen Sie eine Arbeitskategorie.",
-    "time": "Geben Sie die Zeit ein."
+    "time": "Geben Sie die Zeit ein.",
+    "article": "Wählen Sie einen Artikel.",
+    "quantity": "Geben Sie die Menge ein."
   }
 }

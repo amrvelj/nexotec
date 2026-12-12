@@ -51,7 +51,8 @@
     "colleagueConfirm": "Segnala comunque completata",
     "actionFailed": "Non ha funzionato.",
     "readyForBilling": "Questo ordine è pronto per la fattura. Non si timbra più.",
-    "cancelled": "Questo ordine è annullato. Non si timbra più."
+    "cancelled": "Questo ordine è annullato. Non si timbra più.",
+    "parts": "Ricambi"
   },
   "myTimes": {
     "heading": "I miei tempi di oggi",

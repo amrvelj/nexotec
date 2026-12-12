@@ -136,5 +136,11 @@
   "service_order_addition_not_more": "Cette position demande une modification d'une position acceptée. Si elle ne coûte pas plus que ce qui a été accepté, modifiez directement la position acceptée.",
   "service_order_article_inactive": "Cet article n'est plus actif et ne peut pas figurer sur un ordre.",
   "service_order_article_price_missing": "Aucun prix n'est enregistré pour cet article sur ce site. Saisissez le prix.",
-  "service_order_article_unknown": "Cet article n'appartient pas à cette entreprise."
+  "service_order_article_unknown": "Cet article n'appartient pas à cette entreprise.",
+  "service_package_article_required": "Une position d'article indique son article.",
+  "service_package_article_quantity_required": "Une position d'article a besoin de sa quantité.",
+  "service_package_article_unknown": "Cet article n'appartient pas à cette entreprise.",
+  "service_package_article_inactive": "Un article de ce forfait n'est plus actif ; il n'est repris ni dans un forfait ni sur un ordre.",
+  "service_package_article_price_missing": "Aucun prix n'est saisi sur ce site pour un article de ce forfait ; le forfait ne peut pas être repris.",
+  "service_package_article_quantity_unfit": "L'unité d'un article de ce forfait n'accepte plus sa quantité. Corrigez le forfait dans le catalogue de services."
 }

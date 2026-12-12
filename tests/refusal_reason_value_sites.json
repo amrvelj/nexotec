@@ -38,6 +38,10 @@
     "app/aftersales/services/service_packages.py::_refuse::reason": {
       "kind": "refusal",
       "values": [
+        "service_package_article_inactive",
+        "service_package_article_quantity_required",
+        "service_package_article_required",
+        "service_package_article_unknown",
         "service_package_labour_category_required",
         "service_package_labour_category_unknown",
         "service_package_labour_time_not_positive",

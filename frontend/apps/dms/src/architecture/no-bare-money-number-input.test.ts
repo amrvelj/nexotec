@@ -46,6 +46,7 @@ const NOT_MONEY_LABELS = new Set([
   "t('plannerResources.resourceDialog.sortOrder')", // a position in the planner (KAN-808)
   "t('partsAdmin.entryDialog.markup')", // an article group's markup, a percentage (KAN-963)
   "t('serviceOrder.positionDialog.quantity')", // an article line's quantity in the article's unit (KAN-964 PR-5)
+  "t('serviceCatalogue.dialog.quantity')", // a package article's quantity in the article's unit (KAN-964 PR-6)
   // The workshop order's position dialog: a labour time in hours or work units (KAN-810, ruling 183);
   // its two prices render ChfInputs (the CHF file list below).
   'labourTimeLabel',

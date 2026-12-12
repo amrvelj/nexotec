@@ -22,7 +22,7 @@ import type {
 import { useAuth } from '../../../../auth/AuthContext'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly, formatNumber } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
 import { RefusalAlert } from './RefusalAlert'
@@ -450,7 +450,9 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
                 <Text key={item.id} size="sm">
                   {item.time
                     ? `${item.text} · ${formatLabourTime(t, item.time.quantity, item.time.unit)}`
-                    : item.text}
+                    : item.article
+                      ? `${item.article.number} · ${item.text || item.article.name} · ${formatNumber(decimal(item.article.quantity))}${item.article.unitName ? ` ${item.article.unitName}` : ''}`
+                      : item.text}
                 </Text>
               ))}
             </Stack>

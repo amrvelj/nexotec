@@ -659,6 +659,12 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_no_show_no_appointment',
       'service_order_no_show_too_early',
       // KAN-818 — the service catalogue and «from the catalogue» on a job.
+      'service_package_article_inactive',
+      'service_package_article_price_missing',
+      'service_package_article_quantity_required',
+      'service_package_article_quantity_unfit',
+      'service_package_article_required',
+      'service_package_article_unknown',
       'service_package_inactive',
       'service_package_labour_category_required',
       'service_package_labour_category_unknown',
