@@ -341,11 +341,11 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
   })
 
   it('the row menu disables the handover with its reason until the order is ready for billing', () => {
-    const menu = buildServiceOrderRowMenu(t, { state: 'accepted', workshopStatus: 'work_done' }, { onHandOver: () => undefined })
+    const menu = buildServiceOrderRowMenu(t, { state: 'accepted', workshopStatus: 'work_done', hasAnswerableJob: true }, { onHandOver: () => undefined })
     const item = menu.edit!.find((entry) => entry.label === t('serviceOrder.handover.title'))!
     expect(item.disabled).toBe(true)
     expect(item.disabledReason).toBe(t('serviceOrder.handover.notReady'))
-    const readyMenu = buildServiceOrderRowMenu(t, { state: 'ready_for_billing', workshopStatus: 'ready_for_pickup' }, { onHandOver: () => undefined })
+    const readyMenu = buildServiceOrderRowMenu(t, { state: 'ready_for_billing', workshopStatus: 'ready_for_pickup', hasAnswerableJob: true }, { onHandOver: () => undefined })
     expect(readyMenu.edit!.find((entry) => entry.label === t('serviceOrder.handover.title'))!.disabled).toBe(false)
   })
 
@@ -461,9 +461,9 @@ describe('«Fahrzeug geht: festhalten» (KAN-817, check 41)', () => {
 
   it('the row menu offers «Fahrzeug geht: festhalten» only while the car of a cancelled order is here', () => {
     const label = t('serviceOrder.carLeaves.action')
-    const here = buildServiceOrderRowMenu(t, { state: 'cancelled', carStillHere: true }, { onCarLeaves: () => undefined })
+    const here = buildServiceOrderRowMenu(t, { state: 'cancelled', carStillHere: true, hasAnswerableJob: true }, { onCarLeaves: () => undefined })
     expect(here.edit?.some((entry) => entry.label === label)).toBe(true)
-    const gone = buildServiceOrderRowMenu(t, { state: 'cancelled', carStillHere: false }, { onCarLeaves: () => undefined })
+    const gone = buildServiceOrderRowMenu(t, { state: 'cancelled', carStillHere: false, hasAnswerableJob: true }, { onCarLeaves: () => undefined })
     expect(gone.edit?.some((entry) => entry.label === label) ?? false).toBe(false)
   })
 })
