@@ -6,7 +6,7 @@ is taken once, at import. A run that crosses midnight in Zurich then compares
 the application's new day with the old one, and the test fails for a reason
 that has nothing to do with the change under test.
 
-``frozen_swiss_day`` instead pins the two wall clocks the day is read from
+``freeze_swiss_clock`` instead pins the two wall clocks the day is read from
 (``app.sales.services.invoice_handover._clock`` and
 ``app.vehicle.services.plate._clock``) to one instant and hands the test that
 instant's Swiss date. By default the instant is one second before midnight in
@@ -38,8 +38,3 @@ def freeze_swiss_clock(monkeypatch: pytest.MonkeyPatch, instant: dt.datetime = F
     for target in CLOCK_SEAMS:
         monkeypatch.setattr(target, lambda: frozen)
     return instant.astimezone(ZoneInfo(get_settings().session_timezone)).date()
-
-
-@pytest.fixture()
-def frozen_swiss_day(monkeypatch: pytest.MonkeyPatch) -> dt.date:
-    return freeze_swiss_clock(monkeypatch)

@@ -49,6 +49,8 @@ TODAY = FROZEN_INSTANT.date()
 @pytest.fixture(autouse=True)
 def _the_swiss_day_stands_still(monkeypatch):
     assert freeze_swiss_clock(monkeypatch) == TODAY
+
+
 SOLD_VIN = "WVGZZZE2ZNP000004"  # what _stock_buys_it promotes the car with
 
 
