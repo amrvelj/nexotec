@@ -51,7 +51,8 @@
     "colleagueConfirm": "Déclarer terminée quand même",
     "actionFailed": "Cela n'a pas fonctionné.",
     "readyForBilling": "Cet ordre est prêt à facturer. On n'y pointe plus.",
-    "cancelled": "Cet ordre est annulé. On n'y pointe plus."
+    "cancelled": "Cet ordre est annulé. On n'y pointe plus.",
+    "parts": "Pièces"
   },
   "myTimes": {
     "heading": "Mes temps d'aujourd'hui",

@@ -1,6 +1,6 @@
 {
   "title": "Catalogue de services",
-  "subtitle": "Des forfaits avec positions de travail et de texte et leurs temps, que la réception reprend en une étape sur un groupe. Le prix est le temps au taux horaire de l'ordre.",
+  "subtitle": "Des forfaits avec positions de travail, de texte et d'article, que la réception reprend en une étape sur un groupe. Le prix est le temps au taux horaire de l'ordre, et pour un article son prix du jour.",
   "add": "Saisir un forfait",
   "edit": "Modifier",
   "editNamed": "Modifier {{name}}",
@@ -16,6 +16,9 @@
   "checkBadge": "Contrôle requis",
   "positionCount_one": "{{count, number}} position ({{labour, number}} travail)",
   "positionCount_other": "{{count, number}} positions ({{labour, number}} travail)",
+  "articleCount_one": "{{count, number}} article",
+  "articleCount_many": "{{count, number}} articles",
+  "articleCount_other": "{{count, number}} articles",
   "positionCount_many": "{{count, number}} positions ({{labour, number}} travail)",
   "columns": {
     "name": "Forfait",
@@ -43,7 +46,8 @@
   },
   "kinds": {
     "labour": "Travail",
-    "text": "Texte"
+    "text": "Texte",
+    "article": "Article"
   },
   "languages": {
     "de": "allemand",
@@ -73,12 +77,23 @@
     "checkNeeded": "Contrôle requis",
     "checkNeededHint": "Le travail reçoit un contrôle qualité par une personne qui n'y a pas travaillé.",
     "addLabour": "Ajouter un travail",
-    "addText": "Ajouter un texte"
+    "addText": "Ajouter un texte",
+    "addArticle": "Ajouter un article",
+    "articleSearch": "Article",
+    "articleSearchPlaceholder": "Numéro ou désignation",
+    "articleSearchError": "La recherche d'articles a échoué.",
+    "noArticleHits": "Aucun article actif trouvé.",
+    "otherArticle": "Choisir un autre article",
+    "articleInactive": "Inactif",
+    "articleTextHint": "Laissé vide, l'ordre affiche la désignation de l'article.",
+    "quantity": "Quantité"
   },
   "missing": {
     "name": "Saisissez un nom.",
     "text": "Saisissez le texte.",
     "category": "Choisissez une catégorie de travail.",
-    "time": "Saisissez le temps."
+    "time": "Saisissez le temps.",
+    "article": "Choisissez un article.",
+    "quantity": "Saisissez la quantité."
   }
 }
