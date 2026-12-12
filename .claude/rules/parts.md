@@ -16,7 +16,8 @@ paths:
 read the section behind a line before building against it. Its thirteen tickets (section 8):
 KAN-963, 964, 1006, 965, 1007, 966, 967, 1008, 968, 969, 1005, 1009, 1010, built in the order of
 «Depends on». Settings, master data and the starting sets: `parts-admin.md`.
-Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in). -->
+Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in); the purchase
+line added 2026-12-12 with KAN-1006 PR-1 (ADR-356). -->
 
 # Parts (the article, the shelf, the parts store)
 
@@ -70,18 +71,34 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
   `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is
   entered there** as the purchase order, as bound to one (reached from it by NOT NULL foreign keys),
-  or with the sentence why it records no purchase. Behaviour is KAN-1006's.
+  or with the sentence why it records no purchase.
   **The limit is one function in Aftersales** (ruling 188): `test_the_limit_is_one_function.py` binds
   O8/O9 to `app/aftersales/services/addition_limit.py`; nothing in `parts` works it out. Both tests
   say what they cannot prove before KAN-1006 and KAN-968.
+- **A part bought for an order (KAN-1006 PR-1; ADR-356).** `parts_purchase_order` (numbered from
+  Platform's range «Teilebestellung», TB-…) → `_line` (article, quantity, net price, deposit,
+  expected date) → `parts_purchase_share` per purpose (`parts_purpose`: the order's opaque line
+  reference, order number, car; `last_sequence`), the surplus of an arrival in
+  `parts_part_without_order`, every order/arrival/take-back/new date in the append-only
+  `parts_purchase_movement` (value exact at seven decimals; no price = «cost unknown», never 0).
+  The order's calls, Parts first, commit on the session handed in: `order_for_purposes`,
+  `mark_arrived`, `take_back_arrival` (a whole arrival; partial with the tickets that move pieces
+  on), `change_expected_date` — each under `locks.lock_purposes`, replaying its idempotency key,
+  answering `Superseded` to a sequence not above the last; reads `shares_of`, `purchase_places`.
+  Facts: `parts.purchase_share.arrived|arrival_taken_back|expected_date_changed` (Aftersales),
+  `parts.goods.received|receipt_taken_back` (Finance, ADR-277; document number = the purchase
+  order's until goods receipts are numbered with deliveries, KAN-967). The plate on a purpose
+  (check 222) is plan step 8; until then `plate_label` stays empty.
 - **The tallies (ADR-260; section 3.11)** live in `tests/parts/tally/`: the pieces by place
   **and reference** (purchase order, line, return) and the average price per shelf article, kept by
   the test, never read from Nexotec's movements — no model, service, SQL or table name there, and a
   reader lives nowhere else (`test_tally_reads_no_movements.py`). Compared after every action, to
   the Rappen. **Every ticket of the slice extends them:** an action per thing a user can do (it
   tells both tallies), the reader for Nexotec's own figures, a door in `pieces.DOORS` for a new way
-  in or out of the house. A third tally, of money, starts with KAN-1006. Until KAN-965 they run on
-  `reference_shelf.py` only. Articles ticked «in the house» (ruling 192) stand outside them.
+  in or out of the house. The third, of money (`money.py`, ADR-274 (6)), runs since KAN-1006 PR-1
+  against Nexotec for parts bought for orders (`tally/purchases.py`, reader
+  `NexotecPurchases` over `parts.public.purchase_places`); the shelf still runs on
+  `reference_shelf.py` until KAN-965. Articles ticked «in the house» (ruling 192) stand outside them.
 - **What the shelf stores (ADR-260 (6)):** the running average and the unit value a booking left
   with at `Numeric(20,10)`, half-up; a take-back returns at that stored value; the Rappen only at the
   edge. An average at four decimals or fewer, or a booking's cost at the Rappen, drifts past check

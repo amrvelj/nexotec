@@ -400,6 +400,17 @@ def test_api_lists_the_ranges_of_the_modules_the_betrieb_holds(client, db_sessio
     assert body["mayChangeFrozen"] is False
 
 
+def test_api_a_betrieb_with_aftersales_and_without_the_switch_parts_holds_the_parts_order_range(client, db_session):
+    """KAN-1006 (ruling 190, ADR-279, ADR-356): every Betrieb with Aftersales orders parts for its
+    orders and draws «Teilebestellung» numbers, so it sees and sets that range without the switch
+    «Parts»."""
+
+    dealership = _dealership(db_session, modules=(ModuleCode.AFTERSALES,))
+    response = client.get(f"/v1/dealerships/{dealership.id}/number-ranges", headers=_headers(dealership))
+    assert response.status_code == 200, response.text
+    assert [r["documentType"] for r in response.json()["items"]] == ["service_order", "parts_order", "workshop_job"]
+
+
 def test_api_another_betriebs_ranges_are_not_found(client, db_session):
     ours, theirs = _dealership(db_session), _dealership(db_session)
     assert client.get(f"/v1/dealerships/{theirs.id}/number-ranges", headers=_headers(ours)).status_code == 404

@@ -364,6 +364,37 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ("KAN-1005", 150): (
         "tests/aftersales/test_kan1005_additions.py::test_check_150_a_job_accepted_without_a_price_takes_positions_without_a_new_answer",
     ),
+    # KAN-1006 PR-1 (Parts' side: the purchase order, the shares, the calls). The order's side —
+    # T9, D17, the phone, the advisor told — comes with the bridge (PR-3) and adds its proofs.
+    ("KAN-1006", 110): (
+        "tests/parts/test_kan1006_purchases.py::test_check_110_the_suppliers_order_number_is_optional_and_a_past_date_is_refused",
+    ),
+    ("KAN-1006", 111): (
+        "tests/parts/test_kan1006_purchases.py::test_check_111_ten_ordered_for_a_line_of_eight_eight_on_the_order_two_on_the_list",
+    ),
+    ("KAN-1006", 112): (
+        "tests/parts/test_kan1006_purchases.py::test_check_112_four_of_ten_arrived_six_still_on_their_way_and_arrived_when_all_are_here",
+    ),
+    # The order number and no customer; the plate on the purchase is plan step 8 (check 222).
+    ("KAN-1006", 115): (
+        "tests/parts/test_kan1006_purchases.py::test_check_115_two_lines_ordered_together_at_one_supplier_are_one_purchase_order_with_the_order_number",
+    ),
+    # The pieces and the money tally over every action of this pull request.
+    ("KAN-1006", 131): (
+        "tests/parts/test_kan1006_tally.py::test_check_131_every_bought_piece_and_every_rappen_lies_in_exactly_one_place",
+        "tests/parts/test_kan1006_tally.py::test_the_comparison_is_live_a_piece_nexotec_drops_stops_the_run",
+    ),
+    # A repeated call acts once, a lower sequence does nothing; «carried out by the daily repair»
+    # is the instruction rows' (PR-3).
+    ("KAN-1006", 220): (
+        "tests/parts/test_kan1006_purchases.py::test_check_220_a_repeated_call_acts_once",
+        "tests/parts/test_kan1006_purchases.py::test_check_220_a_late_call_with_a_lower_sequence_does_nothing",
+        "tests/parts/test_kan1006_purchase_races.py::test_check_220_the_same_arrival_sent_twice_at_once_acts_once",
+    ),
+    # Goods received for an order and taken back; a write-off joins with T11 (PR-2).
+    ("KAN-1006", 223): (
+        "tests/parts/test_kan1006_purchases.py::test_check_223_every_goods_movement_states_a_fact_for_finance_in_its_own_step",
+    ),
 }
 
 # (ticket, check) -> why this ticket has nothing to prove for a check of `EVERY_SCREEN`.

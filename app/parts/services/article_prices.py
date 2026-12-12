@@ -117,7 +117,7 @@ def price_history(db: Session, article: Article) -> list[ArticlePrice]:
     )
 
 
-def _actor_name(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID | None) -> str | None:
+def actor_name(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID | None) -> str | None:
     """The name a price row freezes: the user as the Betrieb knows them; someone acting without
     working in it (Nexotec staff in a support session) by their account's name."""
 
@@ -215,7 +215,7 @@ def set_prices(
                     field=f"{at}.locationId",
                 )
             if not named:
-                name, named = _actor_name(db, dealership_id=article.tenant_id, user_id=actor_id), True
+                name, named = actor_name(db, dealership_id=article.tenant_id, user_id=actor_id), True
             db.add(
                 ArticlePrice(
                     tenant_id=article.tenant_id,
@@ -257,7 +257,7 @@ def confirm_list_price(
             amount=standing.amount,
             entered=standing.entered,
             created_by=actor_id,
-            created_by_name=_actor_name(db, dealership_id=article.tenant_id, user_id=actor_id),
+            created_by_name=actor_name(db, dealership_id=article.tenant_id, user_id=actor_id),
         )
     )
     db.flush()
