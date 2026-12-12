@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { Alert, Button, Chip, Group, Loader, Modal, Stack, Text, Textarea } from "@mantine/core";
+import { submitShortcut } from "./submitShortcut";
 import { AlertTriangle, Send } from "lucide-react";
 import { slate } from "../tokens";
 
@@ -133,7 +134,8 @@ export function SendMessageDialog({
 
   return (
     <Modal opened={opened} onClose={onClose} title={labels.title} size="lg" closeButtonProps={{ "aria-label": labels.close }}>
-      <Stack gap="md">
+      {/* KAN-1130: ⌘↵ sends, by the «Senden» button's own path. */}
+      <Stack gap="md" onKeyDown={submitShortcut(send, sending)}>
         {loading && <Loader size="sm" />}
         {loadError && (
           <Alert color="red" styles={{ root: { borderColor: slate[2] } }}>

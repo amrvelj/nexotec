@@ -40,7 +40,8 @@ function unitOf(settings: AreaSettingsRead | undefined): TimeUnitInForce {
  * Dealer Administration › Service catalogue (KAN-818, S1 of Aftersales slice 1;
  * section 3.10, ruling 182). A package is a named piece of work: labour
  * positions with a fixed time and a labour category, «Prüfung nötig» per
- * labour position, and text positions; its name typed once with an optional
+ * labour position, text positions, and — slice 2, 3.10 (KAN-964 PR-6) —
+ * article positions with a quantity, priced on the job with the price of that day; its name typed once with an optional
  * name per language (ruling 176). The time is typed and shown in the
  * Betrieb's unit, hours or work units (ruling 183). The data is Aftersales';
  * the screen is here (A-RULE-0).
@@ -104,6 +105,8 @@ export function ServicePackagesPage() {
           time: position.time?.quantity ?? null,
           timeUnit: position.time?.unit ?? null,
           checkNeeded: position.checkNeeded,
+          articleId: position.article?.articleId ?? null,
+          quantity: position.article?.quantity ?? null,
         })),
       })
     } catch (err) {
@@ -189,6 +192,13 @@ export function ServicePackagesPage() {
                         count: pkg.positions.length,
                         labour: pkg.positions.filter((position) => position.kind === 'labour').length,
                       })}
+                      {pkg.positions.some((position) => position.kind === 'article') && (
+                        <Text fz="xs" c="dimmed">
+                          {t('serviceCatalogue.articleCount', {
+                            count: pkg.positions.filter((position) => position.kind === 'article').length,
+                          })}
+                        </Text>
+                      )}
                     </Table.Td>
                     <Table.Td>{timeText(pkg)}</Table.Td>
                     <Table.Td>{checks > 0 ? <Badge tone="purple">{t('serviceCatalogue.checkBadge')}</Badge> : '–'}</Table.Td>
@@ -232,6 +242,7 @@ export function ServicePackagesPage() {
       )}
       {dialog && (
         <ServicePackageDialog
+          dealershipId={dealershipId}
           pkg={dialog.pkg}
           categories={categories.data?.items ?? []}
           unitInForce={unitInForce}

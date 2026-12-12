@@ -383,6 +383,11 @@ _READS = {
     "app.parts.public.search_articles",
     "app.parts.public.article_labels",
     "app.parts.public.check_quantity",
+    # KAN-964 PR-6: the service catalogue's article — as a package keeps it, the catalogue's search,
+    # and a sister Betrieb's article by its number — SELECTs of Parts' rows.
+    "app.parts.public.articles_for_package",
+    "app.parts.public.search_articles_for_package",
+    "app.parts.public.active_articles_by_number",
     # KAN-259: builds the EXISTS Sales' nightly reconciliation runs; reads nothing itself.
     "app.contact.public.contact_in_group",
     "app.contact.public.contact_is_merged",  # KAN-581: the same, for a row naming a merged contact

@@ -26,6 +26,7 @@ import { clockDateTime, clockDuration, clockTime, isToday, workshopKeys } from '
 import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { formatLabourTime } from '../serviceOrderOptions'
+import { formatNumber } from '../../../utils/format'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
 type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
@@ -149,6 +150,7 @@ export function WorkshopJobPage() {
         : null
   const mine = data.myRunningClock
   const myToday = data.myClocks.filter((clock) => isToday(clock.startedAt))
+  const parts = data.positions.filter((position) => position.kind === 'article')
   const title = [data.plate, jobTitleOf(t, data)].filter(Boolean).join(' · ')
 
   return (
@@ -196,7 +198,7 @@ export function WorkshopJobPage() {
         )}
 
         {data.positions.map((position) =>
-          position.kind === 'text' ? (
+          position.kind === 'article' ? null : position.kind === 'text' ? (
             <Card key={position.id} withBorder padding="md" data-testid="workshop-note">
               <Text size="xs" c="dimmed" tt="uppercase" fw={600}>
                 {t('workshop.job.note')}
@@ -216,6 +218,33 @@ export function WorkshopJobPage() {
               onReopen={() => reopen(position, data.orderVersion)}
             />
           ),
+        )}
+
+        {parts.length > 0 && (
+          // KAN-964 PR-7 (P7, check 124): the parts of the job with number and quantity, never a price.
+          <Card withBorder padding="md" data-testid="workshop-parts">
+            <Title order={2} size="h5" c="dimmed" tt="uppercase" mb="xs">
+              {t('workshop.job.parts')}
+            </Title>
+            <Stack gap={6}>
+              {parts.map((position) => (
+                <Group key={position.id} justify="space-between" wrap="nowrap" align="flex-start" data-testid="workshop-part">
+                  <Stack gap={0} style={{ flex: 1, minWidth: 0 }}>
+                    <Text size="sm" fw={500}>
+                      {position.text}
+                    </Text>
+                    <Text size="xs" c="dimmed" ff="monospace">
+                      {position.article?.number}
+                    </Text>
+                  </Stack>
+                  <Text size="sm" style={{ whiteSpace: 'nowrap' }}>
+                    {position.quantity != null ? formatNumber(Number(position.quantity)) : ''}
+                    {position.article?.unit ? ` ${position.article.unit}` : ''}
+                  </Text>
+                </Group>
+              ))}
+            </Stack>
+          </Card>
         )}
 
         <Stack gap="xs">

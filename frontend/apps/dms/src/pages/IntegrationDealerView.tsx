@@ -3,7 +3,7 @@ import { Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/c
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ConnectionStatusBadge, KeyValueRow, OverviewCard, RowMenu } from '@nexotec/ui-kit'
+import { ConnectionStatusBadge, KeyValueRow, OverviewCard, RowMenu, submitShortcut } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import { buildConnectionRowMenu, connectionAccountIdentifier } from '../components/connectionRowMenu'
 import { BindLocationModal } from '../components/BindLocationModal'
@@ -369,7 +369,7 @@ function ConnectDialog({
 
   return (
     <Modal opened onClose={onClose} title={t('integrationsList.connectModal.title', { provider: provider.displayName })}>
-      <Stack gap="sm">
+      <Stack gap="sm" onKeyDown={submitShortcut(submit, submitting)}>
         {error && <Text size="sm" c="red">{error}</Text>}
         <Select
           // KAN-489 / KAN-488 — the auto-i-dat test access is a Sandbox

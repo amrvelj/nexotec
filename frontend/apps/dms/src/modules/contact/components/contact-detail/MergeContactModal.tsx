@@ -3,7 +3,7 @@ import { Building2, Search, TriangleAlert, User } from 'lucide-react'
 import { Checkbox, Group, Loader, Modal, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { Trans, useTranslation } from 'react-i18next'
-import { ContactTypeBadge, LifecycleStatusBadge, purple, semantic, slate, white } from '@nexotec/ui-kit'
+import { ContactTypeBadge, LifecycleStatusBadge, purple, semantic, slate, submitShortcut, white } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
@@ -249,7 +249,7 @@ export function MergeContactModal({ opened, onClose, contact, phones, emails, on
           </Stack>
         </Stack>
       ) : (
-        <Stack gap="md">
+        <Stack gap="md" onKeyDown={submitShortcut(submit, submitting)}>
           <UnstyledButton onClick={() => setSurvivor(null)} style={{ fontSize: 13, color: purple[6], fontWeight: 600 }}>
             {t('contactDetail.merge.chooseDifferent')}
           </UnstyledButton>

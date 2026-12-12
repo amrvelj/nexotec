@@ -51,7 +51,8 @@
     "colleagueConfirm": "Mark done anyway",
     "actionFailed": "That did not work.",
     "readyForBilling": "This order is ready for billing. No more clocking on it.",
-    "cancelled": "This order is cancelled. No more clocking on it."
+    "cancelled": "This order is cancelled. No more clocking on it.",
+    "parts": "Parts"
   },
   "myTimes": {
     "heading": "My times today",

@@ -97,6 +97,7 @@
     "escape": "Clear the search or close the dialog; in a grid row, clear the selection",
     "open": "Open the focused row",
     "newTab": "Open the focused row in a new tab",
+    "submit": "Submit the form in a dialog",
     "rowFocus": "Move the row focus up or down in a grid",
     "select": "Select or deselect the focused row",
     "sheet": "Show all shortcuts",

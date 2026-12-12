@@ -1,7 +1,8 @@
-import contextlib
 import gc
 import os
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -424,6 +425,25 @@ def _postgres_schema():
         _drop_worker_database()
 
 
+def release_engine(eng) -> None:
+    """A finished test's engine, let go of (KAN-1140).
+
+    `dispose()` closes its connections. The ORM also caches each mapper's flush statements
+    (`Mapper._compiled_cache`, up to 100 a mapper) keyed by the engine's dialect, so with an
+    engine per test every test's dialect and compiled INSERT/UPDATE/DELETE statements stayed
+    in those caches: the second half of a `-n auto` worker's growth to ~4 GB. The caches are
+    emptied here; the next test fills them again for its own dialect. (One engine per worker
+    instead would keep the caches warm, but tests attach listeners to `engine`.)
+    `tests/test_client_fixture_releases_its_engine.py` pins that nothing keeps it."""
+
+    eng.dispose()
+    for registry in (Base.registry, DemoBase.registry):
+        for mapper in registry.mappers:
+            cache = mapper.__dict__.get("_compiled_cache")
+            if cache is not None:
+                cache.clear()
+
+
 @pytest.fixture()
 def engine(_postgres_schema, request):
     eng = _make_engine()
@@ -431,11 +451,11 @@ def engine(_postgres_schema, request):
         _create_all(eng)
         yield eng
         _drop_all(eng)
-        eng.dispose()
+        release_engine(eng)
         return
     _postgres_schema.reset()
     yield eng
-    eng.dispose()
+    release_engine(eng)
     _postgres_schema.check_sessions_closed(request.node.nodeid)
 
 
@@ -556,49 +576,53 @@ def db_session(engine) -> Session:
         session.close()
 
 
-# KAN-1143: FastAPI remembers what it learns about a dependency callable by the callable's identity
-# (lru_caches of 4,096 entries), so an override made fresh for each test stayed alive with its
-# sessionmaker, the test's engine and that engine's compiled-statement cache: about 1 MB a test,
-# 3-4 GB a worker over the suite, and a worker killed for memory. The overrides are therefore one
-# function each for the whole run, reading the current test's session factory from this stack.
-_CLIENT_SESSION_FACTORIES: list[sessionmaker] = []
+# KAN-1140: the `client` fixture's two dependency overrides are these module-level functions,
+# never closures made per test. FastAPI (0.141) classifies every dependency callable through
+# `lru_cache(maxsize=4096)` caches keyed by the callable itself, and never forgets one when an
+# override is popped: a closure made per test kept that test's session factory, its engine and
+# the engine's compiled-statement cache alive for the rest of the run — 5–20 MB a test, until a
+# `-n auto` worker was OOM-killed near the end of the Postgres lane («worker 'gw0' crashed»).
+# The test's factory lives in `_CLIENT_SESSION_FACTORY` only while its test runs.
+# `tests/test_client_fixture_releases_its_engine.py` pins it.
+_CLIENT_SESSION_FACTORY: list[sessionmaker] = []
 
 
-def _override_get_db():
-    db = _CLIENT_SESSION_FACTORIES[-1]()
+def _client_session_factory() -> sessionmaker:
+    return _CLIENT_SESSION_FACTORY[-1]
+
+
+def _client_get_db():
+    db = _client_session_factory()()
     try:
         yield db
     finally:
         db.close()
 
 
-def _override_get_session_factory():
-    return _CLIENT_SESSION_FACTORIES[-1]
+@contextmanager
+def client_on(engine) -> Iterator[TestClient]:
+    """The `client` fixture's body: the app answering on `engine` until the block ends."""
 
-
-@contextlib.contextmanager
-def app_on_engine(engine):
-    """The app's database dependencies bound to `engine` while the block runs (the `client` fixture)."""
-    _CLIENT_SESSION_FACTORIES.append(
+    _CLIENT_SESSION_FACTORY.append(
         sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
     )
-    fastapi_app.dependency_overrides[get_db] = _override_get_db
+    fastapi_app.dependency_overrides[get_db] = _client_get_db
     # KAN-200: a route's own-commit cross-context writes open their sessions
     # on this engine too, never on app.db's configured database.
-    fastapi_app.dependency_overrides[get_session_factory] = _override_get_session_factory
+    fastapi_app.dependency_overrides[get_session_factory] = _client_session_factory
     try:
-        yield
+        yield TestClient(fastapi_app)
     finally:
-        _CLIENT_SESSION_FACTORIES.pop()
-        if not _CLIENT_SESSION_FACTORIES:
+        _CLIENT_SESSION_FACTORY.pop()
+        if not _CLIENT_SESSION_FACTORY:  # the outermost block: the app's own database again
             fastapi_app.dependency_overrides.pop(get_db, None)
             fastapi_app.dependency_overrides.pop(get_session_factory, None)
 
 
 @pytest.fixture()
-def client(engine) -> TestClient:
-    with app_on_engine(engine):
-        yield TestClient(fastapi_app)
+def client(engine) -> Iterator[TestClient]:
+    with client_on(engine) as test_client:
+        yield test_client
 
 
 @pytest.fixture()

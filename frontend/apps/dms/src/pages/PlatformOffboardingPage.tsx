@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Group, Modal, Paper, Select, SimpleGrid, Stack
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Archive, LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, submitShortcut, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import type { DealershipPage, ExportPage, ExportRead, OffboardingRead } from '../api/types'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
@@ -243,7 +243,10 @@ export function PlatformOffboardingPage() {
       )}
 
       <Modal opened={confirming && current !== undefined} onClose={() => setConfirming(false)} title={t('offboarding.confirm.title')} centered>
-        <Stack gap="sm">
+        <Stack
+          gap="sm"
+          onKeyDown={submitShortcut(() => current && confirmMissing.guard() && offboard.mutate(current), offboard.isPending)}
+        >
           <Text fz="sm">{t('offboarding.confirm.body', { name: current?.legalName ?? '' })}</Text>
           <Textarea
             label={t('offboarding.confirm.reason')}

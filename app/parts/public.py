@@ -13,7 +13,8 @@ The article on a line (KAN-964 PR-4): `article_for_line` and `search_articles` h
 an article as a line takes it at the order's location — number, name, unit, «in the house», the
 price proposed now in the order of decision 105 with its source and basis, and the purchase price
 (the line's cost) — as plain values (`ArticleForLine`); `article_labels` the numbers and names for
-the order's nightly label refresh; `check_quantity` the one rule for a quantity field (section 3.1). For the worker's heartbeat: the age of the stalest supplier
+the order's nightly label refresh; `articles_for_package`, `search_articles_for_package` and `active_articles_by_number` an
+article as the service catalogue keeps it and finds it in a sister Betrieb's copy (KAN-964 PR-6); `check_quantity` the one rule for a quantity field (section 3.1). For the worker's heartbeat: the age of the stalest supplier
 and location label (`oldest_supplier_label_age_seconds`, `oldest_location_label_age_seconds`,
 ADR-267). For the type generator: the articles
 list's grid schema (`article_grid_schema`).
@@ -21,10 +22,14 @@ list's grid schema (`article_grid_schema`).
 
 from app.parts.services.article_for_line import (
     ArticleForLine,
+    ArticleForPackage,
     ArticleLabel,
+    active_articles_by_number,
     article_for_line,
     article_labels,
+    articles_for_package,
     search_articles,
+    search_articles_for_package,
 )
 from app.parts.services.article_grid import article_grid_schema
 from app.parts.services.article_prices import PriceSource
@@ -37,16 +42,20 @@ from app.parts.services.suppliers import oldest_supplier_label_age_seconds
 
 __all__ = [
     "ArticleForLine",
+    "ArticleForPackage",
     "ArticleLabel",
     "PartsExporter",
     "PriceSource",
+    "active_articles_by_number",
     "article_for_line",
     "article_grid_schema",
     "article_groups_checklist_item",
     "article_labels",
+    "articles_for_package",
     "check_quantity",
     "oldest_location_label_age_seconds",
     "oldest_supplier_label_age_seconds",
     "register_settings",
     "search_articles",
+    "search_articles_for_package",
 ]

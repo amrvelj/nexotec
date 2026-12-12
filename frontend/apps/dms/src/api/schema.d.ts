@@ -1205,6 +1205,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/aftersales/service-packages/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Package Articles
+         * @description KAN-964 PR-6 (slice 2, 3.10): the article search of the catalogue screen — the Betrieb's
+         *     active articles every word of `q` is found in (decision 141), without a price. Who writes the
+         *     catalogue searches; nothing here is a purchase price.
+         */
+        get: operations["search_package_articles_v1_dealerships__dealership_id__aftersales_service_packages_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/aftersales/service-packages/{package_id}": {
         parameters: {
             query?: never;
@@ -16269,14 +16291,62 @@ export interface components {
             transfers: components["schemas"]["OwnershipTransferRequest"][];
         };
         /**
+         * PackageArticleChoice
+         * @description The catalogue screen's article search (KAN-964 PR-6): what a package keeps of an article —
+         *     number, name, its unit and whether the unit takes decimals. No price.
+         */
+        PackageArticleChoice: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Unitname */
+            unitName: string;
+            /** Unittakesdecimals */
+            unitTakesDecimals: boolean;
+        };
+        /**
+         * PackageArticleRead
+         * @description An article position's article (KAN-964 PR-6): Parts' copies, refreshed nightly, and the
+         *     quantity in its unit. No price: the job prices it on the day (check 151).
+         */
+        PackageArticleRead: {
+            /**
+             * Articleactive
+             * @default true
+             */
+            articleActive?: boolean;
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Quantity */
+            quantity: string;
+            /** Unitname */
+            unitName?: string | null;
+            /** Unittakesdecimals */
+            unitTakesDecimals?: boolean | null;
+        };
+        /**
          * PackagePositionKind
-         * @description Section 3.10: labour positions with a fixed time, and text positions.
-         *     Articles join with the slice «parts on the order».
+         * @description Section 3.10: labour positions with a fixed time, text positions and —
+         *     slice 2 (KAN-964 PR-6) — article positions with a quantity.
          * @enum {string}
          */
-        PackagePositionKind: "labour" | "text";
+        PackagePositionKind: "labour" | "text" | "article";
         /** PackagePositionRead */
         PackagePositionRead: {
+            article?: components["schemas"]["PackageArticleRead"] | null;
             /** Checkneeded */
             checkNeeded: boolean;
             /**
@@ -16301,6 +16371,8 @@ export interface components {
          *     holds: sent with the same time, it keeps the unit it was typed in.
          */
         PackagePositionWrite: {
+            /** Articleid */
+            articleId?: string | null;
             /**
              * Checkneeded
              * @default false
@@ -16311,6 +16383,8 @@ export interface components {
             kind: components["schemas"]["PackagePositionKind"];
             /** Labourcategoryid */
             labourCategoryId?: string | null;
+            /** Quantity */
+            quantity?: string | null;
             /** Text */
             text: string;
             /** Time */
@@ -22836,6 +22910,20 @@ export interface components {
             sortOrder?: number | null;
         };
         /**
+         * WorkshopArticleRead
+         * @description KAN-964 PR-7 (P7, check 124): an article line's part on the phone — our number, its name and
+         *     the unit of its quantity. Never a price or a cost (checks 25, 152). Its state and place come
+         *     with AS2-03 and AS2-04.
+         */
+        WorkshopArticleRead: {
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
          * WorkshopFailedCheckRead
          * @description KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
          *     «the people who worked on it see the note»; Anto, option A) — the note in full, who and when.
@@ -22939,6 +23027,7 @@ export interface components {
         };
         /** WorkshopPositionRead */
         WorkshopPositionRead: {
+            article?: components["schemas"]["WorkshopArticleRead"] | null;
             /** Checkneeded */
             checkNeeded: boolean;
             /** Clockedminutes */
@@ -22957,6 +23046,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["PositionKind"];
+            /** Quantity */
+            quantity?: string | null;
             /** Sortindex */
             sortIndex: number;
             state: components["schemas"]["PositionState"];
@@ -25839,6 +25930,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServicePackageRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_package_articles_v1_dealerships__dealership_id__aftersales_service_packages_articles_get: {
+        parameters: {
+            query?: {
+                /** @description Every word is found in the article. */
+                q?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageArticleChoice"][];
                 };
             };
             /** @description Validation Error */

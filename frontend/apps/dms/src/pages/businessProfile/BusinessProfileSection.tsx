@@ -3,7 +3,7 @@ import { Alert, Button, Group, Modal, Select, Stack, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plug } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, type BadgeTone, KeyValueRow, OverviewCard, slate } from '@nexotec/ui-kit'
+import { Badge, type BadgeTone, KeyValueRow, OverviewCard, slate, submitShortcut } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type {
   BusinessProfileBindingPage,
@@ -311,7 +311,7 @@ function PickGoogleLocationModal({
 
   return (
     <Modal opened onClose={onClose} title={t('businessProfile.card.pick.title')}>
-      <Stack gap="md">
+      <Stack gap="md" onKeyDown={submitShortcut(() => missing.guard() && choice && pick.mutate(choice), pick.isPending)}>
         {(error || choices.isError) && (
           <Alert color="red" variant="light" role="alert">
             {error ?? apiRefusalText(t, choices.error, 'common.requestFailed')}
