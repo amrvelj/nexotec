@@ -53,4 +53,23 @@ ALTER SYSTEM SET full_page_writes = off;
 ALTER SYSTEM SET synchronous_commit = off;
 DO $$ BEGIN PERFORM pg_reload_conf(); END $$;
 SQL
-echo "ok: this machine's Postgres runs on localhost:5432 with the project's dms user (fsync, full_page_writes, synchronous_commit off - KAN-1015)"
+
+# KAN-1146: room in the shared lock table for parallel schema builds. Each pytest worker builds
+# the whole schema in one transaction and holds a lock on every table, index and TOAST relation
+# until it commits: about 1,300 on 2026-12-12 (202 tables, 769 indexes, their TOAST). The shared
+# table holds max_locks_per_transaction x max_connections slots, 64 x 100 = 6,400 by default, so
+# four workers and the parallel sub-run of test_postgres_worker_databases already overflow it
+# ("out of shared memory" on a CREATE TABLE, at random). 256 x 100 = 25,600 slots fits about
+# nineteen builds at once and costs a few MB of shared memory. It is read only at server start:
+# restart once when the running value differs, never on later calls.
+LOCKS=256
+su postgres -c "psql -q -X -v ON_ERROR_STOP=1 -d postgres -c 'ALTER SYSTEM SET max_locks_per_transaction = $LOCKS;'"
+if [ "$(su postgres -c "psql -tAX -d postgres -c 'SHOW max_locks_per_transaction'")" != "$LOCKS" ]; then
+  service postgresql restart >/dev/null 2>&1 || pg_ctlcluster 16 main restart
+  for _ in $(seq 1 30); do pg_up && break; sleep 1; done
+  if ! pg_up; then
+    echo "Could not restart this machine's Postgres with max_locks_per_transaction = $LOCKS."
+    exit 1
+  fi
+fi
+echo "ok: this machine's Postgres runs on localhost:5432 with the project's dms user (fsync, full_page_writes, synchronous_commit off - KAN-1015; max_locks_per_transaction $LOCKS - KAN-1146)"
