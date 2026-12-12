@@ -38,7 +38,7 @@ the call-log row: never its text, never the recipient's number.
 
 **What is written per call**: the delivery row (on a move), and one
 `integration_call_log` row per call that names a connection — a refused one only within the
-guard's per-connection bound, below — — operation
+guard's per-connection bound, below — with operation
 `status_callback` (Twilio) or `webhook` (Meta), the HTTP status Nexotec
 answered, the provider's numeric error code; no number, no text, and no
 `cost_units` (a report is not a billed request, so the usage view does not
@@ -294,6 +294,7 @@ def handle_twilio_report(
     if delivery.status in _FINAL_FOR_SMS or delivery.status == DeliveryStatus.FAILED:
         # A final report arrived: the token is used up.
         delivery.callback_token_hash = None
+        GUARD.forget_verified(_twilio_target(token))
     db.commit()
     logger.info(
         "integration.delivery_report: twilio report on connection %s (%s)",

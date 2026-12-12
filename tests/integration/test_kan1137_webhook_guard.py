@@ -204,18 +204,38 @@ def test_twilio_refusals_on_a_known_token_write_a_bounded_number_of_rows(client,
 def test_a_used_up_twilio_token_is_cut_off_without_blocking_another_sms(client, db_session):
     twilio = "54.172.60.1"
     connection = _connection(db_session, "twilio")
-    used_up = _token()  # its final report came; Twilio keeps calling
-    fresh = _token()
-    delivery = _delivery(db_session, connection, channel=DeliveryChannel.SMS, provider_message_id=_SID,
-                         token=fresh)
+    used_up, fresh = _token(), _token()
+    first = _delivery(db_session, connection, channel=DeliveryChannel.SMS, provider_message_id=_SID, token=used_up)
+    second_sid = "SM" + "0" * 31 + "9"
+    second = _delivery(db_session, connection, channel=DeliveryChannel.SMS, provider_message_id=second_sid,
+                       token=fresh)
+    # The final report uses the token up; it is no longer a verified target.
+    assert _twilio(client, used_up, headers={"X-Forwarded-For": twilio}).status_code == 200
+    assert _reload(db_session, first).callback_token_hash is None
+    target = delivery_reports._twilio_target(used_up)
+    assert target not in GUARD._verified
+    # Twilio keeps calling with it (a late or repeated report): each a 404, until that token is cut off.
     for _ in range(webhook_guard.REFUSED_PER_TARGET):
         assert _twilio(client, used_up, headers={"X-Forwarded-For": twilio}).status_code == 404
-    assert GUARD.address_blocked(twilio, delivery_reports._twilio_target(used_up))
+    assert GUARD.address_blocked(twilio, target)
 
-    genuine = _twilio(client, fresh, headers={"X-Forwarded-For": twilio})
+    genuine = _twilio(client, fresh, sid=second_sid, headers={"X-Forwarded-For": twilio})
 
     assert genuine.status_code == 200, genuine.text
-    assert _reload(db_session, delivery).status == DeliveryStatus.DELIVERED
+    assert _reload(db_session, second).status == DeliveryStatus.DELIVERED
+
+
+def test_a_target_verified_again_is_evicted_last(monkeypatch):
+    monkeypatch.setattr(webhook_guard, "_MAX_TRACKED", 20)
+    guard = WebhookGuard()
+    guard.note_verified("busy")
+    for i in range(15):
+        guard.note_verified(f"t{i}")
+    guard.note_verified("busy")  # its connection reported again
+    for i in range(15, 20):  # the last insert finds the store full: the oldest tenth goes
+        guard.note_verified(f"t{i}")
+    assert "t0" not in guard._verified
+    assert "busy" in guard._verified
 
 
 # --- the guard itself, on a clock of its own --------------------------------------------------------

@@ -43,4 +43,4 @@ Last verified against main@ddd3bda (2026-12-07). Reconciliation reports; it neve
 - **The seller:** an open deal whose owner is a deactivated user, and an owner id naming no user.
 - **The trade-in valuation:** a signed contract whose trade-in valuation of its own dealership is
   not stamped used (signed before confirmation consumed it, or a compensation race) — «Als
-  verwendet markieren» repairs it, expired or not (`valuation-trade-in-contract.md`).
+  verwendet markieren» repairs it, expired or not (`valuation-trade-in.md`).

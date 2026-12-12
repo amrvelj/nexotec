@@ -16,8 +16,10 @@ callback token.
   (a caller trying ids or tokens), its further calls are refused before any lookup too — except on a
   target that passed verification in this process within `VERIFIED_TTL_SECONDS`, so a provider's
   genuine reports to a working connection are never cut off, whatever the provider's address also
-  carries. (A target never verified in this process — the first report after a restart, a new SMS's
-  first callback — is cut off while its address is over this bound; the provider retries.)
+  carries. A target never verified in this process — the first report after a restart, a new SMS's
+  first callback — is cut off while its address is over this bound: Meta retries it; a Twilio status
+  callback answered 404 is not retried, so that report is lost (the SMS stays «Gesendet»). The bound
+  is far above what a provider's own refusals reach.
 - **Per connection**: at most `LOGGED_REFUSALS_PER_CONNECTION` refused calls within the window write
   their call-log row; the rest are refused alike and write nothing (one WARNING line when the bound is
   first reached in a window, naming the connection only).
@@ -100,9 +102,16 @@ class WebhookGuard:
 
         with self._lock:
             now = self._clock()
-            if target not in self._verified and len(self._verified) >= _MAX_TRACKED:
+            # Re-inserted, so a target verified again moves to the end: eviction drops the oldest.
+            if self._verified.pop(target, None) is None and len(self._verified) >= _MAX_TRACKED:
                 self._evict(self._verified, lambda until: until <= now)
             self._verified[target] = now + VERIFIED_TTL_SECONDS
+
+    def forget_verified(self, target: str) -> None:
+        """`target` will not be called genuinely again (a Twilio token used up at its final report)."""
+
+        with self._lock:
+            self._verified.pop(target, None)
 
     @staticmethod
     def _count[K: Hashable](store: dict[K, deque[float]], key: K, now: float) -> int:

@@ -26,7 +26,7 @@ Last verified against main@ddd3bda (2026-12-07); /drift-audit re-checks "not bui
 - **`app/sales/services/numbering.py` is not the WP-9 kernel** — it keeps only Sales' contract
   counter; offers draw from Platform's `offer` range (KAN-540). Do not grow it into the kernel.
 - **ADR-052:** invoicing reads Stock's `is_invoiceable` through Sales' replica, never
-  synchronously (`sales.md`); `request_invoice` refuses a car not bought and a legacy contract (`sales-contracts.md`).
+  synchronously (`sales.md`); `request_invoice` refuses a car not bought and a legacy contract.
   `inventory/services/invoicing_gate.py::apply_finance_invoice_issued` re-asserts it on
   `finance.invoice.issued` and has no production caller until WP-9.
 - When WP-9 issues invoices, the holder transfer on `finance.invoice.issued` goes through
