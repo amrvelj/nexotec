@@ -48,7 +48,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections.abc import Sequence
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -56,7 +56,6 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.idempotency import find_cached_response, store_response
-from app.core.outbox import OutboxEvent, publish
 from app.core.relative_dates import today_in_session_zone
 from app.parts.models.article import Article
 from app.parts.models.article_location import PartsLocation
@@ -64,7 +63,6 @@ from app.parts.models.master_data import Unit
 from app.parts.models.purchase import (
     ORDER_NUMBER_LENGTH,
     SUPPLIER_ORDER_NUMBER_LENGTH,
-    VALUE_SCALE,
     MovementKind,
     PartsPurpose,
     PartWithoutOrder,
@@ -75,8 +73,7 @@ from app.parts.models.purchase import (
     PurchaseOrderLine,
     PurchaseShare,
 )
-from app.parts.models.supplier import Supplier
-from app.parts.services import field_rules, parts_settings, purchase_reads
+from app.parts.services import field_rules, parts_settings, purchase_facts, purchase_reads
 from app.parts.services.article_prices import actor_name
 from app.parts.services.locations import ensure_location_row
 from app.parts.services.locks import lock_master_data, lock_purposes
@@ -92,14 +89,6 @@ from app.parts.services.purchase_values import (
 from app.parts.services.suppliers import ensure_supplier_row
 from app.platform.public import NumberRangeDocumentType, allocate_number
 
-ARRIVED_EVENT = "parts.purchase_share.arrived"
-ARRIVAL_TAKEN_BACK_EVENT = "parts.purchase_share.arrival_taken_back"
-EXPECTED_DATE_CHANGED_EVENT = "parts.purchase_share.expected_date_changed"
-GOODS_RECEIVED_EVENT = "parts.goods.received"
-GOODS_RECEIPT_TAKEN_BACK_EVENT = "parts.goods.receipt_taken_back"
-_PRODUCER = "parts"
-_SHARE_AGGREGATE = "purchase_share"
-_MOVEMENT_AGGREGATE = "purchase_movement"
 _ZERO = Decimal(0)
 
 
@@ -114,8 +103,9 @@ def _conflict(reason: str, message: str, **details: Any) -> ConflictError:
     return ConflictError(message, details={"reason": reason, **details})
 
 
-def _not_found(reason: str) -> NotFoundError:
-    return NotFoundError("Not found.", details={"reason": reason})
+def _not_found() -> NotFoundError:
+    # Rule 7: a 404 says nothing about what was not found, nor whose it is.
+    return NotFoundError("Not found.")
 
 
 # --- the replay of a key ---------------------------------------------------------------------
@@ -150,40 +140,6 @@ def _remember(
     )
 
 
-def _text(value: Decimal | dt.date | uuid.UUID | None) -> str | None:
-    if value is None:
-        return None
-    return value.isoformat() if isinstance(value, dt.date) else str(value)
-
-
-def _fixed(value: Decimal | None, places: int) -> str | None:
-    """A decimal as a plain decimal string at the stored scale (ADR-261: «4» and «4.000» are one
-    quantity, and no exponent goes on the wire); a value that cannot be one is passed as written,
-    for the field rules to refuse."""
-
-    if value is None:
-        return None
-    try:
-        fixed = value.quantize(Decimal(1).scaleb(-places))
-    except InvalidOperation:
-        return str(value)
-    # More decimals than the scale keeps is no spelling of a stored value: passed as written, so
-    # a key reused with it is refused as another call, never replayed as the rounded one.
-    return format(fixed, "f") if fixed == value else str(value)
-
-
-def _qty(value: Decimal | None) -> str | None:
-    return _fixed(value, 3)
-
-
-def _price(value: Decimal | None) -> str | None:
-    return _fixed(value, 4)
-
-
-def _money(value: Decimal | None) -> str | None:
-    return _fixed(value, VALUE_SCALE)
-
-
 # --- purposes and sequences -------------------------------------------------------------------
 
 
@@ -208,7 +164,7 @@ def _line_for_update(db: Session, dealership_id: uuid.UUID, line_id: uuid.UUID) 
         .with_for_update()
     )
     if line is None:
-        raise _not_found("parts_purchase_line_not_found")
+        raise _not_found()
     return line
 
 
@@ -216,105 +172,19 @@ def _share_of(
     db: Session, line: PurchaseOrderLine, purpose: PartsPurpose | None, *, lock: bool = True
 ) -> PurchaseShare:
     if purpose is None:
-        raise _not_found("parts_purchase_share_not_found")
+        raise _not_found()
     query = select(PurchaseShare).where(
         PurchaseShare.purchase_order_line_id == line.id, PurchaseShare.purpose_id == purpose.id
     )
     share = db.scalar(query.with_for_update() if lock else query)
     if share is None:
-        raise _not_found("parts_purchase_share_not_found")
+        raise _not_found()
     return share
 
 
 def _takes_decimals(db: Session, article: Article) -> bool:
     unit = db.get(Unit, article.unit_id)
     return bool(unit is not None and unit.takes_decimals)
-
-
-# --- facts ------------------------------------------------------------------------------------
-
-
-def _share_payload(view: Share, *, change: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "shareId": str(view.share_id),
-        "purposeReference": str(view.purpose_reference),
-        "orderNumber": view.order_number,
-        "purchaseOrderId": str(view.purchase_order_id),
-        "purchaseOrderNumber": view.purchase_order_number,
-        "purchaseOrderLineId": str(view.purchase_order_line_id),
-        "articleId": str(view.article_id),
-        "supplierContactId": str(view.supplier_contact_id),
-        "shareVersion": view.version,
-        "quantityOrdered": _qty(view.quantity_ordered),
-        "quantityArrived": _qty(view.quantity_arrived),
-        "valueArrived": _money(view.value_arrived),
-        "quantityCostUnknown": _qty(view.quantity_cost_unknown),
-        "expectedDate": view.expected_date.isoformat(),
-        "state": view.state.value,
-        "change": change,
-    }
-
-
-def _publish_share(
-    db: Session, *, event_type: str, dealership_id: uuid.UUID, view: Share, change: dict[str, Any]
-) -> None:
-    publish(
-        db,
-        OutboxEvent(
-            event_type=event_type,
-            tenant_id=dealership_id,
-            producer=_PRODUCER,
-            aggregate_type=_SHARE_AGGREGATE,
-            aggregate_id=view.share_id,
-            payload=_share_payload(view, change=change),
-        ),
-    )
-
-
-def _publish_goods(
-    db: Session,
-    *,
-    event_type: str,
-    movement: PurchaseMovement,
-    line: PurchaseOrderLine,
-    order: PurchaseOrder,
-    article: Article,
-    quantity: Decimal,
-    order_number: str | None,
-    purpose_reference: uuid.UUID | None,
-) -> None:
-    """ADR-277: one movement of goods and value, for Finance."""
-
-    location = db.get(PartsLocation, order.parts_location_id)
-    supplier = db.get(Supplier, order.supplier_id)
-    assert location is not None and supplier is not None
-    value = None if movement.unit_value is None else quantity * movement.unit_value
-    publish(
-        db,
-        OutboxEvent(
-            event_type=event_type,
-            tenant_id=movement.tenant_id,
-            producer=_PRODUCER,
-            aggregate_type=_MOVEMENT_AGGREGATE,
-            aggregate_id=movement.id,
-            payload={
-                "movementId": str(movement.id),
-                "locationId": str(location.location_id),
-                "articleId": str(article.id),
-                "articleGroupId": str(article.article_group_id),
-                "quantity": _qty(quantity),
-                "unitValue": _price(movement.unit_value),
-                "value": _money(value),
-                "documentNumber": order.number,
-                "purchaseOrderLineId": str(line.id),
-                "supplierContactId": str(supplier.contact_id),
-                "forOrder": order_number is not None,
-                "orderNumber": order_number,
-                "purposeReference": _text(purpose_reference),
-                "recordedAt": movement.recorded_at.isoformat(),
-            },
-        ),
-    )
 
 
 # --- «Bestellt» -------------------------------------------------------------------------------
@@ -336,17 +206,17 @@ def _order_body(
         "lines": [
             {
                 "articleId": str(line.article_id),
-                "quantity": _qty(line.quantity),
-                "unitPrice": _price(line.unit_price),
-                "depositPerUnit": _price(line.deposit_per_unit),
+                "quantity": purchase_facts.qty(line.quantity),
+                "unitPrice": purchase_facts.price(line.unit_price),
+                "depositPerUnit": purchase_facts.price(line.deposit_per_unit),
                 "expectedDate": line.expected_date.isoformat(),
                 "shares": [
                     {
                         "reference": str(share.purpose.reference),
                         "sequence": share.purpose.sequence,
                         "orderNumber": share.purpose.order_number,
-                        "vehicleId": _text(share.purpose.vehicle_id),
-                        "quantity": _qty(share.quantity),
+                        "vehicleId": purchase_facts.text(share.purpose.vehicle_id),
+                        "quantity": purchase_facts.qty(share.quantity),
                     }
                     for share in line.shares
                 ],
@@ -653,8 +523,8 @@ def mark_arrived(
         "purposeReference": str(purpose_reference),
         "sequence": sequence,
         "purchaseOrderLineId": str(purchase_order_line_id),
-        "quantity": _qty(quantity),
-        "unitPrice": _price(unit_price),
+        "quantity": purchase_facts.qty(quantity),
+        "unitPrice": purchase_facts.price(unit_price),
     }
     lock_purposes(db, dealership_id, [purpose_reference])
     answer = _replayed(db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="mark_arrived", body=body)
@@ -737,16 +607,16 @@ def mark_arrived(
     view = purchase_reads.view(db, share)
     order = db.get(PurchaseOrder, line.purchase_order_id)
     assert order is not None
-    _publish_share(
+    purchase_facts.publish_share(
         db,
-        event_type=ARRIVED_EVENT,
+        event_type=purchase_facts.ARRIVED_EVENT,
         dealership_id=dealership_id,
         view=view,
         change={
             "arrivalId": str(arrival.id),
-            "quantity": _qty(to_share),
-            "quantitySurplus": _qty(surplus),
-            "byUserId": _text(actor_id),
+            "quantity": purchase_facts.qty(to_share),
+            "quantitySurplus": purchase_facts.qty(surplus),
+            "byUserId": purchase_facts.text(actor_id),
             "at": arrival.recorded_at.isoformat(),
         },
     )
@@ -755,9 +625,9 @@ def mark_arrived(
         (surplus, None, None),
     ):
         if portion:
-            _publish_goods(
+            purchase_facts.publish_goods(
                 db,
-                event_type=GOODS_RECEIVED_EVENT,
+                event_type=purchase_facts.GOODS_RECEIVED_EVENT,
                 movement=arrival,
                 line=line,
                 order=order,
@@ -822,11 +692,11 @@ def take_back_arrival(
         or arrival.kind is not MovementKind.ARRIVED
         or arrival.share_id is None
     ):
-        raise _not_found("parts_purchase_arrival_not_found")
+        raise _not_found()
     line = _line_for_update(db, dealership_id, arrival.purchase_order_line_id)
     share = _share_of(db, line, purpose)
     if share.id != arrival.share_id:
-        raise _not_found("parts_purchase_arrival_not_found")
+        raise _not_found()
     if db.scalar(select(PurchaseMovement.id).where(PurchaseMovement.reverses_id == arrival.id)) is not None:
         raise _conflict("parts_purchase_arrival_already_taken_back", "This arrival was already taken back.")
     surplus_row = db.scalar(select(PartWithoutOrder).where(PartWithoutOrder.arrival_id == arrival.id).with_for_update())
@@ -873,16 +743,16 @@ def take_back_arrival(
     order = db.get(PurchaseOrder, line.purchase_order_id)
     article = db.get(Article, line.article_id)
     assert order is not None and article is not None
-    _publish_share(
+    purchase_facts.publish_share(
         db,
-        event_type=ARRIVAL_TAKEN_BACK_EVENT,
+        event_type=purchase_facts.ARRIVAL_TAKEN_BACK_EVENT,
         dealership_id=dealership_id,
         view=view,
         change={
             "arrivalId": str(arrival.id),
-            "quantity": _qty(arrival.quantity_to_share),
-            "quantitySurplus": _qty(arrival.quantity_surplus),
-            "byUserId": _text(actor_id),
+            "quantity": purchase_facts.qty(arrival.quantity_to_share),
+            "quantitySurplus": purchase_facts.qty(arrival.quantity_surplus),
+            "byUserId": purchase_facts.text(actor_id),
             "at": back.recorded_at.isoformat(),
         },
     )
@@ -891,9 +761,9 @@ def take_back_arrival(
         (arrival.quantity_surplus, None, None),
     ):
         if portion:
-            _publish_goods(
+            purchase_facts.publish_goods(
                 db,
-                event_type=GOODS_RECEIPT_TAKEN_BACK_EVENT,
+                event_type=purchase_facts.GOODS_RECEIPT_TAKEN_BACK_EVENT,
                 movement=back,
                 line=line,
                 order=order,
@@ -1001,14 +871,14 @@ def change_expected_date(
             one.updated_by = actor_id
         db.flush()
         for view in purchase_reads.views(db, every_share):
-            _publish_share(
+            purchase_facts.publish_share(
                 db,
-                event_type=EXPECTED_DATE_CHANGED_EVENT,
+                event_type=purchase_facts.EXPECTED_DATE_CHANGED_EVENT,
                 dealership_id=dealership_id,
                 view=view,
                 change={
                     "previousExpectedDate": previous.isoformat(),
-                    "byUserId": _text(actor_id),
+                    "byUserId": purchase_facts.text(actor_id),
                     "at": movement.recorded_at.isoformat(),
                 },
             )
