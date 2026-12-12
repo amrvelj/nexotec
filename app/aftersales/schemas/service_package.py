@@ -25,6 +25,10 @@ class PackagePositionWrite(CamelModel):
     # The unit the time was typed in; refused when it is no longer the one in force.
     time_unit: LabourTimeUnit | None = None
     check_needed: bool = False
+    # KAN-964 PR-6 (slice 2, 3.10): an article position's article and its quantity in the
+    # article's unit (a decimal string, ADR-261). Its text may be empty: the article's name.
+    article_id: uuid.UUID | None = None
+    quantity: DecimalStr | None = None
 
 
 class ServicePackageWrite(CamelModel):
@@ -42,6 +46,22 @@ class PackageTimeRead(CamelModel):
     work_units_per_hour: Decimal | None
 
 
+class PackageArticleRead(CamelModel):
+    """An article position's article (KAN-964 PR-6): Parts' copies, refreshed nightly, and the
+    quantity in its unit. No price: the job prices it on the day (check 151)."""
+
+    article_id: uuid.UUID
+    number: str
+    name: str
+    quantity: Decimal
+    # The article's unit now and whether it takes decimals (read from Parts); null when the article
+    # is no longer the Betrieb's.
+    unit_name: str | None = None
+    unit_takes_decimals: bool | None = None
+    # The article is inactive or merged now: the package still holds it, the job refuses it.
+    article_active: bool = True
+
+
 class PackagePositionRead(CamelModel):
     id: uuid.UUID
     sort_index: int
@@ -51,6 +71,7 @@ class PackagePositionRead(CamelModel):
     labour_category_label: str | None
     time: PackageTimeRead | None
     check_needed: bool
+    article: PackageArticleRead | None = None
 
 
 class ServicePackageRead(CamelModel):
@@ -66,6 +87,17 @@ class ServicePackageRead(CamelModel):
 
 class ServicePackageList(CamelModel):
     items: list[ServicePackageRead]
+
+
+class PackageArticleChoice(CamelModel):
+    """The catalogue screen's article search (KAN-964 PR-6): what a package keeps of an article —
+    number, name, its unit and whether the unit takes decimals. No price."""
+
+    article_id: uuid.UUID
+    number: str
+    name: str
+    unit_name: str
+    unit_takes_decimals: bool
 
 
 class JobPackageCopy(CamelModel):

@@ -17,9 +17,10 @@ import {
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
-import type { LabourRateCategoryRead, ServicePackageRead, ServicePackageWrite } from '../../api/types'
+import type { LabourRateCategoryRead, PackagePositionWrite, ServicePackageRead, ServicePackageWrite } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { PackageArticleFields, type ChosenArticle } from './PackageArticleFields'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -32,13 +33,16 @@ export interface TimeUnitInForce {
 interface Row {
   key: string
   id: string | null
-  kind: 'labour' | 'text'
+  kind: 'labour' | 'text' | 'article'
   text: string
   labourCategoryId: string | null
   time: number | string
   /** The unit the stored time was typed in; a new time is typed in the unit in force. */
   timeUnit: 'hours' | 'work_units' | null
   checkNeeded: boolean
+  /** KAN-964 PR-6: an article position's article (as the search or the package names it) and quantity. */
+  article: ChosenArticle | null
+  quantity: number | ''
 }
 
 let rowCounter = 0
@@ -54,7 +58,24 @@ function rowsOf(pkg: ServicePackageRead | null): Row[] {
     time: position.time ? Number(position.time.quantity) : '',
     timeUnit: position.time?.unit ?? null,
     checkNeeded: position.checkNeeded,
+    article: position.article
+      ? {
+          articleId: position.article.articleId,
+          number: position.article.number,
+          name: position.article.name,
+          unitName: position.article.unitName ?? null,
+          unitTakesDecimals: position.article.unitTakesDecimals ?? true,
+          active: position.article.articleActive ?? true,
+        }
+      : null,
+    quantity: position.article ? Number(position.article.quantity) : '',
   }))
+}
+
+/** A quantity as the decimal string the API takes (ADR-261), three decimals at most; null when empty. */
+function quantityString(value: number | ''): string | null {
+  if (value === '' || !Number.isFinite(value) || value <= 0) return null
+  return String(Number(value.toFixed(3)))
 }
 
 /** A JS number from NumberInput as the decimal string the API takes (ADR-217); null when empty. */
@@ -68,17 +89,20 @@ function timeString(value: number | string): string | null {
  * KAN-818 — a service package (section 3.10): its name, typed once, with an
  * optional name per language (ruling 176); its labour positions with a fixed
  * time in the Betrieb's unit, a labour category and «Prüfung nötig»; its text
- * positions; active or inactive. The whole package is saved at once (PUT
+ * positions; its article positions with a quantity in the article's unit
+ * (KAN-964 PR-6; slice 2, section 3.10 — priced on the job, never here); active or inactive. The whole package is saved at once (PUT
  * with If-Match); the API is the authority on every rule and its refusal
  * shows in the UI language.
  */
 export function ServicePackageDialog({
+  dealershipId,
   pkg,
   categories,
   unitInForce,
   onClose,
   onSave,
 }: {
+  dealershipId: string
   pkg: ServicePackageRead | null
   categories: LabourRateCategoryRead[]
   unitInForce: TimeUnitInForce
@@ -119,15 +143,27 @@ export function ServicePackageDialog({
   const add = (kind: Row['kind']) =>
     setRows((current) => [
       ...current,
-      { key: nextKey(), id: null, kind, text: '', labourCategoryId: null, time: '', timeUnit: null, checkNeeded: false },
+      {
+        key: nextKey(),
+        id: null,
+        kind,
+        text: '',
+        labourCategoryId: null,
+        time: '',
+        timeUnit: null,
+        checkNeeded: false,
+        article: null,
+        quantity: kind === 'article' ? 1 : '',
+      },
     ])
 
   const complete =
     name.trim() !== '' &&
-    rows.every(
-      (row) =>
-        row.text.trim() !== '' &&
-        (row.kind === 'text' || (row.labourCategoryId !== null && timeString(row.time) !== null)),
+    rows.every((row) =>
+      row.kind === 'article'
+        ? row.article !== null && quantityString(row.quantity) !== null
+        : row.text.trim() !== '' &&
+          (row.kind === 'text' || (row.labourCategoryId !== null && timeString(row.time) !== null)),
     )
 
   const missing = (condition: boolean, key: string) => (showMissing && condition ? t(`serviceCatalogue.missing.${key}`) : undefined)
@@ -144,19 +180,28 @@ export function ServicePackageDialog({
         name: name.trim(),
         nameTranslations: Object.fromEntries(Object.entries(translations).filter(([, text]) => text.trim() !== '')),
         isActive,
-        positions: rows.map((row) =>
-          row.kind === 'text'
-            ? { id: row.id, kind: 'text', text: row.text.trim(), checkNeeded: false }
-            : {
-                id: row.id,
-                kind: 'labour',
-                text: row.text.trim(),
-                labourCategoryId: row.labourCategoryId,
-                time: timeString(row.time),
-                timeUnit: row.timeUnit ?? unitInForce.unit,
-                checkNeeded: row.checkNeeded,
-              },
-        ),
+        positions: rows.map((row): PackagePositionWrite => {
+          if (row.kind === 'text') return { id: row.id, kind: 'text', text: row.text.trim(), checkNeeded: false }
+          if (row.kind === 'article') {
+            return {
+              id: row.id,
+              kind: 'article',
+              text: row.text.trim(),
+              articleId: row.article?.articleId ?? null,
+              quantity: quantityString(row.quantity),
+              checkNeeded: false,
+            }
+          }
+          return {
+            id: row.id,
+            kind: 'labour',
+            text: row.text.trim(),
+            labourCategoryId: row.labourCategoryId,
+            time: timeString(row.time),
+            timeUnit: row.timeUnit ?? unitInForce.unit,
+            checkNeeded: row.checkNeeded,
+          }
+        }),
       })
     } catch (err) {
       setError(apiRefusalText(t, err, 'serviceCatalogue.saveError'))
@@ -264,14 +309,26 @@ export function ServicePackageDialog({
                     </ActionIcon>
                   </Group>
                 </Group>
-                <TextInput
-                  label={t('serviceCatalogue.dialog.text')}
-                  required
-                  maxLength={1000}
-                  value={row.text}
-                  onChange={(event) => update(row.key, { text: event.currentTarget.value })}
-                  error={missing(row.text.trim() === '', 'text')}
-                />
+                {row.kind === 'article' ? (
+                  <PackageArticleFields
+                    dealershipId={dealershipId}
+                    position={position}
+                    article={row.article}
+                    quantity={row.quantity}
+                    text={row.text}
+                    showMissing={showMissing}
+                    onChange={(change) => update(row.key, change)}
+                  />
+                ) : (
+                  <TextInput
+                    label={t('serviceCatalogue.dialog.text')}
+                    required
+                    maxLength={1000}
+                    value={row.text}
+                    onChange={(event) => update(row.key, { text: event.currentTarget.value })}
+                    error={missing(row.text.trim() === '', 'text')}
+                  />
+                )}
                 {row.kind === 'labour' && (
                   <Group grow align="flex-start">
                     <Select
@@ -317,6 +374,9 @@ export function ServicePackageDialog({
           </Button>
           <Button size="xs" variant="light" onClick={() => add('text')}>
             {t('serviceCatalogue.dialog.addText')}
+          </Button>
+          <Button size="xs" variant="light" onClick={() => add('article')}>
+            {t('serviceCatalogue.dialog.addArticle')}
           </Button>
         </Group>
       </Stack>

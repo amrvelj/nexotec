@@ -1,6 +1,6 @@
 {
   "title": "Service catalogue",
-  "subtitle": "Packages of labour and text positions with their times, which the desk puts onto a group in one step. The price is the time at the order's hourly rate.",
+  "subtitle": "Packages of labour, text and article positions, which the desk puts onto a group in one step. The price is the time at the order's hourly rate, and for an article its price on that day.",
   "add": "Add package",
   "edit": "Edit",
   "editNamed": "Edit {{name}}",
@@ -16,6 +16,8 @@
   "checkBadge": "Check needed",
   "positionCount_one": "{{count, number}} position ({{labour, number}} labour)",
   "positionCount_other": "{{count, number}} positions ({{labour, number}} labour)",
+  "articleCount_one": "{{count, number}} article",
+  "articleCount_other": "{{count, number}} articles",
   "columns": {
     "name": "Package",
     "positions": "Positions",
@@ -42,7 +44,8 @@
   },
   "kinds": {
     "labour": "Labour",
-    "text": "Text"
+    "text": "Text",
+    "article": "Article"
   },
   "languages": {
     "de": "German",
@@ -72,12 +75,23 @@
     "checkNeeded": "Check needed",
     "checkNeededHint": "The work gets a quality check by somebody who did not work on it.",
     "addLabour": "Add labour",
-    "addText": "Add text"
+    "addText": "Add text",
+    "addArticle": "Add article",
+    "articleSearch": "Article",
+    "articleSearchPlaceholder": "Number or name",
+    "articleSearchError": "The article search failed.",
+    "noArticleHits": "No active article found.",
+    "otherArticle": "Choose another article",
+    "articleInactive": "Inactive",
+    "articleTextHint": "Left empty, the order shows the article's name.",
+    "quantity": "Quantity"
   },
   "missing": {
     "name": "Enter a name.",
     "text": "Enter the text.",
     "category": "Choose a labour category.",
-    "time": "Enter the time."
+    "time": "Enter the time.",
+    "article": "Choose an article.",
+    "quantity": "Enter the quantity."
   }
 }

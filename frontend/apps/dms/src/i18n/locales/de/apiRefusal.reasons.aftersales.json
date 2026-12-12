@@ -136,5 +136,11 @@
   "service_order_addition_not_more": "Diese Position fragt eine Änderung einer angenommenen Position an. Kostet sie nicht mehr als angenommen, ändern Sie die angenommene Position selbst.",
   "service_order_article_inactive": "Dieser Artikel ist nicht mehr aktiv und kommt auf keinen Auftrag.",
   "service_order_article_price_missing": "Für diesen Artikel ist an diesem Standort kein Preis erfasst. Erfassen Sie den Preis.",
-  "service_order_article_unknown": "Dieser Artikel gehört nicht zu diesem Betrieb."
+  "service_order_article_unknown": "Dieser Artikel gehört nicht zu diesem Betrieb.",
+  "service_package_article_required": "Eine Artikelposition nennt ihren Artikel.",
+  "service_package_article_quantity_required": "Eine Artikelposition braucht ihre Menge.",
+  "service_package_article_unknown": "Dieser Artikel gehört nicht zu diesem Betrieb.",
+  "service_package_article_inactive": "Ein Artikel dieses Pakets ist nicht mehr aktiv; er wird nicht in ein Paket oder auf einen Auftrag übernommen.",
+  "service_package_article_price_missing": "Für einen Artikel dieses Pakets ist an diesem Standort kein Preis erfasst; das Paket kann nicht übernommen werden.",
+  "service_package_article_quantity_unfit": "Die Einheit eines Artikels dieses Pakets nimmt dessen Menge nicht mehr an. Korrigieren Sie das Paket im Servicekatalog."
 }

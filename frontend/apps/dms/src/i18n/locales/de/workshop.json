@@ -51,7 +51,8 @@
     "colleagueConfirm": "Trotzdem fertig melden",
     "actionFailed": "Das hat nicht geklappt.",
     "readyForBilling": "Dieser Auftrag ist rechnungsbereit. Darauf wird nicht mehr gestempelt.",
-    "cancelled": "Dieser Auftrag ist storniert. Darauf wird nicht mehr gestempelt."
+    "cancelled": "Dieser Auftrag ist storniert. Darauf wird nicht mehr gestempelt.",
+    "parts": "Teile"
   },
   "myTimes": {
     "heading": "Meine Zeiten heute",

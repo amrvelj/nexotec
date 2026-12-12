@@ -171,6 +171,45 @@ describe('P2 a job on the phone (KAN-814 part 4b)', () => {
     expectNoPrice()
   })
 
+  it('check 124: the job lists its parts with number and quantity, never a price', async () => {
+    installFakeBackend([
+      me,
+      {
+        method: 'GET',
+        match: JOB_PATH,
+        handler: () =>
+          job({
+            positions: [
+              position(),
+              position({
+                id: 'pos-oil',
+                sortIndex: 2,
+                kind: 'article',
+                text: 'Motorenöl 5W-30',
+                time: null,
+                clockedMinutes: '0',
+                countedMinutes: '0',
+                article: { number: 'OEL-5W30', name: 'Motorenöl 5W-30', unit: 'l' },
+                quantity: '4.500',
+              }),
+            ],
+          }),
+      },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+
+    const parts = await screen.findByTestId('workshop-parts')
+    expect(within(parts).getByRole('heading', { name: t('workshop.job.parts') })).toBeInTheDocument()
+    const part = within(parts).getByTestId('workshop-part')
+    expect(part).toHaveTextContent('Motorenöl 5W-30')
+    expect(part).toHaveTextContent('OEL-5W30')
+    expect(part).toHaveTextContent('4.5 l')
+    // A part is no labour: no Start, no «Fertig» on it — only the labour position has its card.
+    expect(screen.getAllByTestId('workshop-position')).toHaveLength(1)
+    expect(within(parts).queryByRole('button')).toBeNull()
+    expectNoPrice()
+  })
+
   it('KAN-1104: heads an addition job «Ergänzung n: <name>», so it is told apart from the accepted job', async () => {
     installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ jobAdditionNumber: 1 }) }])
     renderAt(`/workshop/jobs/${JOB_A}`)
