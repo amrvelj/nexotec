@@ -144,7 +144,8 @@ class Valuation(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     vehicle_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
     vehicle_trim: Mapped[str | None] = mapped_column(String(200), nullable=True)
     vehicle_plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    vehicle_vin: Mapped[str | None] = mapped_column(String(17), nullable=True, index=True)
+    # A code, not a word: it sorts in byte order (ADR-190, KAN-461 PR-4a).
+    vehicle_vin: Mapped[str | None] = mapped_column(String(17), nullable=True, index=True, info=IDENTIFIER_TEXT)
     vehicle_first_registration: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
 

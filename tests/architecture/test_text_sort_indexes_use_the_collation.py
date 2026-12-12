@@ -117,6 +117,11 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_provider_ausstattung_sort"): _VEHICLE_GRID_REASON.format(
         what="the provider's equipment texts, the first of all languages in collation order", source="the JSON object `vehicle_mdm.provider_ausstattung` (one text per language)"
     ),
+    ("app.valuation.services.valuation_grid.VALUATION_COLUMNS", "grid_vehicle"): (
+        "KAN-461 PR-4a: «Fahrzeug» — make, model and trim, else the VIN — an expression over the valuation's own "
+        "columns, the label the list always showed. One business's valuations are sorted; within the 250 ms p95 "
+        "budget at 50'000 valuations (worst p95 138.5 ms). An expression index could serve it if one is needed"
+    ),
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_name_sort"): (
         "KAN-461 PR-2: «Name» — the company, else last name then first name — an expression over the contact's own "
         "columns, the order the list had when it sorted by `lastName`. One group's contacts are sorted; within the "

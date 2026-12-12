@@ -1,8 +1,8 @@
 """KAN-461 PR-4a, exit criterion 4 for Valuations: `GET /v1/valuations` timed
-as the Stock grid is (`list_query_measure.py` says how), on a Betrieb of
-`--items` valuations (default 50'000), beside `--other-tenants` other Betriebe
+as the Stock grid is (`list_query_measure.py` says how), on a business of
+`--items` valuations (default 50'000), beside `--other-tenants` other businesses
 of the same size (valuations are tenant-private, ADR-029). The size is an
-assumption, stated so it can be corrected: a large Betrieb values about
+assumption, stated so it can be corrected: a large business values about
 1'000 cars a year and keeps every valuation (none is ever deleted, ADR-066) —
 five years of them, times ten. Each valuation carries 0–3 deductions and ~10%
 a provider quote. The worked-out columns (vehicle, status) are expressions
@@ -29,7 +29,7 @@ _SEQUENCE = 0
 
 
 def _seed_valuations(session_factory, tenant_id: uuid.UUID, count: int, rng: random.Random) -> None:
-    """`count` valuations of one Betrieb: ~10% drafts, ~20% used, about a third
+    """`count` valuations of one business: ~10% drafts, ~20% used, about a third
     expired, ~40% without a contact, ~15% without a VIN, ~30% with a configuration;
     0–3 deductions each; ~10% an auto-i-dat figure with its quote."""
 

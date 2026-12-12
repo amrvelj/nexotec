@@ -33,8 +33,8 @@ from app.valuation.schemas.valuation import (
 )
 from app.valuation.services import provider_quote as provider_quote_service
 from app.valuation.services import valuation as valuation_service
+from app.valuation.services import valuation_grid
 from app.valuation.services.contract_carry import carry_states
-from app.valuation.services.valuation_grid import DEFAULT_VALUATION_SORT, VALUATION_COLUMNS, valuation_grid_schema
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -140,7 +140,7 @@ def request_provider_quote(
     ),
 )
 def get_valuation_grid_schema():
-    return valuation_grid_schema()
+    return valuation_grid.valuation_grid_schema()
 
 
 @router.get("/valuations", response_model=ValuationPage)
@@ -164,7 +164,8 @@ def list_valuations(
     db: Session = Depends(get_db),
 ):
     query = parse_list_query(
-        VALUATION_COLUMNS, filters=filter, sort=sort, default_sort=DEFAULT_VALUATION_SORT, limit=limit, cursor=cursor
+        valuation_grid.VALUATION_COLUMNS, filters=filter, sort=sort, default_sort=valuation_grid.DEFAULT_VALUATION_SORT,
+        limit=limit, cursor=cursor
     )
     rows, next_cursor, total, total_is_estimate = valuation_service.list_valuations(
         db,
