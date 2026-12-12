@@ -150,6 +150,10 @@ class VehiclePickerCandidate(CamelModel):
     plate: str | None
     plate_group_id: uuid.UUID | None
     is_conflict: bool
+    # KAN-950: the catalogue match's brand and model group, as `VehicleMdmRead` carries them, so a
+    # picker row names the car (the workshop's «Neuer Auftrag»); null until the record is matched.
+    make: str | None = None
+    model: str | None = None
 
 
 class VehiclePlateRead(CamelModel):

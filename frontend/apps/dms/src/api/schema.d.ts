@@ -22184,6 +22184,10 @@ export interface components {
             id: string;
             /** Isconflict */
             isConflict: boolean;
+            /** Make */
+            make?: string | null;
+            /** Model */
+            model?: string | null;
             /** Plate */
             plate: string | null;
             /** Plategroupid */

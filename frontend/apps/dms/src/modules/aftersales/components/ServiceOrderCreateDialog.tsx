@@ -71,6 +71,12 @@ function vehicleText(parts: (string | null | undefined)[]): string {
   return parts.filter((part): part is string => Boolean(part)).join(' · ')
 }
 
+/** KAN-950: a vehicle record's make and model, as the order names it; null while it is not matched. */
+function carName(hit: { make?: string | null; model?: string | null }): string | null {
+  const name = [hit.make, hit.model].filter(Boolean).join(' ')
+  return name === '' ? null : name
+}
+
 /**
  * D2 «Neuer Auftrag» (KAN-810 criterion 1). One search field, «Kontrollschild,
  * Kontakt oder VIN», whose results mix vehicles (the vehicle register's one
@@ -212,25 +218,23 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
       })
     }
     const result = vehicleSearch.data
+    // KAN-950: every vehicle hit names the car — make and model (the record's catalogue match)
+    // beside its VIN or plate, its vehicle number below; a record not matched yet keeps the number.
+    const vehicleRow = (hit: { make?: string | null; model?: string | null; vin: string; vehicleNumber: string }, plate: string | null) => {
+      const name = carName(hit)
+      const number = t('serviceOrders.create.vehicleRow', { vehicleNumber: hit.vehicleNumber })
+      if (plate) return { identifier: plate, label: name ? `${name} · ${hit.vin}` : hit.vin, sublabel: number }
+      return { identifier: hit.vin, label: name ?? number, sublabel: name ? number : undefined }
+    }
     if (result?.resolved) {
       const hit = result.resolved
-      rows.push({
-        id: `v:${hit.id}`,
-        identifier: hit.currentPlate ?? hit.vin,
-        label: hit.currentPlate ? hit.vin : t('serviceOrders.create.vehicleRow', { vehicleNumber: hit.vehicleNumber }),
-        sublabel: hit.currentPlate ? t('serviceOrders.create.vehicleRow', { vehicleNumber: hit.vehicleNumber }) : undefined,
-      })
+      rows.push({ id: `v:${hit.id}`, ...vehicleRow(hit, hit.currentPlate) })
     }
     for (const candidate of result?.pickerCandidates ?? []) {
-      rows.push({
-        id: `v:${candidate.id}`,
-        identifier: candidate.plate ?? candidate.vin,
-        label: candidate.vin,
-        sublabel: t('serviceOrders.create.vehicleRow', { vehicleNumber: candidate.vehicleNumber }),
-      })
+      rows.push({ id: `v:${candidate.id}`, ...vehicleRow(candidate, candidate.plate) })
     }
     for (const item of result?.filtered.items ?? []) {
-      rows.push({ id: `v:${item.id}`, identifier: item.vin, label: t('serviceOrders.create.vehicleRow', { vehicleNumber: item.vehicleNumber }) })
+      rows.push({ id: `v:${item.id}`, ...vehicleRow(item, null) })
     }
     for (const found of contactSearch.data?.items ?? []) {
       rows.push({

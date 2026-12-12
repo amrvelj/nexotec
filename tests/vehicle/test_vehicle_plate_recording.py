@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
 from app.core.config import get_settings
+from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.services.plate_read_guard import ACTION_PLATE_READ, PLATE_READ_ENTITY_TYPE
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
@@ -121,6 +122,34 @@ def test_a_wechselschild_is_formed_on_request(client, db_session):
     assert search["resolved"] is None
     assert {c["id"] for c in search["pickerCandidates"]} == {str(car_a.id), str(car_b.id)}
     assert all(not c["isConflict"] for c in search["pickerCandidates"])
+
+
+def test_a_picker_row_names_the_car_by_make_and_model(client, db_session):
+    """KAN-950: «Neuer Auftrag» lists a Wechselschild pair by make and model; a record not
+    matched to the catalogue yet carries none (the screen falls back to its number)."""
+
+    car_a, car_b = _cars(db_session)
+    brand = Brand(code=f"b-{uuid.uuid4().hex[:6]}", display_name="Kia")
+    db_session.add(brand)
+    db_session.flush()
+    group = ModelGroup(brand_id=brand.id, name="Sportage")
+    db_session.add(group)
+    db_session.flush()
+    variant = ModelVariant(model_group_id=group.id, name="1.6 T-GDi", model_year_from=2022, vehicle_kind="passenger_car")
+    db_session.add(variant)
+    db_session.flush()
+    car_a.catalogue_variant_id = variant.id
+    db_session.commit()
+    first = _record(client, car_a, {"plate": "TG 41278", "canton": "TG"}).json()
+    second = _record(
+        client, car_b,
+        {"plate": "TG 41278", "canton": "TG", "wechselschildWith": {"plateId": first["id"], "version": first["version"]}},
+    )
+    assert second.status_code == 201, second.text
+
+    search = client.get("/v1/vehicle-mdm/search", params={"q": "TG 41278"}, headers=_headers()).json()
+    names = {c["id"]: (c["make"], c["model"]) for c in search["pickerCandidates"]}
+    assert names == {str(car_a.id): ("Kia", "Sportage"), str(car_b.id): (None, None)}
 
 
 @pytest.mark.parametrize(
