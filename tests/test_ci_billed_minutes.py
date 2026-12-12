@@ -159,7 +159,12 @@ def test_the_postgres_lane_still_runs_the_whole_suite():
 
     job = _nightly_jobs()["postgres"]
     assert job["if"] == "${{ needs.freshness.outputs.skip != 'true' }}"
-    assert "pytest -n auto" in _runs(job)
+    # KAN-1075: the run records per-test coverage for the session check's map - those options and no
+    # other: no path, `-k`, `-m` or `--deselect` narrows it, and no selection plan is handed to it.
+    [run] = [step for step in job["steps"] if step.get("run", "").startswith("pytest ")]
+    assert run["run"].split() == ["pytest", "-n", "auto", "-p", "tests.coverage_map_plugin", "--cov=app",
+                                  "--cov=scripts", "--cov-context=test", "--cov-report="]
+    assert "NEXOTEC_TEST_SELECTION" not in str(run.get("env"))
 
 
 def _sqlite_rule() -> str:

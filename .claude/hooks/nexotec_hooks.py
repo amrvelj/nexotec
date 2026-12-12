@@ -2652,6 +2652,21 @@ def types_check_status(words):
         any(STATUS_WRITE_PATH.search(w) for w in words[1:])
 
 
+def selection_tag(selection):
+    """The few words of a KAN-1075 selection that the `nexotec/check` status carries right after the
+    scope, ahead of the counts, so the 140-character cut never takes them: «selected 92 test modules»
+    or «whole backend suite». The full selection is in the record and the evidence trailer."""
+    text = str(selection or "").strip()
+    if not text or text == "none":
+        return ""
+    if text.startswith("whole suite"):
+        return "whole backend suite"
+    picked = re.match(r"selected (\d+) test modules", text)
+    if picked:
+        return "selected {} test modules".format(picked.group(1))
+    return text[:40]
+
+
 def check_status_payload(checks, tree):
     """The `nexotec/check` status for a commit whose tree is `tree`, built from the recorded check
     (`state["checks"]`) - or None when that record is not a pass for exactly this tree. A
@@ -2667,7 +2682,9 @@ def check_status_payload(checks, tree):
         scope = ", ".join(lanes) + " only"
     else:
         scope = "all lanes"
-    description = "{} · tree {} · {}".format(scope, tree[:12], checks.get("counts") or "no test counts recorded")
+    tag = selection_tag(checks.get("selection"))  # KAN-1075: which backend tests ran, before the cut can reach it
+    description = "{}{} · tree {} · {}".format(scope, " · " + tag if tag else "", tree[:12],
+                                               checks.get("counts") or "no test counts recorded")
     if len(description) > CHECK_STATUS_MAX:
         description = description[:CHECK_STATUS_MAX - 1] + "…"
     return {"state": "success", "context": CHECK_STATUS_CONTEXT, "description": description}
@@ -2751,7 +2768,26 @@ def ensure_check_status(root, state, pushes):
 # (`evidence_verdict`; KAN-909 folded the former check-evidence workflow into it).
 EVIDENCE_MARKER = "Nexotec-Check-Evidence:"
 EVIDENCE_VERSION = "1"
-EVIDENCE_FIELD = re.compile(r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Recorded): ?(.*)$", re.MULTILINE)
+EVIDENCE_FIELD = re.compile(
+    r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Selection|Recorded|Seconds|Load): ?(.*)$", re.MULTILINE)
+
+
+def parse_lane_seconds(text):
+    """{lane: seconds} from `backend:903,frontend:410,total:958`; what does not parse is left out
+    (KAN-1118: a record, never a gate)."""
+    found = {}
+    for part in (text or "").split(","):
+        name, _, value = part.strip().partition(":")
+        if name and value.strip().isdigit():
+            found[name.strip()] = int(value)
+    return found
+
+
+def lane_seconds_text(seconds):
+    """`backend 903 s, frontend 410 s, total 958 s` for the trailer, or "not recorded"."""
+    if not isinstance(seconds, dict) or not seconds:
+        return "not recorded"
+    return ", ".join("{} {} s".format(name, value) for name, value in seconds.items())
 
 
 def evidence_message(checks, tree):
@@ -2771,7 +2807,12 @@ def evidence_message(checks, tree):
         "Lanes: {}".format(", ".join(str(lane) for lane in checks.get("lanes") or []) or "none"),
         "Not-Run: {}".format("unknown" if not_run is None else (", ".join(str(n) for n in not_run) or "none")),
         "Counts: {}".format(checks.get("counts") or "none recorded"),
+        # KAN-1075: the backend tests a selection ran, or the whole suite and why.
+        "Selection: {}".format(checks.get("selection") or "none"),
         "Recorded: {}".format(checks.get("at") or "unknown"),
+        # KAN-1118: what the run cost, read by the delivery yardstick; never part of the verdict.
+        "Seconds: {}".format(lane_seconds_text(checks.get("seconds"))),
+        "Load: {}".format(checks.get("load") or "not recorded"),
     ]
     return "\n".join(lines) + "\n"
 
@@ -2832,9 +2873,10 @@ def evidence_verdict(root, commit):
         scope = lanes + " only"
     else:
         scope = "all lanes"
-    # The provenance comes first: a long count line is what the 140-character cut takes.
-    description = "evidence commit (status write refused) · {} · tree {} · {}".format(
-        scope, tree[:12], fields.get("counts") or "no test counts recorded")
+    # The provenance and the selection's tag come first: a long count line is what the 140-character cut takes.
+    tag = selection_tag(fields.get("selection"))  # KAN-1075
+    description = "evidence commit (status write refused) · {}{} · tree {} · {}".format(
+        scope, " · " + tag if tag else "", tree[:12], fields.get("counts") or "no test counts recorded")
     if len(description) > CHECK_STATUS_MAX:
         description = description[:CHECK_STATUS_MAX - 1] + "…"
     return {"state": "success", "context": CHECK_STATUS_CONTEXT, "description": description}
@@ -3694,21 +3736,71 @@ def cmd_stop(data):
 GATES = ("ci", "review", "screenshot", "notion", "all")
 
 
-def pr_merged(root, branch):
-    """The branch's PR is merged - read over REST (`merged_at`), which works in cloud sessions."""
-    if not (branch and shutil.which("gh")):
-        return False
-    pull, problem = branch_pull(root, branch)
-    return problem is None and pull is not None and bool(pull.get("merged_at"))
+def names_ticket(pull, ticket):
+    """True when the PR's title or head branch names `ticket` (KAN-46 is not KAN-461; `kan-1044-x` names KAN-1044)."""
+    pattern = re.compile(r"(?<![A-Za-z0-9])" + re.escape(ticket) + r"(?![0-9])", re.IGNORECASE)
+    return any(pattern.search(text or "") for text in (pull.get("title"), (pull.get("head") or {}).get("ref")))
 
 
-def merged_ci(root, branch):
+def pick_ticket_pull(ticket, own, pulls, number=None):
+    """(pull, refusal) for `close` (KAN-1052): the PR of the active ticket, never merely the checkout's
+    branch - a session that closes a batch closes from one branch. `own` is the branch's PR (or None),
+    `pulls` the repository's recent PRs, `number` the PR Anto named (`gate close --pr <n>`). Picked: the
+    named PR if it names the ticket; else the branch's PR if it names it; else the one PR that does.
+    None and a refusal when it cannot tell: no PR names it, or several do."""
+    known = {}
+    for pull in ([own] if own else []) + list(pulls or []):
+        known.setdefault(pull.get("number"), pull)
+    if number is not None:
+        pull = known.get(number)
+        if pull is None:
+            return None, "PR #{} does not exist in this repository.".format(number)
+        if not names_ticket(pull, ticket):
+            return None, "PR #{} («{}») does not name {} in its title or branch.".format(
+                number, pull.get("title") or "", ticket)
+        return pull, None
+    if own and names_ticket(own, ticket):
+        return own, None
+    named = [pull for pull in known.values() if names_ticket(pull, ticket)]
+    if len(named) == 1:
+        return named[0], None
+    if not named:
+        return None, ("No pull request names {} in its title or branch{}, so `close` cannot tell which PR is "
+                      "its own. Name it: `scripts/dev/gate close --pr <n>`.".format(
+                          ticket, " (this branch's is #{}, «{}»)".format(own.get("number"), own.get("title") or "")
+                          if own else ""))
+    listed = ", ".join("#{} ({})".format(p.get("number"), "merged" if p.get("merged_at") else p.get("state"))
+                       for p in sorted(named, key=lambda p: p.get("number") or 0, reverse=True))
+    return None, ("Several pull requests name {}: {}. Name the one that merged: `scripts/dev/gate close --pr <n>`."
+                  .format(ticket, listed))
+
+
+def ticket_pull(root, ticket, branch, number=None):
+    """(pull, refusal) - `pick_ticket_pull` over GitHub's answers. Without an active ticket, the branch's PR."""
+    if not shutil.which("gh"):
+        return None, "The GitHub CLI `gh` is not installed, so the merged PR cannot be read."
+    own, problem = branch_pull(root, branch) if branch else (None, None)
+    if problem:
+        return None, problem
+    if not ticket:
+        return (own, None) if own else (None, "No pull request for `{}`.".format(branch))
+    pulls, problem = gh_api(root, "repos/{owner}/{repo}/pulls?state=all&sort=updated&direction=desc&per_page=100")
+    if problem:
+        return None, problem
+    pulls = list(pulls or [])
+    if number is not None and not any(p.get("number") == number for p in pulls + ([own] if own else [])):
+        named, problem = gh_api(root, "repos/{{owner}}/{{repo}}/pulls/{}".format(number))  # older than the last 100
+        if problem:
+            return None, "PR #{} cannot be read: {}".format(number, problem)
+        if isinstance(named, dict):
+            pulls.append(named)
+    return pick_ticket_pull(ticket, own, pulls, number)
+
+
+def merged_ci(root, pull):
     """(refusal or None, note) for `close` (KAN-619): the merged PR's checks - on its head and on the
     merge commit - and the latest completed nightly run on main. A check that cannot be read is a
-    refusal too: Done needs the answer."""
-    pull, problem = branch_pull(root, branch)
-    if problem or pull is None:
-        return (problem or "No pull request for `{}`.".format(branch)) + " - CI cannot be confirmed.", ""
+    refusal too: Done needs the answer. `pull` is the ticket's PR (`ticket_pull`, KAN-1052)."""
     runs, statuses, head_checks = [], [], None
     head_sha = (pull.get("head") or {}).get("sha")
     for sha in dict.fromkeys(filter(None, [head_sha, pull.get("merge_commit_sha")])):
@@ -3787,15 +3879,30 @@ def cli(argv):
         return 0
     if cmd == "close":
         abandon = "--abandon" in rest
+        number = None
+        if "--pr" in rest:
+            given = rest[rest.index("--pr") + 1] if rest.index("--pr") + 1 < len(rest) else ""
+            if not given.lstrip("#").isdigit():
+                print("usage: scripts/dev/gate close [--pr <n>] [--abandon]", file=sys.stderr)
+                return 2
+            number = int(given.lstrip("#"))
         branch = current_branch(root)
+        ticket = (state.get("ticket") or {}).get("id")
         pending = state.get("ticket") or handover_open(state)
-        if pending and not abandon and not pr_merged(root, branch):
-            print("The pull request for `{}` is not merged (or GitHub cannot be asked), so the ticket stays open. "
-                  "`close` is for after Anto merged it; to drop the ticket without a merge, Anto runs "
-                  "`scripts/dev/gate close --abandon`.".format(branch), file=sys.stderr)
-            return 2
         if pending and not abandon:
-            refusal, note = merged_ci(root, branch)
+            # KAN-1052: the active ticket's PR, not the branch's - closing KAN-917 from KAN-1044's branch read #514.
+            pull, refusal = ticket_pull(root, ticket, branch, number)
+            if refusal:
+                print("{} The ticket stays open.".format(refusal), file=sys.stderr)
+                return 2
+            if not pull.get("merged_at"):
+                print("PR #{} for {} is not merged, so the ticket stays open. `close` is for after Anto merged it; to "
+                      "drop the ticket without a merge, Anto runs `scripts/dev/gate close --abandon`.".format(
+                          pull.get("number"), ticket or "`{}`".format(branch)), file=sys.stderr)
+                return 2
+            print("Closing {} against PR #{} («{}»).".format(ticket or "the hand-over", pull.get("number"),
+                                                            pull.get("title") or ""))
+            refusal, note = merged_ci(root, pull)
             if note:
                 print(note)
             if refusal:
@@ -3885,8 +3992,8 @@ def cli(argv):
         return 1 if problems else 0
     if cmd == "stamp-checks":
         if len(rest) < 2 or rest[1] not in ("pass", "fail"):
-            print("usage: stamp-checks <tree> pass|fail [lanes...] [not-run=<lanes,>] [counts=<text>]",
-                  file=sys.stderr)
+            print("usage: stamp-checks <tree> pass|fail [lanes...] [not-run=<lanes,>] [counts=<text>] "
+                  "[selection=<text>] [seconds=<lane:s,>] [load=<text>]", file=sys.stderr)
             return 2
         # KAN-625: what the commit status says beside the lanes - the lanes left out and the test
         # counts. A lane name never holds `=`.
@@ -3896,6 +4003,15 @@ def cli(argv):
             record["not_run"] = [lane for lane in extras["not-run"].split(",") if lane]
         if extras.get("counts"):
             record["counts"] = extras["counts"]
+        # KAN-1118: each lane's seconds (`backend:903,...,total:958`) and the load average at the end.
+        seconds = parse_lane_seconds(extras.get("seconds") or "")
+        if seconds:
+            record["seconds"] = seconds
+        if extras.get("load"):
+            record["load"] = extras["load"]
+        # KAN-1075: the backend lane's tests - a selection by the coverage map, or the whole suite and why.
+        if extras.get("selection"):
+            record["selection"] = extras["selection"]
         update_state(root, lambda st: st.__setitem__("checks", record))
         return 0
     if cmd == "review-scope":
@@ -3932,8 +4048,9 @@ def cli(argv):
         print("Mode     : {}".format("{} (session {}…, seen {})".format(
             mode_words(seen.get("mode")), (seen.get("session") or "?")[:8], seen.get("at")) if seen.get("mode") else
             "not seen yet - a hook records it at this checkout's next Bash command"))
-        print("Check    : {} for tree {} ({})".format(checks.get("result", "never run"),
-                                                      (checks.get("tree") or "-")[:12], checks.get("at", "-")))
+        print("Check    : {} for tree {} ({}){}".format(
+            checks.get("result", "never run"), (checks.get("tree") or "-")[:12], checks.get("at", "-"),
+            " - " + checks["selection"] if checks.get("selection") else ""))
         # KAN-385: what the check runs on - the pinned security libraries, and whether the install
         # marker is current (the marker only: `uv pip check` is left to scripts/dev/check).
         versions = pinned_versions(root)
@@ -4724,6 +4841,49 @@ def selftest():
                                             "GraphQL is not available from Claude Code sessions"), problem
         subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a[0], 0, json.dumps([pull_merged]), "")
         assert branch_pull("/", "kan-1-x") == (pull_merged, None)
+        # KAN-1052: `close` reads the active ticket's PR. KAN-917 closed from KAN-1044's branch read #514.
+        pr_514 = {"number": 514, "title": "KAN-1044: drift audit", "head": {"ref": "kan-1044-drift-audit"},
+                  "state": "open", "merged_at": None}
+        pr_460 = {"number": 460, "title": "KAN-917 PR-2: the thing", "head": {"ref": "claude/x"},
+                  "state": "closed", "merged_at": "2026-12-06T10:00:00Z"}
+        pr_461 = {"number": 461, "title": "KAN-9170: another", "head": {"ref": "kan-91-y"}, "state": "open",
+                  "merged_at": None}
+
+        def answers(*a, **k):
+            path = a[0][2]
+            body = [pr_514] if "head=" in path else [pr_514, pr_461, pr_460]
+            return subprocess.CompletedProcess(a[0], 0, json.dumps(body), "")
+        subprocess.run = answers
+        real_which, shutil.which = shutil.which, lambda name: "/usr/bin/" + name
+        try:
+            assert ticket_pull("/", "KAN-917", "kan-1044-drift-audit") == (pr_460, None)
+            assert ticket_pull("/", "KAN-1044", "kan-1044-drift-audit") == (pr_514, None)
+            assert ticket_pull("/", None, "kan-1044-drift-audit") == (pr_514, None)  # no active ticket: the branch's
+            # a PR named with --pr that is older than the last 100 is fetched by its number
+            pr_88 = {"number": 88, "title": "KAN-917: the first part", "head": {"ref": "kan-917-a"},
+                     "state": "closed", "merged_at": "2026-10-01T10:00:00Z"}
+            asked = []
+
+            def older(*a, **k):
+                path = a[0][2]
+                asked.append(path)
+                body = pr_88 if path.endswith("/pulls/88") else ([pr_514] if "head=" in path else [pr_514, pr_460])
+                return subprocess.CompletedProcess(a[0], 0, json.dumps(body), "")
+            subprocess.run = older
+            assert ticket_pull("/", "KAN-917", "kan-1044-drift-audit", 88) == (pr_88, None)
+            assert any(path.endswith("/pulls/88") for path in asked), asked
+        finally:
+            shutil.which = real_which
+        assert names_ticket(pr_461, "KAN-9170") and not names_ticket(pr_461, "KAN-917")
+        assert names_ticket(pr_461, "KAN-91") and names_ticket(pr_514, "kan-1044")
+        assert pick_ticket_pull("KAN-917", pr_514, [pr_460, dict(pr_460, number=470, merged_at=None,
+                                                                 state="open")])[0] is None
+        assert "#470 (open), #460 (merged)" in pick_ticket_pull("KAN-917", pr_514, [pr_460, dict(
+            pr_460, number=470, merged_at=None, state="open")])[1]
+        assert pick_ticket_pull("KAN-917", pr_514, [pr_460, dict(pr_460, number=470)], number=460) == (pr_460, None)
+        assert "does not name KAN-917" in pick_ticket_pull("KAN-917", pr_514, [pr_460], number=514)[1]
+        assert "gate close --pr" in pick_ticket_pull("KAN-5", pr_514, [pr_460])[1]
+        assert "does not exist" in pick_ticket_pull("KAN-917", None, [pr_460], number=999)[1]
         pages = iter([json.dumps({"check_runs": green * 50}), json.dumps({"check_runs": green[:1]})])
         subprocess.run = lambda *a, **k: subprocess.CompletedProcess(a[0], 0, next(pages), "")
         runs, problem = gh_api_pages("/", "repos/{owner}/{repo}/commits/x/check-runs", key="check_runs")
@@ -4760,6 +4920,22 @@ def selftest():
         "frontend · tree aaaaaaaaaaaa · no test counts recorded"  # never "all lanes" on a record that cannot say
     assert check_status_payload(dict(passed, lanes=[]), tree_a)["description"].startswith("no lane covers")
     assert len(check_status_payload(dict(passed, counts="x" * 300), tree_a)["description"]) == CHECK_STATUS_MAX
+    # KAN-1075: a backend lane that ran a selection says so, ahead of the counts the cut may take
+    picked = check_status_payload(dict(passed, lanes=["backend"], not_run=["frontend"], counts="pytest 812 passed",
+                                       selection="selected 92 test modules, 7013 known tests left out (map 1a2b3c4d)"),
+                                  tree_a)
+    assert picked["description"] == ("backend only · selected 92 test modules · tree aaaaaaaaaaaa · "
+                                     "pytest 812 passed"), picked
+    long_pick = check_status_payload(dict(passed, lanes=["backend"], not_run=["frontend"], counts="pytest 812 passed",
+                                          selection="whole suite (" + "x" * 200 + ")"), tree_a)["description"]
+    assert long_pick == "backend only · whole backend suite · tree aaaaaaaaaaaa · pytest 812 passed", long_pick
+    five = check_status_payload(dict(passed, lanes=["api-types", "config", "migrations", "backend", "frontend"],
+                                     not_run=["deploy"], counts="api-types ok, ui-kit vitest 363 passed, "
+                                     "dms vitest 3003 passed, pytest 3686 passed, alembic heads 13",
+                                     selection="selected 323 test modules, 455 known tests left out (map cdcfcf46)"),
+                                tree_a)["description"]
+    assert len(five) == CHECK_STATUS_MAX and " only · selected 323 test modules · tree " in five, five
+    assert selection_tag("none") == "" and selection_tag("") == "" and selection_tag(None) == ""
     # the status is not typed: a write naming the context is refused, a read or a search is not
     for typed in ("gh api -X POST repos/o/r/statuses/abc -f state=success -f context=nexotec/check",
                   "gh api repos/o/r/statuses/abc --method POST --field context=nexotec/check",
@@ -5104,6 +5280,36 @@ def selftest():
         assert "backend only" in ok["description"] and "evidence commit" in ok["description"], ok
         assert len(ok["description"]) <= CHECK_STATUS_MAX
         assert evidence_verdict(repo, base) is None, "a commit without the marker gets a status"
+        # KAN-1075: the selection travels in the evidence commit and reaches the status; "none" adds nothing
+        assert "Selection: none" in evidence_message(checks, tree)
+        picked = git(repo, "commit-tree", tree, "-p", base, "-m", evidence_message(
+            dict(checks, selection="selected 92 test modules, 7013 known tests left out (map 1a2b3c4d)"), tree))[1]
+        said = evidence_verdict(repo, picked)["description"]
+        assert "backend only · selected 92 test modules · tree " in said, said
+        assert " · none" not in evidence_verdict(repo, made)["description"]
+        # KAN-1118: the trailer says what each lane took and the load at the end; not recorded reads so
+        fields = parse_evidence(commit_facts(repo, made)[3])
+        assert fields["seconds"] == "not recorded" and fields["load"] == "not recorded", fields
+        timed = evidence_message(dict(checks, seconds={"backend": 903, "frontend": 410, "total": 958},
+                                      load="11.20 9.80 7.10"), tree)
+        fields = parse_evidence(timed)
+        assert fields["seconds"] == "backend 903 s, frontend 410 s, total 958 s", fields
+        assert fields["load"] == "11.20 9.80 7.10", fields
+        assert parse_lane_seconds("config:12,backend:903,bogus,x:y,total:958") == \
+            {"config": 12, "backend": 903, "total": 958}
+        cwd = os.getcwd()
+        os.chdir(repo)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                assert cli(["stamp-checks", tree, "pass", "backend", "not-run=frontend", "counts=pytest 3 passed",
+                            "seconds=backend:903,total:958", "load=1.00 2.00 3.00",
+                            "selection=whole suite (--full)"]) == 0
+        finally:
+            os.chdir(cwd)
+        stamped = load_state(repo)["checks"]
+        assert stamped["seconds"] == {"backend": 903, "total": 958} and stamped["load"] == "1.00 2.00 3.00", stamped
+        assert stamped["selection"] == "whole suite (--full)" and stamped["lanes"] == ["backend"], stamped
+        update_state(repo, lambda st: st.update({"checks": checks}))
         # a hand-made empty commit naming another tree, and one with the marker that changes files
         forged = git(repo, "commit-tree", tree, "-p", made, "-m", evidence_message(dict(checks, tree="f" * 40), "f" * 40))[1]
         assert "names" in evidence_verdict(repo, forged)["description"]
