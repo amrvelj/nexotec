@@ -38,6 +38,24 @@ package's categories refuses the whole copy (409
 `service_package_labour_rate_missing`, the category named): a package lands
 whole or not at all.
 
+**An article in a package** (KAN-964 PR-6; slice 2, section 3.10; check
+151): the article and a quantity in its unit — Parts' article by rule 2's
+three-column pattern (`parts.public.articles_for_package`), its number and
+name refreshed nightly with the categories. The quantity follows Parts' one
+rule for a quantity (`parts.public.check_quantity`). An article that is not
+the Betrieb's is refused (`service_package_article_unknown`); an inactive one
+cannot be added (`service_package_article_inactive`), though a package that
+already holds it keeps it. Put onto a job, the position is priced like a
+typed one: the price Parts proposes at the order's location that day, with its
+source, and its cost (`positions` builds the line — one rule for an article
+line). An article inactive by then, without a price there, or whose unit no
+longer takes the quantity refuses the whole copy (409
+`service_package_article_inactive`, `…_price_missing`, `…_quantity_unfit`).
+It is held only when the job is accepted — the hold comes with AS2-04
+(KAN-965). From a sister Betrieb, an article is found in the target by its
+number (an article is the Betrieb's own); a package one of whose articles the
+target lacks is skipped whole (`article_missing`).
+
 The caller (the API) checks the role, the Betrieb and the module. Every
 write is audited; writes commit here.
 """
@@ -58,6 +76,7 @@ from sqlalchemy.orm import Session
 from app.aftersales.models.service_order import (
     TIME_TYPE,
     WORK_UNITS_PER_HOUR_TYPE,
+    ArticlePriceSource,
     LabourTimeUnit,
     PositionKind,
     ServiceOrder,
@@ -65,6 +84,7 @@ from app.aftersales.models.service_order import (
     ServiceOrderPosition,
 )
 from app.aftersales.models.service_package import (
+    ARTICLE_LABEL_LENGTH,
     CATEGORY_LABEL_LENGTH,
     PACKAGE_NAME_LENGTH,
     POSITION_TEXT_LENGTH,
@@ -73,6 +93,7 @@ from app.aftersales.models.service_package import (
     ServicePackagePosition,
 )
 from app.aftersales.services import additions, answers
+from app.aftersales.services import positions as order_positions
 from app.aftersales.services.positions import _snapshot as position_snapshot
 from app.aftersales.services.positions import propose_rate
 from app.aftersales.services.service_order import ENTITY_TYPE as ORDER_ENTITY_TYPE
@@ -85,6 +106,15 @@ from app.core.configuration_copy import CopiedItem
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.i18n import SwissLanguage
 from app.core.text_collation import TextSortKey
+from app.parts.public import (
+    ArticleForLine,
+    ArticleForPackage,
+    active_articles_by_number,
+    article_for_line,
+    article_labels,
+    articles_for_package,
+    check_quantity,
+)
 from app.platform.public import (
     get_dealership_or_404,
     labour_categories_of_dealership,
@@ -110,6 +140,9 @@ class PackagePositionInput:
     # The unit the client typed the time in; absent = the unit in force.
     time_unit: LabourTimeUnit | None = None
     check_needed: bool = False
+    # KAN-964 PR-6: an article position's article and its quantity in the article's unit.
+    article_id: uuid.UUID | None = None
+    quantity: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -214,9 +247,38 @@ def _places(value: Decimal) -> int:
 
 
 def _check_position(index: int, data: PackagePositionInput) -> str:
-    """The shape of one position (table 3.10); returns its cleaned text."""
+    """The shape of one position (table 3.10); returns its cleaned text — for an article, empty
+    means the article's name."""
 
     position_text = _clean(data.text)
+    if data.kind is PackagePositionKind.ARTICLE:
+        if len(position_text) > POSITION_TEXT_LENGTH:
+            raise _refuse(
+                "service_package_position_text_too_long",
+                f"A package position's text has at most {POSITION_TEXT_LENGTH} characters.",
+                position=index,
+            )
+        if data.labour_category_id is not None or data.time is not None or data.check_needed:
+            raise _refuse(
+                "service_package_position_incomplete",
+                "An article position carries no labour category, time or «check needed».",
+                field="kind",
+                position=index,
+            )
+        if data.article_id is None:
+            raise _refuse("service_package_article_required", "An article position names its article.",
+                          position=index)
+        if data.quantity is None:
+            raise _refuse("service_package_article_quantity_required", "An article position needs its quantity.",
+                          position=index)
+        return position_text
+    if data.article_id is not None or data.quantity is not None:
+        raise _refuse(
+            "service_package_position_incomplete",
+            "Only an article position names an article and a quantity.",
+            field="kind",
+            position=index,
+        )
     if not position_text:
         raise _refuse("service_package_position_text_required", "A package position needs its text.", position=index)
     if len(position_text) > POSITION_TEXT_LENGTH:
@@ -263,6 +325,34 @@ def _category_labels(db: Session, dealership_id: uuid.UUID, ids: set[uuid.UUID])
     return {category_id: label.name[:CATEGORY_LABEL_LENGTH] for category_id, label in labels.items()}
 
 
+def _articles(
+    db: Session, dealership_id: uuid.UUID, data: list[PackagePositionInput], *, held: set[uuid.UUID]
+) -> dict[uuid.UUID, ArticleForPackage]:
+    """The package's articles, read once from Parts. One that is not the Betrieb's is refused; an
+    inactive one only where the package does not hold it already (`held`). Each quantity follows
+    Parts' one rule for its unit (section 3.1)."""
+
+    wanted = {item.article_id for item in data if item.article_id is not None}
+    found = articles_for_package(db, dealership_id=dealership_id, article_ids=wanted)
+    unknown = sorted(str(article_id) for article_id in wanted if article_id not in found)
+    if unknown:
+        raise _refuse(
+            "service_package_article_unknown", "This article is not one of this business's.", articleIds=unknown,
+        )
+    for index, item in enumerate(data, start=1):
+        if item.article_id is None or item.quantity is None:
+            continue
+        article = found[item.article_id]
+        if not article.is_active and item.article_id not in held:
+            raise _refuse(
+                "service_package_article_inactive",
+                f"The article «{article.name}» is no longer active, so it is not put into a package.",
+                position=index,
+            )
+        check_quantity(item.quantity, takes_decimals=article.unit_takes_decimals, field="quantity")
+    return found
+
+
 def _name_taken(db: Session, dealership_id: uuid.UUID, name: str, *, other_than: uuid.UUID | None) -> bool:
     stmt = select(ServicePackage.id).where(
         ServicePackage.tenant_id == dealership_id, func.lower(ServicePackage.name) == name.lower()
@@ -294,6 +384,8 @@ def _position_snapshot(position: ServicePackagePosition) -> dict[str, Any]:
         "timeUnit": position.time_unit.value if position.time_unit else None,
         "workUnitsPerHour": _at_scale(position.work_units_per_hour, WORK_UNITS_PER_HOUR_TYPE.scale),
         "checkNeeded": position.check_needed,
+        "articleId": str(position.article_id) if position.article_id else None,
+        "quantity": _at_scale(position.quantity, 3),
     }
 
 
@@ -318,6 +410,7 @@ def _write_positions(
     actor_id: uuid.UUID | None,
     unit_in_force: Callable[[], tuple[LabourTimeUnit, Decimal | None]],
     labels: dict[uuid.UUID, str],
+    articles: dict[uuid.UUID, ArticleForPackage],
 ) -> list[ServicePackagePosition]:
     """Replaces the package's positions. A labour position sent with its `id` and
     the time it holds keeps the unit it was typed in (ruling 183)."""
@@ -330,6 +423,9 @@ def _write_positions(
     written: list[ServicePackagePosition] = []
     for index, item in enumerate(data, start=1):
         position_text = _check_position(index, item)
+        if item.kind is PackagePositionKind.ARTICLE and not position_text:
+            assert item.article_id is not None
+            position_text = articles[item.article_id].name[:POSITION_TEXT_LENGTH]
         position = ServicePackagePosition(
             tenant_id=package.tenant_id,
             package_id=package.id,
@@ -366,6 +462,14 @@ def _write_positions(
                     )
                 position.time_unit, position.work_units_per_hour = unit, per_hour
             position.time_quantity = item.time
+        if item.kind is PackagePositionKind.ARTICLE:
+            assert item.article_id is not None and item.quantity is not None
+            article = articles[item.article_id]
+            position.article_id = article.article_id
+            position.article_number = article.number
+            position.article_label = article.name[:ARTICLE_LABEL_LENGTH]
+            position.article_label_refreshed_at = now
+            position.quantity = item.quantity
         db.add(position)
         written.append(position)
     db.flush()
@@ -389,20 +493,36 @@ def _unit_in_force(db: Session, dealership_id: uuid.UUID) -> Callable[[], tuple[
     return read
 
 
-def _prepare(db: Session, dealership_id: uuid.UUID, data: PackageInput) -> tuple[str, dict[str, str] | None,
-                                                                                    dict[uuid.UUID, str]]:
+@dataclass(frozen=True)
+class _Prepared:
+    name: str
+    translations: dict[str, str] | None
+    labels: dict[uuid.UUID, str]
+    articles: dict[uuid.UUID, ArticleForPackage]
+
+
+def _prepare(db: Session, dealership_id: uuid.UUID, data: PackageInput, *,
+             held: set[uuid.UUID] | None = None) -> _Prepared:
+    """`held`: the articles the package holds now (a change keeps an article set inactive since)."""
+
     name = _clean_name(data.name)
     translations = _clean_translations(data.name_translations)
     for index, item in enumerate(data.positions, start=1):
         _check_position(index, item)
     category_ids = {item.labour_category_id for item in data.positions if item.labour_category_id is not None}
-    return name, translations, _category_labels(db, dealership_id, category_ids)
+    return _Prepared(
+        name=name,
+        translations=translations,
+        labels=_category_labels(db, dealership_id, category_ids),
+        articles=_articles(db, dealership_id, data.positions, held=held or set()),
+    )
 
 
 def create_package(
     db: Session, *, dealership_id: uuid.UUID, actor_id: uuid.UUID | None, data: PackageInput, commit: bool = True
 ) -> tuple[ServicePackage, list[ServicePackagePosition]]:
-    name, translations, labels = _prepare(db, dealership_id, data)
+    prepared = _prepare(db, dealership_id, data)
+    name, translations = prepared.name, prepared.translations
     lock_catalogue(db, dealership_id)
     if _name_taken(db, dealership_id, name, other_than=None):
         raise ConflictError(
@@ -421,7 +541,7 @@ def create_package(
     db.flush()
     positions = _write_positions(
         db, package=package, old=[], data=data.positions, actor_id=actor_id,
-        unit_in_force=_unit_in_force(db, dealership_id), labels=labels,
+        unit_in_force=_unit_in_force(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
     )
     record_audit_event(
         db, entity_type=ENTITY_TYPE, entity_id=package.id, tenant_id=dealership_id, action="create",
@@ -446,9 +566,12 @@ def change_package(
     changes nothing writes nothing: no version, no audit row. `expected_version`
     None is the configuration copy's own write, which holds the row lock."""
 
-    name, translations, labels = _prepare(db, dealership_id, data)
     lock_catalogue(db, dealership_id)
     package = get_package_or_404(db, dealership_id=dealership_id, package_id=package_id, lock=True)
+    old = positions_of(db, [package.id])[package.id]
+    prepared = _prepare(db, dealership_id, data,
+                        held={position.article_id for position in old if position.article_id is not None})
+    name, translations = prepared.name, prepared.translations
     if expected_version is not None:
         check_version(package.version, expected_version, entity_name="Service package")
     if _name_taken(db, dealership_id, name, other_than=package.id):
@@ -456,13 +579,12 @@ def change_package(
             "The service catalogue already has a package of this name.",
             details={"reason": "service_package_name_taken"},
         )
-    old = positions_of(db, [package.id])[package.id]
     before = snapshot(package, old)
     nested = db.begin_nested()
     package.name, package.name_translations, package.is_active = name, translations, data.is_active
     positions = _write_positions(
         db, package=package, old=old, data=data.positions, actor_id=actor_id,
-        unit_in_force=_unit_in_force(db, dealership_id), labels=labels,
+        unit_in_force=_unit_in_force(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
     )
     after = snapshot(package, positions)
     if after == before:
@@ -518,7 +640,8 @@ def copy_package_onto_job(
     categories = {item.labour_category_id for item in items if item.labour_category_id is not None}
     labels = labour_category_labels(db, dealership_id=order.tenant_id, category_ids=sorted(categories))
     vat_rate = get_dealership_or_404(db, order.tenant_id).vat_rate
-    if categories and vat_rate is None:
+    priced = categories or any(item.kind is PackagePositionKind.ARTICLE for item in items)
+    if priced and vat_rate is None:
         raise ConflictError(
             "No VAT rate is set for this business yet, so no price can be entered.",
             details={"reason": "service_order_vat_rate_not_set"},
@@ -539,6 +662,7 @@ def copy_package_onto_job(
                 details={"reason": "service_package_labour_rate_missing", "labourCategoryId": str(category_id)},
             )
         proposals[category_id] = proposal
+    articles = _articles_for_job(db, order=order, items=items)
 
     last = db.scalar(select(func.max(ServiceOrderPosition.sort_index)).where(ServiceOrderPosition.job_id == job.id))
     now = utcnow()
@@ -549,7 +673,7 @@ def copy_package_onto_job(
             service_order_id=order.id,
             job_id=job.id,
             sort_index=(last or 0) + offset,
-            kind=PositionKind.TEXT if item.kind is PackagePositionKind.TEXT else PositionKind.LABOUR_TIME,
+            kind=_JOB_KIND[item.kind],
             text=item.text,
             check_needed=item.check_needed,
             created_by=actor_id,
@@ -569,6 +693,18 @@ def copy_package_onto_job(
             position.unit_price, position.price_entered = proposal.amount, proposal.entered
             position.rate_source, position.labour_rate_id = proposal.source, proposal.rate_id
             position.rate_valid_from = proposal.valid_from
+            position.vat_rate = vat_rate
+            position.priced_at, position.priced_by = now, actor_id
+        elif item.kind is PackagePositionKind.ARTICLE:
+            # Priced like a typed article line (check 151): the price Parts proposes at the order's
+            # location now, with its source; the cost and «in the house» as the article has them.
+            assert item.article_id is not None and item.quantity is not None
+            article = articles[item.article_id]
+            order_positions._apply_article(position, article)
+            position.quantity = item.quantity
+            assert article.proposed_price is not None and article.price_source is not None
+            position.unit_price, position.price_entered = article.proposed_price, article.price_entered
+            position.price_source = ArticlePriceSource(article.price_source)
             position.vat_rate = vat_rate
             position.priced_at, position.priced_by = now, actor_id
         copied.append(position)
@@ -597,6 +733,53 @@ def copy_package_onto_job(
     return copied
 
 
+_JOB_KIND = {
+    PackagePositionKind.TEXT: PositionKind.TEXT,
+    PackagePositionKind.LABOUR: PositionKind.LABOUR_TIME,
+    PackagePositionKind.ARTICLE: PositionKind.ARTICLE,
+}
+
+
+def _articles_for_job(
+    db: Session, *, order: ServiceOrder, items: list[ServicePackagePosition]
+) -> dict[uuid.UUID, ArticleForLine]:
+    """Each article of the package as a line takes it at the order's location now (check 151). A
+    package lands whole or not at all: an article no longer the Betrieb's or inactive, one without
+    a price there, or one whose unit no longer takes the package's quantity refuses the copy."""
+
+    found: dict[uuid.UUID, ArticleForLine] = {}
+    for item in items:
+        if item.kind is not PackagePositionKind.ARTICLE:
+            continue
+        assert item.article_id is not None and item.quantity is not None
+        named = item.article_label or item.article_number or ""
+        article = article_for_line(
+            db, dealership_id=order.tenant_id, article_id=item.article_id, location_id=order.location_id
+        )
+        if article is None or not article.is_active:
+            raise ConflictError(
+                f"The article «{named}» of this package is no longer active, so the package cannot be put "
+                "onto the job.",
+                details={"reason": "service_package_article_inactive", "articleId": str(item.article_id)},
+            )
+        if article.proposed_price is None or article.price_entered is None or article.price_source is None:
+            raise ConflictError(
+                f"No price is kept for the article «{article.name}» at this location, so the package cannot be "
+                "put onto the job.",
+                details={"reason": "service_package_article_price_missing", "articleId": str(item.article_id)},
+            )
+        try:
+            check_quantity(item.quantity, takes_decimals=article.unit_takes_decimals, field="quantity")
+        except UnprocessableEntityError:
+            raise ConflictError(
+                f"The unit of the article «{article.name}» no longer takes the package's quantity "
+                f"{item.quantity.normalize():f} — correct the package.",
+                details={"reason": "service_package_article_quantity_unfit", "articleId": str(item.article_id)},
+            ) from None
+        found[item.article_id] = article
+    return found
+
+
 # --- the nightly label refresh (rule 2, rule 10) ----------------------------------------------
 
 
@@ -618,6 +801,12 @@ def refresh_package_labels(db: Session, *, commit: Callable[[], None] | None = N
 
     finish = commit or db.commit
     report = PackageLabelReport()
+    _refresh_category_labels(db, report, finish)
+    _refresh_article_labels(db, report, finish)
+    return report
+
+
+def _refresh_category_labels(db: Session, report: PackageLabelReport, finish: Callable[[], None]) -> None:
     last_id: uuid.UUID | None = None
     while True:
         stmt = (
@@ -631,7 +820,7 @@ def refresh_package_labels(db: Session, *, commit: Callable[[], None] | None = N
             stmt = stmt.where(ServicePackagePosition.id > last_id)
         batch = list(db.scalars(stmt))
         if not batch:
-            return report
+            return
         last_id = batch[-1].id
         now = utcnow()
         by_tenant: dict[uuid.UUID, set[uuid.UUID]] = {}
@@ -668,20 +857,77 @@ def refresh_package_labels(db: Session, *, commit: Callable[[], None] | None = N
         finish()
 
 
-def oldest_package_label_age_seconds(db: Session) -> float | None:
-    """Age of the stalest labour-category label in the catalogue — the worker's
-    `dms.label.age_seconds{label="aftersales.package"}` (rule 10). None when
-    no package position names a category."""
+def _refresh_article_labels(db: Session, report: PackageLabelReport, finish: Callable[[], None]) -> None:
+    """KAN-964 PR-6: the article positions' number and name, through `parts.public`, as the
+    categories are refreshed. An article that names nothing is left alone (reported)."""
 
-    stamp = db.scalar(
-        select(func.min(ServicePackagePosition.labour_category_label_refreshed_at)).where(
-            ServicePackagePosition.labour_category_label_refreshed_at.is_not(None)
+    last_id: uuid.UUID | None = None
+    while True:
+        stmt = (
+            select(ServicePackagePosition)
+            .where(ServicePackagePosition.article_id.is_not(None))
+            .order_by(ServicePackagePosition.id)
+            .limit(_BATCH)
+            .with_for_update(key_share=True, skip_locked=True)
         )
-    )
-    if stamp is None:
+        if last_id is not None:
+            stmt = stmt.where(ServicePackagePosition.id > last_id)
+        batch = list(db.scalars(stmt))
+        if not batch:
+            return
+        last_id = batch[-1].id
+        now = utcnow()
+        by_tenant: dict[uuid.UUID, set[uuid.UUID]] = {}
+        for position in batch:
+            assert position.article_id is not None
+            by_tenant.setdefault(position.tenant_id, set()).add(position.article_id)
+        labels = {
+            tenant_id: article_labels(db, dealership_id=tenant_id, article_ids=ids)
+            for tenant_id, ids in by_tenant.items()
+        }
+        restamp: list[uuid.UUID] = []
+        for position in batch:
+            assert position.article_id is not None
+            found = labels[position.tenant_id].get(position.article_id)
+            if found is None:
+                report.unresolved.append(position.id)
+                continue
+            name = found.name[:ARTICLE_LABEL_LENGTH]
+            if (found.number, name) == (position.article_number, position.article_label):
+                restamp.append(position.id)
+                continue
+            report.changed.append((position.id, position.article_label, name))
+            position.article_number, position.article_label = found.number, name
+            position.article_label_refreshed_at = now
+        db.flush()
+        if restamp:
+            db.execute(
+                update(ServicePackagePosition)
+                .where(ServicePackagePosition.id.in_(restamp))
+                .values(article_label_refreshed_at=now, updated_at=ServicePackagePosition.updated_at)
+                .execution_options(synchronize_session=False)
+            )
+            report.restamped += len(restamp)
+        finish()
+
+
+def oldest_package_label_age_seconds(db: Session) -> float | None:
+    """Age of the stalest label in the catalogue — a labour category's or, since KAN-964 PR-6, an
+    article's — the worker's `dms.label.age_seconds{label="aftersales.package"}` (rule 10). None
+    when no package position names either."""
+
+    stamps = [
+        db.scalar(select(func.min(column)).where(column.is_not(None)))
+        for column in (
+            ServicePackagePosition.labour_category_label_refreshed_at,
+            ServicePackagePosition.article_label_refreshed_at,
+        )
+    ]
+    present = [stamp if stamp.tzinfo is not None else stamp.replace(tzinfo=dt.UTC)
+               for stamp in stamps if stamp is not None]
+    if not present:
         return None
-    if stamp.tzinfo is None:
-        stamp = stamp.replace(tzinfo=dt.UTC)
+    stamp = min(present)
     return (utcnow() - stamp).total_seconds()
 
 
@@ -711,6 +957,8 @@ def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per
             time_unit=item.time_unit,
             work_units_per_hour=per_hour if item.kind is PackagePositionKind.LABOUR else None,
             check_needed=bool(item.check_needed) if item.kind is PackagePositionKind.LABOUR else False,
+            article_id=item.article_id,
+            quantity=item.quantity,
         )
         for item in data.positions
     ]
@@ -740,6 +988,11 @@ class ServiceCatalogueCopier:
       copied by its `labour_rate_categories` subset, KAN-832); a package one
       of whose categories the target lacks is skipped whole
       (`labour_category_missing`) — a package lands whole or not at all.
+    - An article is the Betrieb's own (KAN-964 PR-6): it is found in the target
+      by its number among the target's active articles; a package one of
+      whose articles the target lacks is skipped whole (`article_missing`).
+      The quantity is copied as it is; the target's unit rule is checked on
+      the write, as for a package typed there.
     - A package's times keep their unit (ruling 183); a package whose unit or
       work units per hour differ from what the target has in force is skipped
       (`time_unit_differs`) rather than converted.
@@ -821,6 +1074,13 @@ class ServiceCatalogueCopier:
             for label in labour_categories_of_dealership(db, dealership_id=target_dealership_id)
             if label.is_active
         }
+        source_articles = article_labels(
+            db, dealership_id=source_dealership_id,
+            article_ids={row.article_id for rows in positions.values() for row in rows if row.article_id is not None},
+        )
+        target_articles = active_articles_by_number(
+            db, dealership_id=target_dealership_id, numbers={label.number for label in source_articles.values()},
+        )
         unit, per_hour = _unit_in_force(db, target_dealership_id)()
         # KAN-863: what this copy's platform subsets bring (a dry run only).
         arriving_categories = {
@@ -846,6 +1106,16 @@ class ServiceCatalogueCopier:
             for row in rows:
                 if row.kind is PackagePositionKind.TEXT:
                     inputs.append(PackagePositionInput(kind=row.kind, text=row.text))
+                    continue
+                if row.kind is PackagePositionKind.ARTICLE:
+                    assert row.article_id is not None
+                    label = source_articles.get(row.article_id)
+                    target_article = target_articles.get(label.number) if label is not None else None
+                    if target_article is None:
+                        skip = "article_missing"
+                        break
+                    inputs.append(PackagePositionInput(kind=row.kind, text=row.text, article_id=target_article,
+                                                       quantity=row.quantity))
                     continue
                 assert row.labour_category_id is not None
                 name = source_names.get(row.labour_category_id, row.labour_category_label or "")

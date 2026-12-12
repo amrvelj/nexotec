@@ -49,6 +49,8 @@ const KNOWN_REASONS = new Set([
   'whatsapp_approval_reset',
   // KAN-818: the service catalogue's items.
   'labour_category_missing',
+  // KAN-964 PR-6: a package's article the target Betrieb lacks (found by its number).
+  'article_missing',
   'module_not_held',
   'package_inactive_here',
   'subset_not_available',

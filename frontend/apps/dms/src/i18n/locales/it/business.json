@@ -240,7 +240,8 @@
       "module_not_held": "Una delle due aziende non ha il modulo Aftersales.",
       "subset_not_available": "Questo ambito non può essere ripreso al momento.",
       "time_unit_differs": "I tempi di questo pacchetto sono inseriti in un'altra unità rispetto a quella di questa azienda.",
-      "package_inactive_here": "Qui esiste un pacchetto con questo nome ed è inattivo; resta com'è."
+      "package_inactive_here": "Qui esiste un pacchetto con questo nome ed è inattivo; resta com'è.",
+      "article_missing": "Questa azienda non ha un articolo attivo con il numero di un articolo di questo pacchetto."
     }
   },
   "correspondence": {

@@ -240,7 +240,8 @@
       "module_not_held": "L'une des deux entreprises n'a pas le module Après-vente.",
       "subset_not_available": "Ce domaine ne peut pas être repris pour l'instant.",
       "time_unit_differs": "Les temps de ce forfait sont saisis dans une autre unité que celle de cette entreprise.",
-      "package_inactive_here": "Un forfait de ce nom existe ici et est inactif ; il reste tel quel."
+      "package_inactive_here": "Un forfait de ce nom existe ici et est inactif ; il reste tel quel.",
+      "article_missing": "Cette entreprise n'a pas d'article actif portant le numéro d'un article de ce forfait."
     }
   },
   "correspondence": {

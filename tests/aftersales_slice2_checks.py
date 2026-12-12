@@ -284,6 +284,14 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan964_article_position.py::test_check_152_the_technician_reads_neither_the_order_nor_its_article_search",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 152: the technician, refused the order, sees no price on «Teile»",
     ),
+    # KAN-964 PR-6 (criterion 5): a package with an article puts the article position onto the job
+    # with its quantity and the price of that day — this ticket's share of check 151; «held only
+    # when the job is accepted» is KAN-965's, which builds the hold.
+    ("KAN-964", 151): (
+        "tests/aftersales/test_kan964_package_articles.py::test_check_151_a_package_puts_the_article_onto_the_job_with_its_quantity_and_the_price_of_that_day",
+        "tests/aftersales/test_kan964_package_articles.py::test_check_151_an_article_without_a_price_or_inactive_since_refuses_the_whole_package",
+        "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
+    ),
     # KAN-964, check 198: D13's quantity is not asked «far above» on the line (Q1, default (a) while
     # Anto has not answered): it is asked when booking out against the line (AS2-04, KAN-965).
     # KAN-1005 PR-1: the answer keeps its lines; a job with an answer is removed, never deleted;
@@ -305,11 +313,15 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_136_a_package_onto_an_accepted_job_lands_on_its_addition",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an «Ergänzung» job by its number and the job it adds to",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::an «Ergänzung» answered yes whose changed lines were taken over says so",
+        # KAN-964 PR-6 (criterion 4): with article lines — a package with an article on an accepted job.
+        "tests/aftersales/test_kan964_package_articles.py::test_check_136_a_package_with_an_article_on_an_accepted_job_lands_on_its_ergaenzung",
     ),
     # KAN-1005 PR-6: paying less never resets; the line's total decides (D4 = B).
     ("KAN-1005", 142): (
         "tests/aftersales/test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_back_up_to_the_agreed_total_is_no_addition",
         "tests/aftersales/test_kan1005_additions.py::test_check_142_d4_the_lines_total_decides_never_quantity_or_unit_price_alone",
+        # KAN-964 PR-6 (criterion 4): with article lines — lower, back again, removed.
+        "tests/aftersales/test_kan964_package_articles.py::test_check_142_a_lower_quantity_and_back_again_on_an_accepted_article_line_asks_nothing",
     ),
     # KAN-1005 PR-6: a higher price on an accepted line, asked as a whole (D4 follow-up A).
     ("KAN-1005", 143): (

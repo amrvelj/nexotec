@@ -33,6 +33,26 @@ const PACKAGES = {
           checkNeeded: true,
         },
         { id: 'pp-2', sortIndex: 2, kind: 'text', text: 'Ölfilter', labourCategoryId: null, labourCategoryLabel: null, time: null, checkNeeded: false },
+        // KAN-964 PR-6 (check 151): an article with its quantity; the job prices it on the day.
+        {
+          id: 'pp-3',
+          sortIndex: 3,
+          kind: 'article',
+          text: 'Motorenöl 5W-30',
+          labourCategoryId: null,
+          labourCategoryLabel: null,
+          time: null,
+          checkNeeded: false,
+          article: {
+            articleId: 'art-1',
+            number: 'OEL-5W30',
+            name: 'Motorenöl 5W-30',
+            quantity: '4.500',
+            unitName: 'l',
+            unitTakesDecimals: true,
+            articleActive: true,
+          },
+        },
       ],
       version: 2,
       updatedAt: '2026-11-26T08:00:00Z',
@@ -73,6 +93,7 @@ describe('the position dialog «Aus dem Katalog» (KAN-818)', () => {
     await user.click(screen.getByRole('option', { name: 'Service 30’000 km' }))
     const preview = screen.getByTestId('package-positions')
     expect(within(preview).getByText('Ölfilter')).toBeInTheDocument()
+    expect(within(preview).getByText('OEL-5W30 · Motorenöl 5W-30 · 4.5 l')).toBeInTheDocument()
     expect(within(preview).getByText((text) => text.startsWith('Service nach Herstellervorgabe ·'))).toBeInTheDocument()
     // No text field to type: the package brings its positions.
     expect(screen.queryByRole('textbox', { name: (name) => name.startsWith(t('serviceOrder.positionDialog.text')) })).toBeNull()
