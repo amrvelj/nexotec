@@ -97,6 +97,7 @@
     "escape": "Svuotare la ricerca o chiudere la finestra; in una riga della griglia, annullare la selezione",
     "open": "Aprire la riga selezionata",
     "newTab": "Aprire la riga selezionata in una nuova scheda",
+    "submit": "Inviare il modulo della finestra di dialogo",
     "rowFocus": "Spostare il focus della riga in su o in giù nella griglia",
     "select": "Selezionare o deselezionare la riga",
     "sheet": "Mostrare tutte le scorciatoie",

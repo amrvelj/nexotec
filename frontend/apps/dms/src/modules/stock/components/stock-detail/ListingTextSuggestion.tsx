@@ -3,7 +3,7 @@ import { Alert, Anchor, Button, Group, Modal, SegmentedControl, Stack, Text } fr
 import { Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CounterTextarea } from '@nexotec/ui-kit'
+import { CounterTextarea, submitShortcut } from '@nexotec/ui-kit'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { api, ApiError } from '../../../../api/client'
 import type { ListingTextSuggestionRead } from '../../../../api/types'
@@ -120,7 +120,15 @@ export function ListingTextSuggestion({
         </Button>
       </Group>
       <Modal opened={opened} onClose={close} title={t('stockDetail.publishing.suggestion.title')} size="lg">
-        <Stack gap="sm">
+        <Stack
+          gap="sm"
+          // KAN-1130: ⌘↵ presses the dialog's filled button — «Übernehmen» once there is a draft
+          // (its replace confirmation while that is open), else «Vorschlag erstellen».
+          onKeyDown={submitShortcut(
+            () => (confirmReplace ? take() : draft === null ? suggest() : requestTake()),
+            loading || taking,
+          )}
+        >
           <Text size="sm">{t('stockDetail.publishing.suggestion.intro')}</Text>
           <SegmentedControl
             aria-label={t('stockDetail.publishing.suggestion.language')}

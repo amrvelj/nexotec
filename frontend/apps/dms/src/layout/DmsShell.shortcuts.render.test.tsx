@@ -106,12 +106,12 @@ describe('the global shortcuts through the shell (KAN-946)', () => {
     expect(sheet).toHaveTextContent(i18n.t('shell.shortcuts.edit'))
     expect(sheet).toHaveTextContent('Strg+K')
     // KAN-1101: the grid's and the form's keys, once they work.
-    for (const key of ['newTab', 'rowFocus', 'select']) {
+    for (const key of ['newTab', 'rowFocus', 'select', 'submit']) {
       expect(sheet).toHaveTextContent(i18n.t(`shell.shortcuts.${key}`))
     }
     expect(sheet).toHaveTextContent('Leertaste')
     expect(sheet).toHaveTextContent('in einer Rasterzeile die Auswahl aufheben')
-    // Not every dialog answers ⌘↵ yet (only FormDialog): the sheet does not claim it.
-    expect(sheet).not.toHaveTextContent('Formular absenden')
+    // KAN-1130: every form dialog answers ⌘↵ now (FormDialog and `submitShortcut`), so the sheet says so.
+    expect(sheet).toHaveTextContent('Formular im Dialog absenden')
   })
 })
