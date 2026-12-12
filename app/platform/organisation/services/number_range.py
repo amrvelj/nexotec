@@ -63,7 +63,9 @@ MODULE_OF: dict[NumberRangeDocumentType, ModuleCode] = {
     DocumentType.DUNNING: ModuleCode.FINANCE,
     DocumentType.SERVICE_ORDER: ModuleCode.AFTERSALES,
     DocumentType.WORKSHOP_JOB: ModuleCode.AFTERSALES,
-    DocumentType.PARTS_ORDER: ModuleCode.PARTS,
+    # Every Betrieb with Aftersales orders parts for its orders, with or without the switch «Parts»
+    # (ruling 190, ADR-279; KAN-1006 draws from it, ADR-356).
+    DocumentType.PARTS_ORDER: ModuleCode.AFTERSALES,
 }
 
 

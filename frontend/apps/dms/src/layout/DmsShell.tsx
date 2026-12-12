@@ -580,8 +580,9 @@ function DmsShellInner({ children }: { children: ReactNode }) {
 
   if (!user) return <>{children}</>
   // KAN-946: only the shortcuts that work (the review). KAN-1101 added the grid's ↑ ↓, ⌘↵ and
-  // Space, and Esc clearing a grid's selection from its row. A form's ⌘↵ is not listed: FormDialog
-  // answers it, the dialogs built on a bare Mantine Modal do not yet (KAN-1101 follow-up).
+  // Space, and Esc clearing a grid's selection from its row. KAN-1130: a form dialog's ⌘↵ — the
+  // kit's FormDialog and every form on a bare Modal answer it through `submitShortcut`
+  // (`architecture/form-dialogs-answer-the-submit-key.test.ts`).
   const k = (key: string) => t(`shell.shortcuts.${key}`)
   const shortcutSheet = {
     title: k('title'),
@@ -595,6 +596,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       { keys: ['E'], action: k('edit') },
       { keys: [k('keys.enter')], action: k('open') },
       { keys: ['⌘↵', k('keys.ctrlEnter')], action: k('newTab') },
+      { keys: ['⌘↵', k('keys.ctrlEnter')], action: k('submit') },
       { keys: ['↑', '↓'], action: k('rowFocus') },
       { keys: [k('keys.space')], action: k('select') },
       { keys: [k('keys.escape')], action: k('escape') },

@@ -78,6 +78,14 @@ from app.parts.models.article_location import ArticleLocation as PartsArticleLoc
 from app.parts.models.article_location import ArticlePrice as PartsArticlePrice
 from app.parts.models.article_location import PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
+from app.parts.models.purchase import (
+    PartsPurpose,
+    PartWithoutOrder,
+    PurchaseMovement,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseShare,
+)
 from app.parts.models.starting_set import StartingSet as PartsStartingSet
 from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
@@ -259,12 +267,14 @@ __all__ = [
     "NumberRangeConfirmation",
     "OutboxMessage",
     "OverruledWarning",
+    "PartWithoutOrder",
     "PartsArticle",
     "PartsArticleAlternative",
     "PartsArticleLocation",
     "PartsArticlePrice",
     "PartsArticleSupplierNumber",
     "PartsLocation",
+    "PartsPurpose",
     "PartsStartingSet",
     "PartsSupplier",
     "PlateLookupCacheEntry",
@@ -274,6 +284,10 @@ __all__ = [
     "ProviderEntityRef",
     "PublicStockListing",
     "PublishingProfile",
+    "PurchaseMovement",
+    "PurchaseOrder",
+    "PurchaseOrderLine",
+    "PurchaseShare",
     "PushSubscription",
     "Qualification",
     "Reason",

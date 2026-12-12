@@ -1,7 +1,8 @@
-import { type KeyboardEvent, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { Modal, Button, Group, Stack, Alert } from "@mantine/core";
 import { AlertTriangle } from "lucide-react";
 import { purple, slate } from "../tokens";
+import { submitShortcut } from "./submitShortcut";
 
 export interface FormDialogExistingRecordNotice {
   /** FR-V-15 / § Shared forms: "a unique key that already exists is not
@@ -66,18 +67,16 @@ export function FormDialog({
 }: FormDialogProps) {
   // KAN-1101 (§ Keyboard): ⌘↵ / Ctrl+↵ anywhere in the dialog submits it, by
   // the same path as the submit button (the form's own submit when there is
-  // one), and never while the button could not be pressed.
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.defaultPrevented) return;
-    event.preventDefault();
-    if (submitting || submitDisabled) return;
+  // one), and never while the button could not be pressed. The kit's one
+  // reading of the key (KAN-1130): `submitShortcut`.
+  const onKeyDown = submitShortcut(() => {
     if (formId) {
       const form = document.getElementById(formId);
       if (form instanceof HTMLFormElement) form.requestSubmit();
     } else {
       void onSubmit();
     }
-  };
+  }, Boolean(submitting || submitDisabled));
   return (
     <Modal opened={opened} onClose={onClose} title={title} size={size}>
       <Stack gap="md" onKeyDown={onKeyDown}>

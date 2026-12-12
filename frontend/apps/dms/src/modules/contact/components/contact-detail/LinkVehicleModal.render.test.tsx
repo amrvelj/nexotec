@@ -269,3 +269,27 @@ describe('LinkVehicleModal — a refused link is translated (KAN-369)', () => {
     expect(screen.getByRole('dialog').textContent).not.toMatch(MARKER)
   })
 })
+
+// KAN-1130 — UI/UX Specification § Keyboard: ⌘↵ in a form dialog submits it, also in a dialog on a
+// bare Mantine Modal (the kit's `submitShortcut`); one press, one request, by the button's own path.
+describe('LinkVehicleModal — ⌘↵ submits (KAN-1130)', () => {
+  it('⌘↵ links the picked vehicle as the button does', async () => {
+    const backend = renderModal()
+    await type('ZH 12345')
+    await userEvent.click(await screen.findByRole('button', { name: /F-000001 — ZAR94000007123456 — ZH 12345/ }))
+
+    // Focus anywhere in the dialog: here the picked car's own «Entfernen», which ⌘↵ must not press.
+    screen.getByRole('button', { name: i18n.t('common.remove') }).focus()
+    await userEvent.keyboard('{Meta>}{Enter}{/Meta}')
+    await waitFor(() => expect(backend.callsTo(/^\/contacts\/cust-1\/vehicles$/, 'POST')).toHaveLength(1))
+    expect(backend.callsTo(/^\/contacts\/cust-1\/vehicles$/, 'POST')[0].body).toEqual({ vehicleId: TARGET.id, role: 'owner' })
+  })
+
+  it('without a picked vehicle ⌘↵ says what is missing and sends nothing, as the button does', async () => {
+    const backend = renderModal()
+    await userEvent.click(await screen.findByLabelText(i18n.t('contactDetail.linkVehicle.search')))
+    await userEvent.keyboard('{Control>}{Enter}{/Control}')
+    expect(await screen.findByText(i18n.t('contactDetail.linkVehicle.missing.vehicle'))).toBeInTheDocument()
+    expect(backend.callsTo(/^\/contacts\/cust-1\/vehicles$/, 'POST')).toHaveLength(0)
+  })
+})

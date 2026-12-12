@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { SendMessageDialog, type SendMessageChannel, type SendMessageDialogLabels } from "./SendMessageDialog";
@@ -64,6 +64,22 @@ describe("SendMessageDialog", () => {
     expect(screen.getByText("PDF joint")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Envoyer" }));
     expect(onSend).toHaveBeenCalledWith("email", undefined);
+  });
+
+  // KAN-1130 (§ Keyboard): ⌘↵ in the dialog sends by the «Senden» button's own path, once a press,
+  // and not while a send is in flight.
+  it("⌘↵ sends as the button does, and not while a send is in flight", async () => {
+    const user = userEvent.setup();
+    const onSend = dialog();
+    await user.click(screen.getByRole("textbox", { name: "Texte" }));
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onSend).toHaveBeenCalledWith("email", undefined);
+    cleanup();
+    const busy = dialog({ sending: true });
+    await user.click(screen.getByRole("textbox", { name: "Texte" }));
+    await user.keyboard("{Control>}{Enter}{/Control}");
+    expect(busy).not.toHaveBeenCalled();
   });
 
   it("passes the author's own wording when they changed the text", async () => {

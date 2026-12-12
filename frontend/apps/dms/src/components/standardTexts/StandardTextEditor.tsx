@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Button, Group, Modal, Paper, Select, SimpleGrid, Stack, Switch, Tabs, Text, TextInput, Textarea } from '@mantine/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, submitShortcut } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../api/client'
 import type {
   StandardTextAppliesTo,
@@ -228,7 +228,8 @@ export function StandardTextEditor({ opened, onClose, dealershipId, category, en
       title={isNew ? t('standardTexts.editor.newTitle') : t('standardTexts.editor.title')}
       closeButtonProps={{ 'aria-label': t('standardTexts.editor.close') }}
     >
-      <Stack gap="md">
+      {/* KAN-1130: ⌘↵ saves, as the «Speichern» button does — only where there is one (`writable`). */}
+      <Stack gap="md" onKeyDown={submitShortcut(() => writable && requestSave(), anyPending)}>
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
           <Select
             label={t('standardTexts.fields.appliesTo')}

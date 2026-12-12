@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Button, Group } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
+import { submitShortcut } from "../components/submitShortcut";
 import type { WizardStep } from "./types";
 
 export interface WizardProps {
@@ -68,8 +69,12 @@ export function Wizard({
     contentRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
   }, [activeIndex]);
 
+  // KAN-1130 (§ Keyboard, ⌘↵ submits a form): on a wizard the form's submit is the step's
+  // primary — «Weiter», or the last step's submit — by its own path, never while it is busy.
+  const onKeyDown = submitShortcut(onNext, Boolean(submitting || nextDisabled));
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl }} onKeyDown={onKeyDown}>
       <div style={{ display: "flex", alignItems: "center" }}>
         {steps.map((step, index) => {
           const isCompleted = index < activeIndex;

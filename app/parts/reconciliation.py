@@ -10,9 +10,14 @@ repaired.
 - a location row names a location that exists (`parts_location.location_id`; ADR-267 (2) — the
   one place in Parts that holds a location's id).
 
-Units, article groups, reasons, articles, their supplier numbers, shelf rows, prices and alternatives hold no
-other context's id (they name Parts' own supplier and location rows). The vehicle joins here
-with the tables that name it.
+- a purpose names a car that exists, where it names one (`parts_purpose.vehicle_id`; KAN-1006,
+  ADR-275 (3)), and a journal row a user that exists (`parts_purchase_movement.actor_id`).
+
+Units, article groups, reasons, articles, their supplier numbers, shelf rows, prices and
+alternatives, purchase orders, their lines and shares and the list «Teile ohne Auftrag» hold no
+other context's id (they name Parts' own rows). The order's line reference a purpose keeps is
+opaque to Parts and is not checked here: Parts never reads the order (decision 92); Aftersales'
+reconciliation compares each line with its shares (ADR-273 (5)).
 """
 
 from sqlalchemy.orm import Session
@@ -22,9 +27,23 @@ from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateChec
 from app.parts.models.article import Article, ArticleAlternative, ArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation, ArticlePrice, PartsLocation
 from app.parts.models.master_data import ArticleGroup, Reason, Unit
+from app.parts.models.purchase import (
+    PartsPurpose,
+    PartWithoutOrder,
+    PurchaseMovement,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseShare,
+)
 from app.parts.models.starting_set import StartingSet
 from app.parts.models.supplier import Supplier
-from app.platform.public import actor_reference_checks, dealership_reference_check, location_reference_check
+from app.platform.public import (
+    actor_reference_checks,
+    dealership_reference_check,
+    location_reference_check,
+    user_reference_check,
+)
+from app.vehicle.public import vehicle_reference_check
 
 CONTEXT = "parts"
 
@@ -40,6 +59,11 @@ ACTOR_TABLES = (
     ArticleLocation,
     ArticlePrice,
     ArticleAlternative,
+    PartsPurpose,
+    PurchaseOrder,
+    PurchaseOrderLine,
+    PurchaseShare,
+    PartWithoutOrder,
 )
 
 CHECKS: list[ReferenceCheck | StateCheck] = [
@@ -62,6 +86,12 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             ArticleLocation,
             ArticlePrice,
             ArticleAlternative,
+            PartsPurpose,
+            PurchaseOrder,
+            PurchaseOrderLine,
+            PurchaseShare,
+            PartWithoutOrder,
+            PurchaseMovement,
         )
     ),
     contact_reference_check(
@@ -75,6 +105,20 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=PartsLocation,
         source_row_id_column=PartsLocation.id,
         source_fk_column=PartsLocation.location_id,
+    ),
+    vehicle_reference_check(
+        label="parts_purpose.vehicle_id -> vehicle_mdm.id",
+        source_model=PartsPurpose,
+        source_row_id_column=PartsPurpose.id,
+        source_fk_column=PartsPurpose.vehicle_id,
+        nullable=True,
+    ),
+    user_reference_check(
+        label="parts_purchase_movement.actor_id -> user.id",
+        source_model=PurchaseMovement,
+        source_row_id_column=PurchaseMovement.id,
+        source_fk_column=PurchaseMovement.actor_id,
+        nullable=True,
     ),
     *actor_reference_checks(*ACTOR_TABLES),
 ]

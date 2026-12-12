@@ -11,6 +11,7 @@ import {
   useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
+  submitShortcut,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import type { PlatformStaffEntry, PlatformStaffPage, PlatformStaffRevoked } from '../api/types'
@@ -305,7 +306,7 @@ export function PlatformUsersPage() {
       )}
 
       <Modal opened={granting} onClose={() => setGranting(false)} title={t('supportSessions.staff.grantDialog.title')} centered>
-        <Stack gap="sm">
+        <Stack gap="sm" onKeyDown={submitShortcut(() => grantMissing.guard() && grant.mutate(), grant.isPending)}>
           <Text fz="sm">{t('supportSessions.staff.grantDialog.body')}</Text>
           <TextInput
             label={t('supportSessions.staff.grantDialog.firstName')}
@@ -342,7 +343,7 @@ export function PlatformUsersPage() {
 
       <Modal opened={revoking !== null} onClose={() => setRevoking(null)} title={t('supportSessions.staff.revokeDialog.title')} centered>
         {revoking && (
-          <Stack gap="sm">
+          <Stack gap="sm" onKeyDown={submitShortcut(() => revokeMissing.guard() && revoke.mutate(revoking), revoke.isPending)}>
             <Text fz="sm">
               {revoking.inPlatformTenant
                 ? t('supportSessions.staff.revokeDialog.bodyPlatform', { name: fullName(revoking) })

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from tests.parts.tally.average_price import AveragePriceTally
+from tests.parts.tally.money import MoneyTally, between
 from tests.parts.tally.pieces import Key, PieceTally, Place, Quantity
 
 
@@ -27,11 +28,21 @@ class Reader(Protocol):
     def averages(self) -> Mapping[tuple[Hashable, Hashable], Quantity | None]: ...
 
 
+class ValueReader(Reader, Protocol):
+    """A reader that also answers the money tally (KAN-1006, ADR-274 (6))."""
+
+    def values(self) -> Mapping[Key, tuple[Quantity, Quantity]]:
+        """(article, location, place, reference) → (value of the pieces with a price, pieces without)."""
+        ...
+
+
 @dataclass
 class World:
     reader: Reader
     pieces: PieceTally = field(default_factory=PieceTally)
     prices: AveragePriceTally = field(default_factory=AveragePriceTally)
+    # KAN-1006 (ADR-274 (6)): compared with a reader that answers `values`.
+    money: MoneyTally = field(default_factory=MoneyTally)
     # What the actions need to remember between steps (open orders, lines, what was booked).
     notes: dict[str, Any] = field(default_factory=dict)
 
@@ -67,11 +78,16 @@ def between_the_tallies(world: World) -> list[str]:
 
 
 def compare(world: World) -> list[str]:
-    return [
+    found = [
         *between_the_tallies(world),
+        *between(world.money, world.pieces.by_spot()),
         *world.pieces.differences(world.reader.places()),
         *world.prices.differences(world.reader.averages()),
     ]
+    values = getattr(world.reader, "values", None)
+    if values is not None:
+        found.extend(world.money.differences(values()))
+    return found
 
 
 def run(world: World, actions: Sequence[Action], *, seed: int, steps: int) -> list[str]:

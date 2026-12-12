@@ -97,6 +97,7 @@
     "escape": "Suche leeren oder Dialog schliessen; in einer Rasterzeile die Auswahl aufheben",
     "open": "Markierte Zeile öffnen",
     "newTab": "Markierte Zeile in einem neuen Tab öffnen",
+    "submit": "Formular im Dialog absenden",
     "rowFocus": "Zeilenfokus im Raster nach oben oder unten bewegen",
     "select": "Markierte Zeile auswählen oder abwählen",
     "sheet": "Alle Tastenkürzel anzeigen",

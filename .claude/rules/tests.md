@@ -19,7 +19,7 @@ tests-frontend.md carry the detail (KAN-615). Last verified against main@ddd3bda
   assertions span two or more contexts, whatever its name says; `architecture/` the rulings.
   `tests/` itself keeps the support modules, `conftest.py` and the tests of the repository as a
   whole (tooling, the test harness, all migration chains at once, SPA-file consistency).
-  `scripts/dev/check` still runs the whole Postgres suite (KAN-637's ruling).
+  `scripts/dev/check` runs the tests the diff reaches (coverage map, ADR-354).
 - Every test starts with empty tables. **Close every session a test opens** — one left open
   holding a lock fails the test or blocks the next. A test-only model sits on `DemoBase`
   (`tests/demo_models.py`), never `app.db.Base`. Harness detail: `tests-harness.md`.

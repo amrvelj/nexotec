@@ -14,13 +14,19 @@ an article as a line takes it at the order's location — number, name, unit, «
 price proposed now in the order of decision 105 with its source and basis, and the purchase price
 (the line's cost) — as plain values (`ArticleForLine`); `article_labels` the numbers and names for
 the order's nightly label refresh; `articles_for_package`, `search_articles_for_package` and `active_articles_by_number` an
-article as the service catalogue keeps it and finds it in a sister Betrieb's copy (KAN-964 PR-6); `check_quantity` the one rule for a quantity field (section 3.1). For the worker's heartbeat: the age of the stalest supplier
+article as the service catalogue keeps it and finds it in a sister Betrieb's copy (KAN-964 PR-6); `check_quantity` the one rule for a quantity field (section 3.1). A part bought for an order (KAN-1006 PR-1; ADR-273, ADR-275, ADR-356): the calls of the order,
+Parts first, each committing on the session the caller hands in — `order_for_purposes`
+(«Bestellt»), `mark_arrived`, `take_back_arrival` (also the compensating call),
+`change_expected_date` — each naming the line's purpose reference and a sequence that only
+rises; `shares_of` the shares as the order draws them; `purchase_places` where every bought piece
+lies, with its value (section 3.11). For the worker's heartbeat: the age of the stalest supplier
 and location label (`oldest_supplier_label_age_seconds`, `oldest_location_label_age_seconds`,
 ADR-267). For the type generator: the articles
 list's grid schema (`article_grid_schema`). For Aftersales' nightly reconciliation only (KAN-1141,
 ADR-107): `article_not_of_dealership`, a line naming no article of its Betrieb.
 """
 
+from app.parts.models.purchase import PlacedVia
 from app.parts.services.article_for_line import (
     ArticleForLine,
     ArticleForPackage,
@@ -38,16 +44,43 @@ from app.parts.services.data_export import PartsExporter
 from app.parts.services.field_rules import check_quantity
 from app.parts.services.locations import oldest_location_label_age_seconds
 from app.parts.services.parts_settings import register_settings
+from app.parts.services.purchase_reads import purchase_places, shares_of
+from app.parts.services.purchase_values import (
+    Arrival,
+    ArrivalTakenBack,
+    Arrived,
+    Ordered,
+    PlacedPieces,
+    PurchaseLineOrder,
+    Purpose,
+    Share,
+    ShareOrder,
+    ShareState,
+    Superseded,
+)
+from app.parts.services.purchases import change_expected_date, mark_arrived, order_for_purposes, take_back_arrival
 from app.parts.services.reconciliation_targets import article_not_of_dealership
 from app.parts.services.setup_checklist import article_groups_checklist_item
 from app.parts.services.suppliers import oldest_supplier_label_age_seconds
 
 __all__ = [
+    "Arrival",
+    "ArrivalTakenBack",
+    "Arrived",
     "ArticleForLine",
     "ArticleForPackage",
     "ArticleLabel",
+    "Ordered",
     "PartsExporter",
+    "PlacedPieces",
+    "PlacedVia",
     "PriceSource",
+    "PurchaseLineOrder",
+    "Purpose",
+    "Share",
+    "ShareOrder",
+    "ShareState",
+    "Superseded",
     "active_articles_by_number",
     "article_for_line",
     "article_grid_schema",
@@ -55,10 +88,16 @@ __all__ = [
     "article_labels",
     "article_not_of_dealership",
     "articles_for_package",
+    "change_expected_date",
     "check_quantity",
+    "mark_arrived",
     "oldest_location_label_age_seconds",
     "oldest_supplier_label_age_seconds",
+    "order_for_purposes",
+    "purchase_places",
     "register_settings",
     "search_articles",
     "search_articles_for_package",
+    "shares_of",
+    "take_back_arrival",
 ]

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core'
+import { submitShortcut } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
@@ -108,7 +109,7 @@ export function LinkVehicleModal({ opened, onClose, onLinked, contactId }: LinkV
       }}
       title={t('contactDetail.linkVehicle.title')}
     >
-      <Stack gap="sm">
+      <Stack gap="sm" onKeyDown={submitShortcut(submit, submitting)}>
         {error && <Text size="sm" c="red">{error}</Text>}
         {selectedVehicle ? (
           <Group justify="space-between">
