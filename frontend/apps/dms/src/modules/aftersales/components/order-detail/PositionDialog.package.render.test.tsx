@@ -38,7 +38,8 @@ const PACKAGES = {
           id: 'pp-3',
           sortIndex: 3,
           kind: 'article',
-          text: 'Motorenöl 5W-30',
+          // Saved without a text of its own: the preview names the article (the job takes its name that day).
+          text: '',
           labourCategoryId: null,
           labourCategoryLabel: null,
           time: null,
