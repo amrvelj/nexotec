@@ -97,6 +97,7 @@
     "escape": "Vider la recherche ou fermer la boîte de dialogue ; dans une ligne de grille, annuler la sélection",
     "open": "Ouvrir la ligne sélectionnée",
     "newTab": "Ouvrir la ligne sélectionnée dans un nouvel onglet",
+    "submit": "Envoyer le formulaire de la boîte de dialogue",
     "rowFocus": "Déplacer le focus d'une ligne vers le haut ou le bas dans la grille",
     "select": "Sélectionner ou désélectionner la ligne",
     "sheet": "Afficher tous les raccourcis",
