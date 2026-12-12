@@ -1,3 +1,4 @@
+import contextlib
 import gc
 import os
 import sys
@@ -555,26 +556,49 @@ def db_session(engine) -> Session:
         session.close()
 
 
-@pytest.fixture()
-def client(engine) -> TestClient:
-    session_factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+# KAN-1143: FastAPI remembers what it learns about a dependency callable by the callable's identity
+# (lru_caches of 4,096 entries), so an override made fresh for each test stayed alive with its
+# sessionmaker, the test's engine and that engine's compiled-statement cache: about 1 MB a test,
+# 3-4 GB a worker over the suite, and a worker killed for memory. The overrides are therefore one
+# function each for the whole run, reading the current test's session factory from this stack.
+_CLIENT_SESSION_FACTORIES: list[sessionmaker] = []
 
-    def _override_get_db():
-        db = session_factory()
-        try:
-            yield db
-        finally:
-            db.close()
 
+def _override_get_db():
+    db = _CLIENT_SESSION_FACTORIES[-1]()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def _override_get_session_factory():
+    return _CLIENT_SESSION_FACTORIES[-1]
+
+
+@contextlib.contextmanager
+def app_on_engine(engine):
+    """The app's database dependencies bound to `engine` while the block runs (the `client` fixture)."""
+    _CLIENT_SESSION_FACTORIES.append(
+        sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    )
     fastapi_app.dependency_overrides[get_db] = _override_get_db
     # KAN-200: a route's own-commit cross-context writes open their sessions
     # on this engine too, never on app.db's configured database.
-    fastapi_app.dependency_overrides[get_session_factory] = lambda: session_factory
+    fastapi_app.dependency_overrides[get_session_factory] = _override_get_session_factory
     try:
-        yield TestClient(fastapi_app)
+        yield
     finally:
-        fastapi_app.dependency_overrides.pop(get_db, None)
-        fastapi_app.dependency_overrides.pop(get_session_factory, None)
+        _CLIENT_SESSION_FACTORIES.pop()
+        if not _CLIENT_SESSION_FACTORIES:
+            fastapi_app.dependency_overrides.pop(get_db, None)
+            fastapi_app.dependency_overrides.pop(get_session_factory, None)
+
+
+@pytest.fixture()
+def client(engine) -> TestClient:
+    with app_on_engine(engine):
+        yield TestClient(fastapi_app)
 
 
 @pytest.fixture()

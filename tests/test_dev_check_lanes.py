@@ -11,6 +11,7 @@ backend-reading twin. The config lane runs this file too.
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import pathlib
 import subprocess
@@ -95,9 +96,42 @@ def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeyp
     monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
     monkeypatch.setattr(check, "ensure_postgres", lambda: True)
     monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    monkeypatch.setattr(check, "backend_selection", lambda: (None, "whole suite (no map)"))
     assert check.lane_backend(fast=False)
     pytest_runs = [cmd for cmd in ran if "pytest" in cmd]
     assert pytest_runs == [[check.PY, *check.backend_pytest()]], pytest_runs
+    assert check.SELECTION == ["whole suite (no map)"]
+
+
+# KAN-1075: a selection runs the same pytest over the modules it names, the plugin deselecting within
+# them; --full never asks for one; a selection that fails runs the whole suite and says why.
+def test_a_selection_runs_its_modules_and_full_never_selects(check, monkeypatch):
+    ran: list[tuple[list[str], dict]] = []
+    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append((list(cmd), kw.get("env") or {})) or True)
+    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
+    monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    plan = {"modules": ["tests/test_frontend_knows_backend_refusals.py", "tests/sales/test_x.py"],
+            "skip": ["tests/sales/test_x.py::test_b"]}
+    monkeypatch.setattr(check, "backend_selection", lambda: (plan, "selected 2 test modules"))
+    assert check.lane_backend(fast=False)
+    cmd, env = next((c, e) for c, e in ran if "pytest" in c)
+    assert cmd == [check.PY, *check.backend_pytest(), "-p", "tests.coverage_map_plugin", *plan["modules"]]
+    with open(env["NEXOTEC_TEST_SELECTION"]) as fh:
+        assert json.load(fh) == plan
+    ran.clear()
+    monkeypatch.setattr(check, "backend_selection", lambda: pytest.fail("--full asked for a selection"))
+    assert check.lane_backend(fast=False, full=True)
+    assert [c for c, _e in ran if "pytest" in c] == [[check.PY, *check.backend_pytest()]]
+    assert check.SELECTION == ["whole suite (--full)"]
+
+
+def test_a_selection_that_fails_runs_the_whole_suite(check, monkeypatch):
+    def broken():
+        raise RuntimeError("no git")
+
+    monkeypatch.setattr(check, "coverage_map_module", broken)
+    plan, note = check.backend_selection()
+    assert plan is None and note == "whole suite (the selection failed: RuntimeError: no git)"
 
 
 # KAN-530: a frontend-only diff never ran the backend tests that read the SPA's source
@@ -155,6 +189,36 @@ def test_removed_files_are_the_deleted_and_the_renamed_away(check, monkeypatch):
     name_status = "M\ta.py\nD\tgone.py\nR087\told/name.py\tnew/name.py\nA\tnew.py"
     monkeypatch.setattr(check, "git", lambda *args: "base" if args[0] == "merge-base" else name_status)
     assert check.removed_files() == ["gone.py", "old/name.py"]
+
+
+def _repo_with_origin_main(tmp_path, files):
+    """A git repository at tmp_path whose origin/main holds `files` ({path: text})."""
+
+    def run(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    run("init", "-q", "-b", "main")
+    run("config", "user.email", "t@example.invalid")
+    run("config", "user.name", "t")
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+    run("add", "-A")
+    run("commit", "-q", "-m", "base")
+    run("update-ref", "refs/remotes/origin/main", "HEAD")
+    return run
+
+
+# KAN-889: git lists only the new path of a rename, so a test moved out of tests/ ran no backend lane.
+def test_a_rename_out_of_a_tree_selects_the_lane_of_the_tree_it_left(check, monkeypatch, tmp_path):
+    run = _repo_with_origin_main(tmp_path, {"tests/test_moved.py": "def test_x():\n    assert True\n" * 3})
+    (tmp_path / "docs").mkdir()
+    run("mv", "tests/test_moved.py", "docs/test_moved.py")
+    run("commit", "-q", "-m", "move")
+    monkeypatch.setattr(check, "ROOT", str(tmp_path))
+    files = check.changed_files()
+    assert files == ["docs/test_moved.py", "tests/test_moved.py"]
+    assert "backend" in check.lanes_for(files, check.removed_files())
 
 
 def test_the_run_passes_the_removed_files_to_the_lane_choice(check, monkeypatch):
