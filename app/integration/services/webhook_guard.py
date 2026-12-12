@@ -1,14 +1,18 @@
-"""What bounds the work a refused delivery-report call can cause (KAN-1137; ADR-350 addendum).
+"""What bounds the work a refused delivery-report call can cause (KAN-1137; ADR-355, an addendum to ADR-350).
 
 The providers' webhooks (`api/messaging_webhooks.py`) are unauthenticated by a user: whoever holds
 a URL can call them as often as they like. Before this guard every forged Meta call on a known
 connection resolved the App Secret from the secrets manager and wrote a `secret_resolved` audit row
 and a call-log row. Three bounds, all in this process's memory:
 
-- **Per client address** (the last `X-Forwarded-For` entry, which the platform's proxy appends — the
-  rule of `platform.identity`'s login throttle): after `REFUSED_PER_ADDRESS` refused calls within
-  `WINDOW_SECONDS`, the address's further calls on these routes are refused at once — the same bare
-  404, before any lookup. A provider's own calls are not refused, so they never fill this window.
+- **Per client address and target** (the address is the last `X-Forwarded-For` entry, which the
+  platform's proxy appends — the rule of `platform.identity`'s login throttle; the target is what the
+  call names: the connection id in a Meta URL, the digest of a Twilio callback token): after
+  `REFUSED_PER_ADDRESS` refused calls within `WINDOW_SECONDS`, that address's further calls on that
+  target are refused at once — the same bare 404, before any lookup. Keyed by the target too because
+  a provider's own calls can be refused (a wrong App Secret, a deleted connection Meta still posts to,
+  a Twilio report after the token was used up): those fill only their own target's window and never
+  block the provider's genuine reports to another connection or SMS from the same address.
 - **Per connection**: at most `LOGGED_REFUSALS_PER_CONNECTION` refused calls within the window write
   their call-log row; the rest are refused alike and write nothing (one WARNING line when the bound is
   first reached in a window, naming the connection only).
@@ -44,24 +48,24 @@ class WebhookGuard:
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._lock = threading.Lock()
-        self._refusals_by_address: dict[str, deque[float]] = {}
+        self._refusals_by_address: dict[tuple[str, str], deque[float]] = {}
         self._refusals_by_connection: dict[uuid.UUID, deque[float]] = {}
         self._secrets: dict[uuid.UUID, tuple[Hashable, float, str]] = {}
 
     # -- refusals ---------------------------------------------------------------------
 
-    def address_blocked(self, address: str) -> bool:
-        """Whether `address` has used up its refused calls in the current window."""
+    def address_blocked(self, address: str, target: str) -> bool:
+        """Whether `address` has used up its refused calls on `target` in the current window."""
 
         with self._lock:
-            return len(self._recent(self._refusals_by_address, address)) >= REFUSED_PER_ADDRESS
+            return len(self._recent(self._refusals_by_address, (address, target))) >= REFUSED_PER_ADDRESS
 
-    def note_refusal(self, address: str, connection_id: uuid.UUID | None = None) -> bool:
-        """Counts one refused call; whether it may still write its call-log row (always False
-        without a connection: such a call writes none anyway)."""
+    def note_refusal(self, address: str, target: str, connection_id: uuid.UUID | None = None) -> bool:
+        """Counts one refused call from `address` on `target`; whether it may still write its
+        call-log row (always False without a connection: such a call writes none anyway)."""
 
         with self._lock:
-            self._recent(self._refusals_by_address, address).append(self._clock())
+            self._recent(self._refusals_by_address, (address, target)).append(self._clock())
             if connection_id is None:
                 return False
             window = self._recent(self._refusals_by_connection, connection_id)

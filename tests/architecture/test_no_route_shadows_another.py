@@ -25,7 +25,7 @@ from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 from starlette.routing import BaseRoute, compile_path
 
-from app.main import app
+from app.main import app, mount_frontend
 
 # A sample of each Starlette path converter; none is a literal segment of any route.
 _SAMPLES = {
@@ -52,8 +52,9 @@ def _routes(routes: Sequence[BaseRoute]) -> list[_Route]:
     for context in iter_route_contexts(routes):
         if not context.methods:  # a WebSocket route or a mount: none in this app (see below)
             continue
-        pattern, _, _ = compile_path(context.path_format)
-        found.append(_Route(context.path_format, frozenset(context.methods), pattern))
+        # `path` is the full path with its converters (`{x:path}`); `path_format` drops them.
+        pattern, _, _ = compile_path(context.path)
+        found.append(_Route(context.path, frozenset(context.methods), pattern))
     return found
 
 
@@ -89,8 +90,25 @@ def test_the_guard_sees_every_route():
     routes = _routes(app.routes)
     assert len(routes) > 400
     assert any(route.path == "/v1/healthz" for route in routes)
-    # Every route the app serves is HTTP with methods: a mount or WebSocket route would be skipped above.
-    assert sum(1 for context in iter_route_contexts(app.routes) if not context.methods) == 0
+    # A route without methods is skipped above; the only one there may be is the SPA's `/assets` mount
+    # (`mount_frontend`, present when a build exists), which serves files under its own prefix only.
+    skipped = [context.path for context in iter_route_contexts(app.routes) if not context.methods]
+    assert set(skipped) <= {"/assets"}, skipped
+
+
+def test_the_production_table_with_the_spa_mounted_has_no_shadow(tmp_path):
+    # Production serves the built SPA after every API route (`app.main.mount_frontend`, KAN-990): its
+    # `/assets` mount and the `/{full_path:path}` catch-all come last, so they may answer only what no
+    # API route answers. Mounted here on a temporary build, appended in that order.
+    (tmp_path / "index.html").write_text("<!doctype html>")
+    (tmp_path / "assets").mkdir()
+    frontend = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    mount_frontend(frontend, tmp_path)
+
+    served = _routes(app.routes) + _routes(frontend.routes)
+
+    assert any(route.path == "/{full_path:path}" for route in served)
+    assert _shadows(served) == []
 
 
 # --- red before green, on planted shadows -------------------------------------------------------------
@@ -129,6 +147,14 @@ def test_the_model_is_what_fastapi_dispatches():
     shadowed = TestClient(_planted(literal_first=False)).get("/v1/sales/offers/export").json()
     ordered = TestClient(_planted(literal_first=True)).get("/v1/sales/offers/export").json()
     assert (shadowed, ordered) == ({"answered": "one_offer"}, {"answered": "export"})
+
+
+def test_a_path_converter_is_kept():
+    # A `{x:path}` parameter spans segments; read as `{x}` it would match one only.
+    planted = FastAPI()
+    planted.get("/files/{rest:path}")(lambda rest: None)
+    planted.get("/files/a/b")(lambda: None)
+    assert _shadows(_routes(planted.routes)) == ["GET /files/a/b  is answered by  /files/{rest:path}"]
 
 
 def test_a_method_the_routes_do_not_share_is_no_shadow():

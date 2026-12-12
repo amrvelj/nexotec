@@ -15,8 +15,8 @@ is its whole authority (`services/delivery_reports.py` says which proof).
 
 Every refusal is the same bare 404 — an unknown token, connection or
 signature alike — so nothing confirms that a delivery or a connection
-exists. Refused calls are bounded per client address and per connection
-(KAN-1137, `services/webhook_guard.py`). A body above `MAX_REPORT_BYTES` is a 422 before anything is
+exists. Refused calls are bounded per client address and target and per
+connection (KAN-1137, `services/webhook_guard.py`). A body above `MAX_REPORT_BYTES` is a 422 before anything is
 looked up. Both POSTs honour `Idempotency-Key` (`ScopedIdempotentRoute`: the key is
 kept under the Betrieb the authenticated call belongs to); neither provider
 sends one, and a redelivered report is harmless anyway (forward only).
@@ -130,7 +130,8 @@ def receive_twilio_status(
     """Twilio's status callback for one SMS (the module docstring)."""
 
     call, body = authenticated
-    if not delivery_reports.handle_twilio_report(db, call, body, client_address=_client_address(request)):
+    token = request.query_params.get(delivery_reports.TOKEN_QUERY_PARAMETER)
+    if not delivery_reports.handle_twilio_report(db, call, body, client_address=_client_address(request), token=token):
         raise _not_found()
     return Response(status_code=200, headers=_NO_STORE)
 

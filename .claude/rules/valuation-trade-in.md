@@ -24,7 +24,7 @@ paths:
   - "tests/valuation/test_kan970_*.py"
 ---
 <!-- Maintainer note. ADR-047, ADR-066, ADR-070, ADR-074; FR-S-08. Moved out of valuation.md by
-KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
+KAN-615; the contract's side moved to valuation-trade-in-contract.md by KAN-1138 (2026-12-12). Last verified against main@ddd3bda (2026-12-07). -->
 
 # A valuation as a trade-in
 
@@ -46,23 +46,7 @@ KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
   valuation by the linked record, else by VIN (compared normalised). It counts as a trade-in
   (`priced_deal.has_trade_in`), so it becomes a pipeline item whose purchase booking creates the
   record (ADR-103).
-- **A contract consumes its trade-in valuation at confirmation**: `confirm_contract` calls
-  `valuation.public.consume_valuation_for_contract` on its own session (ADR-047) **before**
-  reserving the car, so a refusal never leaves a reservation to undo. **One valuation may back
-  several contracts** (Anto) — the same VIN may be in pipeline twice, never twice in stock. Past
-  `valid_until` it refuses the confirmation (`trade_in_valuation_expired`); a draft does not. If
-  the reservation or the contract's commit fails, `revert_valuation_use` undoes "used" only when
-  that confirmation set it and no other signed contract carries it; each compensation runs even if
-  the other fails, and neither once signed or without the contract row's lock (`sales.md`). **Cancelling a signed contract leaves it used**
-  (ADR-066). **Only a signed deal uses a valuation.**
-- **Valuation answers from its own `valuation_contract_carry` rows, never by asking Sales**
-  (ADR-131): Sales' calls write them (`sales/services/valuation_carry.py`) — pending before a
-  contract starting to carry it commits, signed after signing, released after a pending cancel or a
-  replacement; signed is final (ADR-066).
-- **The signing hands the buyer over** (Anto, KAN-928): a signed contract's buyer becomes the contact of
-  its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the
-  signed row, audited); one naming a contact keeps it (KAN-929 Q1). «Kontakt zuordnen» refuses a used one, or one an
-  open contract carries (`open_contract_carries_it`).
+- **At the contract** (consumed at confirmation, the carry rows, the buyer): `valuation-trade-in-contract.md`.
 - **Stock's `valuationRef`** (ADR-074): Stock's own consumer writes it, never Sales (`events-stock-sales.md`).
 - **Nightly reconciliation of trade-ins** (reports, never repairs): `valuation-trade-in-reconciliation.md`.
 - A manual figure is marked manual wherever it renders (`valuation.md`).

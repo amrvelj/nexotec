@@ -1,5 +1,6 @@
-"""KAN-1134: one Node major, stated once in `.node-version` at the root. Render reads that file
-for staging's SPA build; CI's `setup-node` steps take it as `node-version-file`; the Dockerfile's
+"""KAN-1134: one Node major, stated once in `.node-version` at the root. Render's version detection
+reads that file (render.com/docs/node-version; that it does so for this `runtime: python` service is
+to be confirmed by the next staging deploy log, and a dashboard `NODE_VERSION` would outrank it); CI's `setup-node` steps take it as `node-version-file`; the Dockerfile's
 frontend stage cannot read a file in `FROM`, so this test holds its image tag to it. A second
 statement anywhere — a `node-version:` literal, a `NODE_VERSION` in render.yaml, an `engines` field
 or an `.nvmrc` — fails here."""
@@ -33,11 +34,11 @@ def test_every_setup_node_step_reads_the_file():
         for step in found:
             assert "node-version-file: .node-version" in step, f"{name}: a setup-node step states its own version"
     for path in _WORKFLOWS:
-        assert not re.search(r"^\s*node-version:", path.read_text(), re.M), f"{path.name} states a Node version"
+        assert not re.search(r"^\s*node-version:", path.read_text(), re.MULTILINE), f"{path.name} states a Node version"
 
 
 def test_the_dockerfile_builds_the_spa_on_the_same_major():
-    (tag,) = re.findall(r"^FROM node:([^\s]+)", (_ROOT / "Dockerfile").read_text(), re.M)
+    (tag,) = re.findall(r"^FROM node:([^\s]+)", (_ROOT / "Dockerfile").read_text(), re.MULTILINE)
     assert tag.split("-")[0].split(".")[0] == _major()
 
 

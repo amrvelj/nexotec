@@ -34,19 +34,8 @@ scenario's byte budget; the text is sales.md's as it stood at main@cdcfcf4. ADR-
   own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
   pricing inputs and line items, and a non-pending one refuses every write. **Never give the
   contract a second copy of a pricing rule.**
-- **Every offer and contract route that changes the row loads it `for_update`**, so the second
-  of two saves is a stale-version 409 — If-Match alone would let an edit
-  land after signing. A trade-in save is one transaction holding that lock to its commit
-  (`test_sales_trade_in_lock.py`).
 - **A failed confirmation compensates** (releases its reservation, reverts "used") under the
   contract's row lock on its own session, after ending its transactions; nothing once signed or
   without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
   (`valuation-trade-in.md`); an expired one refuses it, and a car that left stock cannot be signed
   again (`vehicle_left_stock`).
-- An edit publishes no event — except a deal starting to hold a configuration id, which publishes
-  `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`).
-- `TradeInRequest.contactId` is deprecated: ignored but for its 404 (Anto, KAN-562).
-- **ADR-065** — a credit block stops contract confirmation, not the offer; an address-less
-  contact is gated at confirmation (D-20). Do-not-contact refuses the offer, a contract straight
-  from the contact, an attach and every confirmation; a merged contact every attach.
-

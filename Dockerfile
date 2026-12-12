@@ -9,7 +9,7 @@
 # users: `make up` (docker-compose.yml's `app` and `worker`) and the
 # `docker build` step of pr-light and of the nightly static job, which
 # proves the image still builds. It follows what staging runs: Python 3.13,
-# the Node major in .node-version (Render reads it; KAN-1134 — the test
+# the Node major in .node-version (meant for Render too; KAN-1134 — the test
 # tests/test_kan1134_one_node_major.py holds this FROM line to it), the same
 # build env apart from VITE_OUTBOX_WORKER_ABSENT (compose provisions the worker).
 

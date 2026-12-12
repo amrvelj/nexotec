@@ -8,8 +8,8 @@ paths:
 ---
 <!-- Maintainer note. PRD-Sales v2 (S-D10); ADR-041/046/047/049/050/051/052/057/063/065/083/086/088/098/109/135.
 KAN-615 (2026-11-13) cut it to the invariants: screens in sales-screens.md, reconciliation in
-sales-reconciliation.md; KAN-1138 (2026-12-12) moved the seller and the contract rules to
-sales-seller.md and sales-contracts.md (the full-stack sales scenario's budget). Last verified against main@ddd3bda (2026-12-07). -->
+sales-reconciliation.md; KAN-1138 (2026-12-12) moved the contract-only rules to sales-contracts.md (the
+full-stack sales scenario's budget); what binds offer or trade-in code too stays here. Last verified against main@ddd3bda (2026-12-07). -->
 
 # Sales: offers, contracts, pricing, documents
 
@@ -32,7 +32,7 @@ sales-seller.md and sales-contracts.md (the full-stack sales scenario's budget).
   (ADR-052 addendum). An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy, never
   refreshed. Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
-- **ADR-050** — the legacy contract (`legacy_sale`) and **ADR-347**'s reopen of a contract cancelled before signing: `sales-contracts.md`.
+- **ADR-050**'s legacy contract and **ADR-347**'s reopen: `sales-contracts.md`.
 - **A contract starts from exactly one of an offer, a contact or a stock car**.
   From a car it is a pending contract with that car (Path A, in the creating transaction); the
   buyer is picked inside it through the one `offer.apply_contact_change` both hosts use.
@@ -59,17 +59,36 @@ sales-seller.md and sales-contracts.md (the full-stack sales scenario's budget).
   line items.
 
 ## The responsible seller (Anto)
-`owner_user_id` + label on offer, contract and deal (rule 2) — who it is, the PATCH `ownerUserId`, the
-hand-over and the labels: `sales-seller.md`.
+- `owner_user_id` + label on offer, contract and deal (rule 2): the creator by default when they
+  act in the Betrieb (`platform.public.get_active_user_acting_in` — homed or an active member,
+  active or invited; the contact advisor's rule too), a colleague after a hand-over, nobody once a
+  leaver's deals went to the unassigned queue (open offers and pending contracts; drafts stay
+  hidden). `created_by` stays who typed it (A-RULE-5). The PATCH takes `ownerUserId` (422 for
+  someone who cannot act there); alone, also on an open offer without a live contract and on a
+  pending contract priced without inputs. A contract takes its offer's seller only while that
+  seller is active or invited, else its creator. `services/ownership.py` is Sales' ownership
+  provider (`platform-users.md`, D-A-35). The labels follow a rename overnight
+  (`events-worker.md`); the buyer's name and language move on open work only, signed work keeps
+  its name, and an offer with a live contract of its own buyer mirrors it. `contact_locality`
+  stays unfilled (ruled).
 
 ## Price and VAT (ADR-057)
 One gross price (vehicle sales, ADR-212), the printed VAT line (ADR-098), the fiktiver Vorsteuerabzug, the pricing bounds
 and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
 
 ## Contract rules
-Confirmation, the purchase gate, pending versus frozen (ADR-083), row locks on every write route, the
-compensation and ADR-065's gates: `sales-contracts.md`. **Never give the contract a second copy of a
-pricing rule** — its edits run the offer's own code (`PricedDeal`, `deal_editing`).
+The rest: `sales-contracts.md`. **Never give the contract a second copy of a pricing rule** — its
+edits run the offer's own code (`PricedDeal`, `deal_editing`). These bind the offer too:
+- **Every offer and contract route that changes the row loads it `for_update`**, so the second
+  of two saves is a stale-version 409 — If-Match alone would let an edit
+  land after signing. A trade-in save is one transaction holding that lock to its commit
+  (`test_sales_trade_in_lock.py`).
+- An edit publishes no event — except a deal starting to hold a configuration id, which publishes
+  `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`).
+- `TradeInRequest.contactId` is deprecated: ignored but for its 404 (Anto, KAN-562).
+- **ADR-065** — a credit block stops contract confirmation, not the offer; an address-less
+  contact is gated at confirmation (D-20). Do-not-contact refuses the offer, a contract straight
+  from the contact, an attach and every confirmation; a merged contact every attach.
 
 ## Documents
 Rendering, wording and sending: `sales-documents.md`.
