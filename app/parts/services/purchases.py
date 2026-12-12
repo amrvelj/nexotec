@@ -446,7 +446,7 @@ def order_for_purposes(
     )
     if answer is not None:
         found = _ordered_from(db, dealership_id=dealership_id, answer=answer)
-        db.rollback()  # it read and wrote nothing; like every replay, it leaves no transaction open
+        db.rollback()  # a replay reads what it answers, then leaves no transaction open
         return found
     # Lock order (locks.py): the supplier's contact → the master data → the purposes → rows.
     supplier = ensure_supplier_row(
@@ -458,8 +458,9 @@ def order_for_purposes(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="order_for_purposes", body=body
     )
     if answer is not None:
+        found = _ordered_from(db, dealership_id=dealership_id, answer=answer)
         db.rollback()
-        return _ordered_from(db, dealership_id=dealership_id, answer=answer)
+        return found
     purposes = purchase_reads.purposes_by_reference(db, dealership_id, by_reference)
     for reference, purpose in by_reference.items():
         superseded = _superseded(purposes.get(reference), purpose.sequence)
@@ -611,8 +612,9 @@ def order_for_purposes(
         body=body,
         answer={"purchaseOrderId": str(order.id), "shareIds": [str(share.id) for share in made]},
     )
+    placed = Ordered(purchase_order_id=order.id, purchase_order_number=order.number, shares=views)
     db.commit()
-    return Ordered(purchase_order_id=order.id, purchase_order_number=order.number, shares=views)
+    return placed
 
 
 def _ordered_from(db: Session, *, dealership_id: uuid.UUID, answer: dict[str, Any]) -> Ordered:
@@ -657,14 +659,15 @@ def mark_arrived(
     lock_purposes(db, dealership_id, [purpose_reference])
     answer = _replayed(db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="mark_arrived", body=body)
     if answer is not None:
-        db.rollback()
         arrival = db.get(PurchaseMovement, uuid.UUID(answer["arrivalId"]))
         assert arrival is not None and arrival.share_id is not None
         share = db.get(PurchaseShare, arrival.share_id)
         assert share is not None
-        return Arrived(
+        replayed = Arrived(
             arrival_id=arrival.id, share=purchase_reads.view(db, share), quantity_surplus=arrival.quantity_surplus
         )
+        db.rollback()
+        return replayed
     purpose = purchase_reads.purposes_by_reference(db, dealership_id, [purpose_reference]).get(purpose_reference)
     superseded = _superseded(purpose, sequence)
     if superseded is not None:
@@ -799,12 +802,13 @@ def take_back_arrival(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="take_back_arrival", body=body
     )
     if answer is not None:
-        db.rollback()
         replayed = db.get(PurchaseMovement, arrival_id)
         assert replayed is not None and replayed.share_id is not None
         share = db.get(PurchaseShare, replayed.share_id)
         assert share is not None
-        return ArrivalTakenBack(arrival_id=arrival_id, share=purchase_reads.view(db, share))
+        taken_back = ArrivalTakenBack(arrival_id=arrival_id, share=purchase_reads.view(db, share))
+        db.rollback()
+        return taken_back
     purpose = purchase_reads.purposes_by_reference(db, dealership_id, [purpose_reference]).get(purpose_reference)
     superseded = _superseded(purpose, sequence)
     if superseded is not None:
@@ -939,10 +943,11 @@ def change_expected_date(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="change_expected_date", body=body
     )
     if answer is not None:
-        db.rollback()
         share = db.get(PurchaseShare, uuid.UUID(answer["shareId"]))
         assert share is not None
-        return purchase_reads.view(db, share)
+        found_share = purchase_reads.view(db, share)
+        db.rollback()
+        return found_share
     purpose = purchase_reads.purposes_by_reference(db, dealership_id, [purpose_reference]).get(purpose_reference)
     superseded = _superseded(purpose, sequence)
     if superseded is not None:
@@ -1018,5 +1023,6 @@ def change_expected_date(
         body=body,
         answer={"shareId": str(share.id)},
     )
+    answer_share = purchase_reads.view(db, share)
     db.commit()
-    return purchase_reads.view(db, share)
+    return answer_share

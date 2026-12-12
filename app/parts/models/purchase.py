@@ -319,7 +319,8 @@ class PurchaseMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
     )
 
     purchase_order_line_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, index=True)
-    # The share the movement was for; none for a new expected date (the line's, every share's).
+    # The share the movement was for; for a new expected date, the share of the line whose order
+    # asked for it (the date is the line's, and every share's version rises with it).
     share_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     kind: Mapped[MovementKind] = mapped_column(StoredEnum(MovementKind, length=32), nullable=False)
     reverses_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)

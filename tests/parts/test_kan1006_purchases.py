@@ -252,6 +252,8 @@ def test_a_new_expected_date_is_kept_with_name_and_time_and_every_order_on_the_l
     assert moved.expected_date == later
     told = _facts(db_session, "parts.purchase_share.expected_date_changed")
     assert sorted(fact["orderNumber"] for fact in told) == ["SA-2026-00042", "SA-2026-00043"]
+    # Every share of the line changed: each one's version rose, not only the asking line's.
+    assert sorted(fact["shareVersion"] for fact in told) == [2, 2]
     assert {fact["expectedDate"] for fact in told} == {later.isoformat()}
     (movement,) = db_session.scalars(
         select(PurchaseMovement).where(PurchaseMovement.kind == "expected_date_changed")
@@ -443,8 +445,10 @@ def test_a_line_bought_for_one_car_is_not_bought_again_for_another(db_session, g
     with pytest.raises(ConflictError) as refused:
         b.order(db_session, g, b.line(g.pads, 1, b.share(g.purpose(brakes, vehicle_id=other_car), 1)))
     assert refused.value.details["reason"] == "parts_purchase_purpose_car_changed"
-    db_session.rollback()
-    # Refused before anything was written or a number taken.
+    # Refused before anything was written or a number taken: the session holds no second purchase
+    # order waiting to be committed (asked before any rollback of the test's own).
+    assert db_session.scalar(select(func.count()).select_from(PurchaseOrder)) == 1
+    db_session.commit()
     assert db_session.scalar(select(func.count()).select_from(PurchaseOrder)) == 1
 
 
@@ -457,3 +461,36 @@ def test_the_journal_refuses_update_and_delete(db_session, engine, g):
     assert ordered
     assert_update_refused(engine, "parts_purchase_movement", movement_id, "quantity_to_share", 5)
     assert_delete_refused(engine, "parts_purchase_movement", movement_id)
+
+
+def test_no_call_leaves_a_transaction_open_on_the_session_it_was_handed(db_session, g):
+    """Each call commits or rolls back what it did, replays included, and reads nothing after."""
+
+    brakes = uuid.uuid4()
+    purpose = g.purpose(brakes)
+    order_key = b.key("order")
+    calls = []
+    first = b.order(db_session, g, b.line(g.pads, 4, b.share(purpose, 4)), idempotency_key=order_key)
+    calls.append(("order", db_session.in_transaction()))
+    b.order(db_session, g, b.line(g.pads, 4, b.share(purpose, 4)), idempotency_key=order_key)
+    calls.append(("order replayed", db_session.in_transaction()))
+    line_id = first.shares[0].purchase_order_line_id
+    sequence, key = g.next_sequence(brakes), b.key("arrived")
+    arrived = b.arrive(db_session, g, brakes, line_id, 2, sequence=sequence, idempotency_key=key)
+    calls.append(("arrived", db_session.in_transaction()))
+    b.arrive(db_session, g, brakes, line_id, 2, sequence=sequence, idempotency_key=key)
+    calls.append(("arrived replayed", db_session.in_transaction()))
+    sequence, key = g.next_sequence(brakes), b.key("date")
+    later = b.today() + dt.timedelta(days=4)
+    b.new_date(db_session, g, brakes, line_id, later, sequence=sequence, idempotency_key=key)
+    calls.append(("new date", db_session.in_transaction()))
+    b.new_date(db_session, g, brakes, line_id, later, sequence=sequence, idempotency_key=key)
+    calls.append(("new date replayed", db_session.in_transaction()))
+    sequence, key = g.next_sequence(brakes), b.key("take_back")
+    b.take_back(db_session, g, brakes, arrived.arrival_id, sequence=sequence, idempotency_key=key)
+    calls.append(("taken back", db_session.in_transaction()))
+    b.take_back(db_session, g, brakes, arrived.arrival_id, sequence=sequence, idempotency_key=key)
+    calls.append(("taken back replayed", db_session.in_transaction()))
+    b.arrive(db_session, g, brakes, line_id, 1, sequence=1)
+    calls.append(("superseded", db_session.in_transaction()))
+    assert [name for name, open_ in calls if open_] == []
