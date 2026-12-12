@@ -19266,6 +19266,11 @@ export interface components {
             /** Dropoffat */
             dropOffAt?: string | null;
             /**
+             * Hasanswerablejob
+             * @default false
+             */
+            hasAnswerableJob?: boolean;
+            /**
              * Id
              * Format: uuid
              */
@@ -19377,6 +19382,11 @@ export interface components {
             driver?: components["schemas"]["PartyRead"] | null;
             /** Dropoffat */
             dropOffAt?: string | null;
+            /**
+             * Hasanswerablejob
+             * @default false
+             */
+            hasAnswerableJob?: boolean;
             /**
              * Id
              * Format: uuid

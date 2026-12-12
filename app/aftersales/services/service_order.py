@@ -129,6 +129,24 @@ def waiting_for_answer_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.
     )
 
 
+def answerable_order_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+    """KAN-1136: the orders with a group that can take an answer — a live job not stopped (D8
+    lists exactly those; a group without a position can, check 150). The row menu disables
+    «Antwort erfassen» on the others."""
+
+    if not order_ids:
+        return set()
+    return set(
+        db.scalars(
+            select(ServiceOrderJob.service_order_id).where(
+                ServiceOrderJob.service_order_id.in_(order_ids),
+                ServiceOrderJob.stopped_at.is_(None),
+                live_job(),
+            )
+        )
+    )
+
+
 # The chips of D1 this slice can work out today. «Arriving today» and «pick-up today» ask the
 # appointment (KAN-812; decision 323: a list of a day is a question to the appointment, never a
 # flag at a booking); «in the workshop» is worked out from the stay (KAN-813's ticket keeps it).

@@ -94,3 +94,31 @@ describe('KAN-950: the order page leads with the step the order is at', () => {
     expect(answer).toBeEnabled()
   })
 })
+
+// KAN-1136 (ADR-061): the overflow carries the row menu; with no group that can take an answer,
+// «Antwort erfassen» there is disabled with the reason D8 would have opened on.
+describe('KAN-1136: the overflow does not open D8 on a dead end', () => {
+  const recordAnswer = (n: string) => n.startsWith(t('serviceOrder.actions.recordAnswer'))
+
+  it('every group stopped: «Antwort erfassen» is disabled with «Keine Gruppe kann eine Antwort erhalten»', async () => {
+    const user = userEvent.setup()
+    install(order({ jobs: order().jobs.map((job) => ({ ...job, stopped: true })) }))
+    renderPage()
+
+    await screen.findByText('WA-2026-0406')
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeDisabled()
+    expect(screen.getByText(t('serviceOrder.answer.noJobs'))).toBeInTheDocument()
+  })
+
+  it('a group that can take an answer: the overflow entry is enabled', async () => {
+    const user = userEvent.setup()
+    install(order())
+    renderPage()
+
+    await screen.findByText('WA-2026-0406')
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeEnabled()
+    expect(screen.queryByText(t('serviceOrder.answer.noJobs'))).not.toBeInTheDocument()
+  })
+})

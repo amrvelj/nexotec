@@ -283,6 +283,31 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
     expect(screen.getByText(i18n.t('serviceOrder.noShow.refusal.service_order_no_show_no_appointment'))).toBeInTheDocument()
   })
 
+  it('KAN-1136: a row whose order has no group that can take an answer disables «Antwort erfassen» with its reason', async () => {
+    install(ALL_GATED_CAPABILITIES, [summary({ hasAnswerableJob: false })])
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+
+    const recordAnswer = (n: string) => n.startsWith(i18n.t('serviceOrder.actions.recordAnswer'))
+    expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeDisabled()
+    expect(screen.getByText(i18n.t('serviceOrder.answer.noJobs'))).toBeInTheDocument()
+  })
+
+  it('KAN-1136: a row whose order has a group that can take an answer keeps «Antwort erfassen» enabled', async () => {
+    install(ALL_GATED_CAPABILITIES, [summary()])
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }))
+
+    const recordAnswer = (n: string) => n.startsWith(i18n.t('serviceOrder.actions.recordAnswer'))
+    expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeEnabled()
+  })
+
   it('KAN-812: a chip asks the server for the orders arriving today, and lives in the URL', async () => {
     const backend = install()
     const user = userEvent.setup()
