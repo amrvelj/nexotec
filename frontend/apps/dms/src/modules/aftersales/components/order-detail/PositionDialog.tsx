@@ -451,7 +451,7 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
                   {item.time
                     ? `${item.text} · ${formatLabourTime(t, item.time.quantity, item.time.unit)}`
                     : item.article
-                      ? `${item.article.number} · ${item.text} · ${formatNumber(decimal(item.article.quantity))}${item.article.unitName ? ` ${item.article.unitName}` : ''}`
+                      ? `${item.article.number} · ${item.text || item.article.name} · ${formatNumber(decimal(item.article.quantity))}${item.article.unitName ? ` ${item.article.unitName}` : ''}`
                       : item.text}
                 </Text>
               ))}

@@ -54,7 +54,11 @@ longer takes the quantity refuses the whole copy (409
 It is held only when the job is accepted — the hold comes with AS2-04
 (KAN-965). From a sister Betrieb, an article is found in the target by its
 number (an article is the Betrieb's own); a package one of whose articles the
-target lacks is skipped whole (`article_missing`).
+target lacks is skipped whole (`article_missing`), as is one whose quantity
+the target's unit does not take (`article_quantity_unfit`) —
+`service_catalogue_copier.py`. An article position typed without a text
+keeps it empty: the job takes the article's name of that day, as a typed
+line does.
 
 The caller (the API) checks the role, the Betrieb and the module. Every
 write is audited; writes commit here.
@@ -195,7 +199,7 @@ def get_package_or_404(
 # --- validation -------------------------------------------------------------------------------
 
 
-def _clean(value: str) -> str:
+def clean_text(value: str) -> str:
     return " ".join((value or "").split())
 
 
@@ -203,8 +207,8 @@ def _refuse(reason: str, message: str, **details: Any) -> UnprocessableEntityErr
     return UnprocessableEntityError(message, details={"reason": reason, **details})
 
 
-def _clean_name(name: str) -> str:
-    cleaned = _clean(name)
+def clean_name(name: str) -> str:
+    cleaned = clean_text(name)
     if not cleaned:
         raise _refuse("service_package_name_required", "A service package needs a name.")
     if len(cleaned) > PACKAGE_NAME_LENGTH:
@@ -214,7 +218,7 @@ def _clean_name(name: str) -> str:
     return cleaned
 
 
-def _clean_translations(translations: dict[str, str] | None) -> dict[str, str] | None:
+def clean_translations(translations: dict[str, str] | None) -> dict[str, str] | None:
     """Only the languages given (ruling 176); an empty one is dropped."""
 
     if not translations:
@@ -224,7 +228,7 @@ def _clean_translations(translations: dict[str, str] | None) -> dict[str, str] |
         code = str(getattr(language, "value", language))
         if code not in _LANGUAGES:
             raise _refuse("service_package_name_language", f"{code!r} is no language of Nexotec.")
-        name = _clean(value)
+        name = clean_text(value)
         if len(name) > PACKAGE_NAME_LENGTH:
             raise _refuse(
                 "service_package_name_too_long",
@@ -242,9 +246,9 @@ def _places(value: Decimal) -> int:
 
 def _check_position(index: int, data: PackagePositionInput) -> str:
     """The shape of one position (table 3.10); returns its cleaned text — for an article, empty
-    means the article's name."""
+    means the article's name on the day the package is put onto a job, so it is kept empty."""
 
-    position_text = _clean(data.text)
+    position_text = clean_text(data.text)
     if data.kind is PackagePositionKind.ARTICLE:
         if len(position_text) > POSITION_TEXT_LENGTH:
             raise _refuse(
@@ -416,10 +420,8 @@ def _write_positions(
     now = utcnow()
     written: list[ServicePackagePosition] = []
     for index, item in enumerate(data, start=1):
+        # An article's empty text stays empty: the job takes the article's name of that day.
         position_text = _check_position(index, item)
-        if item.kind is PackagePositionKind.ARTICLE and not position_text:
-            assert item.article_id is not None
-            position_text = articles[item.article_id].name[:POSITION_TEXT_LENGTH]
         position = ServicePackagePosition(
             tenant_id=package.tenant_id,
             package_id=package.id,
@@ -470,7 +472,7 @@ def _write_positions(
     return written
 
 
-def _unit_in_force(db: Session, dealership_id: uuid.UUID) -> Callable[[], tuple[LabourTimeUnit, Decimal | None]]:
+def unit_in_force_of(db: Session, dealership_id: uuid.UUID) -> Callable[[], tuple[LabourTimeUnit, Decimal | None]]:
     """O18/O19 of the Betrieb itself (a package is Betrieb-wide), read once when first needed."""
 
     cache: list[tuple[LabourTimeUnit, Decimal | None]] = []
@@ -499,8 +501,8 @@ def _prepare(db: Session, dealership_id: uuid.UUID, data: PackageInput, *,
              held: set[uuid.UUID] | None = None) -> _Prepared:
     """`held`: the articles the package holds now (a change keeps an article set inactive since)."""
 
-    name = _clean_name(data.name)
-    translations = _clean_translations(data.name_translations)
+    name = clean_name(data.name)
+    translations = clean_translations(data.name_translations)
     for index, item in enumerate(data.positions, start=1):
         _check_position(index, item)
     category_ids = {item.labour_category_id for item in data.positions if item.labour_category_id is not None}
@@ -535,7 +537,7 @@ def create_package(
     db.flush()
     positions = _write_positions(
         db, package=package, old=[], data=data.positions, actor_id=actor_id,
-        unit_in_force=_unit_in_force(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
+        unit_in_force=unit_in_force_of(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
     )
     record_audit_event(
         db, entity_type=ENTITY_TYPE, entity_id=package.id, tenant_id=dealership_id, action="create",
@@ -581,7 +583,7 @@ def change_package(
     package.name, package.name_translations, package.is_active = name, translations, data.is_active
     positions = _write_positions(
         db, package=package, old=old, data=data.positions, actor_id=actor_id,
-        unit_in_force=_unit_in_force(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
+        unit_in_force=unit_in_force_of(db, dealership_id), labels=prepared.labels, articles=prepared.articles,
     )
     after = snapshot(package, positions)
     if after == before:
@@ -671,7 +673,9 @@ def copy_package_onto_job(
             job_id=job.id,
             sort_index=(last or 0) + offset,
             kind=_JOB_KIND[item.kind],
-            text=item.text,
+            # An article's empty text is its name of that day (as a typed line takes it).
+            text=item.text or (articles[item.article_id].name[:POSITION_TEXT_LENGTH]
+                               if item.article_id is not None else item.text),
             check_needed=item.check_needed,
             created_by=actor_id,
             updated_by=actor_id,

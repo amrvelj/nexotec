@@ -16,7 +16,7 @@ hands out these plain values, never a mapped class.
   `article_for_line` gives it. A query without a word finds nothing.
 - **`article_labels`**: the number and name of articles, for the nightly refresh of the order's
   copies (rule 2's three-column pattern).
-- **`article_for_package`** (KAN-964 PR-6; slice 2, section 3.10): an article as the service
+- **`articles_for_package`** (KAN-964 PR-6; slice 2, section 3.10): an article as the service
   catalogue keeps it — number, name, unit and whether it takes decimals, active or not. No
   location and no price: a package is Betrieb-wide and its article is priced on the job, at the
   order's location, with the price of that day (check 151). None for an id that is not an article

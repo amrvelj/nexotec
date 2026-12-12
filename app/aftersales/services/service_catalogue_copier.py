@@ -18,16 +18,16 @@ from app.aftersales.models.service_package import PackagePositionKind, ServicePa
 from app.aftersales.services.service_packages import (
     PackageInput,
     PackagePositionInput,
-    _clean,
-    _clean_name,
-    _clean_translations,
-    _unit_in_force,
     change_package,
+    clean_name,
+    clean_text,
+    clean_translations,
     create_package,
     list_packages,
     lock_catalogue,
     positions_of,
     snapshot,
+    unit_in_force_of,
 )
 from app.core import configuration_copy as seam
 from app.core.configuration_copy import CopiedItem
@@ -53,7 +53,7 @@ def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per
     wanted = [
         ServicePackagePosition(
             kind=item.kind,
-            text=_clean(item.text),
+            text=clean_text(item.text),
             labour_category_id=item.labour_category_id,
             time_quantity=item.time,
             time_unit=item.time_unit,
@@ -66,8 +66,8 @@ def _predicted(db: Session, mine: ServicePackage | None, data: PackageInput, per
     ]
     after = {
         **snapshot(mine, wanted),
-        "name": _clean_name(data.name),
-        "nameTranslations": _clean_translations(data.name_translations),
+        "name": clean_name(data.name),
+        "nameTranslations": clean_translations(data.name_translations),
         "isActive": data.is_active,
     }
     return seam.UNCHANGED if after == snapshot(mine, positions_of(db, [mine.id])[mine.id]) else seam.OVERWRITTEN
@@ -200,7 +200,7 @@ class ServiceCatalogueCopier:
         # The target's unit decides the quantity (section 3.1): read once, checked per position.
         target_units = articles_for_package(db, dealership_id=target_dealership_id,
                                             article_ids=set(target_articles.values()))
-        unit, per_hour = _unit_in_force(db, target_dealership_id)()
+        unit, per_hour = unit_in_force_of(db, target_dealership_id)()
         # KAN-863: what this copy's platform subsets bring (a dry run only).
         arriving_categories = {
             str(name).lower() for name in arriving.get(seam.ARRIVING_LABOUR_RATE_CATEGORIES, {})

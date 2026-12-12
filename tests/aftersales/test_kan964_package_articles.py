@@ -102,7 +102,8 @@ def test_a_package_holds_an_article_and_its_quantity_and_names_it_like_the_artic
                        _article_position(article, "1", text="Reserve-Wischerblatt"))
 
     first, second = package["positions"]
-    assert (first["kind"], first["text"]) == ("article", "Wischerblatt")  # empty text: the article's name
+    # An empty text stays empty: the job takes the article's name of that day (ADR-353).
+    assert (first["kind"], first["text"]) == ("article", "")
     assert first["article"] == {"articleId": article["id"], "number": "WB-600", "name": "Wischerblatt",
                                 "quantity": "2.000", "unitName": "Stk", "unitTakesDecimals": False,
                                 "articleActive": True}
@@ -243,6 +244,22 @@ def test_check_151_an_article_without_a_price_or_inactive_since_refuses_the_whol
     assert _article_lines(order, job_id) == []  # whole or not at all
 
 
+def test_an_article_without_its_own_text_lands_with_its_name_of_that_day(client, db_session, betrieb, piece, group):
+    """An article position typed without a text keeps it empty: the job takes the article's name on
+    the day the package is put on, as a typed line does — never the name of the day it was saved."""
+
+    article = _article(client, betrieb, unit=piece, group=group, listPrice="20.00")
+    package = _package(client, betrieb, _article_position(article, "2"),
+                       _article_position(article, "1", text="Reserve-Wischerblatt"))
+    _ok(client.patch(_parts(betrieb, f"articles/{article['id']}"), json={"name": "Wischerblatt 600 mm"},
+                     headers={**_boss(betrieb), "If-Match": str(article["version"])}))
+    order, job_id = _job_order(client, db_session, betrieb)
+
+    order = _ok(_put_on_job(client, betrieb, order, job_id, package["id"]), 201)
+
+    assert [p["text"] for p in _article_lines(order, job_id)] == ["Wischerblatt 600 mm", "Reserve-Wischerblatt"]
+
+
 def test_a_unit_that_no_longer_takes_the_packages_quantity_refuses_the_copy(client, db_session, betrieb, group):
     litre = _ok(client.post(_parts(betrieb, "units"), json={"name": "l", "takesDecimals": True},
                             headers=_boss(betrieb)), 201)
@@ -366,6 +383,8 @@ def test_a_sister_betriebs_copy_finds_the_article_by_its_number_or_skips_the_pac
         (package,) = catalogue.list_packages(db, dealership_id=uuid.UUID(target))
         (position,) = catalogue.positions_of(db, [package.id])[package.id]
         assert (position.article_id, position.quantity) == (in_target_article, Decimal("2.000"))
+        # No text of its own: the source's article name is not carried into the target.
+        assert position.text == ""
 
 
 def test_a_sister_copy_skips_a_package_whose_quantity_the_targets_unit_does_not_take(client, engine):

@@ -39,7 +39,7 @@ _BATCH = 500
 
 def refresh_package_labels(db: Session, *, commit: Callable[[], None] | None = None) -> PackageLabelReport:
     """Re-reads every package position's labour-category name through
-    `platform.public`, in id order, one commit per batch read FOR NO KEY UPDATE
+    `platform.public` and every article's number and name through `parts.public` (KAN-964 PR-6), in id order, one commit per batch read FOR NO KEY UPDATE
     SKIP LOCKED. A copy refreshed on purpose: no package version moves. A
     category that names nothing is left alone (reconciliation reports it)."""
 
