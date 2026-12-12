@@ -22,7 +22,8 @@ rises; `shares_of` the shares as the order draws them; `purchase_places` where e
 lies, with its value (section 3.11). For the worker's heartbeat: the age of the stalest supplier
 and location label (`oldest_supplier_label_age_seconds`, `oldest_location_label_age_seconds`,
 ADR-267). For the type generator: the articles
-list's grid schema (`article_grid_schema`).
+list's grid schema (`article_grid_schema`). For Aftersales' nightly reconciliation only (KAN-1141,
+ADR-107): `article_not_of_dealership`, a line naming no article of its Betrieb.
 """
 
 from app.parts.models.purchase import PlacedVia
@@ -58,6 +59,7 @@ from app.parts.services.purchase_values import (
     Superseded,
 )
 from app.parts.services.purchases import change_expected_date, mark_arrived, order_for_purposes, take_back_arrival
+from app.parts.services.reconciliation_targets import article_not_of_dealership
 from app.parts.services.setup_checklist import article_groups_checklist_item
 from app.parts.services.suppliers import oldest_supplier_label_age_seconds
 
@@ -84,6 +86,7 @@ __all__ = [
     "article_grid_schema",
     "article_groups_checklist_item",
     "article_labels",
+    "article_not_of_dealership",
     "articles_for_package",
     "change_expected_date",
     "check_quantity",

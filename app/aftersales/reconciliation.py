@@ -33,6 +33,12 @@ The responsible advisor (KAN-866): the order names a user who exists, and an
 open order never names a deactivated one (D-A-35: a leaver's open orders are
 handed over; the module's reconciliation reports one left behind).
 
+The article on a line (KAN-1141; KAN-964 PR-4): every row that names a Parts article
+(`ARTICLE_TABLES`: the order's positions, the answer's copy of them and the service catalogue's
+package positions) must name an article of its own Betrieb — one that is missing or another
+Betrieb's is reported, whatever the order's state (Parts never deletes an article, so a finding
+is a row written wrong). The label refresh leaves such a row alone (`unresolved`); this reports it.
+
 Not checked here: a position's `labour_rate_id`, which names a platform rate
 or agreement row by `rate_source` and is provenance, never read back (a rate
 row is never deleted, ruling 178).
@@ -73,6 +79,7 @@ from app.aftersales.models.stay_payment import ServiceStayPayment
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.parts.public import article_not_of_dealership
 from app.planning.public import booking_reference_check, booking_starts_elsewhere
 from app.platform.public import (
     actor_reference_checks,
@@ -116,6 +123,24 @@ _CONTACT_COLUMNS: tuple[InstrumentedAttribute[Any], ...] = (
 
 
 _OPEN = (ServiceOrderState.DRAFT, ServiceOrderState.ACCEPTED)
+
+
+# KAN-1141: every Aftersales table naming a Parts article (rule 2's three-column pattern).
+# `tests/aftersales/test_kan1141_article_reconciliation.py` fails on a mapped `article_id`
+# missing here — a new table naming an article joins this tuple with its column.
+# The answer's lines are an append-only copy of the job's (KAN-1005): reported, never touched.
+# The service catalogue's article positions arrived with KAN-964 PR-6.
+_ArticleTable = type[ServiceOrderPosition] | type[ServiceOrderJobAnswerLine] | type[ServicePackagePosition]
+ARTICLE_TABLES: tuple[_ArticleTable, ...] = (ServiceOrderPosition, ServiceOrderJobAnswerLine, ServicePackagePosition)
+
+
+def _names_an_article_outside_the_betrieb(model: _ArticleTable) -> StateCheck:
+    return StateCheck(
+        label=f"{model.__tablename__}.article_id names no article of its business",
+        source_model=model,
+        source_row_id_column=model.id,
+        where=lambda: article_not_of_dealership(model.article_id, model.tenant_id, correlate=model),
+    )
 
 
 def _live() -> ColumnElement[bool]:
@@ -272,6 +297,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_fk_column=ServicePackagePosition.labour_category_id,
         nullable=True,  # a text position names none
     ),
+    *(_names_an_article_outside_the_betrieb(model) for model in ARTICLE_TABLES),
     *(_names_a_merged_contact(column) for column in _CONTACT_COLUMNS),
     *(_names_a_contact_outside_the_group(column) for column in _CONTACT_COLUMNS),
     StateCheck(

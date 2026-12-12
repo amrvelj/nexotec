@@ -383,6 +383,8 @@ _READS = {
     "app.parts.public.search_articles",
     "app.parts.public.article_labels",
     "app.parts.public.check_quantity",
+    # KAN-1141: builds the NOT EXISTS Aftersales' nightly reconciliation runs; reads nothing itself.
+    "app.parts.public.article_not_of_dealership",
     # KAN-964 PR-6: the service catalogue's article — as a package keeps it, the catalogue's search,
     # and a sister Betrieb's article by its number — SELECTs of Parts' rows.
     "app.parts.public.articles_for_package",
