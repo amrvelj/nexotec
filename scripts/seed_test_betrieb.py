@@ -578,13 +578,15 @@ def _signed_in_as_manager(
             raise _Refused("Signing in as the Geschäftsführer", response)
         yield client
     finally:
-        client.post("/v1/auth/logout")
-        client.close()
-        for logger, level in zip(quiet, levels, strict=True):
-            logger.setLevel(level)
-        application.dependency_overrides.clear()
-        application.dependency_overrides.update(saved)
-        _SET_UP_SESSION_FACTORY.pop()
+        try:
+            client.post("/v1/auth/logout")
+        finally:  # a sign-out that raises still leaves the application as the set-up found it
+            client.close()
+            for logger, level in zip(quiet, levels, strict=True):
+                logger.setLevel(level)
+            application.dependency_overrides.clear()
+            application.dependency_overrides.update(saved)
+            _SET_UP_SESSION_FACTORY.pop()
 
 
 def _business(api: _Api, missing: set[str]) -> None:

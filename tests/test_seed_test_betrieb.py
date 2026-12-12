@@ -801,6 +801,30 @@ def test_the_set_up_leaves_the_applications_overrides_as_it_found_them(seed, cli
     assert fastapi_app.dependency_overrides == before
 
 
+def test_a_sign_out_that_fails_still_leaves_the_applications_overrides_as_it_found_them(seed, client, monkeypatch):
+    real_load = seed_test_betrieb._load_application
+
+    def with_a_broken_sign_out():
+        test_client, application = real_load()
+
+        class BrokenSignOut(test_client):
+            def post(self, url, *args, **kwargs):
+                if url == "/v1/auth/logout":
+                    raise RuntimeError("the sign-out broke")
+                return super().post(url, *args, **kwargs)
+
+        return BrokenSignOut, application
+
+    monkeypatch.setattr(seed_test_betrieb, "_load_application", with_a_broken_sign_out)
+    before = dict(fastapi_app.dependency_overrides)
+
+    with pytest.raises(RuntimeError, match="the sign-out broke"):
+        seed()
+
+    assert fastapi_app.dependency_overrides == before
+    assert not seed_test_betrieb._SET_UP_SESSION_FACTORY, "the set-up's database is let go of too"
+
+
 def test_the_set_up_lets_go_of_the_database_it_ran_on(seed, _postgres_schema):
     """KAN-1140's fault, here in the seed: FastAPI keeps every dependency override it has seen
     (`lru_cache` keyed by the callable), so an override made per run would keep that run's session
