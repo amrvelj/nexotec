@@ -104,7 +104,8 @@ def merge_articles(
 
     if survivor_id == merged_id:
         raise UnprocessableEntityError(
-            "An article is not merged into itself.", details={"reason": "parts_article_merge_itself", "field": "articleId"}
+            "An article is not merged into itself.",
+            details={"reason": "parts_article_merge_itself", "field": "articleId"},
         )
     contacts = _moving_contacts(db, merged_id)
     lock_supplier_contacts(db, contacts)
@@ -222,7 +223,9 @@ def _move_supplier_numbers(db: Session, *, merged: Article, survivor: Article) -
         db.scalars(select(ArticleSupplierNumber.supplier_id).where(ArticleSupplierNumber.article_id == survivor.id))
     )
     for number in db.scalars(
-        select(ArticleSupplierNumber).where(ArticleSupplierNumber.article_id == merged.id).order_by(ArticleSupplierNumber.id)
+        select(ArticleSupplierNumber)
+        .where(ArticleSupplierNumber.article_id == merged.id)
+        .order_by(ArticleSupplierNumber.id)
     ):
         if number.supplier_id in standing:
             db.delete(number)

@@ -83,6 +83,8 @@ class Share:
     quantity_cost_unknown: Decimal
     expected_date: dt.date
     arrivals: tuple[Arrival, ...]
+    # Rises with every change of the share; a fact carries it (ADR-356 (4)).
+    version: int
 
     @property
     def quantity_on_the_way(self) -> Decimal:

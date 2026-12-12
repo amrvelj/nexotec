@@ -53,7 +53,10 @@ from app.platform.public import is_platform_dealership
 router = APIRouter(
     tags=["parts-master-data"],
     route_class=IdempotentRoute,
-    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
+    dependencies=[
+        Depends(require_entitlement(ModuleCode.AFTERSALES)),
+        Depends(require_module_read(ReadModule.WORKSHOP)),
+    ],
 )
 
 _BASE = "/dealerships/{dealership_id}/parts"
@@ -148,7 +151,12 @@ def _change(
 
 
 def _delete(
-    spec: lists.ListSpec, db: Session, dealership_id: uuid.UUID, principal: Principal, entry_id: uuid.UUID, if_match: int
+    spec: lists.ListSpec,
+    db: Session,
+    dealership_id: uuid.UUID,
+    principal: Principal,
+    entry_id: uuid.UUID,
+    if_match: int,
 ) -> Response:
     guard(db, dealership_id, principal)
     lists.delete_entry(
@@ -164,12 +172,17 @@ def _delete(
 @router.get(f"{_BASE}/units", response_model=PartsUnitList)
 def list_units(dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)):
     guard(db, dealership_id, principal)
-    return PartsUnitList(items=[_unit(entry) for entry in lists.list_entries(db, lists.UNITS, dealership_id=dealership_id)])
+    return PartsUnitList(
+        items=[_unit(entry) for entry in lists.list_entries(db, lists.UNITS, dealership_id=dealership_id)]
+    )
 
 
 @router.post(f"{_BASE}/units", response_model=PartsUnitRead, status_code=201)
 def create_unit(
-    dealership_id: uuid.UUID, body: PartsUnitCreate, principal: Principal = Depends(_WRITE), db: Session = Depends(get_db)
+    dealership_id: uuid.UUID,
+    body: PartsUnitCreate,
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
 ):
     return _unit(_create(lists.UNITS, db, dealership_id, principal, body))
 
@@ -228,9 +241,7 @@ def delete_unit(
 
 
 @router.get(f"{_BASE}/article-groups", response_model=PartsArticleGroupList)
-def list_article_groups(
-    dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)
-):
+def list_article_groups(dealership_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)):
     guard(db, dealership_id, principal)
     entries = lists.list_entries(db, lists.ARTICLE_GROUPS, dealership_id=dealership_id)
     return PartsArticleGroupList(items=[_article_group(entry) for entry in entries])
@@ -334,7 +345,10 @@ def list_reasons(
 
 @router.post(f"{_BASE}/reasons", response_model=PartsReasonRead, status_code=201)
 def create_reason(
-    dealership_id: uuid.UUID, body: PartsReasonCreate, principal: Principal = Depends(_WRITE), db: Session = Depends(get_db)
+    dealership_id: uuid.UUID,
+    body: PartsReasonCreate,
+    principal: Principal = Depends(_WRITE),
+    db: Session = Depends(get_db),
 ):
     return _reason(_create(lists.REASONS, db, dealership_id, principal, body))
 

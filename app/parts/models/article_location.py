@@ -118,7 +118,11 @@ class ArticlePrice(PrimaryKeyMixin, PartsTenantMixin, Base):
     __table_args__ = (
         # Also the index the price in force is read by.
         UniqueConstraint(
-            "article_id", "parts_location_id", "kind", "sequence", name="uq_parts_article_price_article_location_kind_sequence"
+            "article_id",
+            "parts_location_id",
+            "kind",
+            "sequence",
+            name="uq_parts_article_price_article_location_kind_sequence",
         ),
         ForeignKeyConstraint(
             ["article_id", "tenant_id"],

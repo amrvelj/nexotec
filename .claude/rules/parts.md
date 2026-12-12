@@ -87,8 +87,10 @@ line added 2026-12-12 with KAN-1006 PR-1 (ADR-356). -->
   answering `Superseded` to a sequence not above the last; reads `shares_of`, `purchase_places`.
   Facts: `parts.purchase_share.arrived|arrival_taken_back|expected_date_changed` (Aftersales),
   `parts.goods.received|receipt_taken_back` (Finance, ADR-277; document number = the purchase
-  order's until goods receipts are numbered with deliveries, KAN-967). The plate on a purpose
-  (check 222) is plan step 8; until then `plate_label` stays empty.
+  order's until goods receipts are numbered with deliveries, KAN-967); a share's facts carry its
+  rising `shareVersion`, and decimals leave at their stored scale. A purpose names one car (409
+  `parts_purchase_purpose_car_changed`); its plate (check 222) is plan step 8, unstamped until then.
+  A contact merge moves purchase orders too (`supplier_references.REPOINTED`, held by a test).
 - **The tallies (ADR-260; section 3.11)** live in `tests/parts/tally/`: the pieces by place
   **and reference** (purchase order, line, return) and the average price per shelf article, kept by
   the test, never read from Nexotec's movements — no model, service, SQL or table name there, and a

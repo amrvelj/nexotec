@@ -237,7 +237,9 @@ def _locations(db: Session, article: Article, *, now: dt.datetime | None) -> lis
                     storage_place=kept.row.storage_place,
                     minimum=kept.row.minimum,
                     target=kept.row.target,
-                    preferred_supplier_contact_id=kept.preferred_supplier.contact_id if kept.preferred_supplier else None,
+                    preferred_supplier_contact_id=kept.preferred_supplier.contact_id
+                    if kept.preferred_supplier
+                    else None,
                     preferred_supplier_label=kept.preferred_supplier.contact_label if kept.preferred_supplier else None,
                 ),
                 purchase_price=_price_view(purchase),
@@ -258,7 +260,9 @@ def view(db: Session, article: Article, *, now: dt.datetime | None = None) -> Ar
         article=article,
         unit_takes_decimals=bool(takes_decimals),
         supplier_numbers=[
-            SupplierNumberView(contact_id=supplier.contact_id, supplier_label=supplier.contact_label, number=number.number)
+            SupplierNumberView(
+                contact_id=supplier.contact_id, supplier_label=supplier.contact_label, number=number.number
+            )
             for number, supplier in _numbers(db, article.id)
         ],
         locations=_locations(db, article, now=now),
@@ -288,7 +292,10 @@ def _audit(db: Session, article: Article) -> dict[str, Any]:
     snapshot["alternativeArticleIds"] = sorted(str(other) for other in article_links.alternative_ids(db, article.id))
     snapshot["mergedIntoArticleId"] = str(article.merged_into_article_id) if article.merged_into_article_id else None
     snapshot["supplierNumbers"] = sorted(
-        ({"contactId": str(supplier.contact_id), "number": number.number} for number, supplier in _numbers(db, article.id)),
+        (
+            {"contactId": str(supplier.contact_id), "number": number.number}
+            for number, supplier in _numbers(db, article.id)
+        ),
         key=lambda item: item["contactId"],
     )
     snapshot["shelf"] = sorted(
@@ -298,7 +305,9 @@ def _audit(db: Session, article: Article) -> dict[str, Any]:
                 "storagePlace": item.row.storage_place,
                 "minimum": _level(item.row.minimum),
                 "target": _level(item.row.target),
-                "preferredSupplierContactId": str(item.preferred_supplier.contact_id) if item.preferred_supplier else None,
+                "preferredSupplierContactId": str(item.preferred_supplier.contact_id)
+                if item.preferred_supplier
+                else None,
             }
             for item in article_shelf.shelf_rows(db, article.id)
         ),
@@ -384,16 +393,25 @@ def _check_number(db: Session, article: Article) -> None:
         holder = other.merged_into_article_id or other.id
         raise ConflictError(
             "The business already has an article with this number.",
-            details={"reason": "parts_article_number_taken", "field": "number", "articleId": str(holder), "number": other.number},
+            details={
+                "reason": "parts_article_number_taken",
+                "field": "number",
+                "articleId": str(holder),
+                "number": other.number,
+            },
         )
 
 
 def _check_master_data(db: Session, article: Article) -> Unit:
     group = db.scalar(
-        select(ArticleGroup.id).where(ArticleGroup.tenant_id == article.tenant_id, ArticleGroup.id == article.article_group_id)
+        select(ArticleGroup.id).where(
+            ArticleGroup.tenant_id == article.tenant_id, ArticleGroup.id == article.article_group_id
+        )
     )
     if group is None:
-        raise _refuse("parts_article_group_unknown", "The article group is not one of this business's.", field="articleGroupId")
+        raise _refuse(
+            "parts_article_group_unknown", "The article group is not one of this business's.", field="articleGroupId"
+        )
     unit = db.scalar(select(Unit).where(Unit.tenant_id == article.tenant_id, Unit.id == article.unit_id))
     if unit is None:
         raise _refuse("parts_unit_unknown", "The unit is not one of this business's.", field="unitId")
@@ -457,7 +475,11 @@ def _clean_supplier_numbers(supplier_numbers: list[SupplierNumber]) -> dict[uuid
     for index, item in enumerate(supplier_numbers):
         number = " ".join(item.number.split())
         if not number:
-            raise _refuse("parts_supplier_number_blank", "A supplier's number is not blank.", field=f"supplierNumbers.{index}.number")
+            raise _refuse(
+                "parts_supplier_number_blank",
+                "A supplier's number is not blank.",
+                field=f"supplierNumbers.{index}.number",
+            )
         if item.contact_id in wanted:
             raise _refuse(
                 "parts_supplier_number_twice",

@@ -4,7 +4,8 @@
 - **`shares_of`**: the shares of the order's lines as the order draws them, with their arrivals.
 - **`purchase_places`**: where every bought piece lies, with its value — owed by the supplier (by
   its purchase order), on the order shelf (by the order's line), on the list «Teile ohne Auftrag»
-  (by its purchase order). For the tallies (ADR-260, ADR-274 (6)) and for the lists that come.
+  (by its purchase order). For the tallies (ADR-260, ADR-274 (6)): it reads the whole Betrieb in
+  four queries and no page. A stock list that comes takes its own read, bounded and paged.
 
 A line's arrived figures are read from its journal (`arrived_on_line`), the share's from its row;
 the nightly reconciliation of AS2-03's bridge compares the two sides.
@@ -17,7 +18,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.parts.models.article_location import PartsLocation
@@ -55,20 +56,33 @@ def purposes_by_reference(
     return {row.reference: row for row in rows}
 
 
-def arrived_on_line(db: Session, line_id: uuid.UUID) -> tuple[Decimal, Decimal]:
-    """(to shares, surplus) that arrived on the line and were not taken back, from its journal."""
+def arrived_on_lines(db: Session, line_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, tuple[Decimal, Decimal]]:
+    """Per line, (to shares, surplus) that arrived and were not taken back, from the journal —
+    one grouped query for every line named; a line nothing arrived on is absent."""
 
-    to_share = surplus = _ZERO
-    for movement in db.scalars(
-        select(PurchaseMovement).where(
-            PurchaseMovement.purchase_order_line_id == line_id,
+    wanted = set(line_ids)
+    if not wanted:
+        return {}
+    sign = case((PurchaseMovement.kind == MovementKind.ARRIVED, 1), else_=-1)
+    rows = db.execute(
+        select(
+            PurchaseMovement.purchase_order_line_id,
+            func.sum(sign * PurchaseMovement.quantity_to_share),
+            func.sum(sign * PurchaseMovement.quantity_surplus),
+        )
+        .where(
+            PurchaseMovement.purchase_order_line_id.in_(wanted),
             PurchaseMovement.kind.in_((MovementKind.ARRIVED, MovementKind.ARRIVAL_TAKEN_BACK)),
         )
-    ):
-        sign = 1 if movement.kind is MovementKind.ARRIVED else -1
-        to_share += sign * movement.quantity_to_share
-        surplus += sign * movement.quantity_surplus
-    return to_share, surplus
+        .group_by(PurchaseMovement.purchase_order_line_id)
+    ).all()
+    return {line_id: (Decimal(to_share or 0), Decimal(surplus or 0)) for line_id, to_share, surplus in rows}
+
+
+def arrived_on_line(db: Session, line_id: uuid.UUID) -> tuple[Decimal, Decimal]:
+    """(to shares, surplus) that arrived on one line and were not taken back, from its journal."""
+
+    return arrived_on_lines(db, [line_id]).get(line_id, (_ZERO, _ZERO))
 
 
 def shares_ordered_on_line(db: Session, line_id: uuid.UUID) -> Decimal:
@@ -158,6 +172,7 @@ def views(db: Session, shares: Sequence[PurchaseShare]) -> list[Share]:
                 value_arrived=share.value_arrived,
                 quantity_cost_unknown=share.quantity_cost_unknown,
                 expected_date=line.expected_date,
+                version=share.version,
                 arrivals=tuple(arrivals.get(share.id, ())),
             )
         )
@@ -221,9 +236,10 @@ def purchase_places(db: Session, *, dealership_id: uuid.UUID) -> tuple[PlacedPie
         held[2] += unknown
 
     line_by_id = {line.id: line for line in lines}
+    arrived = arrived_on_lines(db, (line.id for line in lines))
     for line in lines:
         order = orders[line.purchase_order_id]
-        to_shares, surplus = arrived_on_line(db, line.id)
+        to_shares, surplus = arrived.get(line.id, (_ZERO, _ZERO))
         owed = line.quantity_ordered - to_shares - surplus
         if owed:
             add((line.article_id, locations[order.parts_location_id], OWED_BY_SUPPLIER, order.id), owed, _ZERO, _ZERO)

@@ -100,9 +100,11 @@ class PartsPurpose(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampM
         UniqueConstraint("id", "tenant_id", name="uq_parts_purpose_id_tenant_id"),
         UniqueConstraint("tenant_id", "reference", name="uq_parts_purpose_tenant_reference"),
         CheckConstraint("last_sequence >= 0", name="ck_parts_purpose_last_sequence"),
+        # The stamp says when the plate was read; nothing is stamped before a plate is.
         CheckConstraint(
-            "(vehicle_id IS NULL) = (plate_label_refreshed_at IS NULL)", name="ck_parts_purpose_vehicle_label_stamp"
+            "(plate_label IS NULL) = (plate_label_refreshed_at IS NULL)", name="ck_parts_purpose_plate_label_stamp"
         ),
+        CheckConstraint("plate_label IS NULL OR vehicle_id IS NOT NULL", name="ck_parts_purpose_plate_needs_vehicle"),
     )
 
     reference: Mapped[uuid.UUID] = mapped_column(
@@ -191,8 +193,10 @@ class PurchaseOrderLine(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, Times
     expected_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
 
 
-class PurchaseShare(PrimaryKeyMixin, PartsTenantMixin, TimestampMixin, Base):
-    """What one purchase line holds for one purpose (ADR-275 (2))."""
+class PurchaseShare(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin, Base):
+    """What one purchase line holds for one purpose (ADR-275 (2)). Its version rises with every
+    change and travels on each fact, so a consumer that receives them out of order keeps the
+    newest (events.md: delivery is unordered)."""
 
     __tablename__ = "parts_purchase_share"
     __table_args__ = (
@@ -228,7 +232,9 @@ class PurchaseShare(PrimaryKeyMixin, PartsTenantMixin, TimestampMixin, Base):
     quantity_arrived: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal(0))
     # The value of the arrived pieces whose purchase price was known, and how many arrived
     # without one (check 134).
-    value_arrived: Mapped[Decimal] = mapped_column(Numeric(VALUE_PRECISION, VALUE_SCALE), nullable=False, default=Decimal(0))
+    value_arrived: Mapped[Decimal] = mapped_column(
+        Numeric(VALUE_PRECISION, VALUE_SCALE), nullable=False, default=Decimal(0)
+    )
     quantity_cost_unknown: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False, default=Decimal(0))
 
 
@@ -302,9 +308,7 @@ class PurchaseMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
         ),
         CheckConstraint("quantity_to_share >= 0", name="ck_parts_purchase_movement_quantity_to_share"),
         CheckConstraint("quantity_surplus >= 0", name="ck_parts_purchase_movement_quantity_surplus"),
-        CheckConstraint(
-            "unit_value IS NULL OR unit_value >= 0", name="ck_parts_purchase_movement_unit_value"
-        ),
+        CheckConstraint("unit_value IS NULL OR unit_value >= 0", name="ck_parts_purchase_movement_unit_value"),
         CheckConstraint(
             "(kind = 'arrival_taken_back') = (reverses_id IS NOT NULL)", name="ck_parts_purchase_movement_reverses"
         ),

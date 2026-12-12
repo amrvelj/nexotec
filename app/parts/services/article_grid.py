@@ -42,8 +42,13 @@ ARTICLE_COLUMNS: Registry = (
     ColumnSpec("name", Article.name, "text", _L + "name", default_visible=True),
     ColumnSpec("articleGroupName", _GROUP_NAME, "text", _L + "articleGroup", default_visible=True),
     ColumnSpec(
-        "kind", Article.kind, "enum", _L + "kind", default_visible=True,
-        enum=ArticleKind, enum_label_prefix="parts.article.kind",
+        "kind",
+        Article.kind,
+        "enum",
+        _L + "kind",
+        default_visible=True,
+        enum=ArticleKind,
+        enum_label_prefix="parts.article.kind",
     ),
     # One click away, hidden by default.
     ColumnSpec("unitName", _UNIT_NAME, "text", _L + "unit"),
@@ -119,7 +124,9 @@ def chip_counts(db: Session, *, dealership_id: uuid.UUID) -> dict[str | None, tu
     threshold = get_settings().count_exact_threshold
     return {
         chip: count_capped(
-            db, _listed(dealership_id).where(*_chip_clause(db, dealership_id=dealership_id, chip=chip)), threshold=threshold
+            db,
+            _listed(dealership_id).where(*_chip_clause(db, dealership_id=dealership_id, chip=chip)),
+            threshold=threshold,
         )
         for chip in (None, *CHIPS)
     }

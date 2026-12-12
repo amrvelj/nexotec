@@ -5,7 +5,13 @@ supplier by a foreign key to that row. When two contacts merge and the Betrieb h
 each, the duplicate's row is folded into the survivor's and deleted
 (`suppliers.repoint_merged_supplier`) — first everything that points at it moves here. A
 table that gains a foreign key to `parts_supplier` joins `move_to_survivor` and, where its
-rows are locked by other writers, `lock_what_points_at`.
+rows are locked by other writers, `lock_what_points_at`. `REPOINTED` names every column that
+points at `parts_supplier`; `test_kan1006_supplier_merge.py` fails on a foreign key it omits.
+
+A purchase order (KAN-1006) follows its supplier to the survivor: the same supplier under its
+surviving contact. A document already sent to the supplier keeps what it printed (ADR-275 (3)).
+No other writer waits for a purchase order's row without the contact's lock, which the consumer
+holds, so its rows are moved by one statement.
 """
 
 from __future__ import annotations
@@ -19,7 +25,17 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.parts.models.article import Article, ArticleSupplierNumber
 from app.parts.models.article_location import ArticleLocation
+from app.parts.models.purchase import PurchaseOrder
 from app.parts.services.article_search import rebuild_search_text
+
+# Every column of Parts that points at `parts_supplier`, each moved by `move_to_survivor`.
+REPOINTED: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("parts_article_supplier_number", "supplier_id"),
+        ("parts_article_location", "preferred_supplier_id"),
+        ("parts_purchase_order", "supplier_id"),
+    }
+)
 
 
 def _articles_pointing_at(supplier_ids: list[uuid.UUID]):
@@ -61,10 +77,18 @@ def move_to_survivor(db: Session, *, from_supplier_id: uuid.UUID, to_supplier_id
     either supplier anew meanwhile — and, folding more than one row, has taken every article
     up front (`lock_what_points_at`); the lock here then waits for nothing."""
 
+    orders = db.execute(
+        update(PurchaseOrder)
+        .where(PurchaseOrder.supplier_id == from_supplier_id)
+        .values(supplier_id=to_supplier_id, version=PurchaseOrder.version + 1)
+        .execution_options(synchronize_session="fetch")
+    )
+    moved_orders = int(orders.rowcount or 0)  # type: ignore[attr-defined]
     of_the_duplicate = ArticleSupplierNumber.supplier_id == from_supplier_id
     article_ids = sorted(set(db.scalars(_articles_pointing_at([from_supplier_id]))))
     if not article_ids:
-        return 0
+        db.flush()
+        return moved_orders
     articles = {
         article.id: article
         for article in db.scalars(
@@ -113,4 +137,4 @@ def move_to_survivor(db: Session, *, from_supplier_id: uuid.UUID, to_supplier_id
             after={"mergedIntoSupplierId": str(to_supplier_id)},
         )
     db.flush()
-    return len(numbers) + int(preferred.rowcount or 0)  # type: ignore[attr-defined]
+    return moved_orders + len(numbers) + int(preferred.rowcount or 0)  # type: ignore[attr-defined]

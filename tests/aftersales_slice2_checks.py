@@ -393,7 +393,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ),
     # Goods received for an order and taken back; a write-off joins with T11 (PR-2).
     ("KAN-1006", 223): (
-        "tests/parts/test_kan1006_purchases.py::test_check_223_every_goods_movement_states_a_fact_for_finance_in_its_own_step",
+        "tests/parts/test_kan1006_purchases.py::test_check_223_every_goods_movement_states_a_fact_for_finance_in_the_same_step_as_the_movement",
     ),
 }
 

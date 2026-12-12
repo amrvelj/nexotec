@@ -127,3 +127,47 @@ def test_two_first_orders_for_one_new_line_keep_one_purpose_and_the_late_one_doe
     assert answers["second"] == parts.Superseded(purpose_reference=brakes, last_sequence=later.sequence)
     db_session.expire_all()
     assert db_session.scalar(select(func.count()).select_from(PartsPurpose)) == 1
+
+
+def test_a_late_order_call_racing_an_arrival_on_the_same_line_waits_and_does_nothing(
+    engine, db_session, g, monkeypatch
+):
+    """ADR-273 (3): the purpose's lock orders a «Bestellt» and an «arrived» on one line. The arrival
+    with the higher sequence holds the lock; the order call carrying the lower one waits on it,
+    then reads the arrival's sequence and does nothing."""
+
+    brakes = uuid.uuid4()
+    ordered = b.order(db_session, g, b.line(g.pads, 4, b.share(g.purpose(brakes), 4)))
+    line_id = ordered.shares[0].purchase_order_line_id
+    late = g.next_sequence(brakes)
+    newer = g.next_sequence(brakes)
+    reached, release = _pause_after_the_journal(monkeypatch, "arrival")
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    errors: list[Exception] = []
+    answers: dict[str, object] = {}
+
+    def arrival():
+        with factory() as session:
+            answers["arrival"] = b.arrive(session, g, brakes, line_id, 2, sequence=newer)
+
+    def late_order():
+        with factory() as session:
+            purpose = parts.Purpose(reference=brakes, sequence=late, order_number="SA-2026-00042")
+            answers["order"] = b.order(session, g, b.line(g.oil, 1, b.share(purpose, 1)))
+
+    one = _run("arrival", errors, arrival)
+    try:
+        wait_until_paused(reached, one, errors, "the arrival never read its share")
+        two = _run("order", errors, late_order)
+        wait_until_a_backend_waits_on_a_lock(engine)  # the order waits on the purpose's lock
+        release.set()
+        one.join(timeout=LOCK_WAIT_SECONDS)
+        two.join(timeout=LOCK_WAIT_SECONDS)
+    finally:
+        release.set()
+
+    assert errors == []
+    assert isinstance(answers["arrival"], parts.Arrived)
+    assert answers["order"] == parts.Superseded(purpose_reference=brakes, last_sequence=newer)
+    (share,) = parts.shares_of(db_session, dealership_id=g.dealership_id, references=[brakes])[brakes]
+    assert share.quantity_arrived == Decimal(2)

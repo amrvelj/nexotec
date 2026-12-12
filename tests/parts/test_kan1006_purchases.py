@@ -23,6 +23,7 @@ from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityErr
 from app.core.outbox_model import OutboxMessage
 from app.parts import public as parts
 from app.parts.models.purchase import PartsPurpose, PurchaseMovement, PurchaseOrder, PurchaseOrderLine
+from tests import setup_checklist_support as checklist
 from tests.append_only_support import assert_delete_refused, assert_update_refused
 from tests.parts import article_support as a
 from tests.parts import purchase_support as b
@@ -323,7 +324,7 @@ def test_a_key_used_again_for_another_call_is_refused(db_session, g):
 # --- check 223: a fact for Finance with every movement of goods ------------------------------
 
 
-def test_check_223_every_goods_movement_states_a_fact_for_finance_in_its_own_step(db_session, g):
+def test_check_223_every_goods_movement_states_a_fact_for_finance_in_the_same_step_as_the_movement(db_session, g):
     brakes = uuid.uuid4()
     ordered = b.order(db_session, g, b.line(g.pads, 10, b.share(g.purpose(brakes), 8), unit_price="12.5000"))
     assert _facts(db_session, "parts.goods.received") == []  # ordering moves no goods
@@ -362,7 +363,74 @@ def test_aftersales_is_told_of_an_arrival_with_the_share_as_it_stands(db_session
         "10.000",
         "partly_arrived",
     )
-    assert fact["change"]["quantity"] == "4"
+    assert fact["change"]["quantity"] == "4.000"
+    assert (fact["shareVersion"], fact["valueArrived"], fact["quantityCostUnknown"]) == (2, "50.0000000", "0.000")
+
+
+def test_every_fact_of_a_share_carries_a_version_that_rises_so_an_unordered_consumer_keeps_the_newest(db_session, g):
+    brakes = uuid.uuid4()
+    ordered = b.order(db_session, g, b.line(g.pads, 10, b.share(g.purpose(brakes), 10)))
+    line_id = ordered.shares[0].purchase_order_line_id
+    first = b.arrive(db_session, g, brakes, line_id, 4)
+    b.arrive(db_session, g, brakes, line_id, 6)
+    b.take_back(db_session, g, brakes, first.arrival_id)
+    versions = [
+        fact["shareVersion"]
+        for kind in ("arrived", "arrival_taken_back")
+        for fact in _facts(db_session, f"parts.purchase_share.{kind}")
+    ]
+    assert sorted(versions) == [2, 3, 4]
+
+
+def test_a_quantity_is_one_quantity_however_it_is_written(db_session, g):
+    """«4» and «4.000» are one call: the retry with the other spelling replays, it is not refused."""
+
+    brakes = uuid.uuid4()
+    ordered = b.order(db_session, g, b.line(g.pads, 10, b.share(g.purpose(brakes), 10)))
+    line_id = ordered.shares[0].purchase_order_line_id
+    sequence, key = g.next_sequence(brakes), b.key("arrived")
+    once = b.arrive(db_session, g, brakes, line_id, "4", sequence=sequence, idempotency_key=key)
+    again = b.arrive(db_session, g, brakes, line_id, "4.000", sequence=sequence, idempotency_key=key)
+    assert again.arrival_id == once.arrival_id
+    (fact,) = _facts(db_session, "parts.goods.received")
+    assert fact["quantity"] == "4.000"
+
+
+def test_the_name_and_time_of_the_one_who_ordered_and_moved_the_date_are_kept(client, db_session, g):
+    user = checklist.manager(client, db_session, g.dealership_id, firstName="Petra", lastName="Lager")
+    actor = uuid.UUID(user["id"])
+    brakes = uuid.uuid4()
+    ordered = b.order(db_session, g, b.line(g.pads, 2, b.share(g.purpose(brakes), 2)), actor_id=actor)
+    line_id = ordered.shares[0].purchase_order_line_id
+    parts.change_expected_date(
+        db_session,
+        dealership_id=g.dealership_id,
+        actor_id=actor,
+        purpose_reference=brakes,
+        sequence=g.next_sequence(brakes),
+        purchase_order_line_id=line_id,
+        expected_date=b.today() + dt.timedelta(days=5),
+        idempotency_key=b.key("date"),
+    )
+    db_session.expire_all()
+    order = db_session.get(PurchaseOrder, ordered.purchase_order_id)
+    assert "Petra" in (order.placed_by_label or "") and "Lager" in order.placed_by_label
+    moved = db_session.scalars(select(PurchaseMovement).where(PurchaseMovement.kind == "expected_date_changed")).one()
+    assert (moved.actor_id, moved.actor_label) == (actor, order.placed_by_label)
+    assert moved.recorded_at is not None
+
+
+def test_a_line_bought_for_one_car_is_not_bought_again_for_another(db_session, g):
+    brakes, car, other_car = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    b.order(db_session, g, b.line(g.pads, 1, b.share(g.purpose(brakes, vehicle_id=car), 1)))
+    db_session.expire_all()
+    purpose = db_session.scalars(select(PartsPurpose)).one()
+    # Nothing is stamped before a plate is read (plan step 8, check 222).
+    assert (purpose.vehicle_id, purpose.plate_label, purpose.plate_label_refreshed_at) == (car, None, None)
+    with pytest.raises(ConflictError) as refused:
+        b.order(db_session, g, b.line(g.pads, 1, b.share(g.purpose(brakes, vehicle_id=other_car), 1)))
+    assert refused.value.details["reason"] == "parts_purchase_purpose_car_changed"
+    db_session.rollback()
 
 
 # --- the journal is never changed (ADR-276) ---------------------------------------------------

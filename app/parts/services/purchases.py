@@ -48,7 +48,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from collections.abc import Sequence
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from sqlalchemy import select
@@ -64,6 +64,7 @@ from app.parts.models.master_data import Unit
 from app.parts.models.purchase import (
     ORDER_NUMBER_LENGTH,
     SUPPLIER_ORDER_NUMBER_LENGTH,
+    VALUE_SCALE,
     MovementKind,
     PartsPurpose,
     PartWithoutOrder,
@@ -155,6 +156,31 @@ def _text(value: Decimal | dt.date | uuid.UUID | None) -> str | None:
     return value.isoformat() if isinstance(value, dt.date) else str(value)
 
 
+def _fixed(value: Decimal | None, places: int) -> str | None:
+    """A decimal as a plain decimal string at the stored scale (ADR-261: «4» and «4.000» are one
+    quantity, and no exponent goes on the wire); a value that cannot be one is passed as written,
+    for the field rules to refuse."""
+
+    if value is None:
+        return None
+    try:
+        return format(value.quantize(Decimal(1).scaleb(-places)), "f")
+    except InvalidOperation:
+        return str(value)
+
+
+def _qty(value: Decimal | None) -> str | None:
+    return _fixed(value, 3)
+
+
+def _price(value: Decimal | None) -> str | None:
+    return _fixed(value, 4)
+
+
+def _money(value: Decimal | None) -> str | None:
+    return _fixed(value, VALUE_SCALE)
+
+
 # --- purposes and sequences -------------------------------------------------------------------
 
 
@@ -215,8 +241,11 @@ def _share_payload(view: Share, *, change: dict[str, Any]) -> dict[str, Any]:
         "purchaseOrderLineId": str(view.purchase_order_line_id),
         "articleId": str(view.article_id),
         "supplierContactId": str(view.supplier_contact_id),
-        "quantityOrdered": str(view.quantity_ordered),
-        "quantityArrived": str(view.quantity_arrived),
+        "shareVersion": view.version,
+        "quantityOrdered": _qty(view.quantity_ordered),
+        "quantityArrived": _qty(view.quantity_arrived),
+        "valueArrived": _money(view.value_arrived),
+        "quantityCostUnknown": _qty(view.quantity_cost_unknown),
         "expectedDate": view.expected_date.isoformat(),
         "state": view.state.value,
         "change": change,
@@ -270,9 +299,9 @@ def _publish_goods(
                 "locationId": str(location.location_id),
                 "articleId": str(article.id),
                 "articleGroupId": str(article.article_group_id),
-                "quantity": str(quantity),
-                "unitValue": _text(movement.unit_value),
-                "value": _text(value),
+                "quantity": _qty(quantity),
+                "unitValue": _price(movement.unit_value),
+                "value": _money(value),
                 "documentNumber": order.number,
                 "purchaseOrderLineId": str(line.id),
                 "supplierContactId": str(supplier.contact_id),
@@ -304,9 +333,9 @@ def _order_body(
         "lines": [
             {
                 "articleId": str(line.article_id),
-                "quantity": str(line.quantity),
-                "unitPrice": _text(line.unit_price),
-                "depositPerUnit": _text(line.deposit_per_unit),
+                "quantity": _qty(line.quantity),
+                "unitPrice": _price(line.unit_price),
+                "depositPerUnit": _price(line.deposit_per_unit),
                 "expectedDate": line.expected_date.isoformat(),
                 "shares": [
                     {
@@ -314,7 +343,7 @@ def _order_body(
                         "sequence": share.purpose.sequence,
                         "orderNumber": share.purpose.order_number,
                         "vehicleId": _text(share.purpose.vehicle_id),
-                        "quantity": str(share.quantity),
+                        "quantity": _qty(share.quantity),
                     }
                     for share in line.shares
                 ],
@@ -406,6 +435,14 @@ def order_for_purposes(
         lines=lines,
     )
 
+    # A call seen before answers as it did, before anything is asked of the supplier again: a
+    # replay after the supplier lost its role is still the first call's answer. Read again under
+    # the locks below, where two at once are decided.
+    answer = _replayed(
+        db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="order_for_purposes", body=body
+    )
+    if answer is not None:
+        return _ordered_from(db, dealership_id=dealership_id, answer=answer)
     # Lock order (locks.py): the supplier's contact → the master data → the purposes → rows.
     supplier = ensure_supplier_row(
         db, dealership_id=dealership_id, group_id=group_id, contact_id=supplier_contact_id, actor_id=actor_id
@@ -487,9 +524,16 @@ def order_for_purposes(
         else:
             row.last_sequence = purpose.sequence
             row.updated_by = actor_id
-        if row.vehicle_id is None and purpose.vehicle_id is not None:
-            row.vehicle_id = purpose.vehicle_id
-            row.plate_label_refreshed_at = order.placed_at
+        if purpose.vehicle_id is not None:
+            if row.vehicle_id is None:
+                # The plate itself is read with plan step 8 (check 222); nothing is stamped before.
+                row.vehicle_id = purpose.vehicle_id
+            elif row.vehicle_id != purpose.vehicle_id:
+                raise _conflict(
+                    "parts_purchase_purpose_car_changed",
+                    "This line of the order was bought for another car.",
+                    reference=str(row.reference),
+                )
     db.flush()
     made: list[PurchaseShare] = []
     for line, article in zip(lines, articles, strict=True):
@@ -596,8 +640,8 @@ def mark_arrived(
         "purposeReference": str(purpose_reference),
         "sequence": sequence,
         "purchaseOrderLineId": str(purchase_order_line_id),
-        "quantity": str(quantity),
-        "unitPrice": _text(unit_price),
+        "quantity": _qty(quantity),
+        "unitPrice": _price(unit_price),
     }
     lock_purposes(db, dealership_id, [purpose_reference])
     answer = _replayed(db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="mark_arrived", body=body)
@@ -660,6 +704,7 @@ def mark_arrived(
     else:
         share.value_arrived += to_share * unit_value
     share.updated_by = actor_id
+    share.version += 1
     if surplus:
         db.add(
             PartWithoutOrder(
@@ -685,8 +730,8 @@ def mark_arrived(
         view=view,
         change={
             "arrivalId": str(arrival.id),
-            "quantity": str(to_share),
-            "quantitySurplus": str(surplus),
+            "quantity": _qty(to_share),
+            "quantitySurplus": _qty(surplus),
             "byUserId": _text(actor_id),
             "at": arrival.recorded_at.isoformat(),
         },
@@ -800,6 +845,7 @@ def take_back_arrival(
     else:
         share.value_arrived -= arrival.quantity_to_share * arrival.unit_value
     share.updated_by = actor_id
+    share.version += 1
     if surplus_row is not None and arrival.quantity_surplus:
         surplus_row.quantity -= arrival.quantity_surplus
         if surplus_row.value is not None and arrival.unit_value is not None:
@@ -819,8 +865,8 @@ def take_back_arrival(
         view=view,
         change={
             "arrivalId": str(arrival.id),
-            "quantity": str(arrival.quantity_to_share),
-            "quantitySurplus": str(arrival.quantity_surplus),
+            "quantity": _qty(arrival.quantity_to_share),
+            "quantitySurplus": _qty(arrival.quantity_surplus),
             "byUserId": _text(actor_id),
             "at": back.recorded_at.isoformat(),
         },

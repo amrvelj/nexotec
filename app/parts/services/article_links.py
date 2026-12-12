@@ -76,7 +76,9 @@ def refs(db: Session, article_ids: Iterable[uuid.UUID]) -> list[ArticleRef]:
     if not ids:
         return []
     rows = db.execute(
-        select(Article.id, Article.number, Article.name, Article.is_active).where(Article.id.in_(ids)).order_by(Article.number, Article.id)
+        select(Article.id, Article.number, Article.name, Article.is_active)
+        .where(Article.id.in_(ids))
+        .order_by(Article.number, Article.id)
     )
     return [ArticleRef(article_id=row.id, number=row.number, name=row.name, is_active=row.is_active) for row in rows]
 
@@ -155,7 +157,9 @@ def change_alternatives(
     for index, other_id in enumerate(add_ids):
         if other_id == article.id:
             raise _refuse(
-                "parts_alternative_itself", "An article is no alternative to itself.", field=f"addAlternativeIds.{index}"
+                "parts_alternative_itself",
+                "An article is no alternative to itself.",
+                field=f"addAlternativeIds.{index}",
             )
     live = _live(db, article.tenant_id, add_ids)
     for index, other_id in enumerate(add_ids):
@@ -176,7 +180,9 @@ def change_alternatives(
         )
     for other_id in sorted(added):
         low, high = _pair(article.id, other_id)
-        db.add(ArticleAlternative(tenant_id=article.tenant_id, article_id=low, other_article_id=high, created_by=actor_id))
+        db.add(
+            ArticleAlternative(tenant_id=article.tenant_id, article_id=low, other_article_id=high, created_by=actor_id)
+        )
     db.flush()
     return added, removed
 
@@ -208,13 +214,19 @@ def move_alternatives(db: Session, *, from_article: Article, to_article: Article
     standing = alternative_ids(db, to_article.id)
     db.execute(
         delete(ArticleAlternative).where(
-            or_(ArticleAlternative.article_id == from_article.id, ArticleAlternative.other_article_id == from_article.id)
+            or_(
+                ArticleAlternative.article_id == from_article.id, ArticleAlternative.other_article_id == from_article.id
+            )
         )
     )
     linked = moving - standing - {to_article.id}
     for other_id in sorted(linked):
         low, high = _pair(to_article.id, other_id)
-        db.add(ArticleAlternative(tenant_id=to_article.tenant_id, article_id=low, other_article_id=high, created_by=actor_id))
+        db.add(
+            ArticleAlternative(
+                tenant_id=to_article.tenant_id, article_id=low, other_article_id=high, created_by=actor_id
+            )
+        )
     db.flush()
     audit_the_other_side(db, from_article, linked=set(), unlinked=moving - {to_article.id}, actor_id=actor_id)
     audit_the_other_side(db, to_article, linked=linked, unlinked=set(), actor_id=actor_id)
