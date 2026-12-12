@@ -2674,7 +2674,9 @@ def check_status_payload(checks, tree):
     if not tree or not isinstance(checks, dict) or checks.get("result") != "pass" or checks.get("tree") != tree:
         return None
     lanes = [str(lane) for lane in checks.get("lanes") or []]
-    if not lanes:
+    if isinstance(checks.get("carried"), dict):
+        scope = carried_scope(checks["carried"], lanes)  # KAN-998: across a merge of main
+    elif not lanes:
         scope = "no lane covers this change"
     elif "not_run" not in checks:
         scope = ", ".join(lanes)  # recorded by a check that did not say what it left out
@@ -2769,7 +2771,8 @@ def ensure_check_status(root, state, pushes):
 EVIDENCE_MARKER = "Nexotec-Check-Evidence:"
 EVIDENCE_VERSION = "1"
 EVIDENCE_FIELD = re.compile(
-    r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Selection|Recorded|Seconds|Load): ?(.*)$", re.MULTILINE)
+    r"^(Nexotec-Check-Evidence|Tree|Lanes|Not-Run|Counts|Selection|Recorded|Seconds|Load|Carried): ?(.*)$",
+    re.MULTILINE)
 
 
 def parse_lane_seconds(text):
@@ -2813,6 +2816,8 @@ def evidence_message(checks, tree):
         # KAN-1118: what the run cost, read by the delivery yardstick; never part of the verdict.
         "Seconds: {}".format(lane_seconds_text(checks.get("seconds"))),
         "Load: {}".format(checks.get("load") or "not recorded"),
+        # KAN-998: the pass of the first parent carried across a merge of main, and the lanes carried.
+        "Carried: {}".format(carried_text(checks.get("carried"))),
     ]
     return "\n".join(lines) + "\n"
 
@@ -2865,7 +2870,10 @@ def evidence_verdict(root, commit):
     if fields.get("tree") != tree:
         return error("its tree is not the tree its message names")
     lanes, not_run = fields.get("lanes") or "none", fields.get("not-run")
-    if lanes == "none":
+    carried = parse_carried(fields.get("carried"))
+    if carried:  # KAN-998
+        scope = carried_scope(carried, [] if lanes == "none" else [x.strip() for x in lanes.split(",")])
+    elif lanes == "none":
         scope = "no lane covers this change"
     elif not_run == "unknown":
         scope = lanes
@@ -3219,6 +3227,138 @@ def carry_note(event):
     return ("Merge {} of main: {}, so no evidence carried over (KAN-683). The resolution needs a review: "
             "`scripts/dev/gate review-scope {}` says whether a re-review may cover it; run "
             "`scripts/dev/check` too.".format(event["to"][:10], event["reason"], event["from"][:10]))
+
+
+# --------------------------------------------------------------------------
+# The check across a merge of main (KAN-998, ADR-154 as amended)
+# --------------------------------------------------------------------------
+
+# A file BOTH sides change that makes the merged tree run in full, with the reason.
+MERGE_CHECK_FULL = (
+    (re.compile(r"^alembic/"), "both sides change migrations, so the merged tree may hold a second Alembic head"),
+    (re.compile(r"^frontend/apps/dms/src/api/schema\.d\.ts$"),
+     "both sides change the generated schema.d.ts, which git merged as text"),
+)
+
+
+def merge_side_files(root, base):
+    """The files HEAD changes over `base`, or None when git cannot say. With `base` the second parent of
+    a merge of main, that is the ticket's change as applied to main; with the first parent, what main's
+    new commits bring to the ticket's tree. Both names of a rename: either may be what a lane reads."""
+    rc, out = git(root, "diff", "--name-only", "--no-renames", base, "HEAD")
+    return sorted({line for line in out.splitlines() if line}) if rc == 0 else None
+
+
+def intersect_selections(pr, main):
+    """The backend tests both sides of a merge reach (KAN-998): {"modules": set, "tests": set}.
+
+    Each side is a dict: `modules` (test modules its selection runs whole), `tests` (node ids the map
+    selected), `shared` (modules every selection holds whatever changed: the always-run tests that read
+    the source tree, and the test modules changed since the map, whose entries are stale), `own` (the test
+    modules this side itself changed) and `touch` (whether this side reaches any backend test or lane).
+    A test runs when both sides reach it: in both selections, or selected by one inside a module the other
+    runs whole. A side's own test modules ran only against its own tree, and the map cannot tell what they
+    reach now, so they run whenever the other side touches the backend; the shared modules run when both
+    sides do. Anything else one side alone reaches passed on that side's tree and is carried."""
+    core_pr = set(pr["modules"]) - set(pr["shared"]) - set(pr["own"])
+    core_main = set(main["modules"]) - set(main["shared"]) - set(main["own"])
+    modules = core_pr & core_main
+    if main["touch"]:
+        modules |= set(pr["own"])
+    if pr["touch"]:
+        modules |= set(main["own"])
+    if pr["touch"] and main["touch"]:
+        modules |= set(pr["shared"]) | set(main["shared"])
+
+    def module_of(nodeid):
+        return nodeid.split("::", 1)[0]
+    tests = (set(pr["tests"]) & set(main["tests"])) | \
+        {t for t in pr["tests"] if module_of(t) in core_main} | {t for t in main["tests"] if module_of(t) in core_pr}
+    return {"modules": modules, "tests": {t for t in tests if module_of(t) not in modules}}
+
+
+def merge_check_plan(root, side_lanes, side_selection):
+    """What scripts/dev/check runs when HEAD is a merge of main into a tree that passed (KAN-998).
+
+    None when HEAD (or, under a hook-made evidence commit, its parent) is no two-parent merge. Otherwise a
+    dict: `carry` False and the `reason` - the normal run for the merged tree follows - or `carry` True with
+    `from`/`to` (first parent and merge, shas), `from_tree`/`to_tree`, `lanes` (what runs: the lanes both
+    sides choose, and `backend` when its static checks or any test must run), `carried` (lanes one side
+    alone chose), `static` (ruff, mypy, import-linter: both sides chose the backend lane) and `tests`
+    (`intersect_selections`). `side_lanes(files)` gives the lanes a list of files chooses;
+    `side_selection(base)` the backend selection of HEAD over `base` as a dict: `whole` (the reason every
+    test runs, or None), `modules`, `tests`, `shared`.
+
+    Nothing carries over a conflicted or hand-edited merge, a merge of anything but main, a working copy
+    that differs from the merge, a first parent whose tree has no recorded pass, a side whose change
+    selects the whole backend suite, or a file kind of MERGE_CHECK_FULL both sides change."""
+    facts = merge_facts(root, "HEAD")
+    if facts is None:
+        return None
+    plan = {"carry": False, "from": facts["first"], "to": facts["merge"], "from_tree": facts["first_tree"],
+            "to_tree": facts["to_tree"]}
+
+    def refuse(reason):
+        return dict(plan, reason=reason)
+    if facts["conflicted"]:
+        return refuse("the merge had conflicts")
+    if facts["result_tree"] is None:
+        return refuse("git could not reproduce the merge (`git merge-tree --write-tree` needs git 2.38)")
+    if facts["result_tree"] != facts["to_tree"]:
+        return refuse("the merge commit's tree is not git's own merge result (it was edited)")
+    if git(root, "merge-base", "--is-ancestor", facts["second"], "refs/remotes/origin/main")[0] != 0:
+        return refuse("the merged branch is not main")
+    if fingerprint(root) != facts["to_tree"]:
+        return refuse("the working copy differs from the merge commit")
+    checks = load_state(root).get("checks") or {}
+    if checks.get("result") != "pass" or checks.get("tree") != facts["first_tree"]:
+        return refuse("the recorded pass is not for the first parent's tree {}".format(facts["first_tree"][:12]))
+    pr_files, main_files = merge_side_files(root, facts["second"]), merge_side_files(root, facts["first"])
+    if pr_files is None or main_files is None:
+        return refuse("git could not list what each side changes")
+    for pattern, why in MERGE_CHECK_FULL:
+        if any(pattern.search(f) for f in pr_files) and any(pattern.search(f) for f in main_files):
+            return refuse(why)
+    lanes_pr, lanes_main = list(side_lanes(pr_files)), list(side_lanes(main_files))
+    sel_pr, sel_main = side_selection(facts["second"]), side_selection(facts["first"])
+    for side, sel in (("the ticket's change", sel_pr), ("main's new commits", sel_main)):
+        if sel.get("whole"):
+            return refuse("{} select the whole backend suite: {}".format(side, sel["whole"]))
+    for sel, files, lanes in ((sel_pr, pr_files, lanes_pr), (sel_main, main_files, lanes_main)):
+        sel["own"] = set(sel["modules"]) & set(files)
+        sel["touch"] = bool(set(sel["modules"]) - set(sel["shared"]) or sel["tests"]) or "backend" in lanes
+    tests = intersect_selections(sel_pr, sel_main)
+    static = "backend" in lanes_pr and "backend" in lanes_main
+    both = [lane for lane in lanes_pr if lane in lanes_main and lane not in ("backend", "cross-tree")]
+    run = both + (["backend"] if static or tests["modules"] or tests["tests"] else [])
+    carried = sorted((set(lanes_pr) | set(lanes_main)) - set(run) - {"cross-tree"})
+    return dict(plan, carry=True, lanes=run, carried=carried, static=static, tests=tests,
+                files={"pr": len(pr_files), "main": len(main_files)})
+
+
+def carried_scope(carried, lanes):
+    """The scope words of a pass carried across a merge of main (KAN-998): «carried 1a2b3c4d→5e6f7a8b
+    (merge of main), ran backend» - what both sides reached ran, the rest passed on the first parent."""
+    ran = ", ".join(str(lane) for lane in lanes or []) or "nothing"
+    return "carried {}→{} (merge of main), ran {}".format(
+        str(carried.get("from") or "?")[:8], str(carried.get("to") or "?")[:8], ran)
+
+
+def parse_carried(text):
+    """{"from", "to", "lanes"} from the `carried=` value of stamp-checks and the evidence trailer's
+    `Carried:` field («<from> -> <to>; lanes a,b»), or None for none."""
+    m = re.match(r"^\s*([0-9a-f]{7,64})\s*->\s*([0-9a-f]{7,64})(?:;\s*lanes\s*(.*))?$", str(text or ""))
+    if not m:
+        return None
+    return {"from": m.group(1), "to": m.group(2),
+            "lanes": [lane.strip() for lane in (m.group(3) or "").split(",") if lane.strip() and lane.strip() != "none"]}
+
+
+def carried_text(carried):
+    """The `Carried:` value for a record's `carried` dict (parse_carried reads it back)."""
+    if not carried:
+        return "none"
+    return "{} -> {}; lanes {}".format(carried["from"], carried["to"], ",".join(carried.get("lanes") or []) or "none")
 
 
 def handback_report(path):
@@ -3993,7 +4133,8 @@ def cli(argv):
     if cmd == "stamp-checks":
         if len(rest) < 2 or rest[1] not in ("pass", "fail"):
             print("usage: stamp-checks <tree> pass|fail [lanes...] [not-run=<lanes,>] [counts=<text>] "
-                  "[selection=<text>] [seconds=<lane:s,>] [load=<text>]", file=sys.stderr)
+                  "[selection=<text>] [seconds=<lane:s,>] [load=<text>] [carried=<from> -> <to>; lanes <a,b>]",
+                  file=sys.stderr)
             return 2
         # KAN-625: what the commit status says beside the lanes - the lanes left out and the test
         # counts. A lane name never holds `=`.
@@ -4012,6 +4153,10 @@ def cli(argv):
         # KAN-1075: the backend lane's tests - a selection by the coverage map, or the whole suite and why.
         if extras.get("selection"):
             record["selection"] = extras["selection"]
+        # KAN-998: a pass carried across a merge of main - both shas and the lanes carried.
+        carried = parse_carried(extras.get("carried"))
+        if carried:
+            record["carried"] = carried
         update_state(root, lambda st: st.__setitem__("checks", record))
         return 0
     if cmd == "review-scope":
@@ -4051,6 +4196,9 @@ def cli(argv):
         print("Check    : {} for tree {} ({}){}".format(
             checks.get("result", "never run"), (checks.get("tree") or "-")[:12], checks.get("at", "-"),
             " - " + checks["selection"] if checks.get("selection") else ""))
+        if isinstance(checks.get("carried"), dict):  # KAN-998
+            print("           {}; carried lanes: {}".format(carried_scope(checks["carried"], checks.get("lanes")),
+                                                       ", ".join(checks["carried"].get("lanes") or []) or "none"))
         # KAN-385: what the check runs on - the pinned security libraries, and whether the install
         # marker is current (the marker only: `uv pip check` is left to scripts/dev/check).
         versions = pinned_versions(root)
@@ -5575,8 +5723,138 @@ def selftest():
             os.environ["CLAUDE_CODE_REMOTE"] = saved_remote
         shutil.rmtree(repo, ignore_errors=True)
     selftest_guarded_writes()
+    selftest_merge_check_plan()
     print("hooks selftest: ok")
     return 0
+
+
+def selftest_merge_check_plan():
+    """KAN-998: after a clean merge of main, only what both sides reach runs again; disjoint contexts carry,
+    overlapping contexts run their shared tests, a conflict (and the other refusals) carries nothing."""
+    repo = tempfile.mkdtemp(prefix="nexotec-selftest-merge-check-")
+    saved_remote = os.environ.pop("CLAUDE_CODE_REMOTE", None)
+    shared = {"tests/architecture/test_reads_every_file.py"}
+    try:
+        bare, work = os.path.join(repo, "origin.git"), os.path.join(repo, "w")
+        git(repo, "init", "-q", "--bare", bare)
+        git(repo, "init", "-q", "-b", "main", work)
+        for key, value in (("user.name", "t"), ("user.email", "t@example.invalid"), ("commit.gpgsign", "false")):
+            git(work, "config", key, value)
+        git(work, "remote", "add", "origin", bare)
+
+        def write(name, text):
+            os.makedirs(os.path.dirname(os.path.join(work, name)) or work, exist_ok=True)
+            with open(os.path.join(work, name), "w") as fh:
+                fh.write(text)
+
+        def commit(name, text):
+            write(name, text)
+            git(work, "add", "-A")
+            git(work, "commit", "-q", "-m", name)
+
+        def main_moves(name, text):
+            git(work, "switch", "-q", "main")
+            git(work, "reset", "-q", "--hard", "origin/main")
+            commit(name, text)
+            git(work, "push", "-q", "origin", "main")
+            git(work, "switch", "-q", "ticket")
+
+        def checked():
+            update_state(work, lambda st: st.update({"checks": {"result": "pass", "tree": head_tree(work),
+                                                                "lanes": ["backend"], "not_run": [], "at": "t"}}))
+
+        def lanes(files):  # the context's tree decides the lane, as scripts/dev/check's LANE_PATTERNS
+            return sorted({"backend" for f in files if f.startswith(("app/", "tests/", "pyproject"))} |
+                          {"frontend" for f in files if f.startswith("frontend/")})
+
+        def selection(base):  # app/<context>/... is reached by tests/<context>/; pyproject.toml by everything
+            files = merge_side_files(work, base)
+            if "pyproject.toml" in files:
+                return {"whole": "pyproject.toml changed", "modules": set(), "tests": set(), "shared": shared}
+            modules = {"tests/{}/test_{}.py".format(f.split("/")[1], f.split("/")[1]) for f in files
+                       if f.startswith("app/")} | {f for f in files if f.startswith("tests/")}
+            return {"whole": None, "modules": modules | shared, "tests": set(), "shared": shared}
+
+        def merge_main():
+            git(work, "merge", "-q", "--no-edit", "origin/main")
+            return merge_check_plan(work, lanes, selection)
+        commit("app/parts/stock.py", "def count():\n    return 1\n")
+        commit("app/sales/offer.py", "def total():\n    return 1\n")
+        git(work, "push", "-q", "origin", "main")
+        git(work, "switch", "-q", "-c", "ticket")
+        assert merge_check_plan(work, lanes, selection) is None, "a plain commit read as a merge"
+        commit("app/parts/stock.py", "def count():\n    return 2\n")
+        checked()
+        # disjoint: main's new commits touch only the frontend - nothing both sides reach, everything carries
+        main_moves("frontend/page.ts", "export const a = 1\n")
+        plan = merge_main()
+        assert plan["carry"] and plan["lanes"] == [] and plan["carried"] == ["backend", "frontend"], plan
+        assert (plan["from"], plan["to"]) == (git(work, "rev-parse", "HEAD^1")[1], head_commit(work)), plan
+        # disjoint contexts in the backend: the parts tests and the sales tests stay carried; the
+        # whole-program checks and the tests that read every file run, as both sides reach them
+        checked()
+        main_moves("app/sales/offer.py", "def total():\n    return 2\n")
+        plan = merge_main()
+        assert plan["carry"] and plan["lanes"] == ["backend"] and plan["static"], plan
+        assert plan["tests"] == {"modules": shared, "tests": set()}, plan["tests"]
+        # overlapping contexts: main changes parts too - the parts tests run again, the sales tests do not
+        checked()
+        main_moves("app/parts/order.py", "def order():\n    return 1\n")
+        plan = merge_main()
+        assert plan["carry"] and "tests/parts/test_parts.py" in plan["tests"]["modules"], plan["tests"]
+        assert "tests/sales/test_sales.py" not in plan["tests"]["modules"], plan["tests"]
+        # the ticket's own test module ran only on its own tree: it runs when main touches the backend
+        commit("tests/parts/test_count.py", "def test_count():\n    assert True\n")
+        checked()
+        main_moves("app/sales/discount.py", "def discount():\n    return 0\n")
+        plan = merge_main()
+        assert "tests/parts/test_count.py" in plan["tests"]["modules"], plan["tests"]
+        # no pass on record for the first parent's tree: nothing carries
+        update_state(work, lambda st: st.update({"checks": {"result": "fail", "tree": head_tree(work)}}))
+        main_moves("app/sales/tax.py", "x = 1\n")
+        plan = merge_main()
+        assert not plan["carry"] and "recorded pass" in plan["reason"], plan
+        # a side that selects the whole suite, and migrations on both sides, carry nothing
+        checked()
+        main_moves("pyproject.toml", "[project]\n")
+        plan = merge_main()
+        assert not plan["carry"] and "whole backend suite" in plan["reason"], plan
+        commit("alembic/a.py", "a = 1\n")
+        checked()
+        main_moves("alembic/b.py", "b = 1\n")
+        plan = merge_main()
+        assert not plan["carry"] and "Alembic head" in plan["reason"], plan
+        # a conflicted merge carries nothing
+        commit("app/parts/stock.py", "def count():\n    return 3\n")
+        checked()
+        main_moves("app/parts/stock.py", "def count():\n    return 4\n")
+        git(work, "merge", "-q", "--no-edit", "origin/main")
+        write("app/parts/stock.py", "def count():\n    return 5\n")
+        git(work, "add", "-A")
+        git(work, "commit", "-q", "--no-edit")
+        plan = merge_check_plan(work, lanes, selection)
+        assert not plan["carry"] and "conflicts" in plan["reason"], plan
+        # the carried pass, as stamp-checks records it, reads the same in the status, gate status and trailer
+        tree = head_tree(work)
+        here = os.getcwd()
+        os.chdir(work)
+        try:
+            assert cli(["stamp-checks", tree, "pass", "backend", "not-run=", "counts=pytest 3 passed",
+                        "carried=1a2b3c4d5e -> 6f7a8b9c0d; lanes frontend,migrations"]) == 0
+        finally:
+            os.chdir(here)
+        record = load_state(work)["checks"]
+        assert record["carried"] == {"from": "1a2b3c4d5e", "to": "6f7a8b9c0d", "lanes": ["frontend", "migrations"]}
+        payload = check_status_payload(record, tree)
+        assert payload["description"].startswith("carried 1a2b3c4d→6f7a8b9c (merge of main), ran backend"), payload
+        message = evidence_message(record, tree)
+        assert "Carried: 1a2b3c4d5e -> 6f7a8b9c0d; lanes frontend,migrations" in message, message
+        assert parse_carried(parse_evidence(message)["carried"]) == record["carried"]
+        assert parse_carried("none") is None and carried_text(None) == "none"
+    finally:
+        if saved_remote is not None:
+            os.environ["CLAUDE_CODE_REMOTE"] = saved_remote
+        shutil.rmtree(repo, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------
