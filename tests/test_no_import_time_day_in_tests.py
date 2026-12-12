@@ -18,7 +18,8 @@ from app.vehicle.services import plate
 from tests.swiss_day_support import FROZEN_INSTANT, freeze_swiss_clock
 
 TESTS = Path(__file__).resolve().parent
-CLOCK_CALLS = frozenset({"now", "today", "utcnow"})
+# The wall clock, and the application's own Swiss-day helpers that read it.
+CLOCK_CALLS = frozenset({"now", "today", "utcnow", "swiss_today", "today_in_session_zone"})
 
 # Import-time clock reads that hold no day: each with the reason it cannot go stale at midnight.
 ALLOWED = {
@@ -40,14 +41,12 @@ def _import_time_nodes(node: ast.AST):
     bodies, if/try/with blocks, decorators and default arguments — never a function body."""
 
     for child in ast.iter_child_nodes(node):
-        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
-            for part in (*child.decorator_list, *child.args.defaults, *child.args.kw_defaults):
+        if isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+            decorators = child.decorator_list if not isinstance(child, ast.Lambda) else []
+            for part in (*decorators, *child.args.defaults, *child.args.kw_defaults):
                 if part is not None:
                     yield part
                     yield from _import_time_nodes(part)
-            continue
-        if isinstance(child, ast.Lambda):
-            yield from (d for d in child.args.defaults)
             continue
         yield child
         yield from _import_time_nodes(child)
@@ -61,7 +60,7 @@ def clock_reads_at_import(source: str) -> list[tuple[int, str]]:
     return [(line, lines[line - 1].strip()) for line in sorted(found)]
 
 
-def module_level_clock_reads(source: str) -> list[int]:
+def import_time_clock_lines(source: str) -> list[int]:
     return [line for line, _ in clock_reads_at_import(source)]
 
 
@@ -86,7 +85,7 @@ def test_the_scan_finds_the_pattern_that_failed():
         "def test_x():\n"
         "    today = dt.date.today()\n"
     )
-    assert module_level_clock_reads(source) == [3]
+    assert import_time_clock_lines(source) == [3]
 
 
 def test_the_scan_finds_a_read_in_a_decorator_a_default_or_a_class_body():
@@ -100,8 +99,10 @@ def test_the_scan_finds_a_read_in_a_decorator_a_default_or_a_class_body():
         "    DAY = dt.datetime.now().date()\n"
         "if True:\n"
         "    LATER = dt.datetime.now()\n"
+        "pick = lambda d=dt.datetime.now().date(), *, e=utcnow(): d\n"
+        "DAY = plate.swiss_today()\n"
     )
-    assert module_level_clock_reads(source) == [3, 4, 7, 9]
+    assert import_time_clock_lines(source) == [3, 4, 7, 9, 10, 11]
 
 
 def test_every_allowed_read_still_exists():

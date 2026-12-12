@@ -22179,9 +22179,9 @@ export interface components {
             /** Isconflict */
             isConflict: boolean;
             /** Make */
-            make?: string | null;
+            make: string | null;
             /** Model */
-            model?: string | null;
+            model: string | null;
             /** Plate */
             plate: string | null;
             /** Plategroupid */

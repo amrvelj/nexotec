@@ -13,7 +13,7 @@ interface RowMenuOrder {
   /** KAN-817 (check 41): a cancelled order whose car is still here — «Fahrzeug geht: festhalten». */
   carStillHere?: boolean
   /** KAN-1136: the server's — a group can take an answer (a live group not stopped, check 150). */
-  hasAnswerableJob?: boolean
+  hasAnswerableJob: boolean
 }
 
 /**
