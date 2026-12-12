@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.services.booking_releases import run_daily_repair as run_daily_booking_release_repair
 from app.aftersales.services.order_references import refresh_order_labels
-from app.aftersales.services.service_packages import refresh_package_labels
+from app.aftersales.services.package_labels import refresh_package_labels
 from app.aftersales.services.work_ends import run_daily_repair as run_daily_work_end_repair
 from app.aftersales.services.work_follows import run_daily_repair as run_daily_work_follow_repair
 
@@ -47,7 +47,7 @@ def run_daily_order_labels(db: Session) -> None:
 def run_daily_package_labels(db: Session) -> None:
     report = refresh_package_labels(db)
     logger.info(
-        "aftersales.package_labels: %d service-package label(s) changed, %d left alone (no such category)",
+        "aftersales.package_labels: %d service-package label(s) changed, %d left alone (no such category or article)",
         len(report.changed),
         len(report.unresolved),
     )

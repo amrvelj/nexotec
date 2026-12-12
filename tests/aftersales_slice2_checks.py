@@ -278,14 +278,37 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: without the right, no purchase price is shown",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::lists the article lines with number, quantity in the unit, price and its source; no cost without the right",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 153: the cost shows where the server sent it, «Einstand fehlt» when none was kept",
+        # KAN-964 PR-6: the catalogue's article rows and search carry no price and no cost at all.
+        "tests/aftersales/test_kan964_package_articles.py::test_the_catalogue_searches_the_betriebs_active_articles_and_only_its_writer_may",
+        "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
     ),
     # KAN-964 PR-5: D13 and D17 read the order, which the technician is refused.
     ("KAN-964", 152): (
         "tests/aftersales/test_kan964_article_position.py::test_check_152_the_technician_reads_neither_the_order_nor_its_article_search",
+        # KAN-964 PR-7: P7 on the phone shows the part without a price.
+        "tests/aftersales/test_kan964_package_articles.py::test_check_124_the_job_on_the_phone_lists_its_parts_with_number_and_quantity_and_no_price",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 152: the technician, refused the order, sees no price on «Teile»",
+    ),
+    # KAN-964 PR-6 (criterion 5): a package with an article puts the article position onto the job
+    # with its quantity and the price of that day — this ticket's share of check 151; «held only
+    # when the job is accepted» is KAN-965's, which builds the hold.
+    ("KAN-964", 151): (
+        "tests/aftersales/test_kan964_package_articles.py::test_check_151_a_package_puts_the_article_onto_the_job_with_its_quantity_and_the_price_of_that_day",
+        "tests/aftersales/test_kan964_package_articles.py::test_check_151_an_article_without_a_price_or_inactive_since_refuses_the_whole_package",
+        "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
+    ),
+    # KAN-964 PR-7 (criterion 6, P7): the job on the phone lists its parts with number and quantity
+    # and no price. «State and place» are KAN-1006's and KAN-965's, which build them.
+    ("KAN-964", 124): (
+        "tests/aftersales/test_kan964_package_articles.py::test_check_124_the_job_on_the_phone_lists_its_parts_with_number_and_quantity_and_no_price",
+        "frontend/apps/dms/src/modules/aftersales/pages/WorkshopPhone.render.test.tsx::check 124: the job lists its parts with number and quantity, never a price",
     ),
     # KAN-964, check 198: D13's quantity is not asked «far above» on the line (Q1, default (a) while
     # Anto has not answered): it is asked when booking out against the line (AS2-04, KAN-965).
+    # KAN-964 PR-6: a package's article quantity is not asked «far above» either: ruling 200 measures
+    # each screen against its own figure, and a package has none (nothing is needed, held or on the
+    # shelf yet); the quantity follows Parts' one rule for a quantity (`check_quantity`, tested in
+    # `test_criterion_5_refusals`).
     # KAN-1005 PR-1: the answer keeps its lines; a job with an answer is removed, never deleted;
     # the database refuses a change.
     ("KAN-1005", 213): (
@@ -305,11 +328,15 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan1005_additions.py::test_check_136_a_package_onto_an_accepted_job_lands_on_its_addition",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::shows an «Ergänzung» job by its number and the job it adds to",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions.render.test.tsx::an «Ergänzung» answered yes whose changed lines were taken over says so",
+        # KAN-964 PR-6 (criterion 4): with article lines — a package with an article on an accepted job.
+        "tests/aftersales/test_kan964_package_articles.py::test_check_136_a_package_with_an_article_on_an_accepted_job_lands_on_its_ergaenzung",
     ),
     # KAN-1005 PR-6: paying less never resets; the line's total decides (D4 = B).
     ("KAN-1005", 142): (
         "tests/aftersales/test_kan1005_additions.py::test_check_142_paying_less_never_resets_and_back_up_to_the_agreed_total_is_no_addition",
         "tests/aftersales/test_kan1005_additions.py::test_check_142_d4_the_lines_total_decides_never_quantity_or_unit_price_alone",
+        # KAN-964 PR-6 (criterion 4): with article lines — lower, back again, removed.
+        "tests/aftersales/test_kan964_package_articles.py::test_check_142_a_lower_quantity_and_back_again_on_an_accepted_article_line_asks_nothing",
     ),
     # KAN-1005 PR-6: a higher price on an accepted line, asked as a whole (D4 follow-up A).
     ("KAN-1005", 143): (

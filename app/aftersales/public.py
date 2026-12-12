@@ -49,16 +49,14 @@ from app.aftersales.services.configuration_reference import referenced_configura
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds
+from app.aftersales.services.package_labels import oldest_package_label_age_seconds
 from app.aftersales.services.quality_checks import SelfCheckOfDay, self_checks_of_day
+from app.aftersales.services.service_catalogue_copier import ServiceCatalogueCopier
 from app.aftersales.services.service_order import CANCELLED_EVENT as SERVICE_ORDER_CANCELLED_EVENT
 from app.aftersales.services.service_order import (
     CONFIGURATION_ATTACHED_EVENT as SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
 )
 from app.aftersales.services.service_order import CREATED_EVENT as SERVICE_ORDER_CREATED_EVENT
-from app.aftersales.services.service_packages import (
-    ServiceCatalogueCopier,
-    oldest_package_label_age_seconds,
-)
 from app.aftersales.services.vin_arrival import STAY_VEHICLE_IDENTIFIED_EVENT as SERVICE_STAY_VEHICLE_IDENTIFIED_EVENT
 from app.aftersales.services.vin_arrival import VEHICLE_IDENTIFIED_EVENT as SERVICE_ORDER_VEHICLE_IDENTIFIED_EVENT
 

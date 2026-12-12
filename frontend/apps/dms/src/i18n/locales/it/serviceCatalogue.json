@@ -1,6 +1,6 @@
 {
   "title": "Catalogo dei servizi",
-  "subtitle": "Pacchetti con posizioni di lavoro e di testo e i loro tempi, che l'accettazione riprende in un passo su un gruppo. Il prezzo è il tempo alla tariffa oraria dell'ordine.",
+  "subtitle": "Pacchetti con posizioni di lavoro, di testo e di articolo, che l'accettazione riprende in un passo su un gruppo. Il prezzo è il tempo alla tariffa oraria dell'ordine e, per un articolo, il suo prezzo del giorno.",
   "add": "Inserire un pacchetto",
   "edit": "Modificare",
   "editNamed": "Modificare {{name}}",
@@ -16,6 +16,9 @@
   "checkBadge": "Controllo necessario",
   "positionCount_one": "{{count, number}} posizione ({{labour, number}} lavoro)",
   "positionCount_other": "{{count, number}} posizioni ({{labour, number}} lavoro)",
+  "articleCount_one": "{{count, number}} articolo",
+  "articleCount_many": "{{count, number}} articoli",
+  "articleCount_other": "{{count, number}} articoli",
   "positionCount_many": "{{count, number}} posizioni ({{labour, number}} lavoro)",
   "columns": {
     "name": "Pacchetto",
@@ -43,7 +46,8 @@
   },
   "kinds": {
     "labour": "Lavoro",
-    "text": "Testo"
+    "text": "Testo",
+    "article": "Articolo"
   },
   "languages": {
     "de": "tedesco",
@@ -73,12 +77,23 @@
     "checkNeeded": "Controllo necessario",
     "checkNeededHint": "Il lavoro riceve un controllo qualità da una persona che non vi ha lavorato.",
     "addLabour": "Aggiungere un lavoro",
-    "addText": "Aggiungere un testo"
+    "addText": "Aggiungere un testo",
+    "addArticle": "Aggiungere articolo",
+    "articleSearch": "Articolo",
+    "articleSearchPlaceholder": "Numero o descrizione",
+    "articleSearchError": "La ricerca degli articoli non è riuscita.",
+    "noArticleHits": "Nessun articolo attivo trovato.",
+    "otherArticle": "Scegliere un altro articolo",
+    "articleInactive": "Inattivo",
+    "articleTextHint": "Se lasciato vuoto, l'ordine mostra la descrizione dell'articolo.",
+    "quantity": "Quantità"
   },
   "missing": {
     "name": "Inserisca un nome.",
     "text": "Inserisca il testo.",
     "category": "Scelga una categoria di lavoro.",
-    "time": "Inserisca il tempo."
+    "time": "Inserisca il tempo.",
+    "article": "Scelga un articolo.",
+    "quantity": "Inserisca la quantità."
   }
 }

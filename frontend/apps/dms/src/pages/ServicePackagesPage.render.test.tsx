@@ -248,4 +248,99 @@ describe('ServicePackagesPage (KAN-818)', () => {
       ],
     })
   })
+
+  it('check 151: a package holds an article with its quantity', async () => {
+    const backend = install({
+      extra: [
+        {
+          method: 'GET',
+          match: new RegExp(`${PACKAGES}/articles$`),
+          handler: () => [
+            { articleId: 'art-1', number: 'WB-600', name: 'Wischerblatt', unitName: 'Stk', unitTakesDecimals: false },
+          ],
+        },
+        { method: 'POST', match: new RegExp(`${PACKAGES}$`), handler: () => ({ ...BRAKES, id: 'pkg-4' }) },
+      ],
+    })
+    render()
+    await table()
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('serviceCatalogue.add') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('serviceCatalogue.dialog.createTitle') })
+    const [name] = within(dialog).getAllByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.name')) })
+    await userEvent.type(name, 'Wischer vorne')
+    await userEvent.click(within(dialog).getByRole('button', { name: i18n.t('serviceCatalogue.dialog.addArticle') }))
+    const row = within(dialog).getByLabelText(i18n.t('serviceCatalogue.dialog.positionLabel', { position: 1 }))
+    const save = within(dialog).getByRole('button', { name: i18n.t('common.save') })
+    // Without an article it says so and sends nothing.
+    await userEvent.click(save)
+    expect(within(row).getByText(i18n.t('serviceCatalogue.missing.article'))).toBeInTheDocument()
+    await userEvent.type(
+      within(row).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.articleSearch')) }),
+      'wisch',
+    )
+    await userEvent.click(await within(row).findByText('Wischerblatt'))
+    expect(within(row).getByText('WB-600')).toBeInTheDocument()
+    // The quantity is typed in the article's unit; no price is asked here (the job prices it that day).
+    expect(within(row).getByText('Stk')).toBeInTheDocument()
+    expect(within(dialog).queryByText(/CHF/)).toBeNull()
+    const quantity = within(row).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('serviceCatalogue.dialog.quantity')) })
+    await userEvent.clear(quantity)
+    await userEvent.type(quantity, '2')
+    await userEvent.click(save)
+
+    await waitFor(() => expect(calls(backend, 'POST', new RegExp(`${PACKAGES}$`))).toHaveLength(1))
+    expect(calls(backend, 'POST', new RegExp(`${PACKAGES}$`))[0].body).toEqual({
+      name: 'Wischer vorne',
+      nameTranslations: {},
+      isActive: true,
+      // An empty text: the job takes the article's name.
+      positions: [{ id: null, kind: 'article', text: '', articleId: 'art-1', quantity: '2', checkNeeded: false }],
+    })
+    expect(calls(backend, 'GET', new RegExp(`${PACKAGES}/articles$`)).at(-1)?.params.get('q')).toBe('wisch')
+  })
+
+  it('lists how many articles a package holds and sends them back whole', async () => {
+    const withArticle = {
+      ...SERVICE,
+      positions: [
+        ...SERVICE.positions,
+        {
+          id: 'pos-9',
+          sortIndex: 3,
+          kind: 'article',
+          text: 'Wischerblatt',
+          labourCategoryId: null,
+          labourCategoryLabel: null,
+          time: null,
+          checkNeeded: false,
+          article: {
+            articleId: 'art-1',
+            number: 'WB-600',
+            name: 'Wischerblatt',
+            quantity: '2.000',
+            unitName: 'Stk',
+            unitTakesDecimals: false,
+            articleActive: true,
+          },
+        },
+      ],
+    }
+    const backend = install({
+      extra: [
+        { method: 'GET', match: new RegExp(`${PACKAGES}$`), handler: () => ({ items: [withArticle] }) },
+        { method: 'PUT', match: new RegExp(`${PACKAGES}/pkg-1$`), handler: () => ({ ...withArticle, isActive: false, version: 4 }) },
+      ],
+    })
+    render()
+    const packages = await table()
+    const service = within(packages).getByRole('row', { name: (n) => n.includes('Service 30’000 km') })
+    expect(within(service).getByText(i18n.t('serviceCatalogue.articleCount', { count: 1 }))).toBeInTheDocument()
+    await userEvent.click(
+      within(packages).getByRole('button', { name: i18n.t('serviceCatalogue.deactivateNamed', { name: 'Service 30’000 km' }) }),
+    )
+    await waitFor(() => expect(calls(backend, 'PUT', /\/service-packages\/pkg-1$/)).toHaveLength(1))
+    expect(calls(backend, 'PUT', /\/service-packages\/pkg-1$/)[0].body).toMatchObject({
+      positions: [{ id: 'pos-1' }, { id: 'pos-2' }, { id: 'pos-9', kind: 'article', articleId: 'art-1', quantity: '2.000' }],
+    })
+  })
 })
