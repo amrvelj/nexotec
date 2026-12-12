@@ -425,3 +425,54 @@ def test_the_load_average_is_three_figures_or_nothing(check, monkeypatch):
         raise OSError("no load average here")
     monkeypatch.setattr(check.os, "getloadavg", missing)
     assert check.load_average() == ""
+
+
+@pytest.mark.parametrize("path", [
+    "frontend/packages/ui-kit/src/shell/Sidebar.tsx",
+    "frontend/apps/dms/src/layout/AppShell.tsx",
+    "frontend/apps/dms/e2e-layout/sidebar.layout.ts",
+    "frontend/apps/dms/playwright.layout.config.ts",
+    "frontend/package-lock.json",  # the Playwright pin
+])
+def test_a_shell_or_layout_change_takes_the_layout_step(check, path):
+    """KAN-986 (ADR-323): the layout lane runs in scripts/dev/check when what it guards changes."""
+    assert check.layout_selected([path], full=False)
+
+
+def test_other_frontend_changes_leave_the_layout_step_out_and_full_takes_it(check):
+    assert not check.layout_selected(["frontend/apps/dms/src/modules/contact/ContactsListPage.tsx"], full=False)
+    assert check.layout_selected([], full=True)
+
+
+@pytest.mark.parametrize("taken", [True, False])
+def test_the_frontend_lane_runs_the_layout_step_only_when_taken(check, monkeypatch, taken):
+    ran: list[tuple[str, list[str]]] = []
+    monkeypatch.setattr(check, "frontend_install", lambda: True)
+    monkeypatch.setattr(check, "LAYOUT", {"run": taken})
+    monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append((title, cmd)) or True)
+    assert check.lane_frontend()
+    layout = [cmd for title, cmd in ran if title == "dms layout"]
+    assert layout == ([["npx", "playwright", "test", "-c", "playwright.layout.config.ts"]] if taken else [])
+    if taken:  # after the unit lane, before the build
+        titles = [title for title, _ in ran]
+        assert titles.index("dms vitest") < titles.index("dms layout") < titles.index("dms vite build")
+
+
+def test_main_sets_the_layout_step_from_the_lanes_and_the_diff(check):
+    main = _CHECK.read_text()
+    main = main[main.index("def main(argv)"):]
+    assert 'LAYOUT["run"] = "frontend" in lanes and layout_selected(files, full)' in main
+    assert main.index("choose_lanes(files, full)") < main.index('LAYOUT["run"]') < main.index("run_lanes(")
+
+
+def test_the_nightly_frontend_job_runs_the_layout_lane():
+    import yaml
+    jobs = yaml.safe_load((_CHECK.parents[2] / ".github" / "workflows" / "test.yml").read_text())["jobs"]
+    runs = [step.get("run", "") for step in jobs["frontend"]["steps"]]
+    assert "npx playwright install --with-deps chromium" in runs
+    assert runs.index("npx playwright install --with-deps chromium") < runs.index("npm run test:layout")
+
+
+def test_bootstrap_provides_the_layout_lanes_browser():
+    text = (_CHECK.parent / "bootstrap").read_text()
+    assert "npx playwright install chromium" in text and "PLAYWRIGHT_BROWSERS_PATH" in text
