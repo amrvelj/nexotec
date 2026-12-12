@@ -25,9 +25,9 @@ map the nightly run publishes on `ci/coverage-map` (scripts/coverage_map.py says
 suite and the reason where the map cannot tell; `--full` always runs the whole suite. The record,
 the evidence commit and the `nexotec/check` status name which.
 
-KAN-998 (ADR-358): on a clean merge of main into a tree whose pass is on record, only
-what both sides reach runs again - the lanes both choose, the backend tests both reach - and the
-rest is carried from the first parent, recorded with both shas (merge_carry_plan says when not).
+KAN-998 (ADR-358): on a clean merge of main into a tree whose pass is on record, a lane only
+the ticket's side reaches is carried from the first parent, recorded with both shas; a lane both
+sides reach runs as it normally would, never cut (merge_carry_plan says when nothing carries).
 
 KAN-530: lanes are chosen by the tree a changed file is in, but some tests read
 the other tree. The SPA's backend-reading twin runs in the backend lane (KAN-732);
@@ -590,47 +590,14 @@ def hooks_module():
 
 def merge_carry_plan():
     """KAN-998 (ADR-358): when HEAD is a clean merge of main into a tree whose pass is on record,
-    the hook's merge_check_plan with this script's lane choice and the coverage map's selection for each
-    side - the ticket's change over main's tip, and main's new commits over the ticket's tree. None for no
-    merge; a plan with `carry` False and the reason when the normal run follows. Any failure is a normal
-    run, never a lost lane."""
+    the hook's merge_check_plan with this script's lane choice for each side - the ticket's change over
+    main's tip, and main's new commits over the ticket's tree, each with the files it removed (KAN-822).
+    None for no merge; a plan with `carry` False and the reason when the normal run follows. Any
+    failure is a normal run, never a lost lane."""
     try:
-        hooks, cmap = hooks_module(), coverage_map_module()
-        loaded = {}
-
-        def side_selection(base):
-            if "data" not in loaded:
-                data, problem = cmap.fetch_map(ROOT)
-                if data is not None:
-                    _behind, problem = cmap.usable(ROOT, data)
-                loaded["data"], loaded["problem"] = (None if problem else data), problem
-            data = loaded["data"]
-            if data is None:
-                return {"whole": loaded["problem"] or "no coverage map", "modules": set(), "tests": set(),
-                        "shared": set()}
-            repo = cmap.checkout_repo(ROOT, base, str(data["commit"]), frontend_reading_tests)
-            sel = cmap.select(data, repo)
-            stale = {rel for rel in repo.changed_since_map
-                     if cmap.TEST_MODULE.match(rel) and os.path.exists(os.path.join(ROOT, rel))}
-            return {"whole": sel.whole_suite, "modules": set(sel.modules), "tests": set(sel.tests),
-                    "shared": cmap.always_run_modules(ROOT) | stale}
-        plan = hooks.merge_check_plan(ROOT, lambda files: lanes_for(files), side_selection)
-        if plan and plan.get("carry"):
-            plan["data"] = loaded.get("data")
-        return plan
+        return hooks_module().merge_check_plan(ROOT, lambda files, removed: lanes_for(files, removed), FULL)
     except Exception as exc:  # noqa: BLE001 - any failure means: the normal run
         return {"carry": False, "reason": "the merge plan failed: {}: {}".format(exc.__class__.__name__, exc)}
-
-
-def carried_selection():
-    """(plan or None, note) for the backend tests of a carried run (KAN-998): what both sides reach."""
-    cmap = coverage_map_module()
-    sel = cmap.Selection(modules=set(CARRY["tests"]["modules"]), tests=set(CARRY["tests"]["tests"]))
-    if not sel.modules and not sel.tests:
-        return None, "carried across a merge of main: no backend test both sides reach"
-    plan = cmap.selection_plan(CARRY["data"], sel)
-    return plan, "carried across a merge of main: selected {} test modules both sides reach, {} known tests left out".format(
-        len(plan["modules"]), len(plan["skip"]))
 
 
 def selection_plan_path():
@@ -642,18 +609,10 @@ def selection_plan_path():
 
 def lane_backend(fast, full=False):
     ok = True
-    if CARRY and not CARRY.get("static"):
-        print("\n--- ruff, mypy, import-linter: carried (KAN-998) - only one side of the merge changed backend code")
-    else:
-        ok &= step("ruff (CI: ruff check app tests scripts)",
-                   [os.path.join(VENV_BIN, "ruff"), "check", "app", "tests", "scripts"])
-        ok &= step("mypy (as a module; CI: mypy app scripts)", [PY, "-m", "mypy", "app", "scripts"])
-        ok &= step("import-linter", [os.path.join(VENV_BIN, "lint-imports")])
-    carried = carried_selection() if CARRY else None
-    if carried and carried[0] is None:
-        SELECTION[:] = [carried[1]]
-        print("\n--- backend tests: " + carried[1], flush=True)
-        return ok
+    ok &= step("ruff (CI: ruff check app tests scripts)",
+               [os.path.join(VENV_BIN, "ruff"), "check", "app", "tests", "scripts"])
+    ok &= step("mypy (as a module; CI: mypy app scripts)", [PY, "-m", "mypy", "app", "scripts"])
+    ok &= step("import-linter", [os.path.join(VENV_BIN, "lint-imports")])
     env = dict(ENV)
     if fast:
         ok &= step("pytest - SQLite fast lane (not verification)", [PY, "-m", "pytest", "-q"], env=env)
@@ -667,9 +626,7 @@ def lane_backend(fast, full=False):
     if not recreate_db(name):
         return False
     env["DMS_TEST_DATABASE_URL"] = pg_url(name)
-    if carried:
-        plan, note = carried
-    elif full:
+    if full:
         plan, note = None, "whole suite (--full)"
     else:
         plan, note = backend_selection()
@@ -869,6 +826,13 @@ def frontend_install():
     return _FRONTEND_INSTALLED[0]
 
 
+def free_port():
+    """A TCP port nothing on this machine listens on now, for a dev server a lane starts."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
 def lane_frontend():
     fe = os.path.join(ROOT, "frontend")
     ok = frontend_install()
@@ -883,10 +847,15 @@ def lane_frontend():
         ("dms layout", ["npx", "playwright", "test", "-c", "playwright.layout.config.ts"], app),
         ("dms vite build", ["npx", "vite", "build"], app),
     ):
-        if title == "dms layout" and not LAYOUT["run"]:
-            print("\n--- dms layout (playwright, KAN-986): not taken - the diff touches no shell or layout file")
-            continue
-        ok = ok and step(title, cmd, cwd=cwd, count=title if title.endswith(("vitest", "layout")) else None)
+        env = None
+        if title == "dms layout":
+            if not LAYOUT["run"]:
+                print("\n--- dms layout (playwright, KAN-986): not taken - the diff touches no shell or layout file")
+                COUNTS.append("dms layout not taken")
+                continue
+            # A port of its own, so two checkouts checking at once never meet on one (KAN-986 review).
+            env = dict(ENV, LAYOUT_PORT=str(free_port()))
+        ok = ok and step(title, cmd, cwd=cwd, env=env, count=title if title.endswith(("vitest", "layout")) else None)
     return ok
 
 
@@ -917,13 +886,13 @@ def main(argv):
               "`git fetch origin main` and check again.")
         return 2
     lanes = choose_lanes(files, full)
-    # KAN-998: on a clean merge of main into a tree that passed, only what both sides reach runs again.
+    # KAN-998: on a clean merge of main into a tree that passed, a lane only the ticket's side reaches is carried.
     merge_plan = None if full or fast else merge_carry_plan()
     if merge_plan and merge_plan.get("carry"):
         CARRY.update(merge_plan)
         lanes = [lane for lane in ORDER if lane in merge_plan["lanes"]]
-        print("Merge {} of main into {}, whose pass is on record: the lanes both sides reach run again ({}); "
-              "carried: {} (KAN-998).".format(merge_plan["to"][:10], merge_plan["from"][:10],
+        print("Merge {} of main into {}, whose pass is on record: the lanes both sides reach run again, as "
+              "normally ({}); carried from the first parent: {} (KAN-998).".format(merge_plan["to"][:10], merge_plan["from"][:10],
                                               ", ".join(lanes) or "none", ", ".join(merge_plan["carried"]) or "none"))
     elif merge_plan:
         print("Merge {} of main: nothing carried - {}, so the merged tree's own selection runs (KAN-998).".format(

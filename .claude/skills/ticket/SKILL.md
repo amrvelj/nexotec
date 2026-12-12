@@ -292,11 +292,11 @@ re-check to the session either way.
    <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
 4. `scripts/dev/check` always, then `git push -u origin HEAD`. On a clean merge of main into a tree
-   whose pass is on record, the check runs only what both sides reach (KAN-998, ADR-358):
-   each lane both the ticket and main's new commits choose, the backend's whole-program checks when
-   both changed backend code, and the backend tests both reach by the coverage map; the rest is carried
-   from the first parent, recorded with both shas. A conflict or edited merge, a side that selects the
-   whole suite, migrations or `schema.d.ts` on both sides, or `--full` runs the merged tree in full.
+   whose pass is on record, a lane only the ticket's side reaches is carried from the first parent,
+   recorded with both shas (KAN-998, ADR-358); a lane main's new commits reach too runs again as it
+   normally would (the backend lane also when main changed the frontend its tests read). A conflict or
+   edited merge, a side that chooses every lane, migrations or `schema.d.ts` on both sides, or `--full`
+   runs the merged tree's own lanes.
 5. The ticket's In Review callout gets the new head: `Landed — head <sha> contains main <sha>,
    check passed | check carried (ran <lanes>), evidence carried | re-reviewed`.
 

@@ -446,16 +446,26 @@ def test_other_frontend_changes_leave_the_layout_step_out_and_full_takes_it(chec
 
 @pytest.mark.parametrize("taken", [True, False])
 def test_the_frontend_lane_runs_the_layout_step_only_when_taken(check, monkeypatch, taken):
-    ran: list[tuple[str, list[str]]] = []
+    ran: list[tuple[str, list[str], dict]] = []
     monkeypatch.setattr(check, "frontend_install", lambda: True)
     monkeypatch.setattr(check, "LAYOUT", {"run": taken})
-    monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append((title, cmd)) or True)
+    monkeypatch.setattr(check, "COUNTS", [])
+    monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append((title, cmd, kw)) or True)
     assert check.lane_frontend()
-    layout = [cmd for title, cmd in ran if title == "dms layout"]
-    assert layout == ([["npx", "playwright", "test", "-c", "playwright.layout.config.ts"]] if taken else [])
-    if taken:  # after the unit lane, before the build
-        titles = [title for title, _ in ran]
+    layout = [(cmd, kw) for title, cmd, kw in ran if title == "dms layout"]
+    assert [cmd for cmd, _ in layout] == ([["npx", "playwright", "test", "-c", "playwright.layout.config.ts"]] if taken else [])
+    if taken:  # after the unit lane, before the build, on a port of its own (two checkouts at once)
+        titles = [title for title, _, _ in ran]
         assert titles.index("dms vitest") < titles.index("dms layout") < titles.index("dms vite build")
+        assert int(layout[0][1]["env"]["LAYOUT_PORT"]) > 0
+        assert check.COUNTS == []
+    else:  # the record says the step was not taken
+        assert check.COUNTS == ["dms layout not taken"]
+
+
+def test_the_layout_config_takes_the_port_the_check_gives_it():
+    config = (_CHECK.parents[2] / "frontend" / "apps" / "dms" / "playwright.layout.config.ts").read_text()
+    assert "process.env.LAYOUT_PORT" in config
 
 
 def test_main_sets_the_layout_step_from_the_lanes_and_the_diff(check):
@@ -481,37 +491,23 @@ def test_bootstrap_provides_the_layout_lanes_browser():
 # --- KAN-998 (ADR-358): a run carried across a clean merge of main
 
 
-def _carry(check, monkeypatch, **plan):
-    monkeypatch.setattr(check, "CARRY", dict({"from": "a" * 40, "to": "b" * 40, "static": False, "carried": [],
-                                              "tests": {"modules": set(), "tests": set()},
-                                              "data": {"tests": ["tests/parts/test_p.py::test_known"]}}, **plan))
+def test_a_lane_that_runs_after_a_merge_of_main_runs_as_it_normally_would(check, monkeypatch):
+    """The review's F1: within a lane both sides reach nothing is cut. A coverage map from before the
+    ticket cannot see the calls the ticket's change makes into what main changed."""
+    monkeypatch.setattr(check, "CARRY", {"from": "a" * 40, "to": "b" * 40, "carried": ["frontend"], "lanes": ["backend"]})
     monkeypatch.setattr(check, "SELECTION", [])
     ran: list[tuple[str, list[str]]] = []
     monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append((title, cmd)) or True)
     monkeypatch.setattr(check, "ensure_postgres", lambda: True)
     monkeypatch.setattr(check, "recreate_db", lambda name, drop=False: True)
-    return ran
-
-
-def test_a_carried_run_with_nothing_both_sides_reach_runs_no_backend_step(check, monkeypatch):
-    ran = _carry(check, monkeypatch)
-    assert check.lane_backend(False) and ran == []
-    assert check.SELECTION == ["carried across a merge of main: no backend test both sides reach"]
-
-
-def test_a_carried_run_checks_the_whole_program_and_runs_only_the_shared_tests(check, monkeypatch, tmp_path):
-    ran = _carry(check, monkeypatch, static=True,
-                 tests={"modules": {"tests/sales/test_s.py"}, "tests": {"tests/parts/test_p.py::test_known"}})
-    monkeypatch.setattr(check, "selection_plan_path", lambda: str(tmp_path / "plan.json"))
+    monkeypatch.setattr(check, "backend_selection", lambda: (None, "the merged tree's own selection"))
     assert check.lane_backend(False)
     titles = [title for title, _ in ran]
     assert titles[:3] == ["ruff (CI: ruff check app tests scripts)", "mypy (as a module; CI: mypy app scripts)",
                           "import-linter"], titles
-    pytest_cmd = ran[-1][1]
-    assert pytest_cmd[-2:] == ["tests/parts/test_p.py", "tests/sales/test_s.py"], pytest_cmd
-    assert json.loads((tmp_path / "plan.json").read_text()) == {
-        "modules": ["tests/parts/test_p.py", "tests/sales/test_s.py"], "skip": []}
-    assert check.SELECTION[0].startswith("carried across a merge of main: selected 2 test modules")
+    assert titles[3].startswith("pytest - Postgres lane of record"), titles
+    assert check.SELECTION == ["the merged tree's own selection"]
+    assert "carried_selection" not in _CHECK.read_text()
 
 
 def test_main_takes_the_merge_plan_only_without_full_or_fast_and_records_it(check):
@@ -552,49 +548,27 @@ def _merged_repo(tmp_path, main_file):
     return work, first_tree
 
 
-class _FakeMap:
-    """What merge_carry_plan reads from scripts/coverage_map.py: app/<context>/ reaches tests/<context>/."""
-    TEST_MODULE = __import__("re").compile(r"^tests/.*test_[^/]*\.py$")
-
-    def fetch_map(self, root):
-        return {"commit": "c", "tests": []}, ""
-
-    def usable(self, root, data):
-        return 0, ""
-
-    def checkout_repo(self, root, base, commit, frontend_reading_tests):
-        out = subprocess.run(["git", "diff", "--name-only", base, "HEAD"], cwd=root, capture_output=True, text=True,
-                             check=True)
-        return type("Repo", (), {"changed": out.stdout.split(), "changed_since_map": []})()
-
-    def select(self, data, repo):
-        modules = {"tests/{0}/test_{0}.py".format(f.split("/")[1]) for f in repo.changed if f.startswith("app/")}
-        return type("Sel", (), {"whole_suite": None, "modules": modules, "tests": set()})()
-
-    def always_run_modules(self, root):
-        return set()
-
-
-@pytest.mark.parametrize("main_file, carried", [("app/sales/offer.py", True), ("frontend/a.ts", True)])
-def test_the_merge_plan_reads_each_side_with_the_lane_choice_and_the_map(check, monkeypatch, tmp_path, main_file,
-                                                                         carried):
+@pytest.mark.parametrize("main_file", ["app/sales/offer.py", "frontend/a.ts", "docs/notes.md"])
+def test_the_merge_plan_carries_by_lane_with_the_lane_choice_of_each_side(check, monkeypatch, tmp_path, main_file):
     work, first_tree = _merged_repo(tmp_path, main_file)
     hooks = check.hooks_module()
     hooks.update_state(str(work), lambda st: st.update({"checks": {"result": "pass", "tree": first_tree}}))
     monkeypatch.setattr(check, "ROOT", str(work))
-    monkeypatch.setattr(check, "coverage_map_module", _FakeMap)
     plan = check.merge_carry_plan()
-    assert plan["carry"] is carried, plan
-    assert plan["tests"] == {"modules": set(), "tests": set()}, plan  # parts and sales: no test both reach
-    if main_file.startswith("app/"):  # both changed app/: each lane an app/ change chooses runs again
-        assert set(plan["lanes"]) == {"backend", "migrations", "api-types"} and plan["static"], plan
-    else:  # main touched only the frontend: every lane is one side's alone, nothing runs
-        assert plan["lanes"] == [] and plan["carried"] == ["api-types", "backend", "frontend", "migrations"], plan
+    assert plan["carry"], plan
+    ticket_lanes = check.lanes_for(["app/parts/stock.py"])
+    assert sorted(plan["lanes"] + plan["carried"]) == sorted(ticket_lanes), plan
+    if main_file.startswith("app/"):  # both changed app/: every lane the ticket chose runs again, whole
+        assert plan["lanes"] == ticket_lanes and plan["carried"] == [], plan
+    elif main_file.startswith("frontend/"):  # backend tests read the frontend (KAN-530): the backend lane runs
+        assert "backend" in plan["lanes"] and "api-types" in plan["carried"], plan
+    else:  # main reached no lane: everything the ticket chose is carried
+        assert plan["lanes"] == [] and plan["carried"] == ticket_lanes, plan
 
 
 def test_a_failing_merge_plan_is_a_normal_run(check, monkeypatch):
     def boom():
-        raise RuntimeError("no map module")
-    monkeypatch.setattr(check, "coverage_map_module", boom)
+        raise RuntimeError("no hooks module")
+    monkeypatch.setattr(check, "hooks_module", boom)
     plan = check.merge_carry_plan()
-    assert plan == {"carry": False, "reason": "the merge plan failed: RuntimeError: no map module"}
+    assert plan == {"carry": False, "reason": "the merge plan failed: RuntimeError: no hooks module"}
