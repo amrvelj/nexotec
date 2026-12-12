@@ -1,5 +1,5 @@
-"""KAN-964 PR-6: the article in the service catalogue and on an accepted job (slice 2, sections 3.7
-and 3.10; criteria 4 and 5; checks 136, 142 and 151).
+"""KAN-964 PR-6 and PR-7: the article in the service catalogue, on an accepted job and on the phone
+(slice 2, sections 3.7 and 3.10; criteria 4, 5 and 6; checks 124, 136, 142 and 151).
 
 - A package holds article positions: the article and a quantity in its unit (criterion 5). The
   article is the Betrieb's own and active; the quantity follows Parts' one rule.
@@ -22,6 +22,7 @@ from sqlalchemy import select
 
 from app.aftersales.models.service_package import ServicePackagePosition
 from app.aftersales.services import service_packages as catalogue
+from app.core.auth import AccessRole
 from app.core.permissions import ModuleCode
 from tests.aftersales.service_order_support import Betrieb, headers, make_betrieb, set_setting
 from tests.aftersales.test_kan818_service_catalogue import _session
@@ -363,3 +364,32 @@ def test_a_sister_betriebs_copy_finds_the_article_by_its_number_or_skips_the_pac
         (package,) = catalogue.list_packages(db, dealership_id=uuid.UUID(target))
         (position,) = catalogue.positions_of(db, [package.id])[package.id]
         assert (position.article_id, position.quantity) == (in_target_article, Decimal("2.000"))
+
+
+# --- criterion 6: the parts of the job on the phone (P7) ----------------------------------------
+
+
+def test_check_124_the_job_on_the_phone_lists_its_parts_with_number_and_quantity_and_no_price(
+    client, db_session, betrieb, piece, group
+):
+    """KAN-964 PR-7 (P7; checks 124 and 152): P2 lists each article line with our number, its name
+    and the quantity in its unit — never a price or a cost. Its state and place come with AS2-03
+    and AS2-04, which build them."""
+
+    litre = _unit(client, betrieb, "l", takes_decimals=True)
+    oil = _article(client, betrieb, unit=litre, group=group, number="OEL-5W30", name="Motorenöl 5W-30",
+                   listPrice="24.35", purchasePrice="11.15")
+    order, job_id = _job_order(client, db_session, betrieb)
+    order = _ok(_add_article(client, betrieb, order, job_id, oil, quantity="4.5"), 201)
+    technician = headers(betrieb, AccessRole.TECHNICIAN)
+
+    response = client.get(f"/v1/technician/jobs/{job_id}", headers=technician)
+
+    job = _ok(response)
+    (part,) = [p for p in job["positions"] if p["kind"] == "article"]
+    assert (part["text"], part["article"], part["quantity"]) == (
+        "Motorenöl 5W-30", {"number": "OEL-5W30", "name": "Motorenöl 5W-30", "unit": "l"}, "4.500")
+    # Check 152: no price and no cost reaches the phone, in any form.
+    for figure in ("24.35", "11.15", "109.58", "50.18"):
+        assert figure not in response.text
+    assert part["time"] is None

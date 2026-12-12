@@ -123,6 +123,16 @@ class ClockedPersonRead(CamelModel):
     started_at: dt.datetime
 
 
+class WorkshopArticleRead(CamelModel):
+    """KAN-964 PR-7 (P7, check 124): an article line's part on the phone — our number, its name and
+    the unit of its quantity. Never a price or a cost (checks 25, 152). Its state and place come
+    with AS2-03 and AS2-04."""
+
+    number: str
+    name: str
+    unit: str
+
+
 class WorkshopPositionRead(CamelModel):
     id: uuid.UUID
     sort_index: int
@@ -140,6 +150,10 @@ class WorkshopPositionRead(CamelModel):
     # time (ruling 46) — P2's «gestempelt» and «angerechnet» (KAN-814 part 4b). Never a price.
     clocked_minutes: Decimal
     counted_minutes: Decimal
+    # KAN-964 PR-7 (P7, check 124): an article line's part and its quantity in the article's unit;
+    # null for labour and text. No price.
+    article: WorkshopArticleRead | None = None
+    quantity: Decimal | None = None
 
 
 class WorkshopFailedCheckRead(CamelModel):

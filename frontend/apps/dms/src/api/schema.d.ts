@@ -22910,6 +22910,20 @@ export interface components {
             sortOrder?: number | null;
         };
         /**
+         * WorkshopArticleRead
+         * @description KAN-964 PR-7 (P7, check 124): an article line's part on the phone — our number, its name and
+         *     the unit of its quantity. Never a price or a cost (checks 25, 152). Its state and place come
+         *     with AS2-03 and AS2-04.
+         */
+        WorkshopArticleRead: {
+            /** Name */
+            name: string;
+            /** Number */
+            number: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
          * WorkshopFailedCheckRead
          * @description KAN-888: the order's quality check while it failed and the fail is still open (decision 58:
          *     «the people who worked on it see the note»; Anto, option A) — the note in full, who and when.
@@ -23013,6 +23027,7 @@ export interface components {
         };
         /** WorkshopPositionRead */
         WorkshopPositionRead: {
+            article?: components["schemas"]["WorkshopArticleRead"] | null;
             /** Checkneeded */
             checkNeeded: boolean;
             /** Clockedminutes */
@@ -23031,6 +23046,8 @@ export interface components {
              */
             id: string;
             kind: components["schemas"]["PositionKind"];
+            /** Quantity */
+            quantity?: string | null;
             /** Sortindex */
             sortIndex: number;
             state: components["schemas"]["PositionState"];

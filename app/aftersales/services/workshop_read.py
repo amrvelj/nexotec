@@ -16,7 +16,13 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.aftersales.models.service_clock import ServiceOrderClock
-from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob, ServiceOrderPosition, live_job
+from app.aftersales.models.service_order import (
+    PositionKind,
+    ServiceOrder,
+    ServiceOrderJob,
+    ServiceOrderPosition,
+    live_job,
+)
 from app.aftersales.schemas.service_order import LabourTimeRead
 from app.aftersales.schemas.workshop import (
     ClockCorrectionRead,
@@ -24,6 +30,7 @@ from app.aftersales.schemas.workshop import (
     ClockRead,
     CorrectedClockRead,
     OrderClockRead,
+    WorkshopArticleRead,
     WorkshopFailedCheckRead,
     WorkshopJobRead,
     WorkshopPositionRead,
@@ -157,6 +164,11 @@ def job_read(
                 ],
                 clocked_minutes=clocked.get(p.id, Decimal(0)),
                 counted_minutes=counted.get(p.id, Decimal(0)),
+                # KAN-964 PR-7 (P7, check 124): the part's number and quantity, never its price.
+                article=WorkshopArticleRead(
+                    number=p.article_number or "", name=p.article_label or "", unit=p.unit_label or "",
+                ) if p.kind is PositionKind.ARTICLE else None,
+                quantity=p.quantity if p.kind is PositionKind.ARTICLE else None,
             )
             for p in positions
         ],

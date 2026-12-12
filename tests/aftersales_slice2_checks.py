@@ -282,6 +282,8 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     # KAN-964 PR-5: D13 and D17 read the order, which the technician is refused.
     ("KAN-964", 152): (
         "tests/aftersales/test_kan964_article_position.py::test_check_152_the_technician_reads_neither_the_order_nor_its_article_search",
+        # KAN-964 PR-7: P7 on the phone shows the part without a price.
+        "tests/aftersales/test_kan964_package_articles.py::test_check_124_the_job_on_the_phone_lists_its_parts_with_number_and_quantity_and_no_price",
         "frontend/apps/dms/src/modules/aftersales/components/order-detail/PositionDialog.article.render.test.tsx::check 152: the technician, refused the order, sees no price on «Teile»",
     ),
     # KAN-964 PR-6 (criterion 5): a package with an article puts the article position onto the job
@@ -291,6 +293,12 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/aftersales/test_kan964_package_articles.py::test_check_151_a_package_puts_the_article_onto_the_job_with_its_quantity_and_the_price_of_that_day",
         "tests/aftersales/test_kan964_package_articles.py::test_check_151_an_article_without_a_price_or_inactive_since_refuses_the_whole_package",
         "frontend/apps/dms/src/pages/ServicePackagesPage.render.test.tsx::check 151: a package holds an article with its quantity",
+    ),
+    # KAN-964 PR-7 (criterion 6, P7): the job on the phone lists its parts with number and quantity
+    # and no price. «State and place» are KAN-1006's and KAN-965's, which build them.
+    ("KAN-964", 124): (
+        "tests/aftersales/test_kan964_package_articles.py::test_check_124_the_job_on_the_phone_lists_its_parts_with_number_and_quantity_and_no_price",
+        "frontend/apps/dms/src/modules/aftersales/pages/WorkshopPhone.render.test.tsx::check 124: the job lists its parts with number and quantity, never a price",
     ),
     # KAN-964, check 198: D13's quantity is not asked «far above» on the line (Q1, default (a) while
     # Anto has not answered): it is asked when booking out against the line (AS2-04, KAN-965).
