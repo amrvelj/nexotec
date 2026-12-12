@@ -24,12 +24,19 @@ import weakref
 
 from sqlalchemy.orm import Session
 
-from tests.conftest import _make_engine, client_on, release_engine
+from tests.conftest import _create_all, _make_engine, client_on, release_engine
 from tests.demo_models import DemoWidget
 
 
-def test_a_finished_clients_engine_is_collectable(_postgres_schema):
+def _engine_with_schema(postgres_schema):
     engine = _make_engine()
+    if postgres_schema is None:  # the SQLite fast lane: a fresh in-memory database
+        _create_all(engine)
+    return engine
+
+
+def test_a_finished_clients_engine_is_collectable(_postgres_schema):
+    engine = _engine_with_schema(_postgres_schema)
     with client_on(engine) as test_client:
         # The sign-in resolves `get_db` and `get_session_factory` through the overrides.
         answer = test_client.post("/v1/auth/login", json={"email": "nobody@example.invalid", "password": "x" * 12})
@@ -45,7 +52,7 @@ def test_a_finished_clients_engine_is_collectable(_postgres_schema):
 
 
 def test_an_orm_flush_leaves_no_dialect_behind(_postgres_schema):
-    engine = _make_engine()
+    engine = _engine_with_schema(_postgres_schema)
     with Session(engine) as session:
         session.add(DemoWidget(tenant_id=uuid.uuid4(), name="kan-1140"))
         session.flush()  # the mapper's INSERT goes through `Mapper._compiled_cache`

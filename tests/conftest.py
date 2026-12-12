@@ -613,9 +613,10 @@ def client_on(engine) -> Iterator[TestClient]:
     try:
         yield TestClient(fastapi_app)
     finally:
-        fastapi_app.dependency_overrides.pop(get_db, None)
-        fastapi_app.dependency_overrides.pop(get_session_factory, None)
-        _CLIENT_SESSION_FACTORY.clear()
+        _CLIENT_SESSION_FACTORY.pop()
+        if not _CLIENT_SESSION_FACTORY:  # the outermost block: the app's own database again
+            fastapi_app.dependency_overrides.pop(get_db, None)
+            fastapi_app.dependency_overrides.pop(get_session_factory, None)
 
 
 @pytest.fixture()
