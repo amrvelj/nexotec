@@ -64,5 +64,37 @@
       "generic": "The document could not be sent.",
       "loadOptions": "The sending options could not be loaded."
     }
+  },
+  "versions": {
+    "title": "Versions",
+    "empty": "No version recorded. A version is made when a document is generated.",
+    "loadError": "The versions could not be loaded.",
+    "version": "Version",
+    "versionNumber": "Version {{n}}",
+    "createdAt": "Created on",
+    "createdBy": "by",
+    "grossPrice": "Price incl. VAT",
+    "compare": "Compare with current",
+    "compareTitle": "Version {{n}} and current",
+    "current": "Current",
+    "changed": "changed",
+    "signed": "signed",
+    "unknownUser": "Unknown",
+    "fields": {
+      "vehicle": "Vehicle",
+      "listPrice": "List price",
+      "accessoriesTotal": "Accessories",
+      "discountAmount": "Discount",
+      "tradeIn": "Trade-in",
+      "tradeInValue": "Trade-in value",
+      "payable": "To pay",
+      "basePrice": "Base price",
+      "optionsTotal": "Options",
+      "discount": "Discount (as entered)",
+      "leasingDownPayment": "Leasing: down payment",
+      "leasingTermMonths": "Leasing: term (months)",
+      "leasingKmPerYear": "Leasing: km per year"
+    },
+    "linesNote": "The individual options and accessories are in the version's document."
   }
 }

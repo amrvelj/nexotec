@@ -1,0 +1,78 @@
+"""Offer and contract versions (FR-S-13; KAN-928 PR-3; ADR-276).
+
+A version is written **on generation, never on edit**: every generated
+document of an offer or a contract writes one immutable row in the same
+transaction (`services/versions.py`), and confirming a contract writes its
+final one. Editing a draft writes none — a draft is working state.
+
+Each row holds what the deal said at that moment, as plain JSON blocks:
+the frozen `vehicle_snapshot`, the `pricing` build-up and the `trade_in`,
+plus the actor and the time. `version_number` counts per offer or contract
+from 1 (a copied offer starts its own lineage at 1); a generation names the
+document it made (`document_id`), the confirmation names none
+(`kind = confirmed`). Generations made before this table existed have no
+row: a snapshot is never made up afterwards, so their documents stay the
+only record of them.
+
+The database refuses UPDATE and DELETE (`refuse_changes_on`). A soft delete
+of the offer (`deleted_at`) leaves its versions, as FR-S-13 asks.
+"""
+
+import datetime as dt
+import enum
+import uuid
+from typing import Any
+
+from sqlalchemy import JSON, Index, Integer, String, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.append_only import refuse_changes_on
+from app.core.base import PrimaryKeyMixin, TenantScopedMixin, utcnow
+from app.core.enum_type import StoredEnum
+from app.core.types import GUID, UTCDateTime
+from app.db import Base
+
+
+class VersionKind(str, enum.Enum):
+    GENERATED = "generated"  # a document was generated from it
+    CONFIRMED = "confirmed"  # the contract was signed: its final version
+
+
+class _VersionColumns(PrimaryKeyMixin, TenantScopedMixin):
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[VersionKind] = mapped_column(StoredEnum(VersionKind, length=16), nullable=False)
+    # The sales_document this generation made (same context); null for the confirmation.
+    document_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True)
+    vehicle_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    pricing: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    trade_in: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User). No DB-level FK."
+    )
+    # The actor's name as it stood: a version is a record of its moment, never refreshed.
+    created_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class SalesOfferVersion(_VersionColumns, Base):
+    __tablename__ = "sales_offer_version"
+    __table_args__ = (
+        UniqueConstraint("offer_id", "version_number", name="uq_sales_offer_version_number"),
+        Index("ix_sales_offer_version_offer", "tenant_id", "offer_id"),
+    )
+
+    offer_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
+
+
+class SalesContractVersion(_VersionColumns, Base):
+    __tablename__ = "sales_contract_version"
+    __table_args__ = (
+        UniqueConstraint("contract_id", "version_number", name="uq_sales_contract_version_number"),
+        Index("ix_sales_contract_version_contract", "tenant_id", "contract_id"),
+    )
+
+    contract_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False)
+
+
+refuse_changes_on(SalesOfferVersion.__table__)  # type: ignore[arg-type]
+refuse_changes_on(SalesContractVersion.__table__)  # type: ignore[arg-type]

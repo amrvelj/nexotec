@@ -27,6 +27,7 @@ from app.inventory.public import release, reserve_for_contract
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
+from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services import ownership
 from app.sales.services.configuration_reference import publish_held_configurations
@@ -41,6 +42,7 @@ from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import has_trade_in, require_editable, require_pending
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
+from app.sales.services.versions import record_contract_version
 from app.valuation.public import consume_valuation_for_contract
 
 _EVENT_PRODUCER = "sales"
@@ -685,6 +687,8 @@ def confirm_contract(
         contract.updated_by = actor_id
         contract.version += 1
         db.flush()
+        # FR-S-13 (KAN-928 PR-3): signing freezes the contract and writes its final version.
+        record_contract_version(db, contract=contract, actor_id=actor_id, kind=VersionKind.CONFIRMED)
 
         publish(
             db,

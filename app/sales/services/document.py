@@ -83,9 +83,11 @@ from app.sales.models.contract import FinancingKind, SalesContract
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
+from app.sales.models.version import VersionKind
 from app.sales.services.contract_completeness import require_complete
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.priced_deal import require_no_live_contract
+from app.sales.services.versions import record_contract_version, record_offer_version
 
 
 def _document_language(db: Session, *, tenant_id: uuid.UUID, contact_language: str | None) -> SwissLanguage:
@@ -471,6 +473,9 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
         location_id=_print_location(db, tenant_id=offer.tenant_id, seller_id=offer.owner_user_id),
     )
     db.add(document)
+    db.flush()
+    # FR-S-13 (KAN-928 PR-3): a version is written on generation, in the document's transaction.
+    record_offer_version(db, offer=offer, actor_id=actor_id, document_id=document.id)
     # The grid's document count is the deal row's (ADR-060): a new document
     # moves it, in the same transaction (KAN-408).
     upsert_deal_projection(db, offer=offer)
@@ -501,6 +506,11 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
         location_id=_print_location(db, tenant_id=contract.tenant_id, seller_id=contract.owner_user_id),
     )
     db.add(document)
+    db.flush()
+    # FR-S-13 (KAN-928 PR-3): a version is written on generation, in the document's transaction.
+    record_contract_version(
+        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id
+    )
     upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
     db.commit()
     db.refresh(document)

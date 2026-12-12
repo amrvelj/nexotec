@@ -55,6 +55,7 @@ function installContract(answer: () => unknown, extra: FakeRoute[] = []) {
     ...extra,
     { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     { match: /^\/sales\/contracts\/k1\/line-items$/, handler: () => ({ items: [] }) },
     { method: 'GET', match: /^\/integrations\/capabilities\//, handler: () => ({ capabilityCode: 'x', granted: false }) },
     { method: 'POST', match: /^\/sales\/contracts\/k1\/trade-in$/, handler: answer },

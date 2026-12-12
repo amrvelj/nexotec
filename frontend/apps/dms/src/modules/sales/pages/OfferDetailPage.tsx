@@ -22,6 +22,7 @@ import {
 } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
+import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { OfferWorkspaceContent } from './OfferWorkspacePage'
 import { StockDetailContent } from '../../stock'
@@ -354,6 +355,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
         liveContractNumber={offer.liveContractNumber}
         offerCancelled={offer.status === 'cancelled'}
       />
+      <SalesVersionsSection ownerType="offer" ownerId={id} current={offer} />
     </div>
   )
 }

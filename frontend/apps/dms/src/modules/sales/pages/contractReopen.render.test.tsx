@@ -70,6 +70,7 @@ function detail(contract: Partial<SalesContractRead> = {}, routes: FakeRoute[] =
     session(capabilities),
     { method: 'GET', match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...CANCELLED, ...contract }) },
     { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/cust-1$/, handler: () => ({ id: 'cust-1', lifecycleStatus: 'active', address: {} }) },
     { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Test User' }] }) },
     ...routes,

@@ -58,6 +58,7 @@ function detail(offer: Partial<SalesOfferRead> = {}, routes: FakeRoute[] = [], c
     session(capabilities),
     { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => ({ ...OFFER, ...offer }) },
     { match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/offers\/o1\/versions$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'user-1', label: 'Test User' }] }) },
     ...routes,
   ])
