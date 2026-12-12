@@ -18,14 +18,18 @@ from app.integration.models.mail import DeliveryChannel, DeliveryStatus
 from app.integration.services import delivery_reports, secrets_backend, webhook_guard
 from app.integration.services.webhook_guard import GUARD, WebhookGuard
 from tests.integration.test_kan217_delivery_reports import (
+    _SID,
     _WAMID,
     _calls,
+    _connection,
     _delivery,
     _meta,
     _meta_connection,
     _reload,
     _sign,
     _statuses_body,
+    _token,
+    _twilio,
 )
 
 _FORGED = "sha256=" + "0" * 64
@@ -79,7 +83,7 @@ def test_a_burst_of_forged_calls_writes_a_bounded_number_of_rows_and_reads_the_s
 def test_a_genuine_report_passes_during_the_burst_from_the_bursts_own_address(client, db_session, resolutions):
     connection = _meta_connection(db_session)
     delivery = _delivery(db_session, connection, channel=DeliveryChannel.WHATSAPP, provider_message_id=_WAMID)
-    _forge(client, connection.id, webhook_guard.REFUSED_PER_ADDRESS - 1, address="203.0.113.1")
+    _forge(client, connection.id, webhook_guard.REFUSED_PER_TARGET - 1, address="203.0.113.1")
 
     genuine = _meta(client, connection.id, _statuses_body((_WAMID, "delivered", None)),
                     headers={"X-Forwarded-For": "203.0.113.1"})
@@ -96,7 +100,7 @@ def test_a_providers_refused_calls_on_one_connection_never_block_another(client,
     broken = _meta_connection(db_session)
     healthy = _meta_connection(db_session)
     delivery = _delivery(db_session, healthy, channel=DeliveryChannel.WHATSAPP, provider_message_id=_WAMID)
-    _forge(client, broken.id, webhook_guard.REFUSED_PER_ADDRESS + 5, address=meta)
+    _forge(client, broken.id, webhook_guard.REFUSED_PER_TARGET + 5, address=meta)
     assert GUARD.address_blocked(meta, f"meta:{broken.id}")
 
     genuine = _meta(client, healthy.id, _statuses_body((_WAMID, "delivered", None)), headers={"X-Forwarded-For": meta})
@@ -109,7 +113,7 @@ def test_an_address_that_used_up_its_refusals_on_a_connection_is_refused_there_b
     client, db_session, resolutions, monkeypatch
 ):
     connection = _meta_connection(db_session)
-    _forge(client, connection.id, webhook_guard.REFUSED_PER_ADDRESS, address="203.0.113.9")
+    _forge(client, connection.id, webhook_guard.REFUSED_PER_TARGET, address="203.0.113.9")
     assert GUARD.address_blocked("203.0.113.9", f"meta:{connection.id}")
     looked_up: list[uuid.UUID] = []
     monkeypatch.setattr(delivery_reports, "meta_connection", lambda db, cid: looked_up.append(cid))
@@ -125,7 +129,7 @@ def test_the_address_is_the_last_forwarded_entry_never_the_callers_own(client, d
     connection = _meta_connection(db_session)
     # The caller writes a fresh first entry each time; the proxy's appended last entry is what counts.
     body = _statuses_body((_WAMID, "read", None))
-    for i in range(webhook_guard.REFUSED_PER_ADDRESS):
+    for i in range(webhook_guard.REFUSED_PER_TARGET):
         _meta(client, connection.id, body, signature=_FORGED, headers={"X-Forwarded-For": f"10.0.0.{i}, 203.0.113.5"})
     assert GUARD.address_blocked("203.0.113.5", f"meta:{connection.id}")
 
@@ -133,7 +137,7 @@ def test_the_address_is_the_last_forwarded_entry_never_the_callers_own(client, d
 def test_an_unknown_connection_probed_from_one_address_is_cut_off(client, db_session, resolutions):
     unknown = uuid.uuid4()
     body = _statuses_body((_WAMID, "read", None))
-    for _ in range(webhook_guard.REFUSED_PER_ADDRESS):
+    for _ in range(webhook_guard.REFUSED_PER_TARGET):
         assert _meta(client, unknown, body, headers={"X-Forwarded-For": "203.0.113.6"}).status_code == 404
     assert GUARD.address_blocked("203.0.113.6", f"meta:{unknown}")
     assert resolutions == []
@@ -156,6 +160,62 @@ def test_a_new_app_secret_is_read_at_the_next_call(client, db_session, monkeypat
     read = _statuses_body((_WAMID, "read", None))
     assert _meta(client, connection.id, read, signature=_sign(read, "invented-new-secret")).status_code == 200
     assert _reload(db_session, delivery).status == DeliveryStatus.READ
+
+
+def test_an_address_trying_many_targets_is_cut_off_but_a_verified_target_stays_open(
+    client, db_session, resolutions, monkeypatch
+):
+    monkeypatch.setattr(webhook_guard, "REFUSED_PER_ADDRESS", 20)
+    meta = "157.240.0.11"
+    healthy = _meta_connection(db_session)
+    delivery = _delivery(db_session, healthy, channel=DeliveryChannel.WHATSAPP, provider_message_id=_WAMID)
+    assert _meta(client, healthy.id, _statuses_body((_WAMID, "delivered", None)),
+                 headers={"X-Forwarded-For": meta}).status_code == 200  # verified in this process
+
+    body = _statuses_body((_WAMID, "read", None))
+    for _ in range(20):  # a fresh unknown id each time: no single target's window fills
+        assert _meta(client, uuid.uuid4(), body, headers={"X-Forwarded-For": meta}).status_code == 404
+    looked_up: list[uuid.UUID] = []
+    real_lookup = delivery_reports.meta_connection
+    monkeypatch.setattr(delivery_reports, "meta_connection",
+                        lambda db, cid: looked_up.append(cid) or real_lookup(db, cid))
+
+    assert _meta(client, uuid.uuid4(), body, headers={"X-Forwarded-For": meta}).status_code == 404
+    assert looked_up == []  # cut off before the lookup
+    genuine = _meta(client, healthy.id, body, headers={"X-Forwarded-For": meta})
+    assert genuine.status_code == 200, genuine.text
+    assert _reload(db_session, delivery).status == DeliveryStatus.READ
+
+
+# --- Twilio -----------------------------------------------------------------------------------------
+
+
+def test_twilio_refusals_on_a_known_token_write_a_bounded_number_of_rows(client, db_session):
+    connection = _connection(db_session, "twilio")
+    token = _token()
+    _delivery(db_session, connection, channel=DeliveryChannel.SMS, provider_message_id=_SID, token=token)
+    # A forged report naming another message, from many addresses.
+    for i in range(25):
+        response = _twilio(client, token, sid="SM" + "1" * 32, headers={"X-Forwarded-For": f"203.0.113.{i}"})
+        assert response.status_code == 404
+    assert len(_calls(db_session, connection)) == webhook_guard.LOGGED_REFUSALS_PER_CONNECTION
+
+
+def test_a_used_up_twilio_token_is_cut_off_without_blocking_another_sms(client, db_session):
+    twilio = "54.172.60.1"
+    connection = _connection(db_session, "twilio")
+    used_up = _token()  # its final report came; Twilio keeps calling
+    fresh = _token()
+    delivery = _delivery(db_session, connection, channel=DeliveryChannel.SMS, provider_message_id=_SID,
+                         token=fresh)
+    for _ in range(webhook_guard.REFUSED_PER_TARGET):
+        assert _twilio(client, used_up, headers={"X-Forwarded-For": twilio}).status_code == 404
+    assert GUARD.address_blocked(twilio, delivery_reports._twilio_target(used_up))
+
+    genuine = _twilio(client, fresh, headers={"X-Forwarded-For": twilio})
+
+    assert genuine.status_code == 200, genuine.text
+    assert _reload(db_session, delivery).status == DeliveryStatus.DELIVERED
 
 
 # --- the guard itself, on a clock of its own --------------------------------------------------------
@@ -205,9 +265,31 @@ def test_a_failed_resolution_keeps_nothing():
     assert guard.secret(connection_id, ("v",), lambda: "s") == "s"
 
 
-def test_memory_stays_bounded_under_many_addresses(monkeypatch):
+def test_memory_stays_bounded_under_many_addresses_and_targets(monkeypatch):
     monkeypatch.setattr(webhook_guard, "_MAX_TRACKED", 50)
     guard = WebhookGuard()
     for i in range(500):
-        guard.note_refusal(f"198.51.100.{i}", "t")
-    assert len(guard._refusals_by_address) <= 50
+        guard.note_refusal(f"198.51.100.{i}", f"t{i}")
+        guard.note_verified(f"v{i}")
+    assert max(len(guard._by_target), len(guard._by_address), len(guard._verified)) <= 50
+
+
+def test_asking_whether_a_call_is_blocked_stores_nothing():
+    guard = WebhookGuard()
+    for i in range(100):
+        assert not guard.address_blocked(f"198.51.100.{i}", f"t{i}")
+    assert (guard._by_target, guard._by_address) == ({}, {})
+
+
+def test_a_verified_target_expires():
+    clock = _Clock()
+    guard = WebhookGuard(clock=clock)
+    for i in range(webhook_guard.REFUSED_PER_ADDRESS):
+        guard.note_refusal("a", f"t{i}")
+    guard.note_verified("good")
+    assert not guard.address_blocked("a", "good")
+    assert guard.address_blocked("a", "other")
+    clock.now += webhook_guard.VERIFIED_TTL_SECONDS + 1
+    for i in range(webhook_guard.REFUSED_PER_ADDRESS):
+        guard.note_refusal("a", f"u{i}")
+    assert guard.address_blocked("a", "good")

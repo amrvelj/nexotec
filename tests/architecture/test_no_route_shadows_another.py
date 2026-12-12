@@ -100,12 +100,15 @@ def test_the_production_table_with_the_spa_mounted_has_no_shadow(tmp_path):
     # Production serves the built SPA after every API route (`app.main.mount_frontend`, KAN-990): its
     # `/assets` mount and the `/{full_path:path}` catch-all come last, so they may answer only what no
     # API route answers. Mounted here on a temporary build, appended in that order.
-    (tmp_path / "index.html").write_text("<!doctype html>")
-    (tmp_path / "assets").mkdir()
-    frontend = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
-    mount_frontend(frontend, tmp_path)
-
-    served = _routes(app.routes) + _routes(frontend.routes)
+    # When this checkout holds a build (`scripts/dev/check`'s frontend lane makes one), `app` mounted it
+    # at import: its table is the production one already, and a second mount would only shadow itself.
+    served = _routes(app.routes)
+    if not any(route.path == "/{full_path:path}" for route in served):
+        (tmp_path / "index.html").write_text("<!doctype html>")
+        (tmp_path / "assets").mkdir()
+        frontend = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+        mount_frontend(frontend, tmp_path)
+        served += _routes(frontend.routes)
 
     assert any(route.path == "/{full_path:path}" for route in served)
     assert _shadows(served) == []

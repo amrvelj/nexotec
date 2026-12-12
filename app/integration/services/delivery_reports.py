@@ -37,15 +37,17 @@ own status word is kept in `provider_status`, its error **code** only on
 the call-log row: never its text, never the recipient's number.
 
 **What is written per call**: the delivery row (on a move), and one
-`integration_call_log` row per call that names a connection — operation
+`integration_call_log` row per call that names a connection — a refused one only within the
+guard's per-connection bound, below — — operation
 `status_callback` (Twilio) or `webhook` (Meta), the HTTP status Nexotec
 answered, the provider's numeric error code; no number, no text, and no
 `cost_units` (a report is not a billed request, so the usage view does not
 count it). A call naming no connection (an unknown token) writes nothing.
 
 **How much a refused call can cost** (KAN-1137, `services/webhook_guard.py`):
-an address's refused calls on one connection or token are bounded per
-minute (then refused before any lookup), a connection's refused calls write at most a bounded number of
+an address's refused calls are bounded per minute on one connection or
+token, and over all of them except a target verified in this process (then
+refused before any lookup), a connection's refused calls write at most a bounded number of
 call-log rows per minute, and Meta's App Secret is kept a few minutes per
 connection, so its resolution and audit row happen at most once in that time.
 """
@@ -228,6 +230,8 @@ def authenticate_twilio(db: Session, token: str | None, *, client_address: str) 
     call = _twilio_call(db, token)
     if call is None:
         GUARD.note_refusal(client_address, target)
+    else:
+        GUARD.note_verified(target)
     return call
 
 
@@ -351,6 +355,8 @@ def answer_meta_challenge(
     answer = _meta_challenge(db, connection_id, mode=mode, verify_token=verify_token, challenge=challenge)
     if answer is None:
         GUARD.note_refusal(client_address, target)
+    else:
+        GUARD.note_verified(target)
     return answer
 
 
@@ -392,6 +398,7 @@ def authenticate_meta(
             _log_call(db, connection, operation=META_OPERATION, started=started, answered=404)
         return None
     db.commit()  # the secret resolution's audit row
+    GUARD.note_verified(target)
     return connection
 
 

@@ -84,12 +84,13 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   optional `app_secret` slot **before** parsing; a `wamid` matched within that connection only.
   Every refusal is the same bare 404; a body above 64 KiB is 422.
 - **Forward only**: sent → delivered → read (WhatsApp only); undelivered only from sent; a failed
-  send never moves. One call-log row per call that names a connection (no number, no text, no
-  `cost_units`); `ScopedIdempotentRoute` keeps an `Idempotency-Key` under the authenticated Betrieb.
+  send never moves. One call-log row per call that names a connection, a refused one within the bound
+  below (no number, no text, no `cost_units`); `ScopedIdempotentRoute` keeps an `Idempotency-Key` under the authenticated Betrieb.
 - **Refused calls are bounded** (KAN-1137, ADR-355; `services/webhook_guard.py`, per process): 30 refused
-  calls from one address on one connection or token in 60 s cut that pair off before any lookup (never
-  another connection); a connection's refused calls beyond 10 in 60 s write no call-log row; Meta's App
-  Secret is kept 300 s per connection, keyed by its `version` and `rotated_at`, one audited resolution.
+  calls from one address on one connection or token in 60 s cut that pair off before any lookup; 300 over
+  all its targets cut the address off, except on a target verified in this process (a provider's working
+  connection); a connection's refused calls beyond 10 in 60 s write no call-log row; Meta's App Secret is
+  kept 300 s per connection, keyed by its `version` and `rotated_at`, one audited resolution.
 - `DMS_PUBLIC_API_BASE_URL` (`app/integration/settings.py`; `config.py` is preserved) — unset, no
   report arrives: chips stay «Gesendet», the status page says so (`deliveryReportsUnavailable`);
   WhatsApp without its App Secret is `deliveryReportsNotSetUp`.

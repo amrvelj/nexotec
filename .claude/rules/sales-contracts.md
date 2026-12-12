@@ -2,6 +2,11 @@
 paths:
   - "app/sales/services/contract*.py"
   - "app/sales/api/contracts.py"
+  - "app/sales/services/priced_deal.py"
+  - "app/sales/services/deal_editing.py"
+  - "app/sales/services/deal_projection.py"
+  - "app/sales/services/document.py"
+  - "app/sales/consumers.py"
   - "app/sales/services/stock_item_purchase.py"
   - "app/sales/services/pipeline_link.py"
   - "tests/sales/test_sales_contract_*.py"
@@ -37,5 +42,5 @@ scenario's byte budget; the text is sales.md's as it stood at main@cdcfcf4. ADR-
 - **A failed confirmation compensates** (releases its reservation, reverts "used") under the
   contract's row lock on its own session, after ending its transactions; nothing once signed or
   without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
-  (`valuation-trade-in.md`); an expired one refuses it, and a car that left stock cannot be signed
+  (`valuation-trade-in-contract.md`); an expired one refuses it, and a car that left stock cannot be signed
   again (`vehicle_left_stock`).
