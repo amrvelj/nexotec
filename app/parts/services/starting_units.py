@@ -82,4 +82,6 @@ def rename_samples(db: Session, *, dealership_id: uuid.UUID, source_event_id: uu
     """Renames the Betrieb's units that are still samples into its default correspondence
     language as it now stands. True when a sample was renamed."""
 
-    return starting_sets.rename_set_samples(db, THE_SET, dealership_id=dealership_id, source_event_id=source_event_id)
+    return starting_sets.rename_set_samples(
+        db, THE_SET, dealership_id=dealership_id, source_event_id=source_event_id
+    )

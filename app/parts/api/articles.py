@@ -70,10 +70,7 @@ from app.parts.services.article_links import ArticleRef
 router = APIRouter(
     tags=["parts-articles"],
     route_class=IdempotentRoute,
-    dependencies=[
-        Depends(require_entitlement(ModuleCode.AFTERSALES)),
-        Depends(require_module_read(ReadModule.WORKSHOP)),
-    ],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 settings = get_settings()
@@ -103,9 +100,7 @@ def _sales_price(price: article_prices.SalesPrice | None, *, sees_purchase: bool
 
     if price is None or (price.source is article_prices.PriceSource.PURCHASE_MARKUP and not sees_purchase):
         return None
-    return PartsArticleSalesPriceRead(
-        amount=price.amount, source=price.source, entered=price.entered, since=price.since
-    )
+    return PartsArticleSalesPriceRead(amount=price.amount, source=price.source, entered=price.entered, since=price.since)
 
 
 def _ref(item: ArticleRef | None) -> PartsArticleRefRead | None:
@@ -317,15 +312,10 @@ def create_article(
 
 @router.get(f"{_BASE}/{{article_id}}", response_model=PartsArticleRead)
 def get_article(
-    dealership_id: uuid.UUID,
-    article_id: uuid.UUID,
-    principal: Principal = Depends(_READ),
-    db: Session = Depends(get_db),
+    dealership_id: uuid.UUID, article_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)
 ):
     guard(db, dealership_id, principal)
-    return read_article(
-        db, articles.get_article_or_404(db, dealership_id=dealership_id, article_id=article_id), principal
-    )
+    return read_article(db, articles.get_article_or_404(db, dealership_id=dealership_id, article_id=article_id), principal)
 
 
 @router.patch(f"{_BASE}/{{article_id}}", response_model=PartsArticleRead)
@@ -351,9 +341,7 @@ def change_article(
         confirm_double=body.confirm_double,
         checked=body.checked,
         alternatives=(
-            article_links.AlternativesChange(
-                add=tuple(body.add_alternative_ids), remove=tuple(body.remove_alternative_ids)
-            )
+            article_links.AlternativesChange(add=tuple(body.add_alternative_ids), remove=tuple(body.remove_alternative_ids))
             if body.add_alternative_ids or body.remove_alternative_ids
             else None
         ),
@@ -386,15 +374,10 @@ def get_price_history(
         settings=read_settings_of(db, principal),
     )
     rows = article_prices.price_history(db, article)
-    locations = {
-        row.id: row
-        for row in db.scalars(select(PartsLocation).where(PartsLocation.id.in_({r.parts_location_id for r in rows})))
-    }
+    locations = {row.id: row for row in db.scalars(select(PartsLocation).where(PartsLocation.id.in_({r.parts_location_id for r in rows})))}
     others = {
         row.id: row.number
-        for row in db.execute(
-            select(Article.id, Article.number).where(Article.id.in_({r.article_id for r in rows} - {article.id}))
-        )
+        for row in db.execute(select(Article.id, Article.number).where(Article.id.in_({r.article_id for r in rows} - {article.id})))
     }
     return [
         PartsArticlePriceHistoryRow(

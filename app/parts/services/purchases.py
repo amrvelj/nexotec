@@ -164,9 +164,12 @@ def _fixed(value: Decimal | None, places: int) -> str | None:
     if value is None:
         return None
     try:
-        return format(value.quantize(Decimal(1).scaleb(-places)), "f")
+        fixed = value.quantize(Decimal(1).scaleb(-places))
     except InvalidOperation:
         return str(value)
+    # More decimals than the scale keeps is no spelling of a stored value: passed as written, so
+    # a key reused with it is refused as another call, never replayed as the rounded one.
+    return format(fixed, "f") if fixed == value else str(value)
 
 
 def _qty(value: Decimal | None) -> str | None:
@@ -442,7 +445,9 @@ def order_for_purposes(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="order_for_purposes", body=body
     )
     if answer is not None:
-        return _ordered_from(db, dealership_id=dealership_id, answer=answer)
+        found = _ordered_from(db, dealership_id=dealership_id, answer=answer)
+        db.rollback()  # it read and wrote nothing; like every replay, it leaves no transaction open
+        return found
     # Lock order (locks.py): the supplier's contact → the master data → the purposes → rows.
     supplier = ensure_supplier_row(
         db, dealership_id=dealership_id, group_id=group_id, contact_id=supplier_contact_id, actor_id=actor_id
@@ -461,6 +466,19 @@ def order_for_purposes(
         if superseded is not None:
             db.rollback()
             return superseded
+        known = purposes.get(reference)
+        if (
+            known is not None
+            and None not in (known.vehicle_id, purpose.vehicle_id)
+            and known.vehicle_id != purpose.vehicle_id
+        ):
+            # Refused before anything is written or a number taken.
+            db.rollback()
+            raise _conflict(
+                "parts_purchase_purpose_car_changed",
+                "This line of the order was bought for another car.",
+                reference=str(reference),
+            )
 
     location = ensure_location_row(
         db, dealership_id=dealership_id, location_id=location_id, actor_id=actor_id, field="locationId"
@@ -524,16 +542,9 @@ def order_for_purposes(
         else:
             row.last_sequence = purpose.sequence
             row.updated_by = actor_id
-        if purpose.vehicle_id is not None:
-            if row.vehicle_id is None:
-                # The plate itself is read with plan step 8 (check 222); nothing is stamped before.
-                row.vehicle_id = purpose.vehicle_id
-            elif row.vehicle_id != purpose.vehicle_id:
-                raise _conflict(
-                    "parts_purchase_purpose_car_changed",
-                    "This line of the order was bought for another car.",
-                    reference=str(row.reference),
-                )
+        if purpose.vehicle_id is not None and row.vehicle_id is None:
+            # The plate itself is read with plan step 8 (check 222); nothing is stamped before.
+            row.vehicle_id = purpose.vehicle_id
     db.flush()
     made: list[PurchaseShare] = []
     for line, article in zip(lines, articles, strict=True):
@@ -972,10 +983,18 @@ def change_expected_date(
         line.expected_date = expected_date
         line.version += 1
         line.updated_by = actor_id
-        db.flush()
+        # Every share of the line changed its date: each one's version rises, so its fact is
+        # newer than the one before (ADR-356 (4a)). The line's lock, held, guards them all.
         every_share = db.scalars(
-            select(PurchaseShare).where(PurchaseShare.purchase_order_line_id == line.id).order_by(PurchaseShare.id)
+            select(PurchaseShare)
+            .where(PurchaseShare.purchase_order_line_id == line.id)
+            .order_by(PurchaseShare.id)
+            .with_for_update()
         ).all()
+        for one in every_share:
+            one.version += 1
+            one.updated_by = actor_id
+        db.flush()
         for view in purchase_reads.views(db, every_share):
             _publish_share(
                 db,

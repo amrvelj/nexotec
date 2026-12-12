@@ -151,9 +151,7 @@ def _whole(value: object) -> int | None:
     return int(value) if isinstance(value, Decimal) else None
 
 
-def prices_entered_or_none(
-    db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID | None
-) -> PriceEntry | None:
+def prices_entered_or_none(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID | None) -> PriceEntry | None:
     """P7 at this location (None: the Betrieb's own): whether list prices and prices set by
     hand are kept net or with VAT, or None while it is not set — for a read that shows the gap."""
 

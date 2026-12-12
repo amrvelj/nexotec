@@ -177,9 +177,7 @@ def set_prices(
         seen.add(change.location_id)
         location = location_row(db, dealership_id=article.tenant_id, location_id=change.location_id)
         if location is None:
-            check_location(
-                db, dealership_id=article.tenant_id, location_id=change.location_id, field=f"{at}.locationId"
-            )
+            check_location(db, dealership_id=article.tenant_id, location_id=change.location_id, field=f"{at}.locationId")
         for kind in PriceKind:
             if kind not in change.prices:
                 continue
@@ -234,7 +232,9 @@ def set_prices(
     db.flush()
 
 
-def confirm_list_price(db: Session, article: Article, *, location_id: uuid.UUID, actor_id: uuid.UUID | None) -> None:
+def confirm_list_price(
+    db: Session, article: Article, *, location_id: uuid.UUID, actor_id: uuid.UUID | None
+) -> None:
     """«Listenpreis bestätigen» (ruling 220): the list price in force at the location is entered
     again — the same amount, kept the same way (net or with VAT, as it was typed), with today's
     date and the user's name — so «list price old» goes. 422 `parts_list_price_missing` where the

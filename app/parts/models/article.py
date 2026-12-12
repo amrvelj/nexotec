@@ -148,7 +148,9 @@ class Article(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin,
         # together (a test's teardown on SQLite) must not trip over the order of the rows.
         CheckConstraint("replaced_by_article_id <> id", name="ck_parts_article_not_its_own_successor"),
         CheckConstraint("merged_into_article_id <> id", name="ck_parts_article_not_merged_into_itself"),
-        CheckConstraint("merged_into_article_id IS NULL OR is_active = false", name="ck_parts_article_merged_inactive"),
+        CheckConstraint(
+            "merged_into_article_id IS NULL OR is_active = false", name="ck_parts_article_merged_inactive"
+        ),
     )
 
     number: Mapped[str] = mapped_column(String(NUMBER_LENGTH), nullable=False, info=IDENTIFIER_TEXT)
@@ -203,10 +205,7 @@ class Article(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin,
 
 # The names the articles list shows, sorts and filters (T2): read where they live, never copied.
 Article.article_group_name = column_property(  # type: ignore[attr-defined]
-    select(ArticleGroup.name)
-    .where(ArticleGroup.id == Article.article_group_id)
-    .correlate_except(ArticleGroup)
-    .scalar_subquery()
+    select(ArticleGroup.name).where(ArticleGroup.id == Article.article_group_id).correlate_except(ArticleGroup).scalar_subquery()
 )
 Article.unit_name = column_property(  # type: ignore[attr-defined]
     select(Unit.name).where(Unit.id == Article.unit_id).correlate_except(Unit).scalar_subquery()

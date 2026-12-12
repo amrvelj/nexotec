@@ -374,12 +374,25 @@ def test_every_fact_of_a_share_carries_a_version_that_rises_so_an_unordered_cons
     first = b.arrive(db_session, g, brakes, line_id, 4)
     b.arrive(db_session, g, brakes, line_id, 6)
     b.take_back(db_session, g, brakes, first.arrival_id)
+    b.new_date(db_session, g, brakes, line_id, b.today() + dt.timedelta(days=7))
+    b.new_date(db_session, g, brakes, line_id, b.today() + dt.timedelta(days=8))
     versions = [
         fact["shareVersion"]
-        for kind in ("arrived", "arrival_taken_back")
+        for kind in ("arrived", "arrival_taken_back", "expected_date_changed")
         for fact in _facts(db_session, f"parts.purchase_share.{kind}")
     ]
-    assert sorted(versions) == [2, 3, 4]
+    assert sorted(versions) == [2, 3, 4, 5, 6]
+
+
+def test_a_quantity_with_more_decimals_than_kept_is_not_a_spelling_of_the_rounded_one(db_session, g):
+    brakes = uuid.uuid4()
+    ordered = b.order(db_session, g, b.line(g.oil, 10, b.share(g.purpose(brakes), 10)))
+    line_id = ordered.shares[0].purchase_order_line_id
+    sequence, key = g.next_sequence(brakes), b.key("arrived")
+    b.arrive(db_session, g, brakes, line_id, "4", sequence=sequence, idempotency_key=key)
+    with pytest.raises(ConflictError):
+        b.arrive(db_session, g, brakes, line_id, "4.0004", sequence=sequence, idempotency_key=key)
+    db_session.rollback()
 
 
 def test_a_quantity_is_one_quantity_however_it_is_written(db_session, g):
@@ -431,6 +444,8 @@ def test_a_line_bought_for_one_car_is_not_bought_again_for_another(db_session, g
         b.order(db_session, g, b.line(g.pads, 1, b.share(g.purpose(brakes, vehicle_id=other_car), 1)))
     assert refused.value.details["reason"] == "parts_purchase_purpose_car_changed"
     db_session.rollback()
+    # Refused before anything was written or a number taken.
+    assert db_session.scalar(select(func.count()).select_from(PurchaseOrder)) == 1
 
 
 # --- the journal is never changed (ADR-276) ---------------------------------------------------

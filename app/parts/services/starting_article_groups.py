@@ -52,25 +52,13 @@ def _group(code: str, *, de: str, fr: str, it: str, en: str) -> SeedEntry:
 GROUPS_OF_THE_SET: tuple[SeedEntry, ...] = (
     _group(DEFAULT_CODE, de="Ersatzteile", fr="Pièces de rechange", it="Ricambi", en="Spare parts"),
     _group(
-        "article_group.wear_parts",
-        de="Verschleissteile",
-        fr="Pièces d'usure",
-        it="Parti soggette a usura",
-        en="Wear parts",
+        "article_group.wear_parts", de="Verschleissteile", fr="Pièces d'usure", it="Parti soggette a usura", en="Wear parts"
     ),
     _group(
-        "article_group.tyres_and_wheels",
-        de="Reifen und Räder",
-        fr="Pneus et roues",
-        it="Pneumatici e ruote",
-        en="Tyres and wheels",
+        "article_group.tyres_and_wheels", de="Reifen und Räder", fr="Pneus et roues", it="Pneumatici e ruote", en="Tyres and wheels"
     ),
     _group(
-        "article_group.oils_and_fluids",
-        de="Öle und Flüssigkeiten",
-        fr="Huiles et liquides",
-        it="Oli e liquidi",
-        en="Oils and fluids",
+        "article_group.oils_and_fluids", de="Öle und Flüssigkeiten", fr="Huiles et liquides", it="Oli e liquidi", en="Oils and fluids"
     ),
     _group(
         "article_group.batteries_and_electrics",
@@ -142,4 +130,6 @@ def copy_starting_article_groups(db: Session, *, dealership_id: uuid.UUID, sourc
 
 
 def rename_samples(db: Session, *, dealership_id: uuid.UUID, source_event_id: uuid.UUID | None) -> bool:
-    return starting_sets.rename_set_samples(db, THE_SET, dealership_id=dealership_id, source_event_id=source_event_id)
+    return starting_sets.rename_set_samples(
+        db, THE_SET, dealership_id=dealership_id, source_event_id=source_event_id
+    )

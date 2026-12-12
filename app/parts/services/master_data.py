@@ -106,9 +106,7 @@ def clean_translations(translations: dict[Any, str] | None) -> dict[str, str] | 
 
     if not translations:
         return None
-    cleaned = {
-        str(getattr(language, "value", language)): clean_name(text or "") for language, text in translations.items()
-    }
+    cleaned = {str(getattr(language, "value", language)): clean_name(text or "") for language, text in translations.items()}
     return {language: text for language, text in sorted(cleaned.items()) if text} or None
 
 

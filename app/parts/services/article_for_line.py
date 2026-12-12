@@ -124,7 +124,10 @@ def _for_lines(
         return []
     location = location_row(db, dealership_id=dealership_id, location_id=location_id)
     prices = _prices_at(db, [a.id for a in articles], location.id if location is not None else None)
-    units = {row.id: row for row in db.scalars(select(Unit).where(Unit.id.in_({a.unit_id for a in articles})))}
+    units = {
+        row.id: row
+        for row in db.scalars(select(Unit).where(Unit.id.in_({a.unit_id for a in articles})))
+    }
     groups = {
         row.id: row
         for row in db.scalars(select(ArticleGroup).where(ArticleGroup.id.in_({a.article_group_id for a in articles})))
@@ -219,11 +222,9 @@ def articles_for_package(
     if not ids:
         return {}
     articles = list(db.scalars(select(Article).where(Article.tenant_id == dealership_id, Article.id.in_(ids))))
-    units = (
-        {row.id: row for row in db.scalars(select(Unit).where(Unit.id.in_({a.unit_id for a in articles})))}
-        if articles
-        else {}
-    )
+    units = {
+        row.id: row for row in db.scalars(select(Unit).where(Unit.id.in_({a.unit_id for a in articles})))
+    } if articles else {}
     return {
         article.id: ArticleForPackage(
             article_id=article.id,
@@ -263,7 +264,9 @@ def search_articles_for_package(
     return [found[article_id] for article_id in ids]
 
 
-def active_articles_by_number(db: Session, *, dealership_id: uuid.UUID, numbers: Iterable[str]) -> dict[str, uuid.UUID]:
+def active_articles_by_number(
+    db: Session, *, dealership_id: uuid.UUID, numbers: Iterable[str]
+) -> dict[str, uuid.UUID]:
     """The Betrieb's active, unmerged articles whose number is one of `numbers` — matched as the
     Betrieb's numbers are kept unique, on `number_key` (no case, dashes, spaces; decision 204) —
     keyed by the number as asked."""

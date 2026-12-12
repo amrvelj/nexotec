@@ -40,10 +40,7 @@ from app.parts.services import suppliers
 router = APIRouter(
     tags=["parts-suppliers"],
     route_class=IdempotentRoute,
-    dependencies=[
-        Depends(require_entitlement(ModuleCode.AFTERSALES)),
-        Depends(require_module_read(ReadModule.WORKSHOP)),
-    ],
+    dependencies=[Depends(require_entitlement(ModuleCode.AFTERSALES)), Depends(require_module_read(ReadModule.WORKSHOP))],
 )
 
 settings = get_settings()
@@ -86,10 +83,7 @@ def list_suppliers(
 
 @router.get(f"{_BASE}/{{contact_id}}", response_model=PartsSupplierRead)
 def get_supplier(
-    dealership_id: uuid.UUID,
-    contact_id: uuid.UUID,
-    principal: Principal = Depends(_READ),
-    db: Session = Depends(get_db),
+    dealership_id: uuid.UUID, contact_id: uuid.UUID, principal: Principal = Depends(_READ), db: Session = Depends(get_db)
 ):
     guard(db, dealership_id, principal)
     return _read(
