@@ -12,6 +12,7 @@ from sqlalchemy import select, text, update
 
 from app.aftersales import reconciliation
 from app.aftersales.models.service_order import ServiceOrderJobAnswerLine, ServiceOrderPosition
+from app.aftersales.models.service_package import ServicePackagePosition
 from app.core.reconciliation import StateCheck, find_rows_in_state
 from app.db import Base
 from tests.aftersales.service_order_support import (
@@ -127,7 +128,8 @@ def test_every_aftersales_table_naming_an_article_is_checked(table):
 
 
 def test_the_coverage_guard_is_not_vacuous():
-    assert {"service_order_position", "service_order_job_answer_line"} <= _aftersales_tables_naming_an_article()
+    assert {"service_order_position", "service_order_job_answer_line", "service_package_position"} \
+        <= _aftersales_tables_naming_an_article()
 
 
 def test_an_answer_line_naming_another_betriebs_article_is_reported(client, db_session):
@@ -152,3 +154,27 @@ def test_an_answer_line_naming_another_betriebs_article_is_reported(client, db_s
     db_session.commit()
 
     assert find_rows_in_state(db_session, check) == [(answer_line_id, answer_line_id)]
+
+
+def test_a_package_position_naming_another_betriebs_article_is_reported(client, db_session):
+    betrieb = _betrieb(client, db_session)
+    article = _article(client, betrieb, "WB-600")
+    package = _ok(client.post(
+        f"/v1/dealerships/{betrieb.id}/aftersales/service-packages",
+        json={"name": "Wischer vorne",
+              "positions": [{"kind": "article", "text": "", "articleId": article["id"], "quantity": "2"}]},
+        headers=headers(betrieb, manager=True),
+    ))
+    check = next(c for c in reconciliation.CHECKS if isinstance(c, StateCheck)
+                 and c.label == "service_package_position.article_id names no article of its business")
+    assert find_rows_in_state(db_session, check) == []
+
+    (position_id,) = db_session.scalars(
+        select(ServicePackagePosition.id).where(ServicePackagePosition.package_id == uuid.UUID(package["id"]))
+    ).all()
+    elsewhere = uuid.UUID(_article(client, _betrieb(client, db_session), "WB-700")["id"])
+    db_session.execute(update(ServicePackagePosition).where(ServicePackagePosition.id == position_id)
+                       .values(article_id=elsewhere))
+    db_session.commit()
+
+    assert find_rows_in_state(db_session, check) == [(position_id, position_id)]

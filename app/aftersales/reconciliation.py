@@ -34,7 +34,8 @@ open order never names a deactivated one (D-A-35: a leaver's open orders are
 handed over; the module's reconciliation reports one left behind).
 
 The article on a line (KAN-1141; KAN-964 PR-4): every row that names a Parts article
-(`ARTICLE_TABLES`: the order's positions and the answer's copy of them) must name an article of its own Betrieb — one that is missing or another
+(`ARTICLE_TABLES`: the order's positions, the answer's copy of them and the service catalogue's
+package positions) must name an article of its own Betrieb — one that is missing or another
 Betrieb's is reported, whatever the order's state (Parts never deletes an article, so a finding
 is a row written wrong). The label refresh leaves such a row alone (`unresolved`); this reports it.
 
@@ -128,8 +129,9 @@ _OPEN = (ServiceOrderState.DRAFT, ServiceOrderState.ACCEPTED)
 # `tests/aftersales/test_kan1141_article_reconciliation.py` fails on a mapped `article_id`
 # missing here — a new table naming an article joins this tuple with its column.
 # The answer's lines are an append-only copy of the job's (KAN-1005): reported, never touched.
-_ArticleTable = type[ServiceOrderPosition] | type[ServiceOrderJobAnswerLine]
-ARTICLE_TABLES: tuple[_ArticleTable, ...] = (ServiceOrderPosition, ServiceOrderJobAnswerLine)
+# The service catalogue's article positions arrived with KAN-964 PR-6.
+_ArticleTable = type[ServiceOrderPosition] | type[ServiceOrderJobAnswerLine] | type[ServicePackagePosition]
+ARTICLE_TABLES: tuple[_ArticleTable, ...] = (ServiceOrderPosition, ServiceOrderJobAnswerLine, ServicePackagePosition)
 
 
 def _names_an_article_outside_the_betrieb(model: _ArticleTable) -> StateCheck:
