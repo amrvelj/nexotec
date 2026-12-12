@@ -19,6 +19,7 @@ without the cache clearing.
 """
 
 import gc
+import time
 import uuid
 import weakref
 
@@ -26,6 +27,21 @@ from sqlalchemy.orm import Session
 
 from tests.conftest import _create_all, _make_engine, client_on, release_engine
 from tests.demo_models import DemoWidget
+
+
+def _collected(ref: weakref.ref, seconds: float = 2.0) -> bool:
+    """Whether `ref`'s object is collected within `seconds`: a TestClient's portal thread can
+    hold a frame a moment after the request. A kept reference never clears, so this waits on
+    the condition and still fails on a real leak."""
+
+    deadline = time.monotonic() + seconds
+    while True:
+        gc.collect()
+        if ref() is None:
+            return True
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
 
 
 def _engine_with_schema(postgres_schema):
@@ -44,8 +60,7 @@ def test_a_finished_clients_engine_is_collectable(_postgres_schema):
     release_engine(engine)
     seen = weakref.ref(engine)
     del engine, test_client, answer
-    gc.collect()
-    assert seen() is None, (
+    assert _collected(seen), (
         "a finished test's engine is still reachable: something keeps the client fixture's session "
         "factory alive (a per-test override closure in FastAPI's classification caches?)"
     )
@@ -60,8 +75,7 @@ def test_an_orm_flush_leaves_no_dialect_behind(_postgres_schema):
     dialect = weakref.ref(engine.dialect)
     release_engine(engine)
     del engine, session
-    gc.collect()
-    assert dialect() is None, (
+    assert _collected(dialect), (
         "a finished test's dialect is still reachable: an ORM mapper's flush cache keeps it "
         "(release_engine must empty `Mapper._compiled_cache`)"
     )
