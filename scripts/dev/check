@@ -179,7 +179,7 @@ def seconds_field(lanes, total):
 # type-checks against and backend tests read (the VAT guard reads every .ts under src/), so no lane
 # reads it while it is being written. The frontend lane then runs in a thread of its own beside the
 # rest; it touches neither Postgres nor a file another lane writes. Measured on 4 cores (KAN-1117,
-# ADR-355): side by side with `pytest -n auto` and vitest's own worker count beats running the lanes
+# ADR-357): side by side with `pytest -n auto` and vitest's own worker count beats running the lanes
 # one after the other, `-n 3`, and vitest on two workers, whether the backend runs whole or selected.
 FIRST_LANES = ["api-types"]
 SIDE_LANES = ["frontend"]
