@@ -34,6 +34,15 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   `scripts/dev/bootstrap` first (its tools and test database are picked up in this session).
   A cloud session always needs it: it starts from a fresh copy, and bootstrap also starts that
   machine's Postgres.
+- The repository's hooks must be running: their sign is the `Nexotec session status (from
+  .claude/hooks ...)` block the SessionStart hook prints at the start of the session, not the
+  commands this skill runs above (they print whether or not a hook runs). A **cloud thread** in a
+  project runs without them — Claude Code applies none of a repository's `.claude/settings.json`
+  hooks, permission rules or `env` there (code.claude.com/docs/en/settings, «Settings in cloud
+  sessions»; KAN-1093) — so there is no push gate, evidence commit or recorded verdict. A thread
+  run on Anto's computer through Remote Control uses that machine's Claude Code settings, hooks
+  included (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»). Without
+  the hook's status block, push nothing: say so and ask Anto where the ticket runs.
 
 ## 2. Read the ticket
 
@@ -149,9 +158,12 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
 
 ## 5. Verify — in this order, after the last code change
 
-1. Tests: red before green where feasible, on the Postgres lane (plain `pytest`).
-2. `scripts/dev/check` until it passes, then commit **everything** (the gate compares trees).
-3. **Independent review:** delegate to the `reviewer` agent with: the ticket URL, the exit
+Review first, then one check (Anto, 2026-12-08, KAN-1087; ADR-359): the review reads the diff and
+needs no passed tests, so a finding no longer costs a full check before the next review.
+
+1. Tests: red before green where feasible, on the Postgres lane (plain `pytest`) — the tests the
+   change touches, not the whole suite. Commit **everything**.
+2. **Independent review** of that commit: delegate to the `reviewer` agent with: the ticket URL, the exit
    criteria verbatim, the range `origin/main..HEAD`, and what you claim is met and not met. It
    ends with `REVIEWED: <sha>` and its verdict, and the verdict counts only for that commit.
    For any Notion obligation (a ticket criterion that is a Notion write, an ADR, and the
@@ -160,17 +172,23 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    (`notion-search` with `page_url`) or a row query on the Gap register, never a full fetch
    of the PRD, the Gap Analysis or the Target Architecture; a full fetch only for a statement
    the search cannot confirm (ADR-157).
-   This first review is always a **full review**. Fix its findings (or explain in your reply why
-   a finding is wrong), **commit, re-run `scripts/dev/check`, then run the reviewer again** - as
-   a **re-review** when `scripts/dev/gate review-scope <previously reviewed sha>` allows it
-   (KAN-620): give it, on top of the above, the previous report in full, the previously reviewed
-   sha and the range `<that sha>..HEAD`. It then rules only on each previous finding, each
-   criterion clause not yet met and the scope of the new commits, and ends with
-   `RE-REVIEW OF: <previous sha>` before `REVIEWED:`. When `review-scope` answers `FULL REVIEW`
+   This first review is always a **full review**. `VERDICT: FINDINGS` → fix them (or explain in
+   your reply why a finding is wrong) and commit — no review and no check in between.
+3. `scripts/dev/check` **once**, on the final tree. It passes, the review said PASS and nothing
+   changed since → that PASS already names the checked commit; go on to 4. Otherwise — fixes for
+   findings, or anything changed to make the check pass (a fix, a regenerated `schema.d.ts`, a
+   comment included): commit, run the check again if the check forced the change, then a short
+   **confirming re-review** of the checked commit. It is a **re-review** when
+   `scripts/dev/gate review-scope <previously reviewed sha>` allows it (KAN-620): give it, on top
+   of the above, the previous report in full, the previously reviewed sha, the range
+   `<that sha>..HEAD` and any check output that forced a change. It then rules only on each
+   previous finding, each criterion clause not yet met and the scope of the new commits, and ends
+   with `RE-REVIEW OF: <previous sha>` before `REVIEWED:`. When `review-scope` answers `FULL REVIEW`
    (the range touches a preserved file, a migration or a `public.py`, changes more than 150
    lines, or the previous sha is not a reviewed ancestor), brief a full review as the first
-   time. Only `VERDICT: PASS` on the final commit satisfies the gate; a re-review the hook
-   refuses does not.
+   time. A re-review the hook refuses does not count. Its findings → fix, commit, back to the
+   start of 3. The gate takes only a check of the final tree and a `VERDICT: PASS` naming the
+   final commit — nothing is weaker, only the order changed.
 4. **Screenshot:** run the app in the desktop preview (`.claude/launch.json`: `nexotec-api` +
    `nexotec-frontend`) and screenshot the changed screen — for a fix, the reproduction that no
    longer reproduces; for work without a screen of its own, the nearest visible artefact (the
@@ -185,7 +203,7 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    answer, then `npx playwright screenshot http://localhost:5173/<path> .claude/evidence/<name>.png`
    — the gate records that capture. Stop both servers afterwards.
 
-Any code change after this point invalidates 2–4: redo them.
+Any code change after the checked commit invalidates 3–4: check again, confirm again, screenshot again.
 
 **Staging** (KAN-686; Anto, 2026-11-13) is read through Render's connector, never changed: a
 deploy comes from a merge, a data correction goes through the API as a platform_admin. SQL only
