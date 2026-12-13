@@ -52,6 +52,7 @@ after a change.
 | `scripts/dev/gate` | any time | Gate status, ticket start/close, waivers |
 | `scripts/dev/api-type` | any time | One schema or API path from the generated `schema.d.ts`, which is never read whole (KAN-618) |
 | `scripts/dev/overlap` | `/ticket` step 3 (the plan's paths or globs) and step 6 (the branch's changes) | Which open PRs change the same files, with their ticket and head, and which add a revision to the same Alembic chain; REST only, file names only (never another PR's diff), never blocks, exit 0; `--json` for callers, `--selftest` in the `config` lane (KAN-684) |
+| `scripts/dev/automerge` | `/ticket` step 7.3, once the hand-over is complete | `check`: is every file the branch changes tooling, a test, a comment or a document (default-deny; `alembic/`, `render.yaml`, dependencies, locales and the SPA's code always wait; a Python file elsewhere passes only when its syntax tree, docstrings blanked, is unchanged)? `enable <n>`: that, the hand-over complete and the PR's head this checkout's HEAD, then ready for review and GitHub's auto-merge (merge commit); branch protection still decides (KAN-1095, ADR-362) |
 | `scripts/dev/usage-report` | on a Mac with the sessions' transcripts (not in a cloud session) | Claude usage per session from the local transcripts: tokens per agent, where the input went, the largest tool results; counts and file names only, no network (KAN-613) |
 
 There is no `AGENTS.md` (only Claude Code works in this repository) and no `.mcp.json` (Notion

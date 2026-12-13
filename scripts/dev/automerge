@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Which PRs merge themselves (KAN-1095; Anto's ruling 2026-12-08, «1. a»; ADR-362).
+
+    scripts/dev/automerge check [--base <ref>]   is this branch's diff self-merging? exit 0 yes, 1 waits for Anto
+    scripts/dev/automerge enable <pr>            check, then mark the PR ready and turn on GitHub's auto-merge
+
+A PR merges itself only when every file it changes is tooling, a test, a comment or a document:
+nothing a dealer's experience can depend on. The rule is code, here, and nowhere else; it is
+default-deny - a path no rule names waits for Anto's click, as every PR did before. A Python file
+outside those paths may still pass when the diff is proved to change comments and docstrings only
+(its syntax tree, docstrings blanked, is the same on both sides); any other language has no such
+proof and waits.
+
+`enable` also needs the hand-over complete for the pushed head (`scripts/dev/gate status`: the check
+passed for that tree, the reviewer's PASS names that commit, the screenshot or no-visual, Notion) and
+the PR's head on GitHub to be this checkout's HEAD. Branch protection still decides the merge itself:
+`nexotec/check`, `pr-light`, up to date with main. A merge of main into the branch changes the head,
+so the session checks and enables again (/ticket «Land before the merge»).
+"""
+
+import ast
+import fnmatch
+import json
+import os
+import subprocess
+import sys
+
+ROOT = subprocess.run(["git", "rev-parse", "--show-toplevel"], stdout=subprocess.PIPE,
+                      universal_newlines=True, check=False).stdout.strip() or os.getcwd()
+REPO = "amrvelj/nexotec"
+MERGE_METHOD = "merge"  # what Anto's merges use (merge commits on main); ADR-362
+
+# Tooling, tests and documents. Order does not matter: a path matching any of these may merge itself.
+SELF_MERGING = (
+    ".claude/*",
+    ".github/*",
+    "scripts/dev/*",
+    "scripts/rule_budget.py",  # the rule-budget guard, CI only
+    "scripts/coverage_map.py",  # the nightly test map (ADR-354), CI only
+    "tests/*",
+    "Makefile",
+    ".pre-commit-config.yaml",
+    "*.md",
+    "frontend/*.test.ts",
+    "frontend/*.test.tsx",
+    "frontend/apps/*/src/test/*",  # the SPA's test harness (fake backend, test theme)
+    "frontend/packages/*/src/test/*",
+)
+
+# Never self-merging, whatever else matches: what ships, migrates or runs against a database.
+ALWAYS_WAITS = (
+    "alembic/*",
+    "alembic.ini",
+    "render.yaml",
+    "Dockerfile",
+    "docker-compose.yml",
+    "pyproject.toml",
+    "*package.json",
+    "*package-lock.json",
+    "frontend/*/locales/*",
+    "frontend/*/i18n/*",
+)
+
+
+def matches(path, patterns):
+    return any(fnmatch.fnmatchcase(path, p) for p in patterns)
+
+
+def path_rule(path):
+    """'self' (tooling, test, document), 'waits' (Anto's click) or 'python' (waits unless the diff is
+    proved comments-only)."""
+    if matches(path, ALWAYS_WAITS):
+        return "waits"
+    if matches(path, SELF_MERGING):
+        return "self"
+    if path.endswith(".py"):
+        return "python"
+    return "waits"
+
+
+class _BlankDocstrings(ast.NodeTransformer):
+    def _blank(self, node):
+        self.generic_visit(node)
+        body = getattr(node, "body", None)
+        if body and isinstance(body[0], ast.Expr) and isinstance(getattr(body[0], "value", None), ast.Constant) \
+                and isinstance(body[0].value.value, str):
+            body[0] = ast.Expr(value=ast.Constant(value=""))
+        return node
+
+    visit_Module = visit_ClassDef = visit_FunctionDef = visit_AsyncFunctionDef = _blank
+
+
+def code_shape(source):
+    """The syntax tree with every docstring blanked; None when the text does not parse."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    return ast.dump(_BlankDocstrings().visit(tree), include_attributes=False)
+
+
+def comments_only(old, new):
+    """True when two versions of a Python file differ in comments, docstrings and layout only."""
+    if old is None or new is None:
+        return False  # an added or deleted file is not a comment change
+    a, b = code_shape(old), code_shape(new)
+    return a is not None and a == b
+
+
+def git(*args):
+    proc = subprocess.run(["git"] + list(args), cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          universal_newlines=True)
+    return proc.returncode, proc.stdout
+
+
+def show(rev, path):
+    rc, out = git("show", "{}:{}".format(rev, path))
+    return out if rc == 0 else None
+
+
+def changed_paths(base, head="HEAD"):
+    """Every path the branch changes against its merge base with `base`; a rename is both its paths."""
+    rc, mb = git("merge-base", base, head)
+    if rc != 0:
+        raise SystemExit("automerge: no merge base between {} and {}".format(base, head))
+    mb = mb.strip()
+    rc, out = git("diff", "--name-only", "--no-renames", mb, head)
+    if rc != 0:
+        raise SystemExit("automerge: cannot read the diff {}..{}".format(mb, head))
+    return mb, [p for p in out.splitlines() if p]
+
+
+def classify(base="origin/main", head="HEAD"):
+    """[(path, verdict, why)] for the branch's diff; verdict 'self' or 'waits'."""
+    mb, paths = changed_paths(base, head)
+    result = []
+    for path in paths:
+        rule = path_rule(path)
+        if rule == "python":
+            if comments_only(show(mb, path), show(head, path)):
+                result.append((path, "self", "comments and docstrings only (syntax tree unchanged)"))
+            else:
+                result.append((path, "waits", "Python code that can reach a dealer"))
+        elif rule == "self":
+            result.append((path, "self", "tooling, test or document"))
+        else:
+            result.append((path, "waits", "named by no self-merging rule" if not matches(path, ALWAYS_WAITS)
+                           else "ships, migrates or runs against a database"))
+    return result
+
+
+def self_merging(result):
+    return bool(result) and all(v == "self" for _, v, _ in result)
+
+
+def handover_complete():
+    proc = subprocess.run([os.path.join(ROOT, "scripts", "dev", "gate"), "status"], cwd=ROOT,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    return "Hand-over: complete" in proc.stdout, proc.stdout
+
+
+def gh(*args):
+    proc = subprocess.run(["gh", "api"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          universal_newlines=True)
+    return proc.returncode, proc.stdout, proc.stderr
+
+
+def report(result):
+    for path, verdict, why in result:
+        print("  {:5}  {}  ({})".format("self" if verdict == "self" else "WAITS", path, why))
+
+
+def cmd_check(base):
+    result = classify(base)
+    report(result)
+    if self_merging(result):
+        print("Self-merging (KAN-1095): every change is tooling, a test, a comment or a document.")
+        return 0
+    print("Waits for Anto's merge: {} file(s) can reach a dealer.".format(sum(v != "self" for _, v, _ in result)))
+    return 1
+
+
+def cmd_enable(pr, base):
+    result = classify(base)
+    report(result)
+    if not self_merging(result):
+        print("Not enabled: this PR waits for Anto's merge (KAN-1095).")
+        return 1
+    done, status = handover_complete()
+    if not done:
+        print("Not enabled: the hand-over is not complete for the pushed head.\n" + status)
+        return 1
+    rc, out, err = gh("repos/{}/pulls/{}".format(REPO, pr))
+    if rc != 0:
+        print("Not enabled: cannot read PR #{}: {}".format(pr, err.strip()))
+        return 1
+    data = json.loads(out)
+    head = git("rev-parse", "HEAD")[1].strip()
+    if data.get("state") != "open" or data["head"]["sha"] != head or data["base"]["ref"] != "main":
+        print("Not enabled: PR #{} is not open against main at this checkout's HEAD {}.".format(pr, head[:10]))
+        return 1
+    if data.get("draft"):
+        rc, _out, err = gh("-X", "POST", "repos/{}/pulls/{}/ccr/ready_for_review".format(REPO, pr))
+        if rc != 0:
+            print("Not enabled: marking PR #{} ready failed: {}".format(pr, err.strip()))
+            return 1
+    rc, _out, err = gh("-X", "PUT", "repos/{}/pulls/{}/ccr/auto_merge".format(REPO, pr),
+                       "-f", "merge_method={}".format(MERGE_METHOD))
+    if rc != 0:
+        print("Not enabled: GitHub refused auto-merge for PR #{}: {} (is «Allow auto-merge» on in the "
+              "repository settings?)".format(pr, err.strip()))
+        return 1
+    print("Auto-merge on for PR #{} ({}): it merges once nexotec/check and pr-light are green and it is up "
+          "to date with main. Say so in the PR and on the ticket.".format(pr, MERGE_METHOD))
+    return 0
+
+
+def main(argv):
+    base = "origin/main"
+    if "--base" in argv:
+        i = argv.index("--base")
+        base = argv[i + 1]
+        argv = argv[:i] + argv[i + 2:]
+    if argv[:1] == ["check"] and len(argv) == 1:
+        return cmd_check(base)
+    if argv[:1] == ["enable"] and len(argv) == 2 and argv[1].isdigit():
+        return cmd_enable(argv[1], base)
+    print(__doc__.split("\n\n")[1], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
