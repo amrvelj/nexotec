@@ -22,7 +22,8 @@ fast lane, ADR-011), which serialises writers itself.
 
 **The order, for every writer in Parts:** contact locks (several: sorted) → the Betrieb's
 master-data lock → purpose locks (several: sorted; `lock_purposes`, KAN-1006) → rows: articles' rows (several: in the order of their ids) → an article's
-supplier numbers. An article write names its suppliers' contacts up front for that reason;
+supplier numbers → **stock rows** (several: in the order of (article, location); `stock.lock_stock`,
+KAN-965, ADR-274 (1)) → purchase lines, shares and the list's rows (KAN-1006). An article write names its suppliers' contacts up front for that reason;
 the consumer, which holds no master-data lock, takes every article it will touch at once
 before it folds the first row, and an article's row before it reads the numbers it moves
 (`supplier_references.py`; `test_kan963_article_races.py`).
@@ -45,6 +46,16 @@ everyone, or this module is rewritten with it. KAN-1006's order takes it through
   repeated call waits for the first and then finds its key, a late one finds the higher sequence,
   and two first calls for a new purpose cannot both create it. Purchase lines and shares are
   then taken `FOR UPDATE` in the order of their ids.
+- **Stock rows** (KAN-965; ADR-274 (1), ADR-363 (4)) are row locks, not advisory ones: every change
+  of a shelf takes its rows through `stock.lock_stock`, sorted by (article, location) — not by id,
+  because a row the change creates has none yet. A first touch inserts the row (`ON CONFLICT DO
+  NOTHING`) before it locks it, so a second first touch waits on the insert and then finds the
+  row. They come after every advisory lock and after articles' rows: `lock_stock` itself first
+  takes its articles' rows `FOR KEY SHARE`, sorted — the lock a first touch's foreign key would
+  otherwise take after a stock row is held — so a writer holding the article (a merge, which then
+  moves its shelves) makes the change wait before it holds any stock row. Purchase lines and shares
+  come after: a goods receipt (KAN-965 PR-2, KAN-967) locks its stock rows before the purchase line
+  it books against (its foreign key takes the line's `FOR KEY SHARE` there).
 """
 
 import hashlib
