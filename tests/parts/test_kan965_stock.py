@@ -1,4 +1,4 @@
-"""KAN-965 PR-1 (Aftersales build slice 2, section 3.4; checks 203 and 206; decisions 103, 221;
+"""KAN-965 PR-1 (Aftersales build slice 2, sections 3.3 and 3.4; checks 203 and 206; decision 103;
 ruling 66; ADR-260 (6), ADR-274 (1)–(3), ADR-276, ADR-363): the stock row and its journal.
 
 The shelf is driven through its one writer, `app.parts.services.stock`; the dialogs that call it
@@ -14,6 +14,7 @@ from app.core.append_only import REFUSING_TABLES
 from app.core.reconciliation import ReconciliationAlarm
 from app.parts import reconciliation
 from app.parts.models.article_location import PartsLocation
+from app.parts.models.purchase import PurchaseOrder, PurchaseOrderKind, PurchaseOrderLine
 from app.parts.models.stock import Stock, StockMovement, StockMovementKind, ValueDifferenceReason
 from app.parts.services import stock as shelf
 from tests.append_only_support import assert_delete_refused, assert_update_refused, has_refusal_trigger
@@ -185,52 +186,6 @@ def test_a_value_beyond_twenty_eight_digits_is_not_rounded_on_the_way(db_session
     assert (stock.on_hand, stock.value) == (Decimal(1), exact)
 
 
-# --- a booking taken back -----------------------------------------------------------------------
-
-
-def test_a_booking_taken_back_returns_at_the_value_it_left_with_decision_221(db_session, s):
-    k.receive(db_session, s, 4, "5.00")
-    booking = k.book_out(db_session, s, 3).movement
-    k.receive(db_session, s, 1, "9.00")  # level 2 at (1×5 + 1×9)/2 = 7
-
-    posted = k.take_back(db_session, s, booking.id, 2)
-
-    assert (posted.movement.kind, posted.movement.unit_value, posted.movement.value) == (
-        StockMovementKind.BOOKING_TAKEN_BACK,
-        _d("5"),
-        _d("10"),
-    )
-    assert posted.movement.reverses_id == booking.id
-    assert posted.movement.purpose_reference == booking.purpose_reference
-    stock = k.row(db_session, s)
-    assert (stock.on_hand, stock.average, stock.value) == (_d("4"), _d("6"), _d("24"))
-
-
-def test_a_booking_is_taken_back_at_most_to_what_it_still_has_out(db_session, s):
-    k.receive(db_session, s, 4, "5.00")
-    booking = k.book_out(db_session, s, 3).movement
-    k.take_back(db_session, s, booking.id, 2)
-
-    with pytest.raises(shelf.MoreThanBooked):
-        k.take_back(db_session, s, booking.id, 2)
-    db_session.rollback()
-    k.take_back(db_session, s, booking.id, 1)
-    assert k.row(db_session, s).on_hand == _d("4")
-
-
-def test_a_take_back_on_a_level_below_zero_writes_its_value_difference(db_session, s):
-    k.receive(db_session, s, 1, "4.00")
-    early = k.book_out(db_session, s, 1).movement  # left at 4.00
-    k.receive(db_session, s, 1, "6.00")  # level 1 at 6.00
-    k.book_out(db_session, s, 2)  # level −1 at 6.00
-
-    posted = k.take_back(db_session, s, early.id, 1)  # back at 4.00 onto −1
-
-    assert posted.difference is not None and posted.difference.value == _d("2")
-    stock = k.row(db_session, s)
-    assert (stock.on_hand, stock.average, stock.value) == (_d("0"), _d("4"), _d("0"))
-
-
 # --- what the shelf refuses ---------------------------------------------------------------------
 
 
@@ -300,6 +255,23 @@ def test_a_figure_finer_than_its_column_is_refused_not_rounded(db_session, s, qu
             quantity=Decimal(quantity),
             unit_price=Decimal(price),
             purchase_order_line_id=k.stock_line(db_session, s, 1, "5.00"),
+            actor_id=None,
+        )
+    db_session.rollback()
+
+
+def test_a_part_bought_for_an_order_never_comes_onto_the_shelf_ruling_75(db_session, s):
+    express = k.stock_line(db_session, s, 1, "5.00")
+    order = db_session.get(PurchaseOrder, db_session.get(PurchaseOrderLine, express).purchase_order_id)
+    order.kind = PurchaseOrderKind.EXPRESS
+    db_session.flush()
+    with pytest.raises(ValueError, match="Stock purchase order line"):
+        shelf.receive(
+            db_session,
+            k.locked(db_session, s),
+            quantity=Decimal(1),
+            unit_price=Decimal(5),
+            purchase_order_line_id=express,
             actor_id=None,
         )
     db_session.rollback()

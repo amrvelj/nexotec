@@ -85,7 +85,6 @@ def upgrade() -> None:
         sa.Column("cost_missing", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("difference_reason", sa.String(length=32), nullable=True),
         sa.Column("caused_by_id", app.core.types.GUID(), nullable=True),
-        sa.Column("reverses_id", app.core.types.GUID(), nullable=True),
         sa.Column("purchase_order_line_id", app.core.types.GUID(), nullable=True),
         sa.Column(
             "purpose_reference",
@@ -110,9 +109,6 @@ def upgrade() -> None:
             comment="Owned by the platform context (Dealership.id). No DB-level FK.",
         ),
         sa.CheckConstraint(
-            "(kind = 'booking_taken_back') = (reverses_id IS NOT NULL)", name="ck_parts_stock_movement_reverses"
-        ),
-        sa.CheckConstraint(
             "cost_missing = false OR (kind = 'booked_out' AND unit_value = 0)",
             name="ck_parts_stock_movement_cost_missing",
         ),
@@ -134,7 +130,7 @@ def upgrade() -> None:
             "(kind = 'value_difference') = (unit_value IS NULL)", name="ck_parts_stock_movement_unit_value_kind"
         ),
         sa.CheckConstraint(
-            "(kind IN ('booked_out', 'booking_taken_back')) = (purpose_reference IS NOT NULL)",
+            "(kind = 'booked_out') = (purpose_reference IS NOT NULL)",
             name="ck_parts_stock_movement_purpose",
         ),
         sa.CheckConstraint(
@@ -142,12 +138,10 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("kind <> 'booked_out' OR quantity < 0", name="ck_parts_stock_movement_outflow"),
         sa.CheckConstraint(
-            "kind IN ('received', 'booked_out', 'booking_taken_back', 'value_difference')",
+            "kind IN ('received', 'booked_out', 'value_difference')",
             name="ck_parts_stock_movement_kind_enum",
         ),
-        sa.CheckConstraint(
-            "kind NOT IN ('received', 'booking_taken_back') OR quantity > 0", name="ck_parts_stock_movement_inflow"
-        ),
+        sa.CheckConstraint("kind <> 'received' OR quantity > 0", name="ck_parts_stock_movement_inflow"),
         sa.CheckConstraint("average_after IS NULL OR average_after >= 0", name="ck_parts_stock_movement_average_after"),
         sa.CheckConstraint(
             "order_number IS NULL OR purpose_reference IS NOT NULL", name="ck_parts_stock_movement_order"
@@ -164,12 +158,6 @@ def upgrade() -> None:
             ["purchase_order_line_id", "tenant_id"],
             ["parts_purchase_order_line.id", "parts_purchase_order_line.tenant_id"],
             name="fk_parts_stock_movement_purchase_order_line",
-            ondelete="RESTRICT",
-        ),
-        sa.ForeignKeyConstraint(
-            ["reverses_id", "tenant_id"],
-            ["parts_stock_movement.id", "parts_stock_movement.tenant_id"],
-            name="fk_parts_stock_movement_reverses",
             ondelete="RESTRICT",
         ),
         sa.ForeignKeyConstraint(
@@ -191,7 +179,6 @@ def upgrade() -> None:
         ["purchase_order_line_id"],
         unique=False,
     )
-    op.create_index(op.f("ix_parts_stock_movement_reverses_id"), "parts_stock_movement", ["reverses_id"], unique=False)
     op.create_index(op.f("ix_parts_stock_movement_stock_id"), "parts_stock_movement", ["stock_id"], unique=False)
     op.create_index(op.f("ix_parts_stock_movement_tenant_id"), "parts_stock_movement", ["tenant_id"], unique=False)
     refuse_changes(op.get_bind(), "parts_stock_movement")
@@ -201,7 +188,6 @@ def downgrade() -> None:
     allow_changes(op.get_bind(), "parts_stock_movement")
     op.drop_index(op.f("ix_parts_stock_movement_tenant_id"), table_name="parts_stock_movement")
     op.drop_index(op.f("ix_parts_stock_movement_stock_id"), table_name="parts_stock_movement")
-    op.drop_index(op.f("ix_parts_stock_movement_reverses_id"), table_name="parts_stock_movement")
     op.drop_index(op.f("ix_parts_stock_movement_purchase_order_line_id"), table_name="parts_stock_movement")
     op.drop_index(op.f("ix_parts_stock_movement_caused_by_id"), table_name="parts_stock_movement")
     op.drop_table("parts_stock_movement")

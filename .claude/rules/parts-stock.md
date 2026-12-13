@@ -20,10 +20,11 @@ ADR-276. The slice page's section 3.4 is binding. -->
   nightly reconciliation reports a row that disagrees. The journal is append-only at the database.
 - **Arithmetic (ADR-363):** the average rounds half-up at ten decimals at a blend and nowhere else;
   values are exact at thirteen; work in `localcontext(_EXACT)` — every Decimal operator, a unary
-  minus too, rounds to 28 digits otherwise. A booking leaves at the average; a take-back returns at
-  its booking's unit value, at most what is still out; an inflow onto a level at or below zero sets
-  the average to its unit value; below zero it also writes a «value difference» of level × (new −
-  old average; never set = 0), naming its cause. The sub-Rappen residue of rounding stays in the
+  minus too, rounds to 28 digits otherwise. A booking leaves at the average; a receipt onto a level at
+  or below zero sets the average to its price; below zero it also writes a «value difference» of
+  level × (new − old average; never set = 0), naming its cause. Taking a booking back waits for
+  Anto's ruling on its value below zero (KAN-965), then PR-4. Only a Stock purchase order's line
+  is received (ruling 75). The sub-Rappen residue of rounding stays in the
   value. A booking from a shelf nothing came onto with a value costs 0, `cost_missing` (section
   3.3). A movement's value is the shelf's change: the money tally counts a difference negated.
 - **Owed before PR-2 lets a stock row exist outside tests:** an article merge moves stock (ruling

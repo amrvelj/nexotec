@@ -1,5 +1,5 @@
 """The shelf's one writer (KAN-965 PR-1; Aftersales build slice 2, section 3.4; decisions 95,
-103, 221; ADR-260 (6), ADR-274 (1)–(3), ADR-276, ADR-363).
+103; ADR-260 (6), ADR-274 (1)–(3), ADR-276, ADR-363).
 
 Every change of a shelf goes through here, and nowhere else writes `parts_stock` or
 `parts_stock_movement`:
@@ -21,10 +21,8 @@ Every change of a shelf goes through here, and nowhere else writes `parts_stock`
      average does not change. The level may go below zero (ruling 66). On a shelf where nothing
      has yet come in with a value the cost is 0 and the booking is marked «cost missing»
      (section 3.3, «Cost»).
-   - `take_back` — a booking comes back at the unit value it left with (decision 221), at most
-     what it booked; it blends like a receipt.
-3. **No rule loses or creates value** (ADR-274 (3); ADR-363 (3)): pieces coming onto a level
-   below zero set the average, and the pieces booked out before keep the cost they left with —
+3. **No rule loses or creates value** (ADR-274 (3); ADR-363 (3)): a receipt onto a level below
+   zero sets the average, and the pieces booked out before keep the cost they left with —
    the difference, «level before × (new average − old average)» (an average never set counting
    as 0, the cost those bookings took), is a movement «value difference» of its own, naming the
    movement that caused it. Its value is the change of the shelf's value; the money tally counts
@@ -36,7 +34,9 @@ each blend and at nothing else; a value is quantity × unit value, exact at thir
 is the exact sum of its movements' values. Rounding the average leaves a residue far below a Rappen
 between the value and on hand × average; it stays in the value and is never booked.
 
-**Not here yet** (KAN-965 PR-2 to PR-6, KAN-1007): the goods receipt dialog and its purchase order,
+**Not here yet** (KAN-965 PR-2 to PR-6, KAN-1007): taking a booking back — at what value it comes
+back onto a level at or below zero, and whether it may change the average, is Anto's to rule
+(the question on KAN-965) before PR-4 builds it; the goods receipt dialog and its purchase order,
 the stock correction, numbers, holds, the module switch, the facts for Finance — each calls these
 functions. Before PR-2 lets anything create a stock row: an article merge moves stock (ruling 205,
 `article_merge.py`) and «not kept here any more» is refused while there is stock (decision 204,
@@ -50,7 +50,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Context, Decimal, localcontext
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as postgresql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
@@ -58,7 +58,7 @@ from sqlalchemy.orm import Session
 from app.core.uuid7 import uuid7
 from app.parts.models.article import Article, ArticleKind
 from app.parts.models.article_location import ArticleLocation, PartsLocation
-from app.parts.models.purchase import PurchaseOrder, PurchaseOrderLine
+from app.parts.models.purchase import PurchaseOrder, PurchaseOrderKind, PurchaseOrderLine
 from app.parts.models.stock import (
     AVERAGE_SCALE,
     Stock,
@@ -79,10 +79,6 @@ _EXACT = Context(prec=80)
 
 class NotAStockArticle(ValueError):
     """The article is not kept on the shelf at that location in this Betrieb."""
-
-
-class MoreThanBooked(ValueError):
-    """A take-back of more than the booking still has out."""
 
 
 @dataclass(frozen=True)
@@ -113,8 +109,10 @@ def lock_stock(
 
     wanted = sorted(set(keys))
     # Before any stock row: the articles, shared, sorted — what every first touch's foreign key
-    # would take later otherwise (ADR-363 (4)); held from here on, the checks below cannot be
-    # overtaken by a writer of the article (its kind, «kept here»).
+    # would take later otherwise (ADR-363 (4)). Held from here on, the checks below are not
+    # overtaken by Parts' writers of the article, because each of them takes the article
+    # `FOR UPDATE` first (`articles.py`, `article_merge.py`); a bare UPDATE of `parts_article`
+    # takes only `FOR NO KEY UPDATE`, which does not wait for this lock.
     articles = {
         article.id: article
         for article in db.scalars(
@@ -310,8 +308,10 @@ def receive(
     purchase_order_line_id: uuid.UUID,
     actor_id: uuid.UUID | None,
 ) -> Posted:
-    """Pieces onto the shelf at their purchase price (net, per stock unit), on a line of a
-    purchase order of this article and location (decision 101). `stock` is locked."""
+    """Pieces onto the shelf at their purchase price (net, per stock unit), on a line of a Stock
+    purchase order of this article and location (decision 101). A part bought for an order
+    (Express) passes no shelf (ruling 75); «Ins Lager nehmen» from the list is KAN-1007's own
+    kind. `stock` is locked."""
 
     line = db.get(PurchaseOrderLine, purchase_order_line_id)
     order = db.get(PurchaseOrder, line.purchase_order_id) if line is not None else None
@@ -321,8 +321,9 @@ def receive(
         or line.tenant_id != stock.tenant_id
         or line.article_id != stock.article_id
         or order.parts_location_id != stock.parts_location_id
+        or order.kind is not PurchaseOrderKind.STOCK
     ):
-        raise ValueError("a receipt names a purchase order line of its article and location")
+        raise ValueError("a receipt names a Stock purchase order line of its article and location")
     _check_scale("a purchase price", unit_price, _PRICE_SCALE)
     return _inflow(
         db,
@@ -370,46 +371,3 @@ def book_out(
     )
     db.flush()
     return Posted(movement=movement, difference=None)
-
-
-def still_out(db: Session, booking: StockMovement) -> Decimal:
-    """What a booking still has out: its pieces less every take-back naming it."""
-
-    taken_back = db.scalar(
-        select(func.coalesce(func.sum(StockMovement.quantity), 0)).where(
-            StockMovement.reverses_id == booking.id, StockMovement.kind == StockMovementKind.BOOKING_TAKEN_BACK
-        )
-    )
-    with localcontext(_EXACT):
-        return -booking.quantity - Decimal(taken_back or 0)
-
-
-def take_back(
-    db: Session,
-    stock: Stock,
-    *,
-    booking_id: uuid.UUID,
-    quantity: Decimal,
-    actor_id: uuid.UUID | None,
-) -> Posted:
-    """Pieces of a booking back onto the shelf at the unit value it left with (decision 221), at
-    most what it still has out (`MoreThanBooked`). `stock` is locked — the booking's own row, so
-    two take-backs of one booking cannot both pass the check."""
-
-    booking = db.get(StockMovement, booking_id)
-    if booking is None or booking.stock_id != stock.id or booking.kind is not StockMovementKind.BOOKED_OUT:
-        raise ValueError("a take-back names a booking of this stock row")
-    if quantity > still_out(db, booking):
-        raise MoreThanBooked(f"booking {booking.id} has {still_out(db, booking)} out, not {quantity}")
-    assert booking.unit_value is not None
-    return _inflow(
-        db,
-        stock,
-        kind=StockMovementKind.BOOKING_TAKEN_BACK,
-        quantity=quantity,
-        unit_value=booking.unit_value,
-        actor_id=actor_id,
-        reverses_id=booking.id,
-        purpose_reference=booking.purpose_reference,
-        order_number=booking.order_number,
-    )

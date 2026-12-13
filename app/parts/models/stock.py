@@ -1,5 +1,5 @@
 """The shelf: one locked row per stock article and location, and its journal (KAN-965 PR-1;
-Aftersales build slice 2, sections 3.4 and 3.11; decisions 95, 103, 221; ADR-260 (6), ADR-274
+Aftersales build slice 2, sections 3.4 and 3.11; decisions 95, 103; ADR-260 (6), ADR-274
 (1)–(3), ADR-276, ADR-363).
 
 **`parts_stock`** — per stock article and Parts location: on hand, the running average and the
@@ -69,8 +69,6 @@ class StockMovementKind(str, enum.Enum):
     RECEIVED = "received"
     # Pieces left the shelf for an order's line at the average of that moment.
     BOOKED_OUT = "booked_out"
-    # A booking came back at the unit value it left with (decision 221); names the booking.
-    BOOKING_TAKEN_BACK = "booking_taken_back"
     # Quantity zero: the value the shelf gained or lost by a rule of ADR-274 (3).
     VALUE_DIFFERENCE = "value_difference"
 
@@ -138,12 +136,6 @@ class StockMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
             ondelete="RESTRICT",
         ),
         ForeignKeyConstraint(
-            ["reverses_id", "tenant_id"],
-            ["parts_stock_movement.id", "parts_stock_movement.tenant_id"],
-            name="fk_parts_stock_movement_reverses",
-            ondelete="RESTRICT",
-        ),
-        ForeignKeyConstraint(
             ["caused_by_id", "tenant_id"],
             ["parts_stock_movement.id", "parts_stock_movement.tenant_id"],
             name="fk_parts_stock_movement_caused_by",
@@ -165,21 +157,16 @@ class StockMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
             "(kind = 'value_difference') = (caused_by_id IS NOT NULL)", name="ck_parts_stock_movement_caused_by"
         ),
         # What comes in comes in, what goes out goes out.
-        CheckConstraint(
-            "kind NOT IN ('received', 'booking_taken_back') OR quantity > 0", name="ck_parts_stock_movement_inflow"
-        ),
+        CheckConstraint("kind <> 'received' OR quantity > 0", name="ck_parts_stock_movement_inflow"),
         CheckConstraint("kind <> 'booked_out' OR quantity < 0", name="ck_parts_stock_movement_outflow"),
         # Decision 101: a receipt is on a purchase order line; nothing else names one.
         CheckConstraint(
             "(kind = 'received') = (purchase_order_line_id IS NOT NULL)",
             name="ck_parts_stock_movement_purchase_order_line",
         ),
+        # A booking says what it was for: one line of an order (ADR-275 (3)).
         CheckConstraint(
-            "(kind = 'booking_taken_back') = (reverses_id IS NOT NULL)", name="ck_parts_stock_movement_reverses"
-        ),
-        # A booking and its take-back say what they were for: one line of an order (ADR-275 (3)).
-        CheckConstraint(
-            "(kind IN ('booked_out', 'booking_taken_back')) = (purpose_reference IS NOT NULL)",
+            "(kind = 'booked_out') = (purpose_reference IS NOT NULL)",
             name="ck_parts_stock_movement_purpose",
         ),
         CheckConstraint("order_number IS NULL OR purpose_reference IS NOT NULL", name="ck_parts_stock_movement_order"),
@@ -209,8 +196,6 @@ class StockMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
     )
     # A value difference names the movement whose rule wrote it.
     caused_by_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
-    # A take-back names the booking it returns (at that booking's unit value).
-    reverses_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     purchase_order_line_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     # What it was for (ADR-275 (3)): the order's opaque line reference and its number.
     purpose_reference: Mapped[uuid.UUID | None] = mapped_column(

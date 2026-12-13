@@ -124,12 +124,6 @@ def book_out(db: Session, s: Shelf, quantity, *, line: uuid.UUID | None = None) 
     return posted
 
 
-def take_back(db: Session, s: Shelf, booking_id: uuid.UUID, quantity) -> shelf.Posted:
-    posted = shelf.take_back(db, locked(db, s), booking_id=booking_id, quantity=Decimal(str(quantity)), actor_id=None)
-    db.commit()
-    return posted
-
-
 def row(db: Session, s: Shelf) -> Stock:
     db.expire_all()
     return db.scalars(select(Stock).where(Stock.article_id == s.article_id)).one()
