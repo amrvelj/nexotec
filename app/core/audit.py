@@ -4,7 +4,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.audit_model import AuditEvent
+from app.core.append_only import door_opened
+from app.core.audit_model import AUDIT_REDACTION_DOOR, AuditEvent
 from app.core.pagination import PageParams, build_page, paginate_query
 
 
@@ -66,6 +67,8 @@ def redact_audit_values(
         if changed:
             touched.append(row.id)
     if touched:
+        with door_opened(db, AUDIT_REDACTION_DOOR):  # the database refuses it otherwise (ADR-276, KAN-1012)
+            db.flush()
         record_audit_event(db, entity_type=entity_type, entity_id=entity_id, tenant_id=tenant_id,
             action="redact", actor_id=actor_id, reason=reason,
             after={"auditEventIds": [str(i) for i in touched], "keys": sorted(keys)})

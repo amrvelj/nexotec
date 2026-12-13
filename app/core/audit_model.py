@@ -4,9 +4,13 @@ import uuid
 from sqlalchemy import JSON, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.append_only import refuse_changes_on
 from app.core.base import PrimaryKeyMixin, utcnow
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
+
+# ADR-276 (KAN-1012): the one door the database opens on the audit log, for ADR-121's rewrite.
+AUDIT_REDACTION_DOOR = "audit_redaction"
 
 
 class AuditEvent(PrimaryKeyMixin, Base):
@@ -15,6 +19,10 @@ class AuditEvent(PrimaryKeyMixin, Base):
     KAN-564): a retention purge blanks the personal values of the entity it
     deletes in that entity's own rows, through `app.core.audit.redact_audit_values`
     alone, which leaves every other column as written and records itself.
+
+    The database holds the rule too (ADR-276, KAN-1012): it refuses every DELETE and every
+    UPDATE, except an UPDATE of `before`/`after` while `redact_audit_values` holds the door
+    `AUDIT_REDACTION_DOOR` open.
     """
 
     __tablename__ = "audit_event"
@@ -49,3 +57,6 @@ class AuditEvent(PrimaryKeyMixin, Base):
     after: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(UTCDateTime(), default=utcnow, nullable=False)
+
+
+refuse_changes_on(AuditEvent.__table__, updatable_columns=("before", "after"), door=AUDIT_REDACTION_DOOR)  # type: ignore[arg-type]
