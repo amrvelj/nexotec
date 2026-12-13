@@ -285,8 +285,10 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    main). Say so in the PR and on the ticket. Anything else waits for Anto's click; never enable
    it by hand. Auto-merge stays on across pushes, so the push gate refuses one while it is on:
    `scripts/dev/automerge disarm <n>` first (main moved → `disarm`, then `land`, then `enable`
-   again once the hand-over is complete). The session closes the ticket: the PR subscription's
-   merged event runs «Close after merge».
+   again once the hand-over is complete). A self-merged ticket is closed as any other, by «Close after merge»: the
+   session that enabled it runs it when it sees the merge (a cloud session watching the PR gets
+   the merged event); once that session has ended, `/ticket KAN-<n> close` in the next one does.
+   The In Review callout says the PR merges itself, so the ticket is not left In Review unnoticed.
 4. Final reply to Anto: PR link, criteria met / not met, verification, screenshot, follow-up
    tickets, whether the PR merges itself, and anything waived with its reason.
 

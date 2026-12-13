@@ -234,3 +234,27 @@ def test_disarm_turns_auto_merge_off(am, monkeypatch):
 def test_a_dangling_base_option_prints_the_usage(am, capsys):
     assert am.main(["check", "--base"]) == 2
     assert "automerge check" in capsys.readouterr().err
+
+
+def test_a_narrower_rule_at_the_merge_base_holds_back_what_the_branch_copy_lets_through(am, tmp_path, monkeypatch):
+    """The checkout's own rule would let a test change merge itself; the merge base's copy, without
+    `tests/*`, does not - and the merge base's copy decides."""
+    def run(*args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
+                        "-c", "commit.gpgsign=false", *args], cwd=tmp_path, check=True, capture_output=True)
+    narrower = _SCRIPT.read_text().replace('    "tests/*",\n', "", 1)
+    assert narrower != _SCRIPT.read_text()
+    (tmp_path / "scripts" / "dev").mkdir(parents=True)
+    (tmp_path / "scripts" / "dev" / "automerge").write_text(narrower)
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_t.py").write_text("def test_t():\n    pass\n")
+    run("init", "-q", "-b", "main")
+    run("add", "-A")
+    run("commit", "-qm", "base")
+    run("checkout", "-q", "-b", "work")
+    (tmp_path / "tests" / "test_t.py").write_text("def test_t():\n    assert True\n")
+    run("commit", "-qam", "a test changes")
+    monkeypatch.setattr(am, "ROOT", str(tmp_path))
+    mb = am.merge_base("main", "HEAD")
+    assert am.classify_here(mb, "HEAD")[0][1] == "self"  # the checkout's own rule would let it through
+    assert [v for _, v, _ in am.classify("main")] == ["waits"]

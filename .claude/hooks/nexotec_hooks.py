@@ -933,7 +933,8 @@ def armed_pull_problem(root, branch):
     if pull and pull.get("state") == "open" and pull.get("auto_merge"):
         n = pull.get("number")
         return ("PR #{0} has auto-merge on, so this push would merge unreviewed once CI is green. Run "
-                "`scripts/dev/automerge disarm {0}` first; enable it again once the hand-over is complete "
+                "`scripts/dev/automerge disarm {0}` first (where that route is missing - outside a cloud session - turn "
+                "auto-merge off on the PR's GitHub page); enable it again once the hand-over is complete "
                 "(KAN-1095).".format(n)), None
     return None, None
 

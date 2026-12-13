@@ -69,10 +69,10 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
   Architecture when it is one, tell Anto in one plain sentence, do not wait. Mixed: decide the technical part, ask the business part. Asking: Anto in the conversation (his desk, a project thread) → a choice put to him there (options, recommendation, what each costs);
   nobody reads the session (a scheduled run, an unwatched cloud session) or the question stays unanswered → a callout atop the ticket (question, options, recommendation, work so far, branch), Status **Anto Review**, stop that ticket once the work not depending on the answer is done.
 - A ticket needs Anto at the desk, no question (a preserved or setup edit, his sign-in, password or click elsewhere, he asked to watch) → Status **Attended Session**, property Yes, a new ticket too; only Anto starts it. Attended, nothing is parked: the prompt asks him.
-- Small PRs. A large change ships as a numbered sequence, each mergeable with green CI; a tooling-, test-, comment- or doc-only one merges itself (ADR-362).
+- Small PRs. A large change ships as a numbered sequence, each mergeable with green CI; a non-gate tooling-, test-, comment- or doc-only one merges itself (ADR-362).
 - A decision taken while building is an ADR in the Target Architecture, not a PR comment; a defect or open question found then gets its own Kanban ticket at once.
 - **Work is not done when the code merges:** the module PRD's status says what shipped and the
-  Gap Analysis cites the new head — every time, named in the ticket or not; make those edits in the same session.
+  Gap Analysis cites the new head — every time, named in the ticket or not, in the same session.
 - **Notion writes need no click from Anto** (his ruling, 2026-10-11): write directly, and say in one plain sentence which page changed and how. Edit spec pages in place: if an `old_str` no longer matches, re-fetch and edit what is there, never replace the page.
 - Commit messages and PR descriptions are claims. Never round a partial up: say which exit criteria are met and which are **not**, and what you did not verify.
 - "Verified" means a check you ran, on this code — and a screenshot: the changed screen; for a
