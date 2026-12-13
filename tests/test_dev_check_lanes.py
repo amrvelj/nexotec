@@ -138,7 +138,7 @@ def test_the_backend_lane_runs_the_capped_worker_count_and_says_so(check, monkey
     ("FAILED tests/sales/test_x.py::test_a - AssertionError", False)])
 def test_a_dead_pytest_worker_is_not_reported_as_an_ordinary_failure(check, monkeypatch, line, died):
     monkeypatch.setattr(check, "COUNTS", [])
-    program = "print({!r}); print('1 failed, 3 passed in 1.00s'); raise SystemExit(1)".format(line)
+    program = f"print({line!r}); print('1 failed, 3 passed in 1.00s'); raise SystemExit(1)"
     assert not check.step("pytest", [sys.executable, "-c", program], count="pytest")
     assert ("pytest: a worker died, likely out of memory" in check.COUNTS) is died
 
