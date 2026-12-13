@@ -24,6 +24,12 @@ export interface ActionBarProps {
   columnsSlot?: ReactNode;
   exportSlot?: ReactNode;
   extraActions?: ReactNode;
+  /** KAN-1101 — the grid's selection, on a screen whose grid selects rows.
+   * § Keyboard's Esc chain runs clear search → clear selection → close
+   * panel → close dialog: Escape in the search box clears a typed search
+   * first; on an empty search it clears the selection next, and only then
+   * is it left to whatever encloses the grid. */
+  selection?: { count: number; onClear: () => void };
   labels: ActionBarLabels;
 }
 
@@ -62,6 +68,7 @@ export function ActionBar({
   columnsSlot,
   exportSlot,
   extraActions,
+  selection,
   labels,
 }: ActionBarProps) {
   const L = labels;
@@ -101,10 +108,15 @@ export function ActionBar({
           onKeyDown={(e) => {
             // Escape clears a typed search and takes the keypress for itself,
             // so an overlay around the grid stays open (KAN-605); on an empty
-            // search it is left to whatever encloses the grid.
-            if (e.key === "Escape" && searchValue !== "") {
+            // search it clears the grid's selection next (KAN-1101, § Keyboard's
+            // Esc chain); with neither, it is left to whatever encloses the grid.
+            if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+            if (searchValue !== "") {
               e.preventDefault();
               onSearchChange("");
+            } else if (selection && selection.count > 0) {
+              e.preventDefault();
+              selection.onClear();
             }
           }}
           placeholder={searchPlaceholder}

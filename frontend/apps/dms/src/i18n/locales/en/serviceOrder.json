@@ -105,7 +105,7 @@
     "note": "VAT is calculated once per payer. Rounding happens only at the end, on the total."
   },
   "positionDialog": {
-    "addTitle": "Position",
+    "addTitle": "Add position",
     "editTitle": "Edit position",
     "kindLabel": "Kind of position",
     "kinds": {
@@ -525,7 +525,7 @@
     },
     "withoutAsking": "May be added without asking",
     "unchecked": "New, not checked",
-    "inHouse": "In the house, not ordered",
+    "inHouse": "In-house, not ordered",
     "purchasePrice": "Cost net: {{amount}}"
   },
   "articlePriceSource": {

@@ -330,6 +330,7 @@ export function SalesListPage() {
               labels={actionBarLabels}
               searchValue={query}
               onSearchChange={setQuery}
+              selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
               searchPlaceholder={t('salesList.searchPlaceholder')}
               density={density}
               onDensityChange={setDensity}

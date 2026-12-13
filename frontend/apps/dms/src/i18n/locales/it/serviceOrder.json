@@ -105,7 +105,7 @@
     "note": "L'IVA è calcolata una volta per pagatore. Si arrotonda solo alla fine, sul totale."
   },
   "positionDialog": {
-    "addTitle": "Posizione",
+    "addTitle": "Aggiungi posizione",
     "editTitle": "Modifica la posizione",
     "kindLabel": "Tipo di posizione",
     "kinds": {
@@ -529,7 +529,7 @@
     },
     "withoutAsking": "Aggiungibile senza chiedere",
     "unchecked": "Nuovo, non verificato",
-    "inHouse": "In casa, non si ordina",
+    "inHouse": "Interno, non si ordina",
     "purchasePrice": "Costo netto: {{amount}}"
   },
   "articlePriceSource": {
