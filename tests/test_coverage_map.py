@@ -325,7 +325,8 @@ def test_a_comment_changes_no_test(repo):
         # a function that ran at import reads what changed: in a module importing it, or in the module itself
         ("scripts/limits.py", "LIMIT = 5", "LIMIT = 6", "scripts/wired.py ran make at import time"),
         ("scripts/wired.py", "CHECKS = [make(1)]", "CHECKS = [make(2)]", "scripts/wired.py ran make at import time"),
-        ("app/sales/api.py", "def route():", "@router.get(\"/x\")\ndef route():", "a route"),
+        # a new route: its decorator is a module-level change (KAN-1152: no route rule of its own)
+        ("app/sales/api.py", "def route():", "@router.get(\"/x\")\ndef route():", "changed outside a function body"),
     ],
 )
 def test_what_the_map_cannot_answer_runs_the_whole_suite(repo, rel, old, new, reason):
@@ -391,6 +392,18 @@ def test_a_decorated_or_rebinding_new_function_is_module_level(repo):
     _git(root, "checkout", "-q", "--", ".")
     _edit(root, "app/sales/offer.py", "RATE = 2", "RATE = 2\n\n\ndef functools():\n    return 1")
     assert "changed outside a function body" in (_select(root, data).whole_suite or "")  # rebinds an imported name
+
+
+def test_a_route_registered_in_a_function_body_selects_like_any_body_change(repo):
+    """KAN-1152 (ADR-354 amended): a route line is no reason of its own to run every test - the
+    always-run guard tests/architecture/test_no_route_shadows_another.py fails on a capture. A
+    router wired inside a function body reaches the tests that ran the file."""
+    root, data = repo
+    _edit(root, "app/sales/api.py", "    return price(3)", "    router.include_router(other)\n    router.add_api_route(\"/x\", route)\n"
+          "    return price(3)")
+    sel = _select(root, data)
+    assert sel.whole_suite is None, sel.whole_suite
+    assert "tests/sales/test_api.py::test_route" in sel.tests
 
 
 def test_a_new_module_runs_the_tests_of_what_imports_it(repo):
@@ -543,6 +556,8 @@ def test_the_real_suites_always_run_set_holds_the_spa_twin_and_the_rulings():
     found = cmap.always_run_modules(str(_ROOT))
     assert "tests/test_frontend_knows_backend_refusals.py" in found  # KAN-732's twin
     assert "tests/architecture/test_no_vat_treatment_field.py" in found
+    # KAN-1152: what lets a route change select like any other line - the shadowing guard always runs
+    assert "tests/architecture/test_no_route_shadows_another.py" in found
     assert all(cmap.TEST_MODULE.match(rel) for rel in found)
 
 
