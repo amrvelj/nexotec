@@ -225,7 +225,8 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    `gh api -X POST 'repos/{owner}/{repo}/pulls' -f title="KAN-<n>: <what changed>" -f head=<branch>
    -f base=main -F body=@<body file>`. The body: the ticket link; what changed; an
    exit-criteria table (met / **NOT met**, with the evidence for each); the verification commands
-   and results; what you did not verify; the Overlaps line; follow-up tickets.
+   and results; what you did not verify; the Overlaps line; follow-up tickets. It names no head
+   commit: GitHub shows it (KAN-1096).
 3. **Do not wait for CI** (Anto, 2026-11-10; KAN-619). Route B: your `scripts/dev/check` is the
    merge gate (the push hook writes it on the commit as the `nexotec/check` status, KAN-625 - a cloud
    session's GitHub access refuses that write, so there the push carries it as an empty evidence commit
@@ -237,12 +238,12 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
 ## 7. Hand over
 
 1. Ticket Status → **In Review**. At the top of the page, a callout: `In Review — PR #<n>
-   (<branch>), head <sha>`; one line `CI was pending at hand-over — <PR link>` (or what had
+   (<branch>)`; one line `CI was pending at hand-over — <PR link>` (or what had
    already reported); the Overlaps line; each exit criterion **met** or **NOT met** with its
    evidence; the verification run; the screenshot (attach the file when you have one).
 2. **Work is not done when the code merges.** Every time — whether or not the ticket names
-   them — write the module PRD's status (what shipped) and the Gap Analysis (citing the new
-   head), plus an ADR for any decision taken while building and whatever else the ticket
+   them — write the module PRD's status (what shipped) and the Gap Analysis (citing the PR),
+   plus an ADR for any decision taken while building and whatever else the ticket
    names. Write them directly (no Notion write asks Anto, 2026-10-11), and list each spec-page
    change in one plain sentence in the final reply — e.g. "Gap register: add G-175, manual
    configuration accepts unchecked codes, S3." These sentences are what the reviewer and
@@ -257,17 +258,21 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    Gap:  Heads — newest first, one line per ticket: date · ticket · PR and head (in review) or merge commit · rows touched, or none. Add each line directly below this one; never fetch the page for it (ADR-157).
    ```
 
-   (`PRD:` and `Gap:` are labels here, not part of the anchor.)
+   (`PRD:` and `Gap:` are labels here, not part of the anchor.) **While the PR is open, every
+   line names the PR number only, never its head** — the callout, the PRD line and the Gap line;
+   «Close after merge» writes the merge commit once in each (Anto, 2026-12-08, «2. a»; KAN-1096).
+   A new push or «Update branch» then edits nothing in Notion. The anchors keep their wording.
    - **PRD status:** one `update_content` on the module's PRD (links in CLAUDE.md) with the PRD
-     anchor; your line: `<date> · KAN-<n> · <what shipped, one sentence> · PR #<n>, head <sha> (in review)`.
+     anchor; your line: `<date> · KAN-<n> · <what shipped, one sentence> · PR #<n> (in review)`.
    - **Gap Analysis, every ticket:** one `update_content` on the Gap Analysis page with the Gap
-     anchor; your line: `<date> · KAN-<n> · PR #<n>, head <sha> (in review) · <G-ids touched, or none>`.
+     anchor; your line: `<date> · KAN-<n> · PR #<n> (in review) · <G-ids touched, or none>`.
    - **Gap register rows** (data source `collection://0c8fe912-888b-40db-862f-9694a07dedae`):
      find a row with `SELECT url, "Gap ID", "Status", "Summary" FROM "collection://0c8fe912-888b-40db-862f-9694a07dedae" WHERE "Gap ID" = 'G-<n>'`
      (a few old ids return two rows; the `Summary` tells them apart). Closing or narrowing a
-     gap is one `update_properties` (`Status` Closed or Partly closed, `Cited head`, `Ticket`)
-     plus, when it needs words, one `insert_content` at the end of the row's body (what closed
-     it, the PR, the head). A new gap is one page created in that data source: `Gap ID` (the
+     gap is one `update_properties` (`Status` Closed or Partly closed, `Cited head` = `PR #<n>
+     (in review)`, `Ticket`) plus, when it needs words, one `insert_content` at the end of the
+     row's body (what closed it, the PR); «Close after merge» sets `Cited head` to the merge commit.
+     A new gap is one page created in that data source: `Gap ID` (the
      highest number in use plus one: `SELECT MAX(CAST(SUBSTR("Gap ID", 3) AS INTEGER)) AS n FROM "collection://0c8fe912-888b-40db-862f-9694a07dedae"`),
      `Summary`, `Status` Open, `Severity` S1–S3, `Context`, `Cited head`, `Ticket`; the body
      holds the finding and its evidence.
@@ -324,8 +329,8 @@ re-check to the session either way.
    <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
 4. `scripts/dev/check` always (the tree is new), then `git push -u origin HEAD`.
-5. The ticket's In Review callout gets the new head: `Landed — head <sha> contains main <sha>,
-   check passed, evidence carried | re-reviewed`.
+5. The ticket's In Review callout gets one line, no head (KAN-1096): `Landed — contains main
+   <short sha>, check passed, evidence carried | re-reviewed`.
 
 ## Close after merge (`/ticket KAN-<n> close`)
 
