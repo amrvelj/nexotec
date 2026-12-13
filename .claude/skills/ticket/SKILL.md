@@ -291,14 +291,9 @@ re-check to the session either way.
    with both shas. A conflict, an edited merge or a different patch carries nothing: review the resolution — a re-review when `scripts/dev/gate review-scope
    <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
-4. `scripts/dev/check` always, then `git push -u origin HEAD`. On a clean merge of main into a tree
-   whose pass is on record, a lane only the ticket's side reaches is carried from the first parent,
-   recorded with both shas (KAN-998, ADR-358); a lane main's new commits reach too runs again as it
-   normally would (the backend lane also when main changed the frontend its tests read). A conflict or
-   edited merge, a side that chooses every lane, migrations or `schema.d.ts` on both sides, or `--full`
-   runs the merged tree's own lanes.
+4. `scripts/dev/check` always (the tree is new), then `git push -u origin HEAD`.
 5. The ticket's In Review callout gets the new head: `Landed — head <sha> contains main <sha>,
-   check passed | check carried (ran <lanes>), evidence carried | re-reviewed`.
+   check passed, evidence carried | re-reviewed`.
 
 ## Close after merge (`/ticket KAN-<n> close`)
 
