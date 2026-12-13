@@ -139,8 +139,8 @@ def consumer_lag_seconds(db: Session, *, consumer_name: str) -> float | None:
     something this module has visibility into. Good enough to alarm "this
     consumer has gone quiet": the worker's heartbeat (`app/worker.py::
     _heartbeat`) calls it every cycle for every consumer registered in
-    `app/worker.py::register_handlers`, and the per-consumer alert in
-    README's Observability table relies on it.
+    `app/worker.py::register_handlers`; README's Observability table shows
+    it as a dashboard signal with no alert (KAN-286).
     """
 
     newest_processed_at = db.scalar(
