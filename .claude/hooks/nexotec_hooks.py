@@ -3056,6 +3056,26 @@ def rereview_refusal(root, state, previous, commit):
     return "{} needs a full review: {}".format(what, reason) if reason else None
 
 
+def review_scope(root, state, previous, commit):
+    """`gate review-scope` (KAN-620): (exit code, message). The message names the previous commit by
+    the full sha it resolves to, never the argument as typed: `<sha>^` is its parent, and a re-review
+    briefed with the argument's own sha would be refused (KAN-973)."""
+    refusal = rereview_refusal(root, state, previous, commit)
+    if refusal:
+        return 1, "FULL REVIEW: {}.".format(refusal)
+    prev = git(root, "rev-parse", "--verify", "--quiet", previous + "^{commit}")[1]
+    base, merge = rereview_base(root, prev, commit)
+    if merge:
+        # KAN-683: a merge of main - the re-review covers its resolution only
+        return 0, ("RE-REVIEW allowed for the resolution of the merge {} of main: the previous commit {} is its "
+                   "first parent and the resolution is small and touches no preserved file, migration or public.py. "
+                   "Brief the range as the resolution - `git diff {} {}` (git's own merge result, conflict markers "
+                   "included, against the merge) - not {}..HEAD, which holds every line main gained. Brief "
+                   "`RE-REVIEW OF: {}`.".format(merge["merge"][:10], prev, base, merge["merge"], prev, prev))
+    return 0, ("RE-REVIEW allowed for {}..HEAD: the previous commit is a reviewed ancestor and the range is small "
+               "and touches no preserved file, migration or public.py. Brief `RE-REVIEW OF: {}`.".format(prev, prev))
+
+
 def rereview_base(root, prev, commit):
     """What a re-review of `prev`..`commit` covers (KAN-683): (base, merge facts or None). For a merge of
     main whose first parent is the reviewed commit (or carries its tree), the base is git's own merge
@@ -3718,9 +3738,10 @@ def cmd_stop(data):
                   "\nIf one of these truly cannot be met (Notion is down, say), run "
                   "`scripts/dev/gate waive <gate> \"<reason>\"` - Anto approves it - and state the reason in "
                   "your reply. If you need Anto's decision before you can go on, end your reply with a line "
-                  "that starts `DECISION NEEDED:` followed by the question, and stop again; a business question "
-                  "with nobody present also goes in a callout at the top of the ticket, Status Anto Review "
-                  "(CLAUDE.md, ADR-126); work that needs him at the desk and holds no question is parked with a "
+                  "that starts `DECISION NEEDED:` followed by the question, and stop again. Anto in the conversation "
+                  "(his desk, a project thread) is asked there, as a choice; a business question nobody reads "
+                  "(a scheduled run, an unwatched cloud session) or one that stays unanswered goes in a callout "
+                  "at the top of the ticket, Status Anto Review (CLAUDE.md, ADR-126); work that needs him at the desk and holds no question is parked with a "
                   "note in a callout there, Status Attended Session (ADR-281). Gates: " +
                   ", ".join(sorted({g for g, _ in problems})))
         emit({"decision": "block", "reason": reason})
@@ -4026,22 +4047,9 @@ def cli(argv):
         if len(rest) != 1:
             print("usage: scripts/dev/gate review-scope <previously reviewed sha>", file=sys.stderr)
             return 2
-        refusal = rereview_refusal(root, state, rest[0], head_commit(root) or "HEAD")
-        if refusal:
-            print("FULL REVIEW: {}.".format(refusal))
-            return 1
-        base, merge = rereview_base(root, rest[0], head_commit(root) or "HEAD")
-        if merge:
-            # KAN-683: a merge of main - the re-review covers its resolution only
-            print("RE-REVIEW allowed for the resolution of the merge {} of main: the previous commit {} is its first "
-                  "parent and the resolution is small and touches no preserved file, migration or public.py. Brief "
-                  "the range as the resolution - `git diff {} {}` (git's own merge result, conflict markers "
-                  "included, against the merge) - not {}..HEAD, which holds every line main gained."
-                  .format(merge["merge"][:10], rest[0][:10], base, merge["merge"], rest[0][:10]))
-            return 0
-        print("RE-REVIEW allowed for {}..HEAD: the previous commit is a reviewed ancestor and the range is small "
-              "and touches no preserved file, migration or public.py.".format(rest[0][:10]))
-        return 0
+        rc, text = review_scope(root, state, rest[0], head_commit(root) or "HEAD")
+        print(text)
+        return rc
     if cmd == "status":
         tree, fp = head_tree(root), fingerprint(root)
         checks = state.get("checks") or {}
@@ -4265,8 +4273,11 @@ def selftest_guarded_writes():
                          "perl -lpi -e 's/a/b/' scripts/dev/check", "perl -n0i -e 'print' app/core/auth.py",
                          "sed -ni 's/a/b/p' scripts/dev/check", "sed -Ei 's/a/b/' app/core/auth.py"):
             assert both(in_place) == ("ask", "deny"), (in_place, both(in_place))
+        # KAN-897: perl reads -0x1Fpi as -0 then -x (a hex record separator would be -0x1F only with
+        # hex digits in PERL_DIGIT_OPTIONS, which KAN-882 removed): nothing is edited in place
         for not_in_place in ("perl -Mstrict -ne 'print' app/core/auth.py", "sed -es/x/i/ app/core/auth.py",
-                             "sed -n 's/i/x/p' scripts/dev/check"):
+                             "sed -n 's/i/x/p' scripts/dev/check", "perl -0x1Fpi -e 's/a/b/' app/core/auth.py",
+                             "perl -0xpi -e 's/a/b/' app/core/auth.py"):
             assert both(not_in_place) == (None, None), (not_in_place, both(not_in_place))
         # KAN-883: a bare walrus destination keeps its closing bracket, and is stripped before str()/Path()
         assert both("python3 -c \"import os, shutil; shutil.copy('/tmp/x', d := os.path.join("
@@ -5059,6 +5070,10 @@ def selftest():
         assert "not an ancestor" in rereview_refusal(repo, {"events": [{"kind": "review", "commit": side,
                                                                         "verdict": "PASS"}]}, side, second)
         assert "not a commit" in rereview_refusal(repo, reviewed, "f" * 40, second)
+        # KAN-973: `<sha>^` is named by the commit it resolves to, in full - not the argument cut short
+        rc, text = review_scope(repo, reviewed, second + "^", second)
+        assert rc == 0 and "RE-REVIEW OF: {}`".format(first) in text and second[:10] not in text, text
+        assert review_scope(repo, {"events": []}, first, second)[0] == 1
         big = commit_file("d.py", "x\n" * 151)
         assert "needs a full review" in rereview_refusal(repo, reviewed, first, big)
         # the SubagentStop handler: a valid re-review PASS is recorded for the new commit; one on
