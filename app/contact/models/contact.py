@@ -331,8 +331,8 @@ class Contact(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     legal_form: Mapped[LegalForm | None] = mapped_column(
         StoredEnum(LegalForm, length=32), nullable=True
     )
-    # Encrypted at rest (EncryptedString), same as Dealership.tax_id — CTO
-    # ruling, 2026-08-07: consistency, cheap to apply. Format + mod-11 check
+    # Encrypted at rest (EncryptedString) — CTO ruling, 2026-08-07:
+    # consistency, cheap to apply. Format + mod-11 check
     # digit validated at the schema boundary since Phase B (D-16).
     tax_id: Mapped[str | None] = mapped_column(EncryptedString(), nullable=True)
     # KAN-819: the keyed blind index of `tax_id` (app/core/blind_index.py), so

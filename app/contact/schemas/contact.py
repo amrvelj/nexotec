@@ -682,8 +682,8 @@ class ContactRead(CamelModel):
     gender: Gender
     company_name: str | None
     legal_form: LegalForm | None
-    # tax_id deliberately absent — write-only, same convention as
-    # DealershipRead never returning Dealership.tax_id.
+    # tax_id deliberately absent — write-only, never returned (CLAUDE.md,
+    # secrets / EncryptedString).
     preferred_channel: PreferredChannel | None
     website: str | None
     newsletter: bool
