@@ -17,7 +17,7 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   snapshot) and `sales.contract.invoice_requested` at hand-off — never one name for both. **The
   hand-off carries the plate the car leaves with** (Anto, KAN-523): checked first against the
   group's plate register (`vehicle.public.check_plate_handover`, its own session); a plate current
-  on another car is refused, naming it through the audited plate-read guard, until the user
+  on another car is refused, naming it (a plain read, ADR-361), until the user
   confirms the move; the audit row says whether a plate went, never its value. **Once per
   contract** (Anto, KAN-539): `invoice_requested_at` is stamped in the outbox row's transaction and
   a second request is refused before any write — contracts requested before the stamp existed too.

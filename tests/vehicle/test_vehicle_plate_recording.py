@@ -82,6 +82,9 @@ def test_another_group_neither_sees_nor_moves_our_plate(client, db_session):
     assert client.get(f"/v1/vehicle-mdm/{ours.id}/plates", headers=their_headers).json() == []
     lookup = client.get("/v1/vehicle-mdm/lookup", params={"vin": ours.vin}, headers=their_headers).json()
     assert lookup["currentPlate"] is None
+    # Nor does our car's search hit, found by its VIN from their group (KAN-1129: a plain read, still group-scoped).
+    by_vin = client.get("/v1/vehicle-mdm/search", params={"q": ours.vin}, headers=their_headers).json()["resolved"]
+    assert by_vin["id"] == str(ours.id) and by_vin["currentPlate"] is None
 
 
 def test_a_plate_on_another_car_of_the_group_moves_once_the_user_confirms(client, db_session):

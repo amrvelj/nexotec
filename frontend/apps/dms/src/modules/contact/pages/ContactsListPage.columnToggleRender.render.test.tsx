@@ -58,7 +58,7 @@ describe('ContactsListPage — a column toggle rebuilds no column (KAN-1132)', (
     await userEvent.click(screen.getByLabelText(i18n.t('common.columnPanel.trigger')))
 
     const before = { panel: seen.panel.at(-1)!, grid: seen.grid.at(-1)! }
-    const box = screen.getByRole('checkbox', { name: new RegExp(`^${i18n.t('contactsList.columns.phoneMobile')}$`, 'i') })
+    const box = screen.getByRole('checkbox', { name: (n) => n.toLowerCase() === i18n.t('contactsList.columns.phoneMobile').toLowerCase() })
     fireEvent.click(box)
     const after = { panel: seen.panel.at(-1)!, grid: seen.grid.at(-1)! }
 

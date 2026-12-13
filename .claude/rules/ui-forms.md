@@ -52,7 +52,9 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   a prefix — `{ name: (n) => n.startsWith(label) }`, never an unescaped `RegExp` (labels contain
   parentheses). Choice cards (the contact-type tiles) are not fields and keep their text.
 - **The kit's `Picker` is the entity-selection gesture** ("which contact?": a ranked list in a
-  panel, a create path, autofocus). A type-ahead that fills the form's own fields from an external
+  panel, a create path, autofocus). One field among others that picks a record created elsewhere
+  from a server search («type, pause, pick a hit from a short table») is the kit's `SearchPicker`
+  (ADR-360). A type-ahead that fills the form's own fields from an external
   service and selects no record — the app's `src/components/AddressSearchField.tsx` (ADR-101), on
   Mantine's `Combobox` — is a form input like `PhoneInput` and lives in the app, every string from
   the bundles. A second such field reuses it, never a second local combobox.

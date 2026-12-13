@@ -715,12 +715,13 @@ def test_every_hand_built_default_sort_is_read_by_app_code():
     from pathlib import Path
 
     app_root = Path(__file__).resolve().parents[2] / "app"
-    sources = {path: path.read_text(encoding="utf-8") for path in app_root.rglob("*.py")}
     definition = re.compile(r"^(_DEFAULT_[A-Z0-9_]*SORT)\b\s*(?::[^=]*)?=", re.MULTILINE)
+    comment = re.compile(r"#[^\n]*")
     unread = []
-    for path, text in sources.items():
-        for name in definition.findall(text):
-            uses = sum(len(re.findall(rf"\b{name}\b", other)) for other in sources.values())
-            if uses < 2:
+    for path in app_root.rglob("*.py"):
+        # A private name is read in its own module; a comment naming it is no read.
+        code = comment.sub("", path.read_text(encoding="utf-8"))
+        for name in definition.findall(code):
+            if len(re.findall(rf"\b{name}\b", code)) < 2:
                 unread.append(f"{path.relative_to(app_root.parent)}::{name}")
     assert unread == []
