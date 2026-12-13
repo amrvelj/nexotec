@@ -16,8 +16,11 @@ sets the gauge `dms.encryption.drift_count` from the latest runs.
 Reads only, never repairs (ADR-107): the stored ciphertext is read as text
 (`type_coerce`, bypassing the type) and decrypted through `EncryptedString`
 itself, so the check uses exactly the key the application reads with — the
-preserved `types.py` is called, not copied. A rotation (KAN-828 PR-2) is
-another change.
+preserved `types.py` is called, not copied. During a rotation (KAN-828 PR-2,
+ADR-365) that key set holds the previous key too, so a value the rotation has
+not reached yet decrypts, and a search key under either key matches: the
+rotation's own report counts what is left. Once the previous key is unset, a
+value the rotation missed is a finding here.
 
 It samples: the `SAMPLE_PER_END` oldest and newest rows of each column by
 their UUIDv7 id. A key change breaks every row, so both ends show it; the
@@ -47,13 +50,15 @@ _TARGET = "encryption_key"
 class EncryptedColumn:
     """One `EncryptedString` column of a context's table, and (optionally)
     the blind index kept beside it: `search_key` is the stored column,
-    `search_key_of` recomputes it from the decrypted value."""
+    `search_keys_of` gives every value it may hold for a decrypted value —
+    the current key's first, then the previous key's while a rotation runs —
+    and nothing when the value has no search key."""
 
     table: str
     row_id: InstrumentedAttribute[uuid.UUID]
     value: InstrumentedAttribute[Any]
     search_key: InstrumentedAttribute[Any] | None = None
-    search_key_of: Callable[[str | None], str | None] | None = None
+    search_keys_of: Callable[[str | None], Sequence[str]] | None = None
 
     @property
     def undecryptable_label(self) -> str:
@@ -92,6 +97,12 @@ def _sample(db: Session, column: EncryptedColumn) -> list[tuple[uuid.UUID, str, 
     return list(rows.values())
 
 
+def _accepted(keys: Sequence[str]) -> set[str | None]:
+    """The stored search keys that match: any of `keys`, or none at all for a value with none."""
+
+    return set(keys) if keys else {None}
+
+
 def find_drift(db: Session, columns: Sequence[EncryptedColumn]) -> Iterator[Finding]:
     """Read-only: one finding per sampled row whose value does not decrypt,
     or whose search key is not the one its decrypted value gives."""
@@ -101,7 +112,7 @@ def find_drift(db: Session, columns: Sequence[EncryptedColumn]) -> Iterator[Find
             plain = _decrypt(ciphertext)
             if plain is None:
                 label = column.undecryptable_label
-            elif column.search_key_of is not None and column.search_key_of(plain) != stored_key:
+            elif column.search_keys_of is not None and stored_key not in _accepted(column.search_keys_of(plain)):
                 label = column.mismatch_label
             else:
                 continue

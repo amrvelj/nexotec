@@ -122,13 +122,20 @@ class Settings(BaseSettings):
     # push_subscription.p256dh/auth (KAN-216). The dealership's uid is plain
     # and public (D-A-22, KAN-197). Swiss addendum tax_id requirement + spec
     # open question 8: a single static Fernet key from settings, not a
-    # KMS-backed per-tenant key — real key-management
-    # (rotation, HSM/KMS-backed storage) is still an open decision per that
-    # question. No default on purpose: an earlier draft hardcoded a live
+    # KMS-backed per-tenant key — HSM/KMS-backed storage is still an open
+    # decision per that question; rotation is KAN-828 (ADR-365). No default
+    # on purpose: an earlier draft hardcoded a live
     # key here (now burned, since it landed in git history), which made
     # "forgot to set the env var" silently equivalent to "not encrypted at
     # all". Missing env var must fail app startup, not fall back quietly.
     tax_id_encryption_key: str
+    # KAN-828 (ADR-365): set only while a rotation runs — the key being
+    # replaced. Values written under it still read, and a UID search still
+    # finds its contact, until `scripts/rotate_encryption_key.py` has moved
+    # every value to `tax_id_encryption_key`; then it is unset again (the
+    # runbook «Encryption key rotation», Notion › Nexotec › Runbooks). An env
+    # var only, never fetched from Infisical: absence is the normal state.
+    tax_id_encryption_key_previous: str | None = None
 
     # Observability (WP-2 PR-3, closes G-16). Every one of these is
     # optional and unset by default — dev/test must work with zero

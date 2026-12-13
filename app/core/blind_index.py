@@ -13,7 +13,10 @@ why a plain hash would not do.
 already protects the column, with HMAC under a fixed label: one secret to hold,
 and the derived key is used for nothing else. A rotation of that key must
 recompute every search key (`uid_search_key` on each decrypted value) along
-with re-encrypting every `tax_id`; no rotation job exists yet (KAN-828).
+with re-encrypting every `tax_id`: `scripts/rotate_encryption_key.py` does both
+(KAN-828, ADR-365). While a rotation runs (`tax_id_encryption_key_previous` set)
+a stored key may still be the previous key's: `uid_search_keys` gives both, the
+current first, so the search finds a contact the job has not reached yet.
 
 **The canonical spelling** is `CHE` and the nine digits: `CHE-123.456.789`,
 `CHE123456789`, `che 123 456 789` and `CHE-123.456.789 MWST` (TVA, IVA) are one
@@ -65,15 +68,34 @@ def canonical_uid(text: str | None) -> str | None:
 
 
 @lru_cache
-def _search_key_secret() -> bytes:
-    return hmac.new(get_settings().tax_id_encryption_key.encode("ascii"), _KEY_LABEL, hashlib.sha256).digest()
+def _search_key_secrets() -> tuple[bytes, ...]:
+    """The search-key secret derived from the current key, then (during a
+    rotation) from the previous one."""
+
+    settings = get_settings()
+    keys = (settings.tax_id_encryption_key, settings.tax_id_encryption_key_previous)
+    return tuple(hmac.new(key.encode("ascii"), _KEY_LABEL, hashlib.sha256).digest() for key in keys if key)
+
+
+def _keys(text: str | None) -> tuple[str, ...]:
+    canonical = canonical_uid(text)
+    if canonical is None:
+        return ()
+    return tuple(hmac.new(secret, canonical.encode("ascii"), hashlib.sha256).hexdigest() for secret in _search_key_secrets())
 
 
 def uid_search_key(text: str | None) -> str | None:
     """The blind-index value for a UID (hex HMAC-SHA256 of its canonical
-    spelling), or None when the text is no UID."""
+    spelling) under the current key — what a write stores — or None when the
+    text is no UID."""
 
-    canonical = canonical_uid(text)
-    if canonical is None:
-        return None
-    return hmac.new(_search_key_secret(), canonical.encode("ascii"), hashlib.sha256).hexdigest()
+    keys = _keys(text)
+    return keys[0] if keys else None
+
+
+def uid_search_keys(text: str | None) -> tuple[str, ...]:
+    """Every value a stored search key for this UID may hold: the current
+    key's, then (while a rotation runs) the previous key's. Empty when the
+    text is no UID."""
+
+    return _keys(text)
