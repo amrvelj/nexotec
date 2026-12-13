@@ -34,11 +34,15 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   `scripts/dev/bootstrap` first (its tools and test database are picked up in this session).
   A cloud session always needs it: it starts from a fresh copy, and bootstrap also starts that
   machine's Postgres.
-- The repository's hooks must be running: the session status above came from them. A **project
-  thread** runs without them — Claude Code applies none of a repository's `.claude/settings.json`
-  hooks in a project's threads (code.claude.com/docs/en/settings, «Settings in cloud sessions»;
-  KAN-1093) — so there is no push gate, evidence commit or recorded verdict. Without that status
-  block, push nothing: say so and ask Anto where the ticket runs.
+- The repository's hooks must be running: their sign is the `Nexotec session status (from
+  .claude/hooks ...)` block the SessionStart hook prints at the start of the session, not the
+  commands this skill runs above (they print whether or not a hook runs). A **cloud thread** in a
+  project runs without them — Claude Code applies none of a repository's `.claude/settings.json`
+  hooks, permission rules or `env` there (code.claude.com/docs/en/settings, «Settings in cloud
+  sessions»; KAN-1093) — so there is no push gate, evidence commit or recorded verdict. A thread
+  run on Anto's computer through Remote Control uses that machine's Claude Code settings, hooks
+  included (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»). Without
+  the hook's status block, push nothing: say so and ask Anto where the ticket runs.
 
 ## 2. Read the ticket
 
