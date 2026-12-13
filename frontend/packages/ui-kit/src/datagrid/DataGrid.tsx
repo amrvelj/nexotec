@@ -244,7 +244,10 @@ export function DataGrid<T>({
   // unsized column could shrink to 120 px and «KILOMETERSTAND» was clipped.
   const [headingWidths, setHeadingWidths] = useState<Record<string, number>>({});
   const reportHeadingWidth = useCallback((columnId: string, width: number) => {
-    setHeadingWidths((previous) => (previous[columnId] === width ? previous : { ...previous, [columnId]: width }));
+    // A heading not measured yet counts as 0 wide (`unsizedMinWidth`), so a
+    // first report of 0 (a hidden heading; every heading in jsdom) stores
+    // nothing and re-renders nothing (KAN-1132).
+    setHeadingWidths((previous) => ((previous[columnId] ?? 0) === width ? previous : { ...previous, [columnId]: width }));
   }, []);
   const unsizedMinWidth = (columnId: string) =>
     Math.max(UNSIZED_MIN_WIDTH, Math.ceil((headingWidths[columnId] ?? 0) + HEADER_PADDING_X));
