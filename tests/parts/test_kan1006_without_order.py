@@ -239,7 +239,7 @@ def test_check_223_a_write_off_states_a_fact_for_finance_with_its_number_and_val
     [fact] = _facts(db_session, "parts.goods.written_off")
     assert fact["documentNumber"] == done["documentNumber"]
     assert (fact["quantity"], fact["unitValue"], fact["value"]) == ("1.000", "12.5000", "12.5000000")
-    assert fact["forOrder"] is False and fact["reason"] == "Beschädigt"
+    assert fact["forOrder"] is False and fact["writeOffReason"] == "Beschädigt"
     # The pieces and their value lie written off now, never lost.
     places = _places(db_session, g)
     assert places["written_off"] == (Decimal(1), Decimal("12.5"), Decimal(0))

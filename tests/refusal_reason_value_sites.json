@@ -216,6 +216,24 @@
         "parts_purchase_without_lines"
       ]
     },
+    "app/parts/services/without_order.py::_conflict::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_purchase_purpose_car_changed",
+        "parts_without_order_other_article",
+        "parts_without_order_other_location",
+        "parts_without_order_quantity_above_list"
+      ]
+    },
+    "app/parts/services/without_order.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_write_off_reason_from_list",
+        "parts_write_off_reason_required",
+        "parts_write_off_reason_too_long",
+        "parts_write_off_reason_unknown"
+      ]
+    },
     "app/planning/services/bookings.py::_raise_refusal::first.reason": {
       "kind": "refusal",
       "hints": {

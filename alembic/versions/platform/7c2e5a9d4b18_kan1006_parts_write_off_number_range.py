@@ -2,7 +2,8 @@
 
 Slice 2, section 5 and check 206: a write-off carries a number from the Betrieb's own range,
 proposed like its other ranges (seed `AS-{year}-{counter:5}`, owned by the module Aftersales).
-The document type's CHECK widens, and every existing Betrieb gets its range unfrozen, as the
+The document type's CHECK widens, and every existing dealer Betrieb (never the platform tenant,
+KAN-221) gets its range unfrozen, as the
 first eleven were seeded (the seed a literal here, ADR-133; `test_number_ranges.py` holds it equal
 to the service's). Downgrade removes the unfrozen rows and narrows the CHECK again; a range that has
 handed out a number stops it — said here, since a downgrade cannot keep a write-off's number.
@@ -50,7 +51,8 @@ INSERT INTO number_range (
 )
 SELECT gen_random_uuid(), d.id, :document_type, :pattern, 1, :yearly_reset, NULL, NULL, NULL, 1, now(), now(), NULL, NULL
 FROM dealership d
-WHERE NOT EXISTS (SELECT 1 FROM number_range r WHERE r.tenant_id = d.id AND r.document_type = :document_type)
+WHERE d.kind <> 'platform'
+  AND NOT EXISTS (SELECT 1 FROM number_range r WHERE r.tenant_id = d.id AND r.document_type = :document_type)
 """
 
 

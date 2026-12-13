@@ -765,6 +765,14 @@ const REASON_KEYS: Record<string, string> = {
       'parts_purchase_sequence_invalid',
       'parts_purchase_supplier_order_number_too_long',
       'parts_purchase_without_lines',
+      // KAN-1006 PR-2 — the list «Teile ohne Auftrag»: «Abschreiben», «Für anderen Auftrag».
+      'parts_without_order_other_article',
+      'parts_without_order_other_location',
+      'parts_without_order_quantity_above_list',
+      'parts_write_off_reason_from_list',
+      'parts_write_off_reason_required',
+      'parts_write_off_reason_too_long',
+      'parts_write_off_reason_unknown',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
 }

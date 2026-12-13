@@ -316,7 +316,7 @@ def write_off(
         order_number=None,
         purpose_reference=None,
         document_number=number,
-        extra={"reason": label, "reasonId": purchase_facts.text(chosen_id), "partWithoutOrderId": str(row.id)},
+        extra={"writeOffReason": label, "writeOffReasonId": purchase_facts.text(chosen_id), "partWithoutOrderId": str(row.id)},
     )
     return WrittenOff(
         write_off_id=movement.id,
