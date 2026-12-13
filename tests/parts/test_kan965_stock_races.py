@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
+from app.parts.models.article import Article
 from app.parts.models.stock import Stock, StockMovement
 from app.parts.services import stock as shelf
 from tests.contact.test_contact_vehicle_party_close_rule import _run
@@ -115,8 +116,8 @@ def test_two_first_receipts_at_the_same_moment_make_one_stock_row(engine, db_ses
 
 
 def test_two_shelves_are_locked_in_one_order_whoever_names_them_first(engine, db_session, client, monkeypatch):
-    """Two changes naming the same two stock rows in opposite orders do not deadlock: both take
-    them sorted by (article, location)."""
+    """Two changes naming the same two stock rows in opposite orders take them in one order,
+    sorted by (article, location): the second waits behind the first and sees the same order."""
 
     s = k.make_shelf(client, db_session)
     # A second article of the same Betrieb, kept at the same location.
@@ -155,3 +156,32 @@ def test_two_shelves_are_locked_in_one_order_whoever_names_them_first(engine, db
     assert errors == []
     expected = sorted(article for article, _location in keys)
     assert order == [("first", expected), ("second", expected)]
+
+
+def test_a_writer_holding_the_article_never_waits_on_a_change_of_its_shelf(engine, db_session, s, monkeypatch):
+    """ADR-363 (4): `lock_stock` takes the article's row (shared) before any stock row. A writer
+    that holds the article `FOR UPDATE` (a merge, which then moves the article's shelf) makes a
+    change of that shelf wait **before** it holds a stock row — so the writer can still take the
+    stock row at once, and the two cannot deadlock."""
+
+    k.receive(db_session, s, 2, "5.00")
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    errors: list[Exception] = []
+    with factory() as writer:
+        writer.execute(select(Article.id).where(Article.id == s.article_id).with_for_update())
+
+        def change():
+            with factory() as session:
+                shelf.lock_stock(session, dealership_id=s.dealership_id, keys=[s.key])
+                session.commit()
+
+        thread = _run("change", errors, change)
+        try:
+            wait_until_a_backend_waits_on_a_lock(engine)  # the change waits on the article
+            # The writer takes the stock row without waiting: the change holds none.
+            writer.execute(select(Stock.id).where(Stock.article_id == s.article_id).with_for_update(nowait=True)).one()
+            writer.commit()
+        finally:
+            writer.rollback()
+        thread.join(timeout=LOCK_WAIT_SECONDS)
+    assert errors == []

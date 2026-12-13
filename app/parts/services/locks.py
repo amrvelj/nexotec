@@ -50,9 +50,12 @@ everyone, or this module is rewritten with it. KAN-1006's order takes it through
   of a shelf takes its rows through `stock.lock_stock`, sorted by (article, location) — not by id,
   because a row the change creates has none yet. A first touch inserts the row (`ON CONFLICT DO
   NOTHING`) before it locks it, so a second first touch waits on the insert and then finds the
-  row. They come after every advisory lock and after articles' rows (a merge holds the articles it
-  folds before it moves their shelves), and before purchase lines and shares: a goods receipt
-  (KAN-965 PR-2, KAN-967) locks its stock rows before the purchase line it books against.
+  row. They come after every advisory lock and after articles' rows: `lock_stock` itself first
+  takes its articles' rows `FOR KEY SHARE`, sorted — the lock a first touch's foreign key would
+  otherwise take after a stock row is held — so a writer holding the article (a merge, which then
+  moves its shelves) makes the change wait before it holds any stock row. Purchase lines and shares
+  come after: a goods receipt (KAN-965 PR-2, KAN-967) locks its stock rows before the purchase line
+  it books against (its foreign key takes the line's `FOR KEY SHARE` there).
 """
 
 import hashlib

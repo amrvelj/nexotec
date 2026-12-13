@@ -4,10 +4,13 @@
 Every change of a shelf goes through here, and nowhere else writes `parts_stock` or
 `parts_stock_movement`:
 
-1. **`lock_stock`** takes the stock rows a change touches `FOR UPDATE`, in the order of (article,
-   location), creating a row the first time a stock article is touched at a location — so two
-   receipts at the same moment both count (check 202), and two first receipts cannot both create
-   the row. Held and free are never stored (decision 95); the holds of KAN-965 PR-3 work them out
+1. **`lock_stock`** first takes the articles' rows `FOR KEY SHARE` (in the order of their ids), then
+   the stock rows a change touches `FOR UPDATE`, in the order of (article, location), creating a
+   row the first time a stock article is touched at a location — so two receipts at the same
+   moment both count (check 202), and two first receipts cannot both create the row. The
+   articles come first because a first touch's foreign key would otherwise take that same lock
+   after a stock row is held, while a writer of the article (a merge) holds the article and
+   waits for the stock row (ADR-363 (4)). Held and free are never stored (decision 95); the holds of KAN-965 PR-3 work them out
    under this lock.
 2. **One function per kind** appends the movement and moves the row with it, in the caller's
    transaction (it flushes; the caller commits):
@@ -15,13 +18,17 @@ Every change of a shelf goes through here, and nowhere else writes `parts_stock`
      101). The average blends; on a level of zero or below the price becomes the average
      (decision 103).
    - `book_out` — pieces leave at the average of that moment, for one line of an order; the
-     average does not change. The level may go below zero (ruling 66).
+     average does not change. The level may go below zero (ruling 66). On a shelf where nothing
+     has yet come in with a value the cost is 0 and the booking is marked «cost missing»
+     (section 3.3, «Cost»).
    - `take_back` — a booking comes back at the unit value it left with (decision 221), at most
      what it booked; it blends like a receipt.
 3. **No rule loses or creates value** (ADR-274 (3); ADR-363 (3)): pieces coming onto a level
    below zero set the average, and the pieces booked out before keep the cost they left with —
-   the difference, «level before × (new average − old average)», is a movement «value difference»
-   of its own, naming the movement that caused it. At level −1 and CHF 5.00, a receipt of 10 at
+   the difference, «level before × (new average − old average)» (an average never set counting
+   as 0, the cost those bookings took), is a movement «value difference» of its own, naming the
+   movement that caused it. Its value is the change of the shelf's value; the money tally counts
+   it negated, as money gone to the difference. At level −1 and CHF 5.00, a receipt of 10 at
    CHF 6.00 leaves 9 at CHF 6.00 and a value difference of −1.00 (check 203).
 
 **Arithmetic** (ADR-260 (6), ADR-363 (1)–(2)): the average is rounded half-up to ten decimals at
@@ -31,8 +38,9 @@ between the value and on hand × average; it stays in the value and is never boo
 
 **Not here yet** (KAN-965 PR-2 to PR-6, KAN-1007): the goods receipt dialog and its purchase order,
 the stock correction, numbers, holds, the module switch, the facts for Finance — each calls these
-functions. A booking before anything has come in with a value refuses (`NoAverageYet`): what such
-a booking costs is Anto's to rule before booking out is built (KAN-965 PR-4).
+functions. Before PR-2 lets anything create a stock row: an article merge moves stock (ruling 205,
+`article_merge.py`) and «not kept here any more» is refused while there is stock (decision 204,
+`articles.py`). Inputs come checked by `field_rules`; the scale is asserted here.
 """
 
 from __future__ import annotations
@@ -73,10 +81,6 @@ class NotAStockArticle(ValueError):
     """The article is not kept on the shelf at that location in this Betrieb."""
 
 
-class NoAverageYet(ValueError):
-    """Pieces would leave a shelf on which nothing has yet come in with a value."""
-
-
 class MoreThanBooked(ValueError):
     """A take-back of more than the booking still has out."""
 
@@ -96,7 +100,9 @@ def _insert(db: Session):
     return postgresql_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
 
 
-def lock_stock(db: Session, *, dealership_id: uuid.UUID, keys: Iterable[StockKey]) -> dict[StockKey, Stock]:
+def lock_stock(
+    db: Session, *, dealership_id: uuid.UUID, keys: Iterable[StockKey], actor_id: uuid.UUID | None = None
+) -> dict[StockKey, Stock]:
     """The stock rows of `keys`, each taken `FOR UPDATE`, **in the order of (article, location)** —
     the one order every writer of the shelf takes them in (`locks.py`), so no two can wait on
     each other. A row that does not exist yet is created first: the insert of a second writer
@@ -105,10 +111,24 @@ def lock_stock(db: Session, *, dealership_id: uuid.UUID, keys: Iterable[StockKey
     Each key must name a stock article of the Betrieb kept at that location
     (`NotAStockArticle` otherwise)."""
 
+    wanted = sorted(set(keys))
+    # Before any stock row: the articles, shared, sorted — what every first touch's foreign key
+    # would take later otherwise (ADR-363 (4)); held from here on, the checks below cannot be
+    # overtaken by a writer of the article (its kind, «kept here»).
+    articles = {
+        article.id: article
+        for article in db.scalars(
+            select(Article)
+            .where(Article.id.in_({article_id for article_id, _ in wanted}))
+            .order_by(Article.id)
+            .with_for_update(key_share=True)
+            .execution_options(populate_existing=True)
+        )
+    }
     rows: dict[StockKey, Stock] = {}
     insert = _insert(db)
-    for article_id, parts_location_id in sorted(set(keys)):
-        article = db.get(Article, article_id)
+    for article_id, parts_location_id in wanted:
+        article = articles.get(article_id)
         location = db.get(PartsLocation, parts_location_id)
         kept = db.scalar(
             select(ArticleLocation.id).where(
@@ -137,6 +157,8 @@ def lock_stock(db: Session, *, dealership_id: uuid.UUID, keys: Iterable[StockKey
                 average=None,
                 value=Decimal(0),
                 last_sequence=0,
+                created_by=actor_id,
+                updated_by=actor_id,
             )
             .on_conflict_do_nothing(index_elements=["article_id", "parts_location_id"])
         )
@@ -210,6 +232,17 @@ def _append(
     return movement
 
 
+_QUANTITY_SCALE, _PRICE_SCALE = 3, 4
+
+
+def _check_scale(name: str, value: Decimal, scale: int) -> None:
+    """A figure with more decimals than its column keeps would be rounded by the database once in
+    the movement and once in the row, differently; the callers pass `field_rules`-checked values."""
+
+    if value != value.quantize(Decimal(1).scaleb(-scale)):
+        raise ValueError(f"{name} has more than {scale} decimals: {value}")
+
+
 def _inflow(
     db: Session,
     stock: Stock,
@@ -224,6 +257,7 @@ def _inflow(
         raise ValueError(f"pieces come in above zero, not {quantity}")
     if unit_value < 0:
         raise ValueError(f"no unit value is below zero, not {unit_value}")
+    _check_scale("a quantity", quantity, _QUANTITY_SCALE)
     level, before = stock.on_hand, stock.average
     after = _blended(level, before, quantity, unit_value)
     label = actor_name(db, dealership_id=stock.tenant_id, user_id=actor_id)
@@ -240,11 +274,13 @@ def _inflow(
         **fields,
     )
     difference = None
-    # ADR-274 (3): the pieces booked out below zero left at `before` and keep that cost; the
-    # shelf now counts them at `after`. Above or at zero nothing was booked out uncovered.
-    if level < 0 and before is not None and after != before:
+    # ADR-274 (3): the pieces booked out below zero left at `before` — at 0, «cost missing», where
+    # nothing had come in with a value — and keep that cost; the shelf now counts them at `after`.
+    # Above or at zero nothing was booked out uncovered.
+    left_at = before if before is not None else Decimal(0)
+    if level < 0 and after != left_at:
         with localcontext(_EXACT):
-            amount = level * (after - before)
+            amount = level * (after - left_at)
         difference = _append(
             db,
             stock,
@@ -287,6 +323,7 @@ def receive(
         or order.parts_location_id != stock.parts_location_id
     ):
         raise ValueError("a receipt names a purchase order line of its article and location")
+    _check_scale("a purchase price", unit_price, _PRICE_SCALE)
     return _inflow(
         db,
         stock,
@@ -309,24 +346,27 @@ def book_out(
 ) -> Posted:
     """Pieces off the shelf for one line of an order, at the average of this moment, which the
     booking keeps as its unit value (ADR-260 (6)). Goes through when nothing is on hand (ruling
-    66). `stock` is locked."""
+    66); where nothing has ever come in with a value its cost is 0 and it is marked «cost
+    missing» (section 3.3). `stock` is locked."""
 
     if quantity <= 0:
         raise ValueError(f"a booking takes pieces above zero, not {quantity}")
-    if stock.average is None:
-        raise NoAverageYet(f"nothing has come onto stock row {stock.id} with a value yet")
+    _check_scale("a quantity", quantity, _QUANTITY_SCALE)
+    cost_missing = stock.average is None
+    unit_value = Decimal(0) if stock.average is None else stock.average
     movement = _append(
         db,
         stock,
         kind=StockMovementKind.BOOKED_OUT,
         quantity=-quantity,
-        unit_value=stock.average,
-        value=_times(-quantity, stock.average),
+        unit_value=unit_value,
+        value=_times(-quantity, unit_value),
         average_after=stock.average,
         actor_id=actor_id,
         actor_label=actor_name(db, dealership_id=stock.tenant_id, user_id=actor_id),
         purpose_reference=purpose_reference,
         order_number=order_number,
+        cost_missing=cost_missing,
     )
     db.flush()
     return Posted(movement=movement, difference=None)

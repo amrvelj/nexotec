@@ -262,11 +262,46 @@ def test_a_location_where_the_article_is_not_kept_has_no_stock_row(client, db_se
     db_session.rollback()
 
 
-def test_nothing_leaves_a_shelf_before_anything_came_in_with_a_value(db_session, s):
-    """What such a booking costs is Anto's to rule before booking out is built (KAN-965 PR-4)."""
+def test_a_booking_from_a_shelf_nothing_came_onto_with_a_value_costs_0_and_is_marked(db_session, s):
+    """Section 3.3, «Cost»: a part without any purchase price can be used; its cost is 0 and it is
+    marked «cost missing». Ruling 66: it goes through with nothing on hand."""
 
-    with pytest.raises(shelf.NoAverageYet):
-        k.book_out(db_session, s, 1)
+    posted = k.book_out(db_session, s, 2)
+
+    assert (posted.movement.unit_value, posted.movement.value, posted.movement.cost_missing) == (
+        _d("0"),
+        _d("0"),
+        True,
+    )
+    stock = k.row(db_session, s)
+    assert (stock.on_hand, stock.average, stock.value) == (_d("-2"), None, _d("0"))
+
+
+def test_a_receipt_after_bookings_at_cost_missing_counts_those_pieces_from_0(db_session, s):
+    """The two pieces left at 0 keep that cost; the shelf now counts them at 6.00: a value
+    difference of −12.00, and the shelf holds 8 at 6.00 (ADR-274 (3), ADR-363 (3))."""
+
+    k.book_out(db_session, s, 2)
+    posted = k.receive(db_session, s, 10, "6.00")
+
+    assert posted.difference is not None and posted.difference.value == _d("-12")
+    stock = k.row(db_session, s)
+    assert (stock.on_hand, stock.average, stock.value) == (_d("8"), _d("6"), _d("48"))
+    later = k.book_out(db_session, s, 1).movement
+    assert (later.unit_value, later.cost_missing) == (_d("6"), False)
+
+
+@pytest.mark.parametrize("quantity, price", [("1.0001", "5.00"), ("1", "5.00001")])
+def test_a_figure_finer_than_its_column_is_refused_not_rounded(db_session, s, quantity, price):
+    with pytest.raises(ValueError, match="decimals"):
+        shelf.receive(
+            db_session,
+            k.locked(db_session, s),
+            quantity=Decimal(quantity),
+            unit_price=Decimal(price),
+            purchase_order_line_id=k.stock_line(db_session, s, 1, "5.00"),
+            actor_id=None,
+        )
     db_session.rollback()
 
 

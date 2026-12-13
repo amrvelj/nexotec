@@ -82,6 +82,7 @@ def upgrade() -> None:
         sa.Column("on_hand_after", sa.Numeric(precision=12, scale=3), nullable=False),
         sa.Column("average_after", sa.Numeric(precision=20, scale=10), nullable=True),
         sa.Column("value_after", sa.Numeric(precision=32, scale=13), nullable=False),
+        sa.Column("cost_missing", sa.Boolean(), server_default=sa.text("false"), nullable=False),
         sa.Column("difference_reason", sa.String(length=32), nullable=True),
         sa.Column("caused_by_id", app.core.types.GUID(), nullable=True),
         sa.Column("reverses_id", app.core.types.GUID(), nullable=True),
@@ -110,6 +111,10 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint(
             "(kind = 'booking_taken_back') = (reverses_id IS NOT NULL)", name="ck_parts_stock_movement_reverses"
+        ),
+        sa.CheckConstraint(
+            "cost_missing = false OR (kind = 'booked_out' AND unit_value = 0)",
+            name="ck_parts_stock_movement_cost_missing",
         ),
         sa.CheckConstraint(
             "(kind = 'received') = (purchase_order_line_id IS NOT NULL)",

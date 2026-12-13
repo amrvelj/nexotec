@@ -28,7 +28,12 @@ the movement that caused it: pieces coming onto a level of zero or below set the
 (decision 103), and the pieces booked out before keep the cost they left with — so the shelf's
 value moves by «level before × (new average − old average)», which is that movement's value.
 Level −1 at CHF 5.00 and a receipt of 10 at CHF 6.00: on hand 9 at CHF 6.00, value 54.00, and a
-value difference of −1.00 (check 203).
+value difference of −1.00 (check 203). A booking from a shelf where nothing has yet come in with
+a value costs 0 and is marked «cost missing» (section 3.3); a later receipt below zero counts those
+pieces from 0.
+
+**Sign:** a movement's value is the change of the shelf's value. The money tally of ADR-274 (6)
+counts a value difference negated — CHF 1.00 gone to the difference, as section 3.4 says it.
 """
 
 import datetime as dt
@@ -36,7 +41,7 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKeyConstraint, Integer, Numeric, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.append_only import refuse_changes_on
@@ -178,6 +183,11 @@ class StockMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
             name="ck_parts_stock_movement_purpose",
         ),
         CheckConstraint("order_number IS NULL OR purpose_reference IS NOT NULL", name="ck_parts_stock_movement_order"),
+        # Section 3.3: a booking from a shelf nothing has come onto with a value costs 0, marked.
+        CheckConstraint(
+            "cost_missing = false OR (kind = 'booked_out' AND unit_value = 0)",
+            name="ck_parts_stock_movement_cost_missing",
+        ),
     )
 
     stock_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, index=True)
@@ -192,6 +202,8 @@ class StockMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
     on_hand_after: Mapped[Decimal] = mapped_column(QUANTITY, nullable=False)
     average_after: Mapped[Decimal | None] = mapped_column(Numeric(AVERAGE_PRECISION, AVERAGE_SCALE), nullable=True)
     value_after: Mapped[Decimal] = mapped_column(Numeric(STOCK_VALUE_PRECISION, STOCK_VALUE_SCALE), nullable=False)
+    # A booking at cost 0 because nothing had come onto the shelf with a value (section 3.3).
+    cost_missing: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     difference_reason: Mapped[ValueDifferenceReason | None] = mapped_column(
         StoredEnum(ValueDifferenceReason, length=32), nullable=True
     )
