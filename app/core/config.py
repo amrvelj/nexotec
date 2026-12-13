@@ -129,9 +129,12 @@ class Settings(BaseSettings):
     plate_read_limit: int = Field(default=60, ge=0)
     plate_read_window_seconds: int = Field(default=3600, gt=0)
 
-    # Field-level encryption for Dealership.tax_id (Swiss addendum tax_id
-    # requirement + spec open question 8). Single static Fernet key from
-    # settings, not a KMS-backed per-tenant key — real key-management
+    # Field-level encryption for the EncryptedString columns: contact.tax_id,
+    # the integration call payload, mfa_totp.secret (ADR-099) and
+    # push_subscription.p256dh/auth (KAN-216). The dealership's uid is plain
+    # and public (D-A-22, KAN-197). Swiss addendum tax_id requirement + spec
+    # open question 8: a single static Fernet key from settings, not a
+    # KMS-backed per-tenant key — real key-management
     # (rotation, HSM/KMS-backed storage) is still an open decision per that
     # question. No default on purpose: an earlier draft hardcoded a live
     # key here (now burned, since it landed in git history), which made

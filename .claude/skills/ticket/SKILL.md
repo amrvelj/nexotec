@@ -275,8 +275,22 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
      `page_url`) for the line; fetch the page whole only when the search finds nothing too, and
      say so in the reply. A PRD that lacks the block gets it at the top (`insert_content`,
      position start: `## Status`, the anchor line, your line).
-3. Final reply to Anto: PR link, criteria met / not met, verification, screenshot, follow-up
-   tickets, and anything waived with its reason.
+3. **Self-merging PRs** (Anto, 2026-12-08, «1. a»; KAN-1095, ADR-362): once `scripts/dev/gate
+   status` says the hand-over is complete, run `scripts/dev/automerge check`. A PR whose every
+   file is tooling, a test, a comment or a document merges itself; the rule that judges is the
+   copy at the merge base, never the branch's own, and the gates themselves (hooks, settings,
+   `check`, `gate`, `automerge`, workflows, `tests/architecture/`) always wait (Anto, 2026-12-13).
+   `scripts/dev/automerge enable <n>` marks it ready and turns on GitHub's auto-merge (merge
+   commit), and branch protection still decides (`nexotec/check`, `pr-light`, up to date with
+   main). Say so in the PR and on the ticket. Anything else waits for Anto's click; never enable
+   it by hand. Auto-merge stays on across pushes, so the push gate refuses one while it is on:
+   `scripts/dev/automerge disarm <n>` first (main moved → `disarm`, then `land`, then `enable`
+   again once the hand-over is complete). A self-merged ticket is closed as any other, by «Close after merge»: the
+   session that enabled it runs it when it sees the merge (a cloud session watching the PR gets
+   the merged event); once that session has ended, `/ticket KAN-<n> close` in the next one does.
+   The In Review callout says the PR merges itself, so the ticket is not left In Review unnoticed.
+4. Final reply to Anto: PR link, criteria met / not met, verification, screenshot, follow-up
+   tickets, whether the PR merges itself, and anything waived with its reason.
 
 If the Stop gate blocks you, do exactly what it lists. If something truly cannot be met,
 `scripts/dev/gate waive <gate> "<reason>"` asks Anto, and your reply states the reason — if
@@ -284,7 +298,7 @@ Notion is unreachable, the reply also carries the exact ticket text (status, cal
 table) for Anto to paste. If you need Anto's decision before you can finish (CI red for a
 reason outside the ticket, say), end your reply with a line starting `DECISION NEEDED:` and the
 question, and stop: the gate lets that through on the second attempt and keeps the hand-over
-open until it is complete. Parking a ticket in **Anto Review** (step 3) is itself a legitimate
+open until it is complete. Parking a ticket in **Anto Review** (step 3 of «Re-verify, then plan») is itself a legitimate
 stop: once the Status write and the question's callout are on the ticket after the push, the
 gate lets the first stop through (KAN-639); the reply still ends with the `DECISION NEEDED:`
 line, so the run's question is in one place. Parking a ticket in **Attended Session** after a
