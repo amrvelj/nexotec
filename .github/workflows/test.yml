@@ -244,7 +244,7 @@ jobs:
           DOCKER_BUILD_SUMMARY: "false"
 
   frontend:
-    name: frontend (oxlint, tsc, vitest, build)
+    name: frontend (oxlint, tsc, vitest, layout, build)
     needs: freshness
     if: ${{ needs.freshness.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
@@ -278,6 +278,19 @@ jobs:
       - name: vitest
         working-directory: frontend/apps/dms
         run: npx vitest run
+      # KAN-986 (ADR-323): the layout lane, as scripts/dev/check's `dms layout` step. Chromium
+      # cached by the Playwright pin; the system libraries it needs are installed every night.
+      - name: Playwright Chromium cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Playwright Chromium
+        working-directory: frontend/apps/dms
+        run: npx playwright install --with-deps chromium
+      - name: layout (playwright)
+        working-directory: frontend/apps/dms
+        run: npm run test:layout
       - name: vite build
         working-directory: frontend/apps/dms
         run: npx vite build

@@ -83,6 +83,20 @@ ORDER = ["config", "deploy", "backend", "migrations", "api-types", "frontend", "
 # Every lane but cross-tree, which runs only in the backend lane's place (KAN-530): --full and a workflow change.
 FULL = [lane for lane in ORDER if lane != "cross-tree"]
 EVERY_LANE = [r"^\.github/workflows/"]  # a change to CI itself: run everything
+# KAN-986 (ADR-323): the layout lane - shell behaviour that depends on where a real browser puts
+# things (sticky sidebar headings, scrolling into view), which jsdom cannot lay out. Chromium against
+# the Vite dev server, the API answered by fixtures. A step of the frontend lane, taken when the diff
+# touches the shell, the app's layout, the lane itself or the Playwright pin; --full always takes it.
+LAYOUT_PATTERNS = [r"^frontend/packages/ui-kit/src/shell/", r"^frontend/apps/dms/src/layout/",
+                   r"^frontend/apps/dms/e2e-layout/", r"^frontend/apps/dms/playwright\.layout\.config\.ts$",
+                   r"^frontend/apps/dms/tsconfig\.layout\.json$", r"^frontend/package-lock\.json$",
+                   r"^frontend/apps/dms/package\.json$"]
+LAYOUT = {"run": False}  # set by main() from the diff, read by lane_frontend()
+
+
+def layout_selected(files, full):
+    """Whether this run takes the layout step (KAN-986): --full, or a changed file it covers."""
+    return full or any(re.match(p, f) for f in files for p in LAYOUT_PATTERNS)
 
 
 def git(*args):
@@ -242,7 +256,7 @@ def run_lanes(lanes, runners, log_path):
 
 def ordered_counts():
     """COUNTS in lane order, whichever thread finished first (KAN-999)."""
-    order = ["pytest", "pytest cross-tree", "ui-kit vitest", "dms vitest"]
+    order = ["pytest", "pytest cross-tree", "ui-kit vitest", "dms vitest", "dms layout"]
 
     def rank(count):  # the longest name it starts with: "pytest cross-tree …" is not "pytest …"
         names = [name for name in order if count.startswith(name + " ")]
@@ -780,6 +794,13 @@ def frontend_install():
     return _FRONTEND_INSTALLED[0]
 
 
+def free_port():
+    """A TCP port nothing on this machine listens on now, for a dev server a lane starts."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
 def lane_frontend():
     fe = os.path.join(ROOT, "frontend")
     ok = frontend_install()
@@ -791,9 +812,18 @@ def lane_frontend():
         ("dms oxlint", ["npx", "oxlint"], app),
         ("dms tsc -b", ["npx", "tsc", "-b"], app),
         ("dms vitest", ["npx", "vitest", "run"], app),
+        ("dms layout", ["npx", "playwright", "test", "-c", "playwright.layout.config.ts"], app),
         ("dms vite build", ["npx", "vite", "build"], app),
     ):
-        ok = ok and step(title, cmd, cwd=cwd, count=title if title.endswith("vitest") else None)
+        env = None
+        if title == "dms layout":
+            if not LAYOUT["run"]:
+                print("\n--- dms layout (playwright, KAN-986): not taken - the diff touches no shell or layout file")
+                COUNTS.append("dms layout not taken")
+                continue
+            # A port of its own, so two checkouts checking at once never meet on one (KAN-986 review).
+            env = dict(ENV, LAYOUT_PORT=str(free_port()))
+        ok = ok and step(title, cmd, cwd=cwd, env=env, count=title if title.endswith(("vitest", "layout")) else None)
     return ok
 
 
@@ -824,6 +854,7 @@ def main(argv):
               "`git fetch origin main` and check again.")
         return 2
     lanes = choose_lanes(files, full)
+    LAYOUT["run"] = "frontend" in lanes and layout_selected(files, full)
     if fast:
         lanes = [l for l in lanes if l in ("config", "deploy", "backend")] or ["backend"]
     python_lanes = set(lanes) & {"config", "deploy", "backend", "migrations", "api-types", "cross-tree"}

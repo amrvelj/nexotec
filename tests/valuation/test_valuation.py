@@ -11,8 +11,7 @@ from sqlalchemy import func, select
 from app.core.auth import AccessRole, create_access_token
 from app.core.base import utcnow
 from app.core.errors import ConflictError
-from app.core.pagination import SortPageParams
-from app.core.sorting import SortField
+from app.core.list_query import parse_list_query
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.valuation.models.valuation import Valuation, ValuationSource
 from app.valuation.schemas.valuation import DEFAULT_VALIDITY_DAYS, DeductionInput, ValuationCreate
@@ -26,6 +25,7 @@ from app.valuation.services.valuation import (
     mark_used,
     mark_used_by_hand,
 )
+from app.valuation.services.valuation_grid import DEFAULT_VALUATION_SORT, VALUATION_COLUMNS
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
 from tests.token_support import dealer_group_of
@@ -296,19 +296,21 @@ def test_unattached_chip_matches_ohne_kunde(db_session):
         db_session, tenant_id=tenant_id, group_id=uuid.uuid4(),
         data=ValuationCreate(vin=unique_vin(), vehicle_make="VW", vehicle_model="Golf", source=ValuationSource.MANUAL, final_offer=Decimal(1000)), actor_id=uuid.uuid4(),
     )
-    sort_fields = [SortField(api_name="createdAt", column=Valuation.created_at, direction="desc", nullable=False)]
-    params = SortPageParams(limit=50, cursor=None, sort_fields=sort_fields)
+    query = parse_list_query(
+        VALUATION_COLUMNS, filters=None, sort=None, default_sort=DEFAULT_VALUATION_SORT, limit=50, cursor=None
+    )
     rows, _cursor, total, _est = list_valuations(
-        db_session, tenant_id=tenant_id, chip="unattached", q=None, created_by=None, params=params
+        db_session, tenant_id=tenant_id, chip="unattached", q=None, created_by=None, query=query
     )
     assert total == 1
     assert rows[0].contact_id is None
 
 
-def test_status_is_not_in_the_sort_allow_list():
-    from app.valuation.api.valuations import VALUATION_SORT_FIELDS
-
-    assert "status" not in VALUATION_SORT_FIELDS
+def test_status_sorts_though_it_is_derived():
+    # U-03's «only indexed columns sort» is superseded (Anto, 2026-10-26, U-10: every column on every grid
+    # sorts and filters; KAN-461): the derived status sorts by its worked-out rank, never stored (ADR-066).
+    status = next(spec for spec in VALUATION_COLUMNS if spec.api_name == "status")
+    assert status.sortable and status.sort_column is Valuation.grid_status_rank
 
 
 def _sales_token() -> str:

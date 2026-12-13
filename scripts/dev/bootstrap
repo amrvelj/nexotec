@@ -138,6 +138,17 @@ else
   (cd frontend && npm ci --no-audit --no-fund)
 fi
 
+# KAN-986 (ADR-323): the layout lane's Chromium, which scripts/dev/check runs when the shell or the
+# app's layout changes. A cloud session's image carries the build Playwright's pin expects
+# (PLAYWRIGHT_BROWSERS_PATH); elsewhere Playwright installs it once into its own cache and does
+# nothing on later runs.
+say "Layout lane browser (Chromium for Playwright)"
+if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ] && [ -n "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
+  echo "ok: the cloud image's Chromium in $PLAYWRIGHT_BROWSERS_PATH"
+else
+  (cd frontend/apps/dms && npx playwright install chromium)
+fi
+
 # ---- Dev secrets (.env) ---------------------------------------------------------
 say "Dev-only .env"
 if [ -f .env ]; then

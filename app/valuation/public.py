@@ -67,6 +67,7 @@ from app.valuation.services.valuation import consume_for_contract as _consume_fo
 from app.valuation.services.valuation import derive_status
 from app.valuation.services.valuation import get_valuation_or_404 as _get_valuation_row_or_404
 from app.valuation.services.valuation import revert_use as _revert_use
+from app.valuation.services.valuation_grid import valuation_grid_schema
 from app.valuation.services.valuation_refs import (
     CarValuation,
     ValuationSummary,
@@ -178,6 +179,7 @@ __all__ = [
     "revert_valuation_use",
     "valuation_exists",
     "valuation_final_offer_differs",
+    "valuation_grid_schema",
     "valuation_not_used",
     "valuation_reference_check",
 ]

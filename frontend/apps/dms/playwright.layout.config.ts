@@ -6,7 +6,9 @@ import { defineConfig } from '@playwright/test'
 // dev server; the API is answered by fixtures in the page (`e2e-layout/
 // fixtures.ts`), so no backend or database is needed. The jsdom render tests
 // stay the unit lane; `npm run test:layout` runs this one.
-const PORT = 5179
+// scripts/dev/check passes a free port (LAYOUT_PORT), so two checkouts checking at once never
+// share one; by hand the lane takes 5179.
+const PORT = Number(process.env.LAYOUT_PORT ?? 5179)
 
 export default defineConfig({
   testDir: './e2e-layout',
