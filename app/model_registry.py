@@ -87,6 +87,8 @@ from app.parts.models.purchase import (
     PurchaseShare,
 )
 from app.parts.models.starting_set import StartingSet as PartsStartingSet
+from app.parts.models.stock import Stock as PartsStock
+from app.parts.models.stock import StockMovement as PartsStockMovement
 from app.parts.models.supplier import Supplier as PartsSupplier
 from app.planning.models.booking import Booking, BookingResource, OverruledWarning
 from app.planning.models.lists import Qualification, TechnicianType, WorkplaceType
@@ -276,6 +278,8 @@ __all__ = [
     "PartsLocation",
     "PartsPurpose",
     "PartsStartingSet",
+    "PartsStock",
+    "PartsStockMovement",
     "PartsSupplier",
     "PlateLookupCacheEntry",
     "PlatformStatusIncident",

@@ -59,6 +59,9 @@ _PARTS_TABLES: dict[str, str] = {
     "parts_purchase_share": BOUND,
     "parts_purchase_movement": BOUND,
     "parts_part_without_order": BOUND,
+    # KAN-965 PR-1: the shelf (ADR-274 (1), (2)).
+    "parts_stock": "One stock article at one location — on hand, the average, the value: the running total of its journal, which records what came in; the row itself buys nothing.",
+    "parts_stock_movement": "The journal of the shelf: a receipt among its movements names the purchase order line it came on (a CHECK makes that key NOT NULL for kind «received», decision 101); a booking, a take-back and a value difference move pieces or value already bought and record no purchase.",
     "parts_purpose": "What a share is for — one line of an order, its number and the car: the reason a part is bought, never a purchase of its own (a purpose with no share bought nothing).",
 }
 
