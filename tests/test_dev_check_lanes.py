@@ -97,10 +97,50 @@ def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeyp
     monkeypatch.setattr(check, "ensure_postgres", lambda: True)
     monkeypatch.setattr(check, "recreate_db", lambda name: True)
     monkeypatch.setattr(check, "backend_selection", lambda: (None, "whole suite (no map)"))
+    monkeypatch.setattr(check, "available_memory_gib", lambda: None)  # no cap: one worker per core
     assert check.lane_backend(fast=False)
     pytest_runs = [cmd for cmd in ran if "pytest" in cmd]
     assert pytest_runs == [[check.PY, *check.backend_pytest()]], pytest_runs
     assert check.SELECTION == ["whole suite (no map)"]
+
+
+# KAN-675 (3): the backend lane caps its workers by the memory free now, and a worker that dies
+# (the OOM killer) is named as such instead of passing for an ordinary failure.
+@pytest.mark.parametrize(("cpus", "memory", "workers"), [
+    (4, 15.0, "auto"), (4, 8.0, "auto"), (4, 7.9, "3"), (4, 5.0, "2"), (4, 0.5, "1"), (4, None, "auto")])
+def test_pytest_workers_are_capped_by_free_memory(check, cpus, memory, workers):
+    assert check.pytest_workers(cpus=cpus, memory_gib=memory) == workers
+
+
+def test_free_memory_is_read_from_meminfo(check, tmp_path):
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemTotal:       16000000 kB\nMemAvailable:    5242880 kB\n")
+    assert check.available_memory_gib(str(meminfo)) == 5.0
+    assert check.available_memory_gib(str(tmp_path / "absent")) is None
+
+
+def test_the_backend_lane_runs_the_capped_worker_count_and_says_so(check, monkeypatch, capsys):
+    ran: list[list[str]] = []
+    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
+    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
+    monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    monkeypatch.setattr(check, "backend_selection", lambda: (None, "whole suite (no map)"))
+    monkeypatch.setattr(check, "available_memory_gib", lambda: 5.0)
+    monkeypatch.setattr(check.os, "cpu_count", lambda: 4)
+    assert check.lane_backend(fast=False)
+    assert [cmd for cmd in ran if "pytest" in cmd] == [[check.PY, *check.backend_pytest(workers="2")]]
+    assert "pytest workers capped at 2 by free memory" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("line", "died"), [
+    ("[gw2] node down: Not properly terminated", True),
+    ("worker 'gw1' crashed while running 'tests/sales/test_x.py::test_a'", True),
+    ("FAILED tests/sales/test_x.py::test_a - AssertionError", False)])
+def test_a_dead_pytest_worker_is_not_reported_as_an_ordinary_failure(check, monkeypatch, line, died):
+    monkeypatch.setattr(check, "COUNTS", [])
+    program = "print({!r}); print('1 failed, 3 passed in 1.00s'); raise SystemExit(1)".format(line)
+    assert not check.step("pytest", [sys.executable, "-c", program], count="pytest")
+    assert ("pytest: a worker died, likely out of memory" in check.COUNTS) is died
 
 
 # KAN-1075: a selection runs the same pytest over the modules it names, the plugin deselecting within
@@ -115,6 +155,7 @@ def test_a_selection_runs_its_modules_and_full_never_selects(check, monkeypatch,
     plan = {"modules": ["tests/test_frontend_knows_backend_refusals.py", "tests/sales/test_x.py"],
             "skip": ["tests/sales/test_x.py::test_b"]}
     monkeypatch.setattr(check, "backend_selection", lambda: (plan, "selected 2 test modules"))
+    monkeypatch.setattr(check, "available_memory_gib", lambda: None)  # no cap: one worker per core
     assert check.lane_backend(fast=False)
     cmd, env = next((c, e) for c, e in ran if "pytest" in c)
     assert cmd == [check.PY, *check.backend_pytest(), "-p", "tests.coverage_map_plugin", *plan["modules"]]
