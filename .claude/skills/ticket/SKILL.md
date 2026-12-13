@@ -277,12 +277,16 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
      position start: `## Status`, the anchor line, your line).
 3. **Self-merging PRs** (Anto, 2026-12-08, «1. a»; KAN-1095, ADR-362): once `scripts/dev/gate
    status` says the hand-over is complete, run `scripts/dev/automerge check`. A PR whose every
-   file is tooling, a test, a comment or a document (the script's rule, default-deny; a Python
-   file outside those paths only when its syntax tree is unchanged) merges itself:
-   `scripts/dev/automerge enable <n>` marks it ready and turns on GitHub's auto-merge, and branch
-   protection still decides (`nexotec/check`, `pr-light`, up to date with main). Say so in the PR
-   and on the ticket. Anything else waits for Anto's click, as before; never enable it by hand.
-   Main moves meanwhile → `land` (merge main, check, push), then `enable` again.
+   file is tooling, a test, a comment or a document merges itself; the rule that judges is the
+   copy at the merge base, never the branch's own, and the gates themselves (hooks, settings,
+   `check`, `gate`, `automerge`, workflows, `tests/architecture/`) always wait (Anto, 2026-12-13).
+   `scripts/dev/automerge enable <n>` marks it ready and turns on GitHub's auto-merge (merge
+   commit), and branch protection still decides (`nexotec/check`, `pr-light`, up to date with
+   main). Say so in the PR and on the ticket. Anything else waits for Anto's click; never enable
+   it by hand. Auto-merge stays on across pushes, so the push gate refuses one while it is on:
+   `scripts/dev/automerge disarm <n>` first (main moved → `disarm`, then `land`, then `enable`
+   again once the hand-over is complete). The session closes the ticket: the PR subscription's
+   merged event runs «Close after merge».
 4. Final reply to Anto: PR link, criteria met / not met, verification, screenshot, follow-up
    tickets, whether the PR merges itself, and anything waived with its reason.
 

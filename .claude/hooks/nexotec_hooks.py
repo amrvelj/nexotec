@@ -883,10 +883,16 @@ def push_problems(root, args, notes=None, fetch=True):
     _fetched, note = fetch_main(root) if fetch else (None, None)
     if note and notes is not None:
         notes.append(note)
-    for src, _dst in push_pairs(args, branch):
+    for src, dst in push_pairs(args, branch):
         behind = behind_main_problem(root, src)
         if behind:
             problems.append(behind)
+        if fetch:
+            armed, armed_note = armed_pull_problem(root, dst)
+            if armed:
+                problems.append(armed)
+            elif armed_note and notes is not None:
+                notes.append(armed_note)
         for d in preserved_drift(root, source=src):  # KAN-418: by content, whatever wrote it
             problems.append(
                 "`{0}` is on CLAUDE.md's preserve-verbatim list and differs from main ({1}, {2}) in `{3}` without "
@@ -911,6 +917,25 @@ def push_problems(root, args, notes=None, fetch=True):
                 "Run `scripts/dev/check` - it records a pass for the tree it verified - then push again."
                 .format(src, (tree or "?")[:12], last))
     return problems
+
+
+def armed_pull_problem(root, branch):
+    """(refusal or None, note or None) for a push to `branch` while its open PR has auto-merge on
+    (KAN-1095): GitHub keeps auto-merge armed across later pushes, so a commit pushed after the
+    hand-over would merge unreviewed the moment CI is green. Asked only of a GitHub remote; a
+    lookup that fails is a note, never a refusal."""
+    rc, url = git(root, "remote", "get-url", "origin")
+    if rc != 0 or "github.com" not in url or not branch or not shutil.which("gh"):
+        return None, None
+    pull, problem = branch_pull(root, branch)
+    if problem:
+        return None, "Could not see whether the PR for `{}` has auto-merge on: {}".format(branch, problem)
+    if pull and pull.get("state") == "open" and pull.get("auto_merge"):
+        n = pull.get("number")
+        return ("PR #{0} has auto-merge on, so this push would merge unreviewed once CI is green. Run "
+                "`scripts/dev/automerge disarm {0}` first; enable it again once the hand-over is complete "
+                "(KAN-1095).".format(n)), None
+    return None, None
 
 
 def push_landed(root, args):
@@ -3043,15 +3068,15 @@ def rereview_refusal(root, state, previous, commit):
     if rc != 0:
         return "the previous commit `{}` is not a commit in this checkout".format(previous)
     if git(root, "merge-base", "--is-ancestor", prev, commit)[0] != 0:
-        return "the previous commit {} is not an ancestor of the reviewed commit {}".format(prev[:10], commit[:10])
+        return "the previous commit {} is not an ancestor of the reviewed commit {}".format(prev, commit)
     if not any(r.get("commit") == prev and r.get("verdict") in ("PASS", "FINDINGS") for r in events(state, "review")):
-        return "no review of the previous commit {} is on record in this checkout".format(prev[:10])
+        return "no review of the previous commit {} is on record in this checkout".format(prev)
     base, _merge = rereview_base(root, prev, commit)
     rc, out = git(root, "diff", "--numstat", "--no-renames", base, commit)
     if rc != 0:
-        return "the range {}..{} cannot be read".format(prev[:10], commit[:10])
+        return "the range {}..{} cannot be read".format(prev, commit)
     reason = rereview_full_reason(out.splitlines())
-    what = "the range {}..{}".format(prev[:10], commit[:10]) if base == prev else \
+    what = "the range {}..{}".format(prev, commit) if base == prev else \
         "the resolution of the merge {}".format(commit[:10])
     return "{} needs a full review: {}".format(what, reason) if reason else None
 
@@ -5074,6 +5099,25 @@ def selftest():
         rc, text = review_scope(repo, reviewed, second + "^", second)
         assert rc == 0 and "RE-REVIEW OF: {}`".format(first) in text and second[:10] not in text, text
         assert review_scope(repo, {"events": []}, first, second)[0] == 1
+        assert first in rereview_refusal(repo, {"events": []}, first, second)  # the refusals name it in full too
+        # KAN-1095: a push to a branch whose open PR has auto-merge on is refused; a failed lookup is a note
+        real_pull, real_which = globals()["branch_pull"], shutil.which
+        try:
+            git(repo, "remote", "add", "origin", "https://github.com/acme/demo.git")
+            shutil.which = lambda name, *a, **k: "/usr/bin/" + name
+            globals()["branch_pull"] = lambda root, b: ({"number": 9, "state": "open", "auto_merge": {"x": 1}}, None)
+            refusal, note = armed_pull_problem(repo, "work")
+            assert note is None and "automerge disarm 9" in refusal, refusal
+            globals()["branch_pull"] = lambda root, b: ({"number": 9, "state": "open", "auto_merge": None}, None)
+            assert armed_pull_problem(repo, "work") == (None, None)
+            globals()["branch_pull"] = lambda root, b: (None, "GitHub refused it")
+            refusal, note = armed_pull_problem(repo, "work")
+            assert refusal is None and "GitHub refused it" in note, note
+            git(repo, "remote", "remove", "origin")
+            globals()["branch_pull"] = lambda root, b: (_ for _ in ()).throw(AssertionError("asked without GitHub"))
+            assert armed_pull_problem(repo, "work") == (None, None)
+        finally:
+            globals()["branch_pull"], shutil.which = real_pull, real_which
         big = commit_file("d.py", "x\n" * 151)
         assert "needs a full review" in rereview_refusal(repo, reviewed, first, big)
         # the SubagentStop handler: a valid re-review PASS is recorded for the new commit; one on
