@@ -1,7 +1,7 @@
 """IntegrationCallPayload (WP-6 PR-6) — ADR-024's tier-2/tier-3 table: the
 ONE place a raw provider payload ever exists, structurally separate from
 `IntegrationCallLog` (see that model's own docstring). `EncryptedString`
-at rest, same mechanism as `Dealership.tax_id`. Purge tiers (services/
+at rest, the same mechanism as `Contact.tax_id`. Purge tiers (services/
 retention.py): error payloads survive 30 days, successful payloads only
 7 — a successful call is far less likely to ever need re-inspection than
 one that failed, so it earns a much shorter retention window.
