@@ -529,7 +529,7 @@
     },
     "withoutAsking": "Aggiungibile senza chiedere",
     "unchecked": "Nuovo, non verificato",
-    "inHouse": "In casa, non si ordina",
+    "inHouse": "Interno, non si ordina",
     "purchasePrice": "Costo netto: {{amount}}"
   },
   "articlePriceSource": {

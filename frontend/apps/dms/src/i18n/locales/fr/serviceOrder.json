@@ -529,7 +529,7 @@
     },
     "withoutAsking": "Ajout sans demande possible",
     "unchecked": "Nouveau, non vérifié",
-    "inHouse": "En stock maison, non commandé",
+    "inHouse": "En interne, non commandé",
     "purchasePrice": "Prix de revient net : {{amount}}"
   },
   "articlePriceSource": {
