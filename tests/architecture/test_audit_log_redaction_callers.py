@@ -19,12 +19,12 @@ module in `app/` and `scripts/` but `app/core/audit.py`:
   `setattr(x, "after", …)`) or marks one modified (`flag_modified(x, "after")`,
   the step an in-place change of the payload needs) — the ways an audit row's
   payload is changed.
-- The database's door for that rewrite (KAN-1012) is opened only by
+- The database's door for that rewrite (KAN-1012, ADR-364) is opened only by
   `redact_audit_values`: `door_opened` is used only in `app/core/audit.py`
   (and defined in `app/core/append_only.py`), `AUDIT_REDACTION_DOOR` only
-  there and where `app/core/audit_model.py` declares it, and the setting's
-  prefix `nexotec.door_` is spelled only in `append_only.py` — a module
-  setting it by hand opens the door just the same.
+  there and where `app/core/audit_model.py` declares it, and what sets the
+  door by hand — `door_setting`, the `DOORS` registry and the setting's prefix
+  `nexotec.door_` — only in `append_only.py`. This scan covers the migrations too.
 
 Not guarded, because they cannot be told apart statically from legitimate
 code: `db.delete(row)` where `row` happens to be an audit row, and a query
@@ -185,10 +185,14 @@ def test_nothing_assigns_to_a_before_or_after_attribute():
     assert offenders == [], offenders
 
 
-# name -> the modules of `app/` and `scripts/` that may name it (KAN-1012, ADR-364)
+# name -> the modules of `app/`, `scripts/` and `alembic/` that may name it (KAN-1012, ADR-364)
 _DOOR_NAMES: dict[str, set[str]] = {
     "door_opened": {"app/core/audit.py", "app/core/append_only.py"},
     "AUDIT_REDACTION_DOOR": {"app/core/audit.py", "app/core/audit_model.py"},
+    # What sets the door by hand without door_opened: the setting's name, and the
+    # registry that names a table's door.
+    "door_setting": {"app/core/append_only.py"},
+    "DOORS": {"app/core/append_only.py"},
 }
 _DOOR_SETTING_PREFIX = "nexotec.door_"
 _DOOR_SETTING_HOME = "app/core/append_only.py"
@@ -209,9 +213,18 @@ def _named(tree: ast.AST) -> set[str]:
     return names
 
 
+def _door_scan_files():
+    """`app/`, `scripts/` and the migrations: a migration could open the door too."""
+
+    yield from _python_files()
+    for path in (_REPO_ROOT / "alembic").rglob("*.py"):
+        if "__pycache__" not in path.parts:
+            yield path, path.relative_to(_REPO_ROOT).as_posix()
+
+
 def test_only_the_redaction_opens_the_audit_door():
     offenders = []
-    for path, rel in _python_files():
+    for path, rel in _door_scan_files():
         source = path.read_text(encoding="utf-8")
         named = _named(ast.parse(source))
         for name, allowed in _DOOR_NAMES.items():
@@ -236,6 +249,11 @@ def test_the_door_guard_sees_an_alias_and_an_attribute():
         "with a.door_opened(db, audit_model.AUDIT_REDACTION_DOOR):\n    pass\n"
     )
     assert {"door_opened", "AUDIT_REDACTION_DOOR"} <= _named(tree)
+    by_hand = ast.parse(
+        "from app.core.append_only import DOORS, door_setting\n"
+        "db.execute(statement, {'n': door_setting(DOORS['audit_event'])})\n"
+    )
+    assert {"door_setting", "DOORS"} <= _named(by_hand)
 
 
 def test_the_guard_sees_a_raw_update():
