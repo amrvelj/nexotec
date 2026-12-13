@@ -105,7 +105,7 @@
     "note": "La TVA est calculée une fois par payeur. L'arrondi se fait à la fin, sur le total."
   },
   "positionDialog": {
-    "addTitle": "Position",
+    "addTitle": "Ajouter une position",
     "editTitle": "Modifier la position",
     "kindLabel": "Type de position",
     "kinds": {

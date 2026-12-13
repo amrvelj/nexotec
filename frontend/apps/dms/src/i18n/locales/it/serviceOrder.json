@@ -105,7 +105,7 @@
     "note": "L'IVA è calcolata una volta per pagatore. Si arrotonda solo alla fine, sul totale."
   },
   "positionDialog": {
-    "addTitle": "Posizione",
+    "addTitle": "Aggiungi posizione",
     "editTitle": "Modifica la posizione",
     "kindLabel": "Tipo di posizione",
     "kinds": {
