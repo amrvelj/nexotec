@@ -185,8 +185,7 @@ class ContractInvoiceRequest(CamelModel):
 
     When the plate is current on another car of the dealer group the request
     is refused (409 `plate_current_on_other_vehicle`, the cars in
-    `details.holders` with each assignment's `version`; past the plate-read
-    limit `details.holdersWithheld`); the user's answer is the same request
+    `details.holders` with each assignment's `version`); the user's answer is the same request
     with `moveFrom` — exactly the listed assignments at their versions."""
 
     plate: str | None = Field(default=None, min_length=1, max_length=16)

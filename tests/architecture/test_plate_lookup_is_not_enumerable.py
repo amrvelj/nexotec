@@ -27,6 +27,9 @@ from tests.route_walk import api_routes, path_segments
 # every Kontrollschild).
 _NOT_PLATE_LOOKUP_FUNCTIONS = {
     "list_plates_for_vehicle",
+    # KAN-1129: the current plate of known VEHICLE ids (the search hit, the shared lookup, the
+    # workshop's cars) — targeted from the vehicle side like the Plates tab.
+    "current_plates",
     # KAN-467: one assignment by its own id, of a known vehicle, in the
     # caller's group — the Plates tab's «beenden» target, never a search.
     "get_vehicle_plate_or_404",
@@ -199,29 +202,22 @@ def test_the_plate_lookup_cache_guard_catches_a_route_exposing_the_cache():
     assert exposing == ["/v1/plate-lookups exposes the plate-lookup cache; it is read only through vehicle-identification"]
 
 
-# KAN-231: `list_plates_for_vehicle` is targeted (one vehicle id), but the
-# vehicle list pages through every vehicle without an identifier, so the two
-# composed export the plate table in N+1 calls. The per-function guards above
-# cannot see that composition. This one makes every route that hands out a
-# vehicle's plates (the Plates tab, a resolved search hit and — KAN-279 — the
-# shared identity lookup) read them only through `plate_read_guard`, which
-# audits the read and enforces the per-user limit.
-#
-# KAN-279: matching the function's name alone let a direct
-# `select(VehiclePlate).where(VehiclePlate.vehicle_id == …)` through — that is
-# how `GET /v1/vehicle-mdm/lookup` handed out the current plate unaudited. So
-# the guard now flags, anywhere in `app/` outside the two plate modules:
-#   - any use of `list_plates_for_vehicle` (by name, attribute or alias),
+# KAN-231/KAN-279, as KAN-1129 left it: the plate table is read in one module,
+# `services/plate.py`, which takes the caller's group (KAN-467). Since Anto's ruling of
+# 2026-12-11 (superseding ADR-085) a plate read is neither limited nor audited, but it still
+# goes through that one module, so the group scoping cannot be forgotten by a second reader.
+# The guard flags, anywhere in `app/` outside `plate.py`:
 #   - any use of the `VehiclePlate` or `VehiclePlateConflict` model (it
 #     stores plate and canton too) as a value (`select(VehiclePlate)`,
 #     `db.query(VehiclePlate)`, `db.get(plate.VehiclePlate, …)`,
 #     `VehiclePlate.vehicle_id`, passing the class to a helper), followed
 #     through `import … as …`,
 #   - raw SQL text that reads `vehicle_plate` or `vehicle_plate_conflict` (FROM / JOIN).
-# Type annotations and the import line itself are not reads. The few
-# legitimate uses that hand out no plate are named below per enclosing
+# Type annotations and the import line itself are not reads. Calling `plate.py`'s readers
+# (`list_plates_for_vehicle`, `current_plates`, `resolve_plate`) is the door, not a read of the
+# table. The few legitimate uses that hand out no plate are named below per enclosing
 # function, so a new read added beside them in the same file still fails.
-_PLATE_HISTORY_READERS = {"app/vehicle/services/plate.py", "app/vehicle/services/plate_read_guard.py"}
+_PLATE_TABLE_READERS = {"app/vehicle/services/plate.py"}
 _PLATE_TABLE_USES_THAT_HAND_OUT_NO_PLATE = {
     # The model's own definition.
     ("app/vehicle/models/plate.py", "<module>"),
@@ -237,26 +233,24 @@ _PLATE_TABLE_USES_THAT_HAND_OUT_NO_PLATE = {
 _RAW_PLATE_SQL = re.compile(r"\b(from|join)\s+vehicle_plate(_conflict)?\b", re.IGNORECASE)
 
 
-def _plate_reads_outside_the_guard(sources: dict[str, str]) -> list[str]:
-    """`file:line (function) what` for every plate-table read outside the
-    guard, per the rule above. `sources` maps an `app/…` path to its text."""
+def _plate_reads_outside_plate_py(sources: dict[str, str]) -> list[str]:
+    """`file:line (function) what` for every plate-table read outside
+    `plate.py`, per the rule above. `sources` maps an `app/…` path to its text."""
 
     import ast
 
     offenders: list[str] = []
     for relative, source in sorted(sources.items()):
-        if relative in _PLATE_HISTORY_READERS:
+        if relative in _PLATE_TABLE_READERS:
             continue
         tree = ast.parse(source)
-        model_names, reader_names = {"VehiclePlate", "VehiclePlateConflict"}, {"list_plates_for_vehicle"}
+        model_names = {"VehiclePlate", "VehiclePlateConflict"}
         annotation_nodes: set[int] = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 for alias in node.names:
-                    if alias.name == "VehiclePlate":
+                    if alias.name in {"VehiclePlate", "VehiclePlateConflict"}:
                         model_names.add(alias.asname or alias.name)
-                    elif alias.name == "list_plates_for_vehicle":
-                        reader_names.add(alias.asname or alias.name)
             annotations: list[ast.expr | None] = []
             if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 every_arg = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
@@ -268,7 +262,7 @@ def _plate_reads_outside_the_guard(sources: dict[str, str]) -> list[str]:
                 if annotation is not None:
                     annotation_nodes.update(id(n) for n in ast.walk(annotation))
 
-        offenders += _visit(tree, "<module>", relative, model_names | reader_names, annotation_nodes)
+        offenders += _visit(tree, "<module>", relative, model_names, annotation_nodes)
     return offenders
 
 
@@ -296,7 +290,7 @@ def _visit(node, function: str, relative: str, names: set[str], skipped: set[int
     return found
 
 
-def test_plate_history_is_read_only_through_the_audited_guard():
+def test_the_plate_table_is_read_only_in_plate_py():
     import pathlib
 
     root = pathlib.Path(__file__).resolve().parents[2]
@@ -304,16 +298,15 @@ def test_plate_history_is_read_only_through_the_audited_guard():
         path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in (root / "app").rglob("*.py")
     }
     assert len(sources) > 100, "the guard read almost no source — it is not reaching app/"
-    offenders = _plate_reads_outside_the_guard(sources)
-    assert not offenders, (
-        "plate table read outside plate_read_guard (unaudited, unlimited — KAN-231/KAN-279): " + ", ".join(offenders)
-    )
+    offenders = _plate_reads_outside_plate_py(sources)
+    assert not offenders, "plate table read outside app/vehicle/services/plate.py (KAN-279): " + ", ".join(offenders)
 
 
-def test_the_plate_read_guard_catches_every_shape_of_a_direct_read():
+def test_the_guard_catches_every_shape_of_a_direct_read():
     """KAN-279: each shape the name-only guard missed, in a module of its
-    own, is caught; the guard's own modules and type annotations are not, and
-    an allowed use in one function does not excuse a read in another."""
+    own, is caught; `plate.py` itself, a call of its readers and type
+    annotations are not, and an allowed use in one function does not excuse a
+    read in another."""
 
     sources = {
         "app/vehicle/services/lookup_select.py": (
@@ -339,13 +332,13 @@ def test_the_plate_read_guard_catches_every_shape_of_a_direct_read():
         ),
         "app/vehicle/api/history.py": (
             "from app.vehicle.services import plate\n"
-            "def tab(db, vid):\n"
-            "    return plate.list_plates_for_vehicle(db, vehicle_id=vid)\n"
+            "def tab(db, vid, gid):\n"
+            "    return plate.list_plates_for_vehicle(db, vehicle_id=vid, group_id=gid)\n"
         ),
-        "app/vehicle/api/reader_alias.py": (
-            "from app.vehicle.services.plate import list_plates_for_vehicle as history\n"
-            "def tab(db, vid):\n"
-            "    return history(db, vehicle_id=vid)\n"
+        "app/vehicle/api/conflict_alias.py": (
+            "from app.vehicle.models.plate import VehiclePlateConflict as Clash\n"
+            "def rows(db):\n"
+            "    return db.scalars(select(Clash))\n"
         ),
         "app/vehicle/services/merge.py": (
             "from app.vehicle.models.plate import VehiclePlate\n"
@@ -354,7 +347,7 @@ def test_the_plate_read_guard_catches_every_shape_of_a_direct_read():
             "def sneaky(db, vid):\n"
             "    return db.scalars(select(VehiclePlate).where(VehiclePlate.vehicle_id == vid))\n"
         ),
-        "app/vehicle/services/plate_read_guard.py": (
+        "app/vehicle/services/plate.py": (
             "from app.vehicle.models.plate import VehiclePlate\n"
             "def read(db, vid):\n"
             "    return db.scalars(select(VehiclePlate).where(VehiclePlate.vehicle_id == vid))\n"
@@ -377,15 +370,14 @@ def test_the_plate_read_guard_catches_every_shape_of_a_direct_read():
         ),
     }
 
-    offenders = _plate_reads_outside_the_guard(sources)
+    offenders = _plate_reads_outside_plate_py(sources)
 
     assert {entry.split(":")[0] for entry in offenders} == {
         "app/vehicle/services/lookup_select.py",
         "app/sales/services/aliased.py",
         "app/vehicle/services/by_get.py",
         "app/vehicle/services/raw.py",
-        "app/vehicle/api/history.py",
-        "app/vehicle/api/reader_alias.py",
+        "app/vehicle/api/conflict_alias.py",
         "app/vehicle/services/merge.py",
         "app/contact/services/conflicts.py",
         "app/vehicle/services/raw_conflict.py",
@@ -394,18 +386,18 @@ def test_the_plate_read_guard_catches_every_shape_of_a_direct_read():
     assert merge_entries and all("(sneaky)" in entry for entry in merge_entries), merge_entries
 
 
-def test_every_plate_read_route_goes_through_the_guard():
-    """The three routes that hand out a vehicle's plates — the Plates tab,
-    the resolved search hit and the shared identity lookup (KAN-279) — all
-    read through the guard's reader, never the raw function or the table
-    (the test above), and the guard itself still calls it."""
+def test_every_plate_read_route_reads_through_plate_py():
+    """The routes that hand out a vehicle's plates — the Plates tab, the
+    resolved search hit and the shared identity lookup (KAN-279) — read them
+    through `plate.py`'s readers, each scoped by the caller's group (KAN-467)."""
 
     import inspect as _inspect
 
     from app.vehicle.api import vehicle_mdm, vehicle_mdm_detail
-    from app.vehicle.services import lookup, plate_read_guard
+    from app.vehicle.services import lookup
 
-    assert "read_plate_history" in _inspect.getsource(vehicle_mdm_detail.list_plates)
-    assert "read_plate_history" in _inspect.getsource(vehicle_mdm._search_hit)
-    assert "read_plate_history" in _inspect.getsource(lookup._to_shared_identity)
-    assert "list_plates_for_vehicle" in _inspect.getsource(plate_read_guard.read_plate_history)
+    assert "list_plates_for_vehicle" in _inspect.getsource(vehicle_mdm_detail.list_plates)
+    assert "current_plates" in _inspect.getsource(vehicle_mdm._search_hit)
+    assert "current_plates" in _inspect.getsource(lookup._to_shared_identity)
+    for reader in (plate_service.list_plates_for_vehicle, plate_service.current_plates):
+        assert "group_id" in inspect.signature(reader).parameters

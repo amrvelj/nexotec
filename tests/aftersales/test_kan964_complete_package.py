@@ -8,8 +8,8 @@ section 3.8 and check 135; Anto's answers of 2026-12-08, D1 = A and D2 = A).
   the quantity, its unit, the article and the cost (article and cost null until the article
   position, criterion 1).
 - Check 54: changing the contact or the car afterwards changes no version.
-- The plate (Anto's D4 = A, ADR-085 amended): the car's current plate, read once through Vehicle's
-  guard, logged as `billing_package` and not counted; also after the car left.
+- The plate (Anto's D4 = A): the car's current plate, read once from Vehicle's register; also after
+  the car left. Since KAN-1129 (superseding ADR-085) a plain read that writes no audit row.
 - A vehicle record Vehicle cannot read is refused with 409, never a 500.
 """
 
@@ -34,7 +34,6 @@ from app.core.audit_model import AuditEvent
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import get_vehicle_summaries
-from app.vehicle.services.plate_read_guard import ACTION_PLATE_READ_IN_HOUSE, PLATE_READ_ENTITY_TYPE
 from tests.aftersales.service_order_support import add_job, add_position, labour_by_time
 from tests.aftersales.test_kan816_ready_for_billing import (  # noqa: F401 — the fixtures, by name
     T0,
@@ -325,21 +324,25 @@ def test_a_version_made_before_reads_its_contents_as_not_recorded(client, db_ses
     assert db_session.scalars(select(ServiceOrderBillingPackage)).one().contents_recorded is False
 
 
-def test_d4_the_plate_read_is_logged_as_the_billing_packages_and_not_counted(client, db_session, betrieb, tech):  # noqa: F811
-    """D4 = A: one guarded read per «Rechnungsbereit», audited `plate_read_in_house` with the reason
-    `billing_package`; never the counted `plate_read` the per-user limit reads."""
+def test_d4_the_package_keeps_the_plate_and_its_read_goes_into_no_audit_log(client, db_session, betrieb, tech):  # noqa: F811
+    """D4 = A: «Rechnungsbereit» keeps the car's current plate; since KAN-1129 the read writes no
+    audit row (the vehicle's audit rows are its plate's recording only)."""
 
     seen: dict = {}
 
     def before(row: ServiceOrder) -> None:
         seen["vehicle_id"] = row.vehicle_id
         seed_plate(db_session, vehicle_id=row.vehicle_id, group_id=betrieb.group_id, plate="ZH 123456")
+        db_session.commit()
+        seen["audit_rows"] = len(db_session.scalars(select(AuditEvent).where(
+            AuditEvent.entity_id == row.vehicle_id)).all())
 
-    _release(client, db_session, betrieb, tech, before=before)
+    _, billing = _release(client, db_session, betrieb, tech, before=before)
+    assert billing["package"]["vehiclePlate"] == "ZH 123456"
     db_session.expire_all()
-    rows = db_session.scalars(select(AuditEvent).where(AuditEvent.entity_id == seen["vehicle_id"],
-                                                       AuditEvent.entity_type == PLATE_READ_ENTITY_TYPE)).all()
-    assert [(r.action, r.reason) for r in rows] == [(ACTION_PLATE_READ_IN_HOUSE, "billing_package")]
+    assert len(db_session.scalars(select(AuditEvent).where(AuditEvent.entity_id == seen["vehicle_id"])).all()) == (
+        seen["audit_rows"]
+    )
 
 
 def test_d4_a_car_without_a_current_plate_is_kept_without_one(client, db_session, betrieb, tech):  # noqa: F811

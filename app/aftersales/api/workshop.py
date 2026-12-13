@@ -69,7 +69,7 @@ def _job(db: Session, principal: Principal, job_id: uuid.UUID) -> WorkshopJobRea
 def get_my_day(principal: Principal = Depends(require_read(_ROW)), db: Session = Depends(get_db)):
     """P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
     for his planner person, clocked by him today, or where his clock runs — earliest planned
-    first. A car in the house shows its plate (an audited read, not counted; ADR-085 amended)."""
+    first. A car in the house shows its plate."""
 
     day = technician_day.my_day(
         db, tenant_id=principal.tenant_id, group_id=principal.group_id, user_id=principal.user_id

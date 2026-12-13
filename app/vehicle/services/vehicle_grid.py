@@ -9,7 +9,7 @@ until someone decides.
 The default-visible set is FR-V-16's — vehicle number, VIN, brand, model, variant, first
 registration, mileage, status — without the Kontrollschild: a plate is not a field of the
 record but a row of the dealer group's register (ADR-039 as amended), never listed
-(non-enumerable) and read only through the audited, limited guard (ADR-085). It is found
+(non-enumerable) and read only through `services/plate.py`. It is found
 by exact match in the search box (FR-V-06, `services/search.py`), and is never a column
 that sorts or a filter over the list.
 

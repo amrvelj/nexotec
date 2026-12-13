@@ -162,7 +162,6 @@ def list_stock_items(
     )
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
         db,
-        actor_id=principal.user_id,
         tenant_id=principal.tenant_id,
         group_id=principal.group_id,
         q=q,

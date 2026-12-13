@@ -29,7 +29,6 @@ def _list_group_stock_items(db_session, **kwargs):
     the sort and the paging; a Stammnummer or a plate is KAN-941's
     (`test_kan941_group_stock_search_identifiers.py`)."""
 
-    kwargs.setdefault("actor_id", uuid.uuid4())
     kwargs.setdefault("tenant_id", uuid.uuid4())
     return _search_group_stock(db_session, **kwargs)
 

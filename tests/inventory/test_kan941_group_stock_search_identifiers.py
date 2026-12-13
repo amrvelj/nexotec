@@ -2,14 +2,13 @@
 Stammnummer and its current Kontrollschild, as the Betrieb's own view does since KAN-922 —
 through the car's vehicle-mdm record (vehicle identity is global). A sister Betrieb's pipeline
 car, which has only its configuration, stays private: Vehicle names the caller's configurations
-alone. A plate that names a car is an audited, counted plate read (ADR-085)."""
+alone. A plate that names a car is a plain read, neither limited nor audited (KAN-1129)."""
 
 import uuid
 
 from sqlalchemy import select
 
 from app.core.audit_model import AuditEvent
-from app.core.config import get_settings
 from app.core.errors import NotFoundError
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
@@ -35,10 +34,10 @@ def _group(db_session):
     return group, own, sister
 
 
-def _search(db_session, group, own, q: str, *, actor_id: uuid.UUID | None = None) -> list[str]:
+def _search(db_session, group, own, q: str) -> list[str]:
     rows, _cursor, _total, _estimate = _list_group_stock_items(
         db_session, principal_group_id=group.id, requested_group_id=group.id, is_authorized=lambda: True,
-        actor_id=actor_id or uuid.uuid4(), tenant_id=own.id, q=q, params=_params(),
+        tenant_id=own.id, q=q, params=_params(),
     )
     return sorted(item.stock_number for item, _dealership in rows)
 
@@ -88,36 +87,21 @@ def test_own_pipeline_car_is_found_by_its_configuration_a_sisters_is_not(db_sess
     assert found == [mine.stock_number]
     rows, *_ = _list_group_stock_items(
         db_session, principal_group_id=group.id, requested_group_id=group.id, is_authorized=lambda: True,
-        actor_id=uuid.uuid4(), tenant_id=own.id, q=PRINTED, params=_params(),
+        tenant_id=own.id, q=PRINTED, params=_params(),
     )
     assert [item.tenant_id for item, _ in rows] == [own.id]
 
 
-def test_a_sisters_car_is_found_by_its_current_plate_as_an_audited_plate_read(db_session):
+def test_a_sisters_car_is_found_by_its_current_plate(db_session):
     group, own, sister = _group(db_session)
     car = _in_stock(db_session, sister, "KNAFX411BH5223458")
     seed_plate(db_session, vehicle_id=car.vehicle_id, group_id=group.id, plate="ZH 498611")
-    actor = uuid.uuid4()
+    audit_rows = len(db_session.scalars(select(AuditEvent)).all())
 
-    assert _search(db_session, group, own, "ZH 498611", actor_id=actor) == [car.stock_number]
+    assert _search(db_session, group, own, "ZH 498611") == [car.stock_number]
 
     db_session.expire_all()
-    reads = db_session.execute(
-        select(AuditEvent.action, AuditEvent.reason).where(
-            AuditEvent.entity_type == "vehicle_plate_history", AuditEvent.actor_id == actor
-        )
-    ).all()
-    assert [(a, r) for a, r in reads] == [("plate_read", "stock_search")]
-
-
-def test_past_the_plate_read_limit_a_plate_finds_nothing_in_the_group_view(db_session, monkeypatch):
-    group, own, sister = _group(db_session)
-    car = _in_stock(db_session, sister, "KNAFX411BH5223459")
-    seed_plate(db_session, vehicle_id=car.vehicle_id, group_id=group.id, plate="ZH 498612")
-    monkeypatch.setattr(get_settings(), "plate_read_limit", 0)
-
-    assert _search(db_session, group, own, "ZH 498612") == []
-    assert _search(db_session, group, own, car.stock_number) == [car.stock_number]
+    assert len(db_session.scalars(select(AuditEvent)).all()) == audit_rows
 
 
 def test_a_refused_group_reads_no_plate(db_session):
@@ -126,7 +110,6 @@ def test_a_refused_group_reads_no_plate(db_session):
     group, own, sister = _group(db_session)
     car = _in_stock(db_session, sister, "KNAFX411BH5223460")
     seed_plate(db_session, vehicle_id=car.vehicle_id, group_id=group.id, plate="ZH 498613")
-    actor = uuid.uuid4()
     other = DealerGroup(name="Someone else's", group_read_enabled=True)
     db_session.add(other)
     db_session.commit()
@@ -134,13 +117,12 @@ def test_a_refused_group_reads_no_plate(db_session):
     try:
         _list_group_stock_items(
             db_session, principal_group_id=group.id, requested_group_id=other.id, is_authorized=lambda: True,
-            actor_id=actor, tenant_id=own.id, q="ZH 498613", params=_params(),
+            tenant_id=own.id, q="ZH 498613", params=_params(),
         )
     except NotFoundError:
         pass
     else:
         raise AssertionError("another group's listing must be 404")
-    assert db_session.scalars(select(AuditEvent).where(AuditEvent.actor_id == actor)).all() == []
 
 
 def test_a_typed_percent_or_underscore_is_a_character_not_a_wildcard(db_session):

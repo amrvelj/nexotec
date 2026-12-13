@@ -2,10 +2,8 @@
 /v1/technician/today`), the search over the cars in the house (`GET /v1/technician/jobs?q=`,
 criterion 1) and the plate on P2 (`GET /v1/technician/jobs/{id}`).
 
-Plates (ADR-085 amended, Anto, 2026-11-30): only a car in the house with an open order shows
-one; every plate handed out is an audited read (`plate_read_in_house`), never counted toward
-the per-user limit; a search reads out the plates that match and those of the orders whose
-number matches, and no other."""
+Plates: only a car in the house with an open order shows one. Since KAN-1129 (Anto, 2026-12-11,
+superseding ADR-085) reading it is a plain read: no audit row, no per-user limit."""
 
 from __future__ import annotations
 
@@ -14,7 +12,7 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 
 from app.aftersales.models.order_planning import OrderBookingKind, OrderBookingStatus, ServiceOrderBooking
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderState
@@ -24,11 +22,6 @@ from app.core.auth import AccessRole
 from app.core.relative_dates import session_zone
 from app.planning.models.resource import Resource
 from app.planning.services import lists, resources
-from app.vehicle.services.plate_read_guard import (
-    ACTION_PLATE_READ,
-    ACTION_PLATE_READ_IN_HOUSE,
-    PLATE_READ_ENTITY_TYPE,
-)
 from tests.aftersales.planner_support import Planner, make_planner
 from tests.aftersales.service_order_support import (
     Betrieb,
@@ -115,10 +108,14 @@ def _labour_id(order: dict) -> str:
     return next(p["id"] for p in order["jobs"][0]["positions"] if p["kind"] == "labour_time")
 
 
-def _plate_reads(db, actor: uuid.UUID, action: str = ACTION_PLATE_READ_IN_HOUSE) -> list[AuditEvent]:
+# The entity type of the plate-read audit rows the removed guard wrote (KAN-1129: none since).
+FORMER_PLATE_READ_ENTITY_TYPE = "vehicle_plate_history"
+
+
+def _plate_reads(db, actor: uuid.UUID) -> list[AuditEvent]:
     db.expire_all()
     return list(db.scalars(select(AuditEvent).where(
-        AuditEvent.entity_type == PLATE_READ_ENTITY_TYPE, AuditEvent.actor_id == actor, AuditEvent.action == action,
+        AuditEvent.entity_type == FORMER_PLATE_READ_ENTITY_TYPE, AuditEvent.actor_id == actor,
     )))
 
 
@@ -163,19 +160,15 @@ def test_my_day_lists_the_jobs_planned_for_him_today_with_time_workplace_and_pla
     assert slot["workplaceLabel"] == "Bühne 2"
 
 
-def test_a_plate_on_the_phone_is_audited_and_never_counted(client, db_session, betrieb, planner):
+def test_a_plate_on_the_phone_is_shown_and_goes_into_no_audit_log(client, db_session, betrieb, planner):
     lea = _user(db_session, planner.lea)
     order = _order(client, db_session, betrieb, plate="VD 498605")
     _book(client, betrieb, order, planner.lift_2, [planner.lea], at(7, 30), at(9, 30))
 
-    _today(client, betrieb, lea)
+    (card,) = _today(client, betrieb, lea)["jobs"]
 
-    (read,) = _plate_reads(db_session, lea)
-    assert read.entity_id == uuid.UUID(order["vehicleId"])
-    assert read.tenant_id == betrieb.id
-    assert read.reason == "workshop_in_house"
-    assert "498605" not in str(read.__dict__)  # never the plate value
-    assert _plate_reads(db_session, lea, ACTION_PLATE_READ) == []  # the limit counts these only
+    assert (card["serviceOrderId"], card["plate"]) == (order["id"], "VD 498605")
+    assert _plate_reads(db_session, lea) == []
 
 
 def test_a_car_not_in_the_house_shows_no_plate_and_reads_none(client, db_session, betrieb, planner):
@@ -308,16 +301,15 @@ def test_the_search_finds_a_car_in_the_house_by_its_plate_spaces_and_case_ignore
     assert card["planned"] == []
 
 
-def test_the_search_reads_out_only_the_plates_that_match(client, db_session, betrieb):
+def test_the_search_finds_only_the_cars_whose_plate_matches_and_audits_nothing(client, db_session, betrieb):
     tech = betrieb.user_id
     found = _order(client, db_session, betrieb, plate="VD 498605")
     _order(client, db_session, betrieb, plate="VD 358352")
 
-    _search(client, betrieb, tech, "498")
+    cards = _search(client, betrieb, tech, "498")
 
-    (read,) = _plate_reads(db_session, tech)
-    assert read.entity_id == uuid.UUID(found["vehicleId"])
-    assert read.reason == "workshop_search"
+    assert [(card["serviceOrderId"], card["plate"]) for card in cards] == [(found["id"], "VD 498605")]
+    assert _plate_reads(db_session, tech) == []
 
 
 def test_the_search_finds_an_order_by_its_number_and_shows_its_plate(client, db_session, betrieb):
@@ -329,13 +321,11 @@ def test_the_search_finds_an_order_by_its_number_and_shows_its_plate(client, db_
 
     assert [card["serviceOrderId"] for card in cards] == [order["id"]]
     assert cards[0]["plate"] == "VD 498605"
-    # Read out as the search's, and only this car's: the other car matched nothing.
-    (read,) = _plate_reads(db_session, tech)
-    assert (read.entity_id, read.reason) == (uuid.UUID(order["vehicleId"]), "workshop_search")
+    assert _plate_reads(db_session, tech) == []
 
 
 def test_a_query_every_order_number_holds_shows_every_car_of_the_house(client, db_session, betrieb):
-    """As P1 may (ADR-085 amended): the cars in the house, read out as the search's."""
+    """As P1 may: the cars in the house, each with its plate."""
 
     tech = betrieb.user_id
     first = _order(client, db_session, betrieb, plate="VD 498605")
@@ -346,7 +336,7 @@ def test_a_query_every_order_number_holds_shows_every_car_of_the_house(client, d
     cards = _search(client, betrieb, tech, prefix)
 
     assert {card["plate"] for card in cards} == {"VD 498605", "VD 358352"}
-    assert {read.reason for read in _plate_reads(db_session, tech)} == {"workshop_search"}
+    assert _plate_reads(db_session, tech) == []
 
 
 def test_the_search_never_finds_a_car_not_in_the_house_nor_a_closed_order(client, db_session, betrieb):
@@ -363,7 +353,7 @@ def test_the_search_never_finds_a_car_not_in_the_house_nor_a_closed_order(client
 
 def test_a_cars_other_order_is_not_found_by_its_sister_orders_number(client, db_session, betrieb):
     """A second order for a car in the house joins its stay: a query for one order's number
-    finds that order alone, and the car's plate is read once."""
+    finds that order alone; by the plate, both orders of the car are found."""
 
     tech = betrieb.user_id
     first = _order(client, db_session, betrieb, plate="VD 498605")
@@ -374,10 +364,8 @@ def test_a_cars_other_order_is_not_found_by_its_sister_orders_number(client, db_
     cards = _search(client, betrieb, tech, first["orderNumber"])
 
     assert [card["serviceOrderId"] for card in cards] == [first["id"]]
-    assert len(_plate_reads(db_session, tech)) == 1
-    # By the plate, both orders of the car are found, its plate read once.
     assert {card["serviceOrderId"] for card in _search(client, betrieb, tech, "498605")} == {first["id"], second["id"]}
-    assert len(_plate_reads(db_session, tech)) == 2
+    assert _plate_reads(db_session, tech) == []
 
 
 @pytest.mark.parametrize("q", ["", " ", "V"])
@@ -406,7 +394,7 @@ def test_the_job_shows_the_plate_while_the_car_is_here_and_its_actions_do_not(cl
     started = _ok(client.post(f"/v1/technician/positions/{_labour_id(order)}/clock", json={},
                               headers=_tech(betrieb, tech)), 201)
     assert started["job"]["plate"] is None
-    assert len(_plate_reads(db_session, tech)) == 1
+    assert _plate_reads(db_session, tech) == []
 
 
 def test_the_job_of_a_car_not_here_shows_no_plate(client, db_session, betrieb):
@@ -414,8 +402,7 @@ def test_the_job_of_a_car_not_here_shows_no_plate(client, db_session, betrieb):
     order = _order(client, db_session, betrieb, plate="VD 498605", arrive=False)
     job = _ok(client.get(f"/v1/technician/jobs/{order['jobs'][0]['id']}", headers=_tech(betrieb, tech)))
     assert job["plate"] is None
-    assert db_session.scalar(select(func.count()).select_from(AuditEvent).where(
-        AuditEvent.entity_type == PLATE_READ_ENTITY_TYPE, AuditEvent.actor_id == tech)) == 0
+    assert _plate_reads(db_session, tech) == []
 
 
 def test_the_phones_reads_are_the_technicians_and_the_managers(client, db_session, betrieb):

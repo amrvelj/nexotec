@@ -12,10 +12,8 @@ from sqlalchemy import func, select
 
 from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
-from app.core.config import get_settings
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.plate import VehiclePlate
-from app.vehicle.services.plate_read_guard import ACTION_PLATE_READ, PLATE_READ_ENTITY_TYPE
 from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
 from tests.swiss_day_support import FROZEN_INSTANT, freeze_swiss_clock
 
@@ -206,35 +204,22 @@ def test_a_recording_is_audited_with_its_author_and_without_the_plate_value(clie
     assert "123456" not in repr((event.before, event.after, event.reason))
 
 
-# --- the refusal's car names are a plate read (KAN-467 review) ---------------------------------
+# --- the refusal names the other car, plainly (KAN-1129, superseding ADR-085) ------------------
 
 
-def test_a_refusal_that_names_the_other_car_is_an_audited_plate_read(client, db_session):
+def test_a_refusal_names_the_other_car_and_writes_no_plate_read_audit_row(client, db_session):
     old_car, new_car = _cars(db_session)
     assert _record(client, old_car, {"validFrom": "2024-03-01"}).status_code == 201
     user = uuid.uuid4()
 
     refused = _record(client, new_car, user=user)
 
-    assert refused.json()["error"]["details"]["holders"][0]["vehicleId"] == str(old_car.id)
-    [read] = db_session.scalars(
-        select(AuditEvent).where(AuditEvent.actor_id == user, AuditEvent.entity_type == PLATE_READ_ENTITY_TYPE)
-    ).all()
-    assert (read.action, read.entity_id, read.reason) == (ACTION_PLATE_READ, old_car.id, "plate_recording_refused")
-
-
-def test_past_the_plate_read_limit_the_refusal_names_no_car(client, db_session, monkeypatch):
-    """The refusal counts against the per-user limit like a Plates-tab read
-    (ADR-085): past it, the plate is still refused, but the car is not named."""
-
-    monkeypatch.setattr(get_settings(), "plate_read_limit", 0)
-    old_car, new_car = _cars(db_session)
-    assert _record(client, old_car, {"validFrom": "2024-03-01"}).status_code == 201
-
-    refused = _record(client, new_car)
-
     assert refused.status_code == 409
-    assert refused.json()["error"]["details"] == {"reason": "plate_current_on_other_vehicle", "holdersWithheld": True}
+    details = refused.json()["error"]["details"]
+    assert [holder["vehicleId"] for holder in details["holders"]] == [str(old_car.id)]
+    assert "holdersWithheld" not in details
+    # Reading a plate goes into no audit log (Anto, 2026-12-11): the refused user wrote none.
+    assert db_session.scalars(select(AuditEvent).where(AuditEvent.actor_id == user)).all() == []
 
 
 def test_a_plate_recorded_from_today_is_found_after_swiss_midnight(client, db_session, monkeypatch):

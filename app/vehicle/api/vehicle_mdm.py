@@ -34,7 +34,6 @@ from app.vehicle.services import plate as plate_service
 from app.vehicle.services import vehicle_grid
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
 from app.vehicle.services.merge import merge_vehicle_records
-from app.vehicle.services.plate_read_guard import read_plate_history
 from app.vehicle.services.search import filter_vehicles, resolve_identifier
 from app.vehicle.services.stock_holding import held_stock_item
 
@@ -114,28 +113,12 @@ def search_vehicles(
 
 
 def _search_hit(db: Session, vehicle: VehicleMdm, principal: Principal) -> VehicleSearchHit:
-    """The resolved vehicle plus its Kontrollschild valid today (KAN-82) —
-    read through this one car's own plate history, the targeted read the
-    non-enumerability rule allows (ADR-039), never a plate listing. That
-    read is audited and limited like the Plates tab (KAN-231); past the
-    limit the hit still resolves, with the plate withheld.
-    """
+    """The resolved vehicle plus its Kontrollschild valid today (KAN-82, the Swiss day) in
+    the caller's group's register — a plain read (KAN-1129, superseding ADR-085)."""
 
     read = VehicleMdmRead.model_validate(vehicle, from_attributes=True)
-    plates = read_plate_history(
-        db,
-        actor_id=principal.user_id,
-        tenant_id=principal.tenant_id,
-        group_id=principal.group_id,
-        vehicle_id=vehicle.id,
-        purpose="search_hit",
-    )
-    if plates is None:
-        return VehicleSearchHit(**read.model_dump(), current_plate=None, current_plate_withheld=True)
-    today = plate_service.swiss_today()  # KAN-467: the Swiss day, never the UTC one
-    current_plate = next(
-        (row.plate for row in plates if row.valid_from <= today and (row.valid_to is None or row.valid_to >= today)),
-        None,
+    current_plate = plate_service.current_plates(db, group_id=principal.group_id, vehicle_ids=[vehicle.id]).get(
+        vehicle.id
     )
     return VehicleSearchHit(**read.model_dump(), current_plate=current_plate)
 
