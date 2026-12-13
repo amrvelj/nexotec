@@ -388,7 +388,7 @@ describe('the reason table', () => {
     expect(raised).toContain('document_has_no_contact')
     // The scan read the backend: these are raised today.
     expect(raised).toContain('no_signed_contract')
-    expect(raised).toContain('plate_read_limit_reached')
+    expect(raised).toContain('contract_not_pending')
     expect(raised).toContain('last_manager')
     for (const reason of NOT_A_REFUSAL) expect(raised, `${reason} is no longer raised — drop it from the list`).toContain(reason)
     expect([...raised].filter((reason) => !NOT_A_REFUSAL.has(reason) && refusalReasonKey(reason) === null).sort()).toEqual([])

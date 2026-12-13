@@ -170,25 +170,6 @@ describe('Vehicle 360 › Plates — record and end a Kontrollschild (KAN-467)',
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(i18n.t('apiRefusal.reasons.plate_invalid'))
   })
 
-  it('past the plate-read limit the refusal names no car and offers no move', async () => {
-    const user = userEvent.setup()
-    install(() =>
-      status(409, {
-        error: { code: 'conflict', message: 'x', details: { reason: 'plate_current_on_other_vehicle', holdersWithheld: true } },
-      }),
-    )
-    render()
-
-    await user.click(await screen.findByRole('button', { name: i18n.t('vehicleDetail.header.recordPlate') }))
-    const dialog = await fillThePlate(user)
-    await user.click(within(dialog).getByRole('button', { name: i18n.t('vehicleDetail.plates.recordSubmit') }))
-
-    const alert = await within(dialog).findByRole('alert')
-    expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.plate_current_on_other_vehicle'))
-    expect(alert).toHaveTextContent(i18n.t('apiRefusal.reasons.plate_read_limit_reached'))
-    expect(within(dialog).queryByRole('button', { name: i18n.t('vehicleDetail.plates.moveConfirm') })).not.toBeInTheDocument()
-  })
-
   it('«Kontrollschild erfassen» is in the overflow too', async () => {
     const user = userEvent.setup()
     install(() => ({}))

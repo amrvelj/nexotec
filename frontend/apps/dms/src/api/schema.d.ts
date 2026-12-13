@@ -622,9 +622,7 @@ export interface paths {
          *
          *     The VIN is normalised as a typed one is (FR-V-15); a value that is no VIN — a pre-1981
          *     chassis number included, which never links a record — or one naming no record is 404, a
-         *     read never 422. Names **no plate**: not a plate read, so nothing counts against the user's
-         *     plate-read limit (ADR-085), unlike `GET /vehicle-mdm/search` or the shared lookup. Vehicle
-         *     identity is global (ADR-043), so the answer is the same for every Betrieb.
+         *     read never 422. Names **no plate**. Vehicle identity is global (ADR-043), so the answer is the same for every Betrieb.
          */
         get: operations["get_configuration_vehicle_link_v1_configurations_vehicle_link_get"];
         put?: never;
@@ -7576,7 +7574,7 @@ export interface paths {
          * Get My Day
          * @description P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
          *     for his planner person, clocked by him today, or where his clock runs — earliest planned
-         *     first. A car in the house shows its plate (an audited read, not counted; ADR-085 amended).
+         *     first. A car in the house shows its plate.
          */
         get: operations["get_my_day_v1_technician_today_get"];
         put?: never;
@@ -8173,9 +8171,9 @@ export interface paths {
         };
         /**
          * List Plates
-         * @description Audited and limited per user (KAN-231, `services/plate_read_guard.py`):
-         *     past the limit this answers 403 with `details.reason`
-         *     `plate_read_limit_reached`, and the refusal is audited too.
+         * @description This car's plate history in the caller's group's register (`group_id`,
+         *     from the token — KAN-467). A plain read, neither limited nor audited
+         *     (KAN-1129, superseding ADR-085).
          */
         get: operations["list_plates_v1_vehicle_mdm__vehicle_id__plates_get"];
         put?: never;
@@ -8183,8 +8181,8 @@ export interface paths {
          * Record Plate
          * @description KAN-467 — «Kontrollschild erfassen», in the caller's group's register
          *     (ADR-039 as amended). 409 `plate_current_on_other_vehicle` names the
-         *     group's car(s) the plate is on — a plate read, audited and limited
-         *     (ADR-085); the same POST with `moveFrom` or `wechselschildWith` (each
+         *     group's car(s) the plate is on (KAN-1129: named plainly, no plate-read
+         *     limit); the same POST with `moveFrom` or `wechselschildWith` (each
          *     other assignment at the version the refusal showed) is the user's
          *     confirmation. Audited without
          *     the plate value; an `Idempotency-Key` makes a retry answer the first
@@ -10786,7 +10784,7 @@ export interface components {
         /**
          * ConfigurationVehicleLinkRead
          * @description KAN-1090 — the vehicle-mdm record a configuration carrying this VIN is linked to on its
-         *     save: its id (for the record's readings) and its vehicle number. Never a plate (ADR-085).
+         *     save: its id (for the record's readings) and its vehicle number. Never a plate.
          */
         ConfigurationVehicleLinkRead: {
             /**
@@ -11946,8 +11944,7 @@ export interface components {
          *
          *     When the plate is current on another car of the dealer group the request
          *     is refused (409 `plate_current_on_other_vehicle`, the cars in
-         *     `details.holders` with each assignment's `version`; past the plate-read
-         *     limit `details.holdersWithheld`); the user's answer is the same request
+         *     `details.holders` with each assignment's `version`); the user's answer is the same request
          *     with `moveFrom` — exactly the listed assignments at their versions.
          */
         ContractInvoiceRequest: {
@@ -22480,8 +22477,7 @@ export interface components {
          *
          *     When the plate is current on another car of the group the first POST is
          *     refused (409 `plate_current_on_other_vehicle`, the cars in
-         *     `details.holders` with each assignment's `version`; past the plate-read
-         *     limit `details.holdersWithheld` instead); the user's answer comes back on
+         *     `details.holders` with each assignment's `version`); the user's answer comes back on
          *     the same POST: `moveFrom` — exactly the listed assignments at their
          *     versions, which end the day before `validFrom` — or `wechselschildWith`,
          *     the one other car's assignment, to form a Wechselschild.
@@ -22544,10 +22540,6 @@ export interface components {
          *     today — the "one line of disambiguating context" a global-search row
          *     carries (FR-UI-08, KAN-82). Only on the targeted hit, never on grid
          *     rows: the plate table is never listable (ADR-039).
-         *
-         *     Reading it is a plate read like the Plates tab (KAN-231): audited, and
-         *     past the caller's limit `current_plate` is None with
-         *     `current_plate_withheld` True, so the screen can say why.
          */
         VehicleSearchHit: {
             catalogueMatchStatus: components["schemas"]["CatalogueMatchStatus"];
@@ -22560,11 +22552,6 @@ export interface components {
             createdAt: string;
             /** Currentplate */
             currentPlate: string | null;
-            /**
-             * Currentplatewithheld
-             * @default false
-             */
-            currentPlateWithheld?: boolean;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**
@@ -23108,7 +23095,7 @@ export interface components {
         /**
          * WorkshopJobCardRead
          * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
-         *     only while the car is in the house and the order open (ADR-085 amended).
+         *     only while the car is in the house and the order open.
          */
         WorkshopJobCardRead: {
             answerState: components["schemas"]["JobAnswerState"];
