@@ -50,7 +50,8 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'since', direction: 'asc' }]
  * (ADR-056), every field a column (ADR-060). The purchase price and the value are only sent to a
  * reader with «see purchase prices and cost» (check 153); a piece that came without a price says
  * «Kosten unbekannt» (check 134). The row menu offers «Abschreiben» to the manager and the role
- * Parts (ruling 193); «Für anderen Auftrag» is chosen on the order (ADR-273, KAN-1006 PR-3).
+ * Parts (ruling 193). «Für anderen Auftrag» is a call of the order (ADR-273): its dialog comes with
+ * the order's parts tab (KAN-1006 PR-3), and until then the note under the list says so.
  */
 export function WithoutOrderListPage() {
   const { t, i18n } = useTranslation()
@@ -157,6 +158,12 @@ export function WithoutOrderListPage() {
         meta: { mono: true, defaultVisible: false, sortField: 'cameWithOrderNumber', sortValue: (row) => row.cameWithOrderNumber ?? '' },
       },
       {
+        id: 'locationName',
+        header: t('parts.withoutOrder.columns.location'),
+        cell: ({ row }) => row.original.locationName,
+        meta: { width: 200, sortField: 'locationName', sortValue: (row) => row.locationName },
+      },
+      {
         id: 'since',
         header: t('parts.withoutOrder.columns.since'),
         cell: ({ row }) => formatDateTime(row.original.since, locale),
@@ -183,7 +190,7 @@ export function WithoutOrderListPage() {
     const found = (list.data?.items ?? []).filter(
       (row) =>
         !needle ||
-        [row.articleNumber, row.articleName, row.purchaseOrderNumber, row.supplierName, row.cameWithOrderNumber].some((value) =>
+        [row.articleNumber, row.articleName, row.purchaseOrderNumber, row.supplierName, row.cameWithOrderNumber, row.locationName].some((value) =>
           (value ?? '').toLocaleLowerCase(locale).includes(needle),
         ),
     )

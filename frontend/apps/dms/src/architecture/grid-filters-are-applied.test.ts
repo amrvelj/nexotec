@@ -505,9 +505,9 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
 
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
-    expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'quantity'])
+    expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
     const empty: PartWithoutOrderRead = {
-      id: 'r', cause: 'surplus', articleId: 'a', articleNumber: '', articleName: '', unit: 'Stk', locationId: 'l',
+      id: 'r', cause: 'surplus', articleId: 'a', articleNumber: '', articleName: '', unit: 'Stk', locationId: 'l', locationName: '',
       purchaseOrderId: 'p', purchaseOrderNumber: '', supplierContactId: 's', supplierName: '', cameWithOrderNumber: null,
       quantity: '0', since: '2026-12-12T10:00:00Z', cost: null,
     }

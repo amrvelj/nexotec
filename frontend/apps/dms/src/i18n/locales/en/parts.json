@@ -273,13 +273,13 @@
   },
   "withoutOrder": {
     "title": "Parts without an order",
-    "subtitle": "Parts that no longer belong to an order: what a pack brought beyond the lines. Write off, use for another order or return.",
+    "subtitle": "Parts that no longer belong to an order: what a pack brought beyond the lines. Here you write a part off.",
     "searchPlaceholder": "Search article, purchase order, supplier or order",
     "allView": "All parts",
     "none": "No parts without an order",
     "noneHint": "What a pack brings beyond the lines appears here.",
     "loadError": "The list could not be loaded.",
-    "note": "«For another order» is chosen on the order, in its «Parts» tab. «Take on stock» and «Return» come with their screens.",
+    "note": "«For another order» comes with the order's «Parts» tab; «Take on stock» and «Return» come with their screens.",
     "columns": {
       "article": "Article",
       "articleName": "Name",
@@ -290,7 +290,8 @@
       "cameWith": "Came with order",
       "since": "Here since",
       "unitValue": "Purchase price",
-      "value": "Value"
+      "value": "Value",
+      "location": "Location"
     },
     "cause": {
       "surplus": "Surplus from a pack"

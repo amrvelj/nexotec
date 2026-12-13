@@ -7,9 +7,9 @@ type Translate = (key: string, options?: Record<string, unknown>) => string
 
 /**
  * «Teile» (KAN-963; slice 2, decision 185): one sidebar entry with a tab bar, one address per tab.
- * A tab appears when its screen ships — the articles (T2), the suppliers (T14) and «Teile ohne Auftrag» (T11) now; «Teile heute» (KAN-969), «Zu
- * bestellen» (KAN-1006), «Bestellungen» (KAN-966), «Teile ohne Auftrag» and «Rücksendungen»
- * (KAN-967) with their tickets, «Lieferanten» (T14) with this ticket's next pull request.
+ * A tab appears when its screen ships — the articles (T2), «Teile ohne Auftrag» (T11, KAN-1006) and
+ * the suppliers (T14) now; «Teile heute» (KAN-969), «Zu bestellen» and «Bestellungen» (KAN-967) and
+ * «Rücksendungen» (KAN-966) with their tickets.
  * The area is Aftersales' (ADR-258): the module switch «Parts» only adds shelf work.
  */
 export const PARTS_PATH = '/parts'
@@ -97,6 +97,7 @@ const WITHOUT_ORDER_TEXT_FIELDS = [
   ['purchaseOrderNumber', 'parts.withoutOrder.columns.purchaseOrder'],
   ['supplierName', 'parts.withoutOrder.columns.supplier'],
   ['cameWithOrderNumber', 'parts.withoutOrder.columns.cameWith'],
+  ['locationName', 'parts.withoutOrder.columns.location'],
 ] as const
 
 /** T11's filter fields: one per text column, and the quantity, with only the conditions

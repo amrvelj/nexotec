@@ -100,7 +100,7 @@ def _views(db: Session, rows: list[PartWithoutOrder]) -> list[PartWithoutOrderVi
         for row in db.scalars(select(Supplier).where(Supplier.id.in_({o.supplier_id for o in orders.values()})))
     }
     locations = {
-        row.id: row.location_id
+        row.id: row
         for row in db.scalars(
             select(PartsLocation).where(PartsLocation.id.in_({o.parts_location_id for o in orders.values()}))
         )
@@ -133,7 +133,8 @@ def _views(db: Session, rows: list[PartWithoutOrder]) -> list[PartWithoutOrderVi
                 cause=row.cause,
                 arrival_id=row.arrival_id,
                 article_id=line.article_id,
-                location_id=locations[order.parts_location_id],
+                location_id=locations[order.parts_location_id].location_id,
+                location_label=locations[order.parts_location_id].location_label,
                 purchase_order_id=order.id,
                 purchase_order_number=order.number,
                 purchase_order_line_id=line.id,
@@ -178,17 +179,32 @@ def _row_for_update(
     db: Session, dealership_id: uuid.UUID, part_without_order_id: uuid.UUID
 ) -> tuple[PartWithoutOrder, PurchaseOrderLine, PurchaseMovement]:
     """The list's row with its purchase line, each `FOR UPDATE` — the line first, as every writer
-    of a purchase takes them (`locks.py`)."""
+    of a purchase takes them (`locks.py`) — and each read again under its lock
+    (`populate_existing`): a figure the session read before the lock would let two calls take the
+    same pieces (the review of 2026-12-13)."""
 
-    found = db.get(PartWithoutOrder, part_without_order_id)
-    if found is None or found.tenant_id != dealership_id:
+    line_id = db.scalar(
+        select(PartWithoutOrder.purchase_order_line_id).where(
+            PartWithoutOrder.id == part_without_order_id, PartWithoutOrder.tenant_id == dealership_id
+        )
+    )
+    if line_id is None:
         raise _not_found()
     line = db.scalar(
-        select(PurchaseOrderLine).where(PurchaseOrderLine.id == found.purchase_order_line_id).with_for_update()
+        select(PurchaseOrderLine)
+        .where(PurchaseOrderLine.id == line_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
-    row = db.scalar(select(PartWithoutOrder).where(PartWithoutOrder.id == part_without_order_id).with_for_update())
-    arrival = db.get(PurchaseMovement, found.arrival_id)
-    assert line is not None and row is not None and arrival is not None
+    row = db.scalar(
+        select(PartWithoutOrder)
+        .where(PartWithoutOrder.id == part_without_order_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    assert line is not None and row is not None
+    arrival = db.get(PurchaseMovement, row.arrival_id)
+    assert arrival is not None
     return row, line, arrival
 
 
@@ -316,7 +332,9 @@ def write_off(
         order_number=None,
         purpose_reference=None,
         document_number=number,
-        extra={"writeOffReason": label, "writeOffReasonId": purchase_facts.text(chosen_id), "partWithoutOrderId": str(row.id)},
+        part_without_order_id=row.id,
+        write_off_reason=label,
+        write_off_reason_id=chosen_id,
     )
     return WrittenOff(
         write_off_id=movement.id,
@@ -359,7 +377,7 @@ def assign_to_purpose(
         "quantity": purchase_facts.qty(quantity),
     }
     lock_purposes(db, dealership_id, [purpose.reference])
-    answer = purchases.replayed(
+    answer = purchases.replayed_answer(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="assign_to_purpose", body=body
     )
     if answer is not None:
@@ -489,7 +507,7 @@ def assign_to_purpose(
         quantity=quantity,
         order_number=known.order_number,
         purpose_reference=known.reference,
-        extra={"partWithoutOrderId": str(row.id)},
+        part_without_order_id=row.id,
     )
     purchases.remember(
         db,

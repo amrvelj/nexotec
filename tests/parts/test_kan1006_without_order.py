@@ -102,6 +102,7 @@ def test_the_list_shows_the_surplus_with_where_it_came_from_and_its_value(client
     assert (row["articleNumber"], row["unit"], row["quantity"]) == ("BB-V-1182", "Stk", "2.000")
     assert row["purchaseOrderNumber"].startswith("TB-") and row["supplierName"] == "Teile Muster AG"
     assert row["cameWithOrderNumber"] == "SA-2026-00042"
+    assert row["locationName"]
     assert row["cost"] == {"unitValue": "12.5000", "value": "25.0000000"}
 
 
@@ -352,3 +353,30 @@ def test_a_line_whose_surplus_went_to_another_order_still_owes_only_what_it_owes
     db_session.rollback()
     last = b.arrive(db_session, g, reference, line_id, "1")
     assert isinstance(last, parts.Arrived) and last.quantity_surplus == Decimal(1)
+
+
+def test_another_betriebs_row_is_not_found_for_a_write_off_or_a_take(client, db_session, g):
+    """Rule 7: a row of another Betrieb is 404 — for the write-off route and for the order's call."""
+
+    from app.core.errors import NotFoundError
+
+    _surplus(db_session, g)
+    row_id = _row_id(db_session, g)
+    other = b.garage(client, db_session)
+    boss = _headers(client, db_session, other, manager=True)
+    refused = client.post(f"{_url(other)}/{row_id}/write-off", json={"quantity": "1", "reasonText": "x"}, headers=boss)
+    assert refused.status_code == 404
+    with pytest.raises(NotFoundError):
+        parts.assign_to_purpose(
+            db_session,
+            dealership_id=other.dealership_id,
+            actor_id=None,
+            part_without_order_id=row_id,
+            purpose=other.purpose(uuid.uuid4()),
+            article_id=other.pads,
+            location_id=other.location_id,
+            quantity=Decimal(1),
+            idempotency_key=b.key("from_list"),
+        )
+    db_session.rollback()
+    assert _places(db_session, g)["without_order"][0] == Decimal(2)

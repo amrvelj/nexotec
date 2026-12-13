@@ -35,6 +35,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   articleName: 'Zündkerze BKR6E',
   unit: 'Stk',
   locationId: 'location-1',
+  locationName: 'Hauptsitz Zürich',
   purchaseOrderId: 'po-1',
   purchaseOrderNumber: 'TB-2026-00007',
   supplierContactId: 'contact-9',
@@ -56,6 +57,7 @@ describe('the list «Teile ohne Auftrag» (KAN-1006, T11)', () => {
     expect(screen.getByText(t('parts.withoutOrder.cause.surplus'))).toBeTruthy()
     expect(screen.getByText('TB-2026-00007')).toBeTruthy()
     expect(screen.getByText('Teile Muster AG')).toBeTruthy()
+    expect(screen.getByText('Hauptsitz Zürich')).toBeTruthy()
     expect(screen.getByText(/CHF\s*25\.00/)).toBeTruthy()
   })
 

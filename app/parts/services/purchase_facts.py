@@ -123,10 +123,14 @@ def publish_goods(
     order_number: str | None,
     purpose_reference: uuid.UUID | None,
     document_number: str | None = None,
-    extra: dict[str, Any] | None = None,
+    part_without_order_id: uuid.UUID | None = None,
+    write_off_reason: str | None = None,
+    write_off_reason_id: uuid.UUID | None = None,
 ) -> None:
-    """ADR-277: one movement of goods and value, for Finance. The document number is the purchase
-    order's unless the movement has its own (a write-off's, check 206)."""
+    """ADR-277: one movement of goods and value, for Finance — one shape for every `parts.goods.*`
+    fact (ADR-202): what does not apply is null. The document number is the purchase order's
+    unless the movement has its own (a write-off's, check 206); the list's row names where pieces
+    came off «Teile ohne Auftrag», and a write-off carries its reason."""
 
     location = db.get(PartsLocation, order.parts_location_id)
     supplier = db.get(Supplier, order.supplier_id)
@@ -155,7 +159,9 @@ def publish_goods(
                 "orderNumber": order_number,
                 "purposeReference": text(purpose_reference),
                 "recordedAt": movement.recorded_at.isoformat(),
-                **(extra or {}),
+                "partWithoutOrderId": text(part_without_order_id),
+                "writeOffReason": write_off_reason,
+                "writeOffReasonId": text(write_off_reason_id),
             },
         ),
     )

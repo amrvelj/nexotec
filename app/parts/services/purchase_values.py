@@ -164,6 +164,8 @@ class PartWithoutOrderView:
     arrival_id: uuid.UUID
     article_id: uuid.UUID
     location_id: uuid.UUID
+    # Where the pieces lie, as Platform names the location (refreshed nightly, ADR-267 (2)).
+    location_label: str
     purchase_order_id: uuid.UUID
     purchase_order_number: str
     purchase_order_line_id: uuid.UUID

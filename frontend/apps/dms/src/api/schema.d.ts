@@ -16478,6 +16478,8 @@ export interface components {
              * Format: uuid
              */
             locationId: string;
+            /** Locationname */
+            locationName: string;
             /**
              * Purchaseorderid
              * Format: uuid

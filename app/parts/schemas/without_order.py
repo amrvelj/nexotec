@@ -32,6 +32,8 @@ class PartWithoutOrderRead(CamelModel):
     article_name: str
     unit: str | None
     location_id: uuid.UUID
+    # Where the pieces lie.
+    location_name: str
     purchase_order_id: uuid.UUID
     purchase_order_number: str
     supplier_contact_id: uuid.UUID

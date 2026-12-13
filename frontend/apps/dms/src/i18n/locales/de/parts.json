@@ -273,13 +273,13 @@
   },
   "withoutOrder": {
     "title": "Teile ohne Auftrag",
-    "subtitle": "Teile, die keinem Auftrag mehr gehören: was eine Packung über die Positionen hinaus gebracht hat. Abschreiben, für einen anderen Auftrag verwenden oder zurücksenden.",
+    "subtitle": "Teile, die keinem Auftrag mehr gehören: was eine Packung über die Positionen hinaus gebracht hat. Hier schreiben Sie ein Teil ab.",
     "searchPlaceholder": "Artikel, Bestellung, Lieferant oder Auftrag suchen",
     "allView": "Alle Teile",
     "none": "Keine Teile ohne Auftrag",
     "noneHint": "Was eine Packung über die Positionen hinaus bringt, erscheint hier.",
     "loadError": "Die Liste konnte nicht geladen werden.",
-    "note": "«Für anderen Auftrag» wählen Sie am Auftrag, in seinem Register «Teile». «Ins Lager nehmen» und «Zurücksenden» kommen mit ihren Bildschirmen.",
+    "note": "«Für anderen Auftrag» kommt mit dem Register «Teile» des Auftrags; «Ins Lager nehmen» und «Zurücksenden» kommen mit ihren Bildschirmen.",
     "columns": {
       "article": "Artikel",
       "articleName": "Bezeichnung",
@@ -290,7 +290,8 @@
       "cameWith": "Kam mit Auftrag",
       "since": "Hier seit",
       "unitValue": "Einkaufspreis",
-      "value": "Wert"
+      "value": "Wert",
+      "location": "Standort"
     },
     "cause": {
       "surplus": "Überzählig aus Packung"

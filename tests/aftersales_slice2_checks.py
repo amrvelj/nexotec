@@ -384,6 +384,7 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_kan1006_tally.py::test_check_131_every_bought_piece_and_every_rappen_lies_in_exactly_one_place",
         "tests/parts/test_kan1006_tally.py::test_the_comparison_is_live_a_piece_nexotec_drops_stops_the_run",
         "tests/parts/test_kan1006_tally.py::test_check_131_the_ways_off_the_list_are_each_driven_and_counted",
+        "tests/parts/test_kan1006_without_order_races.py::test_check_131_two_ways_off_the_list_at_once_never_take_the_same_pieces",
     ),
     # KAN-1006 PR-2, T11: «use for another order» and «write off» («take on stock» is KAN-1007's).
     ("KAN-1006", 130): (
@@ -393,10 +394,12 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     ),
     ("KAN-1006", 152): (
         "tests/parts/test_kan1006_without_order.py::test_checks_152_and_153_the_technician_reads_no_list_and_without_purchase_prices_no_cost",
+        "frontend/apps/dms/src/modules/parts/pages/WithoutOrderListPage.render.test.tsx::check 152: the technician, refused the list, sees the refusal and no price",
     ),
     ("KAN-1006", 153): (
         "tests/parts/test_kan1006_without_order.py::test_checks_152_and_153_the_technician_reads_no_list_and_without_purchase_prices_no_cost",
         "tests/parts/test_kan1006_without_order.py::test_check_153_the_cost_block_is_left_out_for_a_reader_without_purchase_prices",
+        "frontend/apps/dms/src/modules/parts/pages/WithoutOrderListPage.render.test.tsx::check 153: a reader without «see purchase prices» gets no cost, and the screen shows none",
     ),
     ("KAN-1006", 206): (
         "tests/parts/test_kan1006_without_order.py::test_check_130_and_206_a_write_off_is_numbered_with_a_reason_a_name_and_a_time",

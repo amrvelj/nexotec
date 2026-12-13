@@ -274,13 +274,13 @@
   },
   "withoutOrder": {
     "title": "Ricambi senza ordine",
-    "subtitle": "Ricambi che non appartengono più a nessun ordine: ciò che una confezione ha portato oltre le posizioni. Ammortizzare, usare per un altro ordine o restituire.",
+    "subtitle": "Ricambi che non appartengono più a nessun ordine: ciò che una confezione ha portato oltre le posizioni. Qui Lei ammortizza un ricambio.",
     "searchPlaceholder": "Cerchi articolo, ordinazione, fornitore o ordine",
     "allView": "Tutti i ricambi",
     "none": "Nessun ricambio senza ordine",
     "noneHint": "Ciò che una confezione porta oltre le posizioni appare qui.",
     "loadError": "Non è stato possibile caricare la lista.",
-    "note": "«Per un altro ordine» si sceglie sull'ordine, nella scheda «Ricambi». «Mettere a magazzino» e «Restituire» arrivano con le loro schermate.",
+    "note": "«Per un altro ordine» arriva con la scheda «Ricambi» dell'ordine; «Mettere a magazzino» e «Restituire» arrivano con le loro schermate.",
     "columns": {
       "article": "Articolo",
       "articleName": "Descrizione",
@@ -291,7 +291,8 @@
       "cameWith": "Arrivato con l'ordine",
       "since": "Qui da",
       "unitValue": "Prezzo d'acquisto",
-      "value": "Valore"
+      "value": "Valore",
+      "location": "Sede"
     },
     "cause": {
       "surplus": "In eccesso da confezione"

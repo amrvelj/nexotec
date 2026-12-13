@@ -229,8 +229,8 @@ def shares_of(
 def purchase_places(db: Session, *, dealership_id: uuid.UUID) -> tuple[PlacedPieces, ...]:
     """Every piece bought for an order and not gone, by article, location, place and reference,
     from the rows that hold them — owed by the supplier, on the order shelf, on the list. A read
-    for the tallies (ADR-260, ADR-274 (6)) and for the stock lists that come; it reads no journal
-    beyond what a line has arrived."""
+    for the tallies (ADR-260, ADR-274 (6)) and for the stock lists that come; of the journal it
+    reads what a line has arrived and the write-offs (KAN-1006 PR-2)."""
 
     orders = {row.id: row for row in db.scalars(select(PurchaseOrder).where(PurchaseOrder.tenant_id == dealership_id))}
     if not orders:

@@ -79,6 +79,7 @@ def _reads(db: Session, views: list[PartWithoutOrderView], *, sees_cost: bool) -
             article_name=articles[view.article_id].name,
             unit=units.get(articles[view.article_id].unit_id),
             location_id=view.location_id,
+            location_name=view.location_label,
             purchase_order_id=view.purchase_order_id,
             purchase_order_number=view.purchase_order_number,
             supplier_contact_id=view.supplier_contact_id,

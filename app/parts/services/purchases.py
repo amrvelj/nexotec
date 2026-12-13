@@ -108,10 +108,10 @@ def _not_found() -> NotFoundError:
     return NotFoundError("Not found.")
 
 
-# --- the replay of a key ---------------------------------------------------------------------
+# --- the replay of a key (shared with the list's call of the order, `without_order.py`) ---------
 
 
-def _replayed(
+def replayed_answer(
     db: Session, *, dealership_id: uuid.UUID, idempotency_key: str, call: str, body: dict[str, Any]
 ) -> dict[str, Any] | None:
     cached = find_cached_response(
@@ -120,7 +120,7 @@ def _replayed(
     return None if cached is None else dict(cached.response_body)
 
 
-def _remember(
+def remember(
     db: Session,
     *,
     dealership_id: uuid.UUID,
@@ -239,7 +239,7 @@ def _clean_supplier_order_number(value: str | None) -> str | None:
     return value
 
 
-def _check_purpose_shape(purpose: Purpose) -> None:
+def check_purpose_shape(purpose: Purpose) -> None:
     _check_sequence(purpose.sequence)
     if not purpose.order_number.strip() or len(purpose.order_number) > ORDER_NUMBER_LENGTH:
         raise _refuse("parts_purchase_order_number_invalid", "A share names the order's number.")
@@ -289,7 +289,7 @@ def order_for_purposes(
             raise _refuse("parts_purchase_line_without_share", "Each line is bought for at least one line of an order.")
         named.extend(share.purpose for share in line.shares)
     for purpose in named:
-        _check_purpose_shape(purpose)
+        check_purpose_shape(purpose)
     by_reference: dict[uuid.UUID, Purpose] = {}
     for purpose in named:
         if purpose.reference in by_reference:
@@ -311,7 +311,7 @@ def order_for_purposes(
     # A call seen before answers as it did, before anything is asked of the supplier again: a
     # replay after the supplier lost its role is still the first call's answer. Read again under
     # the locks below, where two at once are decided.
-    answer = _replayed(
+    answer = replayed_answer(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="order_for_purposes", body=body
     )
     if answer is not None:
@@ -324,7 +324,7 @@ def order_for_purposes(
     )
     lock_master_data(db, dealership_id)
     lock_purposes(db, dealership_id, by_reference)
-    answer = _replayed(
+    answer = replayed_answer(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="order_for_purposes", body=body
     )
     if answer is not None:
@@ -474,7 +474,7 @@ def order_for_purposes(
             )
     db.flush()
     views = tuple(purchase_reads.views(db, made))
-    _remember(
+    remember(
         db,
         dealership_id=dealership_id,
         idempotency_key=idempotency_key,
@@ -527,7 +527,7 @@ def mark_arrived(
         "unitPrice": purchase_facts.price(unit_price),
     }
     lock_purposes(db, dealership_id, [purpose_reference])
-    answer = _replayed(db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="mark_arrived", body=body)
+    answer = replayed_answer(db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="mark_arrived", body=body)
     if answer is not None:
         arrival = db.get(PurchaseMovement, uuid.UUID(answer["arrivalId"]))
         assert arrival is not None and arrival.share_id is not None
@@ -638,7 +638,7 @@ def mark_arrived(
                 order_number=order_number,
                 purpose_reference=reference,
             )
-    _remember(
+    remember(
         db,
         dealership_id=dealership_id,
         idempotency_key=idempotency_key,
@@ -670,7 +670,7 @@ def take_back_arrival(
     _check_sequence(sequence)
     body = {"purposeReference": str(purpose_reference), "sequence": sequence, "arrivalId": str(arrival_id)}
     lock_purposes(db, dealership_id, [purpose_reference])
-    answer = _replayed(
+    answer = replayed_answer(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="take_back_arrival", body=body
     )
     if answer is not None:
@@ -774,7 +774,7 @@ def take_back_arrival(
                 order_number=order_number,
                 purpose_reference=reference,
             )
-    _remember(
+    remember(
         db,
         dealership_id=dealership_id,
         idempotency_key=idempotency_key,
@@ -811,7 +811,7 @@ def change_expected_date(
         "expectedDate": expected_date.isoformat(),
     }
     lock_purposes(db, dealership_id, [purpose_reference])
-    answer = _replayed(
+    answer = replayed_answer(
         db, dealership_id=dealership_id, idempotency_key=idempotency_key, call="change_expected_date", body=body
     )
     if answer is not None:
@@ -887,7 +887,7 @@ def change_expected_date(
     purpose.last_sequence = sequence
     purpose.updated_by = actor_id
     db.flush()
-    _remember(
+    remember(
         db,
         dealership_id=dealership_id,
         idempotency_key=idempotency_key,
@@ -898,9 +898,3 @@ def change_expected_date(
     answer_share = purchase_reads.view(db, share)
     db.commit()
     return answer_share
-
-
-# The calls' shared shape, for the list's own call of the order (`without_order.assign_to_purpose`).
-replayed = _replayed
-remember = _remember
-check_purpose_shape = _check_purpose_shape

@@ -45,5 +45,5 @@ are binding. -->
   `parts.public`, reader `NexotecPurchases` over `purchase_places`), the money tally in
   `tests/parts/tally/money.py` — pieces with no price counted as such, compared to the Rappen.
 - **Each call commits or rolls back on the session handed in, replays included; most refusals leave
-  the rollback to the caller** (the car refusal rolls back itself) — the order's bridge (KAN-1006 PR-3) rolls back on a refusal and
+  the rollback to the caller** (the car refusal rolls back itself, in «Bestellt» and in `assign_to_purpose`) — the order's bridge (KAN-1006 PR-3) rolls back on a refusal and
   hands Parts a session of its own (ADR-047).

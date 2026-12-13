@@ -274,13 +274,13 @@
   },
   "withoutOrder": {
     "title": "Pièces sans ordre",
-    "subtitle": "Pièces qui n'appartiennent plus à aucun ordre : ce qu'un emballage a apporté en plus des positions. Amortir, utiliser pour un autre ordre ou retourner.",
+    "subtitle": "Pièces qui n'appartiennent plus à aucun ordre : ce qu'un emballage a apporté en plus des positions. Ici, vous amortissez une pièce.",
     "searchPlaceholder": "Rechercher article, commande, fournisseur ou ordre",
     "allView": "Toutes les pièces",
     "none": "Aucune pièce sans ordre",
     "noneHint": "Ce qu'un emballage apporte en plus des positions apparaît ici.",
     "loadError": "La liste n'a pas pu être chargée.",
-    "note": "«Pour un autre ordre» se choisit sur l'ordre, dans son onglet «Pièces». «Mettre en stock» et «Retourner» arrivent avec leurs écrans.",
+    "note": "«Pour un autre ordre» arrive avec l'onglet «Pièces» de l'ordre ; «Mettre en stock» et «Retourner» arrivent avec leurs écrans.",
     "columns": {
       "article": "Article",
       "articleName": "Désignation",
@@ -291,7 +291,8 @@
       "cameWith": "Arrivée avec l'ordre",
       "since": "Ici depuis",
       "unitValue": "Prix d'achat",
-      "value": "Valeur"
+      "value": "Valeur",
+      "location": "Site"
     },
     "cause": {
       "surplus": "Surplus d'un emballage"
