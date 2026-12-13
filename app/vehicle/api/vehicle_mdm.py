@@ -15,7 +15,6 @@ from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import require_write
-from app.core.sorting import SortField
 from app.db import get_db
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import (
@@ -41,17 +40,6 @@ from app.vehicle.services.stock_holding import held_stock_item
 
 router = APIRouter(tags=["vehicle-mdm"], route_class=IdempotentRoute)
 settings = get_settings()
-
-# KAN-461 PR-3: every column sorts and filters through the one registry
-# (services/vehicle_grid.py; app.core.list_query), and the search's default
-# order is the registry's `DEFAULT_VEHICLE_SORT`, not this. This hand-built
-# copy of it is read only by test_sorted_cursor_must_match_sort.py's check
-# of the fixed default orders, as Stock and Contacts keep theirs. Vehicle
-# numbers are allocated in creation order, so the order is the list's
-# previous one, on an index.
-_DEFAULT_VEHICLE_MDM_SORT = [
-    SortField(api_name="vehicleNumber", column=VehicleMdm.vehicle_number, direction="asc", nullable=False)
-]
 
 
 @router.get(
