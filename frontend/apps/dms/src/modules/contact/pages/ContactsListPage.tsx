@@ -694,6 +694,7 @@ export function ContactsListPage() {
               labels={actionBarLabels}
               searchValue={query}
               onSearchChange={setQuery}
+              selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
               searchPlaceholder={t('contactsList.searchPlaceholder')}
               density={density}
               onDensityChange={setDensity}
