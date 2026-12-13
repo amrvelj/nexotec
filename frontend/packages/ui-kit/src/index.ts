@@ -18,6 +18,7 @@ export * from "./components/ConnectionStatusBadge";
 export * from "./components/StickyActionFooter";
 export * from "./components/StatRow";
 export * from "./components/Picker";
+export * from "./components/SearchPicker";
 export * from "./components/FormDialog";
 export * from "./components/submitShortcut";
 export * from "./components/SendMessageDialog";

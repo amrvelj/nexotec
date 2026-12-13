@@ -73,21 +73,12 @@ from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import may_write, require_read, require_write
-from app.core.sorting import SortField
 from app.core.validators import CantonCode
 from app.db import get_db
 from app.platform.public import get_dealership_or_404
 
 router = APIRouter(tags=["contacts"], route_class=IdempotentRoute)
 settings = get_settings()
-
-# KAN-461 PR-2: every column sorts and filters through the one registry
-# (services/contact_grid.py; app.core.list_query). The fixed default order,
-# as a hand-built SortField: «Default sort: declared per grid … for most grids
-# updatedAt:desc» (UI/UX Core Principles FR-UI-01).
-_DEFAULT_CONTACT_SORT = [
-    SortField(api_name="updatedAt", column=Contact.updated_at, direction="desc", nullable=False)
-]
 
 
 def _may_write_customer_role(principal: Principal) -> bool:

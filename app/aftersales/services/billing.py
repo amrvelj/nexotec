@@ -47,7 +47,7 @@ each version also keeps the day the work was finished (`work_date_of`, D1 = A), 
 recipient's address as it is then (billing if usable, else domicile, else «keine Adresse» — the
 review warns `…_recipient_without_address`; D2 = A), the car (its record and VIN, and the order's latest mileage
 reading then: the latest stay's departure reading, else its arrival reading; its current plate
-through Vehicle's guard, read once, logged and not counted — Anto's D4 = A, ADR-085 amended) and
+read once from Vehicle's register — Anto's D4 = A; a plain read since KAN-1129) and
 per line the
 quantity, its unit, the article and the cost (`billing_package.article_cost`; null on labour and text).
 Values, never links: changing the contact or the car afterwards changes no version.
@@ -762,13 +762,9 @@ def make_ready_for_billing(
             "The car's record cannot be read: the package cannot name it.",
             details={"reason": VEHICLE_RECORD_MISSING},
         )
-    # KAN-964 D4 = A (Anto, 2026-12-09; ADR-085 amended, ADR-327): the car's current plate, read
-    # once through Vehicle's guard — logged as `billing_package`, not counted — on Vehicle's own
-    # session (its audit row commits even if this release then fails: an over-record, never an
-    # unlogged read).
-    plate = current_plate_for_billing_package(
-        db, actor_id=actor_id, tenant_id=order.tenant_id, group_id=group_id, vehicle_id=vehicle_id
-    )
+    # KAN-964 D4 = A (Anto, 2026-12-09; ADR-327): the car's current plate, read once from
+    # Vehicle's register in the caller's group — a plain read (KAN-1129, superseding ADR-085).
+    plate = current_plate_for_billing_package(db, group_id=group_id, vehicle_id=vehicle_id)
     # KAN-964 (ADR-278 (5)): the next version; under the order's row lock (the route holds it).
     earlier = package_of(db, order.id)
     package = ServiceOrderBillingPackage(

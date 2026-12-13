@@ -194,7 +194,7 @@ describe('mergeCandidates', () => {
   it('joins the hit, the picker and the page, without the open record or a repeat', () => {
     const candidates = mergeCandidates(
       {
-        resolved: { ...OTHER, currentPlate: null, currentPlateWithheld: false },
+        resolved: { ...OTHER, currentPlate: null },
         pickerCandidates: [{ id: 'veh-3', vin: 'V3', vehicleNumber: 'F-3', plate: null, plateGroupId: null, isConflict: false }],
         filtered: { items: [OPEN, OTHER], nextCursor: null, total: 2, totalIsEstimate: false },
       } as never,

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Anchor, Group, Loader, NumberInput, Paper, Stack, Table, Text, TextInput } from '@mantine/core'
+import { useState } from 'react'
+import { Anchor, Group, NumberInput, Stack, Text, TextInput } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, SearchPicker, type SearchPickerColumn } from '@nexotec/ui-kit'
 import { api } from '../../api/client'
 import type { PackageArticleChoice } from '../../api/types'
 import { useFieldHint } from '../../hooks/useFieldHint'
@@ -18,15 +19,12 @@ export interface ChosenArticle {
   active: boolean
 }
 
-/** The search waits for a pause in typing, as D13's does. */
-function useDebounced(value: string, delayMs = 300): string {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs)
-    return () => clearTimeout(timer)
-  }, [value, delayMs])
-  return debounced
-}
+/** The hit table's columns: our number, the name, the unit. */
+const HIT_COLUMNS: SearchPickerColumn<PackageArticleChoice>[] = [
+  { key: 'number', mono: true, render: (hit) => hit.number },
+  { key: 'name', render: (hit) => hit.name },
+  { key: 'unit', dimmed: true, render: (hit) => hit.unitName },
+]
 
 /**
  * KAN-964 PR-6 — an article position of a service package (slice 2, section 3.10; check 151):
@@ -56,7 +54,8 @@ export function PackageArticleFields({
   const hint = useFieldHint()
   const [query, setQuery] = useState('')
   const [searching, setSearching] = useState(article === null)
-  const q = useDebounced(query.trim())
+  // The search waits for a pause in typing, as D13's does (KAN-1142: the kit's SearchPicker).
+  const [q] = useDebouncedValue(query.trim(), 300)
   const search = useQuery({
     queryKey: ['service-catalogue', dealershipId, 'articles', q],
     queryFn: () =>
@@ -106,36 +105,23 @@ export function PackageArticleFields({
         </Group>
       ) : (
         <Stack gap="xs">
-          <TextInput
+          <SearchPicker<PackageArticleChoice>
             label={t('serviceCatalogue.dialog.articleSearch')}
             placeholder={t('serviceCatalogue.dialog.articleSearchPlaceholder')}
             required
-            value={query}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            rightSection={search.isFetching ? <Loader size="xs" /> : null}
+            query={query}
+            onQueryChange={setQuery}
+            searching={search.isFetching}
             error={search.isError ? t('serviceCatalogue.dialog.articleSearchError') : missingArticle}
-            data-autofocus
+            answered={q !== '' && search.isSuccess}
+            emptyLabel={t('serviceCatalogue.dialog.noArticleHits')}
+            hits={hits}
+            hitKey={(hit) => hit.articleId}
+            onPick={choose}
+            columns={HIT_COLUMNS}
+            maxHeight={200}
+            hitsTestId="package-article-hits"
           />
-          {q !== '' && search.isSuccess && hits.length === 0 && (
-            <Text fz="xs" c="dimmed">
-              {t('serviceCatalogue.dialog.noArticleHits')}
-            </Text>
-          )}
-          {hits.length > 0 && (
-            <Paper withBorder radius="sm" mah={200} style={{ overflowY: 'auto' }}>
-              <Table highlightOnHover verticalSpacing={6} data-testid="package-article-hits">
-                <Table.Tbody>
-                  {hits.map((hit) => (
-                    <Table.Tr key={hit.articleId} onClick={() => choose(hit)} style={{ cursor: 'pointer' }}>
-                      <Table.Td ff="monospace">{hit.number}</Table.Td>
-                      <Table.Td>{hit.name}</Table.Td>
-                      <Table.Td c="dimmed">{hit.unitName}</Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Paper>
-          )}
         </Stack>
       )}
       <Group grow align="flex-start">

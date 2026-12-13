@@ -178,7 +178,7 @@ class WorkshopJobRead(CamelModel):
     vehicle_id: uuid.UUID | None
     vehicle_label: str
     # The car's current plate, only from `GET /technician/jobs/{id}` while the car is in the
-    # house and the order open (ADR-085 amended: audited, not counted); else null.
+    # house and the order open; else null.
     plate: str | None = None
     car_here: bool
     job_id: uuid.UUID
@@ -233,7 +233,7 @@ class PlannedSlotRead(CamelModel):
 
 class WorkshopJobCardRead(CamelModel):
     """A card of P1 or of the search: the job, its order and car, his plan of today. The plate
-    only while the car is in the house and the order open (ADR-085 amended)."""
+    only while the car is in the house and the order open."""
 
     job_id: uuid.UUID
     job_name: str

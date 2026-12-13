@@ -26,18 +26,13 @@ from app.vehicle.services.plate import (
     check_plate_recording,
     record_plate,
 )
-from app.vehicle.services.plate_read_guard import may_name_plate_holders
 
 logger = logging.getLogger(__name__)
-
-HOLDERS_PURPOSE = "invoice_plate_refused"
 
 
 def check_plate_handover(
     db: Session,
     *,
-    actor_id: uuid.UUID,
-    tenant_id: uuid.UUID,
     group_id: uuid.UUID,
     vehicle_id: uuid.UUID,
     plate: str,
@@ -47,45 +42,22 @@ def check_plate_handover(
 ) -> PlateRecordingCheck:
     """Would recording this plate on the sold car be refused? Raises what
     `record_plate` would (422 spelling; 409 `plate_current_on_other_vehicle`
-    until `move_from` answers for the cars named; a stale version), else
-    returns the plate in its stored spelling.
-
-    Naming the group's other car(s) is a plate read (ADR-085): the refusal
-    passes them through the plate-read guard, audited and counted against
-    the actor's limit exactly as Vehicle 360's «Kontrollschild erfassen»
-    does; past the limit it carries `holdersWithheld` instead. The guard
-    commits its audit rows, so the caller hands this a session of its own.
-    """
+    naming the group's other car(s) until `move_from` answers for them; a
+    stale version), else returns the plate in its stored spelling. Reads
+    only: naming the cars is no limited or audited plate read (KAN-1129,
+    superseding ADR-085)."""
 
     if db.get(VehicleMdm, vehicle_id) is None:
         raise NotFoundError(f"Vehicle {vehicle_id} was not found.")
-    try:
-        return check_plate_recording(
-            db,
-            vehicle_id=vehicle_id,
-            group_id=group_id,
-            plate=plate,
-            canton=canton,
-            valid_from=valid_from,
-            move_from=move_from,
-        )
-    except ConflictError as exc:
-        details = exc.details or {}
-        holders = details.get("holders")
-        if holders:
-            db.rollback()
-            allowed = may_name_plate_holders(
-                db,
-                actor_id=actor_id,
-                tenant_id=tenant_id,
-                vehicle_ids=[uuid.UUID(holder["vehicleId"]) for holder in holders],
-                purpose=HOLDERS_PURPOSE,
-            )
-            if not allowed:
-                exc.details = {key: value for key, value in details.items() if key != "holders"} | {
-                    "holdersWithheld": True
-                }
-        raise
+    return check_plate_recording(
+        db,
+        vehicle_id=vehicle_id,
+        group_id=group_id,
+        plate=plate,
+        canton=canton,
+        valid_from=valid_from,
+        move_from=move_from,
+    )
 
 
 def record_plate_on_invoice_requested(

@@ -15,7 +15,6 @@ from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import require_write
-from app.core.sorting import SortField
 from app.db import get_db
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import (
@@ -35,23 +34,11 @@ from app.vehicle.services import plate as plate_service
 from app.vehicle.services import vehicle_grid
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
 from app.vehicle.services.merge import merge_vehicle_records
-from app.vehicle.services.plate_read_guard import read_plate_history
 from app.vehicle.services.search import filter_vehicles, resolve_identifier
 from app.vehicle.services.stock_holding import held_stock_item
 
 router = APIRouter(tags=["vehicle-mdm"], route_class=IdempotentRoute)
 settings = get_settings()
-
-# KAN-461 PR-3: every column sorts and filters through the one registry
-# (services/vehicle_grid.py; app.core.list_query), and the search's default
-# order is the registry's `DEFAULT_VEHICLE_SORT`, not this. This hand-built
-# copy of it is read only by test_sorted_cursor_must_match_sort.py's check
-# of the fixed default orders, as Stock and Contacts keep theirs. Vehicle
-# numbers are allocated in creation order, so the order is the list's
-# previous one, on an index.
-_DEFAULT_VEHICLE_MDM_SORT = [
-    SortField(api_name="vehicleNumber", column=VehicleMdm.vehicle_number, direction="asc", nullable=False)
-]
 
 
 @router.get(
@@ -126,28 +113,12 @@ def search_vehicles(
 
 
 def _search_hit(db: Session, vehicle: VehicleMdm, principal: Principal) -> VehicleSearchHit:
-    """The resolved vehicle plus its Kontrollschild valid today (KAN-82) —
-    read through this one car's own plate history, the targeted read the
-    non-enumerability rule allows (ADR-039), never a plate listing. That
-    read is audited and limited like the Plates tab (KAN-231); past the
-    limit the hit still resolves, with the plate withheld.
-    """
+    """The resolved vehicle plus its Kontrollschild valid today (KAN-82, the Swiss day) in
+    the caller's group's register — a plain read (KAN-1129, superseding ADR-085)."""
 
     read = VehicleMdmRead.model_validate(vehicle, from_attributes=True)
-    plates = read_plate_history(
-        db,
-        actor_id=principal.user_id,
-        tenant_id=principal.tenant_id,
-        group_id=principal.group_id,
-        vehicle_id=vehicle.id,
-        purpose="search_hit",
-    )
-    if plates is None:
-        return VehicleSearchHit(**read.model_dump(), current_plate=None, current_plate_withheld=True)
-    today = plate_service.swiss_today()  # KAN-467: the Swiss day, never the UTC one
-    current_plate = next(
-        (row.plate for row in plates if row.valid_from <= today and (row.valid_to is None or row.valid_to >= today)),
-        None,
+    current_plate = plate_service.current_plates(db, group_id=principal.group_id, vehicle_ids=[vehicle.id]).get(
+        vehicle.id
     )
     return VehicleSearchHit(**read.model_dump(), current_plate=current_plate)
 

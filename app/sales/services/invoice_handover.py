@@ -4,8 +4,8 @@ merged once into «Rechnung generieren»" — so it belongs to the invoicing
 step, not to a screen of its own).
 
 Sales stores no plate. It asks vehicle-mdm whether the plate can be recorded
-on the car (a read, on a session of its own: naming the group's other car is
-an audited plate read that commits its audit rows), and hands the answer on
+on the car (a read, on a short-lived session of its own; naming the group's
+other car is a plain read since KAN-1129), and hands the answer on
 in `sales.contract.invoice_requested`, whose vehicle consumer records it
 (`app/vehicle/consumers.py`). A plate current on another car of the group is
 refused until the user confirms the move (Anto, 2026-11-01: ask, as Vehicle
@@ -79,8 +79,6 @@ def handover_payload(
     vehicle: dict = {"vehicleId": None, "vin": None}
     if contract.stock_item_id is not None:
         vehicle = get_stock_item_vehicle(db, tenant_id=contract.tenant_id, stock_item_id=contract.stock_item_id)
-    if actor_id is None:
-        raise ValueError("A plate hand-over is requested by a person: the plate-read guard needs the actor.")
     if vehicle["vehicleId"] is None:
         raise ConflictError(
             f"The vehicle of contract {contract.contract_number} has no vehicle record to carry a plate.",
@@ -91,8 +89,6 @@ def handover_payload(
     try:
         check = check_plate_handover(
             short_lived,
-            actor_id=actor_id,
-            tenant_id=contract.tenant_id,
             group_id=group_id,
             vehicle_id=vehicle["vehicleId"],
             plate=plate.plate,
