@@ -23,7 +23,10 @@ ruling 93): on arrival that surplus lies on the list «Teile ohne Auftrag»
 **The journal** (`parts_purchase_movement`) is append-only at the database (ADR-276): every
 order, arrival, arrival taken back and new expected date, with its quantity, its value, who and
 when. A mistake is corrected by a new movement — an arrival taken back names the arrival it
-reverses, once.
+reverses, once. Pieces that leave the list «Teile ohne Auftrag» (KAN-1006 PR-2, section 3.6) are
+movements of the journal too, naming the list's row they left: **written off** (numbered from
+Platform's range «Abschreibung», with a reason, a name and a time; ruling 193, check 206) or
+**taken from the list** for another order's line (the share they now lie in).
 
 **Value** (ADR-274 (6)): a quantity has three decimals and a price four (ADR-261), so a value is
 kept exactly at seven (`Numeric(24, 7)`) and never rounded before the edge. A part arrived
@@ -91,6 +94,9 @@ class MovementKind(str, enum.Enum):
     ARRIVED = "arrived"
     ARRIVAL_TAKEN_BACK = "arrival_taken_back"
     EXPECTED_DATE_CHANGED = "expected_date_changed"
+    # KAN-1006 PR-2: pieces leave the list «Teile ohne Auftrag».
+    WRITTEN_OFF = "written_off"
+    TAKEN_FROM_LIST = "taken_from_list"
 
 
 class PartsPurpose(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampMixin, Base):
@@ -240,9 +246,11 @@ class PurchaseShare(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, Timestamp
 
 
 class PartWithoutOrder(PrimaryKeyMixin, PartsTenantMixin, TimestampMixin, Base):
-    """Pieces on the list «Teile ohne Auftrag» (section 3.6). In this pull request only the surplus
-    of an arrival (ruling 93, check 111); the list's screen, «use for another order» and «write off»
-    come with KAN-1006's next pull request, and with them the quantity that leaves the row."""
+    """Pieces on the list «Teile ohne Auftrag» (section 3.6): the surplus of an arrival (ruling 93,
+    check 111); a part that lost its order comes with KAN-1006's «when plans change». `quantity` and
+    `value` are what still lies there: a write-off or a part taken for another order lowers them
+    and writes its movement (`PurchaseMovement.part_without_order_id`), at the arrival's unit value,
+    so the value stays exactly quantity × that unit value."""
 
     __tablename__ = "parts_part_without_order"
     __table_args__ = (
@@ -317,6 +325,44 @@ class PurchaseMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
             "(kind = 'expected_date_changed') = (expected_date IS NOT NULL)",
             name="ck_parts_purchase_movement_expected_date",
         ),
+        ForeignKeyConstraint(
+            ["part_without_order_id", "tenant_id"],
+            ["parts_part_without_order.id", "parts_part_without_order.tenant_id"],
+            name="fk_parts_purchase_movement_part_without_order",
+            ondelete="RESTRICT",
+            # The list's row names the arrival that brought it: a cycle between the two tables,
+            # broken for table ordering by adding this key after both exist.
+            use_alter=True,
+        ),
+        ForeignKeyConstraint(
+            ["reason_id", "tenant_id"],
+            ["parts_reason.id", "parts_reason.tenant_id"],
+            name="fk_parts_purchase_movement_reason",
+            ondelete="RESTRICT",
+        ),
+        # A write-off's number is the Betrieb's once (check 206).
+        Index(
+            "uq_parts_purchase_movement_document_number",
+            "tenant_id",
+            "document_number",
+            unique=True,
+            postgresql_where=text("document_number IS NOT NULL"),
+            sqlite_where=text("document_number IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "(kind IN ('written_off', 'taken_from_list')) = (part_without_order_id IS NOT NULL)",
+            name="ck_parts_purchase_movement_from_list",
+        ),
+        CheckConstraint(
+            "(kind = 'written_off') = (document_number IS NOT NULL)", name="ck_parts_purchase_movement_document_number"
+        ),
+        CheckConstraint(
+            "(kind = 'written_off') = (reason_label IS NOT NULL)", name="ck_parts_purchase_movement_reason_label"
+        ),
+        CheckConstraint("reason_id IS NULL OR kind = 'written_off'", name="ck_parts_purchase_movement_reason"),
+        CheckConstraint(
+            "kind <> 'taken_from_list' OR share_id IS NOT NULL", name="ck_parts_purchase_movement_taken_share"
+        ),
     )
 
     purchase_order_line_id: Mapped[uuid.UUID] = mapped_column(GUID(), nullable=False, index=True)
@@ -334,6 +380,15 @@ class PurchaseMovement(PrimaryKeyMixin, PartsTenantMixin, Base):
     expected_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
     # The purpose's sequence the call carried (ADR-273 (3)); none for a call naming no purpose.
     sequence: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Written off or taken from the list: the list's row the pieces left (KAN-1006 PR-2); the
+    # quantity is `quantity_surplus` for a write-off and `quantity_to_share` for a part taken.
+    part_without_order_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
+    # A write-off's number (range «Abschreibung», check 206) and its reason: one of the Betrieb's
+    # write-off reasons, or typed while that list is empty (ruling 202); the label is the reason's
+    # name as it stood, kept for good.
+    document_number: Mapped[str | None] = mapped_column(String(NUMBER_LENGTH), nullable=True, info=IDENTIFIER_TEXT)
+    reason_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
+    reason_label: Mapped[str | None] = mapped_column(String(LABEL_LENGTH), nullable=True)
     actor_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
     )

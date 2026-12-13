@@ -13,7 +13,8 @@ A piece that arrived **without a purchase price** (check 134) has no value; it i
 spot as «cost unknown», never as zero, and compared as such: a system that priced it at zero, or
 at the line's price, is a difference.
 
-KAN-1006 PR-1 brings the places a part bought for an order passes (the order shelf, the list).
+KAN-1006 PR-1 brings the places a part bought for an order passes (the order shelf, the list);
+PR-2 the ways off the list — written off, and to another order's line — each through `move`.
 The shelf's value (`AveragePriceTally`), bookings out, returns, write-offs and value differences
 join with the tickets that build them (KAN-965, KAN-1007, KAN-966), each through `move`.
 """
@@ -80,6 +81,27 @@ class MoneyTally:
             value = amount * as_fraction(unit_price)
             spot[1] -= value
             self.bought -= value
+
+    def move(self, source: Key, target: Key, quantity: Quantity, unit_price: Quantity | None) -> None:
+        """Pieces change place inside the house at the price they came with (decision 221): what was
+        bought does not change, the value goes with them (KAN-1006 PR-2: written off, taken from the
+        list for another order)."""
+
+        amount = as_fraction(quantity)
+        held, to = self._spot(source), self._spot(target)
+        if amount <= 0 or held[0] < amount:
+            raise TallyError(f"only {held[0]} lie at {source!r}; {quantity!r} cannot move")
+        held[0] -= amount
+        to[0] += amount
+        if unit_price is None:
+            if held[2] < amount:
+                raise TallyError(f"only {held[2]} pieces without a price lie at {source!r}")
+            held[2] -= amount
+            to[2] += amount
+        else:
+            value = amount * as_fraction(unit_price)
+            held[1] -= value
+            to[1] += value
 
     def balance(self) -> Fraction:
         """bought − Σ every place's value: zero, or a Rappen was created or lost."""

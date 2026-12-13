@@ -66,6 +66,9 @@ MODULE_OF: dict[NumberRangeDocumentType, ModuleCode] = {
     # Every Betrieb with Aftersales orders parts for its orders, with or without the switch «Parts»
     # (ruling 190, ADR-279; KAN-1006 draws from it, ADR-356).
     DocumentType.PARTS_ORDER: ModuleCode.AFTERSALES,
+    # A part on the list «Teile ohne Auftrag» is written off in every Betrieb with Aftersales,
+    # with or without the switch «Parts» (section 3.19; KAN-1006 PR-2).
+    DocumentType.PARTS_WRITE_OFF: ModuleCode.AFTERSALES,
 }
 
 
@@ -91,6 +94,7 @@ SEEDS: dict[NumberRangeDocumentType, Seed] = {
     DocumentType.PARTS_ORDER: Seed("TB-{year}-{counter:5}", True),
     DocumentType.WORKSHOP_JOB: Seed("WA-{year}-{counter:5}", True),
     DocumentType.STOCK_NUMBER: Seed("S-{counter:6}", False),
+    DocumentType.PARTS_WRITE_OFF: Seed("AS-{year}-{counter:5}", True),
 }
 
 # A document type whose documents do not know their site yet cannot print
@@ -285,7 +289,7 @@ def new_range(dealership_id: uuid.UUID, document_type: NumberRangeDocumentType, 
 
 
 def seed_number_ranges(db: Session, *, dealership_id: uuid.UUID, actor_id: uuid.UUID | None) -> None:
-    """A new Betrieb's eleven ranges, with the neutral seeds (onboarding)."""
+    """A new Betrieb's ranges, one per document type, with the neutral seeds (onboarding)."""
 
     for document_type in DocumentType:
         db.add(new_range(dealership_id, document_type, actor_id))

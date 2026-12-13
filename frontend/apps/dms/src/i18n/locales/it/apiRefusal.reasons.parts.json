@@ -60,5 +60,12 @@
   "parts_supplier_role_required": "Questo contatto non ha il ruolo «Fornitore». I suoi dati ricambi si possono modificare solo quando lo ha.",
   "parts_target_below_minimum": "La scorta obiettivo ({{target}}) non può essere inferiore alla scorta minima ({{minimum}}).",
   "parts_unit_fractions_held": "{{articles}} articolo/i in questa unità hanno una quantità con decimali (contenuto della confezione, scorta minima o scorta obiettivo). Li corregga prima; poi l'unità ammetterà solo numeri interi.",
-  "parts_unit_unknown": "Questa unità non esiste (più) nell'azienda. Ne scelga un'altra."
+  "parts_unit_unknown": "Questa unità non esiste (più) nell'azienda. Ne scelga un'altra.",
+  "parts_write_off_reason_required": "Indichi un motivo per l'ammortamento.",
+  "parts_write_off_reason_from_list": "Scelga uno dei motivi di ammortamento dell'azienda.",
+  "parts_write_off_reason_unknown": "Questo motivo non è tra i motivi di ammortamento dell'azienda.",
+  "parts_write_off_reason_too_long": "Il motivo è troppo lungo.",
+  "parts_without_order_quantity_above_list": "Nella lista ci sono meno pezzi di quelli indicati.",
+  "parts_without_order_other_article": "Il pezzo della lista è un articolo diverso da quello della posizione.",
+  "parts_without_order_other_location": "Il pezzo della lista si trova in un'altra sede rispetto all'ordine."
 }

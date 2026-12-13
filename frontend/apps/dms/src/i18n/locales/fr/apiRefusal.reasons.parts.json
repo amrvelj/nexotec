@@ -60,5 +60,12 @@
   "parts_supplier_role_required": "Ce contact n'a pas le rôle «Fournisseur». Ses données de pièces ne peuvent être modifiées que lorsqu'il l'a.",
   "parts_target_below_minimum": "Le stock cible ({{target}}) ne peut pas être inférieur au stock minimum ({{minimum}}).",
   "parts_unit_fractions_held": "{{articles}} article(s) de cette unité ont une quantité avec décimales (contenu du conditionnement, stock minimum ou stock cible). Corrigez-les d'abord ; l'unité n'admettra ensuite que des nombres entiers.",
-  "parts_unit_unknown": "Cette unité n'existe pas (ou plus) dans l'entreprise. Choisissez-en une autre."
+  "parts_unit_unknown": "Cette unité n'existe pas (ou plus) dans l'entreprise. Choisissez-en une autre.",
+  "parts_write_off_reason_required": "Indiquez un motif pour l'amortissement.",
+  "parts_write_off_reason_from_list": "Choisissez l'un des motifs d'amortissement de l'entreprise.",
+  "parts_write_off_reason_unknown": "Ce motif ne fait pas partie des motifs d'amortissement de l'entreprise.",
+  "parts_write_off_reason_too_long": "Le motif est trop long.",
+  "parts_without_order_quantity_above_list": "La liste contient moins de pièces que la quantité indiquée.",
+  "parts_without_order_other_article": "La pièce de la liste est un autre article que celui de la position.",
+  "parts_without_order_other_location": "La pièce de la liste se trouve sur un autre site que l'ordre."
 }

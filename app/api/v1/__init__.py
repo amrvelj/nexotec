@@ -36,6 +36,7 @@ from app.parts.api.article_shelf import router as parts_article_shelf_router
 from app.parts.api.articles import router as parts_articles_router
 from app.parts.api.master_data import router as parts_master_data_router
 from app.parts.api.suppliers import router as parts_suppliers_router
+from app.parts.api.without_order import router as parts_without_order_router
 from app.planning.api.bookings import router as planning_bookings_router
 from app.planning.api.resources import router as planning_resources_router
 from app.platform.administration.api.area_settings import router as area_settings_router
@@ -114,6 +115,7 @@ api_v1_router.include_router(planning_bookings_router)
 api_v1_router.include_router(parts_master_data_router)
 api_v1_router.include_router(parts_suppliers_router)
 api_v1_router.include_router(parts_articles_router)
+api_v1_router.include_router(parts_without_order_router)
 api_v1_router.include_router(parts_article_shelf_router)
 api_v1_router.include_router(contact_groups_router)
 api_v1_router.include_router(role_read_access_router)

@@ -60,5 +60,12 @@
   "parts_supplier_role_required": "Dieser Kontakt hat die Rolle «Lieferant» nicht. Seine Teiledaten lassen sich erst ändern, wenn er sie hat.",
   "parts_target_below_minimum": "Der Sollbestand ({{target}}) darf nicht unter dem Mindestbestand ({{minimum}}) liegen.",
   "parts_unit_fractions_held": "{{articles}} Artikel in dieser Einheit haben eine Menge mit Nachkommastellen (Gebindeinhalt, Mindest- oder Sollbestand). Korrigieren Sie diese zuerst, dann nimmt die Einheit nur ganze Zahlen.",
-  "parts_unit_unknown": "Diese Einheit gibt es im Betrieb nicht (mehr). Wählen Sie eine andere."
+  "parts_unit_unknown": "Diese Einheit gibt es im Betrieb nicht (mehr). Wählen Sie eine andere.",
+  "parts_write_off_reason_required": "Geben Sie einen Grund für die Abschreibung an.",
+  "parts_write_off_reason_from_list": "Wählen Sie einen der Abschreibungsgründe des Betriebs.",
+  "parts_write_off_reason_unknown": "Dieser Grund ist keiner der Abschreibungsgründe des Betriebs.",
+  "parts_write_off_reason_too_long": "Der Grund ist zu lang.",
+  "parts_without_order_quantity_above_list": "Auf der Liste liegen weniger Teile, als Sie angegeben haben.",
+  "parts_without_order_other_article": "Das Teil auf der Liste ist ein anderer Artikel, als die Position braucht.",
+  "parts_without_order_other_location": "Das Teil auf der Liste liegt an einem anderen Standort als der Auftrag."
 }

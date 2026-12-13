@@ -40,7 +40,8 @@
     "service_order": "Serviceauftrag",
     "parts_order": "Teilebestellung",
     "workshop_job": "Werkstattauftrag",
-    "stock_number": "Lagernummer"
+    "stock_number": "Lagernummer",
+    "parts_write_off": "Abschreibung"
   },
   "confirm": {
     "button": "Nummernkreise bestätigen",
