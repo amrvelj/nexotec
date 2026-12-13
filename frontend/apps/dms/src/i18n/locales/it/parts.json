@@ -275,7 +275,7 @@
   "withoutOrder": {
     "title": "Ricambi senza ordine",
     "subtitle": "Ricambi che non appartengono più a nessun ordine: ciò che una confezione ha portato oltre le posizioni. Qui Lei ammortizza un ricambio.",
-    "searchPlaceholder": "Cerchi articolo, ordinazione, fornitore o ordine",
+    "searchPlaceholder": "Cerchi articolo, ordinazione, fornitore, ordine o sede",
     "allView": "Tutti i ricambi",
     "none": "Nessun ricambio senza ordine",
     "noneHint": "Ciò che una confezione porta oltre le posizioni appare qui.",

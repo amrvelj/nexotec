@@ -3,6 +3,7 @@ paths:
   - "app/parts/models/purchase.py"
   - "app/parts/services/purchase*.py"
   - "app/parts/services/supplier_references.py"
+  - "app/parts/services/without_order.py"
   - "tests/parts/purchase_support.py"
   - "tests/parts/test_kan1006_*.py"
   - "tests/parts/tally/purchases.py"

@@ -275,7 +275,7 @@
   "withoutOrder": {
     "title": "Pièces sans ordre",
     "subtitle": "Pièces qui n'appartiennent plus à aucun ordre : ce qu'un emballage a apporté en plus des positions. Ici, vous amortissez une pièce.",
-    "searchPlaceholder": "Rechercher article, commande, fournisseur ou ordre",
+    "searchPlaceholder": "Rechercher article, commande, fournisseur, ordre ou site",
     "allView": "Toutes les pièces",
     "none": "Aucune pièce sans ordre",
     "noneHint": "Ce qu'un emballage apporte en plus des positions apparaît ici.",

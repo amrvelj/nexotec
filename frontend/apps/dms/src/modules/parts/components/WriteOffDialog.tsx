@@ -6,6 +6,7 @@ import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import type { PartsReasonRead, PartWithoutOrderRead, PartWriteOffCreate, PartWriteOffRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useFieldHint } from '../../../hooks/useFieldHint'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { plainQuantity } from '../partsOptions'
@@ -26,6 +27,7 @@ interface WriteOffDialogProps {
 export function WriteOffDialog({ row, reasonsListed, onClose, onDone }: WriteOffDialogProps) {
   const { t } = useTranslation()
   const { activeDealership } = useAuth()
+  const hint = useFieldHint()
   const dealershipId = activeDealership?.id ?? ''
   const [quantity, setQuantity] = useState('')
   const [reasonId, setReasonId] = useState<string | null>(null)
@@ -108,8 +110,7 @@ export function WriteOffDialog({ row, reasonsListed, onClose, onDone }: WriteOff
           />
         ) : (
           <TextInput
-            label={t('parts.withoutOrder.writeOff.reasonTyped')}
-            description={t('parts.withoutOrder.writeOff.reasonTypedHint')}
+            {...hint(t('parts.withoutOrder.writeOff.reasonTyped'), t('parts.withoutOrder.writeOff.reasonTypedHint'))}
             value={reasonText}
             onChange={(event) => setReasonText(event.currentTarget.value)}
             maxLength={200}

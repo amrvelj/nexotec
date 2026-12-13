@@ -380,3 +380,28 @@ def test_another_betriebs_row_is_not_found_for_a_write_off_or_a_take(client, db_
         )
     db_session.rollback()
     assert _places(db_session, g)["without_order"][0] == Decimal(2)
+
+
+def test_the_car_refusal_of_the_orders_call_rolls_back_itself(db_session, g):
+    """As «Bestellt» does (parts-purchase.md): refused before anything is written, the purpose's
+    lock given back — the session holds no transaction after the 409."""
+
+    reference = uuid.uuid4()
+    car, other_car = uuid.uuid4(), uuid.uuid4()
+    placed = b.order(db_session, g, b.line(g.pads, "10", b.share(g.purpose(reference, vehicle_id=car), "8")))
+    b.arrive(db_session, g, reference, placed.shares[0].purchase_order_line_id, "10")
+    row_id = _row_id(db_session, g)
+    with pytest.raises(ConflictError) as refused:
+        parts.assign_to_purpose(
+            db_session,
+            dealership_id=g.dealership_id,
+            actor_id=None,
+            part_without_order_id=row_id,
+            purpose=g.purpose(reference, vehicle_id=other_car),
+            article_id=g.pads,
+            location_id=g.location_id,
+            quantity=Decimal(1),
+            idempotency_key=b.key("from_list"),
+        )
+    assert refused.value.details["reason"] == "parts_purchase_purpose_car_changed"
+    assert not db_session.in_transaction()

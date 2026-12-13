@@ -274,7 +274,7 @@
   "withoutOrder": {
     "title": "Teile ohne Auftrag",
     "subtitle": "Teile, die keinem Auftrag mehr gehören: was eine Packung über die Positionen hinaus gebracht hat. Hier schreiben Sie ein Teil ab.",
-    "searchPlaceholder": "Artikel, Bestellung, Lieferant oder Auftrag suchen",
+    "searchPlaceholder": "Artikel, Bestellung, Lieferant, Auftrag oder Standort suchen",
     "allView": "Alle Teile",
     "none": "Keine Teile ohne Auftrag",
     "noneHint": "Was eine Packung über die Positionen hinaus bringt, erscheint hier.",

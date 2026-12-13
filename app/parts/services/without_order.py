@@ -402,6 +402,8 @@ def assign_to_purpose(
         and None not in (known.vehicle_id, purpose.vehicle_id)
         and known.vehicle_id != purpose.vehicle_id
     ):
+        # Refused before anything is written, and rolled back here, as «Bestellt» does.
+        db.rollback()
         raise _conflict(
             "parts_purchase_purpose_car_changed",
             "This line of the order was bought for another car.",
