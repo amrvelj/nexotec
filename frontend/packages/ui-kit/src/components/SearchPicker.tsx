@@ -45,7 +45,7 @@ export interface SearchPickerProps<T> {
 }
 
 /**
- * KAN-1142 — the form field that picks one record from a server search: type, pause, pick a hit
+ * KAN-1142 (ADR-360) — the form field that picks one record from a server search: type, pause, pick a hit
  * from a short table. The caller supplies the label, the columns, the hits and every string; the
  * kit's `Picker` stays the ranked list of a «which contact? / which vehicle?» dialog with its
  * create path. Here there is no create path — the record is created in its own module — and the
