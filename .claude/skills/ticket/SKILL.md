@@ -149,9 +149,12 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
 
 ## 5. Verify — in this order, after the last code change
 
-1. Tests: red before green where feasible, on the Postgres lane (plain `pytest`).
-2. `scripts/dev/check` until it passes, then commit **everything** (the gate compares trees).
-3. **Independent review:** delegate to the `reviewer` agent with: the ticket URL, the exit
+Review first, then one check (Anto, 2026-12-08, KAN-1087; ADR-359): the review reads the diff and
+needs no passed tests, so a finding no longer costs a full check before the next review.
+
+1. Tests: red before green where feasible, on the Postgres lane (plain `pytest`) — the tests the
+   change touches, not the whole suite. Commit **everything**.
+2. **Independent review** of that commit: delegate to the `reviewer` agent with: the ticket URL, the exit
    criteria verbatim, the range `origin/main..HEAD`, and what you claim is met and not met. It
    ends with `REVIEWED: <sha>` and its verdict, and the verdict counts only for that commit.
    For any Notion obligation (a ticket criterion that is a Notion write, an ADR, and the
@@ -161,16 +164,22 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    of the PRD, the Gap Analysis or the Target Architecture; a full fetch only for a statement
    the search cannot confirm (ADR-157).
    This first review is always a **full review**. Fix its findings (or explain in your reply why
-   a finding is wrong), **commit, re-run `scripts/dev/check`, then run the reviewer again** - as
-   a **re-review** when `scripts/dev/gate review-scope <previously reviewed sha>` allows it
+   a finding is wrong), commit, and run the reviewer again on the fixes - no check in between - until it
+   answers `VERDICT: PASS`. Each round after the first is a **re-review** when
+   `scripts/dev/gate review-scope <previously reviewed sha>` allows it
    (KAN-620): give it, on top of the above, the previous report in full, the previously reviewed
    sha and the range `<that sha>..HEAD`. It then rules only on each previous finding, each
    criterion clause not yet met and the scope of the new commits, and ends with
    `RE-REVIEW OF: <previous sha>` before `REVIEWED:`. When `review-scope` answers `FULL REVIEW`
    (the range touches a preserved file, a migration or a `public.py`, changes more than 150
    lines, or the previous sha is not a reviewed ancestor), brief a full review as the first
-   time. Only `VERDICT: PASS` on the final commit satisfies the gate; a re-review the hook
-   refuses does not.
+   time. A re-review the hook refuses does not count.
+3. `scripts/dev/check` **once**, on the commit the review passed. It passes and nothing changed →
+   that PASS already names the checked commit; go on. Anything changed to make it pass (a fix, a
+   regenerated `schema.d.ts`), a comment included: commit, run the check again, then a
+   **confirming re-review** of the checked commit (`RE-REVIEW OF:` the commit the review passed;
+   it rules on the new commits only). The gate takes only a check of the final tree and a
+   `VERDICT: PASS` naming the final commit — nothing is weaker, only the order changed.
 4. **Screenshot:** run the app in the desktop preview (`.claude/launch.json`: `nexotec-api` +
    `nexotec-frontend`) and screenshot the changed screen — for a fix, the reproduction that no
    longer reproduces; for work without a screen of its own, the nearest visible artefact (the
@@ -185,7 +194,7 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    answer, then `npx playwright screenshot http://localhost:5173/<path> .claude/evidence/<name>.png`
    — the gate records that capture. Stop both servers afterwards.
 
-Any code change after this point invalidates 2–4: redo them.
+Any code change after step 2's PASS invalidates 3–4: check again, confirm again, screenshot again.
 
 **Staging** (KAN-686; Anto, 2026-11-13) is read through Render's connector, never changed: a
 deploy comes from a merge, a data correction goes through the API as a platform_admin. SQL only
