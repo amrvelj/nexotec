@@ -122,10 +122,11 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
 
 ## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
 - Plates are no restricted information: no per-user limit, no refusal, no withheld flag and **no
-  audit row** for a read. Every read of `VehiclePlate` stays in `services/plate.py` and names the
-  caller's group (`test_plate_lookup_is_not_enumerable.py`); the workshop's and the billing
-  package's reads (`vehicle.public.current_plates_in_house`, `current_plate_for_billing_package`)
-  are plain reads too. KAN-1129 PR-2 to PR-5 drop the audit index and show plates on every screen.
+  audit row** for a read. Every query of `VehiclePlate` lives in `services/plate.py` and names the
+  caller's group from the token; the plate routes read through it
+  (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
+  The workshop's and the billing package's reads (`vehicle.public.current_plates_in_house`,
+  `current_plate_for_billing_package`) are plain reads too.
 
 ## Changes and audits
 - A VIN change on a car the caller's Betrieb holds in stock is refused (KAN-667, ADR-160; own Betrieb only, never another's; the
