@@ -261,7 +261,7 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    (`PRD:` and `Gap:` are labels here, not part of the anchor.) **While the PR is open, every
    line names the PR number only, never its head** — the callout, the PRD line and the Gap line;
    «Close after merge» writes the merge commit once in each (Anto, 2026-12-08, «2. a»; KAN-1096).
-   A new push or «Update branch» then edits nothing in Notion. The anchors keep their wording.
+   A new push or «Update branch» rewrites none of these lines. The anchors keep their wording.
    - **PRD status:** one `update_content` on the module's PRD (links in CLAUDE.md) with the PRD
      anchor; your line: `<date> · KAN-<n> · <what shipped, one sentence> · PR #<n> (in review)`.
    - **Gap Analysis, every ticket:** one `update_content` on the Gap Analysis page with the Gap

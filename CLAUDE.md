@@ -72,7 +72,7 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
 - Small PRs. A large change ships as a numbered sequence, each mergeable with green CI; a non-gate tooling-, test-, comment- or doc-only one merges itself (ADR-362).
 - A decision taken while building is an ADR in the Target Architecture, not a PR comment; a defect or open question found then gets its own Kanban ticket at once.
 - **Work is not done when the code merges:** the module PRD's status says what shipped and the
-  Gap Analysis cites the new head — every time, named in the ticket or not, in the same session.
+  Gap Analysis cites the PR, then merge — every time, named in the ticket or not, in the same session.
 - **Notion writes need no click from Anto** (his ruling, 2026-10-11): write directly, and say in one plain sentence which page changed and how. Edit spec pages in place: if an `old_str` no longer matches, re-fetch and edit what is there, never replace the page.
 - Commit messages and PR descriptions are claims. Never round a partial up: say which exit criteria are met and which are **not**, and what you did not verify.
 - "Verified" means a check you ran, on this code — and a screenshot: the changed screen; for a

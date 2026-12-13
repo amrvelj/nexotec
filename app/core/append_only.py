@@ -17,7 +17,7 @@ record (rule 9): the SQLite fast lane carries no trigger, so `refuse_changes` an
 TRUNCATE is not refused: it is what the test harness empties the tables with, and no
 service issues it.
 
-**A door** (KAN-1012): a table whose one sanctioned rewrite runs through one function (the
+**A door** (KAN-1012, ADR-364): a table whose one sanctioned rewrite runs through one function (the
 audit log's redaction, ADR-121) is declared with `door=<name>`. Then every DELETE and every
 UPDATE is refused, except an UPDATE of the `updatable_columns` while that function holds the
 door open — `door_opened(db, <name>)`, a setting local to the transaction, closed again when

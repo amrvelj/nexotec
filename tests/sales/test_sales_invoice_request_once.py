@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import delete, func, select, update
 
-from app.core.append_only import allow_changes, refuse_changes
-from app.core.audit_model import AUDIT_REDACTION_DOOR, AuditEvent
+from app.core.append_only import DOORS, REFUSING_TABLES, allow_changes, refuse_changes
+from app.core.audit_model import AuditEvent
 from app.core.outbox_model import OutboxMessage
 from app.sales.models.contract import SalesContract
 from tests.sales.test_sales_idempotency import _dealership, _invoiceable_contract, _token
@@ -125,7 +125,9 @@ def test_the_migration_stamps_contracts_requested_before_it_from_the_event_log(c
     connection = db_session.connection()
     allow_changes(connection, "audit_event")
     db_session.execute(delete(AuditEvent).where(AuditEvent.entity_id == pre_kan523.id))
-    refuse_changes(connection, "audit_event", updatable_columns=("before", "after"), door=AUDIT_REDACTION_DOOR)
+    refuse_changes(
+        connection, "audit_event", updatable_columns=REFUSING_TABLES["audit_event"], door=DOORS["audit_event"]
+    )
     db_session.execute(update(SalesContract).values(invoice_requested_at=None))
     db_session.commit()
     first_event = db_session.scalar(

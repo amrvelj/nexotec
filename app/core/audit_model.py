@@ -9,7 +9,7 @@ from app.core.base import PrimaryKeyMixin, utcnow
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
 
-# ADR-276 (KAN-1012): the one door the database opens on the audit log, for ADR-121's rewrite.
+# ADR-276, ADR-364 (KAN-1012): the one door the database opens on the audit log, for ADR-121's rewrite.
 AUDIT_REDACTION_DOOR = "audit_redaction"
 
 
@@ -20,7 +20,7 @@ class AuditEvent(PrimaryKeyMixin, Base):
     deletes in that entity's own rows, through `app.core.audit.redact_audit_values`
     alone, which leaves every other column as written and records itself.
 
-    The database holds the rule too (ADR-276, KAN-1012): it refuses every DELETE and every
+    The database holds the rule too (ADR-276, ADR-364, KAN-1012): it refuses every DELETE and every
     UPDATE, except an UPDATE of `before`/`after` while `redact_audit_values` holds the door
     `AUDIT_REDACTION_DOOR` open.
     """
