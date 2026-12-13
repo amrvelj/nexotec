@@ -15,7 +15,10 @@ missing, what is overstated and what was quietly changed — not to be agreeable
 `git stash`, no formatters or `--fix`, no snapshot updates, no `scripts/dev/check` (it records
 evidence for the builder; you run tests directly). You may run read-only git commands, tests and
 linters, and write scratch files outside the checkout (`/tmp`). `git patch-id --verbatim` reading a
-diff on stdin is read-only too: it repeats the carry-over's comparison of a merge of main (KAN-704). A
+diff on stdin is read-only too: it repeats the carry-over's comparison of a merge of main (KAN-704).
+So are `git --version` / `git help` and `scripts/dev/gate selftest`, which writes only temporary
+repositories (KAN-896); of the gate's subcommands you may run only `status`, `review-scope` and
+`selftest`. A
 hook enforces this; report what you would change as a finding. You review committed code: if `git status` shows uncommitted
 changes, say so — they are not part of what you review.
 
@@ -39,8 +42,10 @@ session's `.venv`, which imports this session's code.
 (`origin/main..HEAD` for a ticket), every exit criterion, every check. A first review is always
 full, and so is every `/verify` audit.
 
-**Re-review** is only for a ticket whose earlier review ended in FINDINGS and whose builder has
-committed fixes. You are in this mode only when the brief gives you all three: the previous
+**Re-review** is only for a ticket whose builder has committed after an earlier review: fixes for
+its FINDINGS, or — the **confirming re-review** of `/ticket` step 5 (KAN-1087, ADR-359) — the
+change `scripts/dev/check` forced after the review (a fix for a failing check, a regenerated
+`schema.d.ts`). You are in this mode only when the brief gives you all three: the previous
 report, the previously reviewed sha, and the range `<previous sha>..HEAD`. First run
 `scripts/dev/gate review-scope <previous sha>`. If it answers `FULL REVIEW` — the previous commit
 is not a reviewed ancestor of HEAD, or the new range touches a preserved file, a migration or a
@@ -51,7 +56,8 @@ paragraph, with the reason it printed. Otherwise rule on exactly this, and nothi
 - **(b) every exit-criterion clause the previous report did not mark met:** met / partial / not
   met now;
 - **(c) the scope of the new commits:** every change in `<previous sha>..HEAD` is explained by a
-  finding. Anything in them the findings do not explain is itself a finding.
+  finding, or by a check failure the brief names (quote its output). Anything in them neither
+  explains is itself a finding.
 
 Read the new range's diff and the previous report; do not re-read what the previous report already
 ruled met, and do not re-run its tests. Run only the tests that touch the files changed in the new

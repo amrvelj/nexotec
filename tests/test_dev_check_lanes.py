@@ -112,6 +112,20 @@ def test_pytest_workers_are_capped_by_free_memory(check, cpus, memory, workers):
     assert check.pytest_workers(cpus=cpus, memory_gib=memory) == workers
 
 
+def test_the_cap_compares_with_what_xdist_auto_starts(check, monkeypatch):
+    # `-n auto` counts xdist's way (its env override, physical cores, the CPU affinity), not
+    # os.cpu_count(): measured the other way, the cap could start more workers than `auto` would.
+    monkeypatch.setitem(sys.modules, "psutil", None)  # as on this machine: not installed
+    monkeypatch.setenv("PYTEST_XDIST_AUTO_NUM_WORKERS", "3")
+    monkeypatch.setattr(check.os, "cpu_count", lambda: 16)
+    assert check.xdist_auto_workers() == 3
+    assert check.pytest_workers(memory_gib=9.0) == "auto"  # room for four; auto starts three
+    assert check.pytest_workers(memory_gib=5.0) == "2"
+    monkeypatch.delenv("PYTEST_XDIST_AUTO_NUM_WORKERS")
+    monkeypatch.setattr(check.os, "sched_getaffinity", lambda pid: {0, 1}, raising=False)
+    assert check.xdist_auto_workers() == 2
+
+
 def test_free_memory_is_read_from_meminfo(check, tmp_path):
     meminfo = tmp_path / "meminfo"
     meminfo.write_text("MemTotal:       16000000 kB\nMemAvailable:    5242880 kB\n")
@@ -126,7 +140,7 @@ def test_the_backend_lane_runs_the_capped_worker_count_and_says_so(check, monkey
     monkeypatch.setattr(check, "recreate_db", lambda name: True)
     monkeypatch.setattr(check, "backend_selection", lambda: (None, "whole suite (no map)"))
     monkeypatch.setattr(check, "available_memory_gib", lambda: 5.0)
-    monkeypatch.setattr(check.os, "cpu_count", lambda: 4)
+    monkeypatch.setattr(check, "xdist_auto_workers", lambda: 4)
     assert check.lane_backend(fast=False)
     assert [cmd for cmd in ran if "pytest" in cmd] == [[check.PY, *check.backend_pytest(workers="2")]]
     assert "pytest workers capped at 2 by free memory" in capsys.readouterr().out

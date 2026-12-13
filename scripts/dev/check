@@ -630,7 +630,7 @@ def lane_backend(fast, full=False):
     return ok
 
 
-# KAN-675: what one pytest worker needs, its Postgres backend included. ADR-355 measured the backend
+# KAN-675: what one pytest worker needs, its Postgres backend included. ADR-357 measured the backend
 # lane at a 7.9 GB peak on four workers beside the frontend lane; 2 GiB a worker keeps that machine at
 # four and stops four parallel checks on one machine from starting sixteen.
 WORKER_MEMORY_GIB = 2.0
@@ -648,10 +648,34 @@ def available_memory_gib(meminfo="/proc/meminfo"):
     return None
 
 
+def xdist_auto_workers():
+    """What `-n auto` starts, by pytest-xdist's own rule: PYTEST_XDIST_AUTO_NUM_WORKERS, else
+    psutil's physical cores, else the CPUs this process may run on. The cap compares with this, so
+    it can only lower the count, never raise it (KAN-675)."""
+    env = os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS")
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass  # xdist ignores it too
+    try:
+        import psutil
+    except ImportError:
+        pass
+    else:
+        count = psutil.cpu_count(logical=False) or psutil.cpu_count()
+        if count:
+            return count
+    try:
+        return len(os.sched_getaffinity(0)) or 1
+    except AttributeError:  # the Mac has no sched_getaffinity
+        return os.cpu_count() or 1
+
+
 def pytest_workers(cpus=None, memory_gib=None):
-    """`-n` for the backend lane (KAN-675): one worker per core (`auto`), unless the memory free now
+    """`-n` for the backend lane (KAN-675): what `-n auto` would start, unless the memory free now
     holds fewer - then that many, at least one, and the lane says so."""
-    cpus = cpus or os.cpu_count() or 1
+    cpus = cpus or xdist_auto_workers()
     if memory_gib is None:
         return "auto"
     fit = max(1, int(memory_gib // WORKER_MEMORY_GIB))
