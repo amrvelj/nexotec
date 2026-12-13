@@ -672,7 +672,15 @@ class AutoIDatIdentAdapter:
             body = self._options_page(fz_key, model_year=model_year, page_number=page_number)
             page = parse.parse_options(body)
             options.extend(page)
-            if not page or not parse.has_next_page(body):
+            has_next = parse.has_next_page(body)
+            # KAN-1023: one line per page — the page asked, the rows it held and
+            # `meta`'s counts (KAN-977's shape: counts, never a value) — so the
+            # stored options can be read against the provider's `totalCount`.
+            logger.info(
+                "options of FzKey %s: page[number]=%d answered %d rows, links.next %s, meta: %s",
+                fz_key, page_number, len(page), "present" if has_next else "absent", _meta_shape(body.get("meta")),
+            )
+            if not page or not has_next:
                 break
         else:
             logger.warning(
