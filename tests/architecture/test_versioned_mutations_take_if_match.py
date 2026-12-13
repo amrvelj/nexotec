@@ -109,6 +109,9 @@ POST_WITHOUT_IF_MATCH = {
     "/v1/dealerships/{dealership_id}/parts/reasons": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/parts/articles": _NEW_ROW,
     "/v1/dealerships/{dealership_id}/parts/stock-articles": _NEW_ROW,
+    "/v1/dealerships/{dealership_id}/parts/without-order/{part_without_order_id}/write-off": "a new write-off "
+    "movement (KAN-1006 PR-2); the list's row has no version: the write-off locks it and refuses more than lies "
+    "there (409 `parts_without_order_quantity_above_list`), so two at once cannot take the same piece",
     # KAN-809: a block is a new booking; the bookings it marks «neu einplanen» are the service's, under the booking lock.
     "/v1/dealerships/{dealership_id}/planning/blocks": _NEW_ROW,
     # KAN-818: a new service package (the package is the aggregate; a change is its PUT with If-Match).

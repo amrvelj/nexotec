@@ -37,11 +37,19 @@ own status word is kept in `provider_status`, its error **code** only on
 the call-log row: never its text, never the recipient's number.
 
 **What is written per call**: the delivery row (on a move), and one
-`integration_call_log` row per call that names a connection — operation
+`integration_call_log` row per call that names a connection — a refused one only within the
+guard's per-connection bound, below — with operation
 `status_callback` (Twilio) or `webhook` (Meta), the HTTP status Nexotec
 answered, the provider's numeric error code; no number, no text, and no
 `cost_units` (a report is not a billed request, so the usage view does not
 count it). A call naming no connection (an unknown token) writes nothing.
+
+**How much a refused call can cost** (KAN-1137, `services/webhook_guard.py`):
+an address's refused calls are bounded per minute on one connection or
+token, and over all of them except a target verified in this process (then
+refused before any lookup), a connection's refused calls write at most a bounded number of
+call-log rows per minute, and Meta's App Secret is kept a few minutes per
+connection, so its resolution and audit row happen at most once in that time.
 """
 
 import dataclasses
@@ -74,6 +82,7 @@ from app.integration.models.mail import DeliveryChannel, DeliveryStatus, Message
 from app.integration.models.provider import IntegrationProvider
 from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
 from app.integration.services.gateway import record_call
+from app.integration.services.webhook_guard import GUARD
 from app.integration.settings import public_api_base_url
 
 logger = logging.getLogger(__name__)
@@ -211,9 +220,28 @@ class TwilioCall:
     connection_id: uuid.UUID
 
 
-def authenticate_twilio(db: Session, token: str | None) -> TwilioCall | None:
-    """The delivery whose callback token this is, or None (the 404)."""
+def authenticate_twilio(db: Session, token: str | None, *, client_address: str) -> TwilioCall | None:
+    """The delivery whose callback token this is, or None (the 404). An address that has
+    used up its refused calls on this token (`webhook_guard`) is refused before the lookup."""
 
+    target = _twilio_target(token)
+    if GUARD.address_blocked(client_address, target):
+        return None
+    call = _twilio_call(db, token)
+    if call is None:
+        GUARD.note_refusal(client_address, target)
+    else:
+        GUARD.note_verified(target)
+    return call
+
+
+def _twilio_target(token: str | None) -> str:
+    """What a Twilio callback names, for the refusal bounds: its token's digest, never the token."""
+
+    return "twilio:" + (token_hash(token) if token else "none")
+
+
+def _twilio_call(db: Session, token: str | None) -> TwilioCall | None:
     if not token or _TOKEN.fullmatch(token) is None:
         return None
     row = db.execute(
@@ -235,7 +263,9 @@ def _form(body: bytes) -> Mapping[str, str]:
     return {key: values[0] for key, values in parsed.items() if values}
 
 
-def handle_twilio_report(db: Session, call: TwilioCall, body: bytes) -> bool:
+def handle_twilio_report(
+    db: Session, call: TwilioCall, body: bytes, *, client_address: str, token: str | None
+) -> bool:
     """Applies one Twilio status callback to its delivery. False (the 404,
     nothing changed) when the report names another message or account, or
     the token was used up meanwhile."""
@@ -247,6 +277,7 @@ def handle_twilio_report(db: Session, call: TwilioCall, body: bytes) -> bool:
     )
     if connection is None or delivery is None or delivery.callback_token_hash is None:
         db.rollback()
+        GUARD.note_refusal(client_address, _twilio_target(token))
         return False
     form = _form(body)
     account_sid = (connection.config or {}).get(TWILIO_ACCOUNT_SID_KEY)
@@ -254,7 +285,8 @@ def handle_twilio_report(db: Session, call: TwilioCall, body: bytes) -> bool:
         "AccountSid" in form and form["AccountSid"] != account_sid
     ):
         db.rollback()
-        _log_call(db, connection, operation=TWILIO_OPERATION, started=started, answered=404)
+        if GUARD.note_refusal(client_address, _twilio_target(token), connection.id):
+            _log_call(db, connection, operation=TWILIO_OPERATION, started=started, answered=404)
         return False
     word = form.get("MessageStatus", "")
     word = word if _WORD.fullmatch(word) else ""
@@ -262,6 +294,7 @@ def handle_twilio_report(db: Session, call: TwilioCall, body: bytes) -> bool:
     if delivery.status in _FINAL_FOR_SMS or delivery.status == DeliveryStatus.FAILED:
         # A final report arrived: the token is used up.
         delivery.callback_token_hash = None
+        GUARD.forget_verified(_twilio_target(token))
     db.commit()
     logger.info(
         "integration.delivery_report: twilio report on connection %s (%s)",
@@ -306,10 +339,31 @@ def has_app_secret(db: Session, connection_id: uuid.UUID) -> bool:
 
 
 def answer_meta_challenge(
+    db: Session,
+    connection_id: uuid.UUID,
+    *,
+    mode: str | None,
+    verify_token: str | None,
+    challenge: str | None,
+    client_address: str,
+) -> str | None:
+    """Meta's subscription check: the challenge to echo, or None (the 404). An address that
+    has used up its refused calls on this connection (`webhook_guard`) is refused before the lookup."""
+
+    target = f"meta:{connection_id}"
+    if GUARD.address_blocked(client_address, target):
+        return None
+    answer = _meta_challenge(db, connection_id, mode=mode, verify_token=verify_token, challenge=challenge)
+    if answer is None:
+        GUARD.note_refusal(client_address, target)
+    else:
+        GUARD.note_verified(target)
+    return answer
+
+
+def _meta_challenge(
     db: Session, connection_id: uuid.UUID, *, mode: str | None, verify_token: str | None, challenge: str | None
 ) -> str | None:
-    """Meta's subscription check: the challenge to echo, or None (the 404)."""
-
     if mode != "subscribe" or not verify_token or not challenge or _CHALLENGE.fullmatch(challenge) is None:
         return None
     if _VERIFY_TOKEN.fullmatch(verify_token) is None:
@@ -323,21 +377,29 @@ def answer_meta_challenge(
 
 
 def authenticate_meta(
-    db: Session, connection_id: uuid.UUID, *, body: bytes, signature_header: str | None
+    db: Session, connection_id: uuid.UUID, *, body: bytes, signature_header: str | None, client_address: str
 ) -> IntegrationConnection | None:
     """The connection whose App Secret signed `body`, or None (the 404). A
     refused signature on a known connection is noted on its call log, so a
-    manager whose App Secret is wrong sees the refused calls."""
+    manager whose App Secret is wrong sees the refused calls — up to
+    `webhook_guard`'s bound per connection; an address that has used up its
+    refused calls on this connection is refused before the lookup (KAN-1137)."""
 
+    target = f"meta:{connection_id}"
+    if GUARD.address_blocked(client_address, target):
+        return None
     started = time.monotonic()
     connection = meta_connection(db, connection_id)
     if connection is None or not has_app_secret(db, connection.id):
+        GUARD.note_refusal(client_address, target)
         return None
     if not meta_webhook_signature_valid(db, connection, body=body, signature_header=signature_header):
         db.commit()  # the secret resolution's audit row, if the secret was read
-        _log_call(db, connection, operation=META_OPERATION, started=started, answered=404)
+        if GUARD.note_refusal(client_address, target, connection.id):
+            _log_call(db, connection, operation=META_OPERATION, started=started, answered=404)
         return None
     db.commit()  # the secret resolution's audit row
+    GUARD.note_verified(target)
     return connection
 
 

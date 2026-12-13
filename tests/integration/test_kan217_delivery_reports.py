@@ -30,6 +30,7 @@ from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
 from app.integration.services import delivery_reports, secrets_backend
 from app.integration.services.delivery_reports import next_status
 from app.integration.services.status import IntegrationStatusProvider
+from app.integration.services.webhook_guard import GUARD
 from app.integration.settings import get_integration_settings
 from tests.integration.test_kan217_messaging_providers import _ACCOUNT_SID, _PHONE_NUMBER_ID, _connection, _provider
 from tests.token_support import dealer_group_of
@@ -41,6 +42,14 @@ _SID = "SM" + "0" * 31 + "8"
 _WAMID = "wamid.invented-kan217-pr8"
 _BASE = "https://dms.invented.example"
 _TWILIO_PATH = "/v1/integrations/messaging/twilio-status"
+
+
+@pytest.fixture(autouse=True)
+def _fresh_webhook_guard():
+    # KAN-1137: the refusal bounds and the kept App Secret live in process memory.
+    GUARD.reset()
+    yield
+    GUARD.reset()
 
 
 @pytest.fixture
@@ -311,9 +320,10 @@ def test_a_forged_signature_is_a_404_changes_nothing_and_is_noted_on_the_call_lo
     assert _reload(db_session, delivery).status == DeliveryStatus.SENT
     calls = _calls(db_session, connection)
     assert [(c.capability, c.status, c.http_status) for c in calls] == [("webhook", CallStatus.ERROR, 404)] * 4
-    # The App Secret was read for the two well-formed signatures, each read audited.
+    # The App Secret was read once for the two well-formed signatures, and that read audited: it is
+    # kept a few minutes per connection (KAN-1137).
     audited = db_session.scalars(select(AuditEvent).where(AuditEvent.action == "secret_resolved")).all()
-    assert [(a.entity_id, a.reason) for a in audited] == [(connection.id, "slot=app_secret purpose=delivery_report")] * 2
+    assert [(a.entity_id, a.reason) for a in audited] == [(connection.id, "slot=app_secret purpose=delivery_report")]
 
 
 def test_without_an_app_secret_or_on_an_unknown_connection_every_report_is_the_same_404(client, db_session, app_secret):

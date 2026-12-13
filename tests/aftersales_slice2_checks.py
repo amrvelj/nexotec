@@ -152,7 +152,7 @@ OWNERS: dict[int, tuple[str, ...]] = {
     203: ('KAN-965',),
     204: ('KAN-1008',),
     205: ('KAN-965', 'KAN-969',),
-    206: ('KAN-965', 'KAN-1007', 'KAN-966',),
+    206: ('KAN-965', 'KAN-1007', 'KAN-966', 'KAN-1006',),  # KAN-1006 PR-2: the write-off's number (section 3.6)
     207: ('KAN-1007',),
     208: ('KAN-1007',),
     209: ('KAN-963', 'KAN-1006', 'KAN-1007',),  # KAN-1041: the on-demand and the counted article
@@ -363,6 +363,59 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
     # KAN-1005 PR-6: a job accepted before it had a price takes positions without a new answer.
     ("KAN-1005", 150): (
         "tests/aftersales/test_kan1005_additions.py::test_check_150_a_job_accepted_without_a_price_takes_positions_without_a_new_answer",
+    ),
+    # KAN-1006 PR-1 (Parts' side: the purchase order, the shares, the calls). The order's side —
+    # T9, D17, the phone, the advisor told — comes with the bridge (PR-3) and adds its proofs.
+    ("KAN-1006", 110): (
+        "tests/parts/test_kan1006_purchases.py::test_check_110_the_suppliers_order_number_is_optional_and_a_past_date_is_refused",
+    ),
+    ("KAN-1006", 111): (
+        "tests/parts/test_kan1006_purchases.py::test_check_111_ten_ordered_for_a_line_of_eight_eight_on_the_order_two_on_the_list",
+    ),
+    ("KAN-1006", 112): (
+        "tests/parts/test_kan1006_purchases.py::test_check_112_four_of_ten_arrived_six_still_on_their_way_and_arrived_when_all_are_here",
+    ),
+    # The order number and no customer; the plate on the purchase is plan step 8 (check 222).
+    ("KAN-1006", 115): (
+        "tests/parts/test_kan1006_purchases.py::test_check_115_two_lines_ordered_together_at_one_supplier_are_one_purchase_order_with_the_order_number",
+    ),
+    # The pieces and the money tally over every action of this pull request.
+    ("KAN-1006", 131): (
+        "tests/parts/test_kan1006_tally.py::test_check_131_every_bought_piece_and_every_rappen_lies_in_exactly_one_place",
+        "tests/parts/test_kan1006_tally.py::test_the_comparison_is_live_a_piece_nexotec_drops_stops_the_run",
+        "tests/parts/test_kan1006_tally.py::test_check_131_the_ways_off_the_list_are_each_driven_and_counted",
+        "tests/parts/test_kan1006_without_order_races.py::test_check_131_two_ways_off_the_list_at_once_never_take_the_same_pieces",
+    ),
+    # KAN-1006 PR-2, T11: «use for another order» and «write off» («take on stock» is KAN-1007's).
+    ("KAN-1006", 130): (
+        "tests/parts/test_kan1006_without_order.py::test_check_130_a_part_from_the_list_goes_to_a_line_of_another_order_fully_or_in_part",
+        "tests/parts/test_kan1006_without_order.py::test_check_130_a_write_off_needs_its_right_ruling_193",
+        "tests/parts/test_kan1006_without_order.py::test_check_130_and_206_a_write_off_is_numbered_with_a_reason_a_name_and_a_time",
+    ),
+    ("KAN-1006", 152): (
+        "tests/parts/test_kan1006_without_order.py::test_checks_152_and_153_the_technician_reads_no_list_and_without_purchase_prices_no_cost",
+        "frontend/apps/dms/src/modules/parts/pages/WithoutOrderListPage.render.test.tsx::check 152: the technician, refused the list, sees the refusal and no price",
+    ),
+    ("KAN-1006", 153): (
+        "tests/parts/test_kan1006_without_order.py::test_checks_152_and_153_the_technician_reads_no_list_and_without_purchase_prices_no_cost",
+        "tests/parts/test_kan1006_without_order.py::test_check_153_the_cost_block_is_left_out_for_a_reader_without_purchase_prices",
+        "frontend/apps/dms/src/modules/parts/pages/WithoutOrderListPage.render.test.tsx::check 153: a reader without «see purchase prices» gets no cost, and the screen shows none",
+    ),
+    ("KAN-1006", 206): (
+        "tests/parts/test_kan1006_without_order.py::test_check_130_and_206_a_write_off_is_numbered_with_a_reason_a_name_and_a_time",
+    ),
+    # A repeated call acts once, a lower sequence does nothing; «carried out by the daily repair»
+    # is the instruction rows' (PR-3).
+    ("KAN-1006", 220): (
+        "tests/parts/test_kan1006_purchases.py::test_check_220_a_repeated_call_acts_once",
+        "tests/parts/test_kan1006_purchases.py::test_check_220_a_late_call_with_a_lower_sequence_does_nothing",
+        "tests/parts/test_kan1006_purchase_races.py::test_check_220_the_same_arrival_sent_twice_at_once_acts_once",
+    ),
+    # Goods received for an order and taken back; from the list written off and taken for an order (PR-2).
+    ("KAN-1006", 223): (
+        "tests/parts/test_kan1006_purchases.py::test_check_223_every_goods_movement_states_a_fact_for_finance_in_the_same_step_as_the_movement",
+        "tests/parts/test_kan1006_without_order.py::test_check_223_a_write_off_states_a_fact_for_finance_with_its_number_and_value",
+        "tests/parts/test_kan1006_without_order.py::test_check_130_a_part_from_the_list_goes_to_a_line_of_another_order_fully_or_in_part",
     ),
 }
 

@@ -191,6 +191,49 @@
         "parts_quantity_too_precise"
       ]
     },
+    "app/parts/services/purchases.py::_conflict::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_purchase_arrival_already_taken_back",
+        "parts_purchase_arrival_moved_on",
+        "parts_purchase_article_in_house",
+        "parts_purchase_article_inactive",
+        "parts_purchase_more_than_ordered",
+        "parts_purchase_nothing_on_the_way",
+        "parts_purchase_purpose_car_changed"
+      ]
+    },
+    "app/parts/services/purchases.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_purchase_article_unknown",
+        "parts_purchase_line_without_share",
+        "parts_purchase_order_number_invalid",
+        "parts_purchase_purpose_named_twice",
+        "parts_purchase_quantity_below_shares",
+        "parts_purchase_sequence_invalid",
+        "parts_purchase_supplier_order_number_too_long",
+        "parts_purchase_without_lines"
+      ]
+    },
+    "app/parts/services/without_order.py::_conflict::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_purchase_purpose_car_changed",
+        "parts_without_order_other_article",
+        "parts_without_order_other_location",
+        "parts_without_order_quantity_above_list"
+      ]
+    },
+    "app/parts/services/without_order.py::_refuse::reason": {
+      "kind": "refusal",
+      "values": [
+        "parts_write_off_reason_from_list",
+        "parts_write_off_reason_required",
+        "parts_write_off_reason_too_long",
+        "parts_write_off_reason_unknown"
+      ]
+    },
     "app/planning/services/bookings.py::_raise_refusal::first.reason": {
       "kind": "refusal",
       "hints": {

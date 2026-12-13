@@ -126,8 +126,9 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
 
 ## Number ranges (D-A-17, A-RULE-3, ADR-109) — built
 - **Gapless per legal entity**, one sequence across all its sites; `{location_code}` is a label.
-  One `number_range` row per Betrieb per document type (eleven, the PRD's table; contact numbers
-  stay per group, not here), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
+  One `number_range` row per Betrieb per document type (the PRD's eleven, and «Abschreibung»
+  of a part, `parts_write_off`, from slice 2 section 5 — KAN-1006 PR-2, a range of the module
+  Aftersales; contact numbers stay per group, not here), seeded unfrozen at `create_dealership` (`services/number_range.py::SEEDS`).
 - Pattern: literals `A–Z a–z 0–9 - / . _`, `{year}` (Swiss year), `{location_code}`, exactly one
   `{counter:N}` (N 1–9), at most 16 characters rendered (422 `number_pattern_*`). A yearly reset
   needs `{year}`; an offer may not print `{location_code}` (it knows no site yet); a counter too
@@ -143,4 +144,7 @@ A-RULE-3). Cut from platform.md by KAN-614 (2026-11-10). Last verified against m
   the current value read-only, and states the freeze before the first number. **The offer and the workshop
   order draw from it today** (the offer: no `continue_after` since KAN-540, ADR-159; the workshop order,
   `SERVICE_ORDER`, since KAN-810 — `aftersales/services/service_order.py::create_order`, at the order's
-  location); contracts, stock numbers, workshop jobs and the rest switch in their own tickets.
+  location) and the parts order (`PARTS_ORDER`, «Teilebestellung», a range of the module Aftersales since
+  KAN-1006, ruling 190 — `parts/services/purchases.py::order_for_purposes`) and the write-off of a part
+  (`PARTS_WRITE_OFF`, «Abschreibung», `parts/services/without_order.py::write_off`); contracts, stock numbers, workshop
+  jobs and the rest switch in their own tickets.
