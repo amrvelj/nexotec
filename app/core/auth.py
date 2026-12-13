@@ -110,7 +110,7 @@ SESSION_COOKIE_NAME = "dms_session"
 # The module codes a Betrieb can be entitled to (D-A-04, KAN-198). The enum
 # itself is app.core.permissions.ModuleCode, which imports this module, so the
 # values are repeated here for the "every module" default of
-# create_access_token; tests/test_permission_matrix_mirrors_prd.py asserts
+# create_access_token; tests/platform/test_permission_matrix_mirrors_prd.py asserts
 # the two agree.
 _ALL_MODULE_CODES: frozenset[str] = frozenset({"sales", "aftersales", "parts", "finance", "reporting"})
 
