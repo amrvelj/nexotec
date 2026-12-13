@@ -417,6 +417,19 @@ PROOFS: dict[tuple[str, int], tuple[str, ...]] = {
         "tests/parts/test_kan1006_without_order.py::test_check_223_a_write_off_states_a_fact_for_finance_with_its_number_and_value",
         "tests/parts/test_kan1006_without_order.py::test_check_130_a_part_from_the_list_goes_to_a_line_of_another_order_fully_or_in_part",
     ),
+    # KAN-965 PR-1, the stock row and its journal. 202: the receipts' half (the holds' half is PR-3's).
+    ("KAN-965", 202): (
+        "tests/parts/test_kan965_stock_races.py::test_check_202_two_receipts_at_the_same_moment_both_count",
+        "tests/parts/test_kan965_stock_races.py::test_two_first_receipts_at_the_same_moment_make_one_stock_row",
+    ),
+    # 203: the rule at the shelf's one writer; the goods receipt dialog that calls it is PR-2's.
+    ("KAN-965", 203): (
+        "tests/parts/test_kan965_stock.py::test_check_203_a_receipt_on_a_level_below_zero_writes_the_value_difference",
+    ),
+    # 206: a stock movement is refused by the database; the numbers of receipt and correction are PR-2's.
+    ("KAN-965", 206): (
+        "tests/parts/test_kan965_stock.py::test_check_206_a_stock_movement_cannot_be_changed_or_deleted_in_the_database",
+    ),
 }
 
 # (ticket, check) -> why this ticket has nothing to prove for a check of `EVERY_SCREEN`.
