@@ -764,7 +764,7 @@ def request_invoice(
     moves the user confirmed, and vehicle-mdm's consumer records it. A plate
     the register would refuse is refused here, before anything is written
     (`services/invoice_handover.py`). The request is audited — whether a
-    plate went with it, never its value (ADR-039, ADR-085).
+    plate went with it, never its value (ADR-039).
 
     KAN-539 (Anto, 2026-11-03, option A) — once per contract. The request
     stamps `invoice_requested_at` and bumps the version in the transaction

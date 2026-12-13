@@ -30,7 +30,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - **The plate first** (Anto, 2026-12-02: Aftersales works with the plate): the car's label is
   `«plate» · «brand model type»` (`configuration_car_label`), refreshed nightly from the configuration
   (`order_references`); the plate is the configuration's — the workshop's own data, read through
-  `get_configuration_labels` in the row's Betrieb, **never the plate register** and so without ADR-085's audit.
+  `get_configuration_labels` in the row's Betrieb, **never the plate register**.
   The phone shows it and finds the car by it (`technician_day`, `workshop_read`); the desk finds the car in the
   house by its exact plate (`GET /service-orders/car-in-house?plate=`, spaces and case ignored) so a second order
   joins its stay.

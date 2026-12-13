@@ -141,8 +141,7 @@ export function ConfiguratorOverlay({
   )
   // KAN-1090: the record the save will link is known before the save. A VIN the save sends
   // (a new configuration's, or one typed over the stored one) links the record the server's own
-  // rule names for it — asked here (`GET /configurations/vehicle-link`, which names no plate, so
-  // no plate read counts against the user's limit, ADR-085). A VIN the save leaves as stored, or
+  // rule names for it — asked here (`GET /configurations/vehicle-link`, which names no plate). A VIN the save leaves as stored, or
   // hands to its host (KAN-557: a correction of the same car), keeps the link the server gave.
   const hostKeepsVin = hostOwnsVin != null && configurationId !== null
   const typedVin = draft ? normalisedVin(draft.vin) : null

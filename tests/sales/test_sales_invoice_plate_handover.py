@@ -19,7 +19,6 @@ from sqlalchemy import func, select
 
 from app.core.audit_model import AuditEvent
 from app.core.auth import create_access_token
-from app.core.config import get_settings
 from app.core.consumer import consume_once
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.outbox_model import OutboxMessage
@@ -344,12 +343,9 @@ def test_api_the_refusal_names_the_other_car_and_the_answer_moves_it(client, db_
     assert details["reason"] == "plate_current_on_other_vehicle"
     [holder] = details["holders"]
     assert (holder["vehicleId"], holder["vin"], holder["version"]) == (str(old_car.id), old_car.vin, old.version)
-    # Naming the other car is an audited plate read (ADR-085).
-    assert db_session.scalar(
-        select(func.count()).select_from(AuditEvent).where(
-            AuditEvent.actor_id == user, AuditEvent.entity_id == old_car.id, AuditEvent.reason == "invoice_plate_refused"
-        )
-    ) == 1
+    assert "holdersWithheld" not in details
+    # Naming the other car is a plain read (KAN-1129): the refused request wrote no audit row.
+    assert db_session.scalar(select(func.count()).select_from(AuditEvent).where(AuditEvent.actor_id == user)) == 0
 
     answered = _post(
         client, dealership, contract,
@@ -360,21 +356,6 @@ def test_api_the_refusal_names_the_other_car_and_the_answer_moves_it(client, db_
     assert _invoice_message(db_session, contract).payload["moveFrom"] == [
         {"plateId": holder["plateId"], "version": holder["version"]}
     ]
-
-
-@pytest.mark.usefixtures("app_sessions_on_the_test_engine")
-def test_api_past_the_plate_read_limit_the_refusal_names_no_car(client, db_session, engine, monkeypatch):
-    dealership, contract, _item = _invoiceable_contract(db_session, engine)
-    old_car = _other_car(db_session)
-    seed_plate(db_session, vehicle_id=old_car.id, group_id=dealership.dealer_group_id, plate="ZH 123456")
-    monkeypatch.setattr(get_settings(), "plate_read_limit", 0)
-
-    refused = _post(client, dealership, contract, {"plate": "ZH 123456", "canton": "ZH"})
-    assert refused.status_code == 409, refused.text
-    details = refused.json()["error"]["details"]
-    assert details["reason"] == "plate_current_on_other_vehicle"
-    assert details["holdersWithheld"] is True
-    assert "holders" not in details
 
 
 @pytest.mark.usefixtures("app_sessions_on_the_test_engine")

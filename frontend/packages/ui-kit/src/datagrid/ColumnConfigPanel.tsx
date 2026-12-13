@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@mantine/core";
 import { useEscapeClosesPanel } from "../shell/escapeOwnership";
 import { Columns3, GripVertical, Lock, Pin, PinOff, RotateCcw, Search } from "lucide-react";
@@ -69,15 +69,45 @@ export function ColumnConfigPanel({ registry, layout, onLayoutChange, presets, l
     .filter((entry): entry is ColumnRegistryEntry => Boolean(entry))
     .filter((entry) => !visibleQuery || entry.label.toLowerCase().includes(visibleQuery));
 
-  const move = (id: string, direction: -1 | 1) => {
-    const index = layout.order.indexOf(id);
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= layout.order.length) return;
-    // Moving down means "insert before whatever is now two spots ahead";
-    // moving up means "insert before the thing currently just above it".
-    const beforeId = direction === -1 ? layout.order[targetIndex] : (layout.order[targetIndex + 1] ?? null);
-    onLayoutChange(reorderColumn(layout, id, beforeId));
-  };
+  // KAN-1132 — a row re-renders only when what it shows changes: toggling
+  // one column re-rendered all ~48 rows (measured: 10–11 ms of a 41–46 ms
+  // toggle in the Contacts render test). The rows' handlers are therefore
+  // stable, reading the layout, the caller's callback and the dragged row
+  // from a ref that the commit keeps current — an event always runs after
+  // the commit that rendered its row.
+  const latest = useRef({ layout, onLayoutChange, draggedId });
+  useLayoutEffect(() => {
+    latest.current = { layout, onLayoutChange, draggedId };
+  });
+  const rowActions = useMemo<ColumnPanelRowActions>(
+    () => ({
+      toggleVisible: (entry) => {
+        const { layout: current, onLayoutChange: change } = latest.current;
+        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked)));
+      },
+      togglePinned: (id) => {
+        const { layout: current, onLayoutChange: change } = latest.current;
+        change(togglePinned(current, id));
+      },
+      move: (id, direction) => {
+        const { layout: current, onLayoutChange: change } = latest.current;
+        const index = current.order.indexOf(id);
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= current.order.length) return;
+        // Moving down means "insert before whatever is now two spots ahead";
+        // moving up means "insert before the thing currently just above it".
+        const beforeId = direction === -1 ? current.order[targetIndex] : (current.order[targetIndex + 1] ?? null);
+        change(reorderColumn(current, id, beforeId));
+      },
+      dragStart: (id) => setDraggedId(id),
+      drop: (targetId) => {
+        const { layout: current, onLayoutChange: change, draggedId: dragged } = latest.current;
+        if (dragged && dragged !== targetId) change(reorderColumn(current, dragged, targetId));
+        setDraggedId(null);
+      },
+    }),
+    []
+  );
 
   return (
     <Popover opened={opened} onChange={setOpened} width={320} position="bottom-end" shadow="md" withinPortal>
@@ -149,92 +179,20 @@ export function ColumnConfigPanel({ registry, layout, onLayoutChange, presets, l
         )}
 
         <div role="list" style={{ maxHeight: 320, overflowY: "auto", padding: spacing.xs }}>
-          {orderedEntries.map((entry, index) => {
-            const isHidden = layout.hidden.includes(entry.id);
-            const isPinned = layout.pinnedLeft.includes(entry.id);
-            return (
-              <div
-                key={entry.id}
-                role="listitem"
-                draggable={!visibleQuery}
-                onDragStart={() => setDraggedId(entry.id)}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  if (draggedId && draggedId !== entry.id) onLayoutChange(reorderColumn(layout, draggedId, entry.id));
-                  setDraggedId(null);
-                }}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: spacing.xs,
-                  padding: `${spacing.xs} ${spacing.sm}`,
-                  borderRadius: radius.sm,
-                  opacity: draggedId === entry.id ? 0.4 : 1,
-                }}
-              >
-                <span style={{ color: slate[3], cursor: visibleQuery ? "default" : "grab", display: "flex" }} aria-hidden="true">
-                  <GripVertical size={14} />
-                </span>
-
-                <label style={{ display: "flex", alignItems: "center", gap: spacing.xs, flex: 1, minWidth: 0, fontSize: 13, color: slate[7] }}>
-                  <input
-                    type="checkbox"
-                    checked={!isHidden}
-                    disabled={entry.locked}
-                    onChange={() => onLayoutChange(toggleColumnVisibility(layout, entry.id, Boolean(entry.locked)))}
-                  />
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.label}</span>
-                  {entry.locked && (
-                    <span title={L.lockedTooltip} aria-label={L.lockedTooltip} style={{ display: "flex", color: slate[4] }}>
-                      <Lock size={14} />
-                    </span>
-                  )}
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => onLayoutChange(togglePinned(layout, entry.id))}
-                  aria-label={isPinned ? L.unpin : L.pin}
-                  aria-pressed={isPinned}
-                  disabled={entry.locked}
-                  style={{
-                    border: "none",
-                    background: "none",
-                    cursor: entry.locked ? "default" : "pointer",
-                    color: isPinned ? purple[6] : slate[3],
-                    display: "flex",
-                    opacity: entry.locked ? 0.3 : 1,
-                  }}
-                >
-                  {isPinned ? <PinOff size={14} /> : <Pin size={14} />}
-                </button>
-
-                {/* Keyboard/no-drag fallback for reorder — the grip handle
-                    above needs a pointer; these two never do. */}
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                  <button
-                    type="button"
-                    onClick={() => move(entry.id, -1)}
-                    disabled={index === 0}
-                    aria-label={L.moveUp(entry.label)}
-                    style={{ border: "none", background: "none", cursor: "pointer", color: slate[4], lineHeight: 0.6, fontSize: 10 }}
-                  >
-                    ▲
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => move(entry.id, 1)}
-                    disabled={index === orderedEntries.length - 1}
-                    aria-label={L.moveDown(entry.label)}
-                    style={{ border: "none", background: "none", cursor: "pointer", color: slate[4], lineHeight: 0.6, fontSize: 10 }}
-                  >
-                    ▼
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+          {orderedEntries.map((entry, index) => (
+            <ColumnPanelRow
+              key={entry.id}
+              entry={entry}
+              hidden={layout.hidden.includes(entry.id)}
+              pinned={layout.pinnedLeft.includes(entry.id)}
+              first={index === 0}
+              last={index === orderedEntries.length - 1}
+              dragged={draggedId === entry.id}
+              draggable={!visibleQuery}
+              labels={L}
+              actions={rowActions}
+            />
+          ))}
         </div>
 
         <div style={{ padding: spacing.sm, borderTop: `1px solid ${slate[2]}` }}>
@@ -260,3 +218,113 @@ export function ColumnConfigPanel({ registry, layout, onLayoutChange, presets, l
     </Popover>
   );
 }
+
+interface ColumnPanelRowActions {
+  toggleVisible: (entry: ColumnRegistryEntry) => void;
+  togglePinned: (id: string) => void;
+  move: (id: string, direction: -1 | 1) => void;
+  dragStart: (id: string) => void;
+  drop: (targetId: string) => void;
+}
+
+/** One column's row in the panel: show/hide, pin, and reorder by drag or
+ * by the two arrow buttons. Memoised (KAN-1132): its props are plain values
+ * and the panel's stable `actions`, so a layout change re-renders only the
+ * rows whose own state changed. */
+const ColumnPanelRow = memo(function ColumnPanelRow({
+  entry,
+  hidden,
+  pinned,
+  first,
+  last,
+  dragged,
+  draggable,
+  labels: L,
+  actions,
+}: {
+  entry: ColumnRegistryEntry;
+  hidden: boolean;
+  pinned: boolean;
+  first: boolean;
+  last: boolean;
+  dragged: boolean;
+  draggable: boolean;
+  labels: ColumnConfigPanelLabels;
+  actions: ColumnPanelRowActions;
+}) {
+  return (
+    <div
+      role="listitem"
+      draggable={draggable}
+      onDragStart={() => actions.dragStart(entry.id)}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        actions.drop(entry.id);
+      }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: spacing.xs,
+        padding: `${spacing.xs} ${spacing.sm}`,
+        borderRadius: radius.sm,
+        opacity: dragged ? 0.4 : 1,
+      }}
+    >
+      <span style={{ color: slate[3], cursor: draggable ? "grab" : "default", display: "flex" }} aria-hidden="true">
+        <GripVertical size={14} />
+      </span>
+
+      <label style={{ display: "flex", alignItems: "center", gap: spacing.xs, flex: 1, minWidth: 0, fontSize: 13, color: slate[7] }}>
+        <input type="checkbox" checked={!hidden} disabled={entry.locked} onChange={() => actions.toggleVisible(entry)} />
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.label}</span>
+        {entry.locked && (
+          <span title={L.lockedTooltip} aria-label={L.lockedTooltip} style={{ display: "flex", color: slate[4] }}>
+            <Lock size={14} />
+          </span>
+        )}
+      </label>
+
+      <button
+        type="button"
+        onClick={() => actions.togglePinned(entry.id)}
+        aria-label={pinned ? L.unpin : L.pin}
+        aria-pressed={pinned}
+        disabled={entry.locked}
+        style={{
+          border: "none",
+          background: "none",
+          cursor: entry.locked ? "default" : "pointer",
+          color: pinned ? purple[6] : slate[3],
+          display: "flex",
+          opacity: entry.locked ? 0.3 : 1,
+        }}
+      >
+        {pinned ? <PinOff size={14} /> : <Pin size={14} />}
+      </button>
+
+      {/* Keyboard/no-drag fallback for reorder — the grip handle
+          above needs a pointer; these two never do. */}
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <button
+          type="button"
+          onClick={() => actions.move(entry.id, -1)}
+          disabled={first}
+          aria-label={L.moveUp(entry.label)}
+          style={{ border: "none", background: "none", cursor: "pointer", color: slate[4], lineHeight: 0.6, fontSize: 10 }}
+        >
+          ▲
+        </button>
+        <button
+          type="button"
+          onClick={() => actions.move(entry.id, 1)}
+          disabled={last}
+          aria-label={L.moveDown(entry.label)}
+          style={{ border: "none", background: "none", cursor: "pointer", color: slate[4], lineHeight: 0.6, fontSize: 10 }}
+        >
+          ▼
+        </button>
+      </div>
+    </div>
+  );
+});

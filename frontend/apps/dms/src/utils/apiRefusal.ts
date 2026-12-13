@@ -44,7 +44,6 @@ const REASON_KEYS: Record<string, string> = {
   missing_contact: 'apiRefusal.reasons.missing_contact',
   no_best_match: 'apiRefusal.reasons.no_best_match',
   offer_has_contract: 'apiRefusal.reasons.offer_has_contract',
-  plate_read_limit_reached: 'apiRefusal.reasons.plate_read_limit_reached',
   qr_iban_needs_qr_reference: 'apiRefusal.reasons.qr_iban_needs_qr_reference',
   qr_reference_needs_qr_iban: 'apiRefusal.reasons.qr_reference_needs_qr_iban',
   session_absolute_hours_out_of_bounds: 'apiRefusal.reasons.session_absolute_hours_out_of_bounds',

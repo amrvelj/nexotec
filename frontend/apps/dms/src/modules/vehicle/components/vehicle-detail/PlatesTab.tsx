@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Group, Loader, Stack, Table } from '@mantine/core'
+import { Badge, Button, Group, Loader, Stack, Table } from '@mantine/core'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -8,9 +8,6 @@ import type { VehiclePlateRead } from '../../../../api/types'
 interface PlatesTabProps {
   plates: VehiclePlateRead[]
   loading: boolean
-  /** KAN-231: the user has read the plates of too many vehicles in the
-   * window; the API refused (403, `plate_read_limit_reached`). */
-  limitReached?: boolean
   /** KAN-467 — opens «Kontrollschild erfassen». */
   onRecord: () => void
   /** KAN-467 — «beenden» on a current assignment. */
@@ -23,11 +20,10 @@ interface PlatesTabProps {
  * (ADR-039). «Kontrollschild erfassen» records one; «beenden» ends a current
  * one (the row stays).
  */
-export function PlatesTab({ plates, loading, limitReached = false, onRecord, onEnd }: PlatesTabProps) {
+export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   if (loading) return <Loader size="sm" />
-  if (limitReached) return <Alert color="yellow">{t('apiRefusal.reasons.plate_read_limit_reached')}</Alert>
   const today = todayLocalIsoDate()
 
   return (

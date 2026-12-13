@@ -83,7 +83,6 @@ def list_group_stock_items(
     *,
     principal_group_id: uuid.UUID,
     requested_group_id: uuid.UUID,
-    actor_id: uuid.UUID,
     tenant_id: uuid.UUID,
     is_authorized: Callable[[], bool],
     q: str | None,
@@ -130,8 +129,7 @@ def list_group_stock_items(
         # group; asked only after the roster check, so a refused group reads no plate. A pipeline
         # car is found through its configuration only in the caller's own Betrieb: Vehicle names
         # the caller's configurations alone, a sister's stay private (no group read of them).
-        # A plate that names a car is an audited, counted plate read (ADR-085).
-        targets = search_targets(db, q, actor_id=actor_id, tenant_id=tenant_id, group_id=principal_group_id)
+        targets = search_targets(db, q, tenant_id=tenant_id, group_id=principal_group_id)
         if targets.vehicle_ids:
             matches.append(StockItem.vehicle_id.in_(targets.vehicle_ids))
         if targets.configuration_ids:

@@ -10,7 +10,7 @@ from tests.plate_support import seed_plate
 
 TENANT_ID = uuid.uuid4()
 # KAN-279: the plate in the answer is a plate read, attributed to the caller.
-CALLER = {"actor_id": uuid.uuid4(), "tenant_id": uuid.uuid4(), "group_id": uuid.uuid4()}
+CALLER = {"group_id": uuid.uuid4()}
 
 
 def test_resolve_by_vin(db_session):

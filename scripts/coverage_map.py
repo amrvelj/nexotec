@@ -39,8 +39,7 @@ The whole suite runs instead when the map cannot answer: no map, a map not on HE
 more than MAX_AGE commits of main old, or a change to pyproject.toml, app/core/, a data file under
 app/, tests/conftest.py or what it imports or names, a file under tests/ that is not Python, a file
 that existed but that no test ran when the map was recorded, a composition root (app/main.py,
-app/worker.py), a change outside every function body under app/, a line that adds, removes or moves
-a route, a function that ran at import time or in a shared fixture or a module-level change reaching
+app/worker.py), a change outside every function body under app/, a function that ran at import time or in a shared fixture or a module-level change reaching
 one, or a cached function; a migration, once tests/conftest.py imports Alembic; a
 new module, once code under app/ imports by a computed name.
 
@@ -95,11 +94,11 @@ DYNAMIC_IMPORT = re.compile(r"\bimport_module\(|__import__\(|\bpkgutil\b|spec_fr
 # import, or a module's members looked up by a computed name.
 STAR_IMPORT = re.compile(r"^\s*from\s+\S+\s+import\s+\*", re.MULTILINE)
 MEMBER_LOOKUP = re.compile(r"inspect\.getmembers|sys\.modules\[|getattr\([^,()]*\bmod(?:ule)?\b|globals\(\)\[")
-# A changed line that adds, removes or moves a route: a route can capture another router's requests
-# (FastAPI matches in order), reaching tests that never ran this file. A guard against route
-# shadowing would let this go (KAN-1144).
-ROUTE_TABLE = re.compile(r"@\w+\.(?:get|post|put|patch|delete|head|options|api_route|route)\(|\binclude_router\(|"
-                         r"\bAPIRouter\(|\badd_api_route\(|\bmount\(")
+# No rule of its own for a line that adds, removes or moves a route (KAN-1152, ADR-354 amended): a
+# route can capture another router's requests (FastAPI matches in order), but
+# tests/architecture/test_no_route_shadows_another.py, which always runs, fails on any capture. So a
+# route change selects like any other line - a decorator or a router under app/ is a module-level
+# change, which runs every test anyway.
 # Why a change outside every function body under app/ runs every test: app.main builds the route
 # table, the API schema and the registries from what modules define (decorators, signatures,
 # defaults, schema fields, docstrings, constants) at import, outside any test. A test that reads
@@ -617,8 +616,6 @@ def select(data: dict, repo: Repo) -> Selection:
             with open(path, encoding="utf-8") as fh:
                 new_source = fh.read()
         hunks = repo.hunks(rel)
-        if any(ROUTE_TABLE.search(text) for hunk in hunks for text in hunk.old_text + hunk.new_text):
-            return sel.run_all(f"{rel} changed: a route, which may capture another router's requests")
         change = classify(repo.old_source(rel), new_source, hunks)
         if change.added and not change.module_level:
             if risk is None:

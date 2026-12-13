@@ -91,7 +91,7 @@ def untranslated(raised: set[str], translated: set[str], exempt: set[str]) -> li
 def test_the_scan_reads_the_backend_and_the_table():
     raised = raised_reasons()
     translated = translated_reasons()
-    for reason in ("no_signed_contract", "plate_read_limit_reached", "last_manager"):
+    for reason in ("no_signed_contract", "contract_not_pending", "last_manager"):
         assert reason in raised
         assert reason in translated
 

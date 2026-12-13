@@ -18,12 +18,11 @@ from app.core.permissions import (
     require_read,
     require_write,
 )
-from app.core.sorting import SortField
 from app.core.updated_since import UpdatedSince
 from app.db import get_db
 from app.inventory.api.stock_item_read import stock_item_read as _stock_item_read
 from app.inventory.api.stock_item_read import stock_item_reads as _stock_item_reads
-from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
+from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import (
     PurchaseStornoRead,
@@ -50,13 +49,6 @@ router = APIRouter(
     dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("stock_items")), Depends(require_module_read(ReadModule.STOCK))],
 )
 settings = get_settings()
-
-# KAN-461: every column sorts and filters through the one registry
-# (services/stock_grid.py; app.core.list_query). The fixed default order,
-# as a hand-built SortField for the callers that page without a request.
-_DEFAULT_STOCK_ITEM_SORT = [
-    SortField(api_name="updatedAt", column=StockItem.updated_at, direction="desc", nullable=False)
-]
 
 
 @router.post(
@@ -170,7 +162,6 @@ def list_stock_items(
     )
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
         db,
-        actor_id=principal.user_id,
         tenant_id=principal.tenant_id,
         group_id=principal.group_id,
         q=q,

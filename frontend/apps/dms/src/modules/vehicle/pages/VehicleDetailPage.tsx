@@ -12,7 +12,6 @@ import { holdsNowOrLater } from '../../../shared/partyPeriod'
 import { buildVehicleRowMenu, readVehicleOpenAction, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import { IdentityTab } from '../components/vehicle-detail/IdentityTab'
 import { PlatesTab } from '../components/vehicle-detail/PlatesTab'
-import { isPlateReadLimitError } from '../components/vehicle-detail/plateReadLimit'
 import { EndPlateDialog, RecordPlateDialog, type RecordPlateRequest } from '../components/vehicle-detail/PlateDialogs'
 import { SpecificationTab } from '../components/vehicle-detail/SpecificationTab'
 import { OdometerTab } from '../components/vehicle-detail/OdometerTab'
@@ -78,11 +77,6 @@ export function VehicleDetailPage() {
   const platesQuery = useQuery({
     queryKey: ['vehicle-mdm', id, 'plates'],
     queryFn: () => api.get<VehiclePlateRead[]>(`/vehicle-mdm/${id}/plates`),
-    // KAN-231: a refusal past the plate-read limit is final for now and is
-    // audited server-side on every attempt — never retried: it is a 403, and
-    // the app QueryClient retries no refusal (KAN-1084, shared/refusal.ts).
-    // Every fetch is an audited plate read; a window refocus is not a new look.
-    refetchOnWindowFocus: false,
     enabled: Boolean(id),
   })
   const odometerQuery = useQuery({
@@ -361,7 +355,6 @@ export function VehicleDetailPage() {
       {activeTab === 'plates' && <PlatesTab
           plates={platesQuery.data ?? []}
           loading={platesQuery.isLoading}
-          limitReached={isPlateReadLimitError(platesQuery.error)}
           onRecord={startRecordingPlate}
           onEnd={setEndingPlate}
         />}

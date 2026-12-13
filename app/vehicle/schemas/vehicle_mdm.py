@@ -184,8 +184,7 @@ class VehiclePlateCreate(CamelModel):
 
     When the plate is current on another car of the group the first POST is
     refused (409 `plate_current_on_other_vehicle`, the cars in
-    `details.holders` with each assignment's `version`; past the plate-read
-    limit `details.holdersWithheld` instead); the user's answer comes back on
+    `details.holders` with each assignment's `version`); the user's answer comes back on
     the same POST: `moveFrom` — exactly the listed assignments at their
     versions, which end the day before `validFrom` — or `wechselschildWith`,
     the one other car's assignment, to form a Wechselschild."""
@@ -379,14 +378,9 @@ class VehicleSearchHit(VehicleMdmRead):
     today — the "one line of disambiguating context" a global-search row
     carries (FR-UI-08, KAN-82). Only on the targeted hit, never on grid
     rows: the plate table is never listable (ADR-039).
-
-    Reading it is a plate read like the Plates tab (KAN-231): audited, and
-    past the caller's limit `current_plate` is None with
-    `current_plate_withheld` True, so the screen can say why.
     """
 
     current_plate: str | None
-    current_plate_withheld: bool = False
 
 
 class VehicleSearchResult(CamelModel):

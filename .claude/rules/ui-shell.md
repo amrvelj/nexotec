@@ -54,7 +54,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   projection joins contexts; a new kind is one more branch there. Stock's search, own and group view (KAN-941: a sister's car
   by its vehicle record; a sister's pipeline car stays private), finds a Stammnummer (as `683.535.588` too) and a
   Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
-  is a plate read, audited and counted (purpose `stock_search`, ADR-085) — past the limit the plate finds nothing.
+  is a plain read in the caller's group (ADR-361).
   A valuation is found by its car's make or model too.
 - **ADR-084 — one environment-notice slot.** `AppShell`'s optional `notice` strip (ui-kit
   `shell/EnvironmentNotice.tsx`, between the top bar and the content, `role="status"`, no dismiss)

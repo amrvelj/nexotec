@@ -19,7 +19,6 @@ from app.vehicle.public import search_targets
 def list_stock_items(
     db: Session,
     *,
-    actor_id: uuid.UUID,
     tenant_id: uuid.UUID,
     group_id: uuid.UUID,
     q: str | None,
@@ -34,8 +33,7 @@ def list_stock_items(
     (KAN-922) a Stammnummer or a Kontrollschild, which Stock does not hold:
     Vehicle names the records and configurations they belong to
     (`vehicle.public.search_targets`, ids only) and the item matches by its
-    `vehicle_id` or `configuration_id`. A plate that names a car is a plate
-    read Vehicle audits and counts for `actor_id` (ADR-085)."""
+    `vehicle_id` or `configuration_id`."""
 
     # FR-I-12 (PR-5): a sold (invoiced) item is absent from the active
     # list — enforced here, never a 4th lifecycle_status value. Still
@@ -47,7 +45,7 @@ def list_stock_items(
     if updated_since is not None:
         stmt = stmt.where(updated_since_clause(StockItem.updated_at, updated_since))
     if q:
-        targets = search_targets(db, q, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id)
+        targets = search_targets(db, q, tenant_id=tenant_id, group_id=group_id)
         matches = [
             StockItem.stock_number.icontains(q, autoescape=True),
             StockItem.vin.icontains(q, autoescape=True),

@@ -79,7 +79,7 @@ VALUATION_EXCLUDED_COLUMNS: dict[str, str] = {
     "contact_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "vehicle_plate": (
         "held back for Anto's decision on KAN-461 (2026-12-12): the plate typed on the valuation is its own "
-        "tenant-private copy, not vehicle's register (ADR-039 and ADR-085 govern that one), and the list's rows "
+        "tenant-private copy, not vehicle's register (ADR-039 governs that one), and the list's rows "
         "already carry it and the search box matches it (KAN-1111). The list had no plate column before; whether "
         "it gets one is a question of what a user sees (ADR-060), so it stays as it was until he rules"
     ),

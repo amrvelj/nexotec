@@ -259,33 +259,6 @@ _OWN_COMMIT_WRITES = {
         "app.vehicle.services.configuration.copy_configuration",
         "sales: copy_offer; aftersales: enter_vin's copy for the car the VIN names (KAN-862); each on its own session",
     ),
-    # KAN-523 — «Rechnung anfordern» asks whether the sold car's plate can be
-    # recorded; a refusal naming the group's other car is an audited plate
-    # read (ADR-085), whose audit rows the guard commits. Sales hands it a
-    # session of its own, before it writes anything.
-    "app.vehicle.public.check_plate_handover": (
-        "app.vehicle.services.plate_read_guard._authorize",
-        "sales: request_invoice (services/invoice_handover.py), on its own session",
-    ),
-    # KAN-814 part 4a (ADR-085 amended): the technician's phone shows the plates of the cars
-    # in the house, an audited read whose audit rows Vehicle commits on its own session.
-    "app.vehicle.public.current_plates_in_house": (
-        "app.vehicle.services.plate_read_guard.read_current_plates_in_house",
-        "aftersales: the phone's reads (technician_day.py, workshop_read.py); Vehicle's own session",
-    ),
-    # KAN-964 D4 = A (ADR-085 amended, Anto, 2026-12-09): «Rechnungsbereit» reads its order's one
-    # car's plate through the same guard; its audit row Vehicle commits on its own session.
-    "app.vehicle.public.current_plate_for_billing_package": (
-        "app.vehicle.services.plate_read_guard.read_current_plates_in_house",
-        "aftersales: the billing package (billing.py, make_ready_for_billing); Vehicle's own session",
-    ),
-    # KAN-922 (ADR-255): Stock's search names the car a typed Kontrollschild is on; that is an
-    # audited, counted plate read (ADR-085) whose audit rows the guard commits on Vehicle's own
-    # session. The Stammnummer branch only reads.
-    "app.vehicle.public.search_targets": (
-        "app.vehicle.services.plate_read_guard._authorize",
-        "inventory: list_stock_items (services/stock_list.py), list_group_stock_items (KAN-941); Vehicle's own session",
-    ),
     "app.vehicle.public.discard_configuration_copy": (
         "app.vehicle.services.configuration.discard_configuration_copy",
         "sales: copy_offer's compensation; aftersales: enter_vin's (KAN-862); each on its own session",
@@ -595,6 +568,12 @@ _READS = {
     "app.vehicle.public.vehicle_reference_check",
     "app.vehicle.public.vehicle_vin_differs",
     "app.vehicle.public.vehicle_vin_distinct_from",
+    # KAN-1129 (superseding ADR-085): a plate read is no longer audited, so these commit nothing —
+    # SELECTs of the group's plate register (the hand-over check also names the other car).
+    "app.vehicle.public.check_plate_handover",
+    "app.vehicle.public.current_plates_in_house",
+    "app.vehicle.public.current_plate_for_billing_package",
+    "app.vehicle.public.search_targets",
     # KAN-812: the order's bookings as planning holds them now (a SELECT), and what Aftersales'
     # reconciliation checks against `planning_booking`, built by planning (ADR-221 T6).
     "app.planning.public.bookings_of_reference",

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Alert, Button, Select, Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
-import { ApiError } from '../../../../api/client'
 import type { VehiclePlateRead } from '../../../../api/types'
 import { CANTON_CODES, holdersOf, type PlateHolder } from './plateRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -87,10 +86,6 @@ export function RecordPlateDialog({
         // the register again instead of resending the stale versions.
         setHolders(null)
         setError(apiRefusalText(t, err, 'vehicleDetail.plates.saveError'))
-      }
-      else if (err instanceof ApiError && err.details?.holdersWithheld === true) {
-        // Past the plate-read limit the refusal names no car (ADR-085).
-        setError(`${apiRefusalText(t, err, 'vehicleDetail.plates.saveError')} ${t('apiRefusal.reasons.plate_read_limit_reached')}`)
       } else setError(apiRefusalText(t, err, 'vehicleDetail.plates.saveError'))
     } finally {
       setSubmitting(false)

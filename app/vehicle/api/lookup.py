@@ -27,12 +27,9 @@ def lookup_shared_identity(
     principal: Principal = Depends(get_current_principal),  # authenticated only — deliberately no tenant scope
     db: Session = Depends(get_db),
 ):
-    # KAN-279: the current plate in the answer is a plate read, audited and
-    # limited per user through plate_read_guard — the caller from the token.
+    # The current plate in the answer is read in the caller's group's register (KAN-467).
     result = resolve_shared_identity(
         db,
-        actor_id=principal.user_id,
-        tenant_id=principal.tenant_id,
         group_id=principal.group_id,
         vin=vin, stammnummer=stammnummer, vehicle_number=vehicle_number, plate=plate, canton=canton
     )

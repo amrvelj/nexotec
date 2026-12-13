@@ -227,9 +227,7 @@ def get_configuration_vehicle_link(
 
     The VIN is normalised as a typed one is (FR-V-15); a value that is no VIN — a pre-1981
     chassis number included, which never links a record — or one naming no record is 404, a
-    read never 422. Names **no plate**: not a plate read, so nothing counts against the user's
-    plate-read limit (ADR-085), unlike `GET /vehicle-mdm/search` or the shared lookup. Vehicle
-    identity is global (ADR-043), so the answer is the same for every Betrieb."""
+    read never 422. Names **no plate**. Vehicle identity is global (ADR-043), so the answer is the same for every Betrieb."""
 
     vehicle = configuration_service.vehicle_linked_by_vin(db, normalise_vin(vin))
     if vehicle is None:

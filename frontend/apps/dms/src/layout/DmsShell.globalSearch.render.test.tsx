@@ -51,10 +51,9 @@ const SEARCH: Record<string, VehicleSearchResult> = {
     filtered: EMPTY_PAGE,
   },
   'AG 55555': { resolved: null, pickerCandidates: [], filtered: EMPTY_PAGE },
-  // KAN-231: past the caller's plate-read limit the hit still resolves,
-  // with its plate withheld.
+  // KAN-1129: a hit names its current plate; there is no plate-read limit.
   [TARGET.vin]: {
-    resolved: { ...TARGET, currentPlate: null, currentPlateWithheld: true },
+    resolved: { ...TARGET, currentPlate: 'ZH 12345' },
     pickerCandidates: [],
     filtered: EMPTY_PAGE,
   },
@@ -127,14 +126,14 @@ describe('DmsShell global search — identifiers resolve as on the Vehicles scre
     expect(await screen.findByText(`vehicle page ${TARGET.id}`)).toBeInTheDocument()
   })
 
-  it('past the plate-read limit the vehicle still resolves, saying its plate is hidden (KAN-231)', async () => {
+  it('a full VIN resolves the vehicle with its current plate (KAN-1129)', async () => {
     renderShell()
     await search(TARGET.vin)
 
     const options = await screen.findAllByRole('option')
     expect(options).toHaveLength(1)
     expect(within(options[0]).getByText(TARGET.vehicleNumber)).toBeInTheDocument()
-    expect(within(options[0]).getByText(tr('vehicleDetail.plates.withheld'))).toBeInTheDocument()
+    expect(within(options[0]).getByText('ZH 12345')).toBeInTheDocument()
   })
 
   it('a resolved identifier leads, above any contact match', async () => {
