@@ -124,6 +124,10 @@ def test_counts(output):
     return ", ".join(found)
 
 
+# KAN-675: what pytest-xdist prints when a worker process is killed (the kernel's OOM killer, say).
+WORKER_DIED = re.compile(r"\[gw\d+\] node down[^\n]*|worker '?gw\d+'? crashed[^\n]*")
+
+
 def step(title, cmd, cwd=ROOT, env=None, count=None):
     """Run one command. `count` names a test run: its output is passed through as it comes and
     its summary line is kept in COUNTS under that name."""
@@ -135,16 +139,25 @@ def step(title, cmd, cwd=ROOT, env=None, count=None):
     else:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env or ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 universal_newlines=True, errors="replace")
-        tail = []
+        tail, died = [], None
         for line in proc.stdout:
             sys.stdout.write(line)
             sys.stdout.flush()
             tail.append(line)
             del tail[:-60]
+            died = died or WORKER_DIED.search(line)
         rc = proc.wait()
         found = test_counts("".join(tail))
         if found:
             COUNTS.append("{} {}".format(count, found))
+        if rc != 0 and died:
+            # KAN-675: a worker killed from outside (most often out of memory) is no test failure.
+            memory = available_memory_gib()
+            print("\n--- a pytest worker died ({}), most likely out of memory ({} free now): this FAIL is "
+                  "not an ordinary test failure - run the check again with fewer checks beside it".format(
+                      died.group(0).strip(), "unknown" if memory is None else "{:.1f} GiB".format(memory)),
+                  flush=True)
+            COUNTS.append("{}: a worker died, likely out of memory".format(count))
     print("--- {} ({}s)".format("ok" if rc == 0 else "FAILED (exit {})".format(rc), int(time.time() - start)), flush=True)
     return rc == 0
 
@@ -600,31 +613,88 @@ def lane_backend(fast, full=False):
     plan, note = (None, "whole suite (--full)") if full else backend_selection()
     SELECTION[:] = [note]
     print("\n--- backend tests: " + note, flush=True)
-    args = backend_pytest()
+    memory = available_memory_gib()
+    workers = pytest_workers(memory_gib=memory)
+    if workers != "auto":
+        print("--- pytest workers capped at {} by free memory ({:.1f} GiB, {:.0f} GiB a worker; KAN-675)".format(
+            workers, memory, WORKER_MEMORY_GIB), flush=True)
+    args = backend_pytest(workers=workers)
     if plan is not None:
         plan_path = selection_plan_path()
         with open(plan_path, "w", encoding="utf-8") as fh:
             json.dump(plan, fh)
         env["NEXOTEC_TEST_SELECTION"] = plan_path
-        args = backend_pytest_selected(plan["modules"])
+        args = backend_pytest_selected(plan["modules"], workers=workers)
     ok &= step("pytest - Postgres lane of record ({}, one database per worker)".format(name),
                [PY] + args, env=env, count="pytest")
     return ok
 
 
-def backend_pytest(parallel=True):
+# KAN-675: what one pytest worker needs, its Postgres backend included. ADR-357 measured the backend
+# lane at a 7.9 GB peak on four workers beside the frontend lane; 2 GiB a worker keeps that machine at
+# four and stops four parallel checks on one machine from starting sixteen.
+WORKER_MEMORY_GIB = 2.0
+
+
+def available_memory_gib(meminfo="/proc/meminfo"):
+    """MemAvailable in GiB, or None where there is no /proc/meminfo (the Mac): no cap is set there."""
+    try:
+        with open(meminfo, encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / (1024 * 1024)
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+def xdist_auto_workers():
+    """What `-n auto` starts, by pytest-xdist's own rule: PYTEST_XDIST_AUTO_NUM_WORKERS, else
+    psutil's physical cores, else the CPUs this process may run on. The cap compares with this, so
+    it can only lower the count, never raise it (KAN-675)."""
+    env = os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS")
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass  # xdist ignores it too
+    try:
+        import psutil
+    except ImportError:
+        pass
+    else:
+        count = psutil.cpu_count(logical=False) or psutil.cpu_count()
+        if count:
+            return count
+    try:
+        return len(os.sched_getaffinity(0)) or 1
+    except AttributeError:  # the Mac has no sched_getaffinity
+        return os.cpu_count() or 1
+
+
+def pytest_workers(cpus=None, memory_gib=None):
+    """`-n` for the backend lane (KAN-675): what `-n auto` would start, unless the memory free now
+    holds fewer - then that many, at least one, and the lane says so."""
+    cpus = cpus or xdist_auto_workers()
+    if memory_gib is None:
+        return "auto"
+    fit = max(1, int(memory_gib // WORKER_MEMORY_GIB))
+    return "auto" if fit >= cpus else str(fit)
+
+
+def backend_pytest(parallel=True, workers="auto"):
     """The backend lane's pytest arguments - every test under pyproject's testpaths. One list, so
     tests/test_dev_check_lanes.py collects with exactly what the lane runs (KAN-732: the SPA's
     backend-reading twin must stay in it). KAN-627: `parallel` is one worker per core, each on a
     database of its own (`<name>_gw0`, `_gw1` ...) that tests/conftest.py creates and drops; the
-    same tests as plain `pytest`."""
-    return ["-m", "pytest", "-q"] + (["-n", "auto"] if parallel else [])
+    same tests as plain `pytest`. KAN-675: `workers` is capped by free memory (pytest_workers)."""
+    return ["-m", "pytest", "-q"] + (["-n", workers] if parallel else [])
 
 
-def backend_pytest_selected(modules):
+def backend_pytest_selected(modules, workers="auto"):
     """KAN-1075: the same run over the test modules a selection names; the plugin deselects, within
     them, the tests the map knows and the selection left out."""
-    return backend_pytest() + ["-p", "tests.coverage_map_plugin"] + list(modules)
+    return backend_pytest(workers=workers) + ["-p", "tests.coverage_map_plugin"] + list(modules)
 
 
 def ci_downgrade_target():

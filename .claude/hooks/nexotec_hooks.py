@@ -1731,7 +1731,12 @@ INTERPRETERS = ("python", "python3", "node", "ruby", "perl")
 REVIEWER_GIT_READ = ("status", "diff", "log", "show", "blame", "grep", "ls-files", "ls-tree", "rev-parse",
                      "rev-list", "merge-base", "cat-file", "describe", "shortlog", "show-ref",
                      "for-each-ref", "name-rev", "fetch", "worktree",
-                     "patch-id")  # KAN-704: reads a diff on stdin, so the reviewer can repeat the carry-over
+                     "patch-id",  # KAN-704: reads a diff on stdin, so the reviewer can repeat the carry-over
+                     "version", "help")  # KAN-896: read nothing of the checkout
+# KAN-896: `git --version` / `git --help` name no verb; these are the only bare options the reviewer may run.
+REVIEWER_GIT_BARE = ("--version", "--help", "-h")
+# KAN-896: gate subcommands that change no gate state. `selftest` writes only temporary repositories.
+REVIEWER_GATE_READ = ("status", "review-scope", "selftest")
 
 
 def reviewer_problem(words, redirects, where, root):
@@ -1746,6 +1751,8 @@ def reviewer_problem(words, redirects, where, root):
     base, args = os.path.basename(words[0]), words[1:]
     if base == "git":
         verb, gargs = git_verb(words)
+        if verb is None and args and all(a in REVIEWER_GIT_BARE for a in args):
+            return None
         if verb == "worktree" and operands(gargs)[:1] not in (["list"], []):
             return "it changes worktrees"
         if verb == "branch" and any(a in ("-d", "-D", "-m", "-M", "-c", "-C", "--delete", "--move", "--copy",
@@ -1777,8 +1784,8 @@ def reviewer_problem(words, redirects, where, root):
     if any(t.endswith(("scripts/dev/check", "scripts/dev/bootstrap")) for t in words[:2]):
         return "it records evidence or rebuilds the environment - the builder runs it"
     gate_cmd = gate_cli_command(words)
-    if gate_cmd not in (None, "status", "review-scope"):
-        return "only `scripts/dev/gate status` and `scripts/dev/gate review-scope` are read-only"
+    if gate_cmd is not None and gate_cmd not in REVIEWER_GATE_READ:
+        return "only `scripts/dev/gate status`, `review-scope` and `selftest` change no gate state"
     if base == "find" and any(a in ("-delete", "-exec", "-execdir", "-ok", "-okdir") for a in args):
         return "`find` may modify files"
     if base in ("make", "docker", "chmod", "chown", "mkdir", "touch", "patch"):
@@ -3514,7 +3521,7 @@ def merge_is_gits_own(root, sha, first, second):
 def ci_problem(pr, head, commits=None, on_main=None, clean_merge=None):
     """The hand-over happens when the PR opens (KAN-619; Anto, 2026-11-10): it needs the PR open for
     the local HEAD and no check that has already FAILED. A check still running, or none reported yet
-    (a draft PR, which pr-light skips), does not hold it - green CI is a condition of merging, which
+    (the first seconds after a push), does not hold it - green CI is a condition of merging, which
     `scripts/dev/gate close` reads (`close_ci_problem`).
 
     KAN-116: a MERGED PR whose head is GitHub's «Update branch» merge on top of the local HEAD passes
@@ -4648,6 +4655,18 @@ def selftest():
     assert reviewer_problem(["git", "commit", "-m", "x"], [], "/r", "/r")
     assert reviewer_problem(["git", "patch-id", "--verbatim"], [], "/r", "/r") is None  # KAN-704: reads stdin
     assert reviewer_problem(["npx", "vitest", "run", "-u"], [], "/r", "/r")
+    # KAN-896: the hooks' own selftest writes only temporary repositories, and git's version and help
+    # read nothing of the checkout - the reviewer repeats them as written, not on a scratch copy
+    assert reviewer_problem(["python3", ".claude/hooks/nexotec_hooks.py", "cli", "selftest"], [], "/r", "/r") is None
+    assert reviewer_problem(["scripts/dev/gate", "selftest"], [], "/r", "/r") is None
+    assert reviewer_problem(["scripts/dev/gate", "start", "KAN-1", "u"], [], "/r", "/r")
+    assert reviewer_problem(["python3", ".claude/hooks/nexotec_hooks.py", "cli", "approve-setup", "x"], [], "/r", "/r")
+    assert reviewer_problem(["git", "--version"], [], "/r", "/r") is None
+    assert reviewer_problem(["git", "version"], [], "/r", "/r") is None
+    assert reviewer_problem(["git", "help", "log"], [], "/r", "/r") is None
+    assert reviewer_problem(["git", "--help"], [], "/r", "/r") is None
+    assert reviewer_problem(["git", "--exec-path=/tmp", "commit"], [], "/r", "/r")
+    assert reviewer_problem(["git"], [], "/r", "/r")
     # the verdict in the last message, or in a hand-back tool call when the message is a "Done"
     report = "Findings: none.\nREVIEWED: 0123abc\nVERDICT: PASS"
     assert subagent_report({"last_assistant_message": report}) == report
