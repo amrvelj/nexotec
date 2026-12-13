@@ -94,7 +94,7 @@
     "sidebar": "Comprimere o espandere la barra laterale",
     "primary": "Creare una nuova voce («Nuovo …» dell'elenco)",
     "edit": "Modificare la riga o la scheda selezionata",
-    "escape": "Svuotare la ricerca o chiudere la finestra; in una riga della griglia, annullare la selezione",
+    "escape": "Svuotare prima la ricerca, poi la selezione della griglia, poi chiudere la finestra",
     "open": "Aprire la riga selezionata",
     "newTab": "Aprire la riga selezionata in una nuova scheda",
     "submit": "Inviare il modulo della finestra di dialogo",

@@ -105,7 +105,7 @@
     "note": "Die MWST wird je Zahler einmal gerechnet. Gerundet wird erst am Schluss, auf dem Total."
   },
   "positionDialog": {
-    "addTitle": "Position",
+    "addTitle": "Position hinzufügen",
     "editTitle": "Position bearbeiten",
     "kindLabel": "Art der Position",
     "kinds": {
