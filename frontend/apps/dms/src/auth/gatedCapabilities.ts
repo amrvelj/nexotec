@@ -21,6 +21,8 @@ export const GATED_CAPABILITIES = [
   'locations',
   'marketplace_publishing',
   'number_ranges',
+  // KAN-1006 PR-2: «Abschreiben» on T11 — the role parts and the manager (ruling 193).
+  'parts',
   // KAN-963: Parts' articles and prices (and what Parts keeps about a supplier) — the role parts
   // and the manager write (ruling 204).
   'parts_articles',

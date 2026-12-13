@@ -40,7 +40,8 @@
     "service_order": "Ordine di servizio",
     "parts_order": "Ordine ricambi",
     "workshop_job": "Ordine di officina",
-    "stock_number": "Numero di stock"
+    "stock_number": "Numero di stock",
+    "parts_write_off": "Ammortamento ricambi"
   },
   "confirm": {
     "button": "Confermare le serie numeriche",

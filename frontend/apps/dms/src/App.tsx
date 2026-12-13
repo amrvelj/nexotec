@@ -92,6 +92,7 @@ const ArticlesListPage = lazyPage(() => import('./modules/parts/pages/ArticlesLi
 const ArticleDetailPage = lazyPage(() => import('./modules/parts/pages/ArticleDetailPage'), 'ArticleDetailPage', ['parts'])
 const SuppliersListPage = lazyPage(() => import('./modules/parts/pages/SuppliersListPage'), 'SuppliersListPage', ['parts'])
 const SupplierDetailPage = lazyPage(() => import('./modules/parts/pages/SupplierDetailPage'), 'SupplierDetailPage', ['parts'])
+const WithoutOrderListPage = lazyPage(() => import('./modules/parts/pages/WithoutOrderListPage'), 'WithoutOrderListPage', ['parts'])
 const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrdersListPage'), 'ServiceOrdersListPage', ['sales', 'workshop'])
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage', ['sales', 'workshop'])
 const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage', ['workshop'])
@@ -262,6 +263,7 @@ export default function App() {
                   <Route index element={<PartsIndexRedirect />} />
                   <Route path="articles" element={<ArticlesListPage />} />
                   <Route path="suppliers" element={<SuppliersListPage />} />
+                  <Route path="without-order" element={<WithoutOrderListPage />} />
                 </Route>
                 <Route path="/parts/articles/:id" element={<ArticleDetailPage />} />
                 <Route path="/parts/suppliers/:contactId" element={<SupplierDetailPage />} />

@@ -37,6 +37,7 @@ _PLACES = {
         ("owed_by_supplier", Place.OWED_BY_SUPPLIER),
         ("order_shelf", Place.ORDER_SHELF),
         ("without_order", Place.WITHOUT_ORDER),
+        ("written_off", Place.WRITTEN_OFF),
     )
 }
 
@@ -123,6 +124,9 @@ class _Arrival:
     corrected: Decimal | None
     key: str
     sequence: int
+    # What of the surplus still lies on the list (KAN-1006 PR-2): written off or taken for
+    # another order lowers it, and an arrival whose surplus moved on is not taken back whole.
+    surplus_left: Fraction = Fraction()
 
 
 @dataclass
@@ -280,7 +284,9 @@ class Arrive:
         line.shares[reference][1] += to_share
         line.surplus_arrived += surplus
         notes.arrivals.append(
-            _Arrival(arrived.arrival_id, line, reference, to_share, surplus, unit_price, corrected, key, sequence)
+            _Arrival(
+                arrived.arrival_id, line, reference, to_share, surplus, unit_price, corrected, key, sequence, surplus
+            )
         )
         owed = Spot(Place.OWED_BY_SUPPLIER, line.purchase_order_id)
         for portion, spot in (
@@ -299,11 +305,12 @@ class TakeBackArrival:
     name: str = "not here after all"
 
     def applicable(self, world: World) -> bool:
-        return bool(_notes(world).arrivals)
+        return any(_whole(arrival) for arrival in _notes(world).arrivals)
 
     def apply(self, world: World, rng: random.Random) -> None:
         garage, notes = _garage(world), _notes(world)
-        arrival = notes.arrivals.pop(rng.randrange(len(notes.arrivals)))
+        whole = [index for index, arrival in enumerate(notes.arrivals) if _whole(arrival)]
+        arrival = notes.arrivals.pop(rng.choice(whole))
         back = parts.take_back_arrival(
             garage.db,
             dealership_id=garage.dealership_id,
@@ -327,6 +334,108 @@ class TakeBackArrival:
                 world.money.give_back(
                     _key(garage, line.article_id, spot.place, spot.reference), portion, arrival.unit_price
                 )
+
+
+def _whole(arrival: _Arrival) -> bool:
+    """Taken back whole only while every piece of its surplus still lies on the list."""
+
+    return arrival.surplus_left == arrival.surplus
+
+
+def _on_the_list(world: World) -> list[_Arrival]:
+    return [arrival for arrival in _notes(world).arrivals if arrival.surplus_left > 0]
+
+
+def _row_of(garage: Garage, arrival: _Arrival) -> uuid.UUID:
+    """Nexotec's row for an arrival's surplus: an id to name it by, never a figure."""
+
+    garage.db.expire_all()
+    for row in parts.parts_without_order(garage.db, dealership_id=garage.dealership_id):
+        if row.arrival_id == arrival.arrival_id:
+            return row.part_without_order_id
+    raise AssertionError(f"the surplus of arrival {arrival.arrival_id} is not on Nexotec's list")
+
+
+def _part_of(rng: random.Random, garage: Garage, arrival: _Arrival) -> Fraction:
+    step = Fraction(1, 10) if garage.articles[arrival.line.article_id] else Fraction(1)
+    return min(arrival.surplus_left, step * rng.randint(1, max(1, int(arrival.surplus_left / step))))
+
+
+@dataclass
+class WriteOff:
+    """«Abschreiben» (ruling 193): part or all of a surplus, with a typed reason."""
+
+    name: str = "write off from the list"
+
+    def applicable(self, world: World) -> bool:
+        return bool(_on_the_list(world))
+
+    def apply(self, world: World, rng: random.Random) -> None:
+        garage = _garage(world)
+        arrival = rng.choice(_on_the_list(world))
+        quantity = _part_of(rng, garage, arrival)
+        done = parts.write_off(
+            garage.db,
+            dealership_id=garage.dealership_id,
+            actor_id=None,
+            part_without_order_id=_row_of(garage, arrival),
+            quantity=_decimal(quantity),
+            reason_text="Beschädigt",
+        )
+        garage.db.commit()
+        arrival.surplus_left -= quantity
+        line = arrival.line
+        source = Spot(Place.WITHOUT_ORDER, line.purchase_order_id)
+        target = Spot(Place.WRITTEN_OFF, done.write_off_id)
+        world.pieces.move(line.article_id, quantity, location=garage.location_id, source=source, target=target)
+        world.money.move(
+            _key(garage, line.article_id, source.place, source.reference),
+            _key(garage, line.article_id, target.place, target.reference),
+            quantity,
+            arrival.unit_price,
+        )
+
+
+@dataclass
+class TakeForAnotherOrder:
+    """«Für anderen Auftrag», the order's call: part or all of a surplus to a line of another
+    order — a new line each time, so the tally's own lines stay the ones it ordered for."""
+
+    name: str = "taken from the list for another order"
+
+    def applicable(self, world: World) -> bool:
+        return bool(_on_the_list(world))
+
+    def apply(self, world: World, rng: random.Random) -> None:
+        garage, notes = _garage(world), _notes(world)
+        arrival = rng.choice(_on_the_list(world))
+        quantity = _part_of(rng, garage, arrival)
+        reference = uuid.uuid4()
+        taken = parts.assign_to_purpose(
+            garage.db,
+            dealership_id=garage.dealership_id,
+            actor_id=None,
+            part_without_order_id=_row_of(garage, arrival),
+            purpose=parts.Purpose(
+                reference=reference, sequence=notes.sequence(reference), order_number=f"SA-{rng.randint(1, 99999)}"
+            ),
+            article_id=arrival.line.article_id,
+            location_id=garage.location_id,
+            quantity=_decimal(quantity),
+            idempotency_key=notes.key("from_list"),
+        )
+        assert isinstance(taken, parts.TakenFromList), taken
+        arrival.surplus_left -= quantity
+        line = arrival.line
+        source = Spot(Place.WITHOUT_ORDER, line.purchase_order_id)
+        target = Spot(Place.ORDER_SHELF, reference)
+        world.pieces.move(line.article_id, quantity, location=garage.location_id, source=source, target=target)
+        world.money.move(
+            _key(garage, line.article_id, source.place, source.reference),
+            _key(garage, line.article_id, target.place, target.reference),
+            quantity,
+            arrival.unit_price,
+        )
 
 
 @dataclass
@@ -383,4 +492,13 @@ class LateCall:
         assert isinstance(late, parts.Superseded), late
 
 
-ACTIONS = (OrderForLines(), Arrive(), Arrive(), TakeBackArrival(), RepeatLastArrival(), LateCall())
+ACTIONS = (
+    OrderForLines(),
+    Arrive(),
+    Arrive(),
+    TakeBackArrival(),
+    RepeatLastArrival(),
+    LateCall(),
+    WriteOff(),
+    TakeForAnotherOrder(),
+)

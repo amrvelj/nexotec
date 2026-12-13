@@ -48,6 +48,7 @@ from app.core.text_fold import fold_name
 from app.parts.models.article import Article
 from app.parts.models.article_location import ArticleLocation
 from app.parts.models.master_data import ArticleGroup, PartsReasonKind, Reason, Unit
+from app.parts.models.purchase import PurchaseMovement
 from app.parts.services.locks import lock_master_data
 
 
@@ -500,6 +501,17 @@ def delete_entry(
         if named is not None:
             raise ConflictError(
                 "An article uses this entry; it cannot be deleted.", details={"reason": "parts_list_entry_in_use"}
+            )
+    if spec is REASONS:
+        # A write-off keeps the reason it was given (KAN-1006 PR-2): that reason stays.
+        given = db.scalar(
+            select(PurchaseMovement.id)
+            .where(PurchaseMovement.tenant_id == dealership_id, PurchaseMovement.reason_id == entry_id)
+            .limit(1)
+        )
+        if given is not None:
+            raise ConflictError(
+                "A write-off was given this reason; it cannot be deleted.", details={"reason": "parts_list_entry_in_use"}
             )
     # In use is said first: such a group cannot go whichever group is the default.
     if spec.has_default and entry.is_default:

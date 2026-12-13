@@ -4,7 +4,9 @@ ADR-356 (4), (4a)), in the transaction of the movement (rule 4).
 - For Aftersales: `parts.purchase_share.arrived`, `.arrival_taken_back`, `.expected_date_changed`
   — one shape: the share as it stands, with its rising `shareVersion`, and what changed.
 - For Finance: `parts.goods.received`, `parts.goods.receipt_taken_back` — one movement of goods
-  and value each, per place the pieces went to.
+  and value each, per place the pieces went to; from the list «Teile ohne Auftrag» (KAN-1006 PR-2)
+  `parts.goods.written_off` and `parts.goods.assigned_to_order` (`without_order.py`), and
+  `parts.purchase_share.taken_from_list` for Aftersales.
 
 Decimals leave as plain decimal strings at their stored scale (ADR-261): `qty`, `price`, `money`.
 """
@@ -120,8 +122,15 @@ def publish_goods(
     quantity: Decimal,
     order_number: str | None,
     purpose_reference: uuid.UUID | None,
+    document_number: str | None = None,
+    part_without_order_id: uuid.UUID | None = None,
+    write_off_reason: str | None = None,
+    write_off_reason_id: uuid.UUID | None = None,
 ) -> None:
-    """ADR-277: one movement of goods and value, for Finance."""
+    """ADR-277: one movement of goods and value, for Finance — one shape for every `parts.goods.*`
+    fact (ADR-202): what does not apply is null. The document number is the purchase order's
+    unless the movement has its own (a write-off's, check 206); the list's row names where pieces
+    came off «Teile ohne Auftrag», and a write-off carries its reason."""
 
     location = db.get(PartsLocation, order.parts_location_id)
     supplier = db.get(Supplier, order.supplier_id)
@@ -143,13 +152,16 @@ def publish_goods(
                 "quantity": qty(quantity),
                 "unitValue": price(movement.unit_value),
                 "value": money(value),
-                "documentNumber": order.number,
+                "documentNumber": document_number or order.number,
                 "purchaseOrderLineId": str(line.id),
                 "supplierContactId": str(supplier.contact_id),
                 "forOrder": order_number is not None,
                 "orderNumber": order_number,
                 "purposeReference": text(purpose_reference),
                 "recordedAt": movement.recorded_at.isoformat(),
+                "partWithoutOrderId": text(part_without_order_id),
+                "writeOffReason": write_off_reason,
+                "writeOffReasonId": text(write_off_reason_id),
             },
         ),
     )
