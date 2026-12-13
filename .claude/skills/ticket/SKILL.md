@@ -34,6 +34,11 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   `scripts/dev/bootstrap` first (its tools and test database are picked up in this session).
   A cloud session always needs it: it starts from a fresh copy, and bootstrap also starts that
   machine's Postgres.
+- The repository's hooks must be running: the session status above came from them. A **project
+  thread** runs without them — Claude Code applies none of a repository's `.claude/settings.json`
+  hooks in a project's threads (code.claude.com/docs/en/settings, «Settings in cloud sessions»;
+  KAN-1093) — so there is no push gate, evidence commit or recorded verdict. Without that status
+  block, push nothing: say so and ask Anto where the ticket runs.
 
 ## 2. Read the ticket
 

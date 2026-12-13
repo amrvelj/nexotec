@@ -230,6 +230,13 @@ transaction) — and never change it.
   `dontAsk` the hook denies the edit (KAN-255). A session working a setup ticket runs
   `scripts/dev/gate approve-setup "<why>"` first: one prompt instead of one per edit (KAN-648). Everyone else gets a change
   once it is merged and their checkout is up to date.
+- **Where the gates do not run (KAN-1093).** A claude.ai project thread starts above the clone (`/home/user`), and
+  Claude Code applies none of a repository's `.claude/settings.json` hooks, permission rules or `env` in a project's
+  threads, however many repositories it has (code.claude.com/docs/en/settings, «Settings in cloud sessions», read
+  2026-12-13). Its CLAUDE.md still loads. So a thread has no push gate, no evidence commit and no recorded verdict.
+  `--add-dir` does not bring hooks either. `/ticket` therefore pushes nothing without the session status the
+  SessionStart hook prints (its «1. Preconditions»). A single-repository cloud session or a desk session starts inside
+  the checkout and has every gate.
 - **Where such work waits (ADR-281; Anto, 2026-12-05).** A ticket that needs one of these edits or an edit to a
   preserved file, Anto's sign-in, password or click in another system, or that he asked to watch, and that holds no
   question, has the board Status **Attended Session** and the property «Attended Session» = Yes. Only Anto starts
