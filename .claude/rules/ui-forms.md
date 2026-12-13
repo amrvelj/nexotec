@@ -58,7 +58,9 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   service and selects no record — the app's `src/components/AddressSearchField.tsx` (ADR-101), on
   Mantine's `Combobox` — is a form input like `PhoneInput` and lives in the app, every string from
   the bundles. A second such field reuses it, never a second local combobox.
-- **Inline edit:** the kit's `InlineEditField` takes a required `describeError` and, beside an
+- **Inline edit:** the kit's `InlineEditField` (and `InlineEditDisplay`) takes a required
+  `editLabel` — the value's accessible name, the app's `common.editField` with the field's
+  translated label (KAN-1113) — and a required `describeError` and, beside an
   `onReload`, a `reloadLabel` — the app's `useInlineEditRefusal()`; only a stale If-Match 409
   (`isStaleVersion`) offers the reload. `RepeatableRowGroup` without a `describeError` shows its
   `genericError` label. A refusal's text follows `ui-i18n.md`. Inside a kit `DataGrid` cell the
