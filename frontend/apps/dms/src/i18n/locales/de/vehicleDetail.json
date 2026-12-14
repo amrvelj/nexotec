@@ -125,9 +125,9 @@
   },
   "mergeDialog": {
     "title": "Fahrzeug zusammenführen",
-    "intro": "Suchen Sie den anderen Datensatz desselben Fahrzeugs wie {{vehicleNumber}} — nach VIN, Fahrzeugnummer oder Kontrollschild.",
+    "intro": "Suchen Sie den anderen Datensatz desselben Fahrzeugs wie {{vehicleNumber}} — nach VIN, Fahrzeugnummer, Kontrollschild, Marke oder Modell.",
     "searchLabel": "Anderer Datensatz",
-    "searchPlaceholder": "VIN, Fahrzeugnr. oder Kontrollschild",
+    "searchPlaceholder": "VIN, Fahrzeugnr., Kontrollschild, Marke oder Modell",
     "searchFailed": "Die Suche ist fehlgeschlagen. Bitte erneut versuchen.",
     "recordFailed": "Der gewählte Datensatz konnte nicht geladen werden.",
     "noMatches": "Kein anderer Datensatz gefunden.",

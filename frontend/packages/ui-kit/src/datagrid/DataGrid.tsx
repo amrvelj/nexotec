@@ -13,6 +13,7 @@ import "./datagrid.css";
 import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { useHiddenSides } from "./useHiddenSides";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
+import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 
 const ACTION_COLUMN_WIDTH = 48;
@@ -361,8 +362,27 @@ export function DataGrid<T>({
 
   const onGridKeyDown = (event: React.KeyboardEvent) => {
     if (!scrollRef.current) return;
-    // Home/End inside a field in a cell (an inline edit) move its caret, never the grid.
     const target = event.target as HTMLElement;
+    // KAN-1101 — § Keyboard's Esc chain clears the selection before what
+    // encloses the grid closes, wherever focus is in the grid: a row claims
+    // its own Escape (DataGridRow); this covers the header — «select all»,
+    // a sort button. A text field's Escape (an inline edit's cancel) is its
+    // own, as is one closing a popup opened from the grid.
+    if (
+      event.key === "Escape" &&
+      !event.nativeEvent.isComposing &&
+      !event.isDefaultPrevented() &&
+      selection &&
+      selection.selectedIds.size > 0 &&
+      event.currentTarget.contains(target) &&
+      !target.closest("textarea, select, [contenteditable='true'], input:not([type='checkbox'])") &&
+      !escapeBelongsToAPopupInside(target, scrollRef.current)
+    ) {
+      event.preventDefault();
+      selection.onSelectionChange(new Set());
+      return;
+    }
+    // Home/End inside a field in a cell (an inline edit) move its caret, never the grid.
     if (target.closest("input, textarea, select, [contenteditable='true']")) return;
     if (event.key === "Home") {
       event.preventDefault();

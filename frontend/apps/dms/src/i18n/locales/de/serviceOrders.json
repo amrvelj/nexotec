@@ -38,10 +38,10 @@
   },
   "create": {
     "title": "Neuer Auftrag",
-    "searchLabel": "Kontrollschild, Kontakt oder VIN",
+    "searchLabel": "Kontrollschild, Kontakt, VIN, Marke oder Modell",
     "searchPlaceholder": "z. B. VD 929696 oder Croci",
     "noMatches": "Kein Fahrzeug und kein Kontakt gefunden.",
-    "typeToSearch": "Geben Sie ein Kontrollschild, eine VIN oder einen Namen ein.",
+    "typeToSearch": "Geben Sie ein Kontrollschild, eine VIN, eine Marke, ein Modell oder einen Namen ein.",
     "vehicleRow": "Fahrzeug {{vehicleNumber}}",
     "contactRow": "Kontakt {{contactNumber}}",
     "vehicle": "Fahrzeug",
