@@ -177,10 +177,11 @@ def filter_vehicles(
     db: Session, *, text: str | None, query: ListQuery
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
     """The ordinary grid filter path — anything that didn't resolve as an
-    identifier. `text` matches the vehicle's own VIN and vehicle number;
-    filtering by brand/model/variant name is FR-V-01's catalogue search, a
-    distinct surface from this list per the PRD's own module split, not
-    folded in here.
+    identifier. `text` matches the vehicle's own VIN and vehicle number,
+    and — since every row names its car (KAN-949) — the make and model of
+    its catalogue match (KAN-950: «Kia», «golf» find the car in «Neuer
+    Auftrag» and on the Vehicles screen). Browsing the catalogue itself
+    stays FR-V-01's surface; this matches only records the catalogue named.
 
     KAN-461 PR-3: `query` carries the grid's predicates and sort over the
     column registry (`services/vehicle_grid.py`), ANDed with `text`.
@@ -192,7 +193,14 @@ def filter_vehicles(
     stmt = select(VehicleMdm)
     if text:
         like = f"%{text}%"
-        stmt = stmt.where(or_(VehicleMdm.vin.ilike(like), VehicleMdm.vehicle_number.ilike(like)))
+        stmt = stmt.where(
+            or_(
+                VehicleMdm.vin.ilike(like),
+                VehicleMdm.vehicle_number.ilike(like),
+                VehicleMdm.grid_make.ilike(like),  # type: ignore[attr-defined]
+                VehicleMdm.grid_model.ilike(like),  # type: ignore[attr-defined]
+            )
+        )
     # KAN-949: each row names its make, model and variant — the catalogue chain is loaded with
     # the page, never lazily per row; so is the mileage cell (KAN-461 PR-3) and every worked-out
     # column the page sorts on, which the next page's cursor reads from the last row.
