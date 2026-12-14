@@ -206,10 +206,13 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
     seller; the offer and the contract name their car, as one made on screen
     does. The cars are matched to passenger cars of the catalogue's global
     variant master data (Anto, 2026-12-14), read through `vehicle.public` as
-    ids and the months they were built in: each car one built in the year it
-    is first registered (a new car: this year), a different one for each while
-    there are enough. A stock car's prices are shares of its catalogue car's new
-    price, and so is the trade-in offer. Where the catalogue holds none (a local
+    ids: each car one that fits its part (built in the month a customer car or
+    the used car was first registered; the demonstration car built then and
+    still built; a new car still built, the bought one built by the day it was
+    bought), of another make for each while there are makes, then of another
+    model. A stock car's prices are shares of its catalogue car's new price with
+    VAT (the Betrieb's rate added where the catalogue states it without), and so
+    is the trade-in offer. Where the catalogue holds none (a local
     database) the stock cars and the valuation are named by hand at fixed
     prices, and the customer cars carry no make and model. The seed prints none
     of the catalogue's names. Each record is known

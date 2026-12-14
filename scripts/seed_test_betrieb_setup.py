@@ -17,6 +17,7 @@ import json
 import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -476,8 +477,10 @@ def set_up(
                     f"Waiting for Nexotec's starting sets ({', '.join(sorted(still))}): they arrive with the next "
                     "delivery of events."
                 )
+            # A new price the catalogue states without VAT gets the Betrieb's rate, as it stands.
+            vat_rate = Decimal(str(api.get("Reading the VAT rate", "").get("vatRate") or VAT_RATE))
             step = "The sample records"
-            samples.add_sample_records(api, location_id, str(seller.id), catalogue)
+            samples.add_sample_records(api, location_id, str(seller.id), catalogue, vat_rate)
     except _Refused as refusal:
         return f"{step} stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
     return None
