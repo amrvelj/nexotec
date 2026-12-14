@@ -55,22 +55,31 @@ through `|| true`, and docker compose's may run it locally. What it does:
   (KAN-952). A request the application refuses stops the run (exit 1), naming the step; what was
   written before it stays.
 
+- adds the sample records (KAN-962 PR-4), in the same signed-in session, once the setup checklist is
+  complete but for the starting sets: contacts, customer cars with a plate and an owner, a trade-in
+  valuation, stock cars with prices, an open offer and a confirmed contract, their cars matched to
+  the catalogue the platform already holds. `seed_test_betrieb_samples.py`, a sibling of this
+  script, holds them and says how each is written once.
+
 The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
-audit row): a Betrieb that only shares the name is never touched.
+audit row): a Betrieb that only shares the name is never touched. The rows it writes as system
+writes are handed to its Geschäftsführer in the run that writes them, and only those.
 
 The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betrieb (ADR-013) - so
 nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
 connection is configured for it.
 
-Not here yet (KAN-962, the next pull requests): sample records, the reset, and drain on demand by
-its Geschäftsführer. Signing in: `scripts/dev/staging-session`.
+Not here yet (KAN-962 PR-5): the reset, and drain on demand by its Geschäftsführer. Signing in:
+`scripts/dev/staging-session`.
 """
 
 import contextlib
+import hashlib
+import json
 import logging
 import os
 import sys
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -422,17 +431,42 @@ def _reconcile_password(db: Session, user: User, password: str) -> str | None:
 
 
 def _seed_created(db: Session, dealership: Dealership) -> bool:
-    """Whether this seed created the Betrieb as a system write (KAN-345): only then are the nulls on
-    its rows the seed's own to hand to the Geschäftsführer."""
+    """Whether this seed created the Betrieb as a system write (KAN-345): its create audit row names
+    no actor and gives this seed as the reason. Only such a Betrieb is the seed's to act on."""
     return any(
         event.action == "create" and event.actor_id is None and event.reason == AUDIT_REASON
         for event in list_audit_events(db, entity_type="dealership", entity_id=dealership.id, tenant_id=dealership.id)
     )
 
 
-def _finish(db: Session, dealership: Dealership, manager: User, new_users: list[User]) -> None:
-    """Every module licensed, the Betrieb trading, and the Geschäftsführer as the actor of the rows
-    this seed wrote as system writes (KAN-318, KAN-345) - also after a run that stopped halfway."""
+def _created_with(db: Session, dealership: Dealership) -> list[_ActorRow]:
+    """The rows `create_dealership` writes with a new Betrieb: its group, the Betrieb, its settings,
+    its first location and its number ranges. Read in the run that created it, before anything else
+    can add a row of these kinds."""
+    group = db.get(DealerGroup, dealership.dealer_group_id)
+    assert group is not None, "create_dealership always creates or names a dealer group"
+    rows: list[_ActorRow] = [group, dealership]
+    rows += db.scalars(select(DealershipSettings).where(DealershipSettings.dealership_id == dealership.id)).all()
+    rows += db.scalars(select(Location).where(Location.tenant_id == dealership.id)).all()
+    rows += db.scalars(select(NumberRange).where(NumberRange.tenant_id == dealership.id)).all()
+    return rows
+
+
+def _hand_over(db: Session, manager: User, rows: Sequence[_ActorRow]) -> None:
+    """The Geschäftsführer as the actor of rows this run wrote as system writes (KAN-318, KAN-345),
+    handed over in the run that wrote them, as soon as he exists. Only those: a null on any other row
+    names nobody on purpose and stays - a row a migration adds to the Betrieb later (KAN-1006's
+    number range for write-offs, say) is not the seed's, and neither is a row a run that stopped
+    before handing over left behind (a system write, which is what it was)."""
+    for row in rows:
+        for column in ("created_by", "updated_by"):
+            if getattr(row, column) is None:
+                setattr(row, column, manager.id)
+    db.commit()
+
+
+def _finish(db: Session, dealership: Dealership, manager: User) -> None:
+    """Every module licensed and the Betrieb trading."""
     if not entitlement_service.list_active_modules(db, dealership.id):
         entitlement_service.set_entitlements(db, dealership=dealership, modules=set(ModuleCode), actor_id=manager.id)
         print("Licensed the test business for every module.")
@@ -440,19 +474,6 @@ def _finish(db: Session, dealership: Dealership, manager: User, new_users: list[
         dealership.status = DealershipStatus.ACTIVE
         db.flush()
         print("Set the test business active (trading).")
-    rows: list[_ActorRow] = list(new_users)
-    if _seed_created(db, dealership):
-        group = db.get(DealerGroup, dealership.dealer_group_id)
-        assert group is not None, "create_dealership always creates or names a dealer group"
-        rows += [group, dealership]
-        rows += db.scalars(select(DealershipSettings).where(DealershipSettings.dealership_id == dealership.id)).all()
-        rows += db.scalars(select(Location).where(Location.tenant_id == dealership.id)).all()
-        rows += db.scalars(select(NumberRange).where(NumberRange.tenant_id == dealership.id)).all()
-        rows += db.scalars(select(User).where(User.tenant_id == dealership.id)).all()
-    for row in rows:
-        for column in ("created_by", "updated_by"):
-            if getattr(row, column) is None:
-                setattr(row, column, manager.id)
     db.commit()
 
 
@@ -504,9 +525,24 @@ class _Api:
         self.client = client
         self.betrieb = f"/v1/dealerships/{dealership_id}"
 
-    def call(self, step: str, method: str, path: str, *, ok: int = 200, **request: Any) -> Any:
+    def call(self, step: str, method: str, path: str, *, ok: int = 200, once: str | None = None, **request: Any) -> Any:
+        """`once` names a write that is sent with an `Idempotency-Key`, as the screens send one: the
+        name and the request's body, so the same request within a day gets the first answer again."""
+        if once is not None:
+            body = json.dumps(request.get("json"), sort_keys=True, separators=(",", ":"))
+            digest = hashlib.sha256(f"{path}\n{body}".encode()).hexdigest()[:16]
+            request["headers"] = {**request.get("headers", {}), "Idempotency-Key": f"seed-test-betrieb:{once}:{digest}"}
         response = self.client.request(method, path, **request)
         if response.status_code != ok:
+            raise _Refused(step, response)
+        return response.json()
+
+    def find(self, step: str, path: str) -> Any | None:
+        """A read whose 404 means that there is none: None."""
+        response = self.client.get(path)
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
             raise _Refused(step, response)
         return response.json()
 
@@ -770,13 +806,29 @@ def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
                 print(f"Added the workplace {name}.")
 
 
-def _set_up(dealership: Dealership, password: str, technicians: list[User]) -> str | None:
-    """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3). None when the
-    setup checklist is complete but for what the starting sets bring; else why not."""
+# --- the sample records (KAN-962 PR-4) ---------------------------------------------------------
+# Written once each, through the screens' own requests, as the Geschäftsführer: a record found by its
+# key is the seed's, in whatever state the Betrieb has since put it, and is never written again. Only
+# a step the seed itself left half done is finished (a stock car added but not yet bought, an offer
+# not yet sent, a contract not yet confirmed); nothing is undone or redone.
+
+
+def _set_up(db: Session, dealership: Dealership, password: str, technicians: list[User], seller: User) -> str | None:
+    """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), then the sample
+    records (PR-4). None when the setup checklist is complete but for what the starting sets bring and
+    the sample records are there; else why not."""
     try:
         test_client, application = _load_application()
     except ImportError as failure:
         return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
+    try:
+        # A sibling of this script, found as `python scripts/seed_test_betrieb.py` finds it; imported
+        # here, as the application is, so that only the set-up stops should it fail to load.
+        import seed_test_betrieb_samples as samples
+    except ImportError as failure:
+        return f"The set-up could not load its sample records: {failure}; the users and the legal texts are kept."
+    catalogue = samples.catalogue_cars(db)
+    step = "The set-up"
     try:
         with _signed_in_as_manager(test_client, application, password) as client:
             api = _Api(client, dealership.id)
@@ -795,18 +847,21 @@ def _set_up(dealership: Dealership, password: str, technicians: list[User]) -> s
                 for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]
                 if not item["complete"]
             }
+            if still - STARTING_SET_ITEMS:
+                return (
+                    "After the set-up the setup checklist still misses "
+                    f"{', '.join(sorted(still - STARTING_SET_ITEMS))}: an item this seed writes nothing for, or a "
+                    "list the business made its own without it. The sample records wait for it."
+                )
+            if still:
+                print(
+                    f"Waiting for Nexotec's starting sets ({', '.join(sorted(still))}): they arrive with the next "
+                    "delivery of events."
+                )
+            step = "The sample records"
+            samples.add_sample_records(api, location_id, str(seller.id), catalogue)
     except _Refused as refusal:
-        return f"The set-up stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
-    if still - STARTING_SET_ITEMS:
-        return (
-            f"After the set-up the setup checklist still misses {', '.join(sorted(still - STARTING_SET_ITEMS))}: "
-            "an item this seed writes nothing for, or a list the business made its own without it."
-        )
-    if still:
-        print(
-            f"Waiting for Nexotec's starting sets ({', '.join(sorted(still))}): they arrive with the next "
-            "delivery of events."
-        )
+        return f"{step} stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
     return None
 
 
@@ -828,18 +883,19 @@ def main() -> None:
         if isinstance(found, str):
             print(found)
             sys.exit(1)
-        dealership, _ = found
+        dealership, created = found
         _keep_mfa_off(db, dealership)
         users: dict[str, User] = {}
-        new_users: list[User] = []
-        for spec in USERS:
+        for spec in USERS:  # the Geschäftsführer first: what this run writes is handed to him
             outcome = _ensure_user(db, dealership, spec)
             if isinstance(outcome, str):
                 print(outcome)
                 sys.exit(1)
             users[spec.key], was_created = outcome
+            if spec.key == "MANAGER" and created:
+                _hand_over(db, users["MANAGER"], _created_with(db, dealership))
             if was_created:
-                new_users.append(users[spec.key])
+                _hand_over(db, users["MANAGER"], [users[spec.key]])
             refusal = _reconcile_password(db, users[spec.key], passwords[spec.key])
             if refusal:
                 print(f"{spec.password_var} was not applied: {refusal}")
@@ -852,16 +908,16 @@ def main() -> None:
                 sys.exit(1)
             staff_user, was_created = outcome
             if was_created:
-                new_users.append(staff_user)
+                _hand_over(db, users["MANAGER"], [staff_user])
             # One the Betrieb has since deactivated is left out of the planner, as it would be.
             if member.in_planner and staff_user.status in (UserStatus.INVITED, UserStatus.ACTIVE):
                 technicians.append(staff_user)
-        _finish(db, dealership, users["MANAGER"], new_users)
+        _finish(db, dealership, users["MANAGER"])
         refusal = _accept_legal_texts(db, dealership)
         if refusal:
             print(refusal)
             sys.exit(1)
-        refusal = _set_up(dealership, passwords["MANAGER"], technicians)
+        refusal = _set_up(db, dealership, passwords["MANAGER"], technicians, users["SELLER"])
         if refusal:
             print(refusal)
             sys.exit(1)

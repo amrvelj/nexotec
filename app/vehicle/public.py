@@ -25,6 +25,8 @@ from app.vehicle.models.spec_block import (
     spec_block_as_dict,
     spec_block_field_names,
 )
+from app.vehicle.services.catalogue import CatalogueVariantPick
+from app.vehicle.services.catalogue import variants_across_brands as _catalogue_variants_across_brands
 from app.vehicle.services.configuration_vin_arrival import ConfigurationVinAssigned
 from app.vehicle.services.configuration_vin_arrival import (
     assign_vin_to_record_configuration as _assign_vin_to_record_configuration,
@@ -493,6 +495,17 @@ def check_plate_handover(
         valid_from=valid_from,
         move_from=move_from,
     )
+
+
+def catalogue_variants_across_brands(
+    db: Session, *, vehicle_kind: str, begun_by_year: int
+) -> list[CatalogueVariantPick]:
+    """KAN-962 PR-4 (ADR-310 as amended) — a spread of the stored catalogue variants of one vehicle
+    kind, one per model group, the brands in turn, as ids and model years only: the staging test
+    Betrieb's seed names its sample cars by them, from master data every Betrieb may read (ADR-013,
+    ADR-075), without a lookup of its own. A read; no provider is asked."""
+
+    return _catalogue_variants_across_brands(db, vehicle_kind=vehicle_kind, begun_by_year=begun_by_year)
 
 
 def has_vehicle_data_connection(db: Session, *, tenant_id: uuid.UUID) -> bool:

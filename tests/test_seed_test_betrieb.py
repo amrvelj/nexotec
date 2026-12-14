@@ -4,15 +4,20 @@ the real main() against the test database, as tests/test_seed_staging_demo.py do
 seed: create, no-op, reconcile, refuse; then the boundary between the test Betrieb and the demo one.
 KAN-962 D4 (Anto, 2026-12-10): the seed accepts the current legal texts as a system entry.
 KAN-962 PR-3: it sets the Betrieb up through the application as its Geschäftsführer, and adds the
-rest of the staff; the last section's tests read that set-up and run a workshop order on it.
+rest of the staff; the set-up section's tests read that set-up and run a workshop order on it.
+KAN-962 PR-4: it adds the sample records; their section's tests read them, take the seeded offer to
+«Rechnung anfordern», and show a run hands only the rows it writes to the Geschäftsführer.
 """
 
 import datetime as dt
 import gc
+import importlib.util
 import pathlib
+import sys
 import time
 import uuid
 import weakref
+from types import ModuleType
 
 import pytest
 import yaml
@@ -23,6 +28,7 @@ from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
+from app.core.relative_dates import today_in_session_zone
 from app.integration.models.connection import IntegrationConnection
 from app.inventory.models.stock_item import StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
@@ -40,11 +46,33 @@ from app.platform.organisation.models.dealership import Dealership, DealershipSt
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from scripts import seed_staging_demo, seed_test_betrieb
 from tests import setup_checklist_support as checklist
+from tests.configuration_test_support import seed_reference_list
 from tests.conftest import _create_all, _make_engine, release_engine
 from tests.identity_support import create_dealership
 from tests.vin_support import unique_vin
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def _sibling(name: str) -> ModuleType:
+    """A module beside the seed, under the name the seed imports it by: run by path
+    (`python scripts/seed_test_betrieb.py`, render.yaml) the seed finds it as a sibling, not as
+    `scripts.…`, so the tests load it under that name, once, and the seed's import then finds it."""
+
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            del sys.modules[name]
+            raise
+    return sys.modules[name]
+
+
+samples = _sibling("seed_test_betrieb_samples")
 PASSWORDS = {
     "MANAGER": "garage-lantern-orbit-2026",
     "SELLER": "garage-pebble-violin-2026",
@@ -54,16 +82,29 @@ DEMO_PASSWORD = "staging-horse-secret-2026"
 SPECS = {spec.key: spec for spec in seed_test_betrieb.USERS}
 
 
+# The five coded lists a configuration names, with the values the sample cars named by hand use: a
+# migration ships them on every real database (c9654d846ac9, 6ba0a99ed5c4); the test database starts
+# without reference lists.
+CODED_LISTS = {
+    "vehicle_kind": ("passenger_car", "light_commercial", "motorcycle"),
+    "fuel_type": ("petrol", "diesel", "electric", "hybrid", "plugin_hybrid", "hydrogen"),
+    "body_style": ("sedan", "hatchback", "suv", "estate", "convertible", "coupe", "van", "pickup"),
+    "drivetrain": ("fwd", "rwd", "awd"),
+    "transmission": ("manual", "automatic", "semi_automatic", "cvt"),
+}
+
+
 @pytest.fixture()
 def seed(engine, monkeypatch):
     """main() opens its own app.db.SessionLocal; point it at the test engine. `environment` and the
     passwords are per run, so a test can rotate one or take one away."""
 
-    monkeypatch.setattr(
-        seed_test_betrieb,
-        "SessionLocal",
-        sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False),
-    )
+    factory = sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    monkeypatch.setattr(seed_test_betrieb, "SessionLocal", factory)
+    with factory() as db:
+        for list_code, values in CODED_LISTS.items():
+            seed_reference_list(db, list_code, *values)
+        db.commit()
 
     def run(environment: str = "staging", **passwords: str | None) -> None:
         monkeypatch.setattr(seed_test_betrieb, "_environment", lambda: environment)
@@ -516,8 +557,10 @@ def test_the_test_betrieb_and_the_demo_betrieb_cannot_read_each_others_records(s
     for name, path in test_records.items():
         assert client.get(path, headers=manager_session).status_code == 200, name
         assert client.get(path, headers=demo_session).status_code == 404, name
-    listed = client.get("/v1/contacts", headers=manager_session).json()["items"]
-    assert {item["id"] for item in listed} == {test_records["contact"].rsplit("/", 1)[1]}
+    listed = {item["id"] for item in client.get("/v1/contacts", headers=manager_session).json()["items"]}
+    assert test_records["contact"].rsplit("/", 1)[1] in listed
+    assert demo_records["contact"].rsplit("/", 1)[1] not in listed
+    assert len(listed) == len(samples.SAMPLE_CONTACTS) + 1, "its sample contacts and the one made here"
 
 
 def test_switching_into_the_demo_betrieb_is_refused(seed, demo_seed, db_session, client):
@@ -849,7 +892,7 @@ def test_the_set_up_lets_go_of_the_database_it_ran_on(seed, _postgres_schema):
 
 def test_a_workshop_order_goes_from_reception_to_ready_for_billing_on_what_the_seed_set_up(seed, db_session, client):
     """The exit criterion's workshop flow, at the API: the Geschäftsführer (the service advisor) takes
-    the car in with a seeded package, the technician clocks and reports done, the Geschäftsführer
+    a sample customer's car in with a seeded package, the technician clocks and reports done, the Geschäftsführer
     checks, chooses the time to bill and confirms «Rechnungsbereit». No event is delivered."""
 
     seed()
@@ -866,35 +909,11 @@ def test_a_workshop_order_goes_from_reception_to_ready_for_billing_on_what_the_s
         for p in _get(client, betrieb + "/aftersales/service-packages", gf)["items"]
         if p["name"] == "Bremsbeläge vorne ersetzen"
     )
-    contact = ok(
-        client.post(
-            "/v1/contacts",
-            headers=gf,
-            json={
-                "contactType": "individual",
-                "firstName": "Laura",
-                "lastName": "Testkundin",
-                "language": "de",
-                "emails": [
-                    {"emailAddress": "laura.testkundin@testgarage.nexotec-staging.example", "emailType": "personal"}
-                ],
-                "addresses": [
-                    {
-                        "addressType": "domicile",
-                        "isPrimary": True,
-                        "addressStreet": "Musterweg",
-                        "addressHouseNumber": "5",
-                        "addressPostalCode": "3012",
-                        "addressLocality": "Bern",
-                        "addressCanton": "BE",
-                        "addressCountry": "CH",
-                    }
-                ],
-            },
-        ),
-        201,
-    )
-    vehicle = ok(client.post("/v1/vehicle-mdm", headers=gf, json={"vin": "WVWZZZ1KZ6W096201"}))["vehicle"]
+    # Laura Muster brings her car, one of the sample records (PR-4).
+    contact = _sample_contact(client, gf, "laura")
+    car = samples.CUSTOMER_CARS[0]
+    owned = _get(client, f"/v1/contacts/{contact['id']}/vehicles", gf)["items"]
+    vehicle = next(link["vehicle"] for link in owned if link["vehicle"]["vin"] == car.vin)
     order = ok(
         client.post(
             "/v1/service-orders",
@@ -951,5 +970,476 @@ def test_a_workshop_order_goes_from_reception_to_ready_for_billing_on_what_the_s
         client.post(path + "/ready-for-billing", json={}, headers={**gf, "If-Match": str(billing["version"])}), 201
     )
 
-    assert made["package"]["invoiceRecipientLabel"] == "Laura Testkundin"
+    assert made["package"]["invoiceRecipientLabel"] == "Laura Muster"
     assert _get(client, path, gf)["state"] == "ready_for_billing"
+
+
+# --- the sample records (PR-4) ----------------------------------------------------------------------
+# Through the application as the Geschäftsführer, after the set-up: contacts, customer cars, a trade-in
+# valuation, stock cars, an open offer and a confirmed contract. On staging the cars are matched to the
+# passenger cars the platform's catalogue holds (Anto, 2026-12-14); the `catalogue` fixture gives the
+# test database one, with names of its own.
+
+CATALOGUE = {
+    "Alpenwagen": {"Gipfel": ("Gipfel 1.0 Basis", "Gipfel 1.5 Komfort"), "Firn": ("Firn Elektro",)},
+    "Rheinmobil": {"Strom": ("Strom Plus",), "Delta": ("Delta Kombi", "Delta Kombi 4x4")},
+    "Jura Motors": {"Kamm": ("Kamm Sport",)},
+}
+
+
+@pytest.fixture()
+def catalogue(db_session) -> dict[str, object]:
+    """Passenger cars in the catalogue, as staging's holds them (there: what auto-i-dat delivered to
+    other Betriebe's lookups), plus three cars the sample records must never take: a light commercial
+    one, one whose kind is not known, and one whose model years begin next year."""
+
+    from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+
+    not_taken = {
+        "Aare Nutzfahrzeuge": {"Kasten": ("Kasten Lang", "Kasten Kurz")},
+        "Zukunft Werke": {"Morgen": ("Morgen Eins",)},
+    }
+    next_year = today_in_session_zone()[0].year + 1
+    variants: dict[str, object] = {}
+    for brand_name, groups in {**CATALOGUE, **not_taken}.items():
+        brand = Brand(code=f"b-{uuid.uuid4().hex[:8]}", display_name=brand_name)
+        db_session.add(brand)
+        db_session.flush()
+        for group_name, names in groups.items():
+            group = ModelGroup(brand_id=brand.id, name=group_name)
+            db_session.add(group)
+            db_session.flush()
+            for name in names:
+                kind = {"Kasten Lang": "light_commercial", "Kasten Kurz": None}.get(name, "passenger_car")
+                begins = next_year if name == "Morgen Eins" else 2020
+                variant = ModelVariant(model_group_id=group.id, name=name, model_year_from=begins, vehicle_kind=kind)
+                db_session.add(variant)
+                db_session.flush()
+                variants[name] = variant.id
+    db_session.commit()
+    return variants
+
+
+def _sample_contact(client, headers, key: str) -> dict:
+    sample = next(contact for contact in samples.SAMPLE_CONTACTS if contact.key == key)
+    found = [c for c in _get(client, f"/v1/contacts?q={sample.email}", headers)["items"] if c["email"] == sample.email]
+    assert len(found) == 1, sample.email
+    return _get(client, f"/v1/contacts/{found[0]['id']}", headers)
+
+
+def _stock(client, headers) -> dict[str, dict]:
+    """The sample stock cars there are, by key."""
+    items = {item["vin"]: item for item in _get(client, "/v1/inventory/stock-items?limit=50", headers)["items"]}
+    return {spec.key: items[spec.vin] for spec in samples.STOCK_CARS if spec.vin in items}
+
+
+def test_the_sample_records_are_the_ones_the_ticket_names(seed, catalogue, db_session, client):
+    """Contacts (individual and business), vehicles with make, model and plate, stock cars with prices
+    in each state a car reaches before it is sold, one open offer, one valuation."""
+
+    seed()
+    _, gf = _manager(client, db_session)
+    seller = _user(db_session, "SELLER")
+
+    contacts = {sample.key: _sample_contact(client, gf, sample.key) for sample in samples.SAMPLE_CONTACTS}
+    assert {key: (c["contactType"], c["language"]) for key, c in contacts.items()} == {
+        "laura": ("individual", "de"),
+        "marc": ("individual", "fr"),
+        "fleet": ("business", "de"),
+        "importer": ("business", "de"),
+    }
+    assert contacts["importer"]["roles"] == ["supplier"]
+    assert all(contact["phoneMobile"] is None for contact in contacts.values()), "no number that could be someone's"
+
+    for car in samples.CUSTOMER_CARS:
+        owned = _get(client, f"/v1/contacts/{contacts[car.owner]['id']}/vehicles", gf)["items"]
+        vehicle = next(link["vehicle"] for link in owned if link["vehicle"]["vin"] == car.vin)
+        assert vehicle["make"] in CATALOGUE and vehicle["model"], car.vin
+        plates = _get(client, f"/v1/vehicle-mdm/{vehicle['id']}/plates", gf)
+        assert [plate["plate"] for plate in plates] == [f"{car.canton} {car.plate}"]
+
+    stock = _stock(client, gf)
+    assert {key: (item["lifecycleStatus"], item["condition"]) for key, item in stock.items()} == {
+        "ordered": ("pipeline", "new"),
+        "demo": ("in_stock", "demo"),
+        "used": ("in_stock", "used"),
+        "reserved": ("in_stock", "new"),
+    }
+    for spec in samples.STOCK_CARS:
+        item = stock[spec.key]
+        assert (item["listPrice"], item["effectivePrice"]) == (spec.list_price, spec.price)
+        assert any(item["vehicleLabel"].startswith(brand) for brand in CATALOGUE), item["vehicleLabel"]
+        assert item["supplierContactId"] == (contacts["importer"]["id"] if spec.bought else None)
+    assert [item["reservationState"] for item in stock.values()] == ["none", "none", "none", "reserved"]
+
+    contract = _get(client, f"/v1/sales/contracts/{stock['reserved']['reservedByContractId']}", gf)
+    assert (contract["status"], contract["contactId"]) == ("confirmed", contacts["fleet"]["id"])
+    offers = _get(client, f"/v1/sales/offers?contactId={contacts['laura']['id']}", gf)["items"]
+    assert [(o["status"], o["stockItemId"], o["ownerUserId"]) for o in offers] == [
+        ("open", stock["used"]["id"], str(seller.id))
+    ]
+    valuations = _get(client, f"/v1/valuations?q={samples.TRADE_IN['vin']}", gf)["items"]
+    assert [(v["status"], v["finalOffer"], v["contactId"]) for v in valuations] == [
+        ("valid", "11800.00", contacts["marc"]["id"])
+    ]
+    assert valuations[0]["vehicleMake"] in CATALOGUE
+
+
+def test_the_cars_are_passenger_cars_of_the_catalogue_and_no_name_of_it_is_printed(seed, catalogue, db_session, capsys):
+    """The catalogue's rows are what auto-i-dat delivered: the seed reads them and prints none (the
+    deploy log is read through a connector)."""
+
+    from app.inventory.models.stock_item import StockItem
+    from app.vehicle.models.configuration import VehicleConfiguration
+    from app.vehicle.models.vehicle_mdm import VehicleMdm
+
+    seed()
+
+    out = capsys.readouterr().out
+    names = {brand for brand in CATALOGUE} | {
+        name for groups in CATALOGUE.values() for group, variants in groups.items() for name in (group, *variants)
+    }
+    assert not [name for name in names if name in out]
+    dealership = _betrieb(db_session)
+    configurations = db_session.scalars(
+        select(VehicleConfiguration).where(VehicleConfiguration.tenant_id == dealership.id)
+    ).all()
+    sample_vins = {car.vin for car in samples.CUSTOMER_CARS}
+    vehicles = db_session.scalars(select(VehicleMdm).where(VehicleMdm.vin.in_(sample_vins))).all()
+    chosen = {c.catalogue_variant_id for c in configurations} | {v.catalogue_variant_id for v in vehicles}
+    assert None not in chosen and len(vehicles) == 3
+    assert not chosen & {catalogue["Kasten Lang"], catalogue["Kasten Kurz"]}, "passenger cars only"
+    assert catalogue["Morgen Eins"] not in chosen, "none whose model years have not begun"
+    assert len({v.catalogue_variant_id for v in vehicles}) == 3, "three different cars"
+    stock = db_session.scalars(select(StockItem).where(StockItem.tenant_id == dealership.id)).all()
+    assert len(stock) == len(samples.STOCK_CARS)
+
+
+def test_without_a_catalogue_the_cars_are_named_by_hand(seed, db_session, client, capsys):
+    seed()
+
+    assert "The catalogue holds no passenger car: the sample cars are named by hand." in capsys.readouterr().out
+    _, gf = _manager(client, db_session)
+    stock = _stock(client, gf)
+    for spec in samples.STOCK_CARS:
+        typed = spec.by_hand
+        assert stock[spec.key]["vehicleLabel"] == f"{typed.make} {typed.model} {typed.variant}"
+    valuation = _get(client, f"/v1/valuations?q={samples.TRADE_IN['vin']}", gf)["items"][0]
+    assert (valuation["vehicleMake"], valuation["vehicleModel"]) == ("Toyota", "Yaris")
+
+
+def test_the_sample_records_are_written_as_the_geschaeftsfuehrer(seed, catalogue, db_session, client):
+    seed()
+    manager = str(_user(db_session, "MANAGER").id)
+    _, gf = _manager(client, db_session)
+
+    contacts = [_sample_contact(client, gf, sample.key) for sample in samples.SAMPLE_CONTACTS]
+    assert {contact["createdBy"] for contact in contacts} == {manager}
+    stock_events = db_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.tenant_id == _betrieb(db_session).id, AuditEvent.entity_type.like("%stock%")
+        )
+    ).all()
+    assert stock_events and {str(event.actor_id) for event in stock_events} == {manager}
+
+
+def test_a_second_run_with_the_catalogue_writes_nothing_but_the_sign_in_and_out(seed, catalogue, db_session, capsys):
+    seed()
+    before = _counts(db_session)
+    capsys.readouterr()
+
+    seed()
+
+    assert _counts(db_session)[:-1] == before[:-1]
+    assert "Added" not in capsys.readouterr().out
+
+
+def test_what_the_betrieb_did_with_a_sample_record_stands(seed, catalogue, db_session, client):
+    """A record found by its key is the seed's whatever the Betrieb has done with it: the offer it
+    cancelled is not made again, the contact it renamed keeps the name."""
+
+    seed()
+    _, gf = _manager(client, db_session)
+    laura = _sample_contact(client, gf, "laura")
+    offer = _get(client, f"/v1/sales/offers?contactId={laura['id']}", gf)["items"][0]
+    cancelled = client.post(
+        f"/v1/sales/offers/{offer['id']}/cancel",
+        json={"reason": "Die Kundin hat abgesagt."},
+        headers={**gf, "If-Match": str(offer["version"])},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+    renamed = client.patch(
+        f"/v1/contacts/{laura['id']}",
+        json={"lastName": "Muster-Frei"},
+        headers={**gf, "If-Match": str(laura["version"])},
+    )
+    assert renamed.status_code == 200, renamed.text
+
+    seed()
+
+    offers = _get(client, f"/v1/sales/offers?contactId={laura['id']}", gf)["items"]
+    assert [o["status"] for o in offers] == ["cancelled"]
+    assert _sample_contact(client, gf, "laura")["lastName"] == "Muster-Frei"
+
+
+def test_a_plate_or_an_owner_the_betrieb_ended_stays_ended(seed, catalogue, db_session, client):
+    """KAN-962 review: a plate the Betrieb ended, and an owner it removed, were the seed's: a later run
+    gives the car neither again."""
+
+    seed()
+    _, gf = _manager(client, db_session)
+    car = samples.CUSTOMER_CARS[0]
+    owner = _sample_contact(client, gf, car.owner)
+    link = next(
+        link
+        for link in _get(client, f"/v1/contacts/{owner['id']}/vehicles", gf)["items"]
+        if link["vehicle"]["vin"] == car.vin
+    )
+    plates_path = f"/v1/vehicle-mdm/{link['vehicleId']}/plates"
+    plate = _get(client, plates_path, gf)[0]
+    ended = client.post(
+        f"{plates_path}/{plate['id']}/end",
+        json={"validTo": today_in_session_zone()[0].isoformat()},
+        headers={**gf, "If-Match": str(plate["version"])},
+    )
+    assert ended.status_code == 200, ended.text
+    removed = client.delete(f"/v1/contacts/{owner['id']}/vehicles/{link['id']}", headers=gf)
+    assert removed.status_code == 204, removed.text
+
+    seed()
+
+    assert [(p["plate"], p["validTo"] is not None) for p in _get(client, plates_path, gf)] == [
+        (f"{car.canton} {car.plate}", True)
+    ]
+    current = _get(client, f"/v1/contacts/{owner['id']}/vehicles", gf)["items"]
+    assert car.vin not in {link["vehicle"]["vin"] for link in current}
+
+
+def test_the_first_half_of_a_write_the_seed_left_is_taken_up_by_the_next_run(
+    seed, catalogue, db_session, client, capsys, monkeypatch
+):
+    """KAN-962 review: a configuration made before its stock car was refused, and an offer started
+    before it was filled in, are the ones the next run goes on with (the `Idempotency-Key` the
+    screens send), not made a second time beside them."""
+
+    real = seed_test_betrieb._Api.call
+    ordered = next(spec.vin for spec in samples.STOCK_CARS if spec.key == "ordered")
+    to_refuse = {f"Adding the stock car {ordered}", "Filling in the sample offer"}
+    configured: list[str] = []
+    started: list[str] = []
+
+    def refuse_each_once(self, step, method, path, **request):
+        if step in to_refuse:
+            to_refuse.discard(step)
+            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        answer = real(self, step, method, path, **request)
+        if step == f"Configuring the stock car {ordered}":
+            configured.append(answer["id"])
+        if step == "Starting the sample offer":
+            started.append(answer["id"])
+        return answer
+
+    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_each_once)
+    for refused in (f"Adding the stock car {ordered}", "Filling in the sample offer"):
+        with pytest.raises(SystemExit):
+            seed()
+        assert f"The sample records stopped at {refused}: 404 refused here" in capsys.readouterr().out
+    seed()
+
+    _, gf = _manager(client, db_session)
+    assert len(configured) == 2 and configured[0] == configured[1], "the configuration made once"
+    assert _stock(client, gf)["ordered"]["configurationId"] == configured[0]
+    laura = _sample_contact(client, gf, "laura")
+    offers = _get(client, f"/v1/sales/offers?contactId={laura['id']}", gf)["items"]
+    assert [(o["id"], o["status"]) for o in offers] == [(started[0], "open")]
+    assert started[:2] == [started[0], started[0]], "Laura Muster's offer started once"
+    every_offer = _get(client, "/v1/sales/offers?limit=50", gf)["items"]
+    assert len(every_offer) == 2 and all(o["contactId"] for o in every_offer), "no empty offer left"
+
+
+def test_a_plate_and_an_owner_added_later_are_dated_from_the_cars_own_first_registration(
+    seed, catalogue, db_session, client, monkeypatch
+):
+    """KAN-962 review: a run that stopped after writing a car leaves its plate and owner to the next
+    one; by then the catalogue may have grown (another Betrieb's lookup) and give another car first,
+    but the plate and the owner start on the first registration the car has."""
+
+    from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+
+    real = seed_test_betrieb._Api.call
+    car = samples.CUSTOMER_CARS[0]
+    to_refuse = {f"Adding the plate of {car.vin}"}
+
+    def refuse_once(self, step, method, path, **request):
+        if step in to_refuse:
+            to_refuse.discard(step)
+            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        return real(self, step, method, path, **request)
+
+    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_once)
+    with pytest.raises(SystemExit):
+        seed()
+    brand = Brand(code=f"b-{uuid.uuid4().hex[:8]}", display_name="Aaa Erstwagen")  # first in name order
+    db_session.add(brand)
+    db_session.flush()
+    group = ModelGroup(brand_id=brand.id, name="Eins")
+    db_session.add(group)
+    db_session.flush()
+    db_session.add(
+        ModelVariant(model_group_id=group.id, name="Eins", model_year_from=2022, vehicle_kind="passenger_car")
+    )
+    db_session.commit()
+    seed()
+
+    _, gf = _manager(client, db_session)
+    owner = _sample_contact(client, gf, car.owner)
+    link = next(
+        link
+        for link in _get(client, f"/v1/contacts/{owner['id']}/vehicles", gf)["items"]
+        if link["vehicle"]["vin"] == car.vin
+    )
+    registered = _get(client, f"/v1/vehicle-mdm/{link['vehicleId']}", gf)["firstRegistrationDate"]
+    assert registered == "2020-04-12", "registered in the first run, on the first catalogue's car"
+    assert [p["validFrom"] for p in _get(client, f"/v1/vehicle-mdm/{link['vehicleId']}/plates", gf)] == [registered]
+    assert link["effectiveFrom"].startswith(registered)
+
+
+def test_in_the_first_weeks_of_a_year_no_car_is_taken_whose_model_years_begin_that_year(monkeypatch):
+    """KAN-962 review: a stock car bought in December is registered by then, so on 10 January the cars
+    are taken from model years begun by the year of the first purchase."""
+
+    asked: dict[str, object] = {}
+
+    def read(db, **query):
+        asked.update(query)
+        return []
+
+    zone = today_in_session_zone()[1]
+    monkeypatch.setattr(samples, "today_in_session_zone", lambda: (dt.date(2027, 1, 10), zone))
+    monkeypatch.setattr(samples, "catalogue_variants_across_brands", read)
+
+    assert samples.catalogue_cars(None) == []
+    first_purchase = max(spec.bought[0] for spec in samples.STOCK_CARS if spec.bought)
+    assert asked == {"vehicle_kind": "passenger_car", "begun_by_year": 2026} and first_purchase > 10
+
+
+def test_sample_records_that_cannot_be_loaded_stop_only_the_set_up_and_say_so(seed, db_session, capsys, monkeypatch):
+    """KAN-962 review: the samples' module, a sibling of the seed, is loaded with the set-up; should it
+    fail to load, the run says that it is the sample records, and the users stay."""
+
+    monkeypatch.setitem(sys.modules, "seed_test_betrieb_samples", None)  # an import of it then fails
+
+    with pytest.raises(SystemExit) as exited:
+        seed()
+
+    assert exited.value.code == 1
+    assert "The set-up could not load its sample records" in capsys.readouterr().out
+    assert _user(db_session, "MANAGER").status == UserStatus.ACTIVE
+
+
+def test_a_first_registration_lies_in_the_cars_model_years_and_never_ahead():
+    """KAN-962 review: the first registration is moved into the catalogue car's model years, and
+    never past today or the day a stock car was bought - a car whose model years begin this year is
+    not registered later this year."""
+
+    from app.vehicle.public import CatalogueVariantPick
+
+    def car(begins: int | None, ends: int | None = None) -> CatalogueVariantPick:
+        return CatalogueVariantPick(uuid.uuid4(), begins, ends)
+
+    bought = dt.date(2030, 2, 1)
+    assert samples._registered(dt.date(2019, 4, 12), car(2030), bought) == bought
+    assert samples._registered(dt.date(2019, 4, 12), car(2021), bought) == dt.date(2021, 4, 12)
+    assert samples._registered(dt.date(2025, 3, 14), car(2010, 2015), bought) == dt.date(2015, 3, 14)
+    assert samples._registered(dt.date(2022, 3, 15), car(None), bought) == dt.date(2022, 3, 15)
+    assert samples._registered(dt.date(2022, 3, 15), None, bought) == dt.date(2022, 3, 15)
+    today = today_in_session_zone()[0]
+    assert samples._registered(dt.date(2019, 12, 31), car(today.year), today) <= today
+
+
+def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
+    seed, catalogue, db_session, client, capsys, monkeypatch
+):
+    """A refusal stops the run naming the step; the next run books the purchase it left and goes on."""
+
+    real = seed_test_betrieb._Api.call
+    used = next(spec.vin for spec in samples.STOCK_CARS if spec.key == "used")
+
+    def refuse_the_purchase(self, step, method, path, **request):
+        if step == f"Booking the purchase of {used}":
+            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        return real(self, step, method, path, **request)
+
+    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_the_purchase)
+    with pytest.raises(SystemExit) as exited:
+        seed()
+    assert exited.value.code == 1
+    assert f"The sample records stopped at Booking the purchase of {used}: 404 refused here" in capsys.readouterr().out
+    _, gf = _manager(client, db_session)
+    assert _stock(client, gf)["used"]["lifecycleStatus"] == "pipeline"
+
+    monkeypatch.setattr(seed_test_betrieb._Api, "call", real)
+    seed()
+
+    stock = _stock(client, gf)
+    assert stock["used"]["lifecycleStatus"] == "in_stock"
+    assert stock["reserved"]["reservationState"] == "reserved", "and the run went on"
+    assert len(_get(client, "/v1/inventory/stock-items?limit=50", gf)["items"]) == len(samples.STOCK_CARS)
+
+
+def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue, db_session, client, engine):
+    """The exit criterion's sale, at the API: the seller takes Laura Muster's open offer to a contract,
+    confirms it and asks for the invoice. Asking needs the car's purchase in Sales' replica, which comes
+    with a delivery of events: the test delivers them, as the unattended run will (PR-5); the seed never
+    does."""
+
+    seed()
+    seller = _session(client, seed_test_betrieb.USERS[1].email, PASSWORDS["SELLER"])
+    _, gf = _manager(client, db_session)
+    laura = _sample_contact(client, gf, "laura")
+    offer = _get(client, f"/v1/sales/offers?contactId={laura['id']}", seller)["items"][0]
+
+    made = client.post("/v1/sales/contracts", json={"offerId": offer["id"]}, headers=seller)
+    assert made.status_code == 201, made.text
+    path = f"/v1/sales/contracts/{made.json()['id']}"
+    confirmed = client.post(path + "/confirm", json={}, headers={**seller, "If-Match": str(made.json()["version"])})
+    assert confirmed.status_code == 200, confirmed.text
+    version = {**seller, "If-Match": str(confirmed.json()["version"])}
+    early = client.post(path + "/request-invoice", headers=version)
+    assert early.status_code == 409 and early.json()["error"]["details"]["reason"] == "vehicle_not_purchased"
+
+    drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
+    asked = client.post(path + "/request-invoice", headers=version)
+
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["invoiceRequestedAt"] is not None
+
+
+def test_a_row_the_seed_did_not_write_names_nobody_after_a_later_run(seed, db_session):
+    """KAN-962 review (14.12.2026): a row with no actor that a migration adds to the Betrieb later
+    (KAN-1006's number range for write-offs, say) is not the seed's, and no later run records it as
+    the Geschäftsführer's. What the seed writes is handed to him in the run that writes it."""
+
+    from app.platform.organisation.models.number_range import NumberRange
+
+    seed()
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, "MANAGER")
+    ranges = db_session.scalars(select(NumberRange).where(NumberRange.tenant_id == dealership.id)).all()
+    assert ranges and {(r.created_by, r.updated_by) for r in ranges} == {(manager.id, manager.id)}
+    staff = [_user_by_email(db_session, member.email) for member in seed_test_betrieb.STAFF]
+    assert {user.created_by for user in staff} == {manager.id}
+    added = ranges[0]
+    added.created_by = added.updated_by = None  # as a migration writes a new one
+    db_session.commit()
+
+    seed()
+
+    db_session.expire_all()
+    assert (added.created_by, added.updated_by) == (None, None)
+
+
+def _user_by_email(db_session, email: str) -> User:
+    user = db_session.scalar(select(User).where(User.email == email))
+    assert user is not None, email
+    return user
