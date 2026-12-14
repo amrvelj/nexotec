@@ -2,7 +2,7 @@
 """The local equivalent of CI, and the evidence the push gate asks for.
 
     scripts/dev/check            lanes chosen from what changed vs origin/main
-    scripts/dev/check --full     every lane (cross-tree aside: the backend lane covers it)
+    scripts/dev/check --full     every lane (cross-tree aside: the backend lane covers it), every backend test
     scripts/dev/check --fast     backend on the SQLite fast lane; records NOTHING
 
 On success it records "pass" for the exact git tree it verified (see
@@ -20,6 +20,11 @@ Not mirrored here: the secret scan and the docker build (steps of pr-light and o
 the nightly `static` job) and the outbox worker part of `postgres-smoke` (KAN-908
 folded those jobs into steps). A change to a workflow runs every lane.
 
+KAN-1075 (ADR-354): the backend lane runs the tests the diff can reach, read from the coverage
+map the nightly run publishes on `ci/coverage-map` (scripts/coverage_map.py says how), or the whole
+suite and the reason where the map cannot tell; `--full` always runs the whole suite. The record,
+the evidence commit and the `nexotec/check` status name which.
+
 KAN-530: lanes are chosen by the tree a changed file is in, but some tests read
 the other tree. The SPA's backend-reading twin runs in the backend lane (KAN-732);
 the backend tests that read frontend/ (the VAT guard among them) run in the
@@ -27,6 +32,9 @@ cross-tree lane when a frontend/ change does not also run the backend lane.
 """
 
 import ast
+import importlib.machinery
+import importlib.util
+import json
 import os
 import re
 import runpy  # noqa: F401  (used inside the generated snippet)
@@ -75,6 +83,20 @@ ORDER = ["config", "deploy", "backend", "migrations", "api-types", "frontend", "
 # Every lane but cross-tree, which runs only in the backend lane's place (KAN-530): --full and a workflow change.
 FULL = [lane for lane in ORDER if lane != "cross-tree"]
 EVERY_LANE = [r"^\.github/workflows/"]  # a change to CI itself: run everything
+# KAN-986 (ADR-323): the layout lane - shell behaviour that depends on where a real browser puts
+# things (sticky sidebar headings, scrolling into view), which jsdom cannot lay out. Chromium against
+# the Vite dev server, the API answered by fixtures. A step of the frontend lane, taken when the diff
+# touches the shell, the app's layout, the lane itself or the Playwright pin; --full always takes it.
+LAYOUT_PATTERNS = [r"^frontend/packages/ui-kit/src/shell/", r"^frontend/apps/dms/src/layout/",
+                   r"^frontend/apps/dms/e2e-layout/", r"^frontend/apps/dms/playwright\.layout\.config\.ts$",
+                   r"^frontend/apps/dms/tsconfig\.layout\.json$", r"^frontend/package-lock\.json$",
+                   r"^frontend/apps/dms/package\.json$"]
+LAYOUT = {"run": False}  # set by main() from the diff, read by lane_frontend()
+
+
+def layout_selected(files, full):
+    """Whether this run takes the layout step (KAN-986): --full, or a changed file it covers."""
+    return full or any(re.match(p, f) for f in files for p in LAYOUT_PATTERNS)
 
 
 def git(*args):
@@ -102,6 +124,10 @@ def test_counts(output):
     return ", ".join(found)
 
 
+# KAN-675: what pytest-xdist prints when a worker process is killed (the kernel's OOM killer, say).
+WORKER_DIED = re.compile(r"\[gw\d+\] node down[^\n]*|worker '?gw\d+'? crashed[^\n]*")
+
+
 def step(title, cmd, cwd=ROOT, env=None, count=None):
     """Run one command. `count` names a test run: its output is passed through as it comes and
     its summary line is kept in COUNTS under that name."""
@@ -113,16 +139,25 @@ def step(title, cmd, cwd=ROOT, env=None, count=None):
     else:
         proc = subprocess.Popen(cmd, cwd=cwd, env=env or ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 universal_newlines=True, errors="replace")
-        tail = []
+        tail, died = [], None
         for line in proc.stdout:
             sys.stdout.write(line)
             sys.stdout.flush()
             tail.append(line)
             del tail[:-60]
+            died = died or WORKER_DIED.search(line)
         rc = proc.wait()
         found = test_counts("".join(tail))
         if found:
             COUNTS.append("{} {}".format(count, found))
+        if rc != 0 and died:
+            # KAN-675: a worker killed from outside (most often out of memory) is no test failure.
+            memory = available_memory_gib()
+            print("\n--- a pytest worker died ({}), most likely out of memory ({} free now): this FAIL is "
+                  "not an ordinary test failure - run the check again with fewer checks beside it".format(
+                      died.group(0).strip(), "unknown" if memory is None else "{:.1f} GiB".format(memory)),
+                  flush=True)
+            COUNTS.append("{}: a worker died, likely out of memory".format(count))
     print("--- {} ({}s)".format("ok" if rc == 0 else "FAILED (exit {})".format(rc), int(time.time() - start)), flush=True)
     return rc == 0
 
@@ -148,10 +183,31 @@ class LaneOutput:
         return getattr(self.real, name)
 
 
+# KAN-1118: each lane's wall-clock seconds in this run, recorded with the result and written into
+# the evidence commit's trailer beside the load average, so a delivery yardstick reads them directly.
+SECONDS = {}
+
+
+def load_average():
+    """The 1, 5 and 15 minute load averages as one string, or "" where the platform has none."""
+    try:
+        return " ".join("{:.2f}".format(x) for x in os.getloadavg())
+    except (AttributeError, OSError):
+        return ""
+
+
+def seconds_field(lanes, total):
+    """`config:12,backend:903,total:958` - the lanes in run order, then the whole run."""
+    return ",".join(["{}:{}".format(lane, SECONDS[lane]) for lane in lanes if lane in SECONDS] +
+                    ["total:{}".format(int(round(total)))])
+
+
 # KAN-999: api-types runs first, alone: it rewrites schema.d.ts, which the frontend lane
 # type-checks against and backend tests read (the VAT guard reads every .ts under src/), so no lane
 # reads it while it is being written. The frontend lane then runs in a thread of its own beside the
-# rest; it touches neither Postgres nor a file another lane writes.
+# rest; it touches neither Postgres nor a file another lane writes. Measured on 4 cores (KAN-1117,
+# ADR-357): side by side with `pytest -n auto` and vitest's own worker count beats running the lanes
+# one after the other, `-n 3`, and vitest on two workers, whether the backend runs whole or selected.
 FIRST_LANES = ["api-types"]
 SIDE_LANES = ["frontend"]
 
@@ -164,11 +220,13 @@ def run_lanes(lanes, runners, log_path):
     results = {}
 
     def run(lane):
+        start = time.time()
         try:
             results[lane] = bool(runners[lane]())
         except Exception:  # a crash in a lane is its FAIL, never a lost lane
             traceback.print_exc(file=sys.stdout)
             results[lane] = False
+        SECONDS[lane] = int(round(time.time() - start))
 
     for lane in lanes:
         if lane in FIRST_LANES:
@@ -211,7 +269,7 @@ def run_lanes(lanes, runners, log_path):
 
 def ordered_counts():
     """COUNTS in lane order, whichever thread finished first (KAN-999)."""
-    order = ["pytest", "pytest cross-tree", "ui-kit vitest", "dms vitest"]
+    order = ["pytest", "pytest cross-tree", "ui-kit vitest", "dms vitest", "dms layout"]
 
     def rank(count):  # the longest name it starts with: "pytest cross-tree …" is not "pytest …"
         names = [name for name in order if count.startswith(name + " ")]
@@ -221,11 +279,13 @@ def ordered_counts():
 
 def changed_files():
     """Files that differ from origin/main (committed, staged, unstaged, untracked);
-    None when origin/main is unknown - then nothing can be said about the diff."""
+    None when origin/main is unknown - then nothing can be said about the diff.
+    KAN-889: both sides of a rename. With rename detection git lists only the new path, so a
+    file moved out of tests/ or app/ never selected the lane of the tree it left."""
     base = git("merge-base", "HEAD", "origin/main")
     if not base:
         return None
-    files = set(git("diff", "--name-only", base).splitlines())
+    files = set(git("diff", "--name-only", "--no-renames", base).splitlines())
     files |= set(git("ls-files", "--others", "--exclude-standard").splitlines())
     return sorted(f for f in files if f)
 
@@ -492,7 +552,48 @@ def lane_deploy():
                 [PY, "scripts/check_render_yaml.py"])
 
 
-def lane_backend(fast):
+def coverage_map_module():
+    """scripts/coverage_map.py (KAN-1075), loaded from this checkout."""
+    loader = importlib.machinery.SourceFileLoader("nexotec_coverage_map",
+                                                  os.path.join(ROOT, "scripts", "coverage_map.py"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("nexotec_coverage_map", loader))
+    sys.modules["nexotec_coverage_map"] = module  # its dataclasses look the module up while it executes
+    loader.exec_module(module)
+    return module
+
+
+def backend_selection():
+    """(plan or None, note) - KAN-1075 (ADR-354): the backend tests this diff can reach, read from the
+    nightly coverage map on `origin/ci/coverage-map`; None and the reason when the whole suite runs.
+    A failure here is never a lost lane: it runs the whole suite and says why."""
+    try:
+        cmap = coverage_map_module()
+        data, problem = cmap.fetch_map(ROOT)
+        if data is None:
+            return None, "whole suite ({})".format(problem)
+        behind, problem = cmap.usable(ROOT, data)
+        if problem:
+            return None, "whole suite ({})".format(problem)
+        base = git("merge-base", "HEAD", "origin/main")
+        sel = cmap.select(data, cmap.checkout_repo(ROOT, base, str(data["commit"]), frontend_reading_tests))
+        note = cmap.describe(data, sel, behind)
+        return (None if sel.whole_suite else cmap.selection_plan(data, sel)), note
+    except Exception as exc:  # noqa: BLE001 - any failure means: run everything
+        return None, "whole suite (the selection failed: {}: {})".format(exc.__class__.__name__, exc)
+
+
+# KAN-1075: what the backend lane ran - a selection, or the whole suite and why - recorded with the result.
+SELECTION = []
+
+
+def selection_plan_path():
+    """Where the backend lane hands its selection to the pytest workers (NEXOTEC_TEST_SELECTION): the
+    checkout's own git directory, so two checkouts never read each other's plan."""
+    return os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
+                        "nexotec-check-selection.json")
+
+
+def lane_backend(fast, full=False):
     ok = step("ruff (CI: ruff check app tests scripts)", [os.path.join(VENV_BIN, "ruff"), "check", "app", "tests", "scripts"])
     ok &= step("mypy (as a module; CI: mypy app scripts)", [PY, "-m", "mypy", "app", "scripts"])
     ok &= step("import-linter", [os.path.join(VENV_BIN, "lint-imports")])
@@ -509,18 +610,91 @@ def lane_backend(fast):
     if not recreate_db(name):
         return False
     env["DMS_TEST_DATABASE_URL"] = pg_url(name)
+    plan, note = (None, "whole suite (--full)") if full else backend_selection()
+    SELECTION[:] = [note]
+    print("\n--- backend tests: " + note, flush=True)
+    memory = available_memory_gib()
+    workers = pytest_workers(memory_gib=memory)
+    if workers != "auto":
+        print("--- pytest workers capped at {} by free memory ({:.1f} GiB, {:.0f} GiB a worker; KAN-675)".format(
+            workers, memory, WORKER_MEMORY_GIB), flush=True)
+    args = backend_pytest(workers=workers)
+    if plan is not None:
+        plan_path = selection_plan_path()
+        with open(plan_path, "w", encoding="utf-8") as fh:
+            json.dump(plan, fh)
+        env["NEXOTEC_TEST_SELECTION"] = plan_path
+        args = backend_pytest_selected(plan["modules"], workers=workers)
     ok &= step("pytest - Postgres lane of record ({}, one database per worker)".format(name),
-               [PY] + backend_pytest(), env=env, count="pytest")
+               [PY] + args, env=env, count="pytest")
     return ok
 
 
-def backend_pytest(parallel=True):
+# KAN-675: what one pytest worker needs, its Postgres backend included. ADR-357 measured the backend
+# lane at a 7.9 GB peak on four workers beside the frontend lane; 2 GiB a worker keeps that machine at
+# four and stops four parallel checks on one machine from starting sixteen.
+WORKER_MEMORY_GIB = 2.0
+
+
+def available_memory_gib(meminfo="/proc/meminfo"):
+    """MemAvailable in GiB, or None where there is no /proc/meminfo (the Mac): no cap is set there."""
+    try:
+        with open(meminfo, encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) / (1024 * 1024)
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
+
+
+def xdist_auto_workers():
+    """What `-n auto` starts, by pytest-xdist's own rule: PYTEST_XDIST_AUTO_NUM_WORKERS, else
+    psutil's physical cores, else the CPUs this process may run on. The cap compares with this, so
+    it can only lower the count, never raise it (KAN-675)."""
+    env = os.environ.get("PYTEST_XDIST_AUTO_NUM_WORKERS")
+    if env:
+        try:
+            return max(1, int(env))
+        except ValueError:
+            pass  # xdist ignores it too
+    try:
+        import psutil
+    except ImportError:
+        pass
+    else:
+        count = psutil.cpu_count(logical=False) or psutil.cpu_count()
+        if count:
+            return count
+    try:
+        return len(os.sched_getaffinity(0)) or 1
+    except AttributeError:  # the Mac has no sched_getaffinity
+        return os.cpu_count() or 1
+
+
+def pytest_workers(cpus=None, memory_gib=None):
+    """`-n` for the backend lane (KAN-675): what `-n auto` would start, unless the memory free now
+    holds fewer - then that many, at least one, and the lane says so."""
+    cpus = cpus or xdist_auto_workers()
+    if memory_gib is None:
+        return "auto"
+    fit = max(1, int(memory_gib // WORKER_MEMORY_GIB))
+    return "auto" if fit >= cpus else str(fit)
+
+
+def backend_pytest(parallel=True, workers="auto"):
     """The backend lane's pytest arguments - every test under pyproject's testpaths. One list, so
     tests/test_dev_check_lanes.py collects with exactly what the lane runs (KAN-732: the SPA's
     backend-reading twin must stay in it). KAN-627: `parallel` is one worker per core, each on a
     database of its own (`<name>_gw0`, `_gw1` ...) that tests/conftest.py creates and drops; the
-    same tests as plain `pytest`."""
-    return ["-m", "pytest", "-q"] + (["-n", "auto"] if parallel else [])
+    same tests as plain `pytest`. KAN-675: `workers` is capped by free memory (pytest_workers)."""
+    return ["-m", "pytest", "-q"] + (["-n", workers] if parallel else [])
+
+
+def backend_pytest_selected(modules, workers="auto"):
+    """KAN-1075: the same run over the test modules a selection names; the plugin deselects, within
+    them, the tests the map knows and the selection left out."""
+    return backend_pytest(workers=workers) + ["-p", "tests.coverage_map_plugin"] + list(modules)
 
 
 def ci_downgrade_target():
@@ -690,6 +864,13 @@ def frontend_install():
     return _FRONTEND_INSTALLED[0]
 
 
+def free_port():
+    """A TCP port nothing on this machine listens on now, for a dev server a lane starts."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
 def lane_frontend():
     fe = os.path.join(ROOT, "frontend")
     ok = frontend_install()
@@ -701,9 +882,18 @@ def lane_frontend():
         ("dms oxlint", ["npx", "oxlint"], app),
         ("dms tsc -b", ["npx", "tsc", "-b"], app),
         ("dms vitest", ["npx", "vitest", "run"], app),
+        ("dms layout", ["npx", "playwright", "test", "-c", "playwright.layout.config.ts"], app),
         ("dms vite build", ["npx", "vite", "build"], app),
     ):
-        ok = ok and step(title, cmd, cwd=cwd, count=title if title.endswith("vitest") else None)
+        env = None
+        if title == "dms layout":
+            if not LAYOUT["run"]:
+                print("\n--- dms layout (playwright, KAN-986): not taken - the diff touches no shell or layout file")
+                COUNTS.append("dms layout not taken")
+                continue
+            # A port of its own, so two checkouts checking at once never meet on one (KAN-986 review).
+            env = dict(ENV, LAYOUT_PORT=str(free_port()))
+        ok = ok and step(title, cmd, cwd=cwd, env=env, count=title if title.endswith(("vitest", "layout")) else None)
     return ok
 
 
@@ -726,6 +916,7 @@ def lane_cross_tree():
 # ---------------------------------------------------------------- main
 
 def main(argv):
+    started = time.time()
     full, fast = "--full" in argv, "--fast" in argv
     files = changed_files()
     if files is None:
@@ -733,6 +924,7 @@ def main(argv):
               "`git fetch origin main` and check again.")
         return 2
     lanes = choose_lanes(files, full)
+    LAYOUT["run"] = "frontend" in lanes and layout_selected(files, full)
     if fast:
         lanes = [l for l in lanes if l in ("config", "deploy", "backend")] or ["backend"]
     python_lanes = set(lanes) & {"config", "deploy", "backend", "migrations", "api-types", "cross-tree"}
@@ -759,7 +951,7 @@ def main(argv):
     if outside:
         print("No local lane covers: {} - pr-light's other steps (docker build, secret scan) still run on the PR."
               .format(", ".join(outside[:12]) + (" ..." if len(outside) > 12 else "")))
-    runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast),
+    runners = {"config": lane_config, "deploy": lane_deploy, "backend": lambda: lane_backend(fast, full),
                "migrations": lane_migrations, "api-types": lane_api_types, "frontend": lane_frontend,
                "cross-tree": lane_cross_tree}
     log_path = os.path.join(git("rev-parse", "--absolute-git-dir") or tempfile.gettempdir(),
@@ -770,7 +962,7 @@ def main(argv):
     tree_after = hooks_cli("fingerprint")
     print("\n==== Summary")
     for lane in lanes:
-        print("  {:<11} {}".format(lane, "pass" if results[lane] else "FAIL"))
+        print("  {:<11} {:<5} {}s".format(lane, "pass" if results[lane] else "FAIL", SECONDS.get(lane, 0)))
     passed = all(results.values())
     if tree_after != tree_before:
         print("\nFiles changed while the check ran (tree {} -> {}), so this run proves nothing about the "
@@ -781,8 +973,11 @@ def main(argv):
         return 0 if passed else 1
     # KAN-625: beside the lanes, the lanes left out and the test counts - what the push hook
     # writes into the `nexotec/check` commit status.
+    # KAN-1118: and how long each lane took, with the load average at the end.
     hooks_cli("stamp-checks", tree_after, "pass" if passed else "fail", *lanes,
-              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(ordered_counts()))
+              "not-run=" + ",".join(l for l in FULL if l not in lanes), "counts=" + "; ".join(ordered_counts()),
+              "seconds=" + seconds_field(lanes, time.time() - started), "load=" + load_average(),
+              *(["selection=" + SELECTION[0]] if SELECTION and "backend" in lanes else []))
     print("\nRecorded: {} for tree {}.".format("PASS" if passed else "FAIL", tree_after[:12]))
     if passed:
         print("The push gate will accept a commit whose tree is exactly this one (commit everything first).")

@@ -344,9 +344,11 @@ def delete_connection_folder(*, connection_id: uuid.UUID) -> None:
 
 
 def resolve_secret(*, connection_id: uuid.UUID, slot: str) -> str:
-    """In-memory only, per call, by the owning gateway only (rule 3). Never
-    persisted anywhere but the process's own call stack. Callers MUST be
-    inside app.integration.adapters — see this module's own docstring.
+    """In-memory only, by the owning gateway only (rule 3). Never persisted;
+    held by the caller for its call, except Meta's App Secret, which the
+    webhook guard keeps in memory a few minutes per connection (KAN-1137,
+    `services/webhook_guard.py`) as the auto-i-dat token is kept. Callers
+    MUST be inside app.integration.adapters — see this module's own docstring.
     """
 
     if not _configured():

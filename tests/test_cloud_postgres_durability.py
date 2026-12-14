@@ -42,3 +42,16 @@ def test_the_development_server_keeps_its_crash_safety():
     db = yaml.safe_dump(services["db"])
     assert not re.search(r"fsync|full_page_writes|synchronous_commit|tmpfs", db), (
         "docker-compose.yml's db service holds dms_platform: KAN-1015 keeps its crash safety")
+
+
+def test_the_cloud_postgres_sizes_the_lock_table_for_parallel_schema_builds():
+    # KAN-1146: at the default 64, four workers' schema builds overflow the shared lock table
+    # ("out of shared memory"); the setting is read at server start, so a differing running
+    # value restarts the server once, and the script reports ready only after that.
+    text = _SCRIPT.read_text()
+    locks = re.search(r"^LOCKS=(\d+)$", text, re.MULTILINE)
+    assert locks and int(locks.group(1)) >= 256
+    assert "ALTER SYSTEM SET max_locks_per_transaction = $LOCKS;" in text
+    restart = text.index("service postgresql restart")
+    assert text.index("SHOW max_locks_per_transaction") < restart < text.rindex('echo "ok:')
+    assert "!= \"$LOCKS\" ]" in text, "restart only when the running value differs"

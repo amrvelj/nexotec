@@ -40,7 +40,8 @@
     "service_order": "Ordre de service",
     "parts_order": "Commande de pièces",
     "workshop_job": "Ordre d'atelier",
-    "stock_number": "Numéro de stock"
+    "stock_number": "Numéro de stock",
+    "parts_write_off": "Amortissement de pièces"
   },
   "confirm": {
     "button": "Confirmer les séries de numéros",

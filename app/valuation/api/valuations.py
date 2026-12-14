@@ -9,7 +9,7 @@ from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
-from app.core.pagination import SortPageParams
+from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.permissions import (
     ModuleCode,
     ReadModule,
@@ -18,7 +18,6 @@ from app.core.permissions import (
     require_read,
     require_write,
 )
-from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.db import get_db
 from app.valuation.models.contract_carry import ContractCarryState
 from app.valuation.models.valuation import Valuation, ValuationProviderQuote
@@ -34,6 +33,7 @@ from app.valuation.schemas.valuation import (
 )
 from app.valuation.services import provider_quote as provider_quote_service
 from app.valuation.services import valuation as valuation_service
+from app.valuation.services import valuation_grid
 from app.valuation.services.contract_carry import carry_states
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
@@ -42,18 +42,6 @@ from app.valuation.services.contract_carry import carry_states
 router = APIRouter(tags=["valuation"], route_class=IdempotentRoute, dependencies=[Depends(require_entitlement(ModuleCode.SALES)), Depends(require_read("valuations")), Depends(require_module_read(ReadModule.VALUATIONS))])
 settings = get_settings()
 
-# U-03 — status is deliberately ABSENT from this allow-list: it is derived
-# on read, never a real column, so it cannot back a sortable index.
-VALUATION_SORT_FIELDS: dict[str, object] = {
-    "valuationNumber": Valuation.valuation_number,
-    "validUntil": Valuation.valid_until,
-    "mileage": Valuation.mileage,
-    "finalOffer": Valuation.final_offer,
-    "createdAt": Valuation.created_at,
-}
-_DEFAULT_VALUATION_SORT = [
-    SortField(api_name="createdAt", column=Valuation.created_at, direction="desc", nullable=False)
-]
 
 
 def _valuation_read(
@@ -142,19 +130,42 @@ def request_provider_quote(
     return _quote_read(quote)
 
 
+@router.get(
+    "/valuations/grid-schema",
+    response_model=GridSchemaRead,
+    description=(
+        "KAN-461 PR-4a: the valuation list's column registry — every field, its type, the conditions `filter` "
+        "takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its "
+        "options. The SPA derives its sortable headers, filter fields and default columns from it."
+    ),
+)
+def get_valuation_grid_schema():
+    return valuation_grid.valuation_grid_schema()
+
+
 @router.get("/valuations", response_model=ValuationPage)
 def list_valuations(
     chip: str | None = Query(default=None, description="valid|expiring_soon|expired|unattached|mine"),
     q: str | None = None,
-    sort: str | None = Query(default=None),
+    filter: list[str] | None = Query(
+        default=None,
+        description=(
+            "Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/valuations/grid-schema` "
+            "(KAN-461 PR-4a); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, "
+            "filter_malformed, invalid_filter_value)."
+        ),
+    ),
+    sort: str | None = Query(
+        default=None, description="Any grid-schema field that sorts, e.g. 'status:asc,validUntil:desc'"
+    ),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    sort_fields = parse_sort(sort, allowed=VALUATION_SORT_FIELDS) or _DEFAULT_VALUATION_SORT
-    params = SortPageParams(
-        limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields
+    query = parse_list_query(
+        valuation_grid.VALUATION_COLUMNS, filters=filter, sort=sort, default_sort=valuation_grid.DEFAULT_VALUATION_SORT,
+        limit=limit, cursor=cursor
     )
     rows, next_cursor, total, total_is_estimate = valuation_service.list_valuations(
         db,
@@ -162,7 +173,7 @@ def list_valuations(
         chip=chip,
         q=q,
         created_by=principal.user_id if chip == "mine" else None,
-        params=params,
+        query=query,
     )
     return ValuationPage(
         items=_valuation_reads(db, principal.tenant_id, rows),

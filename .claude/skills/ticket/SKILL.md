@@ -34,6 +34,15 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   `scripts/dev/bootstrap` first (its tools and test database are picked up in this session).
   A cloud session always needs it: it starts from a fresh copy, and bootstrap also starts that
   machine's Postgres.
+- The repository's hooks must be running: their sign is the `Nexotec session status (from
+  .claude/hooks ...)` block the SessionStart hook prints at the start of the session, not the
+  commands this skill runs above (they print whether or not a hook runs). A **cloud thread** in a
+  project runs without them — Claude Code applies none of a repository's `.claude/settings.json`
+  hooks, permission rules or `env` there (code.claude.com/docs/en/settings, «Settings in cloud
+  sessions»; KAN-1093) — so there is no push gate, evidence commit or recorded verdict. A thread
+  run on Anto's computer through Remote Control uses that machine's Claude Code settings, hooks
+  included (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»). Without
+  the hook's status block, push nothing: say so and ask Anto where the ticket runs.
 
 ## 2. Read the ticket
 
@@ -149,9 +158,12 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
 
 ## 5. Verify — in this order, after the last code change
 
-1. Tests: red before green where feasible, on the Postgres lane (plain `pytest`).
-2. `scripts/dev/check` until it passes, then commit **everything** (the gate compares trees).
-3. **Independent review:** delegate to the `reviewer` agent with: the ticket URL, the exit
+Review first, then one check (Anto, 2026-12-08, KAN-1087; ADR-359): the review reads the diff and
+needs no passed tests, so a finding no longer costs a full check before the next review.
+
+1. Tests: red before green where feasible, on the Postgres lane (plain `pytest`) — the tests the
+   change touches, not the whole suite. Commit **everything**.
+2. **Independent review** of that commit: delegate to the `reviewer` agent with: the ticket URL, the exit
    criteria verbatim, the range `origin/main..HEAD`, and what you claim is met and not met. It
    ends with `REVIEWED: <sha>` and its verdict, and the verdict counts only for that commit.
    For any Notion obligation (a ticket criterion that is a Notion write, an ADR, and the
@@ -160,17 +172,23 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    (`notion-search` with `page_url`) or a row query on the Gap register, never a full fetch
    of the PRD, the Gap Analysis or the Target Architecture; a full fetch only for a statement
    the search cannot confirm (ADR-157).
-   This first review is always a **full review**. Fix its findings (or explain in your reply why
-   a finding is wrong), **commit, re-run `scripts/dev/check`, then run the reviewer again** - as
-   a **re-review** when `scripts/dev/gate review-scope <previously reviewed sha>` allows it
-   (KAN-620): give it, on top of the above, the previous report in full, the previously reviewed
-   sha and the range `<that sha>..HEAD`. It then rules only on each previous finding, each
-   criterion clause not yet met and the scope of the new commits, and ends with
-   `RE-REVIEW OF: <previous sha>` before `REVIEWED:`. When `review-scope` answers `FULL REVIEW`
+   This first review is always a **full review**. `VERDICT: FINDINGS` → fix them (or explain in
+   your reply why a finding is wrong) and commit — no review and no check in between.
+3. `scripts/dev/check` **once**, on the final tree. It passes, the review said PASS and nothing
+   changed since → that PASS already names the checked commit; go on to 4. Otherwise — fixes for
+   findings, or anything changed to make the check pass (a fix, a regenerated `schema.d.ts`, a
+   comment included): commit, run the check again if the check forced the change, then a short
+   **confirming re-review** of the checked commit. It is a **re-review** when
+   `scripts/dev/gate review-scope <previously reviewed sha>` allows it (KAN-620): give it, on top
+   of the above, the previous report in full, the previously reviewed sha, the range
+   `<that sha>..HEAD` and any check output that forced a change. It then rules only on each
+   previous finding, each criterion clause not yet met and the scope of the new commits, and ends
+   with `RE-REVIEW OF: <previous sha>` before `REVIEWED:`. When `review-scope` answers `FULL REVIEW`
    (the range touches a preserved file, a migration or a `public.py`, changes more than 150
    lines, or the previous sha is not a reviewed ancestor), brief a full review as the first
-   time. Only `VERDICT: PASS` on the final commit satisfies the gate; a re-review the hook
-   refuses does not.
+   time. A re-review the hook refuses does not count. Its findings → fix, commit, back to the
+   start of 3. The gate takes only a check of the final tree and a `VERDICT: PASS` naming the
+   final commit — nothing is weaker, only the order changed.
 4. **Screenshot:** run the app in the desktop preview (`.claude/launch.json`: `nexotec-api` +
    `nexotec-frontend`) and screenshot the changed screen — for a fix, the reproduction that no
    longer reproduces; for work without a screen of its own, the nearest visible artefact (the
@@ -185,7 +203,7 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    answer, then `npx playwright screenshot http://localhost:5173/<path> .claude/evidence/<name>.png`
    — the gate records that capture. Stop both servers afterwards.
 
-Any code change after this point invalidates 2–4: redo them.
+Any code change after the checked commit invalidates 3–4: check again, confirm again, screenshot again.
 
 **Staging** (KAN-686; Anto, 2026-11-13) is read through Render's connector, never changed: a
 deploy comes from a merge, a data correction goes through the API as a platform_admin. SQL only
@@ -207,7 +225,8 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    `gh api -X POST 'repos/{owner}/{repo}/pulls' -f title="KAN-<n>: <what changed>" -f head=<branch>
    -f base=main -F body=@<body file>`. The body: the ticket link; what changed; an
    exit-criteria table (met / **NOT met**, with the evidence for each); the verification commands
-   and results; what you did not verify; the Overlaps line; follow-up tickets.
+   and results; what you did not verify; the Overlaps line; follow-up tickets. It names no head
+   commit: GitHub shows it (KAN-1096).
 3. **Do not wait for CI** (Anto, 2026-11-10; KAN-619). Route B: your `scripts/dev/check` is the
    merge gate (the push hook writes it on the commit as the `nexotec/check` status, KAN-625 - a cloud
    session's GitHub access refuses that write, so there the push carries it as an empty evidence commit
@@ -219,12 +238,12 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
 ## 7. Hand over
 
 1. Ticket Status → **In Review**. At the top of the page, a callout: `In Review — PR #<n>
-   (<branch>), head <sha>`; one line `CI was pending at hand-over — <PR link>` (or what had
+   (<branch>)`; one line `CI was pending at hand-over — <PR link>` (or what had
    already reported); the Overlaps line; each exit criterion **met** or **NOT met** with its
    evidence; the verification run; the screenshot (attach the file when you have one).
 2. **Work is not done when the code merges.** Every time — whether or not the ticket names
-   them — write the module PRD's status (what shipped) and the Gap Analysis (citing the new
-   head), plus an ADR for any decision taken while building and whatever else the ticket
+   them — write the module PRD's status (what shipped) and the Gap Analysis (citing the PR),
+   plus an ADR for any decision taken while building and whatever else the ticket
    names. Write them directly (no Notion write asks Anto, 2026-10-11), and list each spec-page
    change in one plain sentence in the final reply — e.g. "Gap register: add G-175, manual
    configuration accepts unchecked codes, S3." These sentences are what the reviewer and
@@ -239,17 +258,21 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
    Gap:  Heads — newest first, one line per ticket: date · ticket · PR and head (in review) or merge commit · rows touched, or none. Add each line directly below this one; never fetch the page for it (ADR-157).
    ```
 
-   (`PRD:` and `Gap:` are labels here, not part of the anchor.)
+   (`PRD:` and `Gap:` are labels here, not part of the anchor.) **While the PR is open, every
+   line names the PR number only, never its head** — the callout, the PRD line and the Gap line;
+   «Close after merge» writes the merge commit once in each (Anto, 2026-12-08, «2. a»; KAN-1096).
+   A new push or «Update branch» rewrites none of these lines. The anchors keep their wording.
    - **PRD status:** one `update_content` on the module's PRD (links in CLAUDE.md) with the PRD
-     anchor; your line: `<date> · KAN-<n> · <what shipped, one sentence> · PR #<n>, head <sha> (in review)`.
+     anchor; your line: `<date> · KAN-<n> · <what shipped, one sentence> · PR #<n> (in review)`.
    - **Gap Analysis, every ticket:** one `update_content` on the Gap Analysis page with the Gap
-     anchor; your line: `<date> · KAN-<n> · PR #<n>, head <sha> (in review) · <G-ids touched, or none>`.
+     anchor; your line: `<date> · KAN-<n> · PR #<n> (in review) · <G-ids touched, or none>`.
    - **Gap register rows** (data source `collection://0c8fe912-888b-40db-862f-9694a07dedae`):
      find a row with `SELECT url, "Gap ID", "Status", "Summary" FROM "collection://0c8fe912-888b-40db-862f-9694a07dedae" WHERE "Gap ID" = 'G-<n>'`
      (a few old ids return two rows; the `Summary` tells them apart). Closing or narrowing a
-     gap is one `update_properties` (`Status` Closed or Partly closed, `Cited head`, `Ticket`)
-     plus, when it needs words, one `insert_content` at the end of the row's body (what closed
-     it, the PR, the head). A new gap is one page created in that data source: `Gap ID` (the
+     gap is one `update_properties` (`Status` Closed or Partly closed, `Cited head` = `PR #<n>
+     (in review)`, `Ticket`) plus, when it needs words, one `insert_content` at the end of the
+     row's body (what closed it, the PR); «Close after merge» sets `Cited head` to the merge commit.
+     A new gap is one page created in that data source: `Gap ID` (the
      highest number in use plus one: `SELECT MAX(CAST(SUBSTR("Gap ID", 3) AS INTEGER)) AS n FROM "collection://0c8fe912-888b-40db-862f-9694a07dedae"`),
      `Summary`, `Status` Open, `Severity` S1–S3, `Context`, `Cited head`, `Ticket`; the body
      holds the finding and its evidence.
@@ -257,8 +280,22 @@ tables that are counted and never listed: `.claude/README.md`, «Staging».
      `page_url`) for the line; fetch the page whole only when the search finds nothing too, and
      say so in the reply. A PRD that lacks the block gets it at the top (`insert_content`,
      position start: `## Status`, the anchor line, your line).
-3. Final reply to Anto: PR link, criteria met / not met, verification, screenshot, follow-up
-   tickets, and anything waived with its reason.
+3. **Self-merging PRs** (Anto, 2026-12-08, «1. a»; KAN-1095, ADR-362): once `scripts/dev/gate
+   status` says the hand-over is complete, run `scripts/dev/automerge check`. A PR whose every
+   file is tooling, a test, a comment or a document merges itself; the rule that judges is the
+   copy at the merge base, never the branch's own, and the gates themselves (hooks, settings,
+   `check`, `gate`, `automerge`, workflows, `tests/architecture/`) always wait (Anto, 2026-12-13).
+   `scripts/dev/automerge enable <n>` marks it ready and turns on GitHub's auto-merge (merge
+   commit), and branch protection still decides (`nexotec/check`, `pr-light`, up to date with
+   main). Say so in the PR and on the ticket. Anything else waits for Anto's click; never enable
+   it by hand. Auto-merge stays on across pushes, so the push gate refuses one while it is on:
+   `scripts/dev/automerge disarm <n>` first (main moved → `disarm`, then `land`, then `enable`
+   again once the hand-over is complete). A self-merged ticket is closed as any other, by «Close after merge»: the
+   session that enabled it runs it when it sees the merge (a cloud session watching the PR gets
+   the merged event); once that session has ended, `/ticket KAN-<n> close` in the next one does.
+   The In Review callout says the PR merges itself, so the ticket is not left In Review unnoticed.
+4. Final reply to Anto: PR link, criteria met / not met, verification, screenshot, follow-up
+   tickets, whether the PR merges itself, and anything waived with its reason.
 
 If the Stop gate blocks you, do exactly what it lists. If something truly cannot be met,
 `scripts/dev/gate waive <gate> "<reason>"` asks Anto, and your reply states the reason — if
@@ -266,7 +303,7 @@ Notion is unreachable, the reply also carries the exact ticket text (status, cal
 table) for Anto to paste. If you need Anto's decision before you can finish (CI red for a
 reason outside the ticket, say), end your reply with a line starting `DECISION NEEDED:` and the
 question, and stop: the gate lets that through on the second attempt and keeps the hand-over
-open until it is complete. Parking a ticket in **Anto Review** (step 3) is itself a legitimate
+open until it is complete. Parking a ticket in **Anto Review** (step 3 of «Re-verify, then plan») is itself a legitimate
 stop: once the Status write and the question's callout are on the ticket after the push, the
 gate lets the first stop through (KAN-639); the reply still ends with the `DECISION NEEDED:`
 line, so the run's question is in one place. Parking a ticket in **Attended Session** after a
@@ -292,14 +329,17 @@ re-check to the session either way.
    <previously reviewed sha>` allows it (for a merge it measures the resolution only and prints the
    `git diff` to give the reviewer as the range), else a full review.
 4. `scripts/dev/check` always (the tree is new), then `git push -u origin HEAD`.
-5. The ticket's In Review callout gets the new head: `Landed — head <sha> contains main <sha>,
-   check passed, evidence carried | re-reviewed`.
+5. The ticket's In Review callout gets one line, no head (KAN-1096): `Landed — contains main
+   <short sha>, check passed, evidence carried | re-reviewed`.
 
 ## Close after merge (`/ticket KAN-<n> close`)
 
 1. `gh api 'repos/{owner}/{repo}/pulls/<n>' --jq '{merged, merged_at, merge_commit_sha, html_url}'`
    (REST; or the MCP tools). Not merged → stop and say so.
-2. **Confirm CI** (KAN-619): `scripts/dev/gate close`. It refuses until the PR is merged, then reads
+2. **Confirm CI** (KAN-619): `scripts/dev/gate close --pr <n>`, `<n>` the PR the ticket's In Review
+   callout names (KAN-1052; the hook cannot read Notion). Without `--pr` it reads the active ticket's
+   PR - the branch's if its title or branch names the ticket, else the one PR that does; several or
+   none → it refuses and asks for `--pr <n>`. It refuses until that PR is merged, then reads
    the merged PR's checks (its head and its merge commit) and the latest completed nightly run of
    `test.yml` on `main`. A check that **failed** (exit 3, the jobs named): do **not** set Done — file
    a Bug ticket on the board (Status Backlog, the board's format) naming the failing job and the

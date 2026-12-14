@@ -11,6 +11,7 @@ backend-reading twin. The config lane runs this file too.
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import pathlib
 import subprocess
@@ -95,9 +96,100 @@ def test_the_backend_lane_runs_pytest_with_exactly_backend_pytest(check, monkeyp
     monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
     monkeypatch.setattr(check, "ensure_postgres", lambda: True)
     monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    monkeypatch.setattr(check, "backend_selection", lambda: (None, "whole suite (no map)"))
+    monkeypatch.setattr(check, "available_memory_gib", lambda: None)  # no cap: one worker per core
     assert check.lane_backend(fast=False)
     pytest_runs = [cmd for cmd in ran if "pytest" in cmd]
     assert pytest_runs == [[check.PY, *check.backend_pytest()]], pytest_runs
+    assert check.SELECTION == ["whole suite (no map)"]
+
+
+# KAN-675 (3): the backend lane caps its workers by the memory free now, and a worker that dies
+# (the OOM killer) is named as such instead of passing for an ordinary failure.
+@pytest.mark.parametrize(("cpus", "memory", "workers"), [
+    (4, 15.0, "auto"), (4, 8.0, "auto"), (4, 7.9, "3"), (4, 5.0, "2"), (4, 0.5, "1"), (4, None, "auto")])
+def test_pytest_workers_are_capped_by_free_memory(check, cpus, memory, workers):
+    assert check.pytest_workers(cpus=cpus, memory_gib=memory) == workers
+
+
+def test_the_cap_compares_with_what_xdist_auto_starts(check, monkeypatch):
+    # `-n auto` counts xdist's way (its env override, physical cores, the CPU affinity), not
+    # os.cpu_count(): measured the other way, the cap could start more workers than `auto` would.
+    monkeypatch.setitem(sys.modules, "psutil", None)  # as on this machine: not installed
+    monkeypatch.setenv("PYTEST_XDIST_AUTO_NUM_WORKERS", "3")
+    monkeypatch.setattr(check.os, "cpu_count", lambda: 16)
+    assert check.xdist_auto_workers() == 3
+    assert check.pytest_workers(memory_gib=9.0) == "auto"  # room for four; auto starts three
+    assert check.pytest_workers(memory_gib=5.0) == "2"
+    monkeypatch.delenv("PYTEST_XDIST_AUTO_NUM_WORKERS")
+    monkeypatch.setattr(check.os, "sched_getaffinity", lambda pid: {0, 1}, raising=False)
+    assert check.xdist_auto_workers() == 2
+
+
+def test_free_memory_is_read_from_meminfo(check, tmp_path):
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemTotal:       16000000 kB\nMemAvailable:    5242880 kB\n")
+    assert check.available_memory_gib(str(meminfo)) == 5.0
+    assert check.available_memory_gib(str(tmp_path / "absent")) is None
+
+
+def test_the_backend_lane_runs_the_capped_worker_count_and_says_so(check, monkeypatch, capsys):
+    ran: list[list[str]] = []
+    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append(list(cmd)) or True)
+    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
+    monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    monkeypatch.setattr(check, "backend_selection", lambda: (None, "whole suite (no map)"))
+    monkeypatch.setattr(check, "available_memory_gib", lambda: 5.0)
+    monkeypatch.setattr(check, "xdist_auto_workers", lambda: 4)
+    assert check.lane_backend(fast=False)
+    assert [cmd for cmd in ran if "pytest" in cmd] == [[check.PY, *check.backend_pytest(workers="2")]]
+    assert "pytest workers capped at 2 by free memory" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("line", "died"), [
+    ("[gw2] node down: Not properly terminated", True),
+    ("worker 'gw1' crashed while running 'tests/sales/test_x.py::test_a'", True),
+    ("FAILED tests/sales/test_x.py::test_a - AssertionError", False)])
+def test_a_dead_pytest_worker_is_not_reported_as_an_ordinary_failure(check, monkeypatch, line, died):
+    monkeypatch.setattr(check, "COUNTS", [])
+    program = f"print({line!r}); print('1 failed, 3 passed in 1.00s'); raise SystemExit(1)"
+    assert not check.step("pytest", [sys.executable, "-c", program], count="pytest")
+    assert ("pytest: a worker died, likely out of memory" in check.COUNTS) is died
+
+
+# KAN-1075: a selection runs the same pytest over the modules it names, the plugin deselecting within
+# them; --full never asks for one; a selection that fails runs the whole suite and says why.
+def test_a_selection_runs_its_modules_and_full_never_selects(check, monkeypatch, tmp_path):
+    ran: list[tuple[list[str], dict]] = []
+    # never the checkout's own plan: a check running this test hands that file to its workers
+    monkeypatch.setattr(check, "selection_plan_path", lambda: str(tmp_path / "plan.json"))
+    monkeypatch.setattr(check, "step", lambda label, cmd, **kw: ran.append((list(cmd), kw.get("env") or {})) or True)
+    monkeypatch.setattr(check, "ensure_postgres", lambda: True)
+    monkeypatch.setattr(check, "recreate_db", lambda name: True)
+    plan = {"modules": ["tests/test_frontend_knows_backend_refusals.py", "tests/sales/test_x.py"],
+            "skip": ["tests/sales/test_x.py::test_b"]}
+    monkeypatch.setattr(check, "backend_selection", lambda: (plan, "selected 2 test modules"))
+    monkeypatch.setattr(check, "available_memory_gib", lambda: None)  # no cap: one worker per core
+    assert check.lane_backend(fast=False)
+    cmd, env = next((c, e) for c, e in ran if "pytest" in c)
+    assert cmd == [check.PY, *check.backend_pytest(), "-p", "tests.coverage_map_plugin", *plan["modules"]]
+    assert env["NEXOTEC_TEST_SELECTION"] == str(tmp_path / "plan.json")
+    with open(env["NEXOTEC_TEST_SELECTION"]) as fh:
+        assert json.load(fh) == plan
+    ran.clear()
+    monkeypatch.setattr(check, "backend_selection", lambda: pytest.fail("--full asked for a selection"))
+    assert check.lane_backend(fast=False, full=True)
+    assert [c for c, _e in ran if "pytest" in c] == [[check.PY, *check.backend_pytest()]]
+    assert check.SELECTION == ["whole suite (--full)"]
+
+
+def test_a_selection_that_fails_runs_the_whole_suite(check, monkeypatch):
+    def broken():
+        raise RuntimeError("no git")
+
+    monkeypatch.setattr(check, "coverage_map_module", broken)
+    plan, note = check.backend_selection()
+    assert plan is None and note == "whole suite (the selection failed: RuntimeError: no git)"
 
 
 # KAN-530: a frontend-only diff never ran the backend tests that read the SPA's source
@@ -155,6 +247,36 @@ def test_removed_files_are_the_deleted_and_the_renamed_away(check, monkeypatch):
     name_status = "M\ta.py\nD\tgone.py\nR087\told/name.py\tnew/name.py\nA\tnew.py"
     monkeypatch.setattr(check, "git", lambda *args: "base" if args[0] == "merge-base" else name_status)
     assert check.removed_files() == ["gone.py", "old/name.py"]
+
+
+def _repo_with_origin_main(tmp_path, files):
+    """A git repository at tmp_path whose origin/main holds `files` ({path: text})."""
+
+    def run(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    run("init", "-q", "-b", "main")
+    run("config", "user.email", "t@example.invalid")
+    run("config", "user.name", "t")
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+    run("add", "-A")
+    run("commit", "-q", "-m", "base")
+    run("update-ref", "refs/remotes/origin/main", "HEAD")
+    return run
+
+
+# KAN-889: git lists only the new path of a rename, so a test moved out of tests/ ran no backend lane.
+def test_a_rename_out_of_a_tree_selects_the_lane_of_the_tree_it_left(check, monkeypatch, tmp_path):
+    run = _repo_with_origin_main(tmp_path, {"tests/test_moved.py": "def test_x():\n    assert True\n" * 3})
+    (tmp_path / "docs").mkdir()
+    run("mv", "tests/test_moved.py", "docs/test_moved.py")
+    run("commit", "-q", "-m", "move")
+    monkeypatch.setattr(check, "ROOT", str(tmp_path))
+    files = check.changed_files()
+    assert files == ["docs/test_moved.py", "tests/test_moved.py"]
+    assert "backend" in check.lanes_for(files, check.removed_files())
 
 
 def test_the_run_passes_the_removed_files_to_the_lane_choice(check, monkeypatch):
@@ -336,3 +458,86 @@ def test_the_counts_are_recorded_in_lane_order(check, monkeypatch):
                                           "pytest 5 passed"])
     assert check.ordered_counts() == ["pytest 5 passed", "pytest cross-tree 2 passed", "ui-kit vitest 3 passed",
                                       "dms vitest 9 passed"]
+
+
+# KAN-1118: the pass records what each lane took and the load at the end, for the evidence trailer
+def test_each_lane_records_its_seconds_and_the_seconds_field_lists_them_in_run_order(check, monkeypatch, tmp_path):
+    clock = iter([100.0, 112.4, 200.0, 290.6])
+    monkeypatch.setattr(check.time, "time", lambda: next(clock))
+    check.SECONDS.clear()
+    results = check.run_lanes(["config", "backend"], {"config": lambda: True, "backend": lambda: True},
+                              str(tmp_path / "side.log"))
+    assert results == {"config": True, "backend": True}
+    assert check.SECONDS == {"config": 12, "backend": 91}
+    assert check.seconds_field(["config", "backend", "frontend"], 958.4) == "config:12,backend:91,total:958"
+
+
+def test_the_load_average_is_three_figures_or_nothing(check, monkeypatch):
+    monkeypatch.setattr(check.os, "getloadavg", lambda: (4.123, 6.0, 7.689))
+    assert check.load_average() == "4.12 6.00 7.69"
+
+    def missing():
+        raise OSError("no load average here")
+    monkeypatch.setattr(check.os, "getloadavg", missing)
+    assert check.load_average() == ""
+
+
+@pytest.mark.parametrize("path", [
+    "frontend/packages/ui-kit/src/shell/Sidebar.tsx",
+    "frontend/apps/dms/src/layout/AppShell.tsx",
+    "frontend/apps/dms/e2e-layout/sidebar.layout.ts",
+    "frontend/apps/dms/playwright.layout.config.ts",
+    "frontend/package-lock.json",  # the Playwright pin
+])
+def test_a_shell_or_layout_change_takes_the_layout_step(check, path):
+    """KAN-986 (ADR-323): the layout lane runs in scripts/dev/check when what it guards changes."""
+    assert check.layout_selected([path], full=False)
+
+
+def test_other_frontend_changes_leave_the_layout_step_out_and_full_takes_it(check):
+    assert not check.layout_selected(["frontend/apps/dms/src/modules/contact/ContactsListPage.tsx"], full=False)
+    assert check.layout_selected([], full=True)
+
+
+@pytest.mark.parametrize("taken", [True, False])
+def test_the_frontend_lane_runs_the_layout_step_only_when_taken(check, monkeypatch, taken):
+    ran: list[tuple[str, list[str], dict]] = []
+    monkeypatch.setattr(check, "frontend_install", lambda: True)
+    monkeypatch.setattr(check, "LAYOUT", {"run": taken})
+    monkeypatch.setattr(check, "COUNTS", [])
+    monkeypatch.setattr(check, "step", lambda title, cmd, **kw: ran.append((title, cmd, kw)) or True)
+    assert check.lane_frontend()
+    layout = [(cmd, kw) for title, cmd, kw in ran if title == "dms layout"]
+    assert [cmd for cmd, _ in layout] == ([["npx", "playwright", "test", "-c", "playwright.layout.config.ts"]] if taken else [])
+    if taken:  # after the unit lane, before the build, on a port of its own (two checkouts at once)
+        titles = [title for title, _, _ in ran]
+        assert titles.index("dms vitest") < titles.index("dms layout") < titles.index("dms vite build")
+        assert int(layout[0][1]["env"]["LAYOUT_PORT"]) > 0
+        assert check.COUNTS == []
+    else:  # the record says the step was not taken
+        assert check.COUNTS == ["dms layout not taken"]
+
+
+def test_the_layout_config_takes_the_port_the_check_gives_it():
+    config = (_CHECK.parents[2] / "frontend" / "apps" / "dms" / "playwright.layout.config.ts").read_text()
+    assert "process.env.LAYOUT_PORT" in config
+
+
+def test_main_sets_the_layout_step_from_the_lanes_and_the_diff(check):
+    main = _CHECK.read_text()
+    main = main[main.index("def main(argv)"):]
+    assert 'LAYOUT["run"] = "frontend" in lanes and layout_selected(files, full)' in main
+    assert main.index("choose_lanes(files, full)") < main.index('LAYOUT["run"]') < main.index("run_lanes(")
+
+
+def test_the_nightly_frontend_job_runs_the_layout_lane():
+    import yaml
+    jobs = yaml.safe_load((_CHECK.parents[2] / ".github" / "workflows" / "test.yml").read_text())["jobs"]
+    runs = [step.get("run", "") for step in jobs["frontend"]["steps"]]
+    assert "npx playwright install --with-deps chromium" in runs
+    assert runs.index("npx playwright install --with-deps chromium") < runs.index("npm run test:layout")
+
+
+def test_bootstrap_provides_the_layout_lanes_browser():
+    text = (_CHECK.parent / "bootstrap").read_text()
+    assert "npx playwright install chromium" in text and "PLAYWRIGHT_BROWSERS_PATH" in text

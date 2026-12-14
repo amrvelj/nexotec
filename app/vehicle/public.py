@@ -428,89 +428,45 @@ class SearchTargets:
     configuration_ids: frozenset[uuid.UUID]
 
 
-def search_targets(
-    db: Session, query: str, *, actor_id: uuid.UUID, tenant_id: uuid.UUID, group_id: uuid.UUID
-) -> SearchTargets:
+def search_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> SearchTargets:
     """KAN-922 — for another context's search box: the vehicle-mdm records and
     the caller's configurations a Stammnummer names (as stored or printed with
     dots), or the cars a Kontrollschild is current on in the caller's group's
-    register. Empty for any other string. `actor_id`, `tenant_id` and
-    `group_id` come from the token. A plate that names cars is a plate read
-    (ADR-085): authorised, audited and counted for `actor_id`, its audit rows
-    committed on Vehicle's own session; past the limit it names none."""
+    register. Empty for any other string. `tenant_id` and `group_id` come from
+    the token. Reads only, on the caller's session (KAN-1129: a plate read is
+    neither limited nor audited)."""
 
     from app.vehicle.services.search import identifier_targets
 
-    found = identifier_targets(db, query, actor_id=actor_id, tenant_id=tenant_id, group_id=group_id)
+    found = identifier_targets(db, query, tenant_id=tenant_id, group_id=group_id)
     return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
 
 
-def current_plates_in_house(
-    db: Session,
-    *,
-    actor_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-    group_id: uuid.UUID,
-    vehicle_ids: Iterable[uuid.UUID],
-    matching: str | None = None,
-    searched: bool = False,
-) -> dict[uuid.UUID, str]:
-    """KAN-814 part 4 (ADR-085 amended, Anto, 2026-11-30): the current plate («VD 498605») of
-    each car the caller names as in the house at its Betrieb (a running stay with an open
-    workshop order — the caller's to know), for the technician's phone; with `matching`, only
-    the cars whose plate contains it; `searched` (or `matching`) records the purpose as the
-    phone's search. Every car returned is a plate read, audited but not counted toward the
-    per-user limit. Commits its audit rows on Vehicle's own session, never the caller's. Its
-    callers are a closed list (`test_plate_in_house_read_callers.py`): the limit holds only
-    while nobody else names cars to it."""
+def current_plates_in_house(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """KAN-814 part 4: the current plate («VD 498605») of each car the caller names (the cars in
+    the house at its Betrieb, for the technician's phone) in the caller's group's register
+    (`group_id`, from the token); a car without one is absent. Reads only, on the caller's session — a
+    plate read is neither limited nor audited (KAN-1129, superseding ADR-085)."""
 
-    from app.vehicle.services.plate_read_guard import read_current_plates_in_house
+    from app.vehicle.services.plate import current_plates
 
-    return read_current_plates_in_house(
-        db,
-        actor_id=actor_id,
-        tenant_id=tenant_id,
-        group_id=group_id,
-        vehicle_ids=list(vehicle_ids),
-        matching=matching,
-        purpose="workshop_search" if searched or matching is not None else "workshop_in_house",
-    )
+    return current_plates(db, group_id=group_id, vehicle_ids=vehicle_ids)
 
 
-def current_plate_for_billing_package(
-    db: Session,
-    *,
-    actor_id: uuid.UUID,
-    tenant_id: uuid.UUID,
-    group_id: uuid.UUID,
-    vehicle_id: uuid.UUID,
-) -> str | None:
-    """KAN-964 (ADR-278 (4); ADR-085 amended, Anto, 2026-12-09, D4 = A; ADR-327): the current
-    plate of the one car a workshop order of the caller's Betrieb names, read once when
-    «Rechnungsbereit» makes the order's package — also after the car left (a release taken back
-    and made again). Audited like the phone's read (`plate_read_in_house`, reason
-    `billing_package`), never counted toward the per-user limit: the caller names one car of its
-    own order, nobody browses. None when the car has no current plate. Commits its audit row on
-    Vehicle's own session, never the caller's (ADR-047). A caller of the closed list in
-    `test_plate_in_house_read_callers.py`."""
+def current_plate_for_billing_package(db: Session, *, group_id: uuid.UUID, vehicle_id: uuid.UUID) -> str | None:
+    """KAN-964 (ADR-278 (4), ADR-327): the current plate of the one car a workshop order of the
+    caller's Betrieb names, read when «Rechnungsbereit» makes the order's package — also after
+    the car left. None when the car has no current plate. Reads only, on the caller's session
+    (KAN-1129: neither limited nor audited)."""
 
-    from app.vehicle.services.plate_read_guard import read_current_plates_in_house
+    from app.vehicle.services.plate import current_plates
 
-    return read_current_plates_in_house(
-        db,
-        actor_id=actor_id,
-        tenant_id=tenant_id,
-        group_id=group_id,
-        vehicle_ids=[vehicle_id],
-        purpose="billing_package",
-    ).get(vehicle_id)
+    return current_plates(db, group_id=group_id, vehicle_ids=[vehicle_id]).get(vehicle_id)
 
 
 def check_plate_handover(
     db: Session,
     *,
-    actor_id: uuid.UUID,
-    tenant_id: uuid.UUID,
     group_id: uuid.UUID,
     vehicle_id: uuid.UUID,
     plate: str,
@@ -522,16 +478,14 @@ def check_plate_handover(
     car leaves with can be recorded on it in the group's register, before it
     publishes `sales.contract.invoice_requested` (whose vehicle consumer
     records it). Raises the register's refusals — 409
-    `plate_current_on_other_vehicle` names the group's other car(s) through
-    the plate-read guard, which commits its audit rows: hand it a session of
-    your own (ADR-047)."""
+    `plate_current_on_other_vehicle` names the group's other car(s). Reads
+    only and commits nothing (KAN-1129: naming the cars is no audited plate
+    read)."""
 
     from app.vehicle.services.plate_handover import check_plate_handover as _check_plate_handover
 
     return _check_plate_handover(
         db,
-        actor_id=actor_id,
-        tenant_id=tenant_id,
         group_id=group_id,
         vehicle_id=vehicle_id,
         plate=plate,

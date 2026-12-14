@@ -4,7 +4,8 @@ times the largest expected business, against Anto's budget (2026-11-15):
 any sort or filter). It knows no context: each grid's script
 (`measure_list_query_performance.py` for Stock,
 `measure_contact_list_query_performance.py` for Contacts,
-`measure_vehicle_list_query_performance.py` for Vehicles) seeds its own
+`measure_vehicle_list_query_performance.py` for Vehicles,
+`measure_valuation_list_query_performance.py` for Valuations) seeds its own
 context's rows and hands its registry here (ADR-047: a script writes one
 context).
 

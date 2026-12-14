@@ -156,6 +156,18 @@ describe('the position dialog (KAN-810, D13)', () => {
     expect(screen.queryByText(t('serviceOrder.positionDialog.missing.text'))).not.toBeInTheDocument()
   })
 
+  it('KAN-950: a new position\'s dialog says what it does, as «Gruppe hinzufügen» does', async () => {
+    install()
+    renderDialog()
+    // Not just «Position»: the title names the action, in German as the user reads it.
+    expect(await screen.findByRole('dialog', { name: 'Position hinzufügen' })).toBeInTheDocument()
+    for (const lng of ['fr', 'it', 'en']) {
+      await i18n.loadLanguages(lng)
+      const fixed = i18n.getFixedT(lng)
+      expect(fixed('serviceOrder.positionDialog.addTitle')).not.toBe(fixed('serviceOrder.jobs.addPosition'))
+    }
+  })
+
   it('a text position carries its description only', async () => {
     const user = userEvent.setup()
     const backend = install()

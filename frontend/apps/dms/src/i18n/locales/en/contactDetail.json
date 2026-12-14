@@ -269,7 +269,7 @@
   "linkVehicle": {
     "title": "Link vehicle",
     "search": "Search vehicle",
-    "searchPlaceholder": "VIN, vehicle number, plate…",
+    "searchPlaceholder": "VIN, vehicle number, plate, make, model…",
     "role": "Role",
     "confirm": "Link",
     "error": "The vehicle could not be linked.",

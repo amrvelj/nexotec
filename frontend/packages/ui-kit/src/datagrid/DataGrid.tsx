@@ -13,6 +13,7 @@ import "./datagrid.css";
 import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { useHiddenSides } from "./useHiddenSides";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
+import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 
 const ACTION_COLUMN_WIDTH = 48;
@@ -244,7 +245,10 @@ export function DataGrid<T>({
   // unsized column could shrink to 120 px and «KILOMETERSTAND» was clipped.
   const [headingWidths, setHeadingWidths] = useState<Record<string, number>>({});
   const reportHeadingWidth = useCallback((columnId: string, width: number) => {
-    setHeadingWidths((previous) => (previous[columnId] === width ? previous : { ...previous, [columnId]: width }));
+    // A heading not measured yet counts as 0 wide (`unsizedMinWidth`), so a
+    // first report of 0 (a hidden heading; every heading in jsdom) stores
+    // nothing and re-renders nothing (KAN-1132).
+    setHeadingWidths((previous) => ((previous[columnId] ?? 0) === width ? previous : { ...previous, [columnId]: width }));
   }, []);
   const unsizedMinWidth = (columnId: string) =>
     Math.max(UNSIZED_MIN_WIDTH, Math.ceil((headingWidths[columnId] ?? 0) + HEADER_PADDING_X));
@@ -358,8 +362,27 @@ export function DataGrid<T>({
 
   const onGridKeyDown = (event: React.KeyboardEvent) => {
     if (!scrollRef.current) return;
-    // Home/End inside a field in a cell (an inline edit) move its caret, never the grid.
     const target = event.target as HTMLElement;
+    // KAN-1101 — § Keyboard's Esc chain clears the selection before what
+    // encloses the grid closes, wherever focus is in the grid: a row claims
+    // its own Escape (DataGridRow); this covers the header — «select all»,
+    // a sort button. A text field's Escape (an inline edit's cancel) is its
+    // own, as is one closing a popup opened from the grid.
+    if (
+      event.key === "Escape" &&
+      !event.nativeEvent.isComposing &&
+      !event.isDefaultPrevented() &&
+      selection &&
+      selection.selectedIds.size > 0 &&
+      event.currentTarget.contains(target) &&
+      !target.closest("textarea, select, [contenteditable='true'], input:not([type='checkbox'])") &&
+      !escapeBelongsToAPopupInside(target, scrollRef.current)
+    ) {
+      event.preventDefault();
+      selection.onSelectionChange(new Set());
+      return;
+    }
+    // Home/End inside a field in a cell (an inline edit) move its caret, never the grid.
     if (target.closest("input, textarea, select, [contenteditable='true']")) return;
     if (event.key === "Home") {
       event.preventDefault();

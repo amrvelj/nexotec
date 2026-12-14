@@ -22,7 +22,18 @@
     "source": "Fonte",
     "status": "Stato",
     "validUntil": "Valida fino al",
-    "configuration": "Configurazione"
+    "configuration": "Configurazione",
+    "make": "Marca",
+    "model": "Modello",
+    "trim": "Versione",
+    "vin": "VIN",
+    "firstRegistration": "Prima immatricolazione",
+    "providerValue": "Valore del fornitore",
+    "note": "Nota",
+    "validFrom": "Valida dal",
+    "usedAt": "Utilizzata il",
+    "createdAt": "Creata il",
+    "updatedAt": "Modificata il"
   },
   "emptyState": {
     "title": "Nessuna valutazione",
@@ -30,8 +41,8 @@
   },
   "emptyFilteredState": {
     "title": "Nessun risultato",
-    "description": "Nessuna valutazione corrisponde alla ricerca attuale.",
-    "action": "Reimposta ricerca"
+    "description": "Nessuna valutazione corrisponde alla ricerca o al filtro attuali.",
+    "action": "Reimposta ricerca e filtro"
   },
   "rowActions": {
     "open": "Apri"

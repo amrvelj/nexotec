@@ -64,16 +64,15 @@ Last verified against main@ddd3bda (2026-12-07). -->
   projection `service_order_booking` (never from planning), plus the jobs he clocked today and the one his clock
   runs on; planned first. `GET /technician/jobs?q=`: the jobs of the cars in the house (a running stay, an open
   order) whose order number or current plate contains `q` (two letters at least). **Plates** only for a car in
-  the house with an open order, through `vehicle.public.current_plates_in_house` — audited per car, never
-  counted (ADR-085 amended); a search reads out the matching plates and those of the orders whose number
-  matches (`workshop_search`); P2's `GET /technician/jobs/{id}` carries the plate, start, stop and «done» do not;
+  the house with an open order, through `vehicle.public.current_plates_in_house` — a plain read (ADR-361); a
+  search matches the plates of the cars in the house and the order numbers; P2's `GET /technician/jobs/{id}` carries the plate, start, stop and «done» do not;
   every P2 read carries `failedCheck` (KAN-888: the order's failed check while the fail is open, its note in full).
 - **The phone's screens (KAN-814 part 4b; P1, P2).** `/workshop` (P1, `pages/WorkshopMyDayPage.tsx`) and
   `/workshop/jobs/:jobId` (P2, `pages/WorkshopJobPage.tsx`) under the kit's `PhoneShell` (`ui-shell.md`), behind the
   module switch; one Start/Stop per labour position (clocks are per position), «Fertig» asks first naming the
   colleague (check 28), his clocks of today with «Korrigieren». The job's positions carry everybody's
   `clockedMinutes`/`countedMinutes` («gestempelt», «angerechnet»). Reads refetch on focus and after his own actions,
-  never on a timer, the search after a 400 ms pause (each plate shown is an audited read). The workshop notifications
+  never on a timer, the search after a 400 ms pause. The workshop notifications
   link to `/workshop/jobs/{jobId}`. The desk's D3 «Arbeit & Zeit» (4c, `WorkTimeTab.tsx`): per labour position the
   offered time in its unit and everybody's clocks in hours and minutes with the factor taken at the start
   (the desk-only `OrderClockRead.countedTimeFactor` — the phone's Decimals stay times, check 25) and every correction kept beneath its clock; D21 on a stopped clock (`service_orders`

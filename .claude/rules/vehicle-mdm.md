@@ -7,7 +7,6 @@ paths:
   - "app/vehicle/services/vin_resolution.py"
   - "app/vehicle/services/plate.py"
   - "app/vehicle/services/plate_handover.py"
-  - "app/vehicle/services/plate_read_guard.py"
   - "app/vehicle/services/merge.py"
   - "app/vehicle/services/search.py"
   - "app/vehicle/services/lookup.py"
@@ -37,7 +36,6 @@ paths:
   - "tests/sales/test_sales_invoice_plate_handover.py"
   - "tests/vehicle/test_configuration_vin_repair.py"
   - "tests/architecture/test_plate_lookup_is_not_enumerable.py"
-  - "tests/architecture/test_plate_in_house_read_callers.py"
   - "tests/architecture/test_vehicle_write_services_have_a_caller.py"
   - "tests/architecture/test_shared_identity_lookup_response_shape.py"
   - "scripts/repair_configuration_vins.py"
@@ -97,8 +95,7 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
 - A plate is stored in one spelling (`normalise_kontrollschild`); «current» is the **Swiss** day
   (`plate.swiss_today`), never UTC.
 - Recording: a plate current on another car of the group is 409 `plate_current_on_other_vehicle`
-  with that car in `details.holders`; **naming that car is a plate read** (the guard below, purpose
-  `plate_recording_refused`; past the limit `holdersWithheld`). The answer is the same POST with
+  with that car in `details.holders`, named plainly (ADR-361). The answer is the same POST with
   `moveFrom` (the listed assignments with their versions; each ends the day before) or
   `wechselschildWith` (one other car; a group of at most two), serialised per plate by an advisory
   lock. Rows are never deleted — «beenden» ends one under If-Match.
@@ -123,20 +120,14 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   through the consumer's own write; one reading at most, judged as of its date; `--commit` refuses
   while a `vin_assigned` fact is unapplied.
 
-## Plate reads are audited and limited per user (ADR-085)
-- Only through `services/plate_read_guard.py::read_plate_history`, never
-  `plate.list_plates_for_vehicle` directly; no read of `VehiclePlate` outside `plate.py` /
-  `plate_read_guard.py` except the named uses that hand out no plate
-  (`test_plate_lookup_is_not_enumerable.py`). Every read and refusal writes an `audit_event`, never
-  the plate values. **Two reads not counted** (ADR-085 amended, Anto, 2026-11-30, 2026-12-09):
-  `vehicle.public.current_plates_in_house` (the cars in the workshop) and `current_plate_for_billing_package`
-  (an order's car at «Rechnungsbereit», KAN-964, ADR-327) — via `read_current_plates_in_house` (own session),
-  audited `plate_read_in_house` per car. Callers are a closed list per read
-  (`test_plate_in_house_read_callers.py`); a new one amends ADR-085 first.
-- Past `plate_read_limit` distinct cars per `plate_read_window_seconds` (`app/core/config.py`;
-  platform-wide by design, **never** a Betrieb setting) the Plates tab is 403
-  `plate_read_limit_reached`, a search hit `currentPlateWithheld`; the car page still opens. The
-  shared lookup (ADR-043) answers `currentPlate: null` — its shape has no withheld flag.
+## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
+- Plates are no restricted information: no per-user limit, no refusal, no withheld flag and **no
+  audit row** for a read. Every read of `VehiclePlate` lives in `services/plate.py` and names the
+  caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions, the FR-V-12
+  merge's re-pointing and reconciliation, hand out no plate); the plate routes read through it
+  (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
+  The workshop's and the billing package's reads (`vehicle.public.current_plates_in_house`,
+  `current_plate_for_billing_package`) are plain reads too.
 
 ## Changes and audits
 - A VIN change on a car the caller's Betrieb holds in stock is refused (KAN-667, ADR-160; own Betrieb only, never another's; the

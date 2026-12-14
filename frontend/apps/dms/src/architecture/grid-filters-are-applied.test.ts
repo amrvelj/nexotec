@@ -10,8 +10,16 @@ import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
-import { applyArticleFilters, buildArticleFilterFields, buildSupplierFilterFields, filterSuppliers } from '../modules/parts/partsOptions'
-import type { PartsSupplierRead } from '../api/types'
+import { applyValuationFilters, buildValuationFilterFields } from '../modules/valuation/valuationOptions'
+import {
+  applyArticleFilters,
+  buildArticleFilterFields,
+  buildSupplierFilterFields,
+  buildWithoutOrderFilterFields,
+  filterPartsWithoutOrder,
+  filterSuppliers,
+} from '../modules/parts/partsOptions'
+import type { PartsSupplierRead, PartWithoutOrderRead } from '../api/types'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
@@ -58,9 +66,11 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/vehicle/pages/VehiclesListPage.tsx': 'applyVehicleFilters',
   'modules/vehicle/components/catalogue/CatalogueBrowseGrid.tsx': 'applyCatalogueFilters',
   'modules/aftersales/pages/ServiceOrdersListPage.tsx': 'applyServiceOrderFilters',
+  'modules/valuation/pages/ValuationsListPage.tsx': 'applyValuationFilters',
   'modules/parts/pages/ArticlesListPage.tsx': 'applyArticleFilters',
   'modules/parts/components/SupplierArticlesGrid.tsx': 'applyArticleFilters',
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
+  'modules/parts/pages/WithoutOrderListPage.tsx': 'filterPartsWithoutOrder',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -71,12 +81,14 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyVehicleFilters: { module: 'modules/vehicle/vehicleListOptions.ts', endpoint: '/v1/vehicle-mdm/search' },
   applyCatalogueFilters: { module: 'modules/vehicle/catalogueOptions.ts', endpoint: '/v1/catalogue/variants' },
   applyServiceOrderFilters: { module: 'modules/aftersales/serviceOrderOptions.ts', endpoint: '/v1/service-orders' },
+  applyValuationFilters: { module: 'modules/valuation/valuationOptions.ts', endpoint: '/v1/valuations' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
 }
 
 /** Browser filter → the module that defines it (no endpoint: the rows are filtered where they are sorted). */
 const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterSuppliers: { module: 'modules/parts/partsOptions.ts' },
+  filterPartsWithoutOrder: { module: 'modules/parts/partsOptions.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -419,6 +431,37 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ])
   })
 
+  it('Valuations: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4a)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/valuations']
+    const fields = buildValuationFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
+    for (const field of schema.fields) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
+    // The status is worked out (draft, valid, expired, used) and still filters and sorts (U-10).
+    expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['draft', 'valid', 'expired', 'used'])
+    const apply: Mapper = (params, predicates) => applyValuationFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyValuationFilters.endpoint))).toEqual([])
+    const params = new URLSearchParams()
+    applyValuationFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'status', type: 'select', condition: 'isNot', value: 'used' },
+        { id: 'b', fieldId: 'finalOffer', type: 'number', condition: 'between', value: 5000, valueTo: 12000 },
+        { id: 'c', fieldId: 'vehicleMake', type: 'text', condition: 'equals', value: 'Skoda' },
+        { id: 'd', fieldId: 'validUntil', type: 'date', condition: 'inTheLastDays', days: 7 },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual([
+      'status:isNot:used',
+      'finalOffer:between:5000.00,12000.00',
+      'vehicleMake:equals:Skoda',
+      'validUntil:inTheLastDays:7',
+    ])
+  })
+
   it('Catalogue: every offered field and condition is sent, and the URL scope matches what is offered', () => {
     const facets = {
       coded: Object.fromEntries(Object.keys(FACET_LIST_CODE).map((f) => [f, [{ valueCode: 'x', count: 1 }]])),
@@ -494,6 +537,19 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterSuppliers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
+    const fields = buildWithoutOrderFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
+    const empty: PartWithoutOrderRead = {
+      id: 'r', cause: 'surplus', articleId: 'a', articleNumber: '', articleName: '', unit: 'Stk', locationId: 'l', locationName: '',
+      purchaseOrderId: 'p', purchaseOrderNumber: '', supplierContactId: 's', supplierName: '', cameWithOrderNumber: null,
+      quantity: '0', since: '2026-12-12T10:00:00Z', cost: null,
+    }
+    const rowWith = (fieldId: string, value: unknown) =>
+      ({ ...empty, [fieldId]: fieldId === 'quantity' ? (value === null || value === undefined ? '' : String(value)) : value }) as PartWithoutOrderRead
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterPartsWithoutOrder(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('every covered grid renders a filter control and calls its mapper (KAN-1070: T14 and T15 «Artikel»)', () => {
     const found = Object.entries(COVERED_GRIDS).flatMap(([fileName, mapper]) => {
       const text = readFileSync(join(SRC_ROOT, fileName), 'utf8')
@@ -509,8 +565,8 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
-    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyArticleFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers']
+    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applyArticleFilters']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

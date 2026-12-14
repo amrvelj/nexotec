@@ -169,7 +169,7 @@ def test_a_typenschein_lookup_is_one_page_of_the_catalogue(db_session, monkeypat
     assert [v.fz_key for v in variants] == [fix.DEMO_FZ_KEY, "01911002"]
     (request,) = fake.api_requests_to(path)
     assert ("page[size]", str(PROVIDER_PAGE_SIZE)) in request.query
-    assert ("page[number]", "0") in request.query, "the provider counts pages from 0 (KAN-1021)"
+    assert ("page[number]", "0") in request.query, "the vehiclecatalog endpoint counts pages from 0 (observed on staging, KAN-1021)"
     assert len(fake.api_requests_to(path)) == 1, "no second page is ever fetched (ADR-112 (4))"
     assert [r.status for r in _rows(db_session, s.connection, OP_VEHICLECATALOG)] == [CallStatus.SUCCESS]
 

@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     session_timezone: str = "Europe/Zurich"
     # FR-AU-15 / D-A-28: platform mail (invitations, resets) leaves through a
     # Nexotec-owned mailbox behind the sender seam (Anto, 2026-10-17).
-    # "logging" writes the message to the application log — the default for
-    # dev, test and any environment without a mailbox; "smtp" sends it.
+    # "logging" writes the message to the application log — the default,
+    # allowed only in development (local, CI, tests; KAN-397); "smtp" sends it.
     platform_mail_sender: str = "logging"
     platform_mail_from: str = "no-reply@nexotec.example"
     platform_mail_smtp_host: str = ""
@@ -129,9 +129,12 @@ class Settings(BaseSettings):
     plate_read_limit: int = Field(default=60, ge=0)
     plate_read_window_seconds: int = Field(default=3600, gt=0)
 
-    # Field-level encryption for Dealership.tax_id (Swiss addendum tax_id
-    # requirement + spec open question 8). Single static Fernet key from
-    # settings, not a KMS-backed per-tenant key — real key-management
+    # Field-level encryption for the EncryptedString columns: contact.tax_id,
+    # the integration call payload, mfa_totp.secret (ADR-099) and
+    # push_subscription.p256dh/auth (KAN-216). The dealership's uid is plain
+    # and public (D-A-22, KAN-197). Swiss addendum tax_id requirement + spec
+    # open question 8: a single static Fernet key from settings, not a
+    # KMS-backed per-tenant key — real key-management
     # (rotation, HSM/KMS-backed storage) is still an open decision per that
     # question. No default on purpose: an earlier draft hardcoded a live
     # key here (now burned, since it landed in git history), which made
@@ -154,16 +157,6 @@ class Settings(BaseSettings):
     otel_exporter_otlp_endpoint: str | None = None
     otel_exporter_otlp_headers: str | None = None
     sentry_dsn: str | None = None
-
-    # WP-5 PR-7 (ADR-021, risk A-13). Now defaults **True** (flipped WP-5
-    # PR-3): the one-way migration (scripts/migrate_legacy_vehicles.py)
-    # has shipped, the three-layer model is the write path, and the legacy
-    # `vehicle` write endpoints return 409 pointing at /v1/vehicle-mdm.
-    # **Reads keep working and the table is never dropped** — this flag is
-    # cutover, not retirement (retirement waits for the seven-consecutive-
-    # clean-nights reconciliation gate). Set to False only to re-open the
-    # legacy write API during an incident.
-    legacy_vehicle_write_frozen: bool = True
 
 
 @lru_cache

@@ -622,9 +622,7 @@ export interface paths {
          *
          *     The VIN is normalised as a typed one is (FR-V-15); a value that is no VIN — a pre-1981
          *     chassis number included, which never links a record — or one naming no record is 404, a
-         *     read never 422. Names **no plate**: not a plate read, so nothing counts against the user's
-         *     plate-read limit (ADR-085), unlike `GET /vehicle-mdm/search` or the shared lookup. Vehicle
-         *     identity is global (ADR-043), so the answer is the same for every Betrieb.
+         *     read never 422. Names **no plate**. Vehicle identity is global (ADR-043), so the answer is the same for every Betrieb.
          */
         get: operations["get_configuration_vehicle_link_v1_configurations_vehicle_link_get"];
         put?: never;
@@ -2663,6 +2661,46 @@ export interface paths {
          *     now on (ruling 174). Confirming a unit that is no sample changes nothing.
          */
         post: operations["confirm_unit_v1_dealerships__dealership_id__parts_units__entry_id__confirmation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/without-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Parts Without Order
+         * @description What lies on the list «Teile ohne Auftrag» now.
+         */
+        get: operations["list_parts_without_order_v1_dealerships__dealership_id__parts_without_order_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dealerships/{dealership_id}/parts/without-order/{part_without_order_id}/write-off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Off Part
+         * @description «Abschreiben»: pieces of one row leave the list, numbered, with a reason (ruling 193).
+         */
+        post: operations["write_off_part_v1_dealerships__dealership_id__parts_without_order__part_without_order_id__write_off_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7536,7 +7574,7 @@ export interface paths {
          * Get My Day
          * @description P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
          *     for his planner person, clocked by him today, or where his clock runs — earliest planned
-         *     first. A car in the house shows its plate (an audited read, not counted; ADR-085 amended).
+         *     first. A car in the house shows its plate.
          */
         get: operations["get_my_day_v1_technician_today_get"];
         put?: never;
@@ -7559,6 +7597,26 @@ export interface paths {
         put?: never;
         /** Create Valuation */
         post: operations["create_valuation_v1_valuations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/valuations/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Valuation Grid Schema
+         * @description KAN-461 PR-4a: the valuation list's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its sortable headers, filter fields and default columns from it.
+         */
+        get: operations["get_valuation_grid_schema_v1_valuations_grid_schema_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8113,9 +8171,9 @@ export interface paths {
         };
         /**
          * List Plates
-         * @description Audited and limited per user (KAN-231, `services/plate_read_guard.py`):
-         *     past the limit this answers 403 with `details.reason`
-         *     `plate_read_limit_reached`, and the refusal is audited too.
+         * @description This car's plate history in the caller's group's register (`group_id`,
+         *     from the token — KAN-467). A plain read, neither limited nor audited
+         *     (KAN-1129, superseding ADR-085).
          */
         get: operations["list_plates_v1_vehicle_mdm__vehicle_id__plates_get"];
         put?: never;
@@ -8123,8 +8181,8 @@ export interface paths {
          * Record Plate
          * @description KAN-467 — «Kontrollschild erfassen», in the caller's group's register
          *     (ADR-039 as amended). 409 `plate_current_on_other_vehicle` names the
-         *     group's car(s) the plate is on — a plate read, audited and limited
-         *     (ADR-085); the same POST with `moveFrom` or `wechselschildWith` (each
+         *     group's car(s) the plate is on (KAN-1129: named plainly, no plate-read
+         *     limit); the same POST with `moveFrom` or `wechselschildWith` (each
          *     other assignment at the version the refusal showed) is the user's
          *     confirmation. Audited without
          *     the plate value; an `Idempotency-Key` makes a retry answer the first
@@ -10726,7 +10784,7 @@ export interface components {
         /**
          * ConfigurationVehicleLinkRead
          * @description KAN-1090 — the vehicle-mdm record a configuration carrying this VIN is linked to on its
-         *     save: its id (for the record's readings) and its vehicle number. Never a plate (ADR-085).
+         *     save: its id (for the record's readings) and its vehicle number. Never a plate.
          */
         ConfigurationVehicleLinkRead: {
             /**
@@ -11886,8 +11944,7 @@ export interface components {
          *
          *     When the plate is current on another car of the dealer group the request
          *     is refused (409 `plate_current_on_other_vehicle`, the cars in
-         *     `details.holders` with each assignment's `version`; past the plate-read
-         *     limit `details.holdersWithheld`); the user's answer is the same request
+         *     `details.holders` with each assignment's `version`); the user's answer is the same request
          *     with `moveFrom` — exactly the listed assignments at their versions.
          */
         ContractInvoiceRequest: {
@@ -15393,11 +15450,12 @@ export interface components {
         };
         /**
          * NumberRangeDocumentType
-         * @description The eleven document types the PRD's table names. Contact numbers stay
-         *     per group (`contact_number_sequence`) and are not here.
+         * @description The document types the PRD's table names — eleven, and the write-off of a part (KAN-1006
+         *     PR-2; slice 2, section 5 and check 206). Contact numbers stay per group
+         *     (`contact_number_sequence`) and are not here.
          * @enum {string}
          */
-        NumberRangeDocumentType: "offer" | "order_confirmation" | "sales_contract" | "purchase_contract" | "invoice" | "credit_note" | "dunning" | "service_order" | "parts_order" | "workshop_job" | "stock_number";
+        NumberRangeDocumentType: "offer" | "order_confirmation" | "sales_contract" | "purchase_contract" | "invoice" | "credit_note" | "dunning" | "service_order" | "parts_order" | "workshop_job" | "stock_number" | "parts_write_off";
         /** NumberRangeList */
         NumberRangeList: {
             /** Confirmedat */
@@ -16400,6 +16458,103 @@ export interface components {
             workUnitsPerHour: string | null;
         };
         /**
+         * PartWithoutOrderCostRead
+         * @description What only «see purchase prices and cost» shows (section 3.19; check 153). `unitValue` is
+         *     the purchase price net per unit the piece came with, `value` what the pieces on the row cost;
+         *     both null when it arrived without a price (check 134, «cost unknown»).
+         */
+        PartWithoutOrderCostRead: {
+            /** Unitvalue */
+            unitValue: string | null;
+            /** Value */
+            value: string | null;
+        };
+        /** PartWithoutOrderRead */
+        PartWithoutOrderRead: {
+            /**
+             * Articleid
+             * Format: uuid
+             */
+            articleId: string;
+            /** Articlename */
+            articleName: string;
+            /** Articlenumber */
+            articleNumber: string;
+            /** Camewithordernumber */
+            cameWithOrderNumber: string | null;
+            /** Cause */
+            cause: string;
+            cost: components["schemas"]["PartWithoutOrderCostRead"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Locationid
+             * Format: uuid
+             */
+            locationId: string;
+            /** Locationname */
+            locationName: string;
+            /**
+             * Purchaseorderid
+             * Format: uuid
+             */
+            purchaseOrderId: string;
+            /** Purchaseordernumber */
+            purchaseOrderNumber: string;
+            /**
+             * Quantity
+             * Format: decimal
+             */
+            quantity: string;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Suppliercontactid
+             * Format: uuid
+             */
+            supplierContactId: string;
+            /** Suppliername */
+            supplierName: string;
+            /** Unit */
+            unit: string | null;
+        };
+        /** PartWriteOffCreate */
+        PartWriteOffCreate: {
+            /**
+             * Quantity
+             * Format: decimal
+             */
+            quantity: string;
+            /** Reasonid */
+            reasonId?: string | null;
+            /** Reasontext */
+            reasonText?: string | null;
+        };
+        /** PartWriteOffRead */
+        PartWriteOffRead: {
+            /** Documentnumber */
+            documentNumber: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Quantity
+             * Format: decimal
+             */
+            quantity: string;
+            /** Reason */
+            reason: string;
+            remaining: components["schemas"]["PartWithoutOrderRead"];
+        };
+        /**
          * PartsArticleChipCount
          * @description How many articles a chip of T2 holds — exact below the count threshold, «at least count»
          *     above it (U-07), as the list's own total.
@@ -17158,6 +17313,13 @@ export interface components {
             sortOrder?: number | null;
             /** Takesdecimals */
             takesDecimals?: boolean | null;
+        };
+        /** PartsWithoutOrderList */
+        PartsWithoutOrderList: {
+            /** Items */
+            items: components["schemas"]["PartWithoutOrderRead"][];
+            /** Writeoffreasonslisted */
+            writeOffReasonsListed: boolean;
         };
         /** PartyRead */
         PartyRead: {
@@ -22315,8 +22477,7 @@ export interface components {
          *
          *     When the plate is current on another car of the group the first POST is
          *     refused (409 `plate_current_on_other_vehicle`, the cars in
-         *     `details.holders` with each assignment's `version`; past the plate-read
-         *     limit `details.holdersWithheld` instead); the user's answer comes back on
+         *     `details.holders` with each assignment's `version`); the user's answer comes back on
          *     the same POST: `moveFrom` — exactly the listed assignments at their
          *     versions, which end the day before `validFrom` — or `wechselschildWith`,
          *     the one other car's assignment, to form a Wechselschild.
@@ -22379,10 +22540,6 @@ export interface components {
          *     today — the "one line of disambiguating context" a global-search row
          *     carries (FR-UI-08, KAN-82). Only on the targeted hit, never on grid
          *     rows: the plate table is never listable (ADR-039).
-         *
-         *     Reading it is a plate read like the Plates tab (KAN-231): audited, and
-         *     past the caller's limit `current_plate` is None with
-         *     `current_plate_withheld` True, so the screen can say why.
          */
         VehicleSearchHit: {
             catalogueMatchStatus: components["schemas"]["CatalogueMatchStatus"];
@@ -22395,11 +22552,6 @@ export interface components {
             createdAt: string;
             /** Currentplate */
             currentPlate: string | null;
-            /**
-             * Currentplatewithheld
-             * @default false
-             */
-            currentPlateWithheld?: boolean;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**
@@ -22943,7 +23095,7 @@ export interface components {
         /**
          * WorkshopJobCardRead
          * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
-         *     only while the car is in the house and the order open (ADR-085 amended).
+         *     only while the car is in the house and the order open.
          */
         WorkshopJobCardRead: {
             answerState: components["schemas"]["JobAnswerState"];
@@ -29998,6 +30150,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartsUnitRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_parts_without_order_v1_dealerships__dealership_id__parts_without_order_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartsWithoutOrderList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_off_part_v1_dealerships__dealership_id__parts_without_order__part_without_order_id__write_off_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                dealership_id: string;
+                part_without_order_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartWriteOffCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartWriteOffRead"];
                 };
             };
             /** @description Validation Error */
@@ -41740,6 +41969,9 @@ export interface operations {
                 /** @description valid|expiring_soon|expired|unattached|mine */
                 chip?: string | null;
                 q?: string | null;
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/valuations/grid-schema` (KAN-461 PR-4a); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts, e.g. 'status:asc,validUntil:desc' */
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
@@ -41800,6 +42032,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ValuationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_valuation_grid_schema_v1_valuations_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */

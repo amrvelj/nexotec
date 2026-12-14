@@ -113,7 +113,9 @@ export function ContactsListPage() {
   const [searchParams, updateUrl] = useSearchParamsPatch()
   const { options: countryOptions } = useCountryOptions()
   const { options: advisorOptions } = useAdvisorOptions()
-  const contactGroups = useContactGroups()
+  // KAN-1132: the two stable parts, not the hook's result (new each render),
+  // so the columns below are built once, not on every column toggle.
+  const { items: contactGroupItems, label: contactGroupLabel } = useContactGroups()
   // KAN-461 PR-2: the grid's served column registry (`GET /contacts/grid-schema`).
   const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
     queryKey: ['grid-schema', 'contacts'],
@@ -122,8 +124,8 @@ export function ContactsListPage() {
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   const contactGroupOptions = useMemo(
-    () => contactGroups.items.map((item) => ({ value: item.valueCode, label: contactGroups.label(item.valueCode) })),
-    [contactGroups],
+    () => contactGroupItems.map((item) => ({ value: item.valueCode, label: contactGroupLabel(item.valueCode) })),
+    [contactGroupItems, contactGroupLabel],
   )
 
   // ISO 3166-1 alpha-2 -> localised country name, for the `nationality`
@@ -336,10 +338,10 @@ export function ContactsListPage() {
         header: t('contactsList.columns.contactGroups'),
         cell: ({ row }) => {
           const codes = row.original.contactGroups ?? []
-          return codes.length > 0 ? codes.map(contactGroups.label).join(', ') : '—'
+          return codes.length > 0 ? codes.map(contactGroupLabel).join(', ') : '—'
         },
         meta: {
-          exportValue: (row) => (row.contactGroups ?? []).map(contactGroups.label).join(', '),
+          exportValue: (row) => (row.contactGroups ?? []).map(contactGroupLabel).join(', '),
         },
       },
       {
@@ -500,7 +502,7 @@ export function ContactsListPage() {
         },
       },
     ]
-  }, [t, locale, countryLabel, contactGroups])
+  }, [t, locale, countryLabel, contactGroupLabel])
 
   // KAN-461 PR-2 (ADR-179): which columns show by default, sort and filter
   // is the endpoint's served registry — no hand list here.
@@ -694,6 +696,7 @@ export function ContactsListPage() {
               labels={actionBarLabels}
               searchValue={query}
               onSearchChange={setQuery}
+              selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
               searchPlaceholder={t('contactsList.searchPlaceholder')}
               density={density}
               onDensityChange={setDensity}

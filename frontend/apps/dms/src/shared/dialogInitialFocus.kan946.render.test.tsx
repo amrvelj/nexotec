@@ -71,7 +71,7 @@ describe('a dialog opens on its first field, never on its close button (KAN-946)
     expect(document.activeElement).toBe(fields[0])
   })
 
-  it('«Neuer Auftrag» opens in its search, «Kontrollschild, Kontakt oder VIN»', async () => {
+  it('«Neuer Auftrag» opens in its search, «Kontrollschild, Kontakt, VIN, Marke oder Modell»', async () => {
     const user = userEvent.setup()
     installFakeBackend([
       { method: 'GET', match: /^\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },

@@ -16,7 +16,7 @@ import { useSessionNotice } from '../../../shared/sessionDuties'
 import { formatDocumentTitle } from '../../../shared/documentTitle'
 import { LIVE_QUERY } from '../../../api/queryClient'
 
-/** The search waits this long after the last key: each search is an audited plate read. */
+/** The search waits this long after the last key: one request per pause in typing. */
 const SEARCH_DEBOUNCE_MS = 400
 
 /**
@@ -25,8 +25,7 @@ const SEARCH_DEBOUNCE_MS = 400
  * him today, or where his clock runs), and any other job of a car in the house found by its
  * plate or order number. Under the phone shell, without the sidebar (Anto, 2026-11-30).
  *
- * Every plate shown is an audited read (ADR-085 amended): the screen reads again when it comes
- * back into view and after the technician's own actions, never on a timer, and the search waits
+ * The screen reads again when it comes back into view and after the technician's own actions, never on a timer, and the search waits
  * for a pause in typing.
  */
 export function WorkshopMyDayPage() {

@@ -1,8 +1,9 @@
-import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Rows3, RefreshCw, Search } from "lucide-react";
 import { Tooltip } from "@mantine/core";
 import { purple, radius, slate, spacing, white } from "../tokens";
 import type { Density } from "./types";
+import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 export interface ActionBarProps {
   searchValue: string;
@@ -24,6 +25,14 @@ export interface ActionBarProps {
   columnsSlot?: ReactNode;
   exportSlot?: ReactNode;
   extraActions?: ReactNode;
+  /** KAN-1101 — the grid's selection, on a screen whose grid selects rows.
+   * § Keyboard's Esc chain runs clear search → clear selection → close
+   * panel → close dialog: Escape in the search box clears a typed search
+   * first; on an empty search it clears the selection next, and only then
+   * is it left to whatever encloses the grid. The selection step holds
+   * wherever focus is in the bar (its density, refresh and panel buttons
+   * too), never for an Escape that closes a popup opened from the bar. */
+  selection?: { count: number; onClear: () => void };
   labels: ActionBarLabels;
 }
 
@@ -62,6 +71,7 @@ export function ActionBar({
   columnsSlot,
   exportSlot,
   extraActions,
+  selection,
   labels,
 }: ActionBarProps) {
   const L = labels;
@@ -77,8 +87,25 @@ export function ActionBar({
     onDensityChange(DENSITY_ORDER[(index + 1) % DENSITY_ORDER.length]);
   };
 
+  // KAN-1101 — the selection step of the Esc chain, for an Escape from any
+  // control of the bar (the search box's own clear runs first and claims
+  // the key). Portaled popups (a panel's dropdown, a menu) are not inside
+  // the bar's DOM, and an Escape on the trigger of a popup still open is
+  // that popup's (`escapeBelongsToAPopupInside`): both are left alone.
+  const onBarKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape" || e.nativeEvent.isComposing || e.isDefaultPrevented()) return;
+    if (!selection || selection.count === 0) return;
+    if (!e.currentTarget.contains(e.target as Node) || escapeBelongsToAPopupInside(e.target, e.currentTarget)) return;
+    // A text field a slot puts in the bar keeps its own Escape (the search box's is handled above).
+    const target = e.target as HTMLElement;
+    if (target !== searchRef.current && target.closest("textarea, select, [contenteditable='true'], input:not([type='checkbox'])")) return;
+    e.preventDefault();
+    selection.onClear();
+  };
+
   return (
     <div
+      onKeyDown={onBarKeyDown}
       style={{
         height: 56,
         display: "flex",
@@ -101,8 +128,10 @@ export function ActionBar({
           onKeyDown={(e) => {
             // Escape clears a typed search and takes the keypress for itself,
             // so an overlay around the grid stays open (KAN-605); on an empty
-            // search it is left to whatever encloses the grid.
-            if (e.key === "Escape" && searchValue !== "") {
+            // search it clears the grid's selection next (KAN-1101, § Keyboard's
+            // Esc chain); with neither, it is left to whatever encloses the grid.
+            if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+            if (searchValue !== "") {
               e.preventDefault();
               onSearchChange("");
             }

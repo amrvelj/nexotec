@@ -18,7 +18,7 @@ deleted) or forms the Wechselschild (`wechselschild_with`, likewise).
 
 Audit rows of a write carry the validity and the plate group, never the plate
 value: the audit log is listable by a manager, and plate values in it would
-make the register enumerable through the back door (ADR-039, ADR-085).
+make the register enumerable through the back door (ADR-039).
 
 Nothing here commits: the route does, so a refusal leaves nothing behind.
 """
@@ -27,7 +27,7 @@ import datetime as dt
 import hashlib
 import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
@@ -251,10 +251,8 @@ def record_plate(
     - `wechselschild_with` names the one other car's assignment at its
       version: the two form a Wechselschild (one plate group, at most two).
 
-    The refusals name the group's other cars (`details.holders`): a plate
-    read. The route passes them through the plate-read guard (audited and
-    limited, ADR-085) before they reach the caller; a caller that is not a
-    person (an import) never shows them.
+    The refusals name the group's other cars (`details.holders`), plainly:
+    a plate is no restricted information (KAN-1129, superseding ADR-085).
     """
 
     canton, plate = normalise_kontrollschild(canton=canton, plate=plate)
@@ -422,10 +420,10 @@ def resolve_plate(
 
 def list_plates_for_vehicle(db: Session, *, vehicle_id: uuid.UUID, group_id: uuid.UUID) -> list[VehiclePlate]:
     """FR-V-16's Vehicle 360 Plates tab: this vehicle's OWN plate history in
-    the caller's group's register, keyed by a known vehicle id — not the
-    enumerable "browse every plate" the rest of this module forbids. Only
-    `plate_read_guard` calls it: `read_plate_history` (audited and limited) and
-    `read_current_plates_in_house` (audited, not counted; ADR-085 amended).
+    the caller's group's register (`group_id`, from the token — KAN-467),
+    keyed by a known vehicle id, newest first. A plain read: a plate is no
+    restricted information (Anto, 2026-12-11, KAN-1129, superseding ADR-085),
+    so it is neither limited per user nor audited.
     """
 
     return list(
@@ -435,6 +433,33 @@ def list_plates_for_vehicle(db: Session, *, vehicle_id: uuid.UUID, group_id: uui
             .order_by(VehiclePlate.valid_from.desc())
         ).all()
     )
+
+
+def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The current plate («VD 498605», canton included) of each of these known cars in the
+    caller's group's register on the Swiss day; a car without one is absent. A car carrying
+    two current plates shows its newest (the Plates tab's order), an older one is never shown
+    nor matched. A plain read on the caller's session — neither limited nor audited
+    (KAN-1129, superseding ADR-085); the tenant isolation is the caller's group."""
+
+    ids = list(dict.fromkeys(vehicle_ids))
+    if not ids:
+        return {}
+    today = swiss_today()
+    rows = db.scalars(
+        select(VehiclePlate)
+        .where(
+            VehiclePlate.group_id == group_id,
+            VehiclePlate.vehicle_id.in_(ids),
+            VehiclePlate.valid_from <= today,
+            or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= today),
+        )
+        .order_by(VehiclePlate.valid_from.desc(), VehiclePlate.id.desc())
+    ).all()
+    newest: dict[uuid.UUID, str] = {}
+    for row in rows:
+        newest.setdefault(row.vehicle_id, row.plate)
+    return newest
 
 
 def register_export_table() -> ExportedTable:

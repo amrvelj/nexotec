@@ -28,8 +28,8 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, JSON, Boolean, Date, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DECIMAL, JSON, Boolean, Date, ForeignKey, Integer, String, case, func, type_coerce
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
@@ -144,7 +144,8 @@ class Valuation(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     vehicle_model: Mapped[str | None] = mapped_column(String(100), nullable=True)
     vehicle_trim: Mapped[str | None] = mapped_column(String(200), nullable=True)
     vehicle_plate: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    vehicle_vin: Mapped[str | None] = mapped_column(String(17), nullable=True, index=True)
+    # A code, not a word: it sorts in byte order (ADR-190, KAN-461 PR-4a).
+    vehicle_vin: Mapped[str | None] = mapped_column(String(17), nullable=True, index=True, info=IDENTIFIER_TEXT)
     vehicle_first_registration: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     mileage: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
@@ -222,3 +223,47 @@ class ValuationDeduction(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Bas
     label: Mapped[str] = mapped_column(String(200), nullable=False)
     amount: Mapped[Decimal] = mapped_column(DECIMAL(12, 2), nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+# KAN-461 PR-4a (ADR-179): the valuation list's worked-out columns, never stored - deferred, so no
+# other read loads them. «Fahrzeug» is what the list's cell shows: make, model and trim, else the VIN.
+Valuation.grid_vehicle = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        func.coalesce(
+            func.nullif(func.concat_ws(" ", Valuation.vehicle_make, Valuation.vehicle_model, Valuation.vehicle_trim), ""),
+            Valuation.vehicle_vin,
+        ),
+        String(),
+    ).label("grid_vehicle"),
+    deferred=True,
+)
+# The status, derived on read as `services/valuation.py::derive_status` derives it (ADR-066: never
+# stored): used, else draft, else expired once `valid_until` has passed, else valid. «Now» is
+# `now()` here - the start of the transaction - and the application's clock in derive_status: only a
+# valuation whose validity ends in the milliseconds between the two can read differently in the
+# filter and on its row.
+Valuation.grid_status = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            (Valuation.used_at.is_not(None), "used"),
+            (Valuation.is_draft.is_(True), "draft"),
+            (Valuation.valid_until < func.now(), "expired"),
+            else_="valid",
+        ),
+        String(),
+    ).label("grid_status"),
+    deferred=True,
+)
+# The status sorts in the order a valuation passes it: draft, valid, expired, used.
+Valuation.grid_status_rank = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            (Valuation.used_at.is_not(None), 4),
+            (Valuation.is_draft.is_(True), 1),
+            (Valuation.valid_until < func.now(), 3),
+            else_=2,
+        ),
+        Integer(),
+    ).label("grid_status_rank"),
+    deferred=True,
+)

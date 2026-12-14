@@ -69,7 +69,7 @@ function install(extra: FakeRoute[] = []) {
       match: /^\/vehicle-mdm\/search$/,
       handler: (req) =>
         req.params.get('q') === 'AG 525440'
-          ? { resolved: { ...VEHICLE, currentPlate: 'AG 525440', currentPlateWithheld: false }, pickerCandidates: [], filtered: EMPTY_PAGE }
+          ? { resolved: { ...VEHICLE, currentPlate: 'AG 525440' }, pickerCandidates: [], filtered: EMPTY_PAGE }
           : { resolved: null, pickerCandidates: [], filtered: EMPTY_PAGE },
     },
     {
@@ -488,7 +488,7 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
   it('KAN-950: every vehicle hit names the car by make and model; a record not matched yet keeps its number', async () => {
     const kia = { ...VEHICLE, make: 'Kia', model: 'Sportage' }
     const search = (q: string | null) => {
-      if (q === 'U5YH5814ALL099999') return { resolved: { ...kia, vin: 'U5YH5814ALL099999', currentPlate: null, currentPlateWithheld: false }, pickerCandidates: [], filtered: EMPTY_PAGE }
+      if (q === 'U5YH5814ALL099999') return { resolved: { ...kia, vin: 'U5YH5814ALL099999', currentPlate: null }, pickerCandidates: [], filtered: EMPTY_PAGE }
       if (q === 'ZH 1') {
         return {
           resolved: null,

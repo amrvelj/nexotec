@@ -53,6 +53,16 @@ _PARTS_TABLES: dict[str, str] = {
     "parts_location": "Parts' copy of a location's name, which the shelf rows and prices point at: a place, nothing bought.",
     "parts_article_location": "Where a stock article is kept at a location — storage place, minimum, target, the supplier one would order from: a wish for the shelf, not an order.",
     "parts_article_price": "A price of an article at a location as entered — purchase, list or by hand: what one would pay or ask, not a purchase (a purchase order line keeps its own price).",
+    # KAN-1006 PR-1: a part bought for an order.
+    "parts_purchase_order": PURCHASE,
+    "parts_purchase_order_line": BOUND,
+    "parts_purchase_share": BOUND,
+    "parts_purchase_movement": BOUND,
+    "parts_part_without_order": BOUND,
+    # KAN-965 PR-1: the shelf (ADR-274 (1), (2)).
+    "parts_stock": "One stock article at one location — on hand, the average, the value: the running total of its journal, which records what came in; the row itself buys nothing.",
+    "parts_stock_movement": "The journal of the shelf: a receipt among its movements names the purchase order line it came on (a CHECK makes that key NOT NULL for kind «received», decision 101); a booking and a value difference move pieces or value already bought and record no purchase.",
+    "parts_purpose": "What a share is for — one line of an order, its number and the car: the reason a part is bought, never a purchase of its own (a purpose with no share bought nothing).",
 }
 
 

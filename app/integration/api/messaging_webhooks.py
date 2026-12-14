@@ -15,7 +15,8 @@ is its whole authority (`services/delivery_reports.py` says which proof).
 
 Every refusal is the same bare 404 — an unknown token, connection or
 signature alike — so nothing confirms that a delivery or a connection
-exists. A body above `MAX_REPORT_BYTES` is a 422 before anything is
+exists. Refused calls are bounded per client address and target and per
+connection (KAN-1137, `services/webhook_guard.py`). A body above `MAX_REPORT_BYTES` is a 422 before anything is
 looked up. Both POSTs honour `Idempotency-Key` (`ScopedIdempotentRoute`: the key is
 kept under the Betrieb the authenticated call belongs to); neither provider
 sends one, and a redelivered report is harmless anyway (forward only).
@@ -69,12 +70,25 @@ def _not_found() -> NotFoundError:
     return NotFoundError("Not found.")
 
 
+def _client_address(request: Request) -> str:
+    """The caller's address for the refusal bounds (KAN-1137): behind the platform's proxy the LAST
+    `X-Forwarded-For` entry, which the proxy appends — never the first, which the caller may write
+    itself (the rule of `platform.identity`'s login throttle, FR-AU-08)."""
+
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.rsplit(",", 1)[-1].strip()[:45]
+    return (request.client.host if request.client else "")[:45]
+
+
 def _twilio_call(
     request: Request, body: bytes = Depends(_bounded_body), db: Session = Depends(get_db)
 ) -> tuple[TwilioCall, bytes]:
     # Only the bounded body read is async; the lookup is a plain `def`, so FastAPI runs its
     # database work in the threadpool, never on the event loop.
-    call = delivery_reports.authenticate_twilio(db, request.query_params.get(delivery_reports.TOKEN_QUERY_PARAMETER))
+    call = delivery_reports.authenticate_twilio(
+        db, request.query_params.get(delivery_reports.TOKEN_QUERY_PARAMETER), client_address=_client_address(request)
+    )
     if call is None:
         raise _not_found()
     # The record names the delivery, never the token.
@@ -93,7 +107,9 @@ def _meta_call(
 ) -> tuple[IntegrationConnection, bytes]:
     # A plain `def`: the App Secret's resolution (the secrets manager) and the database run in the
     # threadpool, never blocking the event loop; only the bounded body read above is async.
-    connection = delivery_reports.authenticate_meta(db, connection_id, body=body, signature_header=signature)
+    connection = delivery_reports.authenticate_meta(
+        db, connection_id, body=body, signature_header=signature, client_address=_client_address(request)
+    )
     if connection is None or connection.tenant_id is None:
         raise _not_found()
     set_idempotency_scope(request, IdempotencyScope(tenant_id=connection.tenant_id, path=request.url.path))
@@ -107,13 +123,15 @@ def _meta_call(
     responses={404: {"description": "No SMS awaits a report under this token."}},
 )
 def receive_twilio_status(
+    request: Request,
     authenticated: tuple[TwilioCall, bytes] = Depends(_twilio_call),
     db: Session = Depends(get_db),
 ) -> Response:
     """Twilio's status callback for one SMS (the module docstring)."""
 
     call, body = authenticated
-    if not delivery_reports.handle_twilio_report(db, call, body):
+    token = request.query_params.get(delivery_reports.TOKEN_QUERY_PARAMETER)
+    if not delivery_reports.handle_twilio_report(db, call, body, client_address=_client_address(request), token=token):
         raise _not_found()
     return Response(status_code=200, headers=_NO_STORE)
 
@@ -134,6 +152,7 @@ def answer_meta_subscription(connection_id: uuid.UUID, request: Request, db: Ses
         mode=params.get("hub.mode"),
         verify_token=params.get("hub.verify_token"),
         challenge=params.get("hub.challenge"),
+        client_address=_client_address(request),
     )
     if challenge is None:
         raise _not_found()

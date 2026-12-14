@@ -4,7 +4,7 @@ Such a car has no vehicle-mdm record and no entry in the plate register: the ord
 name the configuration in mode `record` the configurator's «find the car» step made, and the
 plate is the one that configuration holds — the workshop's own data as a host, read through
 `vehicle.public.get_configuration_labels` in the row's own Betrieb, never through the plate
-register (so without ADR-085's audited read). Aftersales works with the plate (Anto, 2026-12-02):
+register. Aftersales works with the plate (Anto, 2026-12-02):
 the car's name leads with it, the phone shows and finds it, and the desk finds the car already in
 the house by it.
 """

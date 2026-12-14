@@ -28,6 +28,7 @@ from app.integration.models.entitlement import EntitlementSource
 from app.integration.models.secret_ref import SecretSlot
 from app.integration.services import connections as connection_service
 from app.integration.services import gateway, resilience
+from tests import identapi_fixtures as fix
 from tests import identapi_support as fx
 from tests.identapi_support import PROBE_OPERATIONS, PROBE_PATHS, FakeAutoi
 from tests.token_support import dealer_group_of
@@ -818,6 +819,28 @@ def test_kan918_the_options_probe_sends_the_options_features_first_page(db_sessi
     assert probe.path == "/vehicleoption/catalog/autoi/136838/modelyear/2010"
     assert _request_shape(probe) == _request_shape(feature)
     assert ("stringify", "true") in probe.query and ("page[number]", "1") in probe.query
+
+
+def test_kan1023_the_options_walk_logs_each_page_against_the_providers_count(db_session, monkeypatch, caplog):
+    """KAN-1023: whether the options walk misses the provider's first page is read on
+    staging from the stored rows against `meta.totalCount`. The count is only in the
+    encrypted payload, so the walk logs one INFO line per page: the page asked, the rows
+    it held, whether `links.next` came, and `meta`'s counts — never a value."""
+
+    items = [fix.option("101"), fix.option("102", descriptionDe="Sitzheizung vorne")]
+    fake = FakeAutoi(api_bodies={fix.OPTIONS_PATH: fix.options_page(items, page=1, total=12, has_next=False)})
+    s = fx.connected(db_session, monkeypatch, fake=fake)
+    with (
+        caplog.at_level(logging.INFO, logger=auto_i_dat_ident.__name__),
+        gateway.call_capability(db_session, connection=s.connection, capability="t", actor_id=s.user.id) as adapter,
+    ):
+        options = adapter.fetch_options(fix.DEMO_FZ_KEY, model_year=0)
+
+    assert len(options) == 2
+    (line,) = [r.getMessage() for r in caplog.records if "page[number]=" in r.getMessage()]
+    assert f"FzKey {fix.DEMO_FZ_KEY}: page[number]=1 answered 2 rows, links.next absent" in line
+    assert "totalCount=12" in line
+    assert "Sitzheizung" not in caplog.text, "an option's text is never logged"
 
 
 def test_kan918_the_valuation_probe_sends_the_residual_table_request(db_session, monkeypatch):

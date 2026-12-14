@@ -247,6 +247,7 @@ export function ArticlesListPage() {
               labels={actionBarLabels}
               searchValue={query}
               onSearchChange={setQuery}
+              selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
               searchPlaceholder={t('parts.articles.searchPlaceholder')}
               density={density}
               onDensityChange={setDensity}

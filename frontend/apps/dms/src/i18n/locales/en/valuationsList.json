@@ -22,7 +22,18 @@
     "source": "Source",
     "status": "Status",
     "validUntil": "Valid until",
-    "configuration": "Configuration"
+    "configuration": "Configuration",
+    "make": "Make",
+    "model": "Model",
+    "trim": "Trim",
+    "vin": "VIN",
+    "firstRegistration": "First registration",
+    "providerValue": "Provider value",
+    "note": "Note",
+    "validFrom": "Valid from",
+    "usedAt": "Used on",
+    "createdAt": "Created",
+    "updatedAt": "Updated"
   },
   "emptyState": {
     "title": "No valuations yet",
@@ -30,8 +41,8 @@
   },
   "emptyFilteredState": {
     "title": "No matches",
-    "description": "No valuation matches the current search.",
-    "action": "Reset search"
+    "description": "No valuation matches the current search or filter.",
+    "action": "Reset search and filter"
   },
   "rowActions": {
     "open": "Open"

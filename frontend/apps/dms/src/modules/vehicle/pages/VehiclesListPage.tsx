@@ -316,6 +316,7 @@ export function VehiclesListPage() {
       <ActionBar
         searchValue={query}
         onSearchChange={setQuery}
+        selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
         searchPlaceholder={t('vehiclesList.searchPlaceholder')}
         density={density}
         onDensityChange={setDensity}

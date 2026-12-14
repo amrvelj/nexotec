@@ -12,16 +12,14 @@ from sqlalchemy.orm import Session, joinedload, undefer
 
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, run_list_query
-from app.core.own_session import own_session
 from app.core.validators import is_valid_vin, normalise_vin
-from app.vehicle.models.catalogue import ModelGroup, ModelVariant
+from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import resolve_plate
-from app.vehicle.services.plate_read_guard import may_name_plate_holders
 
 _VEHICLE_NUMBER_RE = re.compile(r"^F-\d{6}$", re.IGNORECASE)
 _STAMMNUMMER_RE = re.compile(r"^\d{9}$")
@@ -64,9 +62,7 @@ def normalise_stammnummer(query: str) -> str | None:
     return compact if _STAMMNUMMER_RE.fullmatch(compact) else None
 
 
-def identifier_targets(
-    db: Session, query: str, *, actor_id: uuid.UUID, tenant_id: uuid.UUID, group_id: uuid.UUID
-) -> IdentifierTargets:
+def identifier_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> IdentifierTargets:
     """KAN-922 — the cars a Stammnummer or a Kontrollschild names, for a
     search box of another context (Stock's grid and ⌘K's stock cars).
 
@@ -76,11 +72,8 @@ def identifier_targets(
     - A Kontrollschild: the cars it is current on in the caller's group's
       register (`resolve_plate`, ADR-039 as amended) — one, or a Wechselschild
       pair; the caller filters by them and so shows both, never guessing.
-      Naming the car a plate is on is a plate read (ADR-085): each car is
-      authorised, audited and counted against the actor's limit through the
-      plate-read guard, on Vehicle's own session (its audit rows commit there,
-      the caller's session is neither committed nor read from — ADR-047).
-      Past the limit the plate names no car here.
+      A plain read on the caller's session, neither limited nor audited
+      (KAN-1129, superseding ADR-085).
 
     Anything else names no car here: an empty answer, so the caller's own
     text match decides alone.
@@ -104,16 +97,7 @@ def identifier_targets(
     if plate_match:
         canton, number = plate_match.group(1).upper(), plate_match.group(2)
         rows = resolve_plate(db, group_id=group_id, plate=f"{canton} {number}", canton=canton)
-        vehicle_ids = list(dict.fromkeys(r.vehicle_id for r in rows))
-        if not vehicle_ids:
-            return NO_TARGETS
-        with own_session(db) as own:
-            allowed = may_name_plate_holders(
-                own, actor_id=actor_id, tenant_id=tenant_id, vehicle_ids=vehicle_ids, purpose="stock_search"
-            )
-        if not allowed:
-            return NO_TARGETS
-        return IdentifierTargets(vehicle_ids=frozenset(vehicle_ids), configuration_ids=frozenset())
+        return IdentifierTargets(vehicle_ids=frozenset(r.vehicle_id for r in rows), configuration_ids=frozenset())
 
     return NO_TARGETS
 
@@ -189,14 +173,29 @@ def _candidate(db: Session, row: VehiclePlate, *, is_conflict: bool) -> VehicleP
     )
 
 
+def _variants_named(like: str):
+    """KAN-950: the catalogue variants whose make or model matches `like` — the names
+    `VehicleMdm.make`/`.model` show. Uncorrelated, so Postgres reads the catalogue once per
+    search (a hashed subplan), never once per `vehicle_mdm` row as the grid's worked-out
+    `grid_make`/`grid_model` columns would."""
+
+    return (
+        select(ModelVariant.id)
+        .join(ModelGroup, ModelGroup.id == ModelVariant.model_group_id)
+        .join(Brand, Brand.id == ModelGroup.brand_id)
+        .where(or_(Brand.display_name.ilike(like), ModelGroup.name.ilike(like)))
+    )
+
+
 def filter_vehicles(
     db: Session, *, text: str | None, query: ListQuery
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
     """The ordinary grid filter path — anything that didn't resolve as an
-    identifier. `text` matches the vehicle's own VIN and vehicle number;
-    filtering by brand/model/variant name is FR-V-01's catalogue search, a
-    distinct surface from this list per the PRD's own module split, not
-    folded in here.
+    identifier. `text` matches the vehicle's own VIN and vehicle number,
+    and — since every row names its car (KAN-949) — the make and model of
+    its catalogue match (KAN-950: «Kia», «golf» find the car in «Neuer
+    Auftrag» and on the Vehicles screen). Browsing the catalogue itself
+    stays FR-V-01's surface; this matches only records the catalogue named.
 
     KAN-461 PR-3: `query` carries the grid's predicates and sort over the
     column registry (`services/vehicle_grid.py`), ANDed with `text`.
@@ -208,7 +207,13 @@ def filter_vehicles(
     stmt = select(VehicleMdm)
     if text:
         like = f"%{text}%"
-        stmt = stmt.where(or_(VehicleMdm.vin.ilike(like), VehicleMdm.vehicle_number.ilike(like)))
+        stmt = stmt.where(
+            or_(
+                VehicleMdm.vin.ilike(like),
+                VehicleMdm.vehicle_number.ilike(like),
+                VehicleMdm.catalogue_variant_id.in_(_variants_named(like)),
+            )
+        )
     # KAN-949: each row names its make, model and variant — the catalogue chain is loaded with
     # the page, never lazily per row; so is the mileage cell (KAN-461 PR-3) and every worked-out
     # column the page sorts on, which the next page's cursor reads from the last row.

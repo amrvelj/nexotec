@@ -26,14 +26,21 @@ export function useContactGroups() {
     staleTime: 60_000,
   })
   const field = LABEL_FIELD[resolveLanguage(i18n.language)]
-  return useMemo(() => {
-    const items: ContactGroupRead[] = query.data?.items ?? []
+  // KAN-1132 — keyed on the data, not on `query`: `useQuery` hands back a new
+  // result object on every render, so keyed on it `label` and `items` were new
+  // on every render too, and the contact list rebuilt its 48 columns on every
+  // render of the page (each column toggle). The data keeps its identity until
+  // it changes (TanStack Query's structural sharing).
+  const data = query.data
+  const groups = useMemo(() => {
+    const items: ContactGroupRead[] = data?.items ?? []
     const byCode = new Map(items.map((item) => [item.valueCode, item]))
     const label = (code: string) => {
       const item = byCode.get(code)
       return item ? item[field] : t('contactGroups.field.unknown', { code })
     }
     const offered = new Set(items.filter((item) => item.enabled).map((item) => item.valueCode))
-    return { dealershipId, query, items, label, offered }
-  }, [query, field, dealershipId, t])
+    return { items, label, offered }
+  }, [data, field, t])
+  return { dealershipId, query, ...groups }
 }

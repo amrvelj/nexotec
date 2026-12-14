@@ -269,7 +269,7 @@
   "linkVehicle": {
     "title": "Collega veicolo",
     "search": "Cerca veicolo",
-    "searchPlaceholder": "VIN, numero veicolo, targa…",
+    "searchPlaceholder": "VIN, numero veicolo, targa, marca, modello…",
     "role": "Ruolo",
     "confirm": "Collega",
     "error": "Non è stato possibile collegare il veicolo.",

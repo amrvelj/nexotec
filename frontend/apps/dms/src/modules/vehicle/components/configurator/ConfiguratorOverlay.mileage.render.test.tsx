@@ -152,7 +152,7 @@ describe('ConfiguratorOverlay — the record mode mileage is the shared mileage 
 
   // KAN-1090: a new configuration whose VIN names an existing record is checked against that
   // car's readings before the save links it — the record asked by the read that names no plate
-  // (never the Vehicles search or the shared lookup, which count a plate read, ADR-085).
+  // (never the Vehicles search or the shared lookup).
   it('a new configuration whose VIN names an existing car checks against its readings before the save (KAN-1090)', async () => {
     const user = userEvent.setup()
     const ctx = install()

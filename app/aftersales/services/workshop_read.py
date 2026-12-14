@@ -91,8 +91,7 @@ def job_read(
     with_plate: bool = False,
 ) -> WorkshopJobRead:
     """P2. `with_plate` (only `GET /technician/jobs/{id}`; KAN-814 part 4a) adds the car's current
-    plate while the car is in the house and the order open — an audited in-house read, not counted
-    (ADR-085 amended); the answers of start, stop and «done» carry none, the phone keeps it."""
+    plate while the car is in the house and the order open (a plain read, KAN-1129); the answers of start, stop and «done» carry none, the phone keeps it."""
 
     job = get_job_or_404(db, tenant_id=tenant_id, job_id=job_id)
     order = get_order_or_404(db, tenant_id=tenant_id, order_id=job.service_order_id)
@@ -124,9 +123,9 @@ def job_read(
     plate = None
     if with_plate and car_here and order.state in OPEN_STATES:
         if order.vehicle_id is not None:
-            plate = current_plates_in_house(
-                db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=[order.vehicle_id]
-            ).get(order.vehicle_id)
+            plate = current_plates_in_house(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(
+                order.vehicle_id
+            )
         else:
             # KAN-862: a car before its VIN — its configuration's plate, the workshop's own data.
             plate = configuration_plates(

@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Anchor, Group, Loader, NumberInput, Paper, SimpleGrid, Stack, Table, Text, TextInput } from '@mantine/core'
+import { Anchor, Group, NumberInput, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, ChfInput } from '@nexotec/ui-kit'
+import { Badge, ChfInput, SearchPicker, type SearchPickerColumn } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
   OrderArticleRead,
@@ -27,16 +28,6 @@ function otherFigure(amount: number, entered: PriceEntry, vatRate: number | null
   if (vatRate === null) return ''
   const factor = 1 + vatRate / 100
   return round2(entered === 'net' ? amount * factor : amount / factor)
-}
-
-/** The search waits for a pause in typing, as the phone's search does. */
-function useDebounced(value: string, delayMs = 300): string {
-  const [debounced, setDebounced] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delayMs)
-    return () => clearTimeout(timer)
-  }, [value, delayMs])
-  return debounced
 }
 
 export interface ArticleLine {
@@ -94,7 +85,8 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
     setBackToProposal(false)
   }, [opened, position])
 
-  const q = useDebounced(query.trim())
+  // The search waits for a pause in typing (KAN-1142: the kit's SearchPicker, Mantine's debounce).
+  const [q] = useDebouncedValue(query.trim(), 300)
   const search = useQuery({
     queryKey: ['service-order', orderId, 'articles', q],
     queryFn: () => api.get<OrderArticleRead[]>(`/service-orders/${orderId}/articles?${new URLSearchParams({ q }).toString()}`),
@@ -240,53 +232,45 @@ export function useArticleLine({ opened, orderId, position, vatRate, showMissing
   )
 
   const hits = search.data ?? []
+  const hitColumns: SearchPickerColumn<OrderArticleRead>[] = [
+    { key: 'number', mono: true, render: (article) => article.number },
+    {
+      key: 'name',
+      render: (article, picked) => (
+        <Stack gap={0}>
+          <Text size="sm" fw={picked ? 600 : undefined}>
+            {article.name}
+          </Text>
+          {marks(article)}
+        </Stack>
+      ),
+    },
+    {
+      key: 'price',
+      numeric: true,
+      render: (article) => (article.proposal ? formatCurrencyChf(decimal(article.proposal.amount)) : ''),
+    },
+  ]
   const fields = (
     <Stack gap="sm">
       {!editing && (
         <Stack gap="xs">
-          <TextInput
+          <SearchPicker<OrderArticleRead>
             label={t('serviceOrder.articleDialog.search')}
             placeholder={t('serviceOrder.articleDialog.searchPlaceholder')}
-            value={query}
-            onChange={(e) => setQuery(e.currentTarget.value)}
-            rightSection={search.isFetching ? <Loader size="xs" /> : null}
+            query={query}
+            onQueryChange={setQuery}
+            searching={search.isFetching}
             error={search.isError ? t('serviceOrder.articleDialog.searchError') : missingText('article')}
-            data-autofocus
+            answered={q !== '' && search.isSuccess}
+            emptyLabel={t('serviceOrder.articleDialog.noHits')}
+            hits={hits}
+            hitKey={(article) => article.articleId}
+            pickedKey={chosen?.articleId ?? null}
+            onPick={choose}
+            columns={hitColumns}
+            hitsTestId="article-hits"
           />
-          {q !== '' && search.isSuccess && hits.length === 0 && (
-            <Text size="xs" c="dimmed">
-              {t('serviceOrder.articleDialog.noHits')}
-            </Text>
-          )}
-          {hits.length > 0 && (
-            <Paper withBorder radius="sm" mah={240} style={{ overflowY: 'auto' }}>
-              <Table highlightOnHover verticalSpacing={6} data-testid="article-hits">
-                <Table.Tbody>
-                  {hits.map((article) => (
-                    <Table.Tr
-                      key={article.articleId}
-                      onClick={() => choose(article)}
-                      style={{ cursor: 'pointer' }}
-                      aria-selected={chosen?.articleId === article.articleId}
-                    >
-                      <Table.Td ff="monospace">{article.number}</Table.Td>
-                      <Table.Td>
-                        <Stack gap={0}>
-                          <Text size="sm" fw={chosen?.articleId === article.articleId ? 600 : undefined}>
-                            {article.name}
-                          </Text>
-                          {marks(article)}
-                        </Stack>
-                      </Table.Td>
-                      <Table.Td ta="right" style={{ whiteSpace: 'nowrap' }}>
-                        {article.proposal ? formatCurrencyChf(decimal(article.proposal.amount)) : ''}
-                      </Table.Td>
-                    </Table.Tr>
-                  ))}
-                </Table.Tbody>
-              </Table>
-            </Paper>
-          )}
         </Stack>
       )}
       {(chosen || editing) && (

@@ -70,7 +70,7 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
 - **Every purchase is a purchase order** (decision 101, ADR-259), also the one nobody sees.
   `test_every_purchase_is_a_purchase_order.py` holds a closed list: **every new `parts_*` table is
   entered there** as the purchase order, as bound to one (reached from it by NOT NULL foreign keys),
-  or with the sentence why it records no purchase. Behaviour is KAN-1006's.
+  or with the sentence why it records no purchase. Behaviour: `parts-purchase.md`.
   **The limit is one function in Aftersales** (ruling 188): `test_the_limit_is_one_function.py` binds
   O8/O9 to `app/aftersales/services/addition_limit.py`; nothing in `parts` works it out. Both tests
   say what they cannot prove before KAN-1006 and KAN-968.
@@ -80,8 +80,8 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
   reader lives nowhere else (`test_tally_reads_no_movements.py`). Compared after every action, to
   the Rappen. **Every ticket of the slice extends them:** an action per thing a user can do (it
   tells both tallies), the reader for Nexotec's own figures, a door in `pieces.DOORS` for a new way
-  in or out of the house. A third tally, of money, starts with KAN-1006. Until KAN-965 they run on
-  `reference_shelf.py` only. Articles ticked «in the house» (ruling 192) stand outside them.
+  in or out of the house. Money's (KAN-1006) runs on purchases; the shelf's on
+  `reference_shelf.py` until KAN-965. Articles ticked «in the house» (ruling 192) stand outside them.
 - **What the shelf stores (ADR-260 (6)):** the running average and the unit value a booking left
   with at `Numeric(20,10)`, half-up; a take-back returns at that stored value; the Rappen only at the
   edge. An average at four decimals or fewer, or a booking's cost at the Rappen, drifts past check

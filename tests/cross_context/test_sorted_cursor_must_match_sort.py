@@ -315,10 +315,8 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
     # api name -> where the list excludes NULL
     excludes_null = {"deliveredAt": "app/platform/identity/services/notifications.py::_inbox (delivered_at IS NOT NULL)"}
 
-    from app.contact.api.contacts import _DEFAULT_CONTACT_SORT
     from app.integration.api.connections import _DEFAULT_CONNECTION_SORT
     from app.inventory.api.group import _DEFAULT_GROUP_STOCK_SORT
-    from app.inventory.api.stock_items import _DEFAULT_STOCK_ITEM_SORT
     from app.platform.identity.api.dealership_users import _DEFAULT_USER_SORT
     from app.platform.identity.api.notifications import _INBOX_ORDER
     from app.platform.identity.api.recovery import _DEFAULT_SORT
@@ -326,14 +324,10 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
     from app.sales.api.contracts import _DEFAULT_CONTRACT_SORT
     from app.sales.api.deals import _DEFAULT_DEAL_SORT
     from app.sales.api.offers import _DEFAULT_OFFER_SORT
-    from app.valuation.api.valuations import _DEFAULT_VALUATION_SORT
-    from app.vehicle.api.vehicle_mdm import _DEFAULT_VEHICLE_MDM_SORT
 
     fixed = [
-        *_DEFAULT_CONTACT_SORT,
         *_DEFAULT_CONNECTION_SORT,
         *_DEFAULT_GROUP_STOCK_SORT,
-        *_DEFAULT_STOCK_ITEM_SORT,
         *_DEFAULT_USER_SORT,
         *_INBOX_ORDER,
         *_DEFAULT_SORT,
@@ -341,8 +335,6 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
         *_DEFAULT_CONTRACT_SORT,
         *_DEFAULT_DEAL_SORT,
         *_DEFAULT_OFFER_SORT,
-        *_DEFAULT_VALUATION_SORT,
-        *_DEFAULT_VEHICLE_MDM_SORT,
     ]
     wrong = [
         f.api_name
@@ -502,7 +494,9 @@ def test_discovery_finds_every_list_the_hand_list_named():
         "CONTRACT_SORT_FIELDS",
         "DEAL_SORT_FIELDS",
         "OFFER_SORT_FIELDS",
-        "VALUATION_SORT_FIELDS",
+        # KAN-461 PR-4a moved the Valuations list onto the list-query layer: its default sort is a
+        # registry field, its nullability the layer's (`sort_field_nullable`), never stated by hand.
+        "VALUATION_COLUMNS",
         # KAN-461 PR-3 moved the Vehicles list onto the list-query layer.
         "VEHICLE_COLUMNS",
         "STOCK_ITEM_COLUMNS",
@@ -708,3 +702,26 @@ def test_dealership_users_sorted_by_a_boolean_page_past_page_one(client, db_sess
 
     assert [r["isDealerManager"] for r in rows] == sorted(flags, reverse=direction == "desc")
     assert sorted(r["id"] for r in rows) == sorted(ids)
+
+
+def test_every_hand_built_default_sort_is_read_by_app_code():
+    """KAN-1151: a module-level `_DEFAULT_*_SORT` that no `app/` code reads
+    is a copy of a list's order that the list no longer sends, kept alive
+    only by a test. A list on the list-query layer takes its default order
+    from its registry (`DEFAULT_*_SORT` name/direction pairs), whose
+    nullability the layer works out itself (`sort_field_nullable`)."""
+
+    import re
+    from pathlib import Path
+
+    app_root = Path(__file__).resolve().parents[2] / "app"
+    definition = re.compile(r"^(_DEFAULT_[A-Z0-9_]*SORT)\b\s*(?::[^=]*)?=", re.MULTILINE)
+    comment = re.compile(r"#[^\n]*")
+    unread = []
+    for path in app_root.rglob("*.py"):
+        # A private name is read in its own module; a comment naming it is no read.
+        code = comment.sub("", path.read_text(encoding="utf-8"))
+        for name in definition.findall(code):
+            if len(re.findall(rf"\b{name}\b", code)) < 2:
+                unread.append(f"{path.relative_to(app_root.parent)}::{name}")
+    assert unread == []

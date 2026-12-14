@@ -12,13 +12,11 @@ The search (criterion 1: «any job of a car in the house found by plate or order
 number») reads the jobs of the cars in the house — a running stay at the Betrieb
 with an open order — whose order number or current plate contains the query.
 
-**Plates** (ADR-085 amended, Anto, 2026-11-30): only a car in the house gets one,
-through `vehicle.public.current_plates_in_house` — audited per car, not counted
-toward the per-user limit; a search hands out only the cars whose plate matches.
-That read commits its audit rows (its own transaction; ADR-047 pattern B).
+**Plates** (KAN-814 part 4): a car in the house shows its current plate, read through
+`vehicle.public.current_plates_in_house` in the caller's group's register — a plain read,
+neither limited nor audited (KAN-1129, superseding ADR-085).
 A car before its VIN (KAN-862, ADR-242) has no record and no register entry: its plate is the
-one its configuration holds — the workshop's own data, read without the register's audit, by
-which the search finds it too.
+one its configuration holds — the workshop's own data, by which the search finds it too.
 
 «Today» is the Europe/Zurich day.
 """
@@ -125,14 +123,13 @@ def _with_plates(
     *,
     tenant_id: uuid.UUID,
     group_id: uuid.UUID,
-    user_id: uuid.UUID,
 ) -> dict[uuid.UUID, str]:
-    """Plates of the cars in the house among `cards` (ADR-085 amended): audited, not counted."""
+    """Plates of the cars in the house among `cards`."""
 
     here = [card for card in cards if card.car_here and card.order.state in OPEN_STATES]
     in_house = [card.order.vehicle_id for card in here if card.order.vehicle_id is not None]
     plates = (
-        current_plates_in_house(db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, vehicle_ids=in_house)
+        current_plates_in_house(db, group_id=group_id, vehicle_ids=in_house)
         if in_house
         else {}
     )
@@ -215,7 +212,7 @@ def my_day(db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID, user_id: u
     if running is not None and running.job_id in cards:
         cards[running.job_id].my_clock_running_since = running.started_at
     ordered = sorted(cards.values(), key=_sort_key)
-    _with_plates(db, ordered, tenant_id=tenant_id, group_id=group_id, user_id=user_id)
+    _with_plates(db, ordered, tenant_id=tenant_id, group_id=group_id)
     return MyDay(running=running, cards=ordered)
 
 
@@ -224,11 +221,7 @@ def search_in_house(
 ) -> list[JobCard]:
     """Criterion 1: the jobs of the cars in the house (a running stay at the Betrieb, an open
     order) whose order number or current plate contains `query` (spaces and case ignored).
-    A query shorter than `MIN_QUERY` answers nothing.
-
-    Plates read out (purpose `workshop_search`): those that match, and those of the cars whose
-    order number matches — a query common to every order number («SA», «2026») therefore shows
-    every plate of the house, as P1 may (ADR-085 amended)."""
+    A query shorter than `MIN_QUERY` answers nothing."""
 
     wanted = "".join(query.split()).upper()
     if len(wanted) < MIN_QUERY:
@@ -246,24 +239,12 @@ def search_in_house(
     ).all()
     by_number = {row.id for row in in_house if wanted in "".join(row.order_number.split()).upper()}
     with_record = [row for row in in_house if row.vehicle_id is not None]
-    # Vehicle compares the plates: of the cars not found by number only the matching are read out.
-    others = [row.vehicle_id for row in with_record if row.id not in by_number]
-    plate_hits = (
-        current_plates_in_house(
-            db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True,
-            vehicle_ids=others, matching=wanted,
-        )
-        if others
+    plates = (
+        current_plates_in_house(db, group_id=group_id, vehicle_ids=[row.vehicle_id for row in with_record])
+        if with_record
         else {}
     )
-    number_cars = {row.vehicle_id for row in with_record if row.id in by_number} - plate_hits.keys()
-    plates = plate_hits | (
-        current_plates_in_house(
-            db, actor_id=user_id, tenant_id=tenant_id, group_id=group_id, searched=True, vehicle_ids=list(number_cars),
-        )
-        if number_cars
-        else {}
-    )
+    plate_hits = {vehicle_id for vehicle_id, plate in plates.items() if wanted in normalised_plate(plate)}
     # KAN-862: a car before its VIN is found by its configuration's plate, the workshop's own data.
     before_vin = configuration_plates(
         db, tenant_id=tenant_id,

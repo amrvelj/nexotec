@@ -10,7 +10,6 @@ from sqlalchemy import select
 
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole, create_access_token, decode_token_claims
-from app.core.config import get_settings
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from tests.configuration_test_support import stock_configuration_id
@@ -124,13 +123,9 @@ def test_the_technician_reads_no_stock_list(client, db_session):
     assert response.status_code == 403, response.text
 
 
-def _plate_reads(db_session, actor_id: uuid.UUID) -> list[tuple[str, str | None]]:
-    rows = db_session.execute(
-        select(AuditEvent.action, AuditEvent.reason).where(
-            AuditEvent.entity_type == "vehicle_plate_history", AuditEvent.actor_id == actor_id
-        )
-    ).all()
-    return [(action, reason) for action, reason in rows]
+def _audit_rows_of(db_session, actor_id: uuid.UUID) -> list[AuditEvent]:
+    db_session.expire_all()
+    return list(db_session.scalars(select(AuditEvent).where(AuditEvent.actor_id == actor_id)).all())
 
 
 def _stock_car_with_plate(client, db_session, token: str, vin: str, plate: str) -> dict:
@@ -141,8 +136,8 @@ def _stock_car_with_plate(client, db_session, token: str, vin: str, plate: str) 
     return created
 
 
-def test_a_plate_that_names_a_car_is_an_audited_plate_read(client, db_session):
-    """ADR-085: naming the car a plate is on is a plate read — audited and counted per user."""
+def test_a_plate_that_names_a_car_finds_it_and_writes_no_audit_row(client, db_session):
+    """KAN-1129 (superseding ADR-085): naming the car a plate is on is a plain read."""
 
     tenant, actor = uuid.uuid4(), uuid.uuid4()
     setup_token = _token(tenant_id=tenant)
@@ -151,8 +146,7 @@ def test_a_plate_that_names_a_car_is_an_audited_plate_read(client, db_session):
 
     assert _search(client, token, "ZH 498606") == [created["stockNumber"]]
 
-    db_session.expire_all()
-    assert _plate_reads(db_session, actor) == [("plate_read", "stock_search")]
+    assert _audit_rows_of(db_session, actor) == []
 
 
 def test_a_plate_matching_no_car_reads_nothing(client, db_session):
@@ -161,21 +155,7 @@ def test_a_plate_matching_no_car_reads_nothing(client, db_session):
     _create(client, db_session, token, "Kia Ceed")
 
     assert _search(client, token, "ZH 1") == []
-    assert _plate_reads(db_session, actor) == []
-
-
-def test_past_the_plate_read_limit_a_plate_finds_no_stock_car(client, db_session, monkeypatch):
-    tenant, actor = uuid.uuid4(), uuid.uuid4()
-    setup_token = _token(tenant_id=tenant)
-    created = _stock_car_with_plate(client, db_session, setup_token, "KNAFX411BH5123459", "ZH 498607")
-    monkeypatch.setattr(get_settings(), "plate_read_limit", 0)
-    token = _token(tenant_id=tenant, user_id=actor)
-
-    assert _search(client, token, "ZH 498607") == []
-    # The stock number still finds it: only the plate's naming is withheld.
-    assert _search(client, token, created["stockNumber"]) == [created["stockNumber"]]
-    db_session.expire_all()
-    assert [action for action, _ in _plate_reads(db_session, actor)] == ["plate_read_refused"]
+    assert _audit_rows_of(db_session, actor) == []
 
 
 def test_a_stammnummer_left_on_a_merged_duplicate_finds_the_survivors_stock_car(client, db_session):
