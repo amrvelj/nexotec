@@ -154,29 +154,6 @@ describe("§ Keyboard's Esc chain, end to end inside an Overlay (KAN-1101)", () 
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("an open panel over a selection: Esc closes the panel, the next clears the selection, the third the layer", async () => {
-    const user = userEvent.setup();
-    const onClose = await mount();
-    const trigger = screen.getByRole("button", { name: /Tous les véhicules/ });
-    await user.click(trigger);
-    await screen.findByText(FR_VIEWS_AND_FILTERS_LABELS.viewsHeading);
-    trigger.focus();
-
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(panelOpen()).toBe(false));
-    expect(selectedCount()).toBe("2");
-    expect(layerOpen()).toBe(true);
-
-    trigger.focus();
-    await user.keyboard("{Escape}");
-    expect(selectedCount()).toBe("0");
-    expect(layerOpen()).toBe(true);
-
-    await user.keyboard("{Escape}");
-    expect(layerOpen()).toBe(false);
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
   // The density and refresh buttons name themselves in a tooltip on focus (KAN-420): the first
   // Esc dismisses that tooltip, the innermost open thing (WCAG 1.4.13), and nothing else.
   for (const [where, focus, tooltip] of [

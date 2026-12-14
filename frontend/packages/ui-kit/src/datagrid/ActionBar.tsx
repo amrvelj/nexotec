@@ -96,6 +96,9 @@ export function ActionBar({
     if (e.key !== "Escape" || e.nativeEvent.isComposing || e.isDefaultPrevented()) return;
     if (!selection || selection.count === 0) return;
     if (!e.currentTarget.contains(e.target as Node) || escapeBelongsToAPopupInside(e.target, e.currentTarget)) return;
+    // A text field a slot puts in the bar keeps its own Escape (the search box's is handled above).
+    const target = e.target as HTMLElement;
+    if (target !== searchRef.current && target.closest("textarea, select, [contenteditable='true'], input:not([type='checkbox'])")) return;
     e.preventDefault();
     selection.onClear();
   };

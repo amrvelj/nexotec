@@ -269,7 +269,7 @@
   "linkVehicle": {
     "title": "Lier un véhicule",
     "search": "Rechercher un véhicule",
-    "searchPlaceholder": "VIN, numéro de véhicule, plaque…",
+    "searchPlaceholder": "VIN, numéro de véhicule, plaque, marque, modèle…",
     "role": "Rôle",
     "confirm": "Lier",
     "error": "Le véhicule n'a pas pu être lié.",

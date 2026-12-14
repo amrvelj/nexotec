@@ -38,7 +38,7 @@
   },
   "create": {
     "title": "Nuovo ordine",
-    "searchLabel": "Targa, contatto, VIN o marca",
+    "searchLabel": "Targa, contatto, VIN, marca o modello",
     "searchPlaceholder": "p. es. VD 929696 o Croci",
     "noMatches": "Nessun veicolo e nessun contatto trovato.",
     "typeToSearch": "Inserisca una targa, un VIN, una marca, un modello o un nome.",

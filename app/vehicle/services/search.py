@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, joinedload, undefer
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, run_list_query
 from app.core.validators import is_valid_vin, normalise_vin
-from app.vehicle.models.catalogue import ModelGroup, ModelVariant
+from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
@@ -173,6 +173,20 @@ def _candidate(db: Session, row: VehiclePlate, *, is_conflict: bool) -> VehicleP
     )
 
 
+def _variants_named(like: str):
+    """KAN-950: the catalogue variants whose make or model matches `like` — the names
+    `VehicleMdm.make`/`.model` show. Uncorrelated, so Postgres reads the catalogue once per
+    search (a hashed subplan), never once per `vehicle_mdm` row as the grid's worked-out
+    `grid_make`/`grid_model` columns would."""
+
+    return (
+        select(ModelVariant.id)
+        .join(ModelGroup, ModelGroup.id == ModelVariant.model_group_id)
+        .join(Brand, Brand.id == ModelGroup.brand_id)
+        .where(or_(Brand.display_name.ilike(like), ModelGroup.name.ilike(like)))
+    )
+
+
 def filter_vehicles(
     db: Session, *, text: str | None, query: ListQuery
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
@@ -197,8 +211,7 @@ def filter_vehicles(
             or_(
                 VehicleMdm.vin.ilike(like),
                 VehicleMdm.vehicle_number.ilike(like),
-                VehicleMdm.grid_make.ilike(like),  # type: ignore[attr-defined]
-                VehicleMdm.grid_model.ilike(like),  # type: ignore[attr-defined]
+                VehicleMdm.catalogue_variant_id.in_(_variants_named(like)),
             )
         )
     # KAN-949: each row names its make, model and variant — the catalogue chain is loaded with

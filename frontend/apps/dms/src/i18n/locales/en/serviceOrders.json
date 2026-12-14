@@ -38,7 +38,7 @@
   },
   "create": {
     "title": "New order",
-    "searchLabel": "Plate, contact, VIN or make",
+    "searchLabel": "Plate, contact, VIN, make or model",
     "searchPlaceholder": "e.g. VD 929696 or Croci",
     "noMatches": "No vehicle and no contact found.",
     "typeToSearch": "Type a plate, a VIN, a make, a model or a name.",
