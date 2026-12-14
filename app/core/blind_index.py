@@ -70,11 +70,15 @@ def canonical_uid(text: str | None) -> str | None:
 @lru_cache
 def _search_key_secrets() -> tuple[bytes, ...]:
     """The search-key secret derived from the current key, then (during a
-    rotation) from the previous one."""
+    rotation) from the previous one. An empty current key fails, as
+    `EncryptedString` does: never a search key under the previous key alone."""
 
     settings = get_settings()
-    keys = (settings.tax_id_encryption_key, settings.tax_id_encryption_key_previous)
-    return tuple(hmac.new(key.encode("ascii"), _KEY_LABEL, hashlib.sha256).digest() for key in keys if key)
+    if not settings.tax_id_encryption_key:
+        raise ValueError("tax_id_encryption_key is empty")
+    previous = settings.tax_id_encryption_key_previous
+    keys = [settings.tax_id_encryption_key, *([previous] if previous else [])]
+    return tuple(hmac.new(key.encode("ascii"), _KEY_LABEL, hashlib.sha256).digest() for key in keys)
 
 
 def _keys(text: str | None) -> tuple[str, ...]:

@@ -265,3 +265,14 @@ def test_the_script_runs_every_context_and_exits_by_what_is_left(db_session, eng
     report = script.render(again, committed=False, previous_set=True)
     assert "contact.tax_id: to rotate 0" in report
     assert UID not in report and KEY_A not in report and KEY_B not in report
+
+
+def test_an_empty_current_key_fails_and_never_falls_back_to_the_previous(db_session, keys):
+    """Writes must never quietly go to the replaced key: the current key is always the first."""
+
+    keys("", KEY_A)
+
+    with pytest.raises(ValueError):
+        types._fernet()
+    with pytest.raises(ValueError):
+        uid_search_key(UID)

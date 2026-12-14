@@ -9,10 +9,10 @@ a prepared statement's generic plan, which knows no parameter's value."""
 import datetime as dt
 import uuid
 
-from sqlalchemy import event, insert, select
+import pytest
+from sqlalchemy import event, insert
 
 from app.core.outbox_model import OutboxMessage, OutboxStatus
-from app.core.unpublished_facts import event_type_is, not_published, payload_text
 from app.inventory.models.sales_contract import InventorySalesContractBackfill
 from app.inventory.services.sales_contract import INVOICE_REQUESTED, contract_with_invoice_requested
 from app.vehicle.services.stock_holding import VIN_ASSIGNED, held_stock_item
@@ -135,21 +135,61 @@ def test_the_invoice_request_read_finds_an_unapplied_fact_by_its_index_once_the_
     assert INVOICE_INDEX in _plan_indexes(db_session, statement, parameters, generic=True)
 
 
-@POSTGRES_SQL
-def test_the_reads_still_find_the_pending_and_the_dead_fact(db_session):
-    """The indexed shape keeps the reads' meaning: a pending or dead-lettered fact counts, a
-    published one does not (ADR-160's fail-safe)."""
+def _one_fact(db_session, *, event_type: str, key: str, target: uuid.UUID, status: OutboxStatus, tenant_id) -> uuid.UUID:
+    now = dt.datetime.now(dt.UTC)
+    aggregate_id = uuid.uuid4()
+    db_session.execute(
+        insert(OutboxMessage.__table__),
+        [{
+            "id": uuid.uuid4(), "event_type": event_type, "event_version": 1, "occurred_at": now,
+            "tenant_id": tenant_id, "producer": "test", "aggregate_type": "test", "aggregate_id": aggregate_id,
+            "correlation_id": uuid.uuid4(), "payload": {key: str(target)}, "status": status.value,
+            "attempts": 0, "next_attempt_at": now, "created_at": now,
+        }],
+    )
+    db_session.commit()
+    return aggregate_id
 
-    tenant_id = uuid.uuid4()
-    stock_item_id = _seed(db_session, event_type=INVOICE_REQUESTED, key="stockItemId", tenant_id=tenant_id)
+
+# (status, event type) of the one fact naming the id, and whether the read must count it.
+_CASES = [
+    pytest.param(OutboxStatus.PENDING, None, True, id="pending"),
+    pytest.param(OutboxStatus.DEAD, None, True, id="dead"),
+    pytest.param(OutboxStatus.PUBLISHED, None, False, id="published"),
+    pytest.param(OutboxStatus.PENDING, "inventory.stock_item.added", False, id="another-event-type"),
+]
+
+
+@POSTGRES_SQL
+@pytest.mark.parametrize(("status", "other_type", "counts"), _CASES)
+def test_the_stock_holding_read_keeps_its_meaning(db_session, status, other_type, counts):
+    """The indexed shape keeps the read's meaning: a pending or dead-lettered fact of its own event
+    type counts, a published one or another event type's does not (ADR-160's fail-safe)."""
+
+    tenant_id, vehicle_id = uuid.uuid4(), uuid.uuid4()
+    stock_item_id = _one_fact(
+        db_session, event_type=other_type or VIN_ASSIGNED, key="vehicleId", target=vehicle_id, status=status,
+        tenant_id=tenant_id,
+    )
+
+    held = held_stock_item(db_session, tenant_id=tenant_id, vehicle_id=vehicle_id)
+
+    assert (held.stock_item_id if held else None) == (stock_item_id if counts else None)
+
+
+@POSTGRES_SQL
+@pytest.mark.parametrize(("status", "other_type", "counts"), _CASES)
+def test_the_invoice_request_read_keeps_its_meaning_once_the_backfill_is_recorded(
+    db_session, status, other_type, counts
+):
+    tenant_id, stock_item_id = uuid.uuid4(), uuid.uuid4()
     db_session.add(InventorySalesContractBackfill(contracts_read=0, rows_written=0))
     db_session.commit()
-
-    statuses = set(
-        db_session.scalars(
-            select(OutboxMessage.status).where(
-                event_type_is(INVOICE_REQUESTED), not_published(), payload_text("stockItemId") == str(stock_item_id)
-            )
-        )
+    contract_id = _one_fact(
+        db_session, event_type=other_type or INVOICE_REQUESTED, key="stockItemId", target=stock_item_id,
+        status=status, tenant_id=tenant_id,
     )
-    assert statuses == {OutboxStatus.PENDING, OutboxStatus.DEAD}
+
+    found = contract_with_invoice_requested(db_session, tenant_id=tenant_id, stock_item_id=stock_item_id)
+
+    assert found == (str(contract_id) if counts else None)

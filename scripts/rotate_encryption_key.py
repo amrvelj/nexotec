@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.batch_size < 1:
         parser.error("--batch-size must be at least 1")
     results = rotate(commit=args.commit, batch_size=args.batch_size)
-    previous_set = get_settings().tax_id_encryption_key_previous is not None
+    previous_set = bool(get_settings().tax_id_encryption_key_previous)
     print(render(results, committed=args.commit, previous_set=previous_set))
     return 1 if outstanding(results, committed=args.commit) else 0
 

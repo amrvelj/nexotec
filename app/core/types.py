@@ -79,10 +79,12 @@ class UTCDateTime(TypeDecorator):
 @lru_cache
 def _fernet() -> MultiFernet:
     # KAN-828 (ADR-365): writes under the current key; reads under it or,
-    # while a rotation runs, the previous one.
+    # while a rotation runs, the previous one. The current key is always the
+    # first: an empty one fails here, as it did before, never falls back.
     settings = get_settings()
-    keys = (settings.tax_id_encryption_key, settings.tax_id_encryption_key_previous)
-    return MultiFernet([Fernet(key.encode("ascii")) for key in keys if key])
+    previous = settings.tax_id_encryption_key_previous
+    keys = [settings.tax_id_encryption_key, *([previous] if previous else [])]
+    return MultiFernet([Fernet(key.encode("ascii")) for key in keys])
 
 
 class EncryptedString(TypeDecorator):
