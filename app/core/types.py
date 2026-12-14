@@ -9,7 +9,7 @@ import datetime as dt
 import uuid
 from functools import lru_cache
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, MultiFernet
 from sqlalchemy import CHAR, DateTime, Text
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.types import TypeDecorator
@@ -77,14 +77,21 @@ class UTCDateTime(TypeDecorator):
 
 
 @lru_cache
-def _fernet() -> Fernet:
-    return Fernet(get_settings().tax_id_encryption_key.encode("ascii"))
+def _fernet() -> MultiFernet:
+    # KAN-828 (ADR-365): writes under the current key; reads under it or,
+    # while a rotation runs, the previous one. The current key is always the
+    # first: an empty one fails here, as it did before, never falls back.
+    settings = get_settings()
+    previous = settings.tax_id_encryption_key_previous
+    keys = [settings.tax_id_encryption_key, *([previous] if previous else [])]
+    return MultiFernet([Fernet(key.encode("ascii")) for key in keys])
 
 
 class EncryptedString(TypeDecorator):
     """Field-level encryption at rest (Fernet/AES-128-CBC+HMAC) for columns
     like Contact.tax_id, IntegrationCallPayload.payload, mfa_totp.secret and
-    push_subscription.p256dh/auth. Interim mechanism: a single static key from settings,
+    push_subscription.p256dh/auth. Interim mechanism: a single static key from settings
+    (plus the previous one while a rotation runs, KAN-828),
     not a KMS-backed per-tenant key — see the key-management note on
     `Settings.tax_id_encryption_key`. Encrypted ciphertext is base64 text,
     portable across SQLite (tests) and Postgres without dialect branches.

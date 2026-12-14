@@ -52,9 +52,10 @@ sales files belong to other rules. Last verified against main@ddd3bda (2026-12-0
   caller's transaction.
 - **`tax_id` stays encrypted; a UID is found by its blind index** (ADR-218, KAN-819): `tax_id_search_key`
   is the keyed HMAC-SHA256 (`app/core/blind_index.py`) of the canonical `CHE` + nine digits, written by the
-  model on every assignment of `tax_id` — never a bulk `update()` that sets it. Search and the duplicate
-  check match a whole UID in any spelling; a part finds nothing. Rotating `tax_id_encryption_key` must
-  recompute every search key with the re-encryption; no rotation job exists yet (KAN-828 PR-2). A nightly drift check samples every encrypted column and the
+  model on every assignment of `tax_id` — never a bulk `update()` that sets it, but the key rotation's
+  (`app/core/key_rotation.py`, ADR-365), which recomputes it from the decrypted UID in the same statement.
+  Search and the duplicate check match a whole UID in any spelling; a part finds nothing; while a rotation
+  runs they match under either key. A nightly drift check samples every encrypted column and the
   search key against its UID (`contact.encryption`, gauge `dms.encryption.drift_count`; ADR-322).
 - Sharing a contact between sister dealerships shares it between separate legal entities. The
   evidence record exists (`LegalBasis`, ADR-030, append-only; `enable_group_read` refuses without

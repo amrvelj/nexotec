@@ -153,6 +153,7 @@ from app.integration.services.gateway import (
     resolve_adapter,
 )
 from app.integration.services.gbp_status import GbpDriftStatusProvider, GbpPhotoStatusProvider, GbpStatusProvider
+from app.integration.services.key_rotation import rotate_encryption_key
 from app.integration.services.location_labels import oldest_location_label_age_seconds, refresh_location_labels
 from app.integration.services.mail_sending import (
     DeliveryRecord,
@@ -251,6 +252,7 @@ __all__ = [
     "register_mail_grant_revokers",
     "resolve_adapter",
     "resolve_sender",
+    "rotate_encryption_key",
     "start_business_profile_photo_runner",
     "stop_business_profile_photo_runner",
     "valuation_granted",

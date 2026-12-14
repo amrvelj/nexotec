@@ -15,6 +15,9 @@ need a live Infisical project to run — only a real deployment that
 chooses to wire DMS_INFISICAL_* needs one, and even then only the machine
 identity's client_id/client_secret ever sit in that deployment's plain
 environment — never the tax_id key or the JWT private key themselves.
+The one exception is DMS_TAX_ID_ENCRYPTION_KEY_PREVIOUS: the key a rotation is
+replacing, a plain env var set only while it runs and never fetched from here
+(KAN-828, ADR-365).
 
 No secret value is ever logged here, by construction: this module doesn't
 log at all. See app/core/observability.py's redaction note for where that

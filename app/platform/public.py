@@ -86,6 +86,7 @@ from app.platform.identity.services.identity_refs import (
     get_active_user_acting_in,
     list_active_users_acting_in,
 )
+from app.platform.identity.services.key_rotation import rotate_encryption_key
 from app.platform.identity.services.notification_catalogue import NotificationEventCode
 from app.platform.identity.services.notifications import NotificationSubject, UnknownNotificationEvent, notify
 from app.platform.identity.services.reconciliation_targets import user_is_deactivated, user_reference_check
@@ -437,6 +438,7 @@ __all__ = [
     "repoint_agreements_of_merged_contact",
     "require_setup_item_for",
     "revoke_connected_account",
+    "rotate_encryption_key",
     "sample_document_link_url",
     "text_category_of",
     "ui_language_of",

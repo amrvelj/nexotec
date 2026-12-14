@@ -45,6 +45,19 @@ class OutboxMessage(PrimaryKeyMixin, Base):
             "next_attempt_at",
             postgresql_where=text("status = 'pending'"),
         ),
+        # KAN-707: the unpublished facts two reads look up by a payload id —
+        # Vehicle 360's stock holding and «Einkauf stornieren» (core migration
+        # 7b3e91c4d2a6, which says which reads and why the literals).
+        Index(
+            "ix_outbox_message_unpublished_vin_assigned_vehicle_id",
+            text("(payload ->> 'vehicleId')"),
+            postgresql_where=text("event_type = 'inventory.pipeline_vehicle.vin_assigned' AND status <> 'published'"),
+        ),
+        Index(
+            "ix_outbox_message_unpublished_invoice_requested_stock_item_id",
+            text("(payload ->> 'stockItemId')"),
+            postgresql_where=text("event_type = 'sales.contract.invoice_requested' AND status <> 'published'"),
+        ),
     )
 
     event_type: Mapped[str] = mapped_column(String(128), nullable=False, index=True)

@@ -46,6 +46,7 @@ from app.contact.services.contact_refs import (
 )
 from app.contact.services.data_export import ContactExporter
 from app.contact.services.invoice_address import InvoiceAddress, InvoiceRecipient, invoice_address, invoice_recipient
+from app.contact.services.key_rotation import rotate_encryption_key
 from app.contact.services.legal_basis import has_any_basis_for_group
 from app.contact.services.message_recipient import (
     MessageRecipient,
@@ -113,5 +114,6 @@ __all__ = [
     "refresh_advisor_labels",
     "refresh_vehicle_party_labels",
     "resolve_live_contact_id",
+    "rotate_encryption_key",
     "supplier_contact",
 ]

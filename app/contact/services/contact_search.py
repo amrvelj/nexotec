@@ -27,7 +27,7 @@ from app.contact.schemas.contact import (
 from app.contact.services.contact_common import _DUPLICATE_CHECK_LIMIT, _MIN_PHONE_SEARCH_DIGITS, logger
 from app.contact.services.contact_grid import names_merged
 from app.contact.services.roles import CUSTOMER_LIFECYCLE_STATUSES, holds_role
-from app.core.blind_index import uid_search_key
+from app.core.blind_index import uid_search_keys
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, filter_clauses
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
@@ -67,9 +67,11 @@ def _search_predicate(group_id: uuid.UUID, q: str):
     # CHE123456789, with or without MWST/TVA/IVA) finds the business contact
     # holding it — one indexed equality on the keyed blind index, since
     # `tax_id` itself is encrypted. A part of a UID finds nothing by it.
-    uid_key = uid_search_key(q)
-    if uid_key is not None:
-        conditions.append(Contact.tax_id_search_key == uid_key)
+    # During a key rotation a stored key may still be the previous key's
+    # (KAN-828): both are asked for.
+    uid_keys = uid_search_keys(q)
+    if uid_keys:
+        conditions.append(Contact.tax_id_search_key.in_(uid_keys))
     phone_digits = normalise_phone(q)
     if len(phone_digits) >= _MIN_PHONE_SEARCH_DIGITS:
         conditions.append(
@@ -377,7 +379,7 @@ def duplicate_check(db: Session, *, group_id: uuid.UUID, q: str) -> list[dict[st
     phones, emails = _primary_contact_maps(db, [c.id for c in candidates])
     needle = q.strip().lower()
     needle_digits = normalise_phone(q)
-    needle_uid_key = uid_search_key(q)
+    needle_uid_keys = uid_search_keys(q)
 
     exact_email_ids = {
         row.contact_id
@@ -406,7 +408,7 @@ def duplicate_check(db: Session, *, group_id: uuid.UUID, q: str) -> list[dict[st
             contact.id in exact_email_ids
             or contact.id in exact_phone_ids
             # KAN-819: the same UID is the same company.
-            or (needle_uid_key is not None and contact.tax_id_search_key == needle_uid_key)
+            or (contact.tax_id_search_key is not None and contact.tax_id_search_key in needle_uid_keys)
         )
         results.append(
             {

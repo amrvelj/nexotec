@@ -44,8 +44,9 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.core.outbox_model import OutboxMessage, OutboxStatus
+from app.core.outbox_model import OutboxMessage
 from app.core.processed_event_model import ProcessedEvent
+from app.core.unpublished_facts import event_type_is, not_published, payload_text
 from app.core.uuid7 import uuid7
 from app.vehicle.models.stock_holding import VehicleStockHolding
 from app.vehicle.services.merge_chain import records_living_on
@@ -211,10 +212,11 @@ def held_stock_item(db: Session, *, tenant_id: uuid.UUID | None, vehicle_id: uui
     in_flight = db.scalars(
         select(OutboxMessage)
         .where(
-            OutboxMessage.event_type == VIN_ASSIGNED,
+            # The shape of ix_outbox_message_unpublished_vin_assigned_vehicle_id (KAN-707).
+            event_type_is(VIN_ASSIGNED),
             OutboxMessage.tenant_id == tenant_id,
-            OutboxMessage.status != OutboxStatus.PUBLISHED,
-            OutboxMessage.payload["vehicleId"].as_string().in_([str(record_id) for record_id in vehicle_ids]),
+            not_published(),
+            payload_text("vehicleId").in_([str(record_id) for record_id in vehicle_ids]),
             ~applied,
             ~left.exists(),
         )

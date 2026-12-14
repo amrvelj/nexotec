@@ -50,8 +50,9 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
-from app.core.outbox_model import OutboxMessage, OutboxStatus
+from app.core.outbox_model import OutboxMessage
 from app.core.processed_event_model import ProcessedEvent
+from app.core.unpublished_facts import event_type_is, not_published, payload_text
 from app.core.uuid7 import uuid7
 from app.inventory.models.sales_contract import (
     RANK,
@@ -243,7 +244,7 @@ def _unapplied(db: Session) -> ColumnElement[bool]:
         ProcessedEvent.consumer_name.in_(list(CONSUMERS.values())),
     )
     if backfill_recorded(db):
-        return not_processed & (OutboxMessage.status != OutboxStatus.PUBLISHED)
+        return not_processed & not_published()
     return not_processed
 
 
@@ -354,9 +355,11 @@ def contract_with_invoice_requested(db: Session, *, tenant_id: uuid.UUID, stock_
     in_flight = db.scalars(
         select(OutboxMessage)
         .where(
-            OutboxMessage.event_type == INVOICE_REQUESTED,
+            # The shape of ix_outbox_message_unpublished_invoice_requested_stock_item_id
+            # (KAN-707); `_unapplied` filters on status once the backfill is recorded.
+            event_type_is(INVOICE_REQUESTED),
             OutboxMessage.tenant_id == tenant_id,
-            OutboxMessage.payload["stockItemId"].as_string() == str(stock_item_id),
+            payload_text("stockItemId") == str(stock_item_id),
             _unapplied(db),
             ~cancelled.exists(),
         )
