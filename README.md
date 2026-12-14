@@ -203,12 +203,15 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
     new car bought and reserved for Beispiel Logistik AG by a confirmed
     contract); and Laura Muster's open offer for the used car, owned by the
     seller. The cars are matched to passenger cars of the catalogue's global
-    variant master data (Anto, 2026-12-14), named by hand where it holds none
-    (a local database); the seed prints none of the catalogue's names. Each
-    record is known by its e-mail address, VIN (invented, `NXTKAN962…`) or
-    customer and car, and is written once: what the Betrieb has since done with
-    it stands, and a step the seed left half done is finished. No car is sold:
-    the invoice that takes it out of stock comes with a delivery of events.
+    variant master data (Anto, 2026-12-14), read through `vehicle.public` as
+    ids and model years; where it holds none (a local database) the stock cars
+    and the valuation are named by hand and the customer cars carry no make and
+    model. The seed prints none of the catalogue's names. Each record is known
+    by its e-mail address, VIN (invented, `NXTKAN962…`) or customer and car,
+    and is written once: what the Betrieb has since done with it stands (an
+    ended plate or owner too), and a step the seed left half done is finished.
+    No car is sold: the invoice that takes it out of stock comes with a
+    delivery of events. The records are in `scripts/seed_test_betrieb_samples.py`.
 - **Signing in from a session:** `scripts/dev/staging-session manager`
   (or `seller`, `technician`) writes a Playwright storage state into the git
   directory; `browser.new_context(storage_state=…)` opens staging signed in.

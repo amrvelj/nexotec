@@ -56,22 +56,10 @@ through `|| true`, and docker compose's may run it locally. What it does:
   written before it stays.
 
 - adds the sample records (KAN-962 PR-4), in the same signed-in session, once the setup checklist is
-  complete but for the starting sets: four contacts (Laura Muster and Marc Exemple, who writes in
-  French; the fleet customer Beispiel Logistik AG; the importer Muster Import AG, a supplier), three
-  customer cars with a plate and an owner, Marc Exemple's car valued by hand for a part-exchange, and
-  four stock cars with prices - one ordered and not yet bought (pipeline), a demonstration car and a
-  used car bought from the importer, and a new car bought and reserved for Beispiel Logistik AG by a
-  confirmed contract - and Laura Muster's open offer for the used car, owned by the seller. The cars
-  are matched to passenger cars of the catalogue the platform already holds (Anto, 2026-12-14): its
-  variant master data, global under auto-i-dat's written permission and readable by every Betrieb
-  with or without a contract (ADR-013, ADR-075), stored by other Betriebe's lookups; this Betrieb
-  looks no car up and uses no licensed detail (options, colours, images), and the seed names none
-  of the catalogue's cars in what it prints. Where the catalogue holds none (a local database), the
-  cars are named by hand. Each record is found by its key (a contact's e-mail
-  address, a car's VIN, an offer's or a contract's customer and car) and written once: what the
-  Betrieb has since done with it stands; a step the seed left half done is finished. Nothing is sold:
-  the invoice that takes a car out of stock comes with a delivery of events, which the seed never
-  makes.
+  complete but for the starting sets: contacts, customer cars with a plate and an owner, a trade-in
+  valuation, stock cars with prices, an open offer and a confirmed contract, their cars matched to
+  the catalogue the platform already holds. `seed_test_betrieb_samples.py`, a sibling of this
+  script, holds them and says how each is written once.
 
 The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
 audit row): a Betrieb that only shares the name is never touched. The rows it writes as system
@@ -86,7 +74,8 @@ Not here yet (KAN-962 PR-5): the reset, and drain on demand by its Geschäftsfü
 """
 
 import contextlib
-import datetime as dt
+import hashlib
+import json
 import logging
 import os
 import sys
@@ -103,7 +92,6 @@ from app.core.config import get_settings
 from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityError
 from app.core.i18n import SwissLanguage
 from app.core.permissions import ModuleCode
-from app.core.relative_dates import today_in_session_zone
 from app.db import SessionLocal, get_db, get_session_factory
 from app.platform.identity.models.auth_event import AuthEventKind
 from app.platform.identity.models.credential import Credential
@@ -126,7 +114,6 @@ from app.platform.organisation.schemas.dealership import DealershipAddress, Deal
 from app.platform.organisation.services import dealership as dealership_service
 from app.platform.organisation.services import entitlement as entitlement_service
 from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
-from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 
 if TYPE_CHECKING:
     import httpx
@@ -287,226 +274,6 @@ SERVICE_PACKAGES: tuple[dict[str, Any], ...] = (
     },
 )
 WORKPLACES = ("Hebebühne 1", "Hebebühne 2", "Hebebühne 3", "Diagnoseplatz", "Waschplatz")
-
-# The sample records (KAN-962 PR-4). Invented people and companies at an address under .example (no
-# mail reaches anybody) and no telephone number (one could be somebody's). Each record is known by a
-# key of its own: a contact by its e-mail address, a car by its VIN (invented: «NXT…», a car no
-# manufacturer built), an offer and a contract by their customer and car.
-SAMPLE_DOMAIN = "kunden.nexotec-staging.example"
-
-
-def _address(street: str, number: str, postal_code: str, locality: str, canton: str) -> dict[str, Any]:
-    return {
-        "addressType": "domicile",
-        "isPrimary": True,
-        "addressStreet": street,
-        "addressHouseNumber": number,
-        "addressPostalCode": postal_code,
-        "addressLocality": locality,
-        "addressCanton": canton,
-        "addressCountry": "CH",
-    }
-
-
-@dataclass(frozen=True)
-class SampleContact:
-    key: str
-    email: str
-    body: dict[str, Any]  # what «Neuer Kontakt» sends, but the e-mail address
-
-
-SAMPLE_CONTACTS = (
-    SampleContact(
-        "laura",
-        "laura.muster@" + SAMPLE_DOMAIN,
-        {
-            "contactType": "individual",
-            "salutation": "frau",
-            "firstName": "Laura",
-            "lastName": "Muster",
-            "language": "de",
-            "lifecycleStatus": "active",
-            "addresses": [_address("Musterweg", "5", "3012", "Bern", "BE")],
-        },
-    ),
-    SampleContact(
-        "marc",
-        "marc.exemple@" + SAMPLE_DOMAIN,
-        {
-            "contactType": "individual",
-            "salutation": "herr",
-            "firstName": "Marc",
-            "lastName": "Exemple",
-            "language": "fr",  # writes in French: the correspondence language is not the user's
-            "lifecycleStatus": "active",
-            "addresses": [_address("Avenue de l'Exemple", "12", "1003", "Lausanne", "VD")],
-        },
-    ),
-    SampleContact(
-        "fleet",
-        "flotte@beispiel-logistik." + SAMPLE_DOMAIN,
-        {
-            "contactType": "business",
-            "companyName": "Beispiel Logistik AG",
-            "legalForm": "ag",
-            "language": "de",
-            "lifecycleStatus": "active",
-            "addresses": [_address("Industriestrasse", "12", "8005", "Zürich", "ZH")],
-        },
-    ),
-    SampleContact(
-        "importer",  # the supplier the stock cars are bought from; no customer
-        "verkauf@muster-import." + SAMPLE_DOMAIN,
-        {
-            "contactType": "business",
-            "companyName": "Muster Import AG",
-            "legalForm": "ag",
-            "language": "de",
-            "vatRegistered": True,
-            "roles": ["supplier"],
-            "addresses": [_address("Importweg", "1", "5000", "Aarau", "AG")],
-        },
-    ),
-)
-
-
-@dataclass(frozen=True)
-class TypedCar:
-    """A car named by hand, as a Betrieb without a catalogue names it: used only where the catalogue
-    holds no passenger car (a local database). The five codes are the reference lists'."""
-
-    make: str
-    model: str
-    variant: str
-    fuel_type: str
-    body_style: str
-    drivetrain: str
-    transmission: str
-
-    def configuration(self) -> dict[str, Any]:
-        return {
-            "source": "manual",
-            "matchMethod": "manual",
-            "brandDisplayName": self.make,
-            "modelGroupName": self.model,
-            "variantName": self.variant,
-            "vehicleKind": "passenger_car",
-            "fuelType": self.fuel_type,
-            "bodyStyle": self.body_style,
-            "drivetrain": self.drivetrain,
-            "transmission": self.transmission,
-        }
-
-
-@dataclass(frozen=True)
-class CustomerCar:
-    owner: str  # SampleContact.key
-    vin: str
-    plate: str
-    canton: str
-    registered: dt.date  # the first registration; moved into the catalogue car's model years if outside
-    by_hand: TypedCar
-
-
-CUSTOMER_CARS = (
-    CustomerCar(
-        "laura",
-        "NXTKAN962C0000001",
-        "962101",
-        "BE",
-        dt.date(2019, 4, 12),
-        TypedCar("Volkswagen", "Golf", "1.5 TSI Comfortline", "petrol", "hatchback", "fwd", "manual"),
-    ),
-    CustomerCar(
-        "marc",
-        "NXTKAN962C0000002",
-        "962102",
-        "VD",
-        dt.date(2020, 6, 1),
-        TypedCar("Toyota", "Yaris", "1.5 Hybrid", "hybrid", "hatchback", "fwd", "cvt"),
-    ),
-    CustomerCar(
-        "fleet",
-        "NXTKAN962C0000003",
-        "962103",
-        "ZH",
-        dt.date(2021, 9, 1),
-        TypedCar("Škoda", "Octavia", "Combi 2.0 TDI 4x4", "diesel", "estate", "awd", "automatic"),
-    ),
-)
-# Marc Exemple offers his car in part-exchange: valued by hand (no auto-i-dat quote), valid 30 days.
-TRADE_IN = {"vin": "NXTKAN962C0000002", "mileageKm": 61200, "finalOffer": "11800.00", "validForDays": 30}
-
-
-@dataclass(frozen=True)
-class StockCar:
-    key: str
-    condition: str  # new, used, demo
-    mode: str  # build (a new car, ordered), record (a car that exists)
-    vin: str
-    registered: dt.date | None
-    odometer_km: int | None
-    list_price: str
-    price: str
-    bought: tuple[int, str] | None  # bought this many days before the run that adds it, for this price
-    by_hand: TypedCar
-
-
-STOCK_CARS = (
-    # Ordered from the importer, its VIN announced, not yet bought: in the pipeline.
-    StockCar(
-        "ordered",
-        "new",
-        "build",
-        "NXTKAN962S0000001",
-        None,
-        None,
-        "52900.00",
-        "49900.00",
-        None,
-        TypedCar("Škoda", "Enyaq", "85", "electric", "suv", "rwd", "automatic"),
-    ),
-    StockCar(
-        "demo",
-        "demo",
-        "record",
-        "NXTKAN962S0000002",
-        dt.date(2025, 3, 14),
-        4800,
-        "41900.00",
-        "37900.00",
-        (70, "33500.00"),
-        TypedCar("Volkswagen", "Tiguan", "1.5 eTSI Life", "hybrid", "suv", "fwd", "automatic"),
-    ),
-    # Laura Muster's open offer is for this one.
-    StockCar(
-        "used",
-        "used",
-        "record",
-        "NXTKAN962S0000003",
-        dt.date(2022, 3, 15),
-        38500,
-        "24900.00",
-        "23900.00",
-        (24, "18900.00"),
-        TypedCar("Volkswagen", "Golf", "1.5 TSI Life", "petrol", "hatchback", "fwd", "automatic"),
-    ),
-    # Sold to Beispiel Logistik AG by a confirmed contract: reserved for it.
-    StockCar(
-        "reserved",
-        "new",
-        "build",
-        "NXTKAN962S0000004",
-        None,
-        None,
-        "46900.00",
-        "44900.00",
-        (39, "39800.00"),
-        TypedCar("Škoda", "Kodiaq", "2.0 TDI 4x4", "diesel", "suv", "awd", "automatic"),
-    ),
-)
-OPEN_OFFER = ("laura", "used")  # (customer, stock car): an offer sent, open
-SIGNED_CONTRACT = ("fleet", "reserved")  # (customer, stock car): a contract confirmed, the car reserved
 
 
 def _environment() -> str:
@@ -758,9 +525,24 @@ class _Api:
         self.client = client
         self.betrieb = f"/v1/dealerships/{dealership_id}"
 
-    def call(self, step: str, method: str, path: str, *, ok: int = 200, **request: Any) -> Any:
+    def call(self, step: str, method: str, path: str, *, ok: int = 200, once: str | None = None, **request: Any) -> Any:
+        """`once` names a write that is sent with an `Idempotency-Key`, as the screens send one: the
+        name and the request's body, so the same request within a day gets the first answer again."""
+        if once is not None:
+            body = json.dumps(request.get("json"), sort_keys=True, separators=(",", ":"))
+            digest = hashlib.sha256(f"{path}\n{body}".encode()).hexdigest()[:16]
+            request["headers"] = {**request.get("headers", {}), "Idempotency-Key": f"seed-test-betrieb:{once}:{digest}"}
         response = self.client.request(method, path, **request)
         if response.status_code != ok:
+            raise _Refused(step, response)
+        return response.json()
+
+    def find(self, step: str, path: str) -> Any | None:
+        """A read whose 404 means that there is none: None."""
+        response = self.client.get(path)
+        if response.status_code == 404:
+            return None
+        if response.status_code != 200:
             raise _Refused(step, response)
         return response.json()
 
@@ -1031,343 +813,18 @@ def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
 # not yet sent, a contract not yet confirmed); nothing is undone or redone.
 
 
-@dataclass(frozen=True)
-class _CatalogueCar:
-    """A passenger car of the catalogue the platform holds (its id and model years). Never printed:
-    the catalogue's rows are what auto-i-dat delivered to other Betriebe's lookups (ADR-112)."""
-
-    id: str
-    year_from: int | None
-    year_to: int | None
-
-
-def _catalogue_cars(db: Session) -> list[_CatalogueCar]:
-    """The passenger cars the sample cars are matched to (Anto, 2026-12-14: the catalogue staging
-    already holds, no lookup of its own): the first car of each model group, the brands taken in
-    turn, in name order, so a run picks the cars the last one picked. Empty where the catalogue holds
-    none (a local database): the cars are then named by hand."""
-    rows = db.execute(
-        select(ModelVariant.id, ModelVariant.model_year_from, ModelVariant.model_year_to, Brand.id, ModelGroup.id)
-        .join(ModelGroup, ModelVariant.model_group_id == ModelGroup.id)
-        .join(Brand, ModelGroup.brand_id == Brand.id)
-        .where(ModelVariant.vehicle_kind == "passenger_car")
-        .order_by(Brand.display_name, Brand.id, ModelGroup.name, ModelGroup.id, ModelVariant.name, ModelVariant.id)
-    ).all()
-    by_brand: dict[object, list[_CatalogueCar]] = {}
-    seen_groups: set[object] = set()
-    for variant_id, year_from, year_to, brand_id, group_id in rows:
-        if group_id not in seen_groups:
-            seen_groups.add(group_id)
-            by_brand.setdefault(brand_id, []).append(_CatalogueCar(str(variant_id), year_from, year_to))
-    turns = list(by_brand.values())
-    return [brand[i] for i in range(max(map(len, turns), default=0)) for brand in turns if i < len(brand)]
-
-
-def _registered(preferred: dt.date, car: _CatalogueCar | None) -> dt.date:
-    """The first registration, moved into the catalogue car's model years when it lies outside them."""
-    year = preferred.year
-    if car is not None and car.year_from is not None:
-        year = max(year, car.year_from)
-    if car is not None and car.year_to is not None:
-        year = min(year, car.year_to)
-    return preferred.replace(year=min(year, today_in_session_zone()[0].year))
-
-
-def _configuration(car: _CatalogueCar | None, by_hand: TypedCar, mode: str, **observed: Any) -> dict[str, Any]:
-    """A configuration body as the configurator sends it: the catalogue car, chosen from the catalogue,
-    or the car named by hand."""
-    if car is not None:
-        chosen: dict[str, Any] = {"source": "provider", "matchMethod": "catalogue_browse", "catalogueVariantId": car.id}
-    else:
-        chosen = by_hand.configuration()
-    return {**chosen, "mode": mode, **{key: value for key, value in observed.items() if value is not None}}
-
-
-def _one(items: list[dict[str, Any]], **match: Any) -> dict[str, Any] | None:
-    return next((item for item in items if all(item.get(key) == value for key, value in match.items())), None)
-
-
-def _sample_contacts(api: _Api) -> dict[str, dict[str, Any]]:
-    """Each sample contact, found by its e-mail address or added; by key."""
-    contacts: dict[str, dict[str, Any]] = {}
-    for sample in SAMPLE_CONTACTS:
-        found = _one(
-            api.call(f"Searching for {sample.email}", "GET", "/v1/contacts", params={"q": sample.email})["items"],
-            email=sample.email,
-        )
-        if found is None:
-            found = api.call(
-                f"Adding the contact {sample.email}",
-                "POST",
-                "/v1/contacts",
-                ok=201,
-                json={
-                    **sample.body,
-                    "emails": [{"emailAddress": sample.email, "emailType": "work", "isPrimary": True}],
-                },
-            )
-            print(f"Added the sample contact {found['contactNumber']}.")
-        contacts[sample.key] = found
-    return contacts
-
-
-def _customer_cars(
-    api: _Api, contacts: dict[str, dict[str, Any]], catalogue: list[_CatalogueCar | None]
-) -> dict[str, dict[str, Any]]:
-    """Each customer car, by its VIN: the record (matched to a catalogue car where there is one), its
-    plate, its owner. By VIN."""
-    cars: dict[str, dict[str, Any]] = {}
-    for spec, car in zip(CUSTOMER_CARS, catalogue, strict=True):
-        owner = contacts[spec.owner]
-        registered = _registered(spec.registered, car)
-        body: dict[str, Any] = {"vin": spec.vin, "firstRegistrationDate": registered.isoformat()}
-        if car is not None:
-            body["catalogueVariantId"] = car.id
-        answer = api.call(f"Adding the car {spec.vin}", "POST", "/v1/vehicle-mdm", json=body)
-        vehicle = answer["vehicle"]
-        if answer["created"]:
-            named = "matched to the catalogue" if vehicle["catalogueVariantId"] else "the catalogue holds no car"
-            print(f"Added the customer car {vehicle['vehicleNumber']} ({named}).")
-        plates = api.call(f"Reading the plates of {spec.vin}", "GET", f"/v1/vehicle-mdm/{vehicle['id']}/plates")
-        if not any(plate["validTo"] is None for plate in plates):
-            plate = api.call(
-                f"Adding the plate of {spec.vin}",
-                "POST",
-                f"/v1/vehicle-mdm/{vehicle['id']}/plates",
-                ok=201,
-                json={"plate": spec.plate, "canton": spec.canton, "validFrom": registered.isoformat()},
-            )
-            print(f"Gave {vehicle['vehicleNumber']} the plate {plate['plate']}.")
-        owned = api.call(f"Reading the cars of {owner['contactNumber']}", "GET", f"/v1/contacts/{owner['id']}/vehicles")
-        if _one(owned["items"], vehicleId=vehicle["id"]) is None:
-            api.call(
-                f"Naming the owner of {spec.vin}",
-                "POST",
-                f"/v1/contacts/{owner['id']}/vehicles",
-                ok=201,
-                json={
-                    "vehicleId": vehicle["id"],
-                    "role": "owner",
-                    "effectiveFrom": f"{registered.isoformat()}T00:00:00Z",
-                },
-            )
-            print(f"Recorded {owner['contactNumber']} as the owner of {vehicle['vehicleNumber']}.")
-        cars[spec.vin] = vehicle
-    return cars
-
-
-def _trade_in(api: _Api, contacts: dict[str, dict[str, Any]], cars: dict[str, dict[str, Any]]) -> None:
-    """Marc Exemple's car valued for a part-exchange: its record configuration, as identifying it
-    makes one, and the valuation by hand."""
-    spec = next(car for car in CUSTOMER_CARS if car.vin == TRADE_IN["vin"])
-    vehicle, owner = cars[spec.vin], contacts[spec.owner]
-    valuations = api.call("Searching for the trade-in valuation", "GET", "/v1/valuations", params={"q": spec.vin})
-    if _one(valuations["items"], vehicleVin=spec.vin) is not None:
-        return
-    response = api.client.get(f"/v1/vehicle-mdm/{vehicle['id']}/configuration")
-    if response.status_code == 200:
-        configuration = response.json()
-    elif response.status_code == 404:
-        catalogue_car = (
-            _CatalogueCar(vehicle["catalogueVariantId"], None, None) if vehicle["catalogueVariantId"] else None
-        )
-        configuration = api.call(
-            f"Recording the configuration of {spec.vin}",
-            "POST",
-            "/v1/configurations",
-            ok=201,
-            json=_configuration(
-                catalogue_car,
-                spec.by_hand,
-                "record",
-                vin=spec.vin,
-                firstRegistrationDate=vehicle["firstRegistrationDate"],
-                mileageKm=TRADE_IN["mileageKm"],
-                licencePlate=f"{spec.canton} {spec.plate}",
-            ),
-        )
-    else:
-        raise _Refused(f"Reading the configuration of {spec.vin}", response)
-    valuation = api.call(
-        f"Valuing {spec.vin}",
-        "POST",
-        "/v1/valuations",
-        ok=201,
-        json={
-            "configurationId": configuration["id"],
-            "contactId": owner["id"],
-            "mileage": TRADE_IN["mileageKm"],
-            "finalOffer": TRADE_IN["finalOffer"],
-            "validForDays": TRADE_IN["validForDays"],
-        },
-    )
-    print(f"Added the trade-in valuation {valuation['valuationNumber']} of {vehicle['vehicleNumber']}.")
-
-
-def _stock_cars(
-    api: _Api, supplier: dict[str, Any], location_id: str, catalogue: list[_CatalogueCar | None]
-) -> dict[str, dict[str, Any]]:
-    """Each stock car, by its VIN: its configuration, the car in stock with its prices, and its
-    purchase from the importer where it is bought. By key."""
-    stock: dict[str, dict[str, Any]] = {}
-    for spec, car in zip(STOCK_CARS, catalogue, strict=True):
-        found = api.call(
-            f"Searching for the stock car {spec.vin}", "GET", "/v1/inventory/stock-items", params={"q": spec.vin}
-        )
-        item = _one(found["items"], vin=spec.vin)
-        registered = _registered(spec.registered, car) if spec.registered else None
-        if item is None:
-            configuration = api.call(
-                f"Configuring the stock car {spec.vin}",
-                "POST",
-                "/v1/configurations",
-                ok=201,
-                json=_configuration(
-                    car,
-                    spec.by_hand,
-                    spec.mode,
-                    vin=spec.vin if spec.mode == "record" else None,
-                    firstRegistrationDate=registered.isoformat() if registered else None,
-                    mileageKm=spec.odometer_km,
-                ),
-            )
-            item = api.call(
-                f"Adding the stock car {spec.vin}",
-                "POST",
-                "/v1/inventory/stock-items",
-                ok=201,
-                json={
-                    "configurationId": configuration["id"],
-                    "condition": spec.condition,
-                    "locationId": location_id,
-                    "vin": spec.vin,
-                    "odometerKm": spec.odometer_km,
-                    "firstRegistrationDate": registered.isoformat() if registered else None,
-                    "listPrice": spec.list_price,
-                    "effectivePrice": spec.price,
-                },
-            )
-            print(f"Added the stock car {item['stockNumber']} ({spec.condition}).")
-        if spec.bought is not None and item["lifecycleStatus"] == "pipeline":
-            days, price = spec.bought
-            item = api.call(
-                f"Booking the purchase of {spec.vin}",
-                "POST",
-                f"/v1/inventory/stock-items/{item['id']}/purchase",
-                json={
-                    "supplierContactId": supplier["id"],
-                    "supplierIsVatRegistered": True,
-                    "purchasePrice": price,
-                    "purchaseDate": (today_in_session_zone()[0] - dt.timedelta(days=days)).isoformat(),
-                },
-                headers={"If-Match": str(item["version"])},
-            )
-            print(f"Booked the purchase of {item['stockNumber']} from {supplier['contactNumber']}.")
-        stock[spec.key] = item
-    return stock
-
-
-def _open_offer(api: _Api, customer: dict[str, Any], car: dict[str, Any], seller: User) -> dict[str, Any] | None:
-    """The customer's offer for the stock car, owned by the seller and sent (open); the one found as it
-    stands, unless the seed left it a draft. None when the Betrieb cancelled it."""
-    found = api.call(
-        "Searching for the sample offer",
-        "GET",
-        "/v1/sales/offers",
-        params={"contactId": customer["id"], "stockItemId": car["id"]},
-    )["items"]
-    offer = _one(found, status="open") or _one(found, status="draft") or (found[0] if found else None)
-    if offer is None:
-        offer = api.call("Starting the sample offer", "POST", "/v1/sales/offers", ok=201)
-        offer = api.call(
-            "Filling in the sample offer",
-            "PATCH",
-            f"/v1/sales/offers/{offer['id']}",
-            json={
-                "contactId": customer["id"],
-                "vehicleSource": "stock",
-                "stockItemId": car["id"],
-                "ownerUserId": str(seller.id),
-            },
-            headers={"If-Match": str(offer["version"])},
-        )
-    if offer["status"] == "draft":
-        offer = api.call(
-            f"Sending the offer {offer['offerNumber']}",
-            "POST",
-            f"/v1/sales/offers/{offer['id']}/finalize",
-            json={},
-            headers={"If-Match": str(offer["version"])},
-        )
-        print(f"Added the open offer {offer['offerNumber']} for {customer['contactNumber']} on {car['stockNumber']}.")
-    return offer if offer["status"] == "open" else None
-
-
-def _signed_contract(api: _Api, customer: dict[str, Any], car: dict[str, Any], seller: User) -> None:
-    """The customer's contract for the stock car, confirmed, so the car is reserved for it."""
-    if car["reservationState"] == "reserved":
-        return
-    contracts = api.call(
-        "Searching for the sample contract",
-        "GET",
-        "/v1/sales/contracts",
-        params={"contactId": customer["id"], "stockItemId": car["id"]},
-    )["items"]
-    if _one(contracts, status="confirmed") or _one(contracts, status="invoiced"):
-        return
-    contract = _one(contracts, status="pending")
-    if contract is None and contracts:
-        return  # every contract for it cancelled: the Betrieb's doing, left as it is
-    if contract is None:
-        offer = _open_offer(api, customer, car, seller)
-        if offer is None:
-            return
-        contract = api.call(
-            f"Making the contract of {offer['offerNumber']}",
-            "POST",
-            "/v1/sales/contracts",
-            ok=201,
-            json={"offerId": offer["id"]},
-        )
-    if contract["status"] == "pending":
-        contract = api.call(
-            f"Confirming the contract {contract['contractNumber']}",
-            "POST",
-            f"/v1/sales/contracts/{contract['id']}/confirm",
-            json={},
-            headers={"If-Match": str(contract["version"])},
-        )
-        print(
-            f"Confirmed the contract {contract['contractNumber']} for {customer['contactNumber']}: "
-            f"{car['stockNumber']} is reserved."
-        )
-
-
-def _sample_records(api: _Api, location_id: str, seller: User, catalogue: list[_CatalogueCar]) -> None:
-    """The sample records: contacts, customer cars, a trade-in valuation, stock cars, an open offer and
-    a confirmed contract (KAN-962 PR-4)."""
-    if not catalogue:
-        print("The catalogue holds no passenger car: the sample cars are named by hand.")
-    needed = len(CUSTOMER_CARS) + len(STOCK_CARS)
-    picked: list[_CatalogueCar | None] = [catalogue[i % len(catalogue)] if catalogue else None for i in range(needed)]
-    contacts = _sample_contacts(api)
-    cars = _customer_cars(api, contacts, picked[: len(CUSTOMER_CARS)])
-    _trade_in(api, contacts, cars)
-    stock = _stock_cars(api, contacts["importer"], location_id, picked[len(CUSTOMER_CARS) :])
-    _open_offer(api, contacts[OPEN_OFFER[0]], stock[OPEN_OFFER[1]], seller)
-    _signed_contract(api, contacts[SIGNED_CONTRACT[0]], stock[SIGNED_CONTRACT[1]], seller)
-
-
-def _set_up(
-    dealership: Dealership, password: str, technicians: list[User], seller: User, catalogue: list[_CatalogueCar]
-) -> str | None:
+def _set_up(db: Session, dealership: Dealership, password: str, technicians: list[User], seller: User) -> str | None:
     """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), then the sample
     records (PR-4). None when the setup checklist is complete but for what the starting sets bring and
     the sample records are there; else why not."""
     try:
         test_client, application = _load_application()
+        # A sibling of this script, found as `python scripts/seed_test_betrieb.py` finds it; imported
+        # here, as the application is, so that only the set-up stops should it fail to load.
+        import seed_test_betrieb_samples as samples
     except ImportError as failure:
         return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
+    catalogue = samples.catalogue_cars(db)
     step = "The set-up"
     try:
         with _signed_in_as_manager(test_client, application, password) as client:
@@ -1399,7 +856,7 @@ def _set_up(
                     "delivery of events."
                 )
             step = "The sample records"
-            _sample_records(api, location_id, seller, catalogue)
+            samples.add_sample_records(api, location_id, str(seller.id), catalogue)
     except _Refused as refusal:
         return f"{step} stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
     return None
@@ -1457,7 +914,7 @@ def main() -> None:
         if refusal:
             print(refusal)
             sys.exit(1)
-        refusal = _set_up(dealership, passwords["MANAGER"], technicians, users["SELLER"], _catalogue_cars(db))
+        refusal = _set_up(db, dealership, passwords["MANAGER"], technicians, users["SELLER"])
         if refusal:
             print(refusal)
             sys.exit(1)
