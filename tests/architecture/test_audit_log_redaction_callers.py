@@ -481,6 +481,15 @@ def test_the_prefix_check_reads_a_shell_script(tmp_path):
     assert found == [f"scripts/ops/open-door.sh spells the door's setting {_DOOR_SETTING_PREFIX}…"]
 
 
+def test_the_extensionless_python_scripts_are_parsed():
+    """KAN-1160: `scripts/dev/check` and its Python siblings go through the AST guards, not only the
+    text scan — were `_is_python_script` to stop seeing them, this fails."""
+
+    parsed = {rel for _, rel in _python_files()}
+    assert "scripts/dev/check" in parsed
+    assert "scripts/dev/gate" not in parsed  # a bash script: scanned as text
+
+
 def test_the_redaction_still_opens_the_door():
     """The allow-list is not wider than the use: audit.py opens it, by name."""
 
