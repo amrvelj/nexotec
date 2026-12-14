@@ -819,11 +819,14 @@ def _set_up(db: Session, dealership: Dealership, password: str, technicians: lis
     the sample records are there; else why not."""
     try:
         test_client, application = _load_application()
+    except ImportError as failure:
+        return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
+    try:
         # A sibling of this script, found as `python scripts/seed_test_betrieb.py` finds it; imported
         # here, as the application is, so that only the set-up stops should it fail to load.
         import seed_test_betrieb_samples as samples
     except ImportError as failure:
-        return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
+        return f"The set-up could not load its sample records: {failure}; the users and the legal texts are kept."
     catalogue = samples.catalogue_cars(db)
     step = "The set-up"
     try:

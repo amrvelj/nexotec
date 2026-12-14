@@ -275,12 +275,13 @@ SIGNED_CONTRACT = ("fleet", "reserved")  # (customer, stock car): a contract con
 
 def catalogue_cars(db: Session) -> list[CatalogueVariantPick]:
     """The passenger cars the sample cars are matched to, in the order they are given out: only those
-    whose model years have begun, so no car is registered before it is built. Empty where the
-    catalogue holds none."""
+    whose model years have begun by the year of the earliest day a sample car may be registered on
+    (the first purchase), so no car is registered before it is built. Empty where the catalogue holds
+    none."""
 
-    return catalogue_variants_across_brands(
-        db, vehicle_kind="passenger_car", begun_by_year=today_in_session_zone()[0].year
-    )
+    first_purchase = max(spec.bought[0] for spec in STOCK_CARS if spec.bought)
+    earliest = today_in_session_zone()[0] - dt.timedelta(days=first_purchase)
+    return catalogue_variants_across_brands(db, vehicle_kind="passenger_car", begun_by_year=earliest.year)
 
 
 def _registered(preferred: dt.date, car: CatalogueVariantPick | None, latest: dt.date) -> dt.date:
@@ -359,6 +360,8 @@ def _customer_cars(
         if answer["created"]:
             named = "matched to the catalogue" if vehicle["catalogueVariantId"] else "the catalogue holds no car"
             print(f"Added the customer car {vehicle['vehicleNumber']} ({named}).")
+        if vehicle["firstRegistrationDate"]:  # the car's own, should a later catalogue give another
+            registered = dt.date.fromisoformat(vehicle["firstRegistrationDate"])
         if not api.call(f"Reading the plates of {spec.vin}", "GET", f"/v1/vehicle-mdm/{vehicle['id']}/plates"):
             plate = api.call(
                 f"Adding the plate of {spec.vin}",

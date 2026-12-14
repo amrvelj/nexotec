@@ -1257,6 +1257,86 @@ def test_the_first_half_of_a_write_the_seed_left_is_taken_up_by_the_next_run(
     assert len(every_offer) == 2 and all(o["contactId"] for o in every_offer), "no empty offer left"
 
 
+def test_a_plate_and_an_owner_added_later_are_dated_from_the_cars_own_first_registration(
+    seed, catalogue, db_session, client, monkeypatch
+):
+    """KAN-962 review: a run that stopped after writing a car leaves its plate and owner to the next
+    one; by then the catalogue may have grown (another Betrieb's lookup) and give another car first,
+    but the plate and the owner start on the first registration the car has."""
+
+    from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+
+    real = seed_test_betrieb._Api.call
+    car = samples.CUSTOMER_CARS[0]
+    to_refuse = {f"Adding the plate of {car.vin}"}
+
+    def refuse_once(self, step, method, path, **request):
+        if step in to_refuse:
+            to_refuse.discard(step)
+            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        return real(self, step, method, path, **request)
+
+    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_once)
+    with pytest.raises(SystemExit):
+        seed()
+    brand = Brand(code=f"b-{uuid.uuid4().hex[:8]}", display_name="Aaa Erstwagen")  # first in name order
+    db_session.add(brand)
+    db_session.flush()
+    group = ModelGroup(brand_id=brand.id, name="Eins")
+    db_session.add(group)
+    db_session.flush()
+    db_session.add(
+        ModelVariant(model_group_id=group.id, name="Eins", model_year_from=2022, vehicle_kind="passenger_car")
+    )
+    db_session.commit()
+    seed()
+
+    _, gf = _manager(client, db_session)
+    owner = _sample_contact(client, gf, car.owner)
+    link = next(
+        link
+        for link in _get(client, f"/v1/contacts/{owner['id']}/vehicles", gf)["items"]
+        if link["vehicle"]["vin"] == car.vin
+    )
+    registered = _get(client, f"/v1/vehicle-mdm/{link['vehicleId']}", gf)["firstRegistrationDate"]
+    assert registered == "2020-04-12", "registered in the first run, on the first catalogue's car"
+    assert [p["validFrom"] for p in _get(client, f"/v1/vehicle-mdm/{link['vehicleId']}/plates", gf)] == [registered]
+    assert link["effectiveFrom"].startswith(registered)
+
+
+def test_in_the_first_weeks_of_a_year_no_car_is_taken_whose_model_years_begin_that_year(monkeypatch):
+    """KAN-962 review: a stock car bought in December is registered by then, so on 10 January the cars
+    are taken from model years begun by the year of the first purchase."""
+
+    asked: dict[str, object] = {}
+
+    def read(db, **query):
+        asked.update(query)
+        return []
+
+    zone = today_in_session_zone()[1]
+    monkeypatch.setattr(samples, "today_in_session_zone", lambda: (dt.date(2027, 1, 10), zone))
+    monkeypatch.setattr(samples, "catalogue_variants_across_brands", read)
+
+    assert samples.catalogue_cars(None) == []
+    first_purchase = max(spec.bought[0] for spec in samples.STOCK_CARS if spec.bought)
+    assert asked == {"vehicle_kind": "passenger_car", "begun_by_year": 2026} and first_purchase > 10
+
+
+def test_sample_records_that_cannot_be_loaded_stop_only_the_set_up_and_say_so(seed, db_session, capsys, monkeypatch):
+    """KAN-962 review: the samples' module, a sibling of the seed, is loaded with the set-up; should it
+    fail to load, the run says that it is the sample records, and the users stay."""
+
+    monkeypatch.setitem(sys.modules, "seed_test_betrieb_samples", None)  # an import of it then fails
+
+    with pytest.raises(SystemExit) as exited:
+        seed()
+
+    assert exited.value.code == 1
+    assert "The set-up could not load its sample records" in capsys.readouterr().out
+    assert _user(db_session, "MANAGER").status == UserStatus.ACTIVE
+
+
 def test_a_first_registration_lies_in_the_cars_model_years_and_never_ahead():
     """KAN-962 review: the first registration is moved into the catalogue car's model years, and
     never past today or the day a stock car was bought - a car whose model years begin this year is
