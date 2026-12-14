@@ -94,7 +94,7 @@
     "sidebar": "Seitenleiste ein- und ausklappen",
     "primary": "Neuen Eintrag anlegen («Neu …» der Liste)",
     "edit": "Markierte Zeile oder Datensatz bearbeiten",
-    "escape": "Zuerst die Suche leeren, dann die Auswahl im Raster aufheben, dann den Dialog schliessen",
+    "escape": "Zuerst ein offenes Panel oder Menü schliessen, dann die Suche leeren, dann die Auswahl im Raster aufheben, dann den Dialog schliessen",
     "open": "Markierte Zeile öffnen",
     "newTab": "Markierte Zeile in einem neuen Tab öffnen",
     "submit": "Formular im Dialog absenden",

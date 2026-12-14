@@ -94,7 +94,7 @@
     "sidebar": "Replier ou déplier la barre latérale",
     "primary": "Créer une nouvelle entrée («Nouveau …» de la liste)",
     "edit": "Modifier la ligne ou la fiche sélectionnée",
-    "escape": "Vider d'abord la recherche, puis la sélection de la grille, puis fermer la boîte de dialogue",
+    "escape": "Fermer d'abord un panneau ou un menu ouvert, puis vider la recherche, puis la sélection de la grille, puis fermer la boîte de dialogue",
     "open": "Ouvrir la ligne sélectionnée",
     "newTab": "Ouvrir la ligne sélectionnée dans un nouvel onglet",
     "submit": "Envoyer le formulaire de la boîte de dialogue",
