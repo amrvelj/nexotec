@@ -989,12 +989,13 @@ CATALOGUE_CARS: dict[str, tuple[str, str, int | None, int | None, int | None, st
     "Delta Kombi 4x4": ("Rheinmobil", "Delta", None, None, 2015, "41000.00"),
     "Kamm Sport": ("Jura Motors", "Kamm", None, None, 2015, "61000.00"),
     "Grat 1.4": ("Alpenwagen", "Grat", None, None, 2015, "27000.00"),
-    "Fluss 2.0": ("Rheinmobil", "Fluss", None, None, 2015, "34000.00"),
+    "Fluss 2.0": ("Rheinmobil", "Fluss", None, None, 2015, "32000.00"),  # without VAT: see NET_PRICED
     "Velo T": ("Jura Motors", "Velo", 201709, 202009, 2018, "80000.00"),  # built until 09.2020
 }
 CATALOGUE = {brand for brand, *_ in CATALOGUE_CARS.values()}
 # A car whose new price the catalogue states without VAT (`price_is_net`): the samples add the
-# Betrieb's rate to it. With the fixture as it is, the demonstration car takes it.
+# Betrieb's rate to it. With the fixture as it is, the demonstration car takes it; at 32'000 its list
+# price is 33'900 with 7.7 % and 34'900 with 8.1 %, so a test tells the rates apart.
 NET_PRICED = {"Fluss 2.0"}
 
 
@@ -1215,6 +1216,50 @@ def test_each_car_fits_its_part_is_of_another_make_first_and_is_priced_from_its_
     marc = customer[[car.vin for car in samples.CUSTOMER_CARS].index(samples.TRADE_IN["vin"])]
     valuation = _get(client, f"/v1/valuations?q={samples.TRADE_IN['vin']}", gf)["items"][0]
     assert Decimal(valuation["finalOffer"]) == hundreds(new_price(marc) * samples.TRADE_IN_SHARE)
+
+
+def test_a_new_price_without_vat_gets_the_rate_the_betrieb_set_itself(seed, catalogue, db_session, client, monkeypatch):
+    """KAN-962 review: the rate added to a new price the catalogue states without VAT is the Betrieb's
+    own, read as it stands when the sample records are written, not the seed's 8.1: here the
+    Geschäftsführer set 7.7 % after a run that stopped before them."""
+
+    from app.vehicle.models.configuration import VehicleConfiguration
+
+    real = seed_setup._Api.call
+
+    def refuse_the_rate(self, step, method, path, **request):
+        if step == "Reading the VAT rate":
+            raise seed_setup._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+        return real(self, step, method, path, **request)
+
+    monkeypatch.setattr(seed_setup._Api, "call", refuse_the_rate)
+    with pytest.raises(SystemExit):
+        seed()
+    monkeypatch.setattr(seed_setup._Api, "call", real)
+    _, gf = _manager(client, db_session)
+    assert _stock(client, gf) == {}, "stopped before the sample records"
+    betrieb = f"/v1/dealerships/{_betrieb(db_session).id}"
+    details = _get(client, betrieb, gf)
+    assert Decimal(details["vatRate"]) == Decimal(seed_setup.VAT_RATE), "the set-up's, before the change"
+    changed = client.patch(
+        betrieb,
+        json={"vatRate": "7.70", "confirmation": True},
+        headers={**gf, "If-Match": str(details["version"])},
+    )
+    assert changed.status_code == 200, changed.text
+
+    seed()
+
+    net = {catalogue[name] for name in NET_PRICED}
+    stock = _stock(client, gf)
+    (item,) = [
+        item
+        for item in stock.values()
+        if db_session.get(VehicleConfiguration, uuid.UUID(item["configurationId"])).catalogue_variant_id in net
+    ]
+    new_price = Decimal(CATALOGUE_CARS["Fluss 2.0"][5])
+    assert Decimal(item["listPrice"]) == _garage_price(new_price * Decimal("1.077")) == Decimal(33900)
+    assert _garage_price(new_price * Decimal("1.081")) == Decimal(34900), "the seed's own rate would give this"
 
 
 def test_a_new_price_without_vat_gets_the_betriebs_rate_and_one_with_it_stays():
@@ -1537,8 +1582,8 @@ def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
 def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue, db_session, client, engine):
     """The exit criterion's sale, at the API: the seller takes Laura Muster's open offer to a contract,
     confirms it and asks for the invoice. Asking needs the car's purchase in Sales' replica, which comes
-    with a delivery of events: the test delivers them, as the unattended run will (PR-5); the seed never
-    does."""
+    with a delivery of events: the test delivers them, as the unattended run will through the test
+    Geschäftsführer's drain on demand (KAN-962 PR-6); the seed never does."""
 
     seed()
     seller = _session(client, seed_test_betrieb.USERS[1].email, PASSWORDS["SELLER"])

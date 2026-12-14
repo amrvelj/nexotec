@@ -231,8 +231,8 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   still reads the global variant master data every Betrieb reads
   (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
   automated use of the test access.
-- Not yet (KAN-962 PR-5): a reset, «Ereignisse zustellen» for its
-  Geschäftsführer, and its activation through the procedure (until then the
+- Not yet: «Ereignisse zustellen» for its Geschäftsführer (KAN-962 PR-6), and
+  a reset with its activation through the procedure (PR-7; until then the
   setup checklist does not judge it).
 
 ## The demo provider's code map (KAN-649)

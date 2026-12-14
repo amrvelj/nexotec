@@ -30,7 +30,7 @@ through `|| true`, and docker compose's may run it locally. What it does:
 - accepts each current version of the legal texts (ToS, DPA) for the Betrieb as a system entry
   (KAN-962 D4, Anto, 2026-12-10): KAN-345's system path, so no person is named and no click is made
   in anybody's name; the audit entry has no actor and says why. A version published later is
-  accepted by the next deploy (or the next reset, KAN-962 PR-5); until then its Geschäftsführer is
+  accepted by the next deploy (or the next reset, KAN-962 PR-7); until then its Geschäftsführer is
   prompted at sign-in, within the version's grace period (30 days).
 
 - creates the rest of its staff (KAN-962 PR-3; Anto: a garage often has about ten people): seven
@@ -70,7 +70,8 @@ The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betr
 nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
 connection is configured for it.
 
-Not here yet (KAN-962 PR-5): the reset, and drain on demand by its Geschäftsführer. Signing in:
+Not here yet: drain on demand by its Geschäftsführer (KAN-962 PR-6), and the reset with the
+activation through the procedure (PR-7). Signing in:
 `scripts/dev/staging-session`.
 """
 
