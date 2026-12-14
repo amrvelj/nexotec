@@ -193,6 +193,22 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   - Nexotec's starting sets (article groups, units, technician and workplace
     types) arrive with the next delivery of events, as for every Betrieb; the
     seed delivers none, because a delivery delivers every Betrieb's events.
+  - In the same session it adds the sample records (KAN-962 PR-4): four
+    contacts (Laura Muster; Marc Exemple, who writes in French; the fleet
+    customer Beispiel Logistik AG; the importer Muster Import AG, a supplier),
+    each at an address under `.example` and without a telephone number; three
+    customer cars, each with a plate and an owner; Marc Exemple's car valued by
+    hand for a part-exchange; four stock cars with prices (one ordered and not
+    yet bought, a demonstration car and a used car bought from the importer, a
+    new car bought and reserved for Beispiel Logistik AG by a confirmed
+    contract); and Laura Muster's open offer for the used car, owned by the
+    seller. The cars are matched to passenger cars of the catalogue's global
+    variant master data (Anto, 2026-12-14), named by hand where it holds none
+    (a local database); the seed prints none of the catalogue's names. Each
+    record is known by its e-mail address, VIN (invented, `NXTKAN962…`) or
+    customer and car, and is written once: what the Betrieb has since done with
+    it stands, and a step the seed left half done is finished. No car is sold:
+    the invoice that takes it out of stock comes with a delivery of events.
 - **Signing in from a session:** `scripts/dev/staging-session manager`
   (or `seller`, `technician`) writes a Playwright storage state into the git
   directory; `browser.new_context(storage_state=…)` opens staging signed in.
@@ -203,9 +219,9 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   still reads the global variant master data every Betrieb reads
   (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
   automated use of the test access.
-- Not yet (KAN-962 PR-4, PR-5): sample records; a reset, «Ereignisse
-  zustellen» for its Geschäftsführer, and its activation through the procedure
-  (until then the setup checklist does not judge it).
+- Not yet (KAN-962 PR-5): a reset, «Ereignisse zustellen» for its
+  Geschäftsführer, and its activation through the procedure (until then the
+  setup checklist does not judge it).
 
 ## The demo provider's code map (KAN-649)
 
