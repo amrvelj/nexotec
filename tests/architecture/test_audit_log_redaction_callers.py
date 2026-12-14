@@ -23,12 +23,27 @@ module in `app/` and `scripts/` but `app/core/audit.py`:
   `redact_audit_values`: `door_opened` is used only in `app/core/audit.py`
   (and defined in `app/core/append_only.py`), `AUDIT_REDACTION_DOOR` only
   there and where `app/core/audit_model.py` declares it, and what sets the
-  door by hand — `door_setting`, the `DOORS` registry and the setting's prefix
-  `nexotec.door_` — only in `append_only.py`. This scan covers the migrations too.
+  door by hand — `door_setting`, the `DOORS` registry (imported from, or reached on,
+  `app.core.append_only`; any other `DOORS` is not it) and the setting's prefix
+  `nexotec.door_` — only in `append_only.py`. This scan covers the migrations too, and
+  the prefix is looked for in every file under `scripts/`, a shell script's `psql` line
+  included (KAN-1160).
+- What takes the refusal away instead of opening the door (KAN-1160): `allow_changes` /
+  `allow_changes_sql` (they drop the trigger) are named only in `append_only.py` and the
+  migrations (a downgrade); `DROP TRIGGER`, `DISABLE TRIGGER` and
+  `session_replication_role` (which silences an ordinary trigger) are written only in
+  `append_only.py` and the migrations, in Python and in every file under `scripts/`.
 
-Not guarded, because they cannot be told apart statically from legitimate
-code: `db.delete(row)` where `row` happens to be an audit row, and a query
-stored in a variable before `.delete()`. Review is the guard there.
+Not guarded — review is the guard there (KAN-1160):
+
+- `db.delete(row)` where `row` happens to be an audit row, and a query stored in a
+  variable before `.delete()`: they cannot be told apart statically from legitimate code.
+- The door's setting name built at run time — `'nexotec.' || 'door_…'` in SQL, string
+  concatenation or formatting in Python, `getattr` with a built name: a static scan sees
+  no prefix and no name. The payload and raw-UPDATE guards above still stand behind it,
+  and the trigger itself still refuses every DELETE.
+- A trigger statement, `allow_changes` or the `DOORS` registry reached through a name
+  built at run time (`getattr(module, name)`, `importlib`), the same way.
 """
 
 import ast
@@ -192,10 +207,54 @@ _DOOR_NAMES: dict[str, set[str]] = {
     # What sets the door by hand without door_opened: the setting's name, and the
     # registry that names a table's door.
     "door_setting": {"app/core/append_only.py"},
-    "DOORS": {"app/core/append_only.py"},
 }
+# `app.core.append_only.DOORS` (KAN-1160: only that `DOORS`, `_names_door_registry`).
+_DOOR_REGISTRY_HOME = "app/core/append_only.py"
 _DOOR_SETTING_PREFIX = "nexotec.door_"
 _DOOR_SETTING_HOME = "app/core/append_only.py"
+
+
+_APPEND_ONLY_MODULE = "app.core.append_only"
+
+
+def _append_only_aliases(tree: ast.AST) -> set[str]:
+    """The local names bound to the module `app.core.append_only` itself."""
+
+    aliases: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == _APPEND_ONLY_MODULE and alias.asname:
+                    aliases.add(alias.asname)
+        elif isinstance(node, ast.ImportFrom) and node.module == "app.core":
+            aliases.update(alias.asname or alias.name for alias in node.names if alias.name == "append_only")
+    return aliases
+
+
+def _dotted(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        base = _dotted(node.value)
+        return f"{base}.{node.attr}" if base else None
+    return None
+
+
+def _names_door_registry(tree: ast.AST) -> bool:
+    """Whether a module reaches `app.core.append_only.DOORS`: imported from it (any alias), or as
+    an attribute of the module (`append_only.DOORS`, `app.core.append_only.DOORS`). A `DOORS` of
+    its own (an enum member, a constant) is not the registry (KAN-1160)."""
+
+    aliases = _append_only_aliases(tree)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == _APPEND_ONLY_MODULE:
+            if any(alias.name == "DOORS" for alias in node.names):
+                return True
+        elif isinstance(node, ast.Attribute) and node.attr == "DOORS":
+            base = _dotted(node.value)
+            if base in aliases or base == _APPEND_ONLY_MODULE:
+                return True
+    return False
 
 
 def _named(tree: ast.AST) -> set[str]:
@@ -222,17 +281,140 @@ def _door_scan_files():
             yield path, path.relative_to(_REPO_ROOT).as_posix()
 
 
+def _non_python_script_files(root: Path = _REPO_ROOT):
+    """Every text file under `scripts/` that is not Python — shell scripts above all (KAN-1160).
+    The Python ones are read by `_door_scan_files` already."""
+
+    for path in sorted((root / "scripts").rglob("*")):
+        if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".py":
+            continue
+        try:
+            yield path.read_text(encoding="utf-8"), path.relative_to(root).as_posix()
+        except UnicodeDecodeError:
+            continue
+
+
+def _door_offences(source: str, rel: str) -> list[str]:
+    offenders = []
+    tree = ast.parse(source)
+    named = _named(tree)
+    for name, allowed in _DOOR_NAMES.items():
+        if name in named and rel not in allowed:
+            offenders.append(f"{rel} names {name}")
+    if rel != _DOOR_REGISTRY_HOME and _names_door_registry(tree):
+        offenders.append(f"{rel} names append_only.DOORS")
+    return offenders
+
+
+def _prefix_offences(source: str, rel: str) -> list[str]:
+    if _DOOR_SETTING_PREFIX in source and rel != _DOOR_SETTING_HOME:
+        return [f"{rel} spells the door's setting {_DOOR_SETTING_PREFIX}…"]
+    return []
+
+
 def test_only_the_redaction_opens_the_audit_door():
     offenders = []
     for path, rel in _door_scan_files():
         source = path.read_text(encoding="utf-8")
-        named = _named(ast.parse(source))
-        for name, allowed in _DOOR_NAMES.items():
-            if name in named and rel not in allowed:
-                offenders.append(f"{rel} names {name}")
-        if _DOOR_SETTING_PREFIX in source and rel != _DOOR_SETTING_HOME:
-            offenders.append(f"{rel} spells the door's setting {_DOOR_SETTING_PREFIX}…")
+        offenders += _door_offences(source, rel) + _prefix_offences(source, rel)
+    for source, rel in _non_python_script_files():
+        offenders += _prefix_offences(source, rel)
     assert offenders == [], offenders
+
+
+# KAN-1160: what drops or silences the refusal instead of opening the door. The helpers are
+# named, and the statements written, only by append_only.py and the migrations (a downgrade).
+_TRIGGER_HELPERS = {"allow_changes", "allow_changes_sql"}
+_TRIGGER_BYPASS = re.compile(
+    r"\bDROP\s+TRIGGER\b|\bDISABLE\s+TRIGGER\b|\bsession_replication_role\b", re.IGNORECASE
+)
+
+
+def _may_drop_the_refusal(rel: str) -> bool:
+    return rel == "app/core/append_only.py" or rel.startswith("alembic/")
+
+
+def _trigger_offences(source: str, rel: str, *, python: bool = True) -> list[str]:
+    if _may_drop_the_refusal(rel):
+        return []
+    offenders = []
+    if python:
+        for name in sorted(_TRIGGER_HELPERS & _named(ast.parse(source))):
+            offenders.append(f"{rel} names {name}")
+    if _TRIGGER_BYPASS.search(source):
+        offenders.append(f"{rel} drops or silences a trigger")
+    return offenders
+
+
+def test_only_append_only_and_the_migrations_take_the_refusal_away():
+    offenders = []
+    for path, rel in _door_scan_files():
+        offenders += _trigger_offences(path.read_text(encoding="utf-8"), rel)
+    for source, rel in _non_python_script_files():
+        offenders += _trigger_offences(source, rel, python=False)
+    assert offenders == [], offenders
+
+
+def test_a_migration_still_uses_allow_changes():
+    """The exemption is not wider than the use: a downgrade takes a refusal away through it."""
+
+    users = [
+        rel
+        for path, rel in _door_scan_files()
+        if rel.startswith("alembic/") and "allow_changes" in _named(ast.parse(path.read_text(encoding="utf-8")))
+    ]
+    assert users, "no migration names allow_changes any more: narrow _may_drop_the_refusal"
+
+
+def test_the_trigger_guard_goes_red_on_each_way_round_the_refusal():
+    """KAN-1160 probes: each new check is red on a module outside its homes."""
+
+    rel = "app/sales/services/probe.py"
+    assert _trigger_offences("from app.core.append_only import allow_changes\n", rel) == [f"{rel} names allow_changes"]
+    assert _trigger_offences("import app.core.append_only as a\na.allow_changes_sql('audit_event')\n", rel) == [
+        f"{rel} names allow_changes_sql"
+    ]
+    for statement in (
+        "ALTER TABLE audit_event DISABLE TRIGGER trg_audit_event_refuse_change",
+        "drop trigger if exists trg_audit_event_refuse_change on audit_event",
+        "SET LOCAL session_replication_role = replica",
+    ):
+        assert _trigger_offences(f"db.execute(text({statement!r}))\n", rel) == [f"{rel} drops or silences a trigger"]
+        assert _trigger_offences(f"psql -c '{statement}'\n", "scripts/probe.sh", python=False) == [
+            "scripts/probe.sh drops or silences a trigger"
+        ]
+    # Its homes stay free to do it.
+    assert _trigger_offences("allow_changes(op.get_bind(), 'audit_event')\n", "alembic/versions/core/x.py") == []
+    assert _trigger_offences("x = 'DROP TRIGGER IF EXISTS t ON y'\n", "app/core/append_only.py") == []
+
+
+def test_the_door_registry_is_matched_only_as_append_only_s():
+    """KAN-1160 probe: `DOORS` counts only when it is `app.core.append_only.DOORS`."""
+
+    rel = "app/vehicle/models/body.py"
+    own = "import enum\nclass Body(enum.Enum):\n    DOORS = 'doors'\n\nx = Body.DOORS\nDOORS = 'doors'\n"
+    assert _door_offences(own, rel) == []
+    for source in (
+        "from app.core.append_only import DOORS\n",
+        "from app.core.append_only import DOORS as registry\n",
+        "from app.core import append_only\nappend_only.DOORS['audit_event']\n",
+        "from app.core import append_only as ao\nao.DOORS\n",
+        "import app.core.append_only as ao\nao.DOORS\n",
+        "import app.core.append_only\napp.core.append_only.DOORS\n",
+    ):
+        assert _door_offences(source, rel) == [f"{rel} names append_only.DOORS"], source
+
+
+def test_the_prefix_check_reads_a_shell_script(tmp_path):
+    """KAN-1160 probe: the door's setting spelled in a shell script under `scripts/` is found."""
+
+    (tmp_path / "scripts" / "ops").mkdir(parents=True)
+    (tmp_path / "scripts" / "ops" / "open-door.sh").write_text("psql -c \"SET LOCAL nexotec.door_audit_redaction = 'on'\"\n")
+    (tmp_path / "scripts" / "fine.py").write_text("x = 1\n")
+    found = [
+        offence for source, rel in _non_python_script_files(tmp_path) for offence in _prefix_offences(source, rel)
+    ]
+    assert found == [f"scripts/ops/open-door.sh spells the door's setting {_DOOR_SETTING_PREFIX}…"]
 
 
 def test_the_redaction_still_opens_the_door():
@@ -253,7 +435,8 @@ def test_the_door_guard_sees_an_alias_and_an_attribute():
         "from app.core.append_only import DOORS, door_setting\n"
         "db.execute(statement, {'n': door_setting(DOORS['audit_event'])})\n"
     )
-    assert {"door_setting", "DOORS"} <= _named(by_hand)
+    assert "door_setting" in _named(by_hand)
+    assert _names_door_registry(by_hand)
 
 
 def test_the_guard_sees_a_raw_update():
