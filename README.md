@@ -179,7 +179,8 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
     Betrieb as a system entry, naming nobody (KAN-962 D4, Anto, 2026-12-10);
   - it creates seven more staff (five technicians, parts, accounting) once, left
     invited, never mailed and without a password: they cannot sign in;
-  - it sets the Betrieb up as its Geschäftsführer would in Dealer
+  - it sets the Betrieb up (`scripts/seed_test_betrieb_setup.py`) as its
+    Geschäftsführer would in Dealer
     Administration, through the application's own API in its process, signed
     in as him (each deploy so writes his sign-in and sign-out and his last
     sign-in time): what the setup checklist misses, three labour categories
@@ -202,11 +203,19 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
     yet bought, a demonstration car and a used car bought from the importer, a
     new car bought and reserved for Beispiel Logistik AG by a confirmed
     contract); and Laura Muster's open offer for the used car, owned by the
-    seller. The cars are matched to passenger cars of the catalogue's global
+    seller; the offer and the contract name their car, as one made on screen
+    does. The cars are matched to passenger cars of the catalogue's global
     variant master data (Anto, 2026-12-14), read through `vehicle.public` as
-    ids and model years; where it holds none (a local database) the stock cars
-    and the valuation are named by hand and the customer cars carry no make and
-    model. The seed prints none of the catalogue's names. Each record is known
+    ids: each car one that fits its part (built in the month a customer car or
+    the used car was first registered; the demonstration car built then and
+    still built; a new car still built, the bought one built by the day it was
+    bought), of another make for each while there are makes, then of another
+    model. A stock car's prices are shares of its catalogue car's new price with
+    VAT (the Betrieb's rate added where the catalogue states it without), and so
+    is the trade-in offer. Where the catalogue holds none (a local
+    database) the stock cars and the valuation are named by hand at fixed
+    prices, and the customer cars carry no make and model. The seed prints none
+    of the catalogue's names. Each record is known
     by its e-mail address, VIN (invented, `NXTKAN962…`) or customer and car,
     and is written once: what the Betrieb has since done with it stands (an
     ended plate or owner too), and a step the seed left half done is finished.
@@ -222,8 +231,8 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   still reads the global variant master data every Betrieb reads
   (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
   automated use of the test access.
-- Not yet (KAN-962 PR-5): a reset, «Ereignisse zustellen» for its
-  Geschäftsführer, and its activation through the procedure (until then the
+- Not yet: «Ereignisse zustellen» for its Geschäftsführer (KAN-962 PR-6), and
+  a reset with its activation through the procedure (PR-7; until then the
   setup checklist does not judge it).
 
 ## The demo provider's code map (KAN-649)
