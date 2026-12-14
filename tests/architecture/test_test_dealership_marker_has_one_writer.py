@@ -6,22 +6,29 @@ which acts only on the Betrieb it created. No screen and no request can set it: 
 carries it.
 
 The guard does not try to tell a write from a read. It pins every statement in `app/`, `scripts/`
-and `alembic/` that spells the column (`_PLACES`, by file and the function or class around it):
-a statement spelling it anywhere else, or any change to one listed (a read turned into a write, a
-default turned true), fails until a review has read it and listed it. Every file there is read:
-each Python file whole (`.py`, or a script whose first line runs python), and any other file whose
-text holds the name must be listed whole (`_TEXT_FILES`; none is). A string in an expression
+and `alembic/` that spells the column, and every one that names the writer (`_PLACES`, by file and
+the function or class around it, in order): a statement spelling either anywhere else, or any change
+to one listed (a read turned into a write, a default turned true, a second call of the writer),
+fails until a review has read it and listed it. Every file there is read: each Python file whole
+(`.py`, or a script whose first line runs python), and any other file whose text holds the column's
+name must be listed with its content's hash (`_TEXT_FILES`; none is). A string or bytes holds the
+name in any case and width (SQL folds unquoted names to lower case); a string in an expression
 statement (a docstring) is prose and does not count.
 
-Not caught: a write that never spells the column (its name built at run time, `"is_test_" +
-"dealership"`), and nothing outside those three folders. A name read from a request cannot reach
-it, since no schema carries it. The review keeps the rest out. Tests may mark a Betrieb; they are
+Not caught, and left to the review: a write that never spells the column, with its name built at run
+time (`"is_test_" + "dealership"`), or a statement copying every column of a Betrieb (`INSERT …
+SELECT *`, a copy of all its attributes), which a reset must therefore never do; a Python file read
+as text (neither `.py` nor a python first line) that spells the name with escapes, a file in another
+encoding, and SQL's own escapes (`U&"…"`); and anything outside those three folders. A name read from
+a request cannot reach the column, since no schema carries it. Tests may mark a Betrieb; they are
 not scanned.
 """
 
 from __future__ import annotations
 
 import ast
+import hashlib
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +66,8 @@ _PLACES: _Places = {
             "(dealership.status == DealershipStatus.ACTIVE)"
         ),
     ),
+    # The writer's one call: the seed's run, on the Betrieb `_ensure_dealership` accepted.
+    (_SEED, "main"): ("_mark_as_test(db, dealership)",),
     # The writer: leaves a marked Betrieb alone, audits before and after, sets it.
     WRITER: (
         "if dealership.is_test_dealership:\n    return",
@@ -70,21 +79,38 @@ _PLACES: _Places = {
         "dealership.is_test_dealership = True",
     ),
 }
-# Files other than Python whose text holds the column's name, listed whole once reviewed.
-_TEXT_FILES: frozenset[str] = frozenset()
+# Files other than Python whose text holds the column's name: path and the sha256 of the content
+# a review read.
+_TEXT_FILES: dict[str, str] = {}
+_NAMES = (COLUMN, WRITER[1])
+
+
+def _holds(text: str | bytes) -> bool:
+    """Whether a text holds the column's name, in any case and width."""
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", errors="replace")
+    return COLUMN in unicodedata.normalize("NFKC", text).casefold()
 
 
 def _spells(node: ast.AST, prose: set[int]) -> bool:
-    if isinstance(node, ast.Constant) and isinstance(node.value, str) and COLUMN in node.value:
-        return id(node) not in prose
+    """Whether a node spells the column or names the writer. Python normalises identifiers (NFKC)."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str | bytes):
+        held = _holds(node.value) or (isinstance(node.value, str) and WRITER[1] in node.value)
+        return held and id(node) not in prose
     if isinstance(node, ast.Attribute):
-        return node.attr == COLUMN
+        return node.attr in _NAMES
     if isinstance(node, ast.Name):
-        return node.id == COLUMN
+        return node.id in _NAMES
     if isinstance(node, ast.keyword | ast.arg):
-        return node.arg == COLUMN
+        return node.arg in _NAMES
     if isinstance(node, ast.alias):
-        return COLUMN in (node.name, node.asname)
+        return bool({node.name, node.asname} & set(_NAMES))
+    if isinstance(node, ast.MatchClass):
+        return COLUMN in node.kwd_attrs
+    if isinstance(node, ast.Global | ast.Nonlocal):
+        return bool(set(node.names) & set(_NAMES))
+    if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
+        return node.name == COLUMN
     return False
 
 
@@ -120,7 +146,7 @@ def _is_python(file: Path, text: str) -> bool:
     return file.suffix == ".py" or (first.startswith("#!") and "python" in first)
 
 
-def _problems(root: Path, places: _Places, text_files: frozenset[str]) -> list[str]:
+def _problems(root: Path, places: _Places, text_files: dict[str, str]) -> list[str]:
     problems: list[str] = []
     seen: set[tuple[str, str | None]] = set()
     for folder in _FOLDERS:
@@ -128,7 +154,8 @@ def _problems(root: Path, places: _Places, text_files: frozenset[str]) -> list[s
             if not file.is_file() or "__pycache__" in file.parts:
                 continue
             path = file.relative_to(root).as_posix()
-            text = file.read_bytes().decode("utf-8", errors="replace")
+            content = file.read_bytes()
+            text = content.decode("utf-8", errors="replace")
             found: dict[str | None, tuple[str, ...]] | None = None
             if _is_python(file, text):
                 try:
@@ -136,12 +163,14 @@ def _problems(root: Path, places: _Places, text_files: frozenset[str]) -> list[s
                 except SyntaxError:
                     found = None  # read as text, below
             if found is None:
-                if COLUMN in text and path not in text_files:
-                    problems.append(f"{path} holds the mark's name and is not listed in _TEXT_FILES")
+                if _holds(text) and text_files.get(path) != hashlib.sha256(content).hexdigest():
+                    problems.append(f"{path} holds the mark's name and is not listed, as it is now, in _TEXT_FILES")
                 continue
             for place, statements in found.items():
                 seen.add((path, place))
                 listed = places.get((path, place), ())
+                if statements == listed:
+                    continue
                 problems += [
                     f"{path} ({place or 'module'}) spells the mark in a statement no review listed: {statement}"
                     for statement in statements
@@ -152,6 +181,10 @@ def _problems(root: Path, places: _Places, text_files: frozenset[str]) -> list[s
                     for statement in listed
                     if statement not in statements
                 ]
+                if set(statements) == set(listed):
+                    problems.append(
+                        f"{path} ({place or 'module'}) holds the listed statements in another order or count"
+                    )
     problems += [
         f"{path} ({place}) no longer spells the mark: remove it from _PLACES" for path, place in places.keys() - seen
     ]
@@ -203,7 +236,7 @@ _LISTED_FILE = {
 
 
 def test_what_is_listed_passes_and_prose_does_not_count(tmp_path: Path):
-    assert _problems(_tree(tmp_path, _LISTED_FILE), _LISTED, frozenset()) == []
+    assert _problems(_tree(tmp_path, _LISTED_FILE), _LISTED, {}) == []
 
 
 def test_a_statement_no_review_listed_fails_wherever_it_sits(tmp_path: Path):
@@ -233,10 +266,19 @@ def test_a_statement_no_review_listed_fails_wherever_it_sits(tmp_path: Path):
         "scripts/dev/staging-tool": "#!/usr/bin/env python3\ndef f(d):\n    d.is_test_dealership = True\n",
         "scripts/mark.sh": "#!/bin/bash\npsql -c 'UPDATE dealership SET is_test_dealership = true'\n",
         "alembic/mark.sql": "UPDATE dealership SET is_test_dealership = true;\n",
+        # Review of 796afee9: SQL folds unquoted names to lower case; bytes; a pattern; the writer reached.
+        "scripts/mark-upper.sh": "psql -c 'UPDATE dealership SET IS_TEST_DEALERSHIP = true'\n",
+        "scripts/reset_upper.py": 'def f(db):\n    db.execute(text("UPDATE dealership SET Is_Test_Dealership = true"))\n',
+        "app/s.py": 'def f(cursor):\n    cursor.execute(b"UPDATE dealership SET is_test_dealership = true")\n',
+        "app/t.py": "def f(d):\n    match d:\n        case Dealership(is_test_dealership=True):\n            return 1\n",
+        "scripts/u.py": "from seed_test_betrieb import _mark_as_test\n",
+        "scripts/v.py": "import seed_test_betrieb\ndef f(db, d):\n    seed_test_betrieb._mark_as_test(db, d)\n",
+        "scripts/w.py": 'def f(m, db, d):\n    getattr(m, "_mark_as_test")(db, d)\n',
+        "alembic/upper.sql": "UPDATE dealership SET \uff29S_TEST_DEALERSHIP = true;\n",
     }
     for name, text in writes.items():
         root = _tree(tmp_path / name.replace("/", "_"), {**_LISTED_FILE, name: text})
-        problems = _problems(root, _LISTED, frozenset())
+        problems = _problems(root, _LISTED, {})
         assert problems and all(name in problem for problem in problems), (name, problems)
 
 
@@ -247,16 +289,25 @@ def test_any_change_to_a_listed_statement_fails(tmp_path: Path):
         "a read turned into a write": "def reads(d):\n    d.is_test_dealership = True\n",
         "a second mention": "def reads(d):\n    x = d.is_test_dealership\n    return d.is_test_dealership\n",
         "the reader gone": "def reads(d):\n    return None\n",
+        "the listed statement twice": "def reads(d):\n    return d.is_test_dealership\n    return d.is_test_dealership\n",
     }
     for case, text in changed.items():
-        assert _problems(_tree(tmp_path / case.replace(" ", "_"), {"app/reads.py": text}), _LISTED, frozenset()), case
+        assert _problems(_tree(tmp_path / case.replace(" ", "_"), {"app/reads.py": text}), _LISTED, {}), case
     declared = "class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default={})\n"
     listed: _Places = {
         ("app/model.py", "D"): ("is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default=false())",)
     }
-    assert _problems(_tree(tmp_path / "false", {"app/model.py": declared.format("false()")}), listed, frozenset()) == []
+    assert _problems(_tree(tmp_path / "false", {"app/model.py": declared.format("false()")}), listed, {}) == []
     for default in ("true()", "text('1')", '"true"'):
         root = _tree(tmp_path / default.strip("\"'()"), {"app/model.py": declared.format(default)})
-        assert _problems(root, listed, frozenset()), default
+        assert _problems(root, listed, {}), default
     splat = "class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, **{'server_default': true()})\n"
-    assert _problems(_tree(tmp_path / "splat", {"app/model.py": splat}), listed, frozenset())
+    assert _problems(_tree(tmp_path / "splat", {"app/model.py": splat}), listed, {})
+
+
+def test_a_text_file_is_listed_with_the_content_a_review_read(tmp_path: Path):
+    text = "-- reads only: SELECT is_test_dealership FROM dealership;\n"
+    listed = {"alembic/read.sql": hashlib.sha256(text.encode()).hexdigest()}
+    assert _problems(_tree(tmp_path / "same", {"alembic/read.sql": text}), {}, listed) == []
+    changed = text + "UPDATE dealership SET is_test_dealership = true;\n"
+    assert _problems(_tree(tmp_path / "changed", {"alembic/read.sql": changed}), {}, listed)
