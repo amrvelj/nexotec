@@ -13,29 +13,27 @@ from app.core import blind_index, observability, reconciliation_gauges, types
 from app.core.config import get_settings
 
 KEY_A = Fernet.generate_key().decode()
-KEY_B = Fernet.generate_key().decode()
-
-
-def _clear_key_caches() -> None:
-    get_settings.cache_clear()
-    types._fernet.cache_clear()
-    blind_index._search_key_secrets.cache_clear()
 
 
 @pytest.fixture
 def previous_key(monkeypatch):
-    """`previous_key(value)` configures the previous key as a deploy would (None: unset)."""
+    """`previous_key(value)` configures the previous key (None: unset) on the cached settings object.
+
+    The settings object itself is never replaced (no `get_settings.cache_clear()`): modules such as
+    the platform mailer hold the object they read at import, and a test after this one patches that
+    same object. Only the key caches built from it are cleared, before and after."""
+
+    settings = get_settings()
 
     def use(value: str | None) -> None:
-        monkeypatch.setenv("DMS_TAX_ID_ENCRYPTION_KEY", KEY_B)
-        if value is None:
-            monkeypatch.delenv("DMS_TAX_ID_ENCRYPTION_KEY_PREVIOUS", raising=False)
-        else:
-            monkeypatch.setenv("DMS_TAX_ID_ENCRYPTION_KEY_PREVIOUS", value)
-        _clear_key_caches()
+        monkeypatch.setattr(settings, "tax_id_encryption_key_previous", value)
+        types._fernet.cache_clear()
+        blind_index._search_key_secrets.cache_clear()
 
     yield use
-    _clear_key_caches()
+    monkeypatch.undo()
+    types._fernet.cache_clear()
+    blind_index._search_key_secrets.cache_clear()
 
 
 @pytest.fixture
