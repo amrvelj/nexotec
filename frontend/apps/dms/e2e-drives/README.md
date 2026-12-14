@@ -6,7 +6,8 @@ step what the screen shows — never what the API answers. Anto's ruling 214 (5.
 mechanism is ADR-367 in the Target Architecture.
 
 ```
-drives/            one file per drive, `<slice>-<day>.drive.ts`, the test titled in German
+drives/            one file per drive, `<slice>-<day>.drive.ts`, the test titled in German (project «drives»)
+harness/           the harness's own tests in the browser it guards (project «harness»), no sign-in
 support/target.ts  the only addresses a drive may reach: staging's origin, or a loopback one
 support/users.ts   the three users; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
 support/drive.ts   signIn (through the login screen), step (a named step + its screenshot)
@@ -25,15 +26,22 @@ npm --prefix frontend/apps/dms run drives
 ```
 
 On staging: `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npm --prefix frontend/apps/dms run drives`.
-Every other address is refused before a browser starts. Inside the browser (`guardContext`, every
-page of the drive's context, popups included) a request or WebSocket to another origin is stopped
-before it leaves; a redirect hop to another origin cannot be stopped by a route, so it is caught and
-fails the step; service workers are blocked. `drives/guard.drive.ts` proves all four in the browser.
+Every other address is refused before a browser starts. Inside the browser the drives' `test` guards
+its `page` before the drive gets it (`guardContext`: the whole context, popups included): a request
+to another origin is stopped before it leaves, a WebSocket to another origin is closed, a redirect
+hop to another origin - which no route can stop - is noted, and any of them fails the step; service
+workers are blocked in the config. `harness/guard.harness.ts` shows in the browser that a popup's
+request is stopped by the guard, that a WebSocket, a popup and a redirect to another origin are
+noted, and that a step which reached for one fails. It does not prove the service-worker block.
 
 **No password in the record.** Playwright writes a typed value into the step's title (`Fill "…"`)
 and the HTML record keeps it, so `signIn` sets the password by a page script and never types it, and
-traces stay off. `support/secretScan.ts`, the last reporter, fails the run (exit code 1) when a
-password turns up in a step, an error, an attachment or a file of the record.
+traces stay off. A failed sign-in empties the field again before the error goes on, because a red
+test's page snapshot (`error-context.md`, copied into the record) lists every field's value
+(`harness/guard.harness.ts` proves it). `support/secretScan.ts`, the last reporter, fails the run
+(exit code 1) when a password turns up in a step, an error, an attachment or a file of the record.
+The record itself was written before and may show green: whatever keeps or publishes a record
+reads the exit code first.
 
 The record — each named step in plain words, green or red, with its screenshot — is the HTML
 report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-drives/record`.

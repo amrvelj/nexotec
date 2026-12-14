@@ -9,7 +9,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter'
+import type { Reporter, TestCase, TestError, TestResult, TestStep } from '@playwright/test/reporter'
 import { USERS } from './users'
 
 /** The files under `folders` that hold one of `secrets`, as paths. Missing folders hold nothing. */
@@ -64,6 +64,11 @@ export default class SecretScan implements Reporter {
     }
   }
 
+  // An error outside any test (a worker that died, a config that threw) is in the record too.
+  onError(error: TestError): void {
+    if (holdsSecret([error.message, error.stack, error.value], this.secrets)) this.leaks.push('an error of the run')
+  }
+
   onTestEnd(test: TestCase, result: TestResult): void {
     const texts = [
       ...result.errors.flatMap((error) => [error.message, error.stack, error.value]),
@@ -78,7 +83,9 @@ export default class SecretScan implements Reporter {
   }
 
   // Reporters end one after the other, in the order of the config: listed after the HTML reporter,
-  // this one runs once the record is written. Its answer sets the run's status, and with it the exit code.
+  // this one runs once the record is written. Its answer sets the run's status, and with it the exit
+  // code - not the record, which was written before and may still show the tests green. Whatever
+  // keeps or publishes a record (the robot, PR-2) reads the exit code and this message first.
   async onEnd(): Promise<{ status: 'failed' } | undefined> {
     const leaks = [...this.leaks, ...filesHolding(this.options.folders, this.secrets)]
     if (leaks.length === 0) return undefined

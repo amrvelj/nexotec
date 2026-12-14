@@ -40,3 +40,11 @@ paths:
   run by `npm run test:layout --prefix frontend/apps/dms`; `scripts/dev/check` runs it when
   `ui-kit/src/shell/`, `src/layout/` or the lane changes (KAN-986). A new layout test is proved red
   by breaking the layout it guards.
+- **Recorded test drives (KAN-1010, ADR-367):** a working day of a garage, clicked through in Chromium
+  as one of the test Betrieb's users (KAN-962), checking the German screen text, never the API:
+  `frontend/apps/dms/e2e-drives/drives/*.drive.ts`, the harness's own tests in `e2e-drives/harness/`,
+  `npm run drives --prefix frontend/apps/dms` against the local dev server, or staging with
+  `DRIVE_BASE_URL` (any other address is refused). Not a lane of `scripts/dev/check` and not a merge
+  gate. Every action is a `step(...)`; sign in only through `signIn` (a password is never typed:
+  `fill`/`type`/`press` name it in the record); `secretScan.ts` fails a run whose record holds one.
+  A drive never replaces a Postgres test (ADR-011). How to write one: `e2e-drives/README.md`.

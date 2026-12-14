@@ -4,7 +4,7 @@
 // A drive checks what the screen shows, in German. It never calls the API to check a result
 // (the ticket's prompt): the only requests a drive causes are the page's own.
 
-import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 import { mayNavigate, resolveTarget, shown, type Target } from './target'
 import { passwordOf, USERS, type DriveUser } from './users'
 
@@ -14,8 +14,6 @@ export function driveTarget(): Target {
   if (target instanceof Error) throw target
   return target
 }
-
-export { expect, test }
 
 const guarded = new WeakMap<BrowserContext, string[]>()
 
@@ -50,6 +48,17 @@ export async function guardContext(page: Page): Promise<void> {
   })
 }
 
+/** The drives' `test`: its `page` is guarded before the drive gets it, so no navigation of a drive
+ * can come before the guard (review of PR-1, finding D). */
+export const test = base.extend({
+  page: async ({ page }, provide) => {
+    await guardContext(page)
+    await provide(page)
+  },
+})
+
+export { expect }
+
 /** What the drive's context reached for outside its target so far (shown, never with a query). */
 export function straysOf(page: Page): readonly string[] {
   return guarded.get(page.context()) ?? []
@@ -72,30 +81,51 @@ export async function step(page: Page, testInfo: TestInfo, title: string, body: 
   })
 }
 
-/** Signs in through the login screen, as the person would, and waits for the start page.
+/** Signs in through the login screen as one of the test Betrieb's users, as the person would, and
+ * waits for the start page. */
+export async function signIn(page: Page, user: DriveUser): Promise<void> {
+  const password = passwordOf(user, process.env)
+  if (password instanceof Error) throw password
+  await signInWith(page, USERS[user].email, password)
+}
+
+/** The sign-in itself, for any address and password (the harness test uses a fake pair).
  *
  * The password is set into the field by a page script, never with `fill`/`type`/`press`: those
  * name the typed value in the step's title, which the HTML record keeps (review of PR-1). The
  * script sets the value as the browser's own setter does and announces it with `input`, which is
- * what React's controlled field listens to. secretScan.ts fails a run whose record holds a password
- * all the same. */
-export async function signIn(page: Page, user: DriveUser): Promise<void> {
-  const password = passwordOf(user, process.env)
-  if (password instanceof Error) throw password
+ * what React's controlled field listens to. If the start page does not follow, the field is emptied
+ * again before the error goes on: a failed test's page snapshot (`error-context.md`, copied into the
+ * record) lists every field's value. secretScan.ts fails a run whose record holds a password all the
+ * same. */
+export async function signInWith(page: Page, email: string, password: string): Promise<void> {
   await guardContext(page)
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
   // The password goes only into the target's own login screen.
   expect(new URL(page.url()).origin).toBe(driveTarget().origin)
-  await page.getByLabel('E-Mail-Adresse').fill(USERS[user].email)
+  await page.getByLabel('E-Mail-Adresse').fill(email)
   const field = page.getByLabel('Passwort')
-  await field.evaluate((element, secret) => {
-    const input = element as HTMLInputElement
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
-    setter?.call(input, secret)
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-  }, password)
-  await page.getByRole('button', { name: 'Anmelden' }).click()
-  await expect(page.getByRole('navigation').getByText('Aufträge')).toBeVisible()
+  try {
+    await setValue(field, password)
+    await page.getByRole('button', { name: 'Anmelden' }).click()
+    await expect(page.getByRole('navigation').getByText('Aufträge')).toBeVisible()
+  } catch (error) {
+    await setValue(field, '', 2_000).catch(() => undefined)
+    throw error
+  }
   expectNoStrays(page)
+}
+
+async function setValue(field: ReturnType<Page['getByLabel']>, value: string, timeout?: number): Promise<void> {
+  await field.evaluate(
+    (element, next) => {
+      const input = element as HTMLInputElement
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, next)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    },
+    value,
+    timeout === undefined ? undefined : { timeout },
+  )
 }

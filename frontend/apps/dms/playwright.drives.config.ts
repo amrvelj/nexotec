@@ -14,8 +14,11 @@ const target = resolveTarget(process.env.DRIVE_BASE_URL)
 if (target instanceof Error) throw target
 
 export default defineConfig({
-  testDir: './e2e-drives/drives',
-  testMatch: '*.drive.ts',
+  // The working days, and apart from them the harness's own tests in the browser it guards.
+  projects: [
+    { name: 'drives', testDir: './e2e-drives/drives', testMatch: '*.drive.ts' },
+    { name: 'harness', testDir: './e2e-drives/harness', testMatch: '*.harness.ts' },
+  ],
   outputDir: './e2e-drives/results',
   // A working day runs in order; two drives at once would share the Betrieb's records.
   fullyParallel: false,
