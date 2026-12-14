@@ -27,9 +27,10 @@ through its `public` door (ADR-047: here vehicle's, for the catalogue).
   offer and a contract by their customer and car - and written once: what the Betrieb has since done
   with it stands, an ended plate or owner included; a step the seed left half done is finished. The
   two first halves of a two-step write (a configuration before its stock car or valuation, an empty
-  offer before it is filled in) carry an `Idempotency-Key`, as the screens send one, so a run within
-  a day takes up the half it left; one left longer is what the screens leave too (a configuration no
-  host took is purged after 30 days, KAN-270).
+  offer before it is filled in) carry an `Idempotency-Key` made of the request, as the screens send
+  one, so a run within a day that sends the same request takes up the half it left. One left longer,
+  or one whose request has changed since (the catalogue grew and gives the car another variant), is
+  what the screens leave too: a configuration no host took is purged after 30 days (KAN-270).
 - **Invented.** People and companies at an address under .example (no mail reaches anybody) and no
   telephone number (one could be somebody's); VINs «NXTKAN962…», a car no manufacturer built. The
   plates are invented too, so a real car may carry the same number; nothing of its holder is stored.
