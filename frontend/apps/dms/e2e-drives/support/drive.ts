@@ -94,10 +94,14 @@ export async function signIn(page: Page, user: DriveUser): Promise<void> {
  * The password is set into the field by a page script, never with `fill`/`type`/`press`: those
  * name the typed value in the step's title, which the HTML record keeps (review of PR-1). The
  * script sets the value as the browser's own setter does and announces it with `input`, which is
- * what React's controlled field listens to. If the start page does not follow, the field is emptied
- * again before the error goes on: a failed test's page snapshot (`error-context.md`, copied into the
- * record) lists every field's value. secretScan.ts fails a run whose record holds a password all the
- * same. */
+ * what React's controlled field listens to.
+ *
+ * While the password is in the field, nothing runs that can fail the test: Playwright takes a red
+ * test's page snapshot (`error-context.md`, copied into the record, every field's value in it) the
+ * moment an `expect` fails or the test times out (second review of PR-1). So the click is bounded
+ * well below the test's timeout and caught, the start page is waited for without `expect`, and only
+ * once the field is empty again does a plain error go on. secretScan.ts fails a run whose record
+ * holds a password all the same. */
 export async function signInWith(page: Page, email: string, password: string): Promise<void> {
   await guardContext(page)
   await page.goto('/login')
@@ -106,16 +110,25 @@ export async function signInWith(page: Page, email: string, password: string): P
   expect(new URL(page.url()).origin).toBe(driveTarget().origin)
   await page.getByLabel('E-Mail-Adresse').fill(email)
   const field = page.getByLabel('Passwort')
-  try {
-    await setValue(field, password)
-    await page.getByRole('button', { name: 'Anmelden' }).click()
-    await expect(page.getByRole('navigation').getByText('Aufträge')).toBeVisible()
-  } catch (error) {
+  const signedIn = await (async () => {
+    try {
+      await setValue(field, password, SIGN_IN_WAIT_MS)
+      await page.getByRole('button', { name: 'Anmelden' }).click({ timeout: SIGN_IN_WAIT_MS })
+      await page.getByRole('navigation').getByText('Aufträge').waitFor({ state: 'visible', timeout: SIGN_IN_WAIT_MS })
+      return true
+    } catch {
+      return false
+    }
+  })()
+  if (!signedIn) {
     await setValue(field, '', 2_000).catch(() => undefined)
-    throw error
+    throw new Error('The sign-in did not reach the start page: the login screen is still showing, or it refused.')
   }
   expectNoStrays(page)
 }
+
+// Long enough for staging's free instance to wake; together far below the test's timeout (180 s).
+const SIGN_IN_WAIT_MS = 30_000
 
 async function setValue(field: ReturnType<Page['getByLabel']>, value: string, timeout?: number): Promise<void> {
   await field.evaluate(

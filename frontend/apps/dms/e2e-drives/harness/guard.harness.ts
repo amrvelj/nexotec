@@ -54,24 +54,35 @@ test('Der Schutz: ein Schritt, der eine andere Adresse sucht, schlägt fehl', as
   await expect(failing).rejects.toThrow(/an origin other than the drive's target/)
 })
 
-test('Die Anmeldung: scheitert sie, steht das Passwort nirgends', async ({ page }, testInfo) => {
+// A sign-in that fails, left to fail its test as a red drive would - so Playwright writes the red
+// test's page snapshot (`error-context.md`) - and then a second test reads what the first one wrote.
+// Serial, in one worker: the second needs the first's output folder.
+test.describe.serial('Die Anmeldung scheitert', () => {
   const password = 'Harness-Pw-7319!'
-  // A login screen that never signs anybody in.
-  await page.route('**/login', (route) =>
-    route.fulfill({
-      contentType: 'text/html',
-      body: `<main><h1>Anmelden</h1>
-        <label>E-Mail-Adresse <input type="email"></label>
-        <label>Passwort <input type="password"></label>
-        <button type="button">Anmelden</button></main>`,
-    }),
-  )
-  const failed = signInWith(page, 'harness@drive-guard.invalid', password)
-  await expect(failed).rejects.toThrow()
-  // The field is empty again, so the page snapshot of a red drive cannot list it.
-  await expect(page.getByLabel('Passwort')).toHaveValue('')
-  // And nothing this test has written so far holds it.
-  expect(filesUnder(testInfo.outputDir).filter((file) => readFileSync(file, 'utf8').includes(password))).toEqual([])
+  let failedOutput = ''
+
+  test('eine Anmeldung, die nicht durchkommt (rot erwartet)', async ({ page }, testInfo) => {
+    test.fail()
+    failedOutput = testInfo.outputDir
+    // A login screen that never signs anybody in.
+    await page.route('**/login', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<main><h1>Anmelden</h1>
+          <label>E-Mail-Adresse <input type="email"></label>
+          <label>Passwort <input type="password"></label>
+          <button type="button">Anmelden</button></main>`,
+      }),
+    )
+    await signInWith(page, 'harness@drive-guard.invalid', password)
+  })
+
+  test('steht das Passwort nirgends, auch nicht im Bild der roten Seite', async () => {
+    const written = filesUnder(failedOutput)
+    // The red test left its page snapshot: the check below reads a file that exists.
+    expect(written.some((file) => file.endsWith('error-context.md'))).toBe(true)
+    expect(written.filter((file) => readFileSync(file).includes(password))).toEqual([])
+  })
 })
 
 function filesUnder(folder: string): string[] {
