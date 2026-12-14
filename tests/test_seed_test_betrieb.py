@@ -73,6 +73,7 @@ def _sibling(name: str) -> ModuleType:
 
 
 samples = _sibling("seed_test_betrieb_samples")
+seed_setup = _sibling("seed_test_betrieb_setup")
 PASSWORDS = {
     "MANAGER": "garage-lantern-orbit-2026",
     "SELLER": "garage-pebble-violin-2026",
@@ -628,7 +629,7 @@ def test_the_set_up_completes_the_setup_checklist_but_for_what_the_starting_sets
     seed()
     betrieb, headers = _manager(client, db_session)
 
-    assert _missing(client, betrieb, headers) == seed_test_betrieb.STARTING_SET_ITEMS
+    assert _missing(client, betrieb, headers) == seed_setup.STARTING_SET_ITEMS
 
     # Nexotec's starting sets arrive with a delivery of events, as for every Betrieb.
     drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
@@ -641,15 +642,15 @@ def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, clien
 
     categories = _get(client, betrieb + "/labour-rate-categories", headers)["items"]
     assert {(c["name"], len(c["rates"])) for c in categories} == {
-        (name, 1) for name, _ in seed_test_betrieb.LABOUR_RATES
+        (name, 1) for name, _ in seed_setup.LABOUR_RATES
     }
     packages = _get(client, betrieb + "/aftersales/service-packages", headers)["items"]
-    assert {p["name"] for p in packages} == {p["name"] for p in seed_test_betrieb.SERVICE_PACKAGES}
+    assert {p["name"] for p in packages} == {p["name"] for p in seed_setup.SERVICE_PACKAGES}
     resources = _get(client, betrieb + "/planning/resources", headers)["items"]
     people = [r for r in resources if r["kind"] == "person"]
     assert len(people) == EXPECTED_TECHNICIANS
     assert all(len(person["workingHours"]) == 5 for person in people), "Monday to Friday"
-    assert {r["name"] for r in resources if r["kind"] == "workplace"} == set(seed_test_betrieb.WORKPLACES)
+    assert {r["name"] for r in resources if r["kind"] == "workplace"} == set(seed_setup.WORKPLACES)
     details = _get(client, betrieb, headers)
     assert (details["vatLiable"], details["vatRate"], details["vatNumber"]) == (
         True,
@@ -704,7 +705,7 @@ def test_a_list_the_betrieb_changed_is_its_own_and_is_not_written_again(seed, db
         r["name"] for r in _get(client, betrieb + "/planning/resources", headers)["items"] if r["kind"] == "workplace"
     }
     assert "Hebebühne Nord" in after and places[0]["name"] not in after
-    assert len(after) == len(seed_test_betrieb.WORKPLACES)
+    assert len(after) == len(seed_setup.WORKPLACES)
 
 
 @pytest.mark.parametrize("kind", ["workplace", "person"])
@@ -730,9 +731,9 @@ def test_an_entry_the_betrieb_switched_off_stays_off_and_the_next_run_goes_throu
 def test_a_list_a_run_left_half_written_is_finished_by_the_next_run(seed, db_session, client, monkeypatch):
     # The first run writes only the first entry of each list, as a run that stopped halfway would.
     with monkeypatch.context() as halfway:
-        halfway.setattr(seed_test_betrieb, "LABOUR_RATES", seed_test_betrieb.LABOUR_RATES[:1])
-        halfway.setattr(seed_test_betrieb, "SERVICE_PACKAGES", seed_test_betrieb.SERVICE_PACKAGES[:1])
-        halfway.setattr(seed_test_betrieb, "WORKPLACES", seed_test_betrieb.WORKPLACES[:1])
+        halfway.setattr(seed_setup, "LABOUR_RATES", seed_setup.LABOUR_RATES[:1])
+        halfway.setattr(seed_setup, "SERVICE_PACKAGES", seed_setup.SERVICE_PACKAGES[:1])
+        halfway.setattr(seed_setup, "WORKPLACES", seed_setup.WORKPLACES[:1])
         seed()
     betrieb, headers = _manager(client, db_session)
     assert len(_get(client, betrieb + "/labour-rate-categories", headers)["items"]) == 1
@@ -741,22 +742,22 @@ def test_a_list_a_run_left_half_written_is_finished_by_the_next_run(seed, db_ses
 
     categories = _get(client, betrieb + "/labour-rate-categories", headers)["items"]
     assert {(c["name"], len(c["rates"])) for c in categories} == {
-        (name, 1) for name, _ in seed_test_betrieb.LABOUR_RATES
+        (name, 1) for name, _ in seed_setup.LABOUR_RATES
     }
     packages = _get(client, betrieb + "/aftersales/service-packages", headers)["items"]
-    assert sorted(p["name"] for p in packages) == sorted(p["name"] for p in seed_test_betrieb.SERVICE_PACKAGES)
+    assert sorted(p["name"] for p in packages) == sorted(p["name"] for p in seed_setup.SERVICE_PACKAGES)
     resources = _get(client, betrieb + "/planning/resources", headers)["items"]
-    assert sorted(r["name"] for r in resources if r["kind"] == "workplace") == sorted(seed_test_betrieb.WORKPLACES)
+    assert sorted(r["name"] for r in resources if r["kind"] == "workplace") == sorted(seed_setup.WORKPLACES)
 
 
 def test_a_betrieb_that_set_its_own_vat_number_keeps_it(seed, db_session, client, monkeypatch):
     # The Betrieb is VAT liable with its number written its own way (TVA, not the seed's MWST) but
     # has no rate yet: the seed adds the rate only.
-    original = seed_test_betrieb._business
+    original = seed_setup._business
     own_number = seed_test_betrieb.UID + " TVA"
     assert own_number != seed_test_betrieb.VAT_NUMBER
 
-    def with_own_number(api, missing):
+    def with_own_number(api, business, missing):
         details = api.get("Reading the business details", "")
         api.call(
             "Setting the Betrieb's own number",
@@ -765,9 +766,9 @@ def test_a_betrieb_that_set_its_own_vat_number_keeps_it(seed, db_session, client
             json={"vatLiable": True, "vatNumber": own_number, "confirmation": True},
             headers={"If-Match": str(details["version"])},
         )
-        original(api, missing)
+        original(api, business, missing)
 
-    monkeypatch.setattr(seed_test_betrieb, "_business", with_own_number)
+    monkeypatch.setattr(seed_setup, "_business", with_own_number)
     seed()
 
     betrieb, headers = _manager(client, db_session)
@@ -778,7 +779,7 @@ def test_a_betrieb_that_set_its_own_vat_number_keeps_it(seed, db_session, client
 def test_a_refused_request_stops_the_run_naming_the_step_and_keeps_what_was_written(
     seed, db_session, client, capsys, monkeypatch
 ):
-    monkeypatch.setattr(seed_test_betrieb, "BANK_ACCOUNT", {**seed_test_betrieb.BANK_ACCOUNT, "iban": "CH00 0000"})
+    monkeypatch.setattr(seed_setup, "BANK_ACCOUNT", {**seed_setup.BANK_ACCOUNT, "iban": "CH00 0000"})
 
     try:
         seed()
@@ -820,7 +821,7 @@ def test_an_application_that_does_not_load_stops_only_the_set_up(seed, db_sessio
     def broken():
         raise ImportError("No module named 'a_missing_module'")
 
-    monkeypatch.setattr(seed_test_betrieb, "_load_application", broken)
+    monkeypatch.setattr(seed_setup, "_load_application", broken)
     checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
 
     try:
@@ -845,7 +846,7 @@ def test_the_set_up_leaves_the_applications_overrides_as_it_found_them(seed, cli
 
 
 def test_a_sign_out_that_fails_still_leaves_the_applications_overrides_as_it_found_them(seed, client, monkeypatch):
-    real_load = seed_test_betrieb._load_application
+    real_load = seed_setup._load_application
 
     def with_a_broken_sign_out():
         test_client, application = real_load()
@@ -858,14 +859,14 @@ def test_a_sign_out_that_fails_still_leaves_the_applications_overrides_as_it_fou
 
         return BrokenSignOut, application
 
-    monkeypatch.setattr(seed_test_betrieb, "_load_application", with_a_broken_sign_out)
+    monkeypatch.setattr(seed_setup, "_load_application", with_a_broken_sign_out)
     before = dict(fastapi_app.dependency_overrides)
 
     with pytest.raises(RuntimeError, match="the sign-out broke"):
         seed()
 
     assert fastapi_app.dependency_overrides == before
-    assert not seed_test_betrieb._SET_UP_SESSION_FACTORY, "the set-up's database is let go of too"
+    assert not seed_setup._SET_UP_SESSION_FACTORY, "the set-up's database is let go of too"
 
 
 def test_the_set_up_lets_go_of_the_database_it_ran_on(seed, _postgres_schema):
@@ -1222,7 +1223,7 @@ def test_the_first_half_of_a_write_the_seed_left_is_taken_up_by_the_next_run(
     before it was filled in, are the ones the next run goes on with (the `Idempotency-Key` the
     screens send), not made a second time beside them."""
 
-    real = seed_test_betrieb._Api.call
+    real = seed_setup._Api.call
     ordered = next(spec.vin for spec in samples.STOCK_CARS if spec.key == "ordered")
     to_refuse = {f"Adding the stock car {ordered}", "Filling in the sample offer"}
     configured: list[str] = []
@@ -1231,7 +1232,7 @@ def test_the_first_half_of_a_write_the_seed_left_is_taken_up_by_the_next_run(
     def refuse_each_once(self, step, method, path, **request):
         if step in to_refuse:
             to_refuse.discard(step)
-            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+            raise seed_setup._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
         answer = real(self, step, method, path, **request)
         if step == f"Configuring the stock car {ordered}":
             configured.append(answer["id"])
@@ -1239,7 +1240,7 @@ def test_the_first_half_of_a_write_the_seed_left_is_taken_up_by_the_next_run(
             started.append(answer["id"])
         return answer
 
-    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_each_once)
+    monkeypatch.setattr(seed_setup._Api, "call", refuse_each_once)
     for refused in (f"Adding the stock car {ordered}", "Filling in the sample offer"):
         with pytest.raises(SystemExit):
             seed()
@@ -1266,17 +1267,17 @@ def test_a_plate_and_an_owner_added_later_are_dated_from_the_cars_own_first_regi
 
     from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 
-    real = seed_test_betrieb._Api.call
+    real = seed_setup._Api.call
     car = samples.CUSTOMER_CARS[0]
     to_refuse = {f"Adding the plate of {car.vin}"}
 
     def refuse_once(self, step, method, path, **request):
         if step in to_refuse:
             to_refuse.discard(step)
-            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+            raise seed_setup._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
         return real(self, step, method, path, **request)
 
-    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_once)
+    monkeypatch.setattr(seed_setup._Api, "call", refuse_once)
     with pytest.raises(SystemExit):
         seed()
     brand = Brand(code=f"b-{uuid.uuid4().hex[:8]}", display_name="Aaa Erstwagen")  # first in name order
@@ -1337,6 +1338,20 @@ def test_sample_records_that_cannot_be_loaded_stop_only_the_set_up_and_say_so(se
     assert _user(db_session, "MANAGER").status == UserStatus.ACTIVE
 
 
+def test_a_set_up_that_cannot_be_loaded_stops_only_the_set_up_and_says_so(seed, db_session, capsys, monkeypatch):
+    """KAN-962 PR-5: the set-up is a sibling module of the seed, loaded when the set-up starts; should
+    it fail to load, the run says so, and the Betrieb, its users and the legal texts stay."""
+
+    monkeypatch.setitem(sys.modules, "seed_test_betrieb_setup", None)  # an import of it then fails
+
+    with pytest.raises(SystemExit) as exited:
+        seed()
+
+    assert exited.value.code == 1
+    assert "The set-up could not be loaded" in capsys.readouterr().out
+    assert _user(db_session, "MANAGER").status == UserStatus.ACTIVE
+
+
 def test_a_first_registration_lies_in_the_cars_model_years_and_never_ahead():
     """KAN-962 review: the first registration is moved into the catalogue car's model years, and
     never past today or the day a stock car was bought - a car whose model years begin this year is
@@ -1362,15 +1377,15 @@ def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
 ):
     """A refusal stops the run naming the step; the next run books the purchase it left and goes on."""
 
-    real = seed_test_betrieb._Api.call
+    real = seed_setup._Api.call
     used = next(spec.vin for spec in samples.STOCK_CARS if spec.key == "used")
 
     def refuse_the_purchase(self, step, method, path, **request):
         if step == f"Booking the purchase of {used}":
-            raise seed_test_betrieb._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
+            raise seed_setup._Refused(step, self.client.get("/v1/no-such-path"), "refused here")
         return real(self, step, method, path, **request)
 
-    monkeypatch.setattr(seed_test_betrieb._Api, "call", refuse_the_purchase)
+    monkeypatch.setattr(seed_setup._Api, "call", refuse_the_purchase)
     with pytest.raises(SystemExit) as exited:
         seed()
     assert exited.value.code == 1
@@ -1378,7 +1393,7 @@ def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
     _, gf = _manager(client, db_session)
     assert _stock(client, gf)["used"]["lifecycleStatus"] == "pipeline"
 
-    monkeypatch.setattr(seed_test_betrieb._Api, "call", real)
+    monkeypatch.setattr(seed_setup._Api, "call", real)
     seed()
 
     stock = _stock(client, gf)
