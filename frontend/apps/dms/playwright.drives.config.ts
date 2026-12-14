@@ -1,0 +1,39 @@
+import { defineConfig } from '@playwright/test'
+import { resolveTarget } from './e2e-drives/support/target'
+
+// KAN-1010 (AS2-13; ADR in the Target Architecture): the recorded test drives. A drive is a working
+// day of a garage, clicked through like a person in a real browser, signed in as one of the test
+// Betrieb's users (KAN-962), checking the German text on the screen. `npm run drives` runs every
+// drive against the local dev server (`npm run dev` and `scripts/dev/run-api`, after
+// `scripts/seed_test_betrieb.py`); `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npm run
+// drives` runs them against staging. Any other address is refused here, before a browser starts.
+//
+// Not a merge gate (Route B: scripts/dev/check is), and not a lane of the check: a drive needs a
+// seeded Betrieb and its passwords. The robot that runs them after every deploy is PR-2.
+const target = resolveTarget(process.env.DRIVE_BASE_URL)
+if (target instanceof Error) throw target
+
+export default defineConfig({
+  testDir: './e2e-drives/drives',
+  testMatch: '*.drive.ts',
+  outputDir: './e2e-drives/results',
+  // A working day runs in order; two drives at once would share the Betrieb's records.
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: true,
+  retries: 0,
+  // A step that waits for the screen waits as long as a person would; staging's free instance may
+  // first wake up.
+  timeout: 180_000,
+  expect: { timeout: 15_000 },
+  reporter: [['list'], ['html', { outputFolder: './e2e-drives/record', open: 'never' }]],
+  use: {
+    baseURL: target.origin,
+    browserName: 'chromium',
+    viewport: { width: 1440, height: 900 },
+    locale: 'de-CH',
+    timezoneId: 'Europe/Zurich',
+    trace: 'off',
+    screenshot: 'only-on-failure',
+  },
+})
