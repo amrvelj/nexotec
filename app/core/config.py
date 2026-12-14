@@ -117,30 +117,25 @@ class Settings(BaseSettings):
 
     idempotency_key_ttl_seconds: int = 86400
 
-    # KAN-231 (ADR-039, PRD Vehicles Halterauskunftssperre, Anto's "log and
-    # limit" ruling 2026-10-10): one user may read the plate history of at
-    # most this many DISTINCT vehicles per rolling window; a vehicle already
-    # read inside the window does not count again. Platform-wide by design:
-    # the plates are third parties' personal data on a shared, non-tenant
-    # vehicle record, so no dealership may loosen it (not an A-RULE-0
-    # dealership setting).
-    # 0 refuses every new vehicle (a lock-down, or to demonstrate the
-    # refusal); a negative limit or an empty window is a misconfiguration.
-    plate_read_limit: int = Field(default=60, ge=0)
-    plate_read_window_seconds: int = Field(default=3600, gt=0)
-
     # Field-level encryption for the EncryptedString columns: contact.tax_id,
     # the integration call payload, mfa_totp.secret (ADR-099) and
     # push_subscription.p256dh/auth (KAN-216). The dealership's uid is plain
     # and public (D-A-22, KAN-197). Swiss addendum tax_id requirement + spec
     # open question 8: a single static Fernet key from settings, not a
-    # KMS-backed per-tenant key — real key-management
-    # (rotation, HSM/KMS-backed storage) is still an open decision per that
-    # question. No default on purpose: an earlier draft hardcoded a live
+    # KMS-backed per-tenant key — HSM/KMS-backed storage is still an open
+    # decision per that question; rotation is KAN-828 (ADR-365). No default
+    # on purpose: an earlier draft hardcoded a live
     # key here (now burned, since it landed in git history), which made
     # "forgot to set the env var" silently equivalent to "not encrypted at
     # all". Missing env var must fail app startup, not fall back quietly.
     tax_id_encryption_key: str
+    # KAN-828 (ADR-365): set only while a rotation runs — the key being
+    # replaced. Values written under it still read, and a UID search still
+    # finds its contact, until `scripts/rotate_encryption_key.py` has moved
+    # every value to `tax_id_encryption_key`; then it is unset again (the
+    # runbook «Encryption key rotation», Notion › Nexotec › Runbooks). An env
+    # var only, never fetched from Infisical: absence is the normal state.
+    tax_id_encryption_key_previous: str | None = None
 
     # Observability (WP-2 PR-3, closes G-16). Every one of these is
     # optional and unset by default — dev/test must work with zero

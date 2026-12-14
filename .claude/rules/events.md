@@ -53,6 +53,8 @@ flows events-stock-sales.md (KAN-615). Last verified against main@ddd3bda (2026-
 - **A context learns that another holds its record from the holder's own fact**, never inside
   the holder's transaction (ADR-047, rule 2) — e.g. Vehicle's `first_taken_at`
   (`vehicle-configurator.md`).
+- **Vehicle's and Stock's unpublished-fact reads** by a payload id use `app/core/unpublished_facts.py`
+  and a partial expression index (ADR-366); the merge's is KAN-1161.
 - **Outbox now, broker later** (ADR-006): the Postgres transport stays until a third
   independently deployed service exists.
 - Worker, daily jobs, label refreshes: `events-worker.md`. Stock ↔ Sales fact flows
