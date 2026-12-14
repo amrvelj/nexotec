@@ -4,7 +4,8 @@ KAN-231's `ix_audit_event_plate_read_actor_created` let the plate-read guard cou
 plate reads. PR-1 deleted the guard; core/9e4c2a7b1f63 drops the index CONCURRENTLY. This proves
 the migrated database has no such index, that the downgrade rebuilds it exactly as KAN-231 did,
 and that the upgrade after it drops it again (rerunnable: IF EXISTS). The audit rows stay
-(append-only, ADR-276); a row written before the drop survives the round trip.
+(append-only, ADR-276): a plate-history row written at the heads survives the downgrade, the
+rebuild and the second drop.
 """
 
 import os

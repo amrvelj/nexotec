@@ -4,7 +4,8 @@ append-only with exactly one sanctioned rewrite.
 `app.core.audit.redact_audit_values` blanks named personal keys in an
 entity's own rows when that entity is deleted for retention (or as a
 compensation removing what no host kept). What this test guards, over every
-module in `app/` and `scripts/` but `app/core/audit.py`:
+module in `app/` and `scripts/` but `app/core/audit.py` (under `scripts/`, the
+extensionless Python scripts too):
 
 - `redact_audit_values` and the vehicle context's wrapper
   `redact_personal_audit_values` are imported (under any alias) and called
@@ -43,7 +44,12 @@ Not guarded — review is the guard there (KAN-1160):
   no prefix and no name. The payload and raw-UPDATE guards above still stand behind it,
   and the trigger itself still refuses every DELETE.
 - A trigger statement, `allow_changes` or the `DOORS` registry reached through a name
-  built at run time (`getattr(module, name)`, `importlib`), the same way.
+  built at run time (`getattr(module, name)`, `importlib`), or a statement split across
+  adjacent string literals (`'DISABLE ' 'TRIGGER'`), the same way.
+- A module that is not Python in `app/` or `alembic/` (a `.sql` file): none exists; under
+  `scripts/` every file is read, the Python ones (extensionless scripts with a Python
+  shebang included) parsed, the others scanned as text for the setting's prefix and the
+  trigger statements.
 """
 
 import ast
@@ -75,12 +81,26 @@ _RAW_WRITE = re.compile(
 _PAYLOAD_ATTRIBUTES = {"before", "after"}
 
 
+def _is_python_script(path: Path) -> bool:
+    """An extensionless script whose shebang runs Python (`scripts/dev/check`, KAN-1160)."""
+
+    if path.suffix or not path.is_file():
+        return False
+    with path.open("rb") as handle:
+        first = handle.readline(200)
+    return first.startswith(b"#!") and b"python" in first
+
+
 def _python_files():
+    """Every Python module of `app/` and `scripts/`, and the extensionless Python scripts under
+    `scripts/` (KAN-1160): they are parsed like any module."""
+
     for root in _SCAN_ROOTS:
-        for path in root.rglob("*.py"):
-            if "__pycache__" in path.parts:
+        for path in sorted(root.rglob("*")):
+            if "__pycache__" in path.parts or not path.is_file():
                 continue
-            yield path, path.relative_to(_REPO_ROOT).as_posix()
+            if path.suffix == ".py" or (root.name == "scripts" and _is_python_script(path)):
+                yield path, path.relative_to(_REPO_ROOT).as_posix()
 
 
 def _called_names(tree: ast.AST) -> set[str]:
@@ -217,18 +237,41 @@ _DOOR_SETTING_HOME = "app/core/append_only.py"
 _APPEND_ONLY_MODULE = "app.core.append_only"
 
 
-def _append_only_aliases(tree: ast.AST) -> set[str]:
-    """The local names bound to the module `app.core.append_only` itself."""
+def _package_of(rel: str) -> str:
+    """The package a module's relative imports resolve against (`app/core/x.py` → `app.core`)."""
 
-    aliases: set[str] = set()
+    parts = rel.removesuffix(".py").split("/")
+    return ".".join(parts[:-1])
+
+
+def _imported_from(node: ast.ImportFrom, rel: str) -> str:
+    """The absolute module an `ImportFrom` names, its `level` resolved against `rel`'s package."""
+
+    if node.level == 0:
+        return node.module or ""
+    package = _package_of(rel).split(".")
+    base = package[: len(package) - (node.level - 1)] if node.level > 1 else package
+    return ".".join([*base, *([node.module] if node.module else [])])
+
+
+def _bindings(tree: ast.AST, rel: str) -> dict[str, str]:
+    """Each local name an import binds → the absolute dotted name it stands for."""
+
+    bound: dict[str, str] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name == _APPEND_ONLY_MODULE and alias.asname:
-                    aliases.add(alias.asname)
-        elif isinstance(node, ast.ImportFrom) and node.module == "app.core":
-            aliases.update(alias.asname or alias.name for alias in node.names if alias.name == "append_only")
-    return aliases
+                if alias.asname:
+                    bound[alias.asname] = alias.name
+                else:
+                    head = alias.name.split(".")[0]
+                    bound[head] = head
+        elif isinstance(node, ast.ImportFrom):
+            source = _imported_from(node, rel)
+            for alias in node.names:
+                if alias.name != "*":
+                    bound[alias.asname or alias.name] = f"{source}.{alias.name}"
+    return bound
 
 
 def _dotted(node: ast.AST) -> str | None:
@@ -240,19 +283,25 @@ def _dotted(node: ast.AST) -> str | None:
     return None
 
 
-def _names_door_registry(tree: ast.AST) -> bool:
-    """Whether a module reaches `app.core.append_only.DOORS`: imported from it (any alias), or as
-    an attribute of the module (`append_only.DOORS`, `app.core.append_only.DOORS`). A `DOORS` of
-    its own (an enum member, a constant) is not the registry (KAN-1160)."""
+def _names_door_registry(tree: ast.AST, rel: str) -> bool:
+    """Whether a module reaches `app.core.append_only.DOORS` (KAN-1160): imported from it under any
+    alias, absolutely or relatively (`from .append_only import DOORS`); a star import from it
+    (which binds `DOORS`); or as an attribute of the module however it was bound
+    (`append_only.DOORS`, `ao.DOORS`, `core.append_only.DOORS`, `app.core.append_only.DOORS`).
+    A `DOORS` of its own (an enum member, a constant) is not the registry."""
 
-    aliases = _append_only_aliases(tree)
+    bound = _bindings(tree, rel)
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.module == _APPEND_ONLY_MODULE:
-            if any(alias.name == "DOORS" for alias in node.names):
+        if isinstance(node, ast.ImportFrom) and _imported_from(node, rel) == _APPEND_ONLY_MODULE:
+            if any(alias.name in {"DOORS", "*"} for alias in node.names):
                 return True
         elif isinstance(node, ast.Attribute) and node.attr == "DOORS":
             base = _dotted(node.value)
-            if base in aliases or base == _APPEND_ONLY_MODULE:
+            if base is None:
+                continue
+            head, _, rest = base.partition(".")
+            resolved = ".".join(filter(None, [bound.get(head, head), rest]))
+            if resolved == _APPEND_ONLY_MODULE:
                 return True
     return False
 
@@ -283,10 +332,11 @@ def _door_scan_files():
 
 def _non_python_script_files(root: Path = _REPO_ROOT):
     """Every text file under `scripts/` that is not Python — shell scripts above all (KAN-1160).
-    The Python ones are read by `_door_scan_files` already."""
+    The Python ones, extensionless scripts with a Python shebang included, are parsed by
+    `_door_scan_files` already."""
 
     for path in sorted((root / "scripts").rglob("*")):
-        if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".py":
+        if not path.is_file() or "__pycache__" in path.parts or path.suffix == ".py" or _is_python_script(path):
             continue
         try:
             yield path.read_text(encoding="utf-8"), path.relative_to(root).as_posix()
@@ -301,7 +351,7 @@ def _door_offences(source: str, rel: str) -> list[str]:
     for name, allowed in _DOOR_NAMES.items():
         if name in named and rel not in allowed:
             offenders.append(f"{rel} names {name}")
-    if rel != _DOOR_REGISTRY_HOME and _names_door_registry(tree):
+    if rel != _DOOR_REGISTRY_HOME and _names_door_registry(tree, rel):
         offenders.append(f"{rel} names append_only.DOORS")
     return offenders
 
@@ -401,8 +451,21 @@ def test_the_door_registry_is_matched_only_as_append_only_s():
         "from app.core import append_only as ao\nao.DOORS\n",
         "import app.core.append_only as ao\nao.DOORS\n",
         "import app.core.append_only\napp.core.append_only.DOORS\n",
+        "from app import core\ncore.append_only.DOORS\n",
+        "from app.core.append_only import *\n",
     ):
         assert _door_offences(source, rel) == [f"{rel} names append_only.DOORS"], source
+    # Relative imports resolve against the module's own package.
+    core_rel = "app/core/probe.py"
+    for source in (
+        "from .append_only import DOORS\n",
+        "from . import append_only\nappend_only.DOORS\n",
+        "from ..core.append_only import DOORS\n",
+        "from .append_only import *\n",
+    ):
+        assert _door_offences(source, core_rel) == [f"{core_rel} names append_only.DOORS"], source
+    # A relative import of another package's `append_only` is not it.
+    assert _door_offences("from .append_only import DOORS\n", "app/sales/services/probe.py") == []
 
 
 def test_the_prefix_check_reads_a_shell_script(tmp_path):
@@ -411,6 +474,7 @@ def test_the_prefix_check_reads_a_shell_script(tmp_path):
     (tmp_path / "scripts" / "ops").mkdir(parents=True)
     (tmp_path / "scripts" / "ops" / "open-door.sh").write_text("psql -c \"SET LOCAL nexotec.door_audit_redaction = 'on'\"\n")
     (tmp_path / "scripts" / "fine.py").write_text("x = 1\n")
+    (tmp_path / "scripts" / "tool").write_text("#!/usr/bin/env python3\nx = 1\n")
     found = [
         offence for source, rel in _non_python_script_files(tmp_path) for offence in _prefix_offences(source, rel)
     ]
@@ -436,7 +500,7 @@ def test_the_door_guard_sees_an_alias_and_an_attribute():
         "db.execute(statement, {'n': door_setting(DOORS['audit_event'])})\n"
     )
     assert "door_setting" in _named(by_hand)
-    assert _names_door_registry(by_hand)
+    assert _names_door_registry(by_hand, "app/sales/services/probe.py")
 
 
 def test_the_guard_sees_a_raw_update():

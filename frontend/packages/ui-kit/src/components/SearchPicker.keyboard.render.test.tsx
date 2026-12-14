@@ -84,6 +84,8 @@ describe("SearchPicker keyboard (KAN-1155)", () => {
     await user.keyboard("{ArrowDown}");
     expect(activeRows(rows())).toEqual([rows()[0]]);
     expect(input).toHaveAttribute("aria-activedescendant", rows()[0].id);
+    // The field names the hit table it controls, so the active row is announced.
+    expect(input).toHaveAttribute("aria-controls", screen.getByTestId("hits").id);
 
     await user.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
     expect(activeRows(rows())).toEqual([rows()[2]]); // stops at the last hit

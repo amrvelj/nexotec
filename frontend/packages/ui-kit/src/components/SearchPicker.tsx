@@ -112,6 +112,8 @@ export function SearchPicker<T>({
         value={query}
         onChange={(event) => onQueryChange(event.currentTarget.value)}
         onKeyDown={onKeyDown}
+        // The hit table is the element the field controls, so the active row it names is announced.
+        aria-controls={hits.length > 0 ? `${rowIdPrefix}-hits` : undefined}
         aria-activedescendant={activeHit ? rowId(hitKey(activeHit)) : undefined}
         rightSection={searching ? <Loader size="xs" /> : null}
         error={error}
@@ -125,7 +127,7 @@ export function SearchPicker<T>({
       )}
       {hits.length > 0 && (
         <Paper withBorder radius="sm" mah={maxHeight} style={{ overflowY: "auto" }}>
-          <Table highlightOnHover verticalSpacing={6} data-testid={hitsTestId}>
+          <Table highlightOnHover verticalSpacing={6} data-testid={hitsTestId} id={`${rowIdPrefix}-hits`}>
             <Table.Tbody>
               {hits.map((hit, index) => {
                 const key = hitKey(hit);
