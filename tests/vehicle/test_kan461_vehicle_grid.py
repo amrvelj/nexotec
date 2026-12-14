@@ -88,8 +88,9 @@ def test_every_vehicle_grid_column_sorts():
 
 
 def test_the_kontrollschild_is_no_column():
-    """ADR-039, ADR-085: the plate register is not enumerable — no column, no
-    sort, no filter over it; the search box finds a plate by exact match."""
+    """No Kontrollschild column, sort or filter yet: ADR-361 lifted ADR-085's
+    not-enumerable rule, and the column comes with KAN-947 (KAN-1129 PR-4), which
+    inverts this test. Until then the search box finds a plate by exact match."""
 
     assert not any("plate" in name.lower() or "kontrollschild" in name.lower() for name in SPECS)
 

@@ -7,8 +7,9 @@ type Translate = (key: string) => string
 // KAN-461 PR-3 (ADR-179): the Vehicles grid on the shared list-query layer —
 // its filter fields, conditions and sortable headers are the served schema's
 // (`GET /v1/vehicle-mdm/grid-schema`), never a hand list. The Kontrollschild is
-// not one of them (ADR-039, ADR-085): the search box resolves a plate by exact
-// match, and the list is never filtered or sorted by one.
+// not one of them yet: ADR-361 lifted the not-enumerable rule, and its column,
+// sort and filter come with KAN-947 (KAN-1129 PR-4). Until then the search box
+// resolves a plate by exact match.
 
 /** The Vehicles grid's filter fields: every field the endpoint's served grid
  * schema lists, with the conditions it applies. Empty until the schema has
