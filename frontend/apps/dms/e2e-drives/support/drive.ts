@@ -96,12 +96,14 @@ export async function signIn(page: Page, user: DriveUser): Promise<void> {
  * script sets the value as the browser's own setter does and announces it with `input`, which is
  * what React's controlled field listens to.
  *
- * While the password is in the field, nothing runs that can fail the test: Playwright takes a red
- * test's page snapshot (`error-context.md`, copied into the record, every field's value in it) the
- * moment an `expect` fails or the test times out (second review of PR-1). So the click is bounded
- * well below the test's timeout and caught, the start page is waited for without `expect`, and only
- * once the field is empty again does a plain error go on. secretScan.ts fails a run whose record
- * holds a password all the same. */
+ * While the password is in the field, nothing may fail the test: Playwright takes a red test's page
+ * snapshot (`error-context.md`, copied into the record, every field's value in it) the moment an
+ * `expect` fails, and at teardown for any other failure - the test timeout included (reviews of
+ * PR-1). So, before the password is set, the test's timeout is extended by this sign-in's whole
+ * budget, which it then cannot outrun; the click and the wait for the start page are bounded and
+ * caught, never an `expect`; and only once the field is empty again does a plain error go on. If
+ * the field cannot be emptied, the page is closed first: a closed page leaves no snapshot.
+ * secretScan.ts fails a run whose record holds a password all the same. */
 export async function signInWith(page: Page, email: string, password: string): Promise<void> {
   await guardContext(page)
   await page.goto('/login')
@@ -110,6 +112,7 @@ export async function signInWith(page: Page, email: string, password: string): P
   expect(new URL(page.url()).origin).toBe(driveTarget().origin)
   await page.getByLabel('E-Mail-Adresse').fill(email)
   const field = page.getByLabel('Passwort')
+  test.info().setTimeout(test.info().timeout + SIGN_IN_BUDGET_MS)
   const signedIn = await (async () => {
     try {
       await setValue(field, password, SIGN_IN_WAIT_MS)
@@ -121,14 +124,21 @@ export async function signInWith(page: Page, email: string, password: string): P
     }
   })()
   if (!signedIn) {
-    await setValue(field, '', 2_000).catch(() => undefined)
+    const emptied = await setValue(field, '', CLEAR_WAIT_MS).then(
+      () => true,
+      () => false,
+    )
+    if (!emptied) await page.close().catch(() => undefined)
     throw new Error('The sign-in did not reach the start page: the login screen is still showing, or it refused.')
   }
   expectNoStrays(page)
 }
 
-// Long enough for staging's free instance to wake; together far below the test's timeout (180 s).
+// Long enough for staging's free instance to wake. The budget is what the window with the password
+// in the field may take at most - set, click, wait, empty - with a margin for the page's own work.
 const SIGN_IN_WAIT_MS = 30_000
+const CLEAR_WAIT_MS = 2_000
+const SIGN_IN_BUDGET_MS = 3 * SIGN_IN_WAIT_MS + CLEAR_WAIT_MS + 10_000
 
 async function setValue(field: ReturnType<Page['getByLabel']>, value: string, timeout?: number): Promise<void> {
   await field.evaluate(

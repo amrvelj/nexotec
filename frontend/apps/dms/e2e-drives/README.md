@@ -36,11 +36,12 @@ noted, and that a step which reached for one fails. It does not prove the servic
 
 **No password in the record.** Playwright writes a typed value into the step's title (`Fill "…"`)
 and the HTML record keeps it, so `signIn` sets the password by a page script and never types it, and
-traces stay off. While the password is in the field nothing runs that can fail the test: a red
-test's page snapshot (`error-context.md`, copied into the record) lists every field's value, and
-Playwright takes it the moment an `expect` fails. So a sign-in that does not reach the start page
-empties the field first and fails after; `harness/guard.harness.ts` lets one fail and reads what it
-left. `support/secretScan.ts`, the last reporter, fails the run
+traces stay off. While the password is in the field nothing may fail the test: a red test's page
+snapshot (`error-context.md`, copied into the record) lists every field's value, taken the moment an
+`expect` fails or at teardown for any other failure, the test timeout included. So `signInWith`
+first extends the test's timeout by the sign-in's whole budget, waits without `expect`, and fails
+only once the field is empty again (or the page closed); `harness/guard.harness.ts` lets a sign-in
+fail, once with the test's time nearly spent, and reads what it left. `support/secretScan.ts`, the last reporter, fails the run
 (exit code 1) when a password turns up in a step, an error, an attachment or a file of the record.
 The record itself was written before and may show green: whatever keeps or publishes a record
 reads the exit code first.

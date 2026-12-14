@@ -57,6 +57,11 @@ test('Der Schutz: ein Schritt, der eine andere Adresse sucht, schlägt fehl', as
 // A sign-in that fails, left to fail its test as a red drive would - so Playwright writes the red
 // test's page snapshot (`error-context.md`) - and then a second test reads what the first one wrote.
 // Serial, in one worker: the second needs the first's output folder.
+const NEVER_SIGNS_IN = `<main><h1>Anmelden</h1>
+  <label>E-Mail-Adresse <input type="email"></label>
+  <label>Passwort <input type="password"></label>
+  <button type="button">Anmelden</button></main>`
+
 test.describe.serial('Die Anmeldung scheitert', () => {
   const password = 'Harness-Pw-7319!'
   let failedOutput = ''
@@ -65,24 +70,35 @@ test.describe.serial('Die Anmeldung scheitert', () => {
     test.fail()
     failedOutput = testInfo.outputDir
     // A login screen that never signs anybody in.
-    await page.route('**/login', (route) =>
-      route.fulfill({
-        contentType: 'text/html',
-        body: `<main><h1>Anmelden</h1>
-          <label>E-Mail-Adresse <input type="email"></label>
-          <label>Passwort <input type="password"></label>
-          <button type="button">Anmelden</button></main>`,
-      }),
-    )
+    await page.route('**/login', (route) => route.fulfill({ contentType: 'text/html', body: NEVER_SIGNS_IN }))
     await signInWith(page, 'harness@drive-guard.invalid', password)
   })
 
   test('steht das Passwort nirgends, auch nicht im Bild der roten Seite', async () => {
-    const written = filesUnder(failedOutput)
+    expectNoPasswordIn(failedOutput)
+  })
+
+  // The same, when the test's own timeout is nearly spent as the sign-in begins: the timeout may
+  // not fire while the password is in the field (third review of PR-1).
+  test('eine Anmeldung kurz vor dem Ende der Testzeit (rot erwartet)', async ({ page }, testInfo) => {
+    test.fail()
+    test.setTimeout(8_000)
+    failedOutput = testInfo.outputDir
+    await page.route('**/login', (route) => route.fulfill({ contentType: 'text/html', body: NEVER_SIGNS_IN }))
+    await page.waitForTimeout(5_000) // the steps of the day before it
+    await signInWith(page, 'harness@drive-guard.invalid', password)
+  })
+
+  test('steht das Passwort auch dann nirgends', async () => {
+    expectNoPasswordIn(failedOutput)
+  })
+
+  function expectNoPasswordIn(folder: string): void {
+    const written = filesUnder(folder)
     // The red test left its page snapshot: the check below reads a file that exists.
     expect(written.some((file) => file.endsWith('error-context.md'))).toBe(true)
     expect(written.filter((file) => readFileSync(file).includes(password))).toEqual([])
-  })
+  }
 })
 
 function filesUnder(folder: string): string[] {
