@@ -30,8 +30,30 @@ through `|| true`, and docker compose's may run it locally. What it does:
 - accepts each current version of the legal texts (ToS, DPA) for the Betrieb as a system entry
   (KAN-962 D4, Anto, 2026-12-10): KAN-345's system path, so no person is named and no click is made
   in anybody's name; the audit entry has no actor and says why. A version published later is
-  accepted by the next deploy (or the next reset, KAN-962 PR-4); until then its Geschäftsführer is
+  accepted by the next deploy (or the next reset, KAN-962 PR-5); until then its Geschäftsführer is
   prompted at sign-in, within the version's grace period (30 days).
+
+- creates the rest of its staff (KAN-962 PR-3; Anto: a garage often has about ten people): seven
+  more users through the same system path, left «invited» and never mailed (nobody reads these
+  addresses) - they have no password and cannot sign in; they are there so the planner, the
+  workshop and the lists look like a garage's;
+
+- sets the Betrieb up (KAN-962 PR-3) as its Geschäftsführer would in Dealer Administration, through
+  the application's own API, in this process, signed in as him: what the setup checklist still
+  misses (logo, VAT, bank account, number ranges, opening hours, the settings it names), three
+  labour categories with a rate, two service packages, six people in the planner with their working
+  hours, five workplaces. Each request is the screen's own: the same checks, audit rows and events,
+  with the Geschäftsführer as their actor. It writes only what the checklist misses, and adds to
+  each list (labour categories, service packages, people in the planner, workplaces) only while
+  every entry in it is one the seed writes, so a run that stopped halfway is finished by the next;
+  an entry of the Betrieb's own (added, or one of the seed's renamed) makes the list the Betrieb's,
+  left as it is, and one switched off counts as there (one of the seed's removed from a list that
+  holds only the seed's comes back: a removed entry cannot be told from one not yet written). It
+  never changes what exists. Nexotec's starting sets (article groups, units, technician and
+  workplace types) arrive, as for every Betrieb, with the next delivery of events:
+  the seed delivers none, because a delivery delivers every Betrieb's events, not this one's
+  (KAN-952). A request the application refuses stops the run (exit 1), naming the step; what was
+  written before it stays.
 
 The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
 audit row): a Betrieb that only shares the name is never touched.
@@ -40,16 +62,20 @@ The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betr
 nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
 connection is configured for it.
 
-Not here yet (KAN-962, the next pull requests): the complete set-up and sample records, the reset,
-and drain on demand by its Geschäftsführer. Signing in: `scripts/dev/staging-session`.
+Not here yet (KAN-962, the next pull requests): sample records, the reset, and drain on demand by
+its Geschäftsführer. Signing in: `scripts/dev/staging-session`.
 """
 
+import contextlib
+import logging
 import os
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.audit import list_audit_events, record_audit_event
 from app.core.auth import AccessRole
@@ -57,7 +83,7 @@ from app.core.config import get_settings
 from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityError
 from app.core.i18n import SwissLanguage
 from app.core.permissions import ModuleCode
-from app.db import SessionLocal
+from app.db import SessionLocal, get_db, get_session_factory
 from app.platform.identity.models.auth_event import AuthEventKind
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
@@ -79,6 +105,11 @@ from app.platform.organisation.schemas.dealership import DealershipAddress, Deal
 from app.platform.organisation.services import dealership as dealership_service
 from app.platform.organisation.services import entitlement as entitlement_service
 from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
+
+if TYPE_CHECKING:
+    import httpx
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
 
 LEGAL_NAME = "Claude Testgarage AG"
 # A valid Swiss UID (check digit 6) that names no real company: the register gives no UID 999.999.99x.
@@ -139,6 +170,101 @@ USERS = (
         False,
     ),
 )
+
+
+@dataclass(frozen=True)
+class StaffMember:
+    """One of the seven people beside the three test users (KAN-962 PR-3): invited, never mailed, no
+    password. `in_planner`: a technician the planner books."""
+
+    first_name: str
+    last_name: str
+    role: UserRole
+    access_roles: tuple[AccessRole, ...]
+    in_planner: bool
+
+    @property
+    def email(self) -> str:
+        return f"{self.first_name.lower()}.{self.last_name.lower()}@{EMAIL_DOMAIN}"
+
+
+STAFF = (
+    StaffMember("Marco", "Brunner", UserRole.TECHNICIAN, (AccessRole.TECHNICIAN,), True),  # the workshop's head
+    StaffMember("Luca", "Meier", UserRole.TECHNICIAN, (AccessRole.TECHNICIAN,), True),
+    StaffMember("Nina", "Frei", UserRole.TECHNICIAN, (AccessRole.TECHNICIAN,), True),
+    StaffMember("Reto", "Huber", UserRole.TECHNICIAN, (AccessRole.TECHNICIAN,), True),  # diagnosis
+    StaffMember("Jan", "Steiner", UserRole.TECHNICIAN, (AccessRole.TECHNICIAN,), True),  # apprentice
+    StaffMember("Sara", "Baumann", UserRole.PARTS, (AccessRole.PARTS,), False),
+    StaffMember("Elena", "Rossi", UserRole.FINANCE_MANAGER, (AccessRole.FINANCE,), False),
+)
+
+# The set-up (KAN-962 PR-3): what the Geschäftsführer enters in Dealer Administration.
+VAT_RATE = "8.1"
+VAT_NUMBER = UID + " MWST"
+BUSINESS_EMAIL = "info@" + EMAIL_DOMAIN
+# The Swiss IBAN standard's example account (the tests use it too): valid, and nobody's.
+BANK_ACCOUNT = {
+    "accountHolder": LEGAL_NAME,
+    "bankName": "Testbank AG",
+    "iban": "CH9300762011623852957",
+    "qrReferenceType": "non",
+    "isDefault": True,
+}
+LOGO_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="160" viewBox="0 0 600 160">'
+    b'<rect width="600" height="160" rx="16" fill="#1F4E79"/>'
+    b'<text x="300" y="100" font-family="Helvetica, Arial, sans-serif" font-size="56" font-weight="700" '
+    b'fill="#FFFFFF" text-anchor="middle">Claude Testgarage</text></svg>'
+)
+# Monday to Friday with a lunch break, Saturday morning; weekday 1 is Monday.
+OPENING_HOURS = [
+    {"weekday": day, "opensAt": "07:30", "closesAt": "12:00", "secondOpensAt": "13:15", "secondClosesAt": "18:00"}
+    for day in range(1, 6)
+] + [{"weekday": 6, "opensAt": "08:00", "closesAt": "12:00"}]
+WORKING_HOURS = [
+    {"weekday": day, "startsAt": "07:30", "endsAt": "12:00", "secondStartsAt": "13:15", "secondEndsAt": "17:30"}
+    for day in range(1, 6)
+]
+# The settings the setup checklist names, in the order they are written (the slot is a multiple of the grid).
+SETTING_VALUES: dict[str, dict[str, str]] = {
+    "labour_rates.rates_entered": {"choice": "net"},
+    "parts.prices_entered": {"choice": "net"},
+    "planning.grid_minutes": {"number": "15"},
+    "planning.slot_minutes": {"number": "30"},
+}
+# Checklist items Nexotec's starting sets complete, with the next delivery of events.
+STARTING_SET_ITEMS = frozenset({"parts_article_groups"})
+LABOUR_RATES = (("Mechanik", "165.00"), ("Diagnose und Elektrik", "185.00"), ("Carrosserie", "155.00"))
+# Each labour position names its category by name; time in hours.
+SERVICE_PACKAGES: tuple[dict[str, Any], ...] = (
+    {
+        "name": "Service 15'000 km",
+        "positions": [
+            {"kind": "labour", "text": "Service nach Herstellervorgabe", "category": "Mechanik", "time": "1.5"},
+            {
+                "kind": "labour",
+                "text": "Bremsen, Reifen und Licht prüfen",
+                "category": "Mechanik",
+                "time": "0.5",
+                "checkNeeded": True,
+            },
+            {"kind": "text", "text": "Motoröl und Filter nach Herstellervorgabe"},
+        ],
+    },
+    {
+        "name": "Bremsbeläge vorne ersetzen",
+        "positions": [
+            {
+                "kind": "labour",
+                "text": "Bremsbeläge und Bremsscheiben vorne ersetzen",
+                "category": "Mechanik",
+                "time": "1.0",
+                "checkNeeded": True,
+            },
+        ],
+    },
+)
+WORKPLACES = ("Hebebühne 1", "Hebebühne 2", "Hebebühne 3", "Diagnoseplatz", "Waschplatz")
 
 
 def _environment() -> str:
@@ -224,9 +350,9 @@ def _keep_mfa_off(db: Session, dealership: Dealership) -> None:
     print("Switched MFA enforcement off for the test business again (it was on).")
 
 
-def _ensure_user(db: Session, dealership: Dealership, spec: TestUser) -> tuple[User, bool] | str:
-    """The user, active, and whether this run created them; a string refuses (an address another
-    Betrieb's user holds is never taken over)."""
+def _ensure_user(db: Session, dealership: Dealership, spec: TestUser | StaffMember) -> tuple[User, bool] | str:
+    """The user, and whether this run created them; a string refuses (an address another Betrieb's
+    user holds is never taken over). A test user is made active; a staff member stays invited."""
     existing = identity.find_user_by_email(db, spec.email)
     if existing is not None:
         if existing.tenant_id != dealership.id:
@@ -241,12 +367,19 @@ def _ensure_user(db: Session, dealership: Dealership, spec: TestUser) -> tuple[U
             email=spec.email,
             role=spec.role,
             access_roles=list(spec.access_roles),
-            is_dealer_manager=spec.is_dealer_manager,
+            is_dealer_manager=isinstance(spec, TestUser) and spec.is_dealer_manager,
         ),
         actor_id=None,
         actor_roles=frozenset({AccessRole.PLATFORM_ADMIN}),
         system_reason=AUDIT_REASON,
     )
+    if isinstance(spec, StaffMember):
+        # No invitation either (the route mails one; the service does not): nobody reads this
+        # address, and a staff member here never signs in. Invited is what they are.
+        db.commit()
+        db.refresh(user)
+        print(f"Created the staff member {spec.email}, invited and not mailed (id={user.id}).")
+        return user, True
     # No invitation: nobody reads this address. The seed activates the user in the invitation's
     # place, on the row, as the local demo account's seed does (FR-AU-10's bootstrap exception,
     # ADR-310), audited like the status change the acceptance would have made.
@@ -350,6 +483,333 @@ def _accept_legal_texts(db: Session, dealership: Dealership) -> str | None:
     return None
 
 
+class _Refused(Exception):
+    """A set-up request the application refused: the step and the application's own message (or
+    the seed's, where the answer is not a refusal the seed can act on)."""
+
+    def __init__(self, step: str, response: "httpx.Response", message: str | None = None) -> None:
+        if message is None:
+            try:
+                message = response.json()["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                message = response.text[:200]
+        super().__init__(f"{step}: {response.status_code} {message}")
+
+
+class _Api:
+    """The Geschäftsführer's requests to the application, as its screens make them. A status other
+    than the expected one is a refusal (`_Refused`)."""
+
+    def __init__(self, client: "TestClient", dealership_id: object) -> None:
+        self.client = client
+        self.betrieb = f"/v1/dealerships/{dealership_id}"
+
+    def call(self, step: str, method: str, path: str, *, ok: int = 200, **request: Any) -> Any:
+        response = self.client.request(method, path, **request)
+        if response.status_code != ok:
+            raise _Refused(step, response)
+        return response.json()
+
+    def get(self, step: str, path: str) -> Any:
+        return self.call(step, "GET", self.betrieb + path)
+
+
+def _load_application() -> "tuple[type[TestClient], FastAPI]":
+    """The test client and the application, imported here, not with the module: should either fail
+    to load, only the set-up stops (`_set_up` says why), and the users, their passwords and the
+    legal texts before it are still kept on every deploy."""
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app as application
+
+    return TestClient, application
+
+
+# The set-up's two dependency overrides are these module-level functions, never closures made per
+# run: FastAPI keeps every dependency callable it has seen in `lru_cache`s keyed by the callable,
+# also after the override is gone, so a closure would keep its run's session factory and engine
+# alive for the rest of the process (KAN-1140, the same fault in the tests' `client` fixture). The
+# run's factory sits in `_SET_UP_SESSION_FACTORY` only while the set-up signs in and writes.
+_SET_UP_SESSION_FACTORY: list[sessionmaker[Session]] = []
+
+
+def _set_up_session_factory() -> sessionmaker[Session]:
+    return _SET_UP_SESSION_FACTORY[-1]
+
+
+def _set_up_db() -> Iterator[Session]:
+    db = _set_up_session_factory()()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@contextlib.contextmanager
+def _signed_in_as_manager(
+    test_client: "type[TestClient]", application: "FastAPI", password: str
+) -> "Iterator[TestClient]":
+    """The application in this process, its database the seed's (`SessionLocal`), signed in as the
+    Geschäftsführer with his password - the sign-in a person makes, with no second factor (this
+    Betrieb's users have none) - and signed out again at the end. The request log is kept quiet:
+    the seed says what it did."""
+
+    # Not `with TestClient(...)`: that would start the application's own background runners.
+    client = test_client(application, base_url="https://testserver")
+    saved = dict(application.dependency_overrides)
+    _SET_UP_SESSION_FACTORY.append(SessionLocal)
+    application.dependency_overrides[get_db] = _set_up_db
+    application.dependency_overrides[get_session_factory] = _set_up_session_factory
+    quiet = [logging.getLogger(name) for name in ("app.http", "httpx")]
+    levels = [logger.level for logger in quiet]
+    for logger in quiet:
+        logger.setLevel(logging.WARNING)
+    try:
+        response = client.post("/v1/auth/login", json={"email": USERS[0].email, "password": password})
+        if response.status_code == 200 and response.json().get("mfaRequired"):
+            # Enforcement is off for this Betrieb, but a factor someone enrolled for him is still asked.
+            raise _Refused(
+                "Signing in as the Geschäftsführer",
+                response,
+                "he has a second factor enrolled, and the set-up signs in with his password alone",
+            )
+        if response.status_code != 200 or not response.json().get("session"):
+            raise _Refused("Signing in as the Geschäftsführer", response)
+        yield client
+    finally:
+        try:
+            client.post("/v1/auth/logout")
+        finally:  # a sign-out that raises still leaves the application as the set-up found it
+            client.close()
+            for logger, level in zip(quiet, levels, strict=True):
+                logger.setLevel(level)
+            application.dependency_overrides.clear()
+            application.dependency_overrides.update(saved)
+            _SET_UP_SESSION_FACTORY.pop()
+
+
+def _business(api: _Api, missing: set[str]) -> None:
+    """The checklist's logo, VAT, bank account, number ranges and opening hours, where missing."""
+    if "branding" in missing:
+        branding = api.get("Reading the branding", "/branding")
+        api.call(
+            "Uploading the logo",
+            "PUT",
+            api.betrieb + "/branding/assets/primary",
+            content=LOGO_SVG,
+            headers={"Content-Type": "image/svg+xml", "If-Match": str(branding["version"])},
+        )
+        print("Uploaded the test business's logo.")
+    if "vat_and_rounding" in missing:
+        # Only what is missing: a Betrieb that never set its VAT gets a garage's (liable, the rate, the
+        # number); one that set some of it keeps what it set.
+        details = api.get("Reading the business details", "")
+        change: dict[str, Any] = {}
+        if details.get("vatRate") is None:
+            change["vatRate"] = VAT_RATE
+            if not details.get("vatLiable") and not (details.get("vatNumber") or "").strip():
+                change["vatLiable"] = True
+        if (details.get("vatLiable") or change.get("vatLiable")) and not (details.get("vatNumber") or "").strip():
+            change["vatNumber"] = VAT_NUMBER
+        if change.keys() & {"vatLiable", "vatNumber"}:
+            change["confirmation"] = True  # the screen asks for it before a VAT detail changes
+        if not details.get("email"):
+            change["email"] = BUSINESS_EMAIL
+        if change:
+            api.call("Setting VAT", "PATCH", api.betrieb, json=change, headers={"If-Match": str(details["version"])})
+            print(f"Set the business details that were missing: {', '.join(k for k in change if k != 'confirmation')}.")
+        settings = api.get("Reading the business settings", "/settings")
+        if settings.get("cashRounding") is None:
+            api.call(
+                "Setting the cash rounding",
+                "PATCH",
+                api.betrieb + "/settings",
+                json={"cashRounding": "0.05"},
+                headers={"If-Match": str(settings["version"])},
+            )
+            print("Set the cash rounding to 0.05.")
+    if "bank_account" in missing:
+        api.call("Adding the bank account", "POST", api.betrieb + "/bank-accounts", ok=201, json=BANK_ACCOUNT)
+        print("Added the bank account.")
+    if "number_ranges" in missing:
+        api.call("Confirming the number ranges", "POST", api.betrieb + "/number-range-confirmations", ok=201)
+        print("Confirmed the number ranges.")
+    if "location_opening_hours" in missing:
+        location = api.get("Reading the locations", "/locations")["items"][0]
+        api.call(
+            "Setting the opening hours",
+            "PUT",
+            f"{api.betrieb}/locations/{location['id']}/opening-hours",
+            json={"perDepartment": False, "hours": OPENING_HOURS},
+            headers={"If-Match": str(location["version"])},
+        )
+        print("Set the opening hours.")
+
+
+def _settings(api: _Api, missing: set[str]) -> None:
+    """Each setting the checklist names and misses, with its value from SETTING_VALUES."""
+    for key, value in SETTING_VALUES.items():
+        if key not in missing:
+            continue
+        area = api.get(f"Reading the settings of {key}", f"/setting-areas/{key.split('.')[0]}")
+        slot = next(item["dealership"] for item in area["settings"] if item["declaration"]["key"] == key)
+        api.call(
+            f"Setting {key}",
+            "PUT",
+            f"{api.betrieb}/setting-values/{key}",
+            json={"value": value},
+            headers={"If-Match": str(slot["version"])},
+        )
+        print(f"Set {key}.")
+
+
+# Each list below is the seed's while every entry in it is one the seed writes: the seed then adds
+# what is missing, so a run that stopped halfway is finished by the next. An entry of the Betrieb's
+# own (one it added, or one of the seed's it renamed) makes the list the Betrieb's: left as it is.
+
+
+def _labour_rates(api: _Api, location_id: str) -> dict[str, str]:
+    """The labour categories, each with a rate from today; the categories' ids by name."""
+    listed = api.get("Reading the labour rates", "/labour-rate-categories")
+    categories = {category["name"]: category for category in listed["items"]}
+    ids = {name: category["id"] for name, category in categories.items()}
+    if not categories.keys() <= {name for name, _ in LABOUR_RATES}:
+        return ids
+    for name, amount in LABOUR_RATES:
+        category = categories.get(name)
+        if category is None:
+            category = api.call(
+                f"Adding the labour category {name}",
+                "POST",
+                api.betrieb + "/labour-rate-categories",
+                ok=201,
+                json={"name": name},
+            )
+            ids[name] = category["id"]
+        if not category["rates"]:
+            api.call(
+                f"Adding the rate of {name}",
+                "POST",
+                f"{api.betrieb}/labour-rate-categories/{category['id']}/rates",
+                ok=201,
+                json={"amount": amount, "entered": "net", "locationId": location_id, "validFrom": listed["today"]},
+            )
+            print(f"Set the labour rate {name}: CHF {amount} an hour, without VAT.")
+    return ids
+
+
+def _service_packages(api: _Api, category_ids: dict[str, str]) -> None:
+    """The service packages, with the labour categories they name."""
+    names = {p["name"] for p in api.get("Reading the service packages", "/aftersales/service-packages")["items"]}
+    if not names <= {package["name"] for package in SERVICE_PACKAGES}:
+        return
+    for package in SERVICE_PACKAGES:
+        if package["name"] in names:
+            continue
+        named = {position["category"] for position in package["positions"] if "category" in position}
+        if not named <= category_ids.keys():
+            print(
+                f"Service package «{package['name']}» not added: the business has no labour category {', '.join(sorted(named))}."
+            )
+            continue
+        positions = []
+        for position in package["positions"]:
+            written = {key: value for key, value in position.items() if key != "category"}
+            if "category" in position:
+                written |= {"labourCategoryId": category_ids[position["category"]], "timeUnit": "hours"}
+            positions.append(written)
+        api.call(
+            f"Adding the service package {package['name']}",
+            "POST",
+            api.betrieb + "/aftersales/service-packages",
+            ok=201,
+            json={"name": package["name"], "positions": positions},
+        )
+        print(f"Added the service package «{package['name']}».")
+
+
+def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
+    """The technicians as people in the planner, each with working hours, and the workplaces."""
+    # Inactive ones too: one the Betrieb switched off is still its entry, and the application keeps
+    # its name and its person taken, so adding it again would be refused.
+    resources = api.get("Reading the planner", "/planning/resources?includeInactive=true")["items"]
+    people = {resource["userId"]: resource for resource in resources if resource["kind"] == "person"}
+    if people.keys() <= {str(user.id) for user in technicians}:
+        for user in technicians:
+            person = people.get(str(user.id))
+            if person is None:
+                person = api.call(
+                    f"Adding {user.email} to the planner",
+                    "POST",
+                    api.betrieb + "/planning/resources",
+                    ok=201,
+                    json={"kind": "person", "userId": str(user.id), "locationId": location_id},
+                )
+                print(f"Added {user.first_name} {user.last_name} to the planner.")
+            if not person["workingHours"]:
+                api.call(
+                    f"Setting the working hours of {user.email}",
+                    "PUT",
+                    f"{api.betrieb}/planning/resources/{person['id']}/working-hours",
+                    json={"days": WORKING_HOURS},
+                    headers={"If-Match": str(person["version"])},
+                )
+                print(f"Set {user.first_name} {user.last_name}'s working hours.")
+    places = {resource["name"] for resource in resources if resource["kind"] == "workplace"}
+    if places <= set(WORKPLACES):
+        for name in WORKPLACES:
+            if name not in places:
+                api.call(
+                    f"Adding the workplace {name}",
+                    "POST",
+                    api.betrieb + "/planning/resources",
+                    ok=201,
+                    json={"kind": "workplace", "name": name, "locationId": location_id},
+                )
+                print(f"Added the workplace {name}.")
+
+
+def _set_up(dealership: Dealership, password: str, technicians: list[User]) -> str | None:
+    """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3). None when the
+    setup checklist is complete but for what the starting sets bring; else why not."""
+    try:
+        test_client, application = _load_application()
+    except ImportError as failure:
+        return f"The set-up could not load the application: {failure}; the users and the legal texts are kept."
+    try:
+        with _signed_in_as_manager(test_client, application, password) as client:
+            api = _Api(client, dealership.id)
+            missing = {
+                item["code"]
+                for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]
+                if not item["complete"]
+            }
+            _business(api, missing)
+            _settings(api, missing)
+            location_id = api.get("Reading the locations", "/locations")["items"][0]["id"]
+            _service_packages(api, _labour_rates(api, location_id))
+            _planner(api, location_id, technicians)
+            still = {
+                item["code"]
+                for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]
+                if not item["complete"]
+            }
+    except _Refused as refusal:
+        return f"The set-up stopped at {refusal}; what it wrote before stays, and the next run goes on from there."
+    if still - STARTING_SET_ITEMS:
+        return (
+            f"After the set-up the setup checklist still misses {', '.join(sorted(still - STARTING_SET_ITEMS))}: "
+            "an item this seed writes nothing for, or a list the business made its own without it."
+        )
+    if still:
+        print(
+            f"Waiting for Nexotec's starting sets ({', '.join(sorted(still))}): they arrive with the next "
+            "delivery of events."
+        )
+    return None
+
+
 def main() -> None:
     environment = _environment()
     if environment not in LOCAL_ENVIRONMENTS and environment != STAGING_ENVIRONMENT:
@@ -384,8 +844,24 @@ def main() -> None:
             if refusal:
                 print(f"{spec.password_var} was not applied: {refusal}")
                 sys.exit(1)
+        technicians = [users["TECHNICIAN"]]
+        for member in STAFF:
+            outcome = _ensure_user(db, dealership, member)
+            if isinstance(outcome, str):
+                print(outcome)
+                sys.exit(1)
+            staff_user, was_created = outcome
+            if was_created:
+                new_users.append(staff_user)
+            # One the Betrieb has since deactivated is left out of the planner, as it would be.
+            if member.in_planner and staff_user.status in (UserStatus.INVITED, UserStatus.ACTIVE):
+                technicians.append(staff_user)
         _finish(db, dealership, users["MANAGER"], new_users)
         refusal = _accept_legal_texts(db, dealership)
+        if refusal:
+            print(refusal)
+            sys.exit(1)
+        refusal = _set_up(dealership, passwords["MANAGER"], technicians)
         if refusal:
             print(refusal)
             sys.exit(1)

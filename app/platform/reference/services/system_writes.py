@@ -15,8 +15,9 @@ def system_write_reason(actor_id: uuid.UUID | None, system_reason: str | None) -
     KAN-962 D4 (Anto, 2026-12-10) `accept_legal_document`, the test Betrieb's
     acceptance of the legal texts, which is not a create. A seed or a
     script that runs before any user exists writes with `actor_id=None` and a
-    `system_reason`; the rows and the `create` audit row then carry no actor,
-    and the audit row's `reason` says which system wrote it. A caller passes
+    `system_reason`; the rows and their audit row (`create`, or `accept`
+    for a legal text) then carry no actor, and the audit row's `reason` says
+    which system wrote it. A caller passes
     exactly one of the two: an actor with a system reason, or neither, is a
     programming error (ValueError), never a silent system write. No route
     takes this path — the routes pass the principal's id, and

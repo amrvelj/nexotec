@@ -283,8 +283,9 @@ describe('the reason table', () => {
   // one), so a new reason ships with its four sentences. The same literal
   // also names why a session ended or a login failed in an auth event's
   // details, and why a contract confirmation was logged — never a refusal
-  // body, so never on screen; those are listed by name, with where each is
-  // raised, in notARefusalReasons.json.
+  // body, so never on screen; and a refusal no SPA request can reach (a path
+  // only a seed or another context's call takes). Those are listed by name,
+  // with where each is raised, in notARefusalReasons.json.
   //
   // KAN-679: a backend-only change never runs this file (scripts/dev/check
   // picks the frontend lane by a frontend/ diff), so

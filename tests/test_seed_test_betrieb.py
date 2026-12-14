@@ -3,11 +3,16 @@ Testgarage AG» and its three users, who sign in with a password and no second f
 the real main() against the test database, as tests/test_seed_staging_demo.py does for the demo
 seed: create, no-op, reconcile, refuse; then the boundary between the test Betrieb and the demo one.
 KAN-962 D4 (Anto, 2026-12-10): the seed accepts the current legal texts as a system entry.
+KAN-962 PR-3: it sets the Betrieb up through the application as its Geschäftsführer, and adds the
+rest of the staff; the last section's tests read that set-up and run a workshop order on it.
 """
 
 import datetime as dt
+import gc
 import pathlib
+import time
 import uuid
+import weakref
 
 import pytest
 import yaml
@@ -22,8 +27,10 @@ from app.integration.models.connection import IntegrationConnection
 from app.inventory.models.stock_item import StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.stock_item import create_stock_item
+from app.main import app as fastapi_app
+from app.outbox_drain import drain_pending_events
 from app.platform import reconciliation as platform_reconciliation
-from app.platform.identity.models.auth_event import AuthEvent
+from app.platform.identity.models.auth_event import AuthEvent, AuthEventKind
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
 from app.platform.identity.models.legal import LegalAcceptance, LegalDocumentType
@@ -33,6 +40,7 @@ from app.platform.organisation.models.dealership import Dealership, DealershipSt
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from scripts import seed_staging_demo, seed_test_betrieb
 from tests import setup_checklist_support as checklist
+from tests.conftest import _create_all, _make_engine, release_engine
 from tests.identity_support import create_dealership
 from tests.vin_support import unique_vin
 
@@ -111,6 +119,20 @@ def _counts(db_session) -> tuple[int, ...]:
         db_session.scalar(select(func.count()).select_from(model))
         for model in (Dealership, User, Credential, AuditEvent, OutboxMessage, AuthEvent)
     )
+
+
+def _collected(ref: weakref.ref, seconds: float = 2.0) -> bool:
+    """Whether `ref`'s object is collected within `seconds` (a TestClient's portal thread can hold
+    a frame a moment after the last request; a kept reference never clears)."""
+
+    deadline = time.monotonic() + seconds
+    while True:
+        gc.collect()
+        if ref() is None:
+            return True
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.05)
 
 
 def _mfa_enforced(db_session, dealership: Dealership) -> bool:
@@ -267,13 +289,24 @@ def test_a_betrieb_holding_the_uid_that_the_seed_did_not_create_stops_the_run(se
 # --- later runs -------------------------------------------------------------------------------
 
 
-def test_a_second_run_writes_nothing(seed, db_session):
+def test_a_second_run_writes_nothing_but_the_geschaeftsfuehrers_sign_in_and_out(seed, db_session):
+    """The set-up (PR-3) signs in as the Geschäftsführer on every run and out again: those two auth
+    events are all a second run writes."""
+
     seed()
     before = _counts(db_session)
+    seen = {event.id for event in db_session.scalars(select(AuthEvent))}
 
     seed()
 
-    assert _counts(db_session) == before
+    assert _counts(db_session)[:-1] == before[:-1]
+    manager = _user(db_session, "MANAGER").id
+    new = [
+        (e.kind, e.user_id)
+        for e in db_session.scalars(select(AuthEvent).order_by(AuthEvent.occurred_at))
+        if e.id not in seen
+    ]
+    assert new == [(AuthEventKind.LOGIN_SUCCEEDED, manager), (AuthEventKind.SESSION_REVOKED, manager)]
 
 
 def test_a_rotated_password_takes_effect_on_the_next_run_and_the_old_one_stops(seed, db_session, client):
@@ -353,8 +386,7 @@ def test_a_password_the_policy_refuses_exits_1_before_anything_is_written(seed, 
 
 
 @pytest.mark.parametrize("error", ["BadRequestError", "UnprocessableEntityError"])
-def test_a_password_the_change_refuses_exits_1_and_keeps_what_was_written(seed, db_session, capsys, monkeypatch,
-                                                                         error):
+def test_a_password_the_change_refuses_exits_1_and_keeps_what_was_written(seed, db_session, capsys, monkeypatch, error):
     """A refusal inside identity.set_password (a reused password; the Betrieb's trade name added since
     the policy check) comes after earlier writes: the run stops, names the variable, never the
     password, and leaves no traceback (KAN-962 review)."""
@@ -518,3 +550,406 @@ def test_every_staging_deploy_runs_the_seed_without_stopping_the_start():
             "key": f"DMS_TEST_BETRIEB_{key}_PASSWORD",
             "sync": False,
         }
+
+
+# --- the set-up (PR-3): through the application, as the Geschäftsführer ---------------------------
+#
+# The seed signs in as the test Geschäftsführer, in its own process, and makes the requests Dealer
+# Administration's screens make. These tests read the result the way the screens do; the last one
+# takes a workshop order from reception to «Rechnungsbereit» on what the seed set up, as the exit
+# criterion's unattended run will.
+
+EXPECTED_TECHNICIANS = 1 + sum(member.in_planner for member in seed_test_betrieb.STAFF)
+
+
+def _manager(client, db_session) -> tuple[str, dict[str, str]]:
+    """The Betrieb's path and the Geschäftsführer's signed-in headers."""
+    headers = _session(client, seed_test_betrieb.USERS[0].email, PASSWORDS["MANAGER"])
+    return f"/v1/dealerships/{_betrieb(db_session).id}", headers
+
+
+def _get(client, path: str, headers: dict[str, str]) -> dict:
+    response = client.get(path, headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _missing(client, betrieb: str, headers: dict[str, str]) -> set[str]:
+    items = _get(client, betrieb + "/setup-checklist", headers)["items"]
+    return {item["code"] for item in items if not item["complete"]}
+
+
+def test_the_set_up_completes_the_setup_checklist_but_for_what_the_starting_sets_bring(
+    seed, db_session, client, engine
+):
+    seed()
+    betrieb, headers = _manager(client, db_session)
+
+    assert _missing(client, betrieb, headers) == seed_test_betrieb.STARTING_SET_ITEMS
+
+    # Nexotec's starting sets arrive with a delivery of events, as for every Betrieb.
+    drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
+    assert _missing(client, betrieb, headers) == set()
+
+
+def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, client):
+    seed()
+    betrieb, headers = _manager(client, db_session)
+
+    categories = _get(client, betrieb + "/labour-rate-categories", headers)["items"]
+    assert {(c["name"], len(c["rates"])) for c in categories} == {
+        (name, 1) for name, _ in seed_test_betrieb.LABOUR_RATES
+    }
+    packages = _get(client, betrieb + "/aftersales/service-packages", headers)["items"]
+    assert {p["name"] for p in packages} == {p["name"] for p in seed_test_betrieb.SERVICE_PACKAGES}
+    resources = _get(client, betrieb + "/planning/resources", headers)["items"]
+    people = [r for r in resources if r["kind"] == "person"]
+    assert len(people) == EXPECTED_TECHNICIANS
+    assert all(len(person["workingHours"]) == 5 for person in people), "Monday to Friday"
+    assert {r["name"] for r in resources if r["kind"] == "workplace"} == set(seed_test_betrieb.WORKPLACES)
+    details = _get(client, betrieb, headers)
+    assert (details["vatLiable"], details["vatRate"], details["vatNumber"]) == (
+        True,
+        "8.10",
+        seed_test_betrieb.VAT_NUMBER,
+    )
+
+
+def test_ten_people_work_there_and_the_seven_staff_are_invited_never_mailed_without_a_password(
+    seed, db_session, client, mailbox
+):
+    seed()
+    dealership = _betrieb(db_session)
+
+    users = db_session.scalars(select(User).where(User.tenant_id == dealership.id)).all()
+    assert len(users) == 10, "Anto: a garage often has about ten people"
+    staff = [user for user in users if user.email in {member.email for member in seed_test_betrieb.STAFF}]
+    assert len(staff) == 7 and {user.status for user in staff} == {UserStatus.INVITED}
+    staff_ids = [user.id for user in staff]
+    assert not db_session.scalars(select(Credential).where(Credential.user_id.in_(staff_ids))).all()
+    assert not db_session.scalars(
+        select(AuthEvent).where(AuthEvent.kind == AuthEventKind.INVITATION_ISSUED, AuthEvent.user_id.in_(staff_ids))
+    ).all()
+    assert mailbox == [], "nobody reads these addresses: the set-up mails nothing"
+
+
+def test_the_set_up_is_written_as_the_geschaeftsfuehrer(seed, db_session):
+    seed()
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, "MANAGER")
+
+    bank_accounts = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.tenant_id == dealership.id, AuditEvent.entity_type.like("%bank_account%"))
+    ).all()
+    assert bank_accounts and {event.actor_id for event in bank_accounts} == {manager.id}
+
+
+def test_a_list_the_betrieb_changed_is_its_own_and_is_not_written_again(seed, db_session, client):
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    places = [r for r in _get(client, betrieb + "/planning/resources", headers)["items"] if r["kind"] == "workplace"]
+    renamed = client.patch(
+        f"{betrieb}/planning/resources/{places[0]['id']}",
+        json={"name": "Hebebühne Nord"},
+        headers={**headers, "If-Match": str(places[0]["version"])},
+    )
+    assert renamed.status_code == 200, renamed.text
+
+    seed()
+
+    after = {
+        r["name"] for r in _get(client, betrieb + "/planning/resources", headers)["items"] if r["kind"] == "workplace"
+    }
+    assert "Hebebühne Nord" in after and places[0]["name"] not in after
+    assert len(after) == len(seed_test_betrieb.WORKPLACES)
+
+
+@pytest.mark.parametrize("kind", ["workplace", "person"])
+def test_an_entry_the_betrieb_switched_off_stays_off_and_the_next_run_goes_through(seed, db_session, client, kind):
+    seed()
+    betrieb, headers = _manager(client, db_session)
+    entries = [r for r in _get(client, betrieb + "/planning/resources", headers)["items"] if r["kind"] == kind]
+    off = client.patch(
+        f"{betrieb}/planning/resources/{entries[-1]['id']}",
+        json={"isActive": False},
+        headers={**headers, "If-Match": str(entries[-1]["version"])},
+    )
+    assert off.status_code == 200, off.text
+
+    seed()  # exits 1 if it tries to add the entry again: the application refuses a second one
+
+    after = _get(client, betrieb + "/planning/resources?includeInactive=true", headers)["items"]
+    after = [r for r in after if r["kind"] == kind]
+    assert len(after) == len(entries)
+    assert [r["isActive"] for r in after if r["id"] == entries[-1]["id"]] == [False]
+
+
+def test_a_list_a_run_left_half_written_is_finished_by_the_next_run(seed, db_session, client, monkeypatch):
+    # The first run writes only the first entry of each list, as a run that stopped halfway would.
+    with monkeypatch.context() as halfway:
+        halfway.setattr(seed_test_betrieb, "LABOUR_RATES", seed_test_betrieb.LABOUR_RATES[:1])
+        halfway.setattr(seed_test_betrieb, "SERVICE_PACKAGES", seed_test_betrieb.SERVICE_PACKAGES[:1])
+        halfway.setattr(seed_test_betrieb, "WORKPLACES", seed_test_betrieb.WORKPLACES[:1])
+        seed()
+    betrieb, headers = _manager(client, db_session)
+    assert len(_get(client, betrieb + "/labour-rate-categories", headers)["items"]) == 1
+
+    seed()
+
+    categories = _get(client, betrieb + "/labour-rate-categories", headers)["items"]
+    assert {(c["name"], len(c["rates"])) for c in categories} == {
+        (name, 1) for name, _ in seed_test_betrieb.LABOUR_RATES
+    }
+    packages = _get(client, betrieb + "/aftersales/service-packages", headers)["items"]
+    assert sorted(p["name"] for p in packages) == sorted(p["name"] for p in seed_test_betrieb.SERVICE_PACKAGES)
+    resources = _get(client, betrieb + "/planning/resources", headers)["items"]
+    assert sorted(r["name"] for r in resources if r["kind"] == "workplace") == sorted(seed_test_betrieb.WORKPLACES)
+
+
+def test_a_betrieb_that_set_its_own_vat_number_keeps_it(seed, db_session, client, monkeypatch):
+    # The Betrieb is VAT liable with its number written its own way (TVA, not the seed's MWST) but
+    # has no rate yet: the seed adds the rate only.
+    original = seed_test_betrieb._business
+    own_number = seed_test_betrieb.UID + " TVA"
+    assert own_number != seed_test_betrieb.VAT_NUMBER
+
+    def with_own_number(api, missing):
+        details = api.get("Reading the business details", "")
+        api.call(
+            "Setting the Betrieb's own number",
+            "PATCH",
+            api.betrieb,
+            json={"vatLiable": True, "vatNumber": own_number, "confirmation": True},
+            headers={"If-Match": str(details["version"])},
+        )
+        original(api, missing)
+
+    monkeypatch.setattr(seed_test_betrieb, "_business", with_own_number)
+    seed()
+
+    betrieb, headers = _manager(client, db_session)
+    details = _get(client, betrieb, headers)
+    assert (details["vatLiable"], details["vatNumber"], details["vatRate"]) == (True, own_number, "8.10")
+
+
+def test_a_refused_request_stops_the_run_naming_the_step_and_keeps_what_was_written(
+    seed, db_session, client, capsys, monkeypatch
+):
+    monkeypatch.setattr(seed_test_betrieb, "BANK_ACCOUNT", {**seed_test_betrieb.BANK_ACCOUNT, "iban": "CH00 0000"})
+
+    try:
+        seed()
+    except SystemExit as exit_:
+        assert exit_.code == 1
+    else:
+        raise AssertionError("a refused request exits 1")
+
+    out = capsys.readouterr().out
+    assert "The set-up stopped at Adding the bank account: 422" in out
+    betrieb, headers = _manager(client, db_session)
+    assert "bank_account" in _missing(client, betrieb, headers)
+    assert "vat_and_rounding" not in _missing(client, betrieb, headers), "what was written before it stays"
+
+
+def test_a_geschaeftsfuehrer_who_enrolled_a_second_factor_stops_the_set_up_saying_so(seed, db_session, client, capsys):
+    import pyotp
+
+    seed()
+    headers = _session(client, seed_test_betrieb.USERS[0].email, PASSWORDS["MANAGER"])
+    begun = client.post("/v1/auth/mfa/totp/enrol", headers=headers).json()
+    confirmed = client.post(
+        "/v1/auth/mfa/totp/confirm", json={"code": pyotp.TOTP(begun["secret"]).now()}, headers=headers
+    )
+    assert confirmed.status_code == 200, confirmed.text
+    capsys.readouterr()
+
+    try:
+        seed()
+    except SystemExit as exit_:
+        assert exit_.code == 1
+    else:
+        raise AssertionError("a set-up that cannot sign in exits 1")
+
+    assert "he has a second factor enrolled" in capsys.readouterr().out
+
+
+def test_an_application_that_does_not_load_stops_only_the_set_up(seed, db_session, client, capsys, monkeypatch):
+    def broken():
+        raise ImportError("No module named 'a_missing_module'")
+
+    monkeypatch.setattr(seed_test_betrieb, "_load_application", broken)
+    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
+
+    try:
+        seed()
+    except SystemExit as exit_:
+        assert exit_.code == 1
+    else:
+        raise AssertionError("a set-up that cannot load the application exits 1")
+
+    out = capsys.readouterr().out
+    assert "The set-up could not load the application: No module named 'a_missing_module'" in out
+    _session(client, seed_test_betrieb.USERS[0].email, PASSWORDS["MANAGER"])  # the users and passwords stay
+    assert _acceptances(db_session, _betrieb(db_session)), "and so do the legal texts"
+
+
+def test_the_set_up_leaves_the_applications_overrides_as_it_found_them(seed, client):
+    before = dict(fastapi_app.dependency_overrides)
+
+    seed()
+
+    assert fastapi_app.dependency_overrides == before
+
+
+def test_a_sign_out_that_fails_still_leaves_the_applications_overrides_as_it_found_them(seed, client, monkeypatch):
+    real_load = seed_test_betrieb._load_application
+
+    def with_a_broken_sign_out():
+        test_client, application = real_load()
+
+        class BrokenSignOut(test_client):
+            def post(self, url, *args, **kwargs):
+                if url == "/v1/auth/logout":
+                    raise RuntimeError("the sign-out broke")
+                return super().post(url, *args, **kwargs)
+
+        return BrokenSignOut, application
+
+    monkeypatch.setattr(seed_test_betrieb, "_load_application", with_a_broken_sign_out)
+    before = dict(fastapi_app.dependency_overrides)
+
+    with pytest.raises(RuntimeError, match="the sign-out broke"):
+        seed()
+
+    assert fastapi_app.dependency_overrides == before
+    assert not seed_test_betrieb._SET_UP_SESSION_FACTORY, "the set-up's database is let go of too"
+
+
+def test_the_set_up_lets_go_of_the_database_it_ran_on(seed, _postgres_schema):
+    """KAN-1140's fault, here in the seed: FastAPI keeps every dependency override it has seen
+    (`lru_cache` keyed by the callable), so an override made per run would keep that run's session
+    factory, its engine and the engine's compiled statements alive for the rest of the process -
+    about 3 MB a test here. Run on an engine of its own, the set-up leaves that engine collectable."""
+
+    on_test_engine = seed_test_betrieb.SessionLocal  # the `seed` fixture's, on the test's engine
+    own = _make_engine()
+    if _postgres_schema is None:  # the SQLite fast lane: a fresh in-memory database
+        _create_all(own)
+    seed_test_betrieb.SessionLocal = sessionmaker(bind=own, autoflush=False, autocommit=False, expire_on_commit=False)
+    try:
+        seed()
+    finally:
+        seed_test_betrieb.SessionLocal = on_test_engine
+    release_engine(own)
+    seen = weakref.ref(own)
+    del own
+
+    assert _collected(seen), "something the set-up handed the application still holds its engine"
+
+
+def test_a_workshop_order_goes_from_reception_to_ready_for_billing_on_what_the_seed_set_up(seed, db_session, client):
+    """The exit criterion's workshop flow, at the API: the Geschäftsführer (the service advisor) takes
+    the car in with a seeded package, the technician clocks and reports done, the Geschäftsführer
+    checks, chooses the time to bill and confirms «Rechnungsbereit». No event is delivered."""
+
+    seed()
+    betrieb, gf = _manager(client, db_session)
+    tech = _session(client, seed_test_betrieb.USERS[2].email, PASSWORDS["TECHNICIAN"])
+
+    def ok(response, status: int = 200) -> dict:
+        assert response.status_code == status, response.text
+        return response.json()
+
+    location = _get(client, betrieb + "/locations", gf)["items"][0]["id"]
+    package = next(
+        p
+        for p in _get(client, betrieb + "/aftersales/service-packages", gf)["items"]
+        if p["name"] == "Bremsbeläge vorne ersetzen"
+    )
+    contact = ok(
+        client.post(
+            "/v1/contacts",
+            headers=gf,
+            json={
+                "contactType": "individual",
+                "firstName": "Laura",
+                "lastName": "Testkundin",
+                "language": "de",
+                "emails": [
+                    {"emailAddress": "laura.testkundin@testgarage.nexotec-staging.example", "emailType": "personal"}
+                ],
+                "addresses": [
+                    {
+                        "addressType": "domicile",
+                        "isPrimary": True,
+                        "addressStreet": "Musterweg",
+                        "addressHouseNumber": "5",
+                        "addressPostalCode": "3012",
+                        "addressLocality": "Bern",
+                        "addressCanton": "BE",
+                        "addressCountry": "CH",
+                    }
+                ],
+            },
+        ),
+        201,
+    )
+    vehicle = ok(client.post("/v1/vehicle-mdm", headers=gf, json={"vin": "WVWZZZ1KZ6W096201"}))["vehicle"]
+    order = ok(
+        client.post(
+            "/v1/service-orders",
+            headers=gf,
+            json={"locationId": location, "contactId": contact["id"], "vehicleId": vehicle["id"]},
+        ),
+        201,
+    )
+    path = f"/v1/service-orders/{order['id']}"
+
+    def version() -> dict[str, str]:
+        return {**gf, "If-Match": str(_get(client, path, gf)["version"])}
+
+    order = ok(client.post(path + "/jobs", json={"name": package["name"]}, headers=version()), 201)
+    job = order["jobs"][0]["id"]
+    ok(
+        client.post(f"{path}/jobs/{job}/service-packages", json={"servicePackageId": package["id"]}, headers=version()),
+        201,
+    )
+    ok(
+        client.post(
+            path + "/answers",
+            json={"channel": "desk", "jobs": [{"jobId": job, "result": "accepted"}]},
+            headers=version(),
+        ),
+        201,
+    )
+    order = ok(client.post(path + "/arrival", json={"mileage": 42_000}, headers=version()), 201)
+    labour = [p for p in order["jobs"][0]["positions"] if p["kind"] == "labour_time"]
+    assert labour, "the package's labour position"
+    for position in labour:
+        ok(client.post(f"/v1/technician/positions/{position['id']}/clock", json={}, headers=tech), 201)
+        ok(
+            client.post(
+                f"/v1/technician/positions/{position['id']}/done",
+                json={},
+                headers={**tech, "If-Match": version()["If-Match"]},
+            )
+        )
+    ok(client.post(path + "/quality-checks", json={"passed": True}, headers=version()), 201)
+    for position in labour:
+        billing_version = str(_get(client, path + "/billing", gf)["version"])
+        ok(
+            client.put(
+                f"{path}/positions/{position['id']}/time-to-bill",
+                json={"choice": "offered"},
+                headers={**gf, "If-Match": billing_version},
+            )
+        )
+    billing = _get(client, path + "/billing", gf)
+    assert billing["stops"] == []
+
+    made = ok(
+        client.post(path + "/ready-for-billing", json={}, headers={**gf, "If-Match": str(billing["version"])}), 201
+    )
+
+    assert made["package"]["invoiceRecipientLabel"] == "Laura Testkundin"
+    assert _get(client, path, gf)["state"] == "ready_for_billing"

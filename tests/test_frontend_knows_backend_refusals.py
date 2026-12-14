@@ -104,7 +104,8 @@ def test_every_listed_non_refusal_is_still_raised():
 def test_the_spa_translates_every_literal_reason_the_api_raises():
     assert untranslated(raised_reasons(), translated_reasons(), not_a_refusal()) == [], (
         "a refusal reason the SPA cannot say: add it to REASON_KEYS in frontend/apps/dms/src/utils/apiRefusal.ts "
-        "with its sentence in all four bundles, or — if it is never a refusal body — to notARefusalReasons.json"
+        "with its sentence in all four bundles, or — if it is never a refusal body, or a refusal no SPA request can "
+        "reach — to notARefusalReasons.json"
     )
 
 
