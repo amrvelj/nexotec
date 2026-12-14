@@ -1,7 +1,7 @@
 {
   "title": "Fahrzeuge",
   "newVehicle": "Neues Fahrzeug",
-  "searchPlaceholder": "VIN, Fahrzeugnummer, Stammnummer oder Kontrollschild suchen…",
+  "searchPlaceholder": "VIN, Fahrzeugnummer, Stammnummer, Kontrollschild, Marke oder Modell suchen…",
   "loadError": "Fahrzeuge konnten nicht geladen werden.",
   "allVehiclesView": "Alle Fahrzeuge",
   "columns": {

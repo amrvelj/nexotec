@@ -125,9 +125,9 @@
   },
   "mergeDialog": {
     "title": "Merge vehicle",
-    "intro": "Find the other record of the same vehicle as {{vehicleNumber}} — by VIN, vehicle number or licence plate.",
+    "intro": "Find the other record of the same vehicle as {{vehicleNumber}} — by VIN, vehicle number, licence plate, make or model.",
     "searchLabel": "Other record",
-    "searchPlaceholder": "VIN, vehicle no. or licence plate",
+    "searchPlaceholder": "VIN, vehicle no., licence plate, make or model",
     "searchFailed": "The search failed. Please try again.",
     "recordFailed": "The chosen record could not be loaded.",
     "noMatches": "No other record found.",
