@@ -86,6 +86,14 @@ class LoginResponse(CamelModel):
             "not listed; the API's own gates stay the authority."
         ),
     )
+    may_deliver_events_on_demand: bool = Field(
+        default=False,
+        description=(
+            "Whether this session may deliver the pending events on demand (`POST /v1/platform/outbox/drain`, "
+            "KAN-952): a platform admin, or the manager of Nexotec's own test Betrieb (KAN-962), never in "
+            "production. The SPA offers «Ereignisse zustellen» only then; the route asks the same rule."
+        ),
+    )
 
 
 class SwitchDealershipRequest(CamelModel):

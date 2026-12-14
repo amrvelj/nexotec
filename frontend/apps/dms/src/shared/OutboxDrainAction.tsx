@@ -9,7 +9,9 @@ import { apiRefusalText } from '../utils/apiRefusal'
 /**
  * KAN-952 (Anto, 2026-12-03, option 1) — «drain on demand»: on an environment
  * without an outbox worker (staging), a platform admin delivers the pending
- * events once before a test session, from the deployment notice itself. The
+ * events once before a test session, from the deployment notice itself; since
+ * KAN-962 PR-6 (D2 = A) the manager of Nexotec's own test Betrieb too, as the
+ * session's `mayDeliverEventsOnDemand` says. The delivery is every Betrieb's. The
  * answer says what was delivered; every screen then reads again, so what one
  * module learnt from another shows at once. Nothing keeps running.
  */

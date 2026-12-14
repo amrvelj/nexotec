@@ -16,6 +16,11 @@ interface AuthContextValue {
   /** KAN-211: the manager flag of the ACTIVE Betrieb, as the session's token
    * carries it — never `user.isDealerManager`, the home Betrieb's flag. */
   isActiveDealershipManager: boolean
+  /** KAN-962 PR-6: this session may deliver the pending events on demand
+   * («Ereignisse zustellen», KAN-952) — a platform admin, or the manager of
+   * Nexotec's own test Betrieb, never in production. The server's rule, as
+   * the route asks it; presentation only. */
+  mayDeliverEventsOnDemand: boolean
   /** KAN-196 (D-A-36): this session was minted without a second factor
    * while one is required — `ProtectedRoute` sends the user to enrolment. */
   mfaEnrolmentRequired: boolean
@@ -53,6 +58,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [entitlements, setEntitlements] = useState<string[]>([])
   const [writableCapabilities, setWritableCapabilities] = useState<string[]>([])
   const [isActiveDealershipManager, setIsActiveDealershipManager] = useState(false)
+  const [mayDeliverEventsOnDemand, setMayDeliverEventsOnDemand] = useState(false)
   const [mfaEnrolmentRequired, setMfaEnrolmentRequired] = useState(false)
   const [legalAcceptanceDue, setLegalAcceptanceDue] = useState<LegalAcceptanceDue | null>(null)
   const [legalPromptDismissed, setLegalPromptDismissed] = useState(false)
@@ -65,6 +71,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setEntitlements(res.entitlements ?? [])
     setWritableCapabilities(res.writableCapabilities ?? [])
     setIsActiveDealershipManager(res.isActiveDealershipManager ?? false)
+    setMayDeliverEventsOnDemand(res.mayDeliverEventsOnDemand ?? false)
     setMfaEnrolmentRequired(res.mfaEnrolmentRequired ?? false)
     setLegalAcceptanceDue(res.legalAcceptanceDue ?? null)
   }, [])
@@ -75,6 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMemberships([])
     setEntitlements([])
     setIsActiveDealershipManager(false)
+    setMayDeliverEventsOnDemand(false)
     setWritableCapabilities([])
     setMfaEnrolmentRequired(false)
     setLegalAcceptanceDue(null)
@@ -148,6 +156,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         entitlements,
         writableCapabilities,
         isActiveDealershipManager,
+        mayDeliverEventsOnDemand,
         mfaEnrolmentRequired,
         legalAcceptanceDue,
         legalPromptDismissed,

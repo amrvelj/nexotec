@@ -71,6 +71,7 @@ from app.platform.identity.services import (
     identity,
     legal_documents,
     mfa,
+    on_demand_delivery,
     session_policy,
     user_preference,
 )
@@ -268,6 +269,10 @@ def _login_response(
         ],
         legal_acceptance_due=_legal_acceptance_due(
             db, user=user, dealership=active_dealership, is_manager=is_manager_here
+        ),
+        # KAN-962 PR-6: the drain route asks the same rule with the same roles and manager flag.
+        may_deliver_events_on_demand=on_demand_delivery.may_deliver_events_on_demand(
+            db, dealership_id=active_dealership.id, roles=roles, is_dealer_manager=is_manager_here
         ),
     )
 

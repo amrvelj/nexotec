@@ -7,6 +7,8 @@ KAN-962 PR-3: it sets the Betrieb up through the application as its Geschäftsf�
 rest of the staff; the set-up section's tests read that set-up and run a workshop order on it.
 KAN-962 PR-4: it adds the sample records; their section's tests read them, take the seeded offer to
 «Rechnung anfordern», and show a run hands only the rows it writes to the Geschäftsführer.
+KAN-962 PR-6: it marks the Betrieb as Nexotec's own test one, so its Geschäftsführer delivers the
+pending events on demand (D2 = A); the tests that need a delivery ask him for it, over the API.
 """
 
 import datetime as dt
@@ -27,7 +29,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
-from app.core.outbox_model import OutboxMessage
+from app.core.outbox_model import OutboxMessage, OutboxStatus
 from app.core.permissions import ModuleCode
 from app.core.relative_dates import today_in_session_zone
 from app.integration.models.connection import IntegrationConnection
@@ -35,7 +37,6 @@ from app.inventory.models.stock_item import StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.stock_item import create_stock_item
 from app.main import app as fastapi_app
-from app.outbox_drain import drain_pending_events
 from app.platform import reconciliation as platform_reconciliation
 from app.platform.identity.models.auth_event import AuthEvent, AuthEventKind
 from app.platform.identity.models.credential import Credential
@@ -252,6 +253,70 @@ def test_the_seeds_creates_are_system_writes_and_its_rows_name_the_geschaeftsfue
     assert platform_reconciliation.run(db_session).orphans_found == 0
 
 
+# --- the mark and the delivery on demand (KAN-962 PR-6, D2 = A) --------------------------------
+
+
+def _marks(db_session, dealership: Dealership) -> list[AuditEvent]:
+    return list(
+        db_session.scalars(
+            select(AuditEvent).where(
+                AuditEvent.action == "test_dealership_marked", AuditEvent.entity_id == dealership.id
+            )
+        )
+    )
+
+
+def test_a_run_marks_the_betrieb_as_the_test_one_audited_as_a_system_write(seed, db_session, capsys):
+    seed()
+
+    dealership = _betrieb(db_session)
+    assert dealership.is_test_dealership
+    (mark,) = _marks(db_session, dealership)
+    assert (mark.actor_id, mark.reason, mark.tenant_id) == (None, seed_test_betrieb.AUDIT_REASON, dealership.id)
+    assert (mark.before, mark.after) == ({"is_test_dealership": False}, {"is_test_dealership": True})
+    assert "Marked the test business as Nexotec's own test business" in capsys.readouterr().out
+
+    seed()
+
+    assert len(_marks(db_session, dealership)) == 1, "a marked Betrieb is left as it is"
+
+
+def test_a_betrieb_found_unmarked_is_marked_again_by_the_next_run(seed, db_session):
+    seed()
+    dealership = _betrieb(db_session)
+    dealership.is_test_dealership = False  # cleared by hand, or created before the mark
+    db_session.commit()
+
+    seed()
+
+    db_session.expire_all()
+    assert dealership.is_test_dealership
+    assert len(_marks(db_session, dealership)) == 2
+
+
+def test_the_geschaeftsfuehrer_delivers_the_events_on_demand_and_his_colleagues_may_not(seed, db_session, client):
+    """D2 = A: the test Betrieb's Geschäftsführer may drain, on staging only (the rule's environments:
+    tests/platform/test_kan962_on_demand_delivery.py). The seller and the technician may not, and their
+    sessions do not offer it."""
+
+    seed()
+    _, gf = _manager(client, db_session)
+    assert _get(client, "/v1/auth/me", gf)["mayDeliverEventsOnDemand"] is True
+    for spec in seed_test_betrieb.USERS[1:]:
+        colleague = _session(client, spec.email, PASSWORDS[spec.key])
+        assert _get(client, "/v1/auth/me", colleague)["mayDeliverEventsOnDemand"] is False, spec.key
+        refused = client.post("/v1/platform/outbox/drain", headers=colleague)
+        assert refused.status_code == 403, (spec.key, refused.text)
+    pending = select(func.count()).select_from(OutboxMessage).where(OutboxMessage.status == OutboxStatus.PENDING)
+    assert db_session.scalar(pending) > 0, "the seed delivers nothing itself"
+
+    delivered = _deliver(client, gf)
+
+    assert delivered["claimed"] > 0 and delivered["deadLettered"] == 0
+    db_session.expire_all()
+    assert db_session.scalar(pending) == 0
+
+
 # --- the legal texts (KAN-962 D4) --------------------------------------------------------------
 
 
@@ -312,6 +377,8 @@ def test_a_betrieb_that_only_shares_the_name_is_never_touched(seed, db_session, 
     assert legal_documents.acceptance_state(db_session, namesake).is_due
     assert db_session.scalar(auth_config) is None  # the seed switched nothing off there
     assert db_session.scalar(select(func.count()).select_from(User).where(User.tenant_id == namesake_id)) == 0
+    db_session.expire_all()
+    assert own.is_test_dealership and not namesake.is_test_dealership  # KAN-962 PR-6: the mark too
 
 
 def test_a_betrieb_holding_the_uid_that_the_seed_did_not_create_stops_the_run(seed, db_session, client, capsys):
@@ -326,7 +393,9 @@ def test_a_betrieb_holding_the_uid_that_the_seed_did_not_create_stops_the_run(se
     assert "was not created by this seed; nothing written" in capsys.readouterr().out
     assert _counts(db_session) == before
     assert db_session.scalar(select(func.count()).select_from(LegalAcceptance)) == 0
-    assert db_session.get(Dealership, other_id) is not None
+    db_session.expire_all()
+    other = db_session.get(Dealership, other_id)
+    assert other is not None and not other.is_test_dealership  # KAN-962 PR-6: never marked
 
 
 # --- later runs -------------------------------------------------------------------------------
@@ -619,21 +688,28 @@ def _get(client, path: str, headers: dict[str, str]) -> dict:
     return response.json()
 
 
+def _deliver(client, headers: dict[str, str]) -> dict:
+    """The pending events, delivered on demand by the signed-in session (KAN-962 PR-6)."""
+    response = client.post("/v1/platform/outbox/drain", headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["morePending"] is False
+    return response.json()
+
+
 def _missing(client, betrieb: str, headers: dict[str, str]) -> set[str]:
     items = _get(client, betrieb + "/setup-checklist", headers)["items"]
     return {item["code"] for item in items if not item["complete"]}
 
 
-def test_the_set_up_completes_the_setup_checklist_but_for_what_the_starting_sets_bring(
-    seed, db_session, client, engine
-):
+def test_the_set_up_completes_the_setup_checklist_but_for_what_the_starting_sets_bring(seed, db_session, client):
     seed()
     betrieb, headers = _manager(client, db_session)
 
     assert _missing(client, betrieb, headers) == seed_setup.STARTING_SET_ITEMS
 
-    # Nexotec's starting sets arrive with a delivery of events, as for every Betrieb.
-    drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
+    # Nexotec's starting sets arrive with a delivery of events, as for every Betrieb: the
+    # Geschäftsführer delivers them on demand (KAN-962 PR-6), as an unattended session will.
+    _deliver(client, headers)
     assert _missing(client, betrieb, headers) == set()
 
 
@@ -1579,11 +1655,11 @@ def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(
     assert len(_get(client, "/v1/inventory/stock-items?limit=50", gf)["items"]) == len(samples.STOCK_CARS)
 
 
-def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue, db_session, client, engine):
+def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue, db_session, client):
     """The exit criterion's sale, at the API: the seller takes Laura Muster's open offer to a contract,
     confirms it and asks for the invoice. Asking needs the car's purchase in Sales' replica, which comes
-    with a delivery of events: the test delivers them, as the unattended run will through the test
-    Geschäftsführer's drain on demand (KAN-962 PR-6); the seed never does."""
+    with a delivery of events: the test Geschäftsführer delivers them on demand (KAN-962 PR-6), as the
+    unattended run will; the seed never does."""
 
     seed()
     seller = _session(client, seed_test_betrieb.USERS[1].email, PASSWORDS["SELLER"])
@@ -1600,7 +1676,7 @@ def test_a_sale_goes_from_the_seeded_offer_to_rechnung_anfordern(seed, catalogue
     early = client.post(path + "/request-invoice", headers=version)
     assert early.status_code == 409 and early.json()["error"]["details"]["reason"] == "vehicle_not_purchased"
 
-    drain_pending_events(sessionmaker(bind=engine, expire_on_commit=False))
+    _deliver(client, gf)
     asked = client.post(path + "/request-invoice", headers=version)
 
     assert asked.status_code == 200, asked.text
