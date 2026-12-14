@@ -26,7 +26,7 @@ test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo)
 
   const dialog = page.getByRole('dialog', { name: 'Neuer Auftrag' })
 
-  await step(page, testInfo, 'Er sucht die Kundin Laura Muster', async () => {
+  await step(page, testInfo, 'Er sucht Laura Muster, die Auftraggeberin', async () => {
     await page.getByRole('button', { name: 'Neuer Auftrag' }).first().click()
     await dialog.getByLabel('Kontrollschild, Kontakt, VIN, Marke oder Modell').fill('Muster')
     await dialog.getByRole('option', { name: /Laura Muster/ }).click()
@@ -79,7 +79,7 @@ test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo)
   await step(page, testInfo, 'Die Annahme zeigt den Kilometerstand und den Parkplatz', async () => {
     const main = page.getByRole('main')
     await main.getByRole('tab', { name: 'Annahme' }).click()
-    await expect(main.getByText(/42.180 km/)).toBeVisible()
-    await expect(main.getByText('P7')).toBeVisible()
+    await expect(main.getByText(/^42['’]180 km$/)).toBeVisible()
+    await expect(main.getByText('P7', { exact: true })).toBeVisible()
   })
 })

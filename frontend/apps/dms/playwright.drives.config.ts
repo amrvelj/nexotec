@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 import { resolveTarget } from './e2e-drives/support/target'
 
-// KAN-1010 (AS2-13; ADR in the Target Architecture): the recorded test drives. A drive is a working
+// KAN-1010 (AS2-13; ADR-367): the recorded test drives. A drive is a working
 // day of a garage, clicked through like a person in a real browser, signed in as one of the test
 // Betrieb's users (KAN-962), checking the German text on the screen. `npm run drives` runs every
 // drive against the local dev server (`npm run dev` and `scripts/dev/run-api`, after
@@ -26,14 +26,22 @@ export default defineConfig({
   // first wake up.
   timeout: 180_000,
   expect: { timeout: 15_000 },
-  reporter: [['list'], ['html', { outputFolder: './e2e-drives/record', open: 'never' }]],
+  reporter: [
+    ['list'],
+    ['html', { outputFolder: './e2e-drives/record', open: 'never' }],
+    // Last: fails the run when its record holds a password (support/secretScan.ts).
+    ['./e2e-drives/support/secretScan.ts', { folders: ['./e2e-drives/record', './e2e-drives/results'] }],
+  ],
   use: {
     baseURL: target.origin,
     browserName: 'chromium',
     viewport: { width: 1440, height: 900 },
     locale: 'de-CH',
     timezoneId: 'Europe/Zurich',
+    // A trace keeps every typed value: it stays off (support/secretScan.ts would fail the run).
     trace: 'off',
+    // A service worker fetches around the context's route (support/drive.ts, guardContext).
+    serviceWorkers: 'block',
     screenshot: 'only-on-failure',
   },
 })

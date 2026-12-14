@@ -42,14 +42,25 @@ export function resolveTarget(raw: string | undefined): Target | Error {
 
 function refusal(value: string): Error {
   return new Error(
-    `${value} is not staging (${STAGING_ORIGIN}) or a local address, as a bare origin: ` +
+    `${shown(value)} is not staging (${STAGING_ORIGIN}) or a local address, as a bare origin: ` +
       'the test Betrieb exists nowhere else, and a drive signs in nowhere else.',
   )
 }
 
+/** The refused address as a message may show it: scheme, host and path only. A user part, a query or
+ * a fragment may hold a credential, and a refusal ends up in a console or a CI log. */
+export function shown(value: string): string {
+  try {
+    const url = new URL(value)
+    return `${url.protocol}//${url.host}${url.pathname === '/' ? '' : url.pathname}`
+  } catch {
+    return 'The address given'
+  }
+}
+
 /** Whether a request may leave the browser: the target's own origin, and on a local run the
- * local API (any loopback origin). Every other document the page would open is refused, so a link
- * or a redirect cannot carry a drive - and the password it types - somewhere else. */
+ * local API (any loopback origin). support/drive.ts applies it to every request and WebSocket of the
+ * drive's browser context (popups included), and fails the drive on a redirect hop it could not stop. */
 export function mayNavigate(target: Target, requestUrl: string): boolean {
   let url: URL
   try {

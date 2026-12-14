@@ -2,50 +2,100 @@
 // screen as a person does it, and the named step that leaves a screenshot in the record.
 //
 // A drive checks what the screen shows, in German. It never calls the API to check a result
-// (the ticket's prompt): the only request a drive makes is the page's own.
+// (the ticket's prompt): the only requests a drive causes are the page's own.
 
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import { mayNavigate, resolveTarget, type Target } from './target'
+import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
+import { mayNavigate, resolveTarget, shown, type Target } from './target'
 import { passwordOf, USERS, type DriveUser } from './users'
 
-/** The target of this run, resolved once; playwright.drives.config.ts refuses to start without it. */
+/** The target of this run; playwright.drives.config.ts refuses to start without one. */
 export function driveTarget(): Target {
   const target = resolveTarget(process.env.DRIVE_BASE_URL)
   if (target instanceof Error) throw target
   return target
 }
 
-/** Every page of a drive refuses a request to another origin before it leaves the browser, so a link
- * or a redirect cannot carry a drive - and the password it types - anywhere else. signIn sets it
- * up first; a drive that opens a second page calls it for that page too. */
-export async function guardPage(page: Page): Promise<void> {
+export { expect, test }
+
+const guarded = new WeakMap<BrowserContext, string[]>()
+
+/** The drive's whole browser context - every page, popups included - may reach the target only:
+ * - a request to another origin is aborted before it leaves (`context.route`);
+ * - a WebSocket to another origin is closed before it connects (`context.routeWebSocket`);
+ * - a redirect hop, which no route sees, is noted when the browser issues it, and the step fails;
+ * - service workers are blocked in playwright.drives.config.ts, so none fetches around the route.
+ * Every step calls it before its body, so nothing a drive does comes before the guard. */
+export async function guardContext(page: Page): Promise<void> {
+  const context = page.context()
+  if (guarded.has(context)) return
+  const strays: string[] = []
+  guarded.set(context, strays)
   const target = driveTarget()
-  await page.route('**/*', async (route) => {
+  await context.route('**/*', async (route) => {
     if (mayNavigate(target, route.request().url())) await route.continue()
-    else await route.abort('blockedbyclient')
+    else {
+      strays.push(shown(route.request().url()))
+      await route.abort('blockedbyclient')
+    }
+  })
+  await context.routeWebSocket(/.*/, (socket) => {
+    if (mayNavigate(target, socket.url())) socket.connectToServer()
+    else {
+      strays.push(shown(socket.url()))
+      void socket.close()
+    }
+  })
+  context.on('request', (request) => {
+    if (request.redirectedFrom() && !mayNavigate(target, request.url())) strays.push(shown(request.url()))
   })
 }
 
-export { expect, test }
+/** What the drive's context reached for outside its target so far (shown, never with a query). */
+export function straysOf(page: Page): readonly string[] {
+  return guarded.get(page.context()) ?? []
+}
+
+/** Fails the drive when anything in its context reached for another origin. */
+function expectNoStrays(page: Page): void {
+  const strays = straysOf(page)
+  expect(strays, 'requests to an origin other than the drive\'s target').toEqual([])
+}
 
 /** A named step of the day: its title is the record's sentence, and it ends with a screenshot
  * attached under that title (criterion 3, the record a person can read). */
 export async function step(page: Page, testInfo: TestInfo, title: string, body: () => Promise<void>): Promise<void> {
   await test.step(title, async () => {
+    await guardContext(page)
     await body()
+    expectNoStrays(page)
     await testInfo.attach(title, { body: await page.screenshot({ fullPage: false }), contentType: 'image/png' })
   })
 }
 
-/** Signs in through the login screen, as the person would, and waits for the start page. */
+/** Signs in through the login screen, as the person would, and waits for the start page.
+ *
+ * The password is set into the field by a page script, never with `fill`/`type`/`press`: those
+ * name the typed value in the step's title, which the HTML record keeps (review of PR-1). The
+ * script sets the value as the browser's own setter does and announces it with `input`, which is
+ * what React's controlled field listens to. secretScan.ts fails a run whose record holds a password
+ * all the same. */
 export async function signIn(page: Page, user: DriveUser): Promise<void> {
   const password = passwordOf(user, process.env)
   if (password instanceof Error) throw password
-  await guardPage(page)
+  await guardContext(page)
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
+  // The password goes only into the target's own login screen.
+  expect(new URL(page.url()).origin).toBe(driveTarget().origin)
   await page.getByLabel('E-Mail-Adresse').fill(USERS[user].email)
-  await page.getByLabel('Passwort').fill(password)
+  const field = page.getByLabel('Passwort')
+  await field.evaluate((element, secret) => {
+    const input = element as HTMLInputElement
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    setter?.call(input, secret)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }, password)
   await page.getByRole('button', { name: 'Anmelden' }).click()
   await expect(page.getByRole('navigation').getByText('Aufträge')).toBeVisible()
+  expectNoStrays(page)
 }
