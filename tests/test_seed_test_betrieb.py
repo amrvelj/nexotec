@@ -17,6 +17,7 @@ import sys
 import time
 import uuid
 import weakref
+from decimal import ROUND_HALF_UP, Decimal
 from types import ModuleType
 
 import pytest
@@ -641,9 +642,7 @@ def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, clien
     betrieb, headers = _manager(client, db_session)
 
     categories = _get(client, betrieb + "/labour-rate-categories", headers)["items"]
-    assert {(c["name"], len(c["rates"])) for c in categories} == {
-        (name, 1) for name, _ in seed_setup.LABOUR_RATES
-    }
+    assert {(c["name"], len(c["rates"])) for c in categories} == {(name, 1) for name, _ in seed_setup.LABOUR_RATES}
     packages = _get(client, betrieb + "/aftersales/service-packages", headers)["items"]
     assert {p["name"] for p in packages} == {p["name"] for p in seed_setup.SERVICE_PACKAGES}
     resources = _get(client, betrieb + "/planning/resources", headers)["items"]
@@ -741,9 +740,7 @@ def test_a_list_a_run_left_half_written_is_finished_by_the_next_run(seed, db_ses
     seed()
 
     categories = _get(client, betrieb + "/labour-rate-categories", headers)["items"]
-    assert {(c["name"], len(c["rates"])) for c in categories} == {
-        (name, 1) for name, _ in seed_setup.LABOUR_RATES
-    }
+    assert {(c["name"], len(c["rates"])) for c in categories} == {(name, 1) for name, _ in seed_setup.LABOUR_RATES}
     packages = _get(client, betrieb + "/aftersales/service-packages", headers)["items"]
     assert sorted(p["name"] for p in packages) == sorted(p["name"] for p in seed_setup.SERVICE_PACKAGES)
     resources = _get(client, betrieb + "/planning/resources", headers)["items"]
@@ -981,42 +978,74 @@ def test_a_workshop_order_goes_from_reception_to_ready_for_billing_on_what_the_s
 # passenger cars the platform's catalogue holds (Anto, 2026-12-14); the `catalogue` fixture gives the
 # test database one, with names of its own.
 
-CATALOGUE = {
-    "Alpenwagen": {"Gipfel": ("Gipfel 1.0 Basis", "Gipfel 1.5 Komfort"), "Firn": ("Firn Elektro",)},
-    "Rheinmobil": {"Strom": ("Strom Plus",), "Delta": ("Delta Kombi", "Delta Kombi 4x4")},
-    "Jura Motors": {"Kamm": ("Kamm Sport",)},
+# The passenger cars the sample cars may be matched to: name -> (brand, model group, built from and to
+# (YYYYMM, or None where the catalogue states model years instead), first model year, new price).
+CATALOGUE_CARS: dict[str, tuple[str, str, int | None, int | None, int | None, str | None]] = {
+    "Gipfel 1.0 Basis": ("Alpenwagen", "Gipfel", None, None, 2015, "24500.00"),
+    "Gipfel 1.5 Komfort": ("Alpenwagen", "Gipfel", None, None, 2015, "29900.00"),
+    "Firn Elektro": ("Alpenwagen", "Firn", None, None, 2015, "45000.00"),
+    "Strom Plus": ("Rheinmobil", "Strom", None, None, 2015, "52000.00"),
+    "Delta Kombi": ("Rheinmobil", "Delta", None, None, 2015, None),
+    "Delta Kombi 4x4": ("Rheinmobil", "Delta", None, None, 2015, "41000.00"),
+    "Kamm Sport": ("Jura Motors", "Kamm", None, None, 2015, "61000.00"),
+    "Grat 1.4": ("Alpenwagen", "Grat", None, None, 2015, "27000.00"),
+    "Fluss 2.0": ("Rheinmobil", "Fluss", None, None, 2015, "34000.00"),
+    "Velo T": ("Jura Motors", "Velo", 201709, 202009, 2018, "80000.00"),  # built until 09.2020
 }
+CATALOGUE = {brand for brand, *_ in CATALOGUE_CARS.values()}
+
+
+def _garage_price(amount: Decimal) -> Decimal:
+    """The nearest thousand, less 100: how the samples write a price."""
+    return (amount / 1000).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 1000 - 100
 
 
 @pytest.fixture()
 def catalogue(db_session) -> dict[str, object]:
     """Passenger cars in the catalogue, as staging's holds them (there: what auto-i-dat delivered to
-    other Betriebe's lookups), plus three cars the sample records must never take: a light commercial
-    one, one whose kind is not known, and one whose model years begin next year."""
+    other Betriebe's lookups), plus cars the sample records must never take: a light commercial one,
+    one whose kind is not known, one whose model years begin next year, and one built in 1982 and
+    1983 only, of which no sample car is."""
 
     from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 
-    not_taken = {
-        "Aare Nutzfahrzeuge": {"Kasten": ("Kasten Lang", "Kasten Kurz")},
-        "Zukunft Werke": {"Morgen": ("Morgen Eins",)},
-    }
     next_year = today_in_session_zone()[0].year + 1
+    not_taken: dict[str, tuple[str, str, int | None, int | None, int | None, str | None]] = {
+        "Kasten Lang": ("Aare Nutzfahrzeuge", "Kasten", None, None, 2015, None),
+        "Kasten Kurz": ("Aare Nutzfahrzeuge", "Kasten", None, None, 2015, None),
+        "Morgen Eins": ("Zukunft Werke", "Morgen", None, None, next_year, None),
+        "Klassik GL": ("Altwerk", "Klassik", 198201, 198312, None, "9000.00"),
+    }
+    brands: dict[str, object] = {}
+    groups: dict[tuple[str, str], object] = {}
     variants: dict[str, object] = {}
-    for brand_name, groups in {**CATALOGUE, **not_taken}.items():
-        brand = Brand(code=f"b-{uuid.uuid4().hex[:8]}", display_name=brand_name)
-        db_session.add(brand)
-        db_session.flush()
-        for group_name, names in groups.items():
-            group = ModelGroup(brand_id=brand.id, name=group_name)
+    for name, (brand_name, group_name, built_from, built_to, year_from, price) in {
+        **CATALOGUE_CARS,
+        **not_taken,
+    }.items():
+        if brand_name not in brands:
+            brand = Brand(code=f"b-{uuid.uuid4().hex[:8]}", display_name=brand_name)
+            db_session.add(brand)
+            db_session.flush()
+            brands[brand_name] = brand.id
+        if (brand_name, group_name) not in groups:
+            group = ModelGroup(brand_id=brands[brand_name], name=group_name)
             db_session.add(group)
             db_session.flush()
-            for name in names:
-                kind = {"Kasten Lang": "light_commercial", "Kasten Kurz": None}.get(name, "passenger_car")
-                begins = next_year if name == "Morgen Eins" else 2020
-                variant = ModelVariant(model_group_id=group.id, name=name, model_year_from=begins, vehicle_kind=kind)
-                db_session.add(variant)
-                db_session.flush()
-                variants[name] = variant.id
+            groups[brand_name, group_name] = group.id
+        variant = ModelVariant(
+            model_group_id=groups[brand_name, group_name],
+            name=name,
+            vehicle_kind={"Kasten Lang": "light_commercial", "Kasten Kurz": None}.get(name, "passenger_car"),
+            production_from=built_from,
+            production_to=built_to,
+            model_year_from=year_from,
+            base_price=Decimal(price) if price else None,
+            base_price_year=2024 if price else None,
+        )
+        db_session.add(variant)
+        db_session.flush()
+        variants[name] = variant.id
     db_session.commit()
     return variants
 
@@ -1068,7 +1097,6 @@ def test_the_sample_records_are_the_ones_the_ticket_names(seed, catalogue, db_se
     }
     for spec in samples.STOCK_CARS:
         item = stock[spec.key]
-        assert (item["listPrice"], item["effectivePrice"]) == (spec.list_price, spec.price)
         assert any(item["vehicleLabel"].startswith(brand) for brand in CATALOGUE), item["vehicleLabel"]
         assert item["supplierContactId"] == (contacts["importer"]["id"] if spec.bought else None)
     assert [item["reservationState"] for item in stock.values()] == ["none", "none", "none", "reserved"]
@@ -1079,10 +1107,15 @@ def test_the_sample_records_are_the_ones_the_ticket_names(seed, catalogue, db_se
     assert [(o["status"], o["stockItemId"], o["ownerUserId"]) for o in offers] == [
         ("open", stock["used"]["id"], str(seller.id))
     ]
+    # KAN-962 PR-5: the offer and the contract name their car, as one made on screen does, so the
+    # sales list, the workspace and the documents show it.
+    assert offers[0]["vehicleLabel"] == stock["used"]["vehicleLabel"]
+    assert contract["vehicleLabel"] == stock["reserved"]["vehicleLabel"]
+    listed = {deal["number"]: deal for deal in _get(client, "/v1/sales/deals?limit=50", gf)["items"]}
+    assert listed[offers[0]["offerNumber"]]["vehicleLabel"] == stock["used"]["vehicleLabel"]
+    assert listed[contract["contractNumber"]]["vehicleLabel"] == stock["reserved"]["vehicleLabel"]
     valuations = _get(client, f"/v1/valuations?q={samples.TRADE_IN['vin']}", gf)["items"]
-    assert [(v["status"], v["finalOffer"], v["contactId"]) for v in valuations] == [
-        ("valid", "11800.00", contacts["marc"]["id"])
-    ]
+    assert [(v["status"], v["contactId"]) for v in valuations] == [("valid", contacts["marc"]["id"])]
     assert valuations[0]["vehicleMake"] in CATALOGUE
 
 
@@ -1097,9 +1130,7 @@ def test_the_cars_are_passenger_cars_of_the_catalogue_and_no_name_of_it_is_print
     seed()
 
     out = capsys.readouterr().out
-    names = {brand for brand in CATALOGUE} | {
-        name for groups in CATALOGUE.values() for group, variants in groups.items() for name in (group, *variants)
-    }
+    names = CATALOGUE | {group for _, group, *_ in CATALOGUE_CARS.values()} | set(CATALOGUE_CARS)
     assert not [name for name in names if name in out]
     dealership = _betrieb(db_session)
     configurations = db_session.scalars(
@@ -1111,9 +1142,61 @@ def test_the_cars_are_passenger_cars_of_the_catalogue_and_no_name_of_it_is_print
     assert None not in chosen and len(vehicles) == 3
     assert not chosen & {catalogue["Kasten Lang"], catalogue["Kasten Kurz"]}, "passenger cars only"
     assert catalogue["Morgen Eins"] not in chosen, "none whose model years have not begun"
+    assert catalogue["Klassik GL"] not in chosen, "none built long before the car is registered"
     assert len({v.catalogue_variant_id for v in vehicles}) == 3, "three different cars"
     stock = db_session.scalars(select(StockItem).where(StockItem.tenant_id == dealership.id)).all()
     assert len(stock) == len(samples.STOCK_CARS)
+
+
+def test_each_car_is_one_built_in_its_year_and_priced_from_its_new_price(seed, catalogue, db_session, client):
+    """KAN-962 PR-5: PR-4 took the first car by name whose model years had begun, and so gave a car
+    built in 1983 for a used car registered in 2022 and a car no longer built for a new one, at fixed
+    prices whatever the car. Each sample car is now one the catalogue says was built in its year (a new
+    car: this year), a different one for each, and a stock car's prices are shares of its catalogue
+    car's new price; the trade-in offer too."""
+
+    from app.vehicle.models.configuration import VehicleConfiguration
+    from app.vehicle.models.vehicle_mdm import VehicleMdm
+
+    seed()
+    _, gf = _manager(client, db_session)
+    names = {variant_id: name for name, variant_id in catalogue.items()}
+    today = today_in_session_zone()[0]
+
+    def built_in(name: str, year: int) -> bool:
+        _, _, built_from, built_to, year_from, _ = CATALOGUE_CARS[name]
+        if built_from is not None:
+            return built_from // 100 <= year and (built_to is None or built_to // 100 >= year)
+        return year_from is not None and year_from <= year
+
+    customer = {
+        car.vin: names[db_session.scalar(select(VehicleMdm.catalogue_variant_id).where(VehicleMdm.vin == car.vin))]
+        for car in samples.CUSTOMER_CARS
+    }
+    for car in samples.CUSTOMER_CARS:
+        assert built_in(customer[car.vin], car.registered.year), (car.vin, customer[car.vin])
+    stock = _stock(client, gf)
+    taken = set(customer.values())
+    for spec in samples.STOCK_CARS:
+        item = stock[spec.key]
+        name = names[db_session.get(VehicleConfiguration, uuid.UUID(item["configurationId"])).catalogue_variant_id]
+        assert built_in(name, spec.registered.year if spec.registered else today.year), (spec.key, name)
+        assert name not in taken, "a different car for each while there are enough"
+        taken.add(name)
+        new_price = Decimal(CATALOGUE_CARS[name][5] or "0")
+        listed = _garage_price(new_price * Decimal(spec.shares[0]))
+        assert Decimal(item["listPrice"]) == listed, spec.key
+        assert Decimal(item["effectivePrice"]) == min(listed, _garage_price(listed * Decimal(spec.shares[1])))
+        if spec.bought:
+            bought = (listed * Decimal(spec.shares[2]) / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 100
+            assert Decimal(item["purchasePrice"]) == bought, spec.key
+        assert Decimal(item["effectivePrice"]) > Decimal(item["purchasePrice"] or 0), "sold above its cost"
+    marc = customer[samples.TRADE_IN["vin"]]
+    valuation = _get(client, f"/v1/valuations?q={samples.TRADE_IN['vin']}", gf)["items"][0]
+    expected = (Decimal(CATALOGUE_CARS[marc][5] or "0") * samples.TRADE_IN_SHARE / 100).quantize(
+        Decimal(1), rounding=ROUND_HALF_UP
+    ) * 100
+    assert Decimal(valuation["finalOffer"]) == expected
 
 
 def test_without_a_catalogue_the_cars_are_named_by_hand(seed, db_session, client, capsys):
@@ -1124,9 +1207,14 @@ def test_without_a_catalogue_the_cars_are_named_by_hand(seed, db_session, client
     stock = _stock(client, gf)
     for spec in samples.STOCK_CARS:
         typed = spec.by_hand
-        assert stock[spec.key]["vehicleLabel"] == f"{typed.make} {typed.model} {typed.variant}"
+        item = stock[spec.key]
+        assert item["vehicleLabel"] == f"{typed.make} {typed.model} {typed.variant}"
+        # A car named by hand has no new price in the catalogue: the fixed figures.
+        assert (item["listPrice"], item["effectivePrice"]) == (spec.list_price, spec.price)
+        assert item["purchasePrice"] == (spec.bought[1] if spec.bought else None)
     valuation = _get(client, f"/v1/valuations?q={samples.TRADE_IN['vin']}", gf)["items"][0]
     assert (valuation["vehicleMake"], valuation["vehicleModel"]) == ("Toyota", "Yaris")
+    assert valuation["finalOffer"] == samples.TRADE_IN["finalOffer"]
 
 
 def test_the_sample_records_are_written_as_the_geschaeftsfuehrer(seed, catalogue, db_session, client):
@@ -1287,7 +1375,8 @@ def test_a_plate_and_an_owner_added_later_are_dated_from_the_cars_own_first_regi
     db_session.add(group)
     db_session.flush()
     db_session.add(
-        ModelVariant(model_group_id=group.id, name="Eins", model_year_from=2022, vehicle_kind="passenger_car")
+        # Built from 09.2019: were it the car now, the registration would move to 1 September 2019.
+        ModelVariant(model_group_id=group.id, name="Eins", production_from=201909, vehicle_kind="passenger_car")
     )
     db_session.commit()
     seed()
@@ -1300,28 +1389,38 @@ def test_a_plate_and_an_owner_added_later_are_dated_from_the_cars_own_first_regi
         if link["vehicle"]["vin"] == car.vin
     )
     registered = _get(client, f"/v1/vehicle-mdm/{link['vehicleId']}", gf)["firstRegistrationDate"]
-    assert registered == "2020-04-12", "registered in the first run, on the first catalogue's car"
+    assert registered == car.registered.isoformat() == "2019-04-12", "registered in the first run"
     assert [p["validFrom"] for p in _get(client, f"/v1/vehicle-mdm/{link['vehicleId']}/plates", gf)] == [registered]
     assert link["effectiveFrom"].startswith(registered)
 
 
-def test_in_the_first_weeks_of_a_year_no_car_is_taken_whose_model_years_begin_that_year(monkeypatch):
-    """KAN-962 review: a stock car bought in December is registered by then, so on 10 January the cars
-    are taken from model years begun by the year of the first purchase."""
+def test_each_car_is_asked_for_in_its_own_year_and_takes_one_no_car_before_it_took(monkeypatch):
+    """KAN-962 PR-5: each sample car asks for a car built in its year (a new one: this year, also on
+    10 January), and takes the first of that year's spread no car before it took; only when every
+    one is taken does it share one."""
 
-    asked: dict[str, object] = {}
+    from app.vehicle.public import CatalogueVariantPick
 
-    def read(db, **query):
-        asked.update(query)
-        return []
+    shared = [CatalogueVariantPick(uuid.uuid4(), dt.date(2015, 1, 1), None) for _ in range(5)]
+    asked: list[int] = []
+
+    def read(db, *, vehicle_kind, built_in):
+        assert vehicle_kind == "passenger_car"
+        asked.append(built_in)
+        return shared
 
     zone = today_in_session_zone()[1]
     monkeypatch.setattr(samples, "today_in_session_zone", lambda: (dt.date(2027, 1, 10), zone))
     monkeypatch.setattr(samples, "catalogue_variants_across_brands", read)
 
-    assert samples.catalogue_cars(None) == []
-    first_purchase = max(spec.bought[0] for spec in samples.STOCK_CARS if spec.bought)
-    assert asked == {"vehicle_kind": "passenger_car", "begun_by_year": 2026} and first_purchase > 10
+    picked = samples.catalogue_cars(None)
+
+    wanted = [car.registered.year for car in samples.CUSTOMER_CARS] + [
+        spec.registered.year if spec.registered else 2027 for spec in samples.STOCK_CARS
+    ]
+    assert sorted(asked) == sorted(set(wanted)), "one read per year"
+    assert picked[:5] == shared, "five different cars first"
+    assert picked[5:] == [shared[0]] * (len(wanted) - 5), "then the first one again"
 
 
 def test_sample_records_that_cannot_be_loaded_stop_only_the_set_up_and_say_so(seed, db_session, capsys, monkeypatch):
@@ -1352,24 +1451,24 @@ def test_a_set_up_that_cannot_be_loaded_stops_only_the_set_up_and_says_so(seed, 
     assert _user(db_session, "MANAGER").status == UserStatus.ACTIVE
 
 
-def test_a_first_registration_lies_in_the_cars_model_years_and_never_ahead():
-    """KAN-962 review: the first registration is moved into the catalogue car's model years, and
-    never past today or the day a stock car was bought - a car whose model years begin this year is
-    not registered later this year."""
+def test_a_first_registration_lies_in_the_months_the_car_was_built_and_never_ahead():
+    """KAN-962 review: the first registration is moved into the months the catalogue car was built in,
+    and never past today or the day a stock car was bought."""
 
     from app.vehicle.public import CatalogueVariantPick
 
-    def car(begins: int | None, ends: int | None = None) -> CatalogueVariantPick:
+    def car(begins: dt.date, ends: dt.date | None = None) -> CatalogueVariantPick:
         return CatalogueVariantPick(uuid.uuid4(), begins, ends)
 
     bought = dt.date(2030, 2, 1)
-    assert samples._registered(dt.date(2019, 4, 12), car(2030), bought) == bought
-    assert samples._registered(dt.date(2019, 4, 12), car(2021), bought) == dt.date(2021, 4, 12)
-    assert samples._registered(dt.date(2025, 3, 14), car(2010, 2015), bought) == dt.date(2015, 3, 14)
-    assert samples._registered(dt.date(2022, 3, 15), car(None), bought) == dt.date(2022, 3, 15)
+    assert samples._registered(dt.date(2019, 4, 12), car(dt.date(2030, 1, 1)), bought) == dt.date(2030, 1, 1)
+    assert samples._registered(dt.date(2019, 4, 12), car(dt.date(2019, 9, 1)), bought) == dt.date(2019, 9, 1)
+    assert samples._registered(dt.date(2025, 3, 14), car(dt.date(2010, 1, 1), dt.date(2015, 6, 30)), bought) == (
+        dt.date(2015, 6, 30)
+    )
+    assert samples._registered(dt.date(2022, 3, 15), car(dt.date(2015, 1, 1)), bought) == dt.date(2022, 3, 15)
     assert samples._registered(dt.date(2022, 3, 15), None, bought) == dt.date(2022, 3, 15)
-    today = today_in_session_zone()[0]
-    assert samples._registered(dt.date(2019, 12, 31), car(today.year), today) <= today
+    assert samples._registered(dt.date(2029, 3, 15), car(dt.date(2030, 3, 1)), bought) == bought
 
 
 def test_a_step_the_seed_left_half_done_is_finished_by_the_next_run(

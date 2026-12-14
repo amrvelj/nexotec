@@ -16,13 +16,20 @@ through its `public` door (ADR-047: here vehicle's, for the catalogue).
   Laura Muster's open offer for the used car, owned by the seller. Nothing is sold: the invoice that
   takes a car out of stock comes with a delivery of events, which the seed never makes.
 - **The cars' make and model** (Anto, 2026-12-14) come from the catalogue the platform already
-  holds: the first passenger car of each model group, the brands in turn, as ids and model years
-  through `vehicle.public` - variant master data, global under auto-i-dat's written permission and
-  readable by every Betrieb with or without a contract (ADR-013, ADR-075), stored by other Betriebe's
-  lookups. This Betrieb looks no car up, opens no browse and uses no licensed detail (options,
-  colours, images); nothing printed names a car of the catalogue. Where the catalogue holds none (a
-  local database), the stock cars and the valuation are named by hand, and the customer cars carry
-  no make and model: a vehicle record takes them from the catalogue only (KAN-949).
+  holds: for each car a passenger car built in the year it is first registered (a new car: this
+  year), one model group per brand in turn, one with a list price first, a different one for each
+  car while there are enough, as ids and the months it was built in through `vehicle.public` -
+  variant master data, global under auto-i-dat's written permission and readable by every Betrieb
+  with or without a contract (ADR-013, ADR-075), stored by other Betriebe's lookups. This Betrieb
+  looks no car up, opens no browse and uses no licensed detail (options, colours, images); nothing
+  printed names a car of the catalogue. A car the catalogue has none for (a local database) is
+  named by hand where it is a stock car or the valuation; a customer car then carries no make and
+  model, as a vehicle record takes them from the catalogue only (KAN-949).
+- **Prices that fit the car** (KAN-962 PR-5): a stock car's list price is its catalogue car's new
+  price (with VAT; the configuration states it, as the screen does) times its part's share - all of
+  it for a new or demonstration car, part of it for a used one - and its sale and purchase prices
+  are shares of that list price; the trade-in offer is a share of the new price. A car without a
+  new price in the catalogue, or named by hand, takes the fixed figures below.
 - **Once.** Each record is found by its key - a contact by its e-mail address, a car by its VIN, an
   offer and a contract by their customer and car - and written once: what the Betrieb has since done
   with it stands, an ended plate or owner included; a step the seed left half done is finished. The
@@ -38,6 +45,7 @@ through its `public` door (ADR-047: here vehicle's, for the catalogue).
 
 import datetime as dt
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Protocol
 
 from sqlalchemy.orm import Session
@@ -201,6 +209,7 @@ CUSTOMER_CARS = (
 )
 # Marc Exemple offers his car in part-exchange: valued by hand (no auto-i-dat quote), valid 30 days.
 TRADE_IN = {"vin": "NXTKAN962C0000002", "mileageKm": 61200, "finalOffer": "11800.00", "validForDays": 30}
+TRADE_IN_SHARE = Decimal("0.42")  # the offer's share of the catalogue car's new price, where it has one
 
 
 @dataclass(frozen=True)
@@ -211,10 +220,13 @@ class StockCar:
     vin: str
     registered: dt.date | None
     odometer_km: int | None
-    list_price: str
+    list_price: str  # without a catalogue new price
     price: str
     bought: tuple[int, str] | None  # bought this many days before the run that adds it, for this price
     by_hand: TypedCar
+    # With a catalogue new price: the list price's share of it, the sale price's and the purchase
+    # price's shares of the list price.
+    shares: tuple[str, str, str | None]
 
 
 STOCK_CARS = (
@@ -230,6 +242,7 @@ STOCK_CARS = (
         "49900.00",
         None,
         TypedCar("Škoda", "Enyaq", "85", "electric", "suv", "rwd", "automatic"),
+        ("1", "0.96", None),  # sold for 4% less; not bought yet
     ),
     StockCar(
         "demo",
@@ -242,6 +255,7 @@ STOCK_CARS = (
         "37900.00",
         (70, "33500.00"),
         TypedCar("Volkswagen", "Tiguan", "1.5 eTSI Life", "hybrid", "suv", "fwd", "automatic"),
+        ("1", "0.86", "0.80"),
     ),
     # Laura Muster's open offer is for this one.
     StockCar(
@@ -255,6 +269,7 @@ STOCK_CARS = (
         "23900.00",
         (24, "18900.00"),
         TypedCar("Volkswagen", "Golf", "1.5 TSI Life", "petrol", "hatchback", "fwd", "automatic"),
+        ("0.58", "0.95", "0.78"),  # registered in 2022: part of the new price
     ),
     # Sold to Beispiel Logistik AG by a confirmed contract: reserved for it.
     StockCar(
@@ -268,33 +283,100 @@ STOCK_CARS = (
         "44900.00",
         (39, "39800.00"),
         TypedCar("Škoda", "Kodiaq", "2.0 TDI 4x4", "diesel", "suv", "awd", "automatic"),
+        ("1", "0.96", "0.86"),
     ),
 )
 OPEN_OFFER = ("laura", "used")  # (customer, stock car): an offer sent, open
 SIGNED_CONTRACT = ("fleet", "reserved")  # (customer, stock car): a contract confirmed, the car reserved
 
 
-def catalogue_cars(db: Session) -> list[CatalogueVariantPick]:
-    """The passenger cars the sample cars are matched to, in the order they are given out: only those
-    whose model years have begun by the year of the earliest day a sample car may be registered on
-    (the first purchase), so no car is registered before it is built. Empty where the catalogue holds
-    none."""
+def _built_in(today: dt.date) -> list[int]:
+    """The year each sample car - the customer cars, then the stock cars - was built in: the year of
+    its first registration, or this year for a new car."""
 
-    first_purchase = max(spec.bought[0] for spec in STOCK_CARS if spec.bought)
-    earliest = today_in_session_zone()[0] - dt.timedelta(days=first_purchase)
-    return catalogue_variants_across_brands(db, vehicle_kind="passenger_car", begun_by_year=earliest.year)
+    return [car.registered.year for car in CUSTOMER_CARS] + [
+        spec.registered.year if spec.registered else today.year for spec in STOCK_CARS
+    ]
+
+
+def catalogue_cars(db: Session) -> list[CatalogueVariantPick | None]:
+    """The catalogue car each sample car is matched to - the customer cars, then the stock cars - or
+    None where the catalogue holds no passenger car built in its year. Each takes the first car of
+    its year's spread that no sample car before it took; only when every one is taken does it share
+    one."""
+
+    years = _built_in(today_in_session_zone()[0])
+    spreads = {
+        year: catalogue_variants_across_brands(db, vehicle_kind="passenger_car", built_in=year) for year in set(years)
+    }
+    taken: set[object] = set()
+    cars: list[CatalogueVariantPick | None] = []
+    for year in years:
+        spread = spreads[year]
+        car = next((pick for pick in spread if pick.variant_id not in taken), spread[0] if spread else None)
+        if car is not None:
+            taken.add(car.variant_id)
+        cars.append(car)
+    return cars
 
 
 def _registered(preferred: dt.date, car: CatalogueVariantPick | None, latest: dt.date) -> dt.date:
-    """The first registration: the preferred date, moved into the catalogue car's model years where it
-    lies outside them, and never after `latest` (today, or the day a stock car was bought)."""
+    """The first registration: the preferred date, moved into the months the catalogue car was built
+    in where it lies outside them, and never after `latest` (today, or the day a stock car was
+    bought)."""
 
-    year = preferred.year
-    if car is not None and car.model_year_from is not None:
-        year = max(year, car.model_year_from)
-    if car is not None and car.model_year_to is not None:
-        year = min(year, car.model_year_to)
-    return min(preferred.replace(year=year), latest)
+    registered = preferred
+    if car is not None:
+        registered = max(registered, car.built_from)
+        if car.built_to is not None:
+            registered = min(registered, car.built_to)
+    return min(registered, latest)
+
+
+def _hundreds(amount: Decimal) -> Decimal:
+    return (amount / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 100
+
+
+def _asking(amount: Decimal) -> Decimal:
+    """A price as a garage writes one: the nearest thousand, less 100 (CHF 46'937 is 46'900)."""
+
+    return max(Decimal(100), (amount / 1000).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 1000 - 100)
+
+
+def _new_price(configuration: dict[str, Any]) -> Decimal | None:
+    """The catalogue car's new price with VAT, as its configuration states it, or None."""
+
+    spec = configuration.get("spec") or {}
+    if spec.get("basePrice") is None:
+        return None
+    price = Decimal(str(spec["basePrice"]))
+    return price * Decimal("1.081") if spec.get("priceIsNet") else price
+
+
+def _trade_in_offer(configuration: dict[str, Any]) -> str:
+    """The trade-in offer: a share of the catalogue car's new price, or the fixed one."""
+
+    new_price = _new_price(configuration)
+    return str(TRADE_IN["finalOffer"]) if new_price is None else f"{_hundreds(new_price * TRADE_IN_SHARE):.2f}"
+
+
+def _stock_prices(spec: StockCar, new_price: Decimal | None) -> tuple[str, str]:
+    """A stock car's list and sale price: shares of its catalogue car's new price, or the fixed ones."""
+
+    if new_price is None:
+        return spec.list_price, spec.price
+    listed = _asking(new_price * Decimal(spec.shares[0]))
+    return f"{listed:.2f}", f"{min(listed, _asking(listed * Decimal(spec.shares[1]))):.2f}"
+
+
+def _purchase_price(spec: StockCar, item: dict[str, Any], new_price: Decimal | None) -> str:
+    """What the car was bought for: a share of its list price where that came from the catalogue car's
+    new price, else the fixed figure."""
+
+    assert spec.bought is not None
+    if new_price is None or spec.shares[2] is None:
+        return spec.bought[1]
+    return f"{_hundreds(Decimal(str(item['listPrice'])) * Decimal(spec.shares[2])):.2f}"
 
 
 def _configuration(variant_id: object | None, by_hand: TypedCar, mode: str, **observed: Any) -> dict[str, Any]:
@@ -433,7 +515,7 @@ def _trade_in(api: Api, contacts: dict[str, dict[str, Any]], cars: dict[str, dic
             "configurationId": configuration["id"],
             "contactId": owner["id"],
             "mileage": TRADE_IN["mileageKm"],
-            "finalOffer": TRADE_IN["finalOffer"],
+            "finalOffer": _trade_in_offer(configuration),
             "validForDays": TRADE_IN["validForDays"],
         },
     )
@@ -455,6 +537,7 @@ def _stock_cars(
         item = _one(found["items"], vin=spec.vin)
         bought_on = today - dt.timedelta(days=spec.bought[0]) if spec.bought else today
         registered = _registered(spec.registered, car, bought_on) if spec.registered else None
+        configuration: dict[str, Any] | None = None
         if item is None:
             configuration = api.call(
                 f"Configuring the stock car {spec.vin}",
@@ -471,6 +554,7 @@ def _stock_cars(
                     mileageKm=spec.odometer_km,
                 ),
             )
+            list_price, price = _stock_prices(spec, _new_price(configuration))
             item = api.call(
                 f"Adding the stock car {spec.vin}",
                 "POST",
@@ -483,12 +567,16 @@ def _stock_cars(
                     "vin": spec.vin,
                     "odometerKm": spec.odometer_km,
                     "firstRegistrationDate": registered.isoformat() if registered else None,
-                    "listPrice": spec.list_price,
-                    "effectivePrice": spec.price,
+                    "listPrice": list_price,
+                    "effectivePrice": price,
                 },
             )
             print(f"Added the stock car {item['stockNumber']} ({spec.condition}).")
         if spec.bought is not None and item["lifecycleStatus"] == "pipeline":
+            if configuration is None:  # added by an earlier run, which stopped before the purchase
+                configuration = api.call(
+                    f"Reading the configuration of {spec.vin}", "GET", f"/v1/configurations/{item['configurationId']}"
+                )
             item = api.call(
                 f"Booking the purchase of {spec.vin}",
                 "POST",
@@ -496,7 +584,7 @@ def _stock_cars(
                 json={
                     "supplierContactId": supplier["id"],
                     "supplierIsVatRegistered": True,
-                    "purchasePrice": spec.bought[1],
+                    "purchasePrice": _purchase_price(spec, item, _new_price(configuration)),
                     "purchaseDate": bought_on.isoformat(),
                 },
                 headers={"If-Match": str(item["version"])},
@@ -533,6 +621,10 @@ def _open_offer(api: Api, customer: dict[str, Any], car: dict[str, Any], seller_
                 "contactId": customer["id"],
                 "vehicleSource": "stock",
                 "stockItemId": car["id"],
+                # The car's name, as the screen sends it with the car it picked (KAN-1167: the
+                # application does not take it from the stock car itself yet); the list, the
+                # workspace and the documents name the car by it.
+                "vehicleLabel": car["vehicleLabel"],
                 "ownerUserId": seller_id,
             },
             headers={"If-Match": str(offer["version"])},
@@ -590,15 +682,18 @@ def _signed_contract(api: Api, customer: dict[str, Any], car: dict[str, Any], se
         )
 
 
-def add_sample_records(api: Api, location_id: str, seller_id: str, catalogue: list[CatalogueVariantPick]) -> None:
-    """The sample records, each written once (the module's docstring says how)."""
+def add_sample_records(api: Api, location_id: str, seller_id: str, picked: list[CatalogueVariantPick | None]) -> None:
+    """The sample records, each written once (the module's docstring says how). `picked` is
+    `catalogue_cars`'s answer: a catalogue car, or None, for each customer car and stock car."""
 
-    if not catalogue:
+    if not any(picked):
         print("The catalogue holds no passenger car: the sample cars are named by hand.")
-    needed = len(CUSTOMER_CARS) + len(STOCK_CARS)
-    picked: list[CatalogueVariantPick | None] = [
-        catalogue[i % len(catalogue)] if catalogue else None for i in range(needed)
-    ]
+    elif not all(picked):
+        years = sorted({year for year, car in zip(_built_in(today_in_session_zone()[0]), picked) if car is None})
+        print(
+            f"The catalogue holds no passenger car built in {', '.join(map(str, years))}: "
+            "a sample car of that year is named by hand."
+        )
     contacts = _sample_contacts(api)
     cars = _customer_cars(api, contacts, picked[: len(CUSTOMER_CARS)])
     _trade_in(api, contacts, cars)

@@ -497,15 +497,14 @@ def check_plate_handover(
     )
 
 
-def catalogue_variants_across_brands(
-    db: Session, *, vehicle_kind: str, begun_by_year: int
-) -> list[CatalogueVariantPick]:
-    """KAN-962 PR-4 (ADR-310 as amended) — a spread of the stored catalogue variants of one vehicle
-    kind, one per model group, the brands in turn, as ids and model years only: the staging test
-    Betrieb's seed names its sample cars by them, from master data every Betrieb may read (ADR-013,
-    ADR-075), without a lookup of its own. A read; no provider is asked."""
+def catalogue_variants_across_brands(db: Session, *, vehicle_kind: str, built_in: int) -> list[CatalogueVariantPick]:
+    """KAN-962 (ADR-310 as amended) — a spread of the stored catalogue variants of one vehicle kind
+    built in `built_in`, one per model group (one with a list price first), the brands in turn, as
+    ids and the months they were built in only: the staging test Betrieb's seed names its sample cars
+    by them, from master data every Betrieb may read (ADR-013, ADR-075), without a lookup of its own.
+    A read; no provider is asked."""
 
-    return _catalogue_variants_across_brands(db, vehicle_kind=vehicle_kind, begun_by_year=begun_by_year)
+    return _catalogue_variants_across_brands(db, vehicle_kind=vehicle_kind, built_in=built_in)
 
 
 def has_vehicle_data_connection(db: Session, *, tenant_id: uuid.UUID) -> bool:
