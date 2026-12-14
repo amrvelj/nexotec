@@ -5,165 +5,166 @@ has exactly one writer: the test Betrieb's seed, `scripts/seed_test_betrieb.py::
 which acts only on the Betrieb it created. No screen and no request can set it: no OpenAPI schema
 carries it.
 
-The guard does not try to tell a write from a read. It pins every place in `app/`, `scripts/` and
-`alembic/` that spells the column, and what each spells there (`_PLACES`): a mention anywhere else,
-or one more in a place listed, fails until a review has read it and listed it, a read included. A
-string in an expression statement (a docstring) is prose and does not count. Beside that, no
-statement that spells the column may set a default other than false, since such a default would
-mark every Betrieb at once (the model's declaration and the migration sit in places listed, where
-the spelling alone would not change).
+The guard does not try to tell a write from a read. It pins every statement in `app/`, `scripts/`
+and `alembic/` that spells the column (`_PLACES`, by file and the function or class around it):
+a statement spelling it anywhere else, or any change to one listed (a read turned into a write, a
+default turned true), fails until a review has read it and listed it. Every file there is read:
+each Python file whole (`.py`, or a script whose first line runs python), and any other file whose
+text holds the name must be listed whole (`_TEXT_FILES`; none is). A string in an expression
+statement (a docstring) is prose and does not count.
 
-Not caught: a write that never spells the column, with its name built at run time (`"is_test_" +
-"dealership"`). A name read from a request cannot reach it, since no schema carries it. The review
-keeps the rest out. Tests may mark a Betrieb; they are not scanned.
+Not caught: a write that never spells the column (its name built at run time, `"is_test_" +
+"dealership"`), and nothing outside those three folders. A name read from a request cannot reach
+it, since no schema carries it. The review keeps the rest out. Tests may mark a Betrieb; they are
+not scanned.
 """
 
 from __future__ import annotations
 
 import ast
-from collections import Counter
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 COLUMN = "is_test_dealership"
 _FOLDERS = ("app", "scripts", "alembic")
-_DEFAULTS = frozenset({"default", "server_default", "insert_default", "onupdate", "server_onupdate"})
-_SPELLED = f"string {COLUMN!r}"
 
-# Every place (file, the function or class around it, None for the module) that spells the column,
-# with what it spells there, as `_spellings` names it. A place leaves the list when its last mention
-# goes. The writer is the only place that stores the mark.
-_PLACES: dict[tuple[str, str | None], Counter[str]] = {
+_MIGRATION = "alembic/versions/platform/3cbb2f054b6b_kan962_test_dealership_marker.py"
+_SEED = "scripts/seed_test_betrieb.py"
+WRITER = (_SEED, "_mark_as_test")
+_Places = dict[tuple[str, str | None], tuple[str, ...]]
+# Every statement that spells the column, as `ast.unparse` writes it (layout and comments do not
+# count), by file and the innermost function or class around it (None for the module). A change of
+# Python that writes them otherwise fails here too: list them again as it writes them.
+_PLACES: _Places = {
     # Adds the column, default false, and drops it again.
-    ("alembic/versions/platform/3cbb2f054b6b_kan962_test_dealership_marker.py", "upgrade"): Counter({_SPELLED: 1}),
-    ("alembic/versions/platform/3cbb2f054b6b_kan962_test_dealership_marker.py", "downgrade"): Counter({_SPELLED: 1}),
-    # Declares it, default false.
-    ("app/platform/organisation/models/dealership.py", "Dealership"): Counter({"name (Store)": 1}),
-    # Reads it: the rule's one question about the Betrieb.
-    ("app/platform/identity/services/on_demand_delivery.py", "_is_active_test_dealership"): Counter(
-        {"attribute (Load)": 1}
+    (_MIGRATION, "upgrade"): (
+        (
+            "op.add_column('dealership', sa.Column('is_test_dealership', sa.Boolean(), nullable=False, "
+            'server_default=sa.false(), comment="Nexotec\'s own test Betrieb (KAN-962), set by its seed alone."))'
+        ),
     ),
-    # The writer: reads it, audits before and after, sets it.
-    ("scripts/seed_test_betrieb.py", "_mark_as_test"): Counter(
-        {"attribute (Load)": 1, "attribute (Store)": 1, _SPELLED: 2}
+    (_MIGRATION, "downgrade"): ("op.drop_column('dealership', 'is_test_dealership')",),
+    # Declares it, default false.
+    ("app/platform/organisation/models/dealership.py", "Dealership"): (
+        (
+            "is_test_dealership: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false(), "
+            'comment="Nexotec\'s own test Betrieb (KAN-962), set by its seed alone.")'
+        ),
+    ),
+    # Reads it: the rule's one question about the Betrieb.
+    ("app/platform/identity/services/on_demand_delivery.py", "_is_active_test_dealership"): (
+        (
+            "return dealership is not None and dealership.is_test_dealership and "
+            "(dealership.status == DealershipStatus.ACTIVE)"
+        ),
+    ),
+    # The writer: leaves a marked Betrieb alone, audits before and after, sets it.
+    WRITER: (
+        "if dealership.is_test_dealership:\n    return",
+        (
+            "record_audit_event(db, entity_type='dealership', entity_id=dealership.id, tenant_id=dealership.id, "
+            "action='test_dealership_marked', actor_id=None, before={'is_test_dealership': False}, "
+            "after={'is_test_dealership': True}, reason=AUDIT_REASON)"
+        ),
+        "dealership.is_test_dealership = True",
     ),
 }
-WRITER = ("scripts/seed_test_betrieb.py", "_mark_as_test")
+# Files other than Python whose text holds the column's name, listed whole once reviewed.
+_TEXT_FILES: frozenset[str] = frozenset()
 
 
-def _call_name(call: ast.Call) -> str | None:
-    return call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
-
-
-def _is_false(node: ast.expr) -> bool:
-    """No default, or false: `None`, `False`, `"false"`, `0`, `false()` / `sa.false()`, `text("false")`."""
-    if isinstance(node, ast.Constant):
-        return (
-            node.value is None
-            or node.value is False
-            or node.value in ("false", "0")
-            or (type(node.value) is int and node.value == 0)
-        )
-    if isinstance(node, ast.Call):
-        name = _call_name(node)
-        if name == "false" and not node.args and not node.keywords:
-            return True
-        if name == "text" and len(node.args) == 1:
-            argument = node.args[0]
-            return isinstance(argument, ast.Constant) and argument.value in ("false", "0")
+def _spells(node: ast.AST, prose: set[int]) -> bool:
+    if isinstance(node, ast.Constant) and isinstance(node.value, str) and COLUMN in node.value:
+        return id(node) not in prose
+    if isinstance(node, ast.Attribute):
+        return node.attr == COLUMN
+    if isinstance(node, ast.Name):
+        return node.id == COLUMN
+    if isinstance(node, ast.keyword | ast.arg):
+        return node.arg == COLUMN
+    if isinstance(node, ast.alias):
+        return COLUMN in (node.name, node.asname)
     return False
 
 
-def _spelling(node: ast.AST, prose: set[int]) -> str | None:
-    """What a node spells of the column, or None when it spells nothing of it."""
-    if isinstance(node, ast.Constant) and isinstance(node.value, str) and COLUMN in node.value:
-        return None if id(node) in prose else f"string {node.value!r}"
-    if isinstance(node, ast.Attribute) and node.attr == COLUMN:
-        return f"attribute ({type(node.ctx).__name__})"
-    if isinstance(node, ast.Name) and node.id == COLUMN:
-        return f"name ({type(node.ctx).__name__})"
-    if isinstance(node, ast.keyword) and node.arg == COLUMN:
-        return "keyword"
-    if isinstance(node, ast.arg) and node.arg == COLUMN:
-        return "parameter"
-    if isinstance(node, ast.alias) and COLUMN in (node.name, node.asname):
-        return "import"
-    return None
-
-
-def _sets_a_default(statement: ast.stmt) -> bool:
-    return any(
-        isinstance(call, ast.Call)
-        and any(keyword.arg in _DEFAULTS and not _is_false(keyword.value) for keyword in call.keywords)
-        for call in ast.walk(statement)
-    )
-
-
-def _scan(source: str) -> tuple[dict[str | None, Counter[str]], list[int]]:
-    """Per place (the innermost function or class, None for the module) what it spells of the
-    column; and the lines of the statements spelling it that set a default other than false."""
+def _statements(source: str) -> dict[str | None, tuple[str, ...]]:
+    """Per place (the innermost function or class, None for the module) the statements spelling
+    the column, in their order, each as `ast.unparse` writes it."""
     tree = ast.parse(source)
     prose = {
         id(node.value)
         for node in ast.walk(tree)
         if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
     }
-    places: dict[str | None, Counter[str]] = {}
-    defaults: set[int] = set()
+    found: dict[str | None, list[ast.stmt]] = {}
 
     def visit(node: ast.AST, place: str | None, statement: ast.stmt | None) -> None:
         if isinstance(node, ast.stmt):
             statement = node
-        spelled = _spelling(node, prose)
-        if spelled is not None:
-            places.setdefault(place, Counter())[spelled] += 1
-            if statement is not None and _sets_a_default(statement):
-                defaults.add(statement.lineno)
+        if statement is not None and _spells(node, prose):
+            held = found.setdefault(place, [])
+            if all(other is not statement for other in held):
+                held.append(statement)
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             place = node.name
         for child in ast.iter_child_nodes(node):
             visit(child, place, statement)
 
     visit(tree, None, None)
-    return places, sorted(defaults)
+    return {place: tuple(ast.unparse(statement) for statement in held) for place, held in found.items()}
 
 
-def _unreviewed(path: str, source: str, places: dict[tuple[str, str | None], Counter[str]]) -> list[str]:
-    found, defaults = _scan(source)
-    problems = [
-        f"{path} ({place or 'module'}) spells the mark as {dict(spelled)}, the list says {dict(places.get((path, place), {}))}"
-        for place, spelled in found.items()
-        if places.get((path, place)) != spelled
-    ]
-    problems += [f"{path}:{line} sets a default other than false on the mark" for line in defaults]
-    return problems
+def _is_python(file: Path, text: str) -> bool:
+    first = text.split("\n", 1)[0]
+    return file.suffix == ".py" or (first.startswith("#!") and "python" in first)
 
 
-def test_only_the_reviewed_places_spell_the_mark_and_only_the_seed_writes_it():
+def _problems(root: Path, places: _Places, text_files: frozenset[str]) -> list[str]:
     problems: list[str] = []
     seen: set[tuple[str, str | None]] = set()
     for folder in _FOLDERS:
-        for file in sorted((ROOT / folder).rglob("*.py")):
-            source = file.read_text(encoding="utf-8")
-            if COLUMN not in source:
-                continue  # every spelling holds the column's name as text
-            path = file.relative_to(ROOT).as_posix()
-            problems += _unreviewed(path, source, _PLACES)
-            seen.update((path, place) for place in _scan(source)[0])
+        for file in sorted((root / folder).rglob("*")):
+            if not file.is_file() or "__pycache__" in file.parts:
+                continue
+            path = file.relative_to(root).as_posix()
+            text = file.read_bytes().decode("utf-8", errors="replace")
+            found: dict[str | None, tuple[str, ...]] | None = None
+            if _is_python(file, text):
+                try:
+                    found = _statements(text)
+                except SyntaxError:
+                    found = None  # read as text, below
+            if found is None:
+                if COLUMN in text and path not in text_files:
+                    problems.append(f"{path} holds the mark's name and is not listed in _TEXT_FILES")
+                continue
+            for place, statements in found.items():
+                seen.add((path, place))
+                listed = places.get((path, place), ())
+                problems += [
+                    f"{path} ({place or 'module'}) spells the mark in a statement no review listed: {statement}"
+                    for statement in statements
+                    if statement not in listed
+                ]
+                problems += [
+                    f"{path} ({place or 'module'}) no longer holds the listed statement: {statement}"
+                    for statement in listed
+                    if statement not in statements
+                ]
     problems += [
-        f"{path} ({place}) no longer spells the mark: remove it from _PLACES" for path, place in _PLACES.keys() - seen
+        f"{path} ({place}) no longer spells the mark: remove it from _PLACES" for path, place in places.keys() - seen
     ]
+    return problems
+
+
+def test_only_the_reviewed_statements_spell_the_mark_and_only_the_seed_writes_it():
+    problems = _problems(ROOT, _PLACES, _TEXT_FILES)
     assert not problems, (
         "The test Betrieb's mark (KAN-962 PR-6, ADR-310) is spelled where no review has listed it. Only the "
         "seed's _mark_as_test writes it; a read goes into _PLACES once reviewed.\n" + "\n".join(problems)
     )
-    stores = {
-        place for place, spelled in _PLACES.items() if any("Store" in kind or kind == "keyword" for kind in spelled)
-    }
-    assert stores == {WRITER, ("app/platform/organisation/models/dealership.py", "Dealership")}, (
-        "only the writer stores the mark, beside the model's declaration of it"
-    )
+    assert "dealership.is_test_dealership = True" in _PLACES[WRITER], "the writer still sets the mark"
 
 
 def _property_names(node: Any) -> set[str]:
@@ -183,71 +184,79 @@ def test_no_request_or_response_carries_the_mark():
     assert "mayDeliverEventsOnDemand" in names, "the walk reads the schemas (the session's own flag is there)"
 
 
-_ALL_REVIEWED: dict[tuple[str, str | None], Counter[str]] = {
-    ("planted.py", "reads"): Counter({"attribute (Load)": 1}),
-    ("planted.py", "D"): Counter({"name (Store)": 1}),
+_READER = "return d.is_test_dealership"
+
+
+def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
+    for folder in _FOLDERS:
+        (tmp_path / folder).mkdir(parents=True, exist_ok=True)
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+_LISTED: _Places = {("app/reads.py", "reads"): (_READER,)}
+_LISTED_FILE = {
+    "app/reads.py": '"""Reads `is_test_dealership`."""\ndef reads(d):\n    """is_test_dealership"""\n    return d.is_test_dealership\n'
 }
 
 
-def _planted(source: str) -> list[str]:
-    return _unreviewed("planted.py", source, _ALL_REVIEWED)
+def test_what_is_listed_passes_and_prose_does_not_count(tmp_path: Path):
+    assert _problems(_tree(tmp_path, _LISTED_FILE), _LISTED, frozenset()) == []
 
 
-def test_a_mention_where_no_review_listed_it_fails_whatever_it_does():
-    """Every write the reviews of PR-6 found the earlier, pattern-based scan missing, and the reads too."""
+def test_a_statement_no_review_listed_fails_wherever_it_sits(tmp_path: Path):
+    """Every write the reviews of PR-6 found an earlier, pattern-based scan missing, through the walk."""
 
-    writes = [
-        "def f(d):\n    d.is_test_dealership = True\n",
-        "def f(db):\n    db.add(Dealership(is_test_dealership=True))\n",
-        "def f(db):\n    db.execute(update(Dealership).values({Dealership.is_test_dealership: True}))\n",
-        'def f(v):\n    v["is_test_dealership"] = True\n',
-        'def f(v):\n    v["is_test_dealership"] |= True\n',
-        'def f(v):\n    v.setdefault("is_test_dealership", True)\n',
-        'def f(d):\n    setattr(d, "is_test_dealership", True)\n',
-        'C = "is_test_dealership"\ndef f(d):\n    setattr(d, C, True)\n',
-        "def f(q):\n    q.ordered_values((Dealership.is_test_dealership, True))\n",
-        'def f(q):\n    q.values(dict([("is_test_dealership", True)]))\n',
-        'def f(q):\n    insert(Dealership).from_select(["id", "is_test_dealership"], q)\n',
-        'def f(db, t):\n    db.execute(t.update().values({t.c["is_test_dealership"]: True}))\n',
-        'def f(db):\n    db.execute(text("UPDATE dealership SET is_test_dealership = true"))\n',
-        'def f(db, m):\n    db.execute(text(f"UPDATE dealership SET is_test_dealership = {m}"))\n',
-        'for name in ("x", "is_test_dealership"):\n    op.alter_column("dealership", name, server_default="1")\n',
-        'import alembic.op as o\nfor n in ("is_test_dealership",):\n    o.alter_column("dealership", n, server_default="1")\n',
-        "def f(is_test_dealership=True):\n    return is_test_dealership\n",
-        "from app.x import is_test_dealership\n",
-    ]
-    for source in writes:
-        assert _planted(source), source
-    # One more mention in a place listed fails too, and so does a read the list does not hold.
-    assert _planted("def reads(d):\n    return d.is_test_dealership or d.is_test_dealership\n")
-    assert _planted("def elsewhere(d):\n    return d.is_test_dealership\n")
-    # What the list holds passes; prose does not count.
-    assert (
-        _planted(
-            '"""Reads `is_test_dealership`."""\ndef reads(d):\n    """is_test_dealership"""\n    return d.is_test_dealership\n'
-        )
-        == []
-    )
-    assert (
-        _planted("class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default=false())\n")
-        == []
-    )
+    writes = {
+        "app/a.py": "def f(d):\n    d.is_test_dealership = True\n",
+        "app/b.py": "def f(db):\n    db.add(Dealership(is_test_dealership=True))\n",
+        "app/c.py": "def f(db):\n    db.execute(update(Dealership).values({Dealership.is_test_dealership: True}))\n",
+        "app/d.py": 'def f(v):\n    v["is_test_dealership"] = True\n',
+        "app/e.py": 'def f(v):\n    v["is_test_dealership"] |= True\n',
+        "app/f.py": 'def f(v):\n    v.setdefault("is_test_dealership", True)\n',
+        "app/g.py": 'C = "is_test_dealership"\ndef f(d):\n    setattr(d, C, True)\n',
+        "app/h.py": "def f(q):\n    q.ordered_values((Dealership.is_test_dealership, True))\n",
+        "app/i.py": 'def f(q):\n    q.values(dict([("is_test_dealership", True)]))\n',
+        "app/j.py": 'def f(q):\n    insert(Dealership).from_select(["id", "is_test_dealership"], q)\n',
+        "app/k.py": 'def f(db, t):\n    db.execute(t.update().values({t.c["is_test_dealership"]: True}))\n',
+        "app/l.py": 'def f(db, m):\n    db.execute(text(f"UPDATE dealership SET is_test_dealership = {m}"))\n',
+        "alembic/m.py": 'import alembic.op as o\nfor n in ("is_test_dealership",):\n    o.alter_column("dealership", n, server_default="1")\n',
+        "app/n.py": "def f(is_test_dealership=True):\n    return is_test_dealership\n",
+        "app/o.py": "from app.x import is_test_dealership\n",
+        # Spellings a text search would miss: implicit concatenation, an escape, a fullwidth letter.
+        "app/p.py": 'def f(v):\n    v["is_test_" "dealership"] = True\n',
+        "app/q.py": 'def f(v):\n    v["is_test_\\x64ealership"] = True\n',
+        "app/r.py": "def f(d):\n    d.\uff49s_test_dealership = True\n",
+        # Python without a .py ending, and files that are not Python at all.
+        "scripts/dev/staging-tool": "#!/usr/bin/env python3\ndef f(d):\n    d.is_test_dealership = True\n",
+        "scripts/mark.sh": "#!/bin/bash\npsql -c 'UPDATE dealership SET is_test_dealership = true'\n",
+        "alembic/mark.sql": "UPDATE dealership SET is_test_dealership = true;\n",
+    }
+    for name, text in writes.items():
+        root = _tree(tmp_path / name.replace("/", "_"), {**_LISTED_FILE, name: text})
+        problems = _problems(root, _LISTED, frozenset())
+        assert problems and all(name in problem for problem in problems), (name, problems)
 
 
-def test_a_default_other_than_false_fails_even_in_a_place_listed():
-    """Review of PR-6: a default flipped on the declaration or in a migration would mark every Betrieb."""
+def test_any_change_to_a_listed_statement_fails(tmp_path: Path):
+    """A read turned into a write with the same spelling, or a default turned true, is a new statement."""
 
-    for default in ("server_default=true()", "default=True", 'server_default="true"', "server_default=text('1')"):
-        assert _planted(f"class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, {default})\n"), (
-            default
-        )
-    migration = 'op.add_column("dealership", sa.Column("is_test_dealership", sa.Boolean(), server_default=sa.{}()))\n'
-    places = {("planted.py", None): Counter({_SPELLED: 1})}
-    assert _unreviewed("planted.py", migration.format("false"), places) == []
-    assert _unreviewed("planted.py", migration.format("true"), places) == [
-        "planted.py:1 sets a default other than false on the mark"
-    ]
-    for falsy in ("server_default=false()", "default=None", 'server_default="0"', "server_default=sa.text('false')"):
-        assert _planted(f"class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, {falsy})\n") == [], (
-            falsy
-        )
+    changed = {
+        "a read turned into a write": "def reads(d):\n    d.is_test_dealership = True\n",
+        "a second mention": "def reads(d):\n    x = d.is_test_dealership\n    return d.is_test_dealership\n",
+        "the reader gone": "def reads(d):\n    return None\n",
+    }
+    for case, text in changed.items():
+        assert _problems(_tree(tmp_path / case.replace(" ", "_"), {"app/reads.py": text}), _LISTED, frozenset()), case
+    declared = "class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default={})\n"
+    listed: _Places = {
+        ("app/model.py", "D"): ("is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default=false())",)
+    }
+    assert _problems(_tree(tmp_path / "false", {"app/model.py": declared.format("false()")}), listed, frozenset()) == []
+    for default in ("true()", "text('1')", '"true"'):
+        root = _tree(tmp_path / default.strip("\"'()"), {"app/model.py": declared.format(default)})
+        assert _problems(root, listed, frozenset()), default
+    splat = "class D:\n    is_test_dealership: Mapped[bool] = mapped_column(Boolean, **{'server_default': true()})\n"
+    assert _problems(_tree(tmp_path / "splat", {"app/model.py": splat}), listed, frozenset())
