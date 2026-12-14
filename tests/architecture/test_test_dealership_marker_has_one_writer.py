@@ -5,20 +5,19 @@ has exactly one writer: the test Betrieb's seed, `scripts/seed_test_betrieb.py::
 which acts only on the Betrieb it created. No screen and no request can set it: no OpenAPI schema
 carries it.
 
-The scan reads `app/`, `scripts/` and `alembic/` as Python and fails on any other write of the
-column: an attribute assigned, a keyword argument, a dict key (a literal or the mapped attribute),
-`setattr` with its name or with a name that is not a literal in a module that names the column; raw
-SQL (a string naming the column in a module whose strings hold an UPDATE, an INSERT or an ALTER,
-wherever each sits); and a default other than false (`default`, `server_default`, `insert_default`,
-`onupdate`, `server_onupdate`) on the model's declaration or on any call that names the column, as
-an argument or a keyword's value (a migration's `sa.Column("is_test_dealership", …)`,
-`op.alter_column(…, "is_test_dealership", …)` or `op.alter_column(…, column_name="is_test_dealership",
-…)`), which would mark every Betrieb at once; in a module that names the column, such a default on a
-column call that names its column through a variable or a constant counts too (it could be this one). The
-declaration and the migration's column with a false default write nothing.
+The scan reads `app/`, `scripts/` and `alembic/` as Python. The column's name counts wherever it is
+spelled or held by a name the module binds to it (`C = "is_test_dealership"`, also through another
+such name). It fails on any other write of the column: an attribute assigned; a keyword argument; a
+dict key (the name, or the mapped attribute); `setattr` with the name, or with a name that is not a
+literal in a module that spells the column; raw SQL (a string naming the column in a module whose
+strings hold an UPDATE, an INSERT or an ALTER, wherever each sits); and a default other than false
+(`default`, `server_default`, `insert_default`, `onupdate`, `server_onupdate`) on the model's
+declaration or on any call that names the column in an argument or a keyword (`sa.Column(…)`,
+`op.alter_column(…)` and its `column_name=`, a batch's `alter_column(…)`), which would mark every
+Betrieb at once. The declaration and the migration's column with a false default write nothing.
 
 Not caught, because the column's name never appears in the module: a name built at run time (an
-f-string over parts, `**{CONST: …}`, `table.c[...]`) or imported from elsewhere. The review keeps
+f-string over parts, `table.c[...]`) or a constant imported from another module. The review keeps
 those out. Tests may mark a Betrieb; they are not scanned.
 """
 
@@ -26,6 +25,7 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -61,27 +61,28 @@ def _is_false(node: ast.expr) -> bool:
     return False
 
 
-def _named_apart(call: ast.Call) -> bool:
-    """Whether a column call names its column through a constant or a variable, where a column's name
-    goes: `op.alter_column(table, <name>, …)` or its `column_name=` keyword, and `Column(<name>, <type>,
-    …)` / `mapped_column(<name>, <type>, …)` (a lone first argument there is the type)."""
-    apart = (ast.Name, ast.Attribute, ast.JoinedStr)
-    name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
-    if name == "alter_column":
-        named = [*call.args[1:2], *(k.value for k in call.keywords if k.arg == "column_name")]
-        return any(isinstance(value, apart) for value in named)
-    if name in {"Column", "mapped_column"}:
-        return len(call.args) >= 2 and isinstance(call.args[0], apart)
-    return False
+def _bound_to_the_column(tree: ast.AST) -> frozenset[str]:
+    """The names the module binds to the column's name, directly or through another such name."""
+    bound: set[str] = set()
+    while True:
+        before = len(bound)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign | ast.AnnAssign) and node.value is not None:
+                value = node.value
+                holds = (isinstance(value, ast.Constant) and value.value == COLUMN) or (
+                    isinstance(value, ast.Name) and value.id in bound
+                )
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if holds:
+                    bound.update(target.id for target in targets if isinstance(target, ast.Name))
+        if len(bound) == before:
+            return frozenset(bound)
 
 
-def _may_name_the_column(call: ast.Call, names_column: bool) -> bool:
-    """Whether the call names the column, as an argument or a `column_name=`/`name=` keyword's value, or
-    - in a module that spells the column somewhere - names its column through a constant or a variable."""
-    values = [*call.args, *(k.value for k in call.keywords if k.arg in {"column_name", "name"})]
-    if any(isinstance(value, ast.Constant) and value.value == COLUMN for value in values):
-        return True
-    return names_column and _named_apart(call)
+def _names_the_column(call: ast.Call, refers: Callable[[ast.AST], bool]) -> bool:
+    """Whether the call names the column in an argument or in a keyword other than a default."""
+    values = [*call.args, *(keyword.value for keyword in call.keywords if keyword.arg not in _DEFAULTS)]
+    return any(refers(value) for value in values)
 
 
 def _sets_a_default(call: ast.Call) -> bool:
@@ -94,6 +95,13 @@ def _writes(source: str) -> list[tuple[int, str | None]]:
     tree = ast.parse(source)
     skip = _docstrings(tree)
     names_column = COLUMN in source
+    bound = _bound_to_the_column(tree)
+
+    def refers(node: ast.AST) -> bool:
+        return (isinstance(node, ast.Constant) and node.value == COLUMN) or (
+            isinstance(node, ast.Name) and node.id in bound
+        )
+
     held = [
         part
         for part in ast.walk(tree)
@@ -115,14 +123,14 @@ def _writes(source: str) -> list[tuple[int, str | None]]:
         ):
             found.add((node.lineno, function))
         # The model's declaration (`is_test_dealership: Mapped[bool] = mapped_column(…)`) and any call
-        # naming the column (`sa.Column("is_test_dealership", …)`, `op.alter_column(…)`): a default other
-        # than false marks every Betrieb.
+        # naming the column (`sa.Column(…)`, `op.alter_column(…)`, a batch's `alter_column(…)`): a
+        # default other than false marks every Betrieb.
         if isinstance(node, ast.AnnAssign | ast.Assign) and isinstance(node.value, ast.Call):
             targets_declared = node.targets if isinstance(node, ast.Assign) else [node.target]
             declared = any(isinstance(target, ast.Name) and target.id == COLUMN for target in targets_declared)
             if declared and _sets_a_default(node.value):
                 found.add((node.lineno, function))
-        if isinstance(node, ast.Call) and _sets_a_default(node) and _may_name_the_column(node, names_column):
+        if isinstance(node, ast.Call) and _sets_a_default(node) and _names_the_column(node, refers):
             found.add((node.lineno, function))
         targets: list[ast.expr] = []
         if isinstance(node, ast.Assign):
@@ -140,15 +148,11 @@ def _writes(source: str) -> list[tuple[int, str | None]]:
                 position = 1 if isinstance(node.func, ast.Name) else 0
                 if len(node.args) > position:
                     arg = node.args[position]
-                    if (isinstance(arg, ast.Constant) and arg.value == COLUMN) or (
-                        not isinstance(arg, ast.Constant) and names_column
-                    ):
+                    if refers(arg) or (not isinstance(arg, ast.Constant) and names_column):
                         found.add((node.lineno, function))
         if isinstance(node, ast.Dict):
             for key in node.keys:
-                if (isinstance(key, ast.Constant) and key.value == COLUMN) or (
-                    isinstance(key, ast.Attribute) and key.attr == COLUMN
-                ):
+                if key is not None and (refers(key) or (isinstance(key, ast.Attribute) and key.attr == COLUMN)):
                     found.add((node.lineno, function))
         for child in ast.iter_child_nodes(node):
             visit(child, function)
@@ -278,11 +282,24 @@ def test_the_scan_finds_a_default_that_marks_every_betrieb_and_sql_split_across_
     # Another column's default in a module that names this one by a literal is not this column's.
     other = 'op.alter_column("dealership", "kind", server_default="dealer")\nop.drop_column("dealership", "is_test_dealership")\n'
     assert _writes(other) == []
-    model = "is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default=false())\nflag: Mapped[bool] = mapped_column(Boolean, default=True)\n"
-    assert _writes(model) == [], "another column's default, its type the lone argument"
+    model = (
+        "is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default=false())\n"
+        "flag: Mapped[bool] = mapped_column(Boolean, default=True)\n"
+        'owner: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("a.id"), default=uuid7)\n'
+    )
+    assert _writes(model) == [], "another column's default in the module that declares the mark"
     column = (
         'C = "is_test_dealership"\nop.add_column("dealership", sa.Column(C, sa.Boolean(), server_default=sa.true()))\n'
     )
     assert _writes(column) == [(2, None)]
+    # Second re-review: the batch form (the column first), `name=` through a constant, a column without
+    # a type, a constant bound through another, and a dict keyed by a constant.
+    const = 'C = "is_test_dealership"\n'
+    batch = 'with op.batch_alter_table("dealership") as b:\n    b.alter_column(C, server_default=sa.true())\n'
+    assert _writes(const + batch) == [(3, None)]
+    assert _writes(const + "sa.Column(name=C, type_=sa.Boolean(), server_default=sa.true())\n") == [(2, None)]
+    assert _writes(const + "sa.Column(C, server_default=sa.true())\n") == [(2, None)]
+    assert _writes(const + "D = C\nop.alter_column('dealership', D, server_default='true')\n") == [(3, None)]
+    assert _writes(const + "def f(db):\n    db.execute(update(Dealership).values({C: True}))\n") == [(3, "f")]
     assert _names("def f(row):\n    setattr(row, 'is_test_dealership', 1)", "f")
     assert not _names("def f(row, column):\n    setattr(row, column, 1)", "f")
