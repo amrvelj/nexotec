@@ -10,14 +10,16 @@ column: an attribute assigned, a keyword argument, a dict key (a literal or the 
 `setattr` with its name or with a name that is not a literal in a module that names the column; raw
 SQL (a string naming the column in a module whose strings hold an UPDATE, an INSERT or an ALTER,
 wherever each sits); and a default other than false (`default`, `server_default`, `insert_default`,
-`onupdate`, `server_onupdate`) on the model's declaration or on any call that names the column (a
-migration's `sa.Column("is_test_dealership", …)` or `op.alter_column(…, "is_test_dealership", …)`),
-which would mark every Betrieb at once. The declaration and the migration's column with a false
-default write nothing.
+`onupdate`, `server_onupdate`) on the model's declaration or on any call that names the column, as
+an argument or a keyword's value (a migration's `sa.Column("is_test_dealership", …)`,
+`op.alter_column(…, "is_test_dealership", …)` or `op.alter_column(…, column_name="is_test_dealership",
+…)`), which would mark every Betrieb at once; in a module that names the column, such a default on a
+column call that names its column through a variable or a constant counts too (it could be this one). The
+declaration and the migration's column with a false default write nothing.
 
-Not caught, because the column's name never appears where the write is: a name built at run time
-(an f-string over parts, `**{CONST: …}`, `table.c[...]`). The review keeps those out. Tests may mark
-a Betrieb; they are not scanned.
+Not caught, because the column's name never appears in the module: a name built at run time (an
+f-string over parts, `**{CONST: …}`, `table.c[...]`) or imported from elsewhere. The review keeps
+those out. Tests may mark a Betrieb; they are not scanned.
 """
 
 from __future__ import annotations
@@ -59,6 +61,29 @@ def _is_false(node: ast.expr) -> bool:
     return False
 
 
+def _named_apart(call: ast.Call) -> bool:
+    """Whether a column call names its column through a constant or a variable, where a column's name
+    goes: `op.alter_column(table, <name>, …)` or its `column_name=` keyword, and `Column(<name>, <type>,
+    …)` / `mapped_column(<name>, <type>, …)` (a lone first argument there is the type)."""
+    apart = (ast.Name, ast.Attribute, ast.JoinedStr)
+    name = call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
+    if name == "alter_column":
+        named = [*call.args[1:2], *(k.value for k in call.keywords if k.arg == "column_name")]
+        return any(isinstance(value, apart) for value in named)
+    if name in {"Column", "mapped_column"}:
+        return len(call.args) >= 2 and isinstance(call.args[0], apart)
+    return False
+
+
+def _may_name_the_column(call: ast.Call, names_column: bool) -> bool:
+    """Whether the call names the column, as an argument or a `column_name=`/`name=` keyword's value, or
+    - in a module that spells the column somewhere - names its column through a constant or a variable."""
+    values = [*call.args, *(k.value for k in call.keywords if k.arg in {"column_name", "name"})]
+    if any(isinstance(value, ast.Constant) and value.value == COLUMN for value in values):
+        return True
+    return names_column and _named_apart(call)
+
+
 def _sets_a_default(call: ast.Call) -> bool:
     return any(keyword.arg in _DEFAULTS and not _is_false(keyword.value) for keyword in call.keywords)
 
@@ -97,11 +122,7 @@ def _writes(source: str) -> list[tuple[int, str | None]]:
             declared = any(isinstance(target, ast.Name) and target.id == COLUMN for target in targets_declared)
             if declared and _sets_a_default(node.value):
                 found.add((node.lineno, function))
-        if (
-            isinstance(node, ast.Call)
-            and any(isinstance(arg, ast.Constant) and arg.value == COLUMN for arg in node.args)
-            and _sets_a_default(node)
-        ):
+        if isinstance(node, ast.Call) and _sets_a_default(node) and _may_name_the_column(node, names_column):
             found.add((node.lineno, function))
         targets: list[ast.expr] = []
         if isinstance(node, ast.Assign):
@@ -249,5 +270,19 @@ def test_the_scan_finds_a_default_that_marks_every_betrieb_and_sql_split_across_
     assert _writes(split) == [(1, None)]
     altered = 'def m():\n    op.execute("ALTER TABLE dealership ALTER COLUMN is_test_dealership SET DEFAULT true")\n'
     assert _writes(altered) == [(2, "m")]
+    # Re-review of PR-6: the column named by keyword, as Alembic's own signature allows, or through a constant.
+    by_keyword = 'op.alter_column(table_name="dealership", column_name="is_test_dealership", server_default=sa.true())'
+    assert _writes(by_keyword) == [(1, None)]
+    by_constant = 'C = "is_test_dealership"\nop.alter_column("dealership", C, server_default=sa.true())\n'
+    assert _writes(by_constant) == [(2, None)]
+    # Another column's default in a module that names this one by a literal is not this column's.
+    other = 'op.alter_column("dealership", "kind", server_default="dealer")\nop.drop_column("dealership", "is_test_dealership")\n'
+    assert _writes(other) == []
+    model = "is_test_dealership: Mapped[bool] = mapped_column(Boolean, server_default=false())\nflag: Mapped[bool] = mapped_column(Boolean, default=True)\n"
+    assert _writes(model) == [], "another column's default, its type the lone argument"
+    column = (
+        'C = "is_test_dealership"\nop.add_column("dealership", sa.Column(C, sa.Boolean(), server_default=sa.true()))\n'
+    )
+    assert _writes(column) == [(2, None)]
     assert _names("def f(row):\n    setattr(row, 'is_test_dealership', 1)", "f")
     assert not _names("def f(row, column):\n    setattr(row, column, 1)", "f")
