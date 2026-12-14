@@ -5,20 +5,26 @@ has exactly one writer: the test Betrieb's seed, `scripts/seed_test_betrieb.py::
 which acts only on the Betrieb it created. No screen and no request can set it: no OpenAPI schema
 carries it.
 
-The scan reads `app/`, `scripts/` and `alembic/` as Python. The column's name counts wherever it is
-spelled or held by a name the module binds to it (`C = "is_test_dealership"`, also through another
-such name). It fails on any other write of the column: an attribute assigned; a keyword argument; a
-dict key (the name, or the mapped attribute); `setattr` with the name, or with a name that is not a
-literal in a module that spells the column; raw SQL (a string naming the column in a module whose
-strings hold an UPDATE, an INSERT or an ALTER, wherever each sits); and a default other than false
-(`default`, `server_default`, `insert_default`, `onupdate`, `server_onupdate`) on the model's
-declaration or on any call that names the column in an argument or a keyword (`sa.Column(…)`,
-`op.alter_column(…)` and its `column_name=`, a batch's `alter_column(…)`), which would mark every
-Betrieb at once. The declaration and the migration's column with a false default write nothing.
+The scan reads every module of `app/`, `scripts/` and `alembic/` that spells the column's name and
+fails on any other write of it:
 
-Not caught, because the column's name never appears in the module: a name built at run time (an
-f-string over parts, `table.c[...]`) or a constant imported from another module. The review keeps
-those out. Tests may mark a Betrieb; they are not scanned.
+- an attribute assigned, or a keyword argument named after the column;
+- a dict key that is the column's name, a name assigned it (`C = "is_test_dealership"`, directly or
+  through another such name), or the mapped attribute;
+- `setattr` with the column's name, or with any name that is not a literal (one function allowed by
+  name, `_INDIRECT_ALLOWED`, until it names the column);
+- raw SQL: a string naming the column in a module whose strings hold an UPDATE, an INSERT or an
+  ALTER, wherever each sits;
+- a default other than false (`default`, `server_default`, `insert_default`, `onupdate`,
+  `server_onupdate`; none and false are no default), which would mark every Betrieb at once: on the
+  model's declaration of the column; on a column call (`Column`, `mapped_column`, `alter_column`,
+  a batch's too) unless a string literal where the column's name goes shows it is another column (a
+  loop variable, a tuple, a constant or a parameter shows nothing, so it counts); and on any other
+  call that names the column, or a name assigned it, in an argument or a keyword.
+
+Not caught: a module that never spells the column (a name built at run time, or imported from another
+module), and in one that does, a dict keyed by the name held any other way (a class attribute, a loop
+variable). The review keeps those out. Tests may mark a Betrieb; they are not scanned.
 """
 
 from __future__ import annotations
@@ -52,13 +58,47 @@ def _docstrings(tree: ast.AST) -> set[int]:
 
 
 def _is_false(node: ast.expr) -> bool:
-    """`False`, `"false"`, `0` or `false()` / `sa.false()`: the one default the mark may have."""
+    """No default, or false: `None`, `False`, `"false"`, `0`, `false()` / `sa.false()`, `text("false")`."""
     if isinstance(node, ast.Constant):
-        return node.value is False or node.value in ("false", "0") or (type(node.value) is int and node.value == 0)
-    if isinstance(node, ast.Call) and not node.args and not node.keywords:
-        name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
-        return name == "false"
+        return (
+            node.value is None
+            or node.value is False
+            or node.value in ("false", "0")
+            or (type(node.value) is int and node.value == 0)
+        )
+    if isinstance(node, ast.Call):
+        name = _call_name(node)
+        if name == "false" and not node.args and not node.keywords:
+            return True
+        if name == "text" and len(node.args) == 1:
+            argument = node.args[0]
+            return isinstance(argument, ast.Constant) and argument.value in ("false", "0")
     return False
+
+
+def _call_name(call: ast.Call) -> str | None:
+    return call.func.attr if isinstance(call.func, ast.Attribute) else getattr(call.func, "id", None)
+
+
+def _where_its_column_is_named(call: ast.Call) -> ast.expr | None:
+    """For a column call, what stands where the column's name goes; None for any other call."""
+    for keyword in call.keywords:
+        if keyword.arg in {"name", "column_name"}:
+            return keyword.value
+    name = _call_name(call)
+    if name in {"Column", "mapped_column"}:
+        return call.args[0] if call.args else ast.Constant(value=None)
+    if name == "alter_column":
+        on_op = isinstance(call.func, ast.Attribute) and getattr(call.func.value, "id", None) == "op"
+        position = 1 if on_op else 0  # `op.alter_column(table, column, …)`; a batch's `alter_column(column, …)`
+        return call.args[position] if len(call.args) > position else ast.Constant(value=None)
+    return None
+
+
+def _another_columns(call: ast.Call) -> bool:
+    """Whether a string literal where the column's name goes shows the call is for another column."""
+    named = _where_its_column_is_named(call)
+    return isinstance(named, ast.Constant) and isinstance(named.value, str) and named.value != COLUMN
 
 
 def _bound_to_the_column(tree: ast.AST) -> frozenset[str]:
@@ -110,6 +150,7 @@ def _writes(source: str) -> list[tuple[int, str | None]]:
     # Raw SQL: the statement and the column's name may sit apart (a constant used in a function).
     raw_sql_module = any(_RAW_WRITE.search(part.value) for part in held)
     found: set[tuple[int, str | None]] = set()
+    declarations: set[int] = set()
 
     def visit(node: ast.AST, function: str | None) -> None:
         if isinstance(node, _FUNCTIONS):
@@ -127,11 +168,15 @@ def _writes(source: str) -> list[tuple[int, str | None]]:
         # default other than false marks every Betrieb.
         if isinstance(node, ast.AnnAssign | ast.Assign) and isinstance(node.value, ast.Call):
             targets_declared = node.targets if isinstance(node, ast.Assign) else [node.target]
-            declared = any(isinstance(target, ast.Name) and target.id == COLUMN for target in targets_declared)
-            if declared and _sets_a_default(node.value):
+            names = {target.id for target in targets_declared if isinstance(target, ast.Name)}
+            if names:
+                declarations.add(id(node.value))  # the attribute's own name says which column it is
+                if COLUMN in names and _sets_a_default(node.value):
+                    found.add((node.lineno, function))
+        if isinstance(node, ast.Call) and _sets_a_default(node) and id(node) not in declarations:
+            column_call = _where_its_column_is_named(node) is not None
+            if (column_call and not _another_columns(node)) or _names_the_column(node, refers):
                 found.add((node.lineno, function))
-        if isinstance(node, ast.Call) and _sets_a_default(node) and _names_the_column(node, refers):
-            found.add((node.lineno, function))
         targets: list[ast.expr] = []
         if isinstance(node, ast.Assign):
             targets = list(node.targets)
@@ -191,11 +236,13 @@ def _function(source: str, name: str | None) -> ast.AST | None:
 
 
 def _names(source: str, function: str | None) -> bool:
-    """Whether the function holds the column's name in any string: an indirect `setattr` there may
-    write it, and the allowance no longer holds."""
+    """Whether the function holds the column's name in any string, or a name the module assigned it:
+    an indirect `setattr` there may write it, and the allowance no longer holds."""
     node = _function(source, function)
+    bound = _bound_to_the_column(ast.parse(source))
     return node is not None and any(
-        isinstance(part, ast.Constant) and isinstance(part.value, str) and COLUMN in part.value
+        (isinstance(part, ast.Constant) and isinstance(part.value, str) and COLUMN in part.value)
+        or (isinstance(part, ast.Name) and part.id in bound)
         for part in ast.walk(node)
     )
 
@@ -301,5 +348,30 @@ def test_the_scan_finds_a_default_that_marks_every_betrieb_and_sql_split_across_
     assert _writes(const + "sa.Column(C, server_default=sa.true())\n") == [(2, None)]
     assert _writes(const + "D = C\nop.alter_column('dealership', D, server_default='true')\n") == [(3, None)]
     assert _writes(const + "def f(db):\n    db.execute(update(Dealership).values({C: True}))\n") == [(3, "f")]
+    # Third review: a column call whose column is not shown, by a literal, to be another one counts.
+    spelled = '"""is_test_dealership"""\nX = "is_test_dealership"\n'
+    looped = (
+        'for name in ("x", "is_test_dealership"):\n    op.alter_column("dealership", name, server_default="true")\n'
+    )
+    assert _writes(looped) == [(2, None)]
+    added = 'for n in ("is_test_dealership",):\n    op.add_column("dealership", sa.Column(n, sa.Boolean(), server_default=sa.true()))\n'
+    assert _writes(added) == [(2, None)]
+    assert _writes(
+        'C, D = "is_test_dealership", "x"\nop.alter_column("dealership", C, server_default=sa.true())\n'
+    ) == [(2, None)]
+    assert _writes('op.alter_column("dealership", (C := "is_test_dealership"), server_default=sa.true())\n') == [
+        (1, None)
+    ]
+    param = 'def up(col="is_test_dealership"):\n    op.alter_column("dealership", col, server_default=sa.true())\n'
+    assert _writes(param) == [(2, "up")]
+    klass = 'class K:\n    C = "is_test_dealership"\nop.alter_column("dealership", K.C, server_default=sa.true())\n'
+    assert _writes(klass) == [(3, None)]
+    # A literal for another column, no default or a false one, and the batch's own column first.
+    assert _writes(spelled + 'op.alter_column("dealership", "kind", server_default="dealer")\n') == []
+    assert _writes(spelled + 'op.alter_column("dealership", X, server_default=None)\n') == []
+    assert _writes(spelled + 'op.alter_column("dealership", X, server_default=sa.text("false"))\n') == []
+    batch_other = 'with op.batch_alter_table("dealership") as b:\n    b.alter_column("kind", server_default="dealer")\n'
+    assert _writes(spelled + batch_other) == []
     assert _names("def f(row):\n    setattr(row, 'is_test_dealership', 1)", "f")
     assert not _names("def f(row, column):\n    setattr(row, column, 1)", "f")
+    assert _names('_MARK = "is_test_dealership"\ndef f(row):\n    setattr(row, _MARK, 1)', "f")
