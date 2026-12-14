@@ -18,8 +18,8 @@ interface AuthContextValue {
   isActiveDealershipManager: boolean
   /** KAN-962 PR-6: this session may deliver the pending events on demand
    * («Ereignisse zustellen», KAN-952) — a platform admin, or the manager of
-   * Nexotec's own test Betrieb, never in production. The server's rule, as
-   * the route asks it; presentation only. */
+   * Nexotec's own test Betrieb, never in production. The server's rule, the
+   * one the route asks; presentation only. */
   mayDeliverEventsOnDemand: boolean
   /** KAN-196 (D-A-36): this session was minted without a second factor
    * while one is required — `ProtectedRoute` sends the user to enrolment. */

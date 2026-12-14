@@ -67,11 +67,18 @@ def drain_outbox(
             "Production runs the outbox worker; events are delivered there without a drain.",
             details={"reason": "outbox_drain_not_in_production"},
         )
-    # A dealer user may now start this platform-wide step: who did is logged (ids only).
-    logger.info(
-        "events delivered on demand", extra={"userId": str(principal.user_id), "tenantId": str(principal.tenant_id)}
-    )
     drained = drain_pending_events(session_factory)
+    # A dealer user may now start this platform-wide step: who did, and what it delivered (ids and
+    # counts only). A drain that raises is in the request's own log line and its error.
+    logger.info(
+        "events delivered on demand",
+        extra={
+            "userId": str(principal.user_id),
+            "dealershipId": str(principal.tenant_id),
+            "claimed": drained.claimed,
+            "published": drained.published,
+        },
+    )
     return OutboxDrainRead(
         rounds=drained.rounds,
         claimed=drained.claimed,

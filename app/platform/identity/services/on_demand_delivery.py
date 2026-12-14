@@ -3,7 +3,11 @@
 Staging runs no outbox worker, so its pending events are delivered on demand: `POST
 /v1/platform/outbox/drain` (`app/api/v1/outbox_drain.py`), offered in the shell's «no worker» notice
 as «Ereignisse zustellen». The route and the session (`LoginResponse.mayDeliverEventsOnDemand`,
-which tells the SPA whether to offer it) ask this one rule, so they never disagree.
+which tells the SPA whether to offer it) ask this one rule, so the button is offered to exactly
+whom the route admits. The session guard's own gates still come first on the route, as on every
+route: a manager held by the legal hold (FR-A-39) is shown the button and answered 403
+`legalAcceptanceRequired`, which the seed's acceptance of the legal texts keeps from the test
+Betrieb.
 
 - A platform admin may, as since KAN-952.
 - Since KAN-962 PR-6 (Anto's D2 = A, 2026-12-05): the manager of an active Betrieb marked as
@@ -13,7 +17,10 @@ which tells the SPA whether to offer it) ask this one rule, so they never disagr
   Betrieb's alone would need the preserved outbox worker changed. Only an active Betrieb: the
   session guard's activation gate answers 404 for the route in a Betrieb still being set up, so
   its manager's session does not offer it either.
-- Nobody in production, where the worker delivers by itself.
+- Nobody in production, where the worker delivers by itself. «On staging only» (D2) holds
+  through the mark: only the test Betrieb's seed writes it, and the seed runs on staging and in
+  local development and tests alone, so outside staging the manager's door opens only on a
+  developer's own database and in the tests.
 
 Plain values in, a verdict out: the caller's tenant, roles and manager flag, as the token states
 them (a change of the manager flag revokes every session of the user).
