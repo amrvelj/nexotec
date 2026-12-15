@@ -141,7 +141,8 @@ const INFRA_ROUTES: FakeRoute[] = [
   ...Object.entries(gridSchemas).map(
     ([path, schema]): FakeRoute => ({
       method: 'GET',
-      match: new RegExp(`^${gridSchemaPathOf(path).replace(/^\/v1/, '')}$`),
+      // A path parameter (`{dealership_id}`) matches any one segment (KAN-461 PR-4b).
+      match: new RegExp(`^${gridSchemaPathOf(path).replace(/^\/v1/, '').replace(/\{[^}]+\}/g, '[^/]+')}$`),
       handler: () => schema,
     }),
   ),

@@ -1217,6 +1217,438 @@
       }
     ]
   },
+  "/v1/dealerships/{dealership_id}/users": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "lastName",
+        "labelKey": "usersAdmin.columns.lastName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "firstName",
+        "labelKey": "usersAdmin.columns.firstName",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "status",
+        "labelKey": "usersAdmin.columns.status",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "usersAdmin.status.invited",
+            "value": "invited"
+          },
+          {
+            "labelKey": "usersAdmin.status.active",
+            "value": "active"
+          },
+          {
+            "labelKey": "usersAdmin.status.suspended",
+            "value": "suspended"
+          },
+          {
+            "labelKey": "usersAdmin.status.deactivated",
+            "value": "deactivated"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "role",
+        "labelKey": "usersAdmin.columns.jobTitle",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "userRole.sales",
+            "value": "sales"
+          },
+          {
+            "labelKey": "userRole.service_advisor",
+            "value": "service_advisor"
+          },
+          {
+            "labelKey": "userRole.finance_manager",
+            "value": "finance_manager"
+          },
+          {
+            "labelKey": "userRole.gm",
+            "value": "gm"
+          },
+          {
+            "labelKey": "userRole.admin",
+            "value": "admin"
+          },
+          {
+            "labelKey": "userRole.technician",
+            "value": "technician"
+          },
+          {
+            "labelKey": "userRole.parts",
+            "value": "parts"
+          },
+          {
+            "labelKey": "userRole.other",
+            "value": "other"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "isDealerManager",
+        "labelKey": "usersAdmin.columns.manager",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": true,
+        "field": "lastLoginAt",
+        "labelKey": "usersAdmin.columns.lastLogin",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "validTo",
+        "labelKey": "usersAdmin.columns.validTo",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "validFrom",
+        "labelKey": "usersAdmin.columns.validFrom",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "email",
+        "labelKey": "usersAdmin.columns.email",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "phone",
+        "labelKey": "usersAdmin.columns.mobile",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "directDial",
+        "labelKey": "usersAdmin.columns.directDial",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "department",
+        "labelKey": "usersAdmin.columns.department",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "employeeNumber",
+        "labelKey": "usersAdmin.columns.employeeNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "employmentStatus",
+        "labelKey": "usersAdmin.columns.employmentStatus",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "usersAdmin.employmentStatus.active",
+            "value": "active"
+          },
+          {
+            "labelKey": "usersAdmin.employmentStatus.on_leave",
+            "value": "on_leave"
+          },
+          {
+            "labelKey": "usersAdmin.employmentStatus.terminated",
+            "value": "terminated"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "salesAdvisorCode",
+        "labelKey": "usersAdmin.columns.salesAdvisorCode",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "commissionRelevant",
+        "labelKey": "usersAdmin.columns.commissionRelevant",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "invitedAt",
+        "labelKey": "usersAdmin.columns.invitedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "deactivatedAt",
+        "labelKey": "usersAdmin.columns.deactivatedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "deactivationReason",
+        "labelKey": "usersAdmin.columns.deactivationReason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "hasSignatureImage",
+        "labelKey": "usersAdmin.columns.signature",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "correspondenceLanguage",
+        "labelKey": "usersAdmin.columns.correspondenceLanguage",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "account.languages.de",
+            "value": "de"
+          },
+          {
+            "labelKey": "account.languages.fr",
+            "value": "fr"
+          },
+          {
+            "labelKey": "account.languages.it",
+            "value": "it"
+          },
+          {
+            "labelKey": "account.languages.en",
+            "value": "en"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": false,
+        "field": "signatureBlock",
+        "labelKey": "usersAdmin.columns.signatureBlock",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "createdAt",
+        "labelKey": "usersAdmin.columns.createdAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "updatedAt",
+        "labelKey": "usersAdmin.columns.updatedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      }
+    ]
+  },
   "/v1/inventory/stock-items": {
     "fields": [
       {

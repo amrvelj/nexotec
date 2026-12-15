@@ -91,6 +91,7 @@ from app.platform.identity.services.notification_catalogue import NotificationEv
 from app.platform.identity.services.notifications import NotificationSubject, UnknownNotificationEvent, notify
 from app.platform.identity.services.on_demand_delivery import OnDemandDelivery, on_demand_delivery
 from app.platform.identity.services.reconciliation_targets import user_is_deactivated, user_reference_check
+from app.platform.identity.services.user_grid import user_grid_schema
 from app.platform.identity.services.user_labour_category import labour_categories_of_user
 from app.platform.identity.services.user_location import get_primary_location_id
 from app.platform.identity.services.user_preference import ui_language_of
@@ -446,6 +447,7 @@ __all__ = [
     "text_category_of",
     "ui_language_of",
     "unregister_grant_revoker",
+    "user_grid_schema",
     "user_is_deactivated",
     "user_reference_check",
 ]

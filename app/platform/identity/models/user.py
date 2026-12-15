@@ -24,8 +24,8 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, Date, String, UniqueConstraint, false
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, CheckConstraint, Date, String, UniqueConstraint, false, type_coerce
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
@@ -174,3 +174,11 @@ class User(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, B
         `UserAdminRead` and `MeRead` all say it from this one place."""
 
         return self.photo_ref is not None
+
+
+# KAN-461 PR-4b (ADR-179): «Unterschrift» on the Users list - whether a signature image is on file,
+# worked out, never stored; deferred, so no other read loads it.
+User.grid_has_signature_image = column_property(  # type: ignore[attr-defined]
+    type_coerce(User.signature_image_ref.is_not(None), Boolean()).label("grid_has_signature_image"),
+    deferred=True,
+)

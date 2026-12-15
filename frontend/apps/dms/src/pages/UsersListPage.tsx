@@ -11,8 +11,11 @@ import {
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  type FilterPredicate,
   type GridColumnDef,
+  offeredPredicates,
   OverviewShellRegion,
+  type SavedView,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
@@ -20,7 +23,7 @@ import {
   ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
-import type { LocationList, OwnershipTransfersRead, UserAdminRead, UserDeactivatedRead, UserPage, UserStatus, UserUpdate } from '../api/types'
+import type { GridSchemaRead, LocationList, OwnershipTransfersRead, UserAdminRead, UserDeactivatedRead, UserPage, UserStatus, UserUpdate } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
 import { UserDeactivateDialog } from '../components/users/UserDeactivateDialog'
 import { UserAvatar } from '../components/users/UserAvatar'
@@ -36,6 +39,8 @@ import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import {
   USER_STATUS_VALUES,
   accessRoleLabel,
+  applyUserFilters,
+  buildUserFilterFields,
   displayUserStatus,
   employmentStatusLabel,
   ownedGroupLabel,
@@ -48,9 +53,20 @@ import {
 import { formatDateOnly, formatDateTime, todayLocalIsoDate } from '../utils/format'
 import { useActionBarLabels } from '../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
+import { sortableFieldsOf } from '../shared/gridSchema'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'administration.users.list'
+function parseFiltersParam(raw: string): FilterPredicate[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
+  } catch {
+    // A hand-edited or truncated URL opens with no filters rather than failing.
+    return []
+  }
+}
+
 const DEFAULT_SORT: SortSpec[] = [
   { field: 'lastName', direction: 'asc' },
   { field: 'firstName', direction: 'asc' },
@@ -66,6 +82,12 @@ type Chip = 'all' | UserStatus
  * share one dialog; deactivation carries the reassignment step. Manager-
  * only at the API (`dealership_users`): a 403 is said on screen (A-RULE-7);
  * the «Verwaltung» group and its screens are the Betriebs-Admin's and platform staff's (KAN-910, D-A-45), anyone else gets the refusal page. There is no delete (A-RULE-5).
+ *
+ * KAN-461 PR-4b: on the list-query layer (ADR-179) — which headers sort, the filter
+ * fields and the default columns are the served schema's (`…/users/grid-schema`); a
+ * column keeps its id (saved layouts name it) and says its schema field as `sortField`.
+ * Each filter is sent as `filter=field:op[:value]`, beside the status chip and the search.
+ * The columns worked out from other records (access, sites, colleagues' names) do not sort.
  */
 export function UsersListPage() {
   const { t, i18n } = useTranslation()
@@ -83,10 +105,23 @@ export function UsersListPage() {
   const queryClient = useQueryClient()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const chip = (searchParams.get('status') as Chip | null) ?? 'all'
+
+  // The served registry: which headers sort, which fields filter, which columns show by default.
+  // Fetched once; the list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
+  const { data: gridSchema, error: schemaError, refetch: refetchSchema } = useQuery({
+    queryKey: ['grid-schema', 'users', dealershipId],
+    queryFn: () => api.get<GridSchemaRead>(`/dealerships/${dealershipId}/users/grid-schema`),
+    staleTime: Infinity,
+    enabled: dealershipId !== '',
+  })
+  const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   // ADR-056: the sort is part of the shareable URL; the grid preference is
-  // the fallback when the URL carries none.
-  const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
+  // the fallback when the URL carries none. Only the fields the API sorts by are kept.
+  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
+    sortableFields.has(s.field),
+  )
   const sortParam = sortSpecToQueryParam(sort)
+  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
 
   const updateUrl = patchSearchParams
 
@@ -94,6 +129,13 @@ export function UsersListPage() {
     gridPrefs.setSort(next)
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
   }
+  const setPredicates = (next: FilterPredicate[]) => {
+    updateUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
+  }
+  // The filter fields are the served schema's; empty until it has arrived (the list waits for it).
+  const filterFields = useMemo(() => buildUserFilterFields(t, gridSchema), [t, gridSchema])
+  // KAN-458: a predicate from the URL or a saved view this grid does not offer is neither sent nor shown.
+  const predicates = offeredPredicates(urlPredicates, filterFields)
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -114,21 +156,24 @@ export function UsersListPage() {
   const usersKey = ['users', dealershipId] as const
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: [...usersKey, 'list', debouncedQuery, chip, sortParam],
+      queryKey: [...usersKey, 'list', debouncedQuery, chip, sortParam, predicates],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
         const params = new URLSearchParams()
         if (debouncedQuery) params.set('q', debouncedQuery)
         if (chip !== 'all') params.set('status', chip)
         if (sortParam) params.set('sort', sortParam)
+        applyUserFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
         return api.get<UserPage>(`/dealerships/${dealershipId}/users?${params.toString()}`)
       },
       initialPageParam: null as string | null,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
-      enabled: dealershipId !== '',
+      enabled: dealershipId !== '' && gridSchema !== undefined,
     })
-  const forbidden = error instanceof ApiError && error.status === 403
+  // The schema is behind the same permission as the list: either refusal is the screen's.
+  const forbidden = (error instanceof ApiError && error.status === 403) || (schemaError instanceof ApiError && schemaError.status === 403)
+  const schemaFailed = schemaError !== null && !forbidden
 
   // The pickers' data: the Betrieb's sites and its people (line manager,
   // the receivers of a leaver's records). Loaded once the list is allowed.
@@ -324,7 +369,7 @@ export function UsersListPage() {
         meta: { align: 'right', defaultVisible: false, sortField: 'deactivatedAt', exportValue: (row) => (row.deactivatedAt ? formatDateTime(row.deactivatedAt, locale) : '') },
       },
       text('deactivationReason', t('usersAdmin.columns.deactivationReason'), (row) => row.deactivationReason, false, 'deactivationReason'),
-      text('signature', t('usersAdmin.columns.signature'), (row) => (row.hasSignatureImage ? t('common.yes') : t('common.no'))),
+      text('signature', t('usersAdmin.columns.signature'), (row) => (row.hasSignatureImage ? t('common.yes') : t('common.no')), false, 'hasSignatureImage'),
       // KAN-413 (ADR-060) — the user's own settings (My account, KAN-201),
       // read-only here. No language set = the Betrieb's default.
       text(
@@ -354,19 +399,36 @@ export function UsersListPage() {
     ]
   }, [t, locale, locationName, colleagueName, dealershipId])
 
+  // A header sorts when the served registry sorts its field; a stored column's default
+  // visibility is the registry's, a column worked out on the screen keeps its own.
+  const servedColumns: GridColumnDef<UserAdminRead>[] = useMemo(() => {
+    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
+    return columns.map((c) => {
+      const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
+      if (!c.meta?.sortField) return c
+      return {
+        ...c,
+        meta: {
+          ...c.meta,
+          sortField: field?.sortable ? c.meta.sortField : undefined,
+          defaultVisible: c.meta.locked || (field?.defaultVisible ?? false),
+        },
+      }
+    })
+  }, [columns, gridSchema])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      columns.map((c) => ({
+      servedColumns.map((c) => ({
         id: String(c.id),
         label: typeof c.header === 'string' ? c.header : String(c.id),
         defaultVisible: c.meta?.defaultVisible ?? true,
         locked: c.meta?.locked,
       })),
-    [columns],
+    [servedColumns],
   )
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
 
-  const isFiltered = debouncedQuery.length > 0 || chip !== 'all'
+  const isFiltered = debouncedQuery.length > 0 || chip !== 'all' || predicates.length > 0
   const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('usersAdmin.allView')
 
   const onSaved = async () => {
@@ -437,19 +499,29 @@ export function UsersListPage() {
                 labels={viewsAndFiltersLabels}
                 currentViewName={currentViewName}
                 views={savedViews.views}
-                onApplyView={(view) => {
+                onApplyView={(view: SavedView) => {
                   setAppliedViewId(view.id)
-                  // KAN-1127 (ADR-058): a view is its sort as well as its columns.
+                  // KAN-1127 (ADR-058): a view is its sort and its filters as well as its columns.
                   if (view.snapshot.sort) setSort(view.snapshot.sort)
                   if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+                  if (view.snapshot.filters) setPredicates(view.snapshot.filters)
                 }}
-                onSaveCurrentAsView={(name) => savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: [] })}
+                onSaveCurrentAsView={(name) =>
+                  savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
+                }
                 onDeleteView={savedViews.deleteView}
                 onSetDefaultView={savedViews.setDefaultView}
-                fields={[]}
-                predicates={[]}
-                onPredicatesChange={() => {}}
-                onResetFilters={() => {}}
+                fields={filterFields}
+                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+                predicates={predicates}
+                onPredicatesChange={(next) => {
+                  setPredicates(next)
+                  setAppliedViewId(null)
+                }}
+                onResetFilters={() => {
+                  setPredicates([])
+                  setAppliedViewId(null)
+                }}
               />
             }
             columnsSlot={<ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />}
@@ -457,7 +529,7 @@ export function UsersListPage() {
         }
       >
         <DataGrid<UserAdminRead>
-          columns={columns}
+          columns={servedColumns}
           rows={rows}
           getRowId={(row) => row.id}
           sort={sort}
@@ -468,13 +540,14 @@ export function UsersListPage() {
           onRowActivate={(row) => {
             if (row.status !== 'deactivated') setFormUser(row)
           }}
-          loading={isLoading}
+          // A failed schema read is said, never an endless skeleton (as the valuations, KAN-461 PR-4a).
+          loading={!schemaFailed && !forbidden && (isLoading || gridSchema === undefined)}
           refetching={isRefetching && !isLoading}
           fetchingNextPage={isFetchingNextPage}
           hasNextPage={Boolean(hasNextPage)}
           onLoadMore={() => fetchNextPage()}
-          error={isError && !forbidden ? t('usersAdmin.loadError') : null}
-          onRetry={() => refetch()}
+          error={(isError || schemaFailed) && !forbidden ? t('usersAdmin.loadError') : null}
+          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
           total={null}
           totalIsEstimate={false}
           isFiltered={isFiltered}
@@ -515,7 +588,7 @@ export function UsersListPage() {
                 variant="default"
                 onClick={() => {
                   setQuery('')
-                  updateUrl({ q: null, status: null })
+                  updateUrl({ q: null, status: null, filters: null })
                 }}
               >
                 {t('usersAdmin.emptyFilteredState.action')}

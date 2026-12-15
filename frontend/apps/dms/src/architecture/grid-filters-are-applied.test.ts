@@ -11,6 +11,7 @@ import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields,
 import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
 import { applyValuationFilters, buildValuationFilterFields } from '../modules/valuation/valuationOptions'
+import { applyUserFilters, buildUserFilterFields } from '../userOptions'
 import {
   applyArticleFilters,
   buildArticleFilterFields,
@@ -71,6 +72,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/parts/components/SupplierArticlesGrid.tsx': 'applyArticleFilters',
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
   'modules/parts/pages/WithoutOrderListPage.tsx': 'filterPartsWithoutOrder',
+  'pages/UsersListPage.tsx': 'applyUserFilters',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -83,6 +85,7 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyServiceOrderFilters: { module: 'modules/aftersales/serviceOrderOptions.ts', endpoint: '/v1/service-orders' },
   applyValuationFilters: { module: 'modules/valuation/valuationOptions.ts', endpoint: '/v1/valuations' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
+  applyUserFilters: { module: 'userOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/users' },
 }
 
 /** Browser filter → the module that defines it (no endpoint: the rows are filtered where they are sorted). */
@@ -431,6 +434,37 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ])
   })
 
+  it('Users: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4b)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/dealerships/{dealership_id}/users']
+    const fields = buildUserFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
+    for (const field of schema.fields) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
+    // The stored status filters: «Einladung abgelaufen» is found under «Eingeladen».
+    expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['invited', 'active', 'suspended', 'deactivated'])
+    const apply: Mapper = (params, predicates) => applyUserFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyUserFilters.endpoint))).toEqual([])
+    const params = new URLSearchParams()
+    applyUserFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'role', type: 'select', condition: 'is', value: 'technician' },
+        { id: 'b', fieldId: 'isDealerManager', type: 'boolean', condition: 'is', value: false },
+        { id: 'c', fieldId: 'department', type: 'text', condition: 'contains', value: 'Werkstatt' },
+        { id: 'd', fieldId: 'lastLoginAt', type: 'date', condition: 'moreThanDaysAgo', days: 90 },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual([
+      'role:is:technician',
+      'isDealerManager:is:false',
+      'department:contains:Werkstatt',
+      'lastLoginAt:moreThanDaysAgo:90',
+    ])
+  })
+
   it('Valuations: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4a)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/valuations']
     const fields = buildValuationFilterFields(t, schema)
@@ -565,7 +599,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
-    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applyArticleFilters']
+    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applyArticleFilters', 'applyUserFilters']
     const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())

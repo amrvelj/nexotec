@@ -21,13 +21,12 @@ from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
 from app.core.impersonation import refuse_if_impersonating
+from app.core.list_query import GridSchemaRead, parse_list_query
 from app.core.object_store import ObjectStore, get_object_store
-from app.core.pagination import SortPageParams
 from app.core.permissions import (
     require_read,
     require_write,
 )
-from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.core.tenancy import require_tenant_match
 from app.db import get_db, get_session_factory
 from app.platform.identity.api.auth import client_ip
@@ -44,7 +43,7 @@ from app.platform.identity.schemas.user import (
     UserPage,
     UserUpdate,
 )
-from app.platform.identity.services import identity, photo, signature
+from app.platform.identity.services import identity, photo, signature, user_grid
 from app.platform.identity.services import ownership as ownership_service
 from app.platform.identity.services import user as user_service
 from app.platform.identity.services import user_reads as user_reads_service
@@ -89,6 +88,24 @@ def create_user(
     identity.issue_invitation(db, mailer, user=user, actor_id=principal.user_id, ip_address=client_ip(request))
     db.commit()
     return user_reads_service.user_read(db, user, viewer_id=principal.user_id, viewer_roles=principal.roles)
+
+
+@router.get(
+    "/dealerships/{dealership_id}/users/grid-schema",
+    response_model=GridSchemaRead,
+    description=(
+        "KAN-461 PR-4b: the Users list's column registry — every field, its type, the conditions `filter` "
+        "takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its "
+        "options. The SPA derives its sortable headers, filter fields and default columns from it."
+    ),
+)
+def get_user_grid_schema(
+    dealership_id: uuid.UUID,
+    principal: Principal = Depends(require_read("dealership_users")),
+):
+    # Before `/users/{user_id}`, which would take «grid-schema» for an id.
+    require_tenant_match(dealership_id, principal)
+    return user_grid.user_grid_schema()
 
 
 @router.get("/dealerships/{dealership_id}/users/{user_id}", response_model=UserAdminRead)
@@ -141,58 +158,36 @@ def update_user(
     return user_reads_service.user_read(db, user, viewer_id=principal.user_id, viewer_roles=principal.roles)
 
 
-# U-03: only indexed or small-table columns are sortable; `user` is a few
-# hundred rows per Betrieb at most, so every stored, scalar column the grid
-# shows is on the list (ADR-060 + "every column sortable"); the derived
-# columns (access, the sites, the line manager's name) are not.
-USER_SORT_FIELDS: dict[str, object] = {
-    "lastName": User.last_name,
-    "firstName": User.first_name,
-    "email": User.email,
-    "phone": User.phone,
-    "directDial": User.direct_dial,
-    "deactivationReason": User.deactivation_reason,
-    "status": User.status,
-    "role": User.role,
-    "isDealerManager": User.is_dealer_manager,
-    "department": User.department,
-    "employeeNumber": User.employee_number,
-    "employmentStatus": User.employment_status,
-    "salesAdvisorCode": User.sales_advisor_code,
-    "commissionRelevant": User.commission_relevant,
-    "validFrom": User.valid_from,
-    "validTo": User.valid_to,
-    "invitedAt": User.invited_at,
-    "lastLoginAt": User.last_login_at,
-    "deactivatedAt": User.deactivated_at,
-    "correspondenceLanguage": User.correspondence_language,
-    "signatureBlock": User.signature_block,
-    "createdAt": User.created_at,
-    "updatedAt": User.updated_at,
-}
-_DEFAULT_USER_SORT = [
-    SortField(api_name="lastName", column=User.last_name, direction="asc", nullable=False),
-    SortField(api_name="firstName", column=User.first_name, direction="asc", nullable=False),
-]
-
-
 @router.get("/dealerships/{dealership_id}/users", response_model=UserPage)
 def list_users(
     dealership_id: uuid.UUID,
     role: str | None = None,
     status: UserStatus | None = None,
     q: str | None = None,
-    sort: str | None = Query(default=None, description="e.g. 'lastName:asc,lastLoginAt:desc'"),
+    filter: list[str] | None = Query(
+        default=None,
+        description=(
+            "Repeatable, ANDed: `field:operator[:value]` over the fields of "
+            "`GET /v1/dealerships/{dealership_id}/users/grid-schema` (KAN-461 PR-4b); anything else is 422 "
+            "(`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value)."
+        ),
+    ),
+    sort: str | None = Query(
+        default=None, description="Any grid-schema field that sorts, e.g. 'lastName:asc,lastLoginAt:desc'"
+    ),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     principal: Principal = Depends(require_read("dealership_users")),
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
-    sort_fields = parse_sort(sort, allowed=USER_SORT_FIELDS) or _DEFAULT_USER_SORT
-    params = SortPageParams(limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields)
+    # U-03 / ADR-060: every stored column the screen shows sorts and filters (`services/user_grid.py`).
+    query = parse_list_query(
+        user_grid.USER_COLUMNS, filters=filter, sort=sort, default_sort=user_grid.DEFAULT_USER_SORT,
+        limit=limit, cursor=cursor,
+    )
     rows, next_cursor = user_reads_service.list_users(
-        db, dealership_id=dealership_id, role=role, status=status, params=params, q=q
+        db, dealership_id=dealership_id, role=role, status=status, query=query, q=q
     )
     return UserPage(items=user_reads_service.user_reads(db, rows, viewer_id=principal.user_id, viewer_roles=principal.roles), next_cursor=next_cursor)
 

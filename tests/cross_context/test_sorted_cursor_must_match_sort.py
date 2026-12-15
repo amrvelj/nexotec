@@ -317,7 +317,6 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
 
     from app.integration.api.connections import _DEFAULT_CONNECTION_SORT
     from app.inventory.api.group import _DEFAULT_GROUP_STOCK_SORT
-    from app.platform.identity.api.dealership_users import _DEFAULT_USER_SORT
     from app.platform.identity.api.notifications import _INBOX_ORDER
     from app.platform.identity.api.recovery import _DEFAULT_SORT
     from app.platform.organisation.services.dealer_group_options import _BY_NAME
@@ -328,7 +327,6 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
     fixed = [
         *_DEFAULT_CONNECTION_SORT,
         *_DEFAULT_GROUP_STOCK_SORT,
-        *_DEFAULT_USER_SORT,
         *_INBOX_ORDER,
         *_DEFAULT_SORT,
         *_BY_NAME,
@@ -489,7 +487,6 @@ def test_discovery_finds_every_list_the_hand_list_named():
         "CONTACT_COLUMNS",
         "CONNECTION_SORT_FIELDS",
         "GROUP_STOCK_SORT_FIELDS",
-        "USER_SORT_FIELDS",
         "RECOVERY_SORT_FIELDS",
         "CONTRACT_SORT_FIELDS",
         "DEAL_SORT_FIELDS",
@@ -500,6 +497,8 @@ def test_discovery_finds_every_list_the_hand_list_named():
         # KAN-461 PR-3 moved the Vehicles list onto the list-query layer.
         "VEHICLE_COLUMNS",
         "STOCK_ITEM_COLUMNS",
+        # KAN-461 PR-4b moved the Users list onto the list-query layer.
+        "USER_COLUMNS",
     } <= found
 
 

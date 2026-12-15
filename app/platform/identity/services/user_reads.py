@@ -16,9 +16,9 @@ from sqlalchemy import or_, select, union
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole
+from app.core.config import get_settings
 from app.core.errors import NotFoundError
-from app.core.pagination import SortPageParams, paginate_query_sorted
-from app.core.sorting import build_page_for_sort
+from app.core.list_query import ListQuery, run_list_query
 from app.core.tenancy import get_or_404
 from app.core.text_collation import TextSortKey
 from app.platform.identity.models.auth_token import AuthToken, AuthTokenKind
@@ -110,14 +110,15 @@ def list_users(
     dealership_id: uuid.UUID,
     role: str | None,
     status: UserStatus | None,
-    params: SortPageParams,
+    query: ListQuery,
     q: str | None = None,
 ) -> tuple[list[User], str | None]:
     """The Users screen's list (KAN-200): filtered by role, status and the
-    search box, sorted server-side by the route's allow-list (UI/UX Core
-    Principles: every column sortable), cursor-paginated."""
+    search box, ANDed with the grid's `filter` predicates and sorted by any
+    registry field (KAN-461 PR-4b, `services/user_grid.py`), inside the
+    Betrieb's scope (rule 7), cursor-paginated."""
 
-    stmt = select(User).where(User.tenant_id == dealership_id)
+    stmt = select(User)
     if role is not None:
         stmt = stmt.where(User.role == role)
     if status is not None:
@@ -126,9 +127,11 @@ def list_users(
         # KAN-200: the Users screen's search box — name or address.
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(User.first_name.ilike(like), User.last_name.ilike(like), User.email.ilike(like)))
-    stmt = paginate_query_sorted(stmt, model=User, params=params)
-    rows = list(db.scalars(stmt).all())
-    return build_page_for_sort(rows, params)
+    rows, next_cursor, _total, _estimate = run_list_query(
+        db, stmt, model=User, scope=[User.tenant_id == dealership_id], query=query,
+        count_threshold=get_settings().count_exact_threshold,
+    )
+    return rows, next_cursor
 
 
 def list_dealer_manager_emails(db: Session, *, dealership_id: uuid.UUID) -> list[str]:

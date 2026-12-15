@@ -57,6 +57,8 @@
   "correspondenceLanguageDefault": "Business default",
   "columns": {
     "name": "Name",
+    "lastName": "Last name",
+    "firstName": "First name",
     "status": "Status",
     "jobTitle": "Job title",
     "access": "Access",

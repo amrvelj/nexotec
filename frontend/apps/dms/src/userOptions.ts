@@ -1,5 +1,7 @@
 import type { TFunction } from 'i18next'
-import type { AccessRole, EmploymentStatus, StandardTextCategory, UserRole, UserStatus } from './api/types'
+import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
+import type { AccessRole, EmploymentStatus, GridSchemaRead, StandardTextCategory, UserRole, UserStatus } from './api/types'
+import { filterFieldsFromGridSchema, listQueryFilter } from './shared/gridSchema'
 import { apiRefusalText } from './utils/apiRefusal'
 
 type T = (key: string, options?: Record<string, unknown>) => string
@@ -95,4 +97,25 @@ export function reassignmentProblemText(t: T, entry: unknown): string {
     return t(`usersAdmin.deactivate.problems.${problem.reason}`, { what, count: problem.count ?? 0 })
   }
   return what ? t('usersAdmin.deactivate.problems.other', { what }) : t('common.requestFailed')
+}
+
+/** The Users list's filter fields (KAN-461 PR-4b): every field of the served grid
+ * schema (`GET /v1/dealerships/{id}/users/grid-schema`), with the conditions the
+ * endpoint applies. Empty until the schema has arrived: a predicate from a link then
+ * waits, it is not dropped (the page sends nothing before the schema). */
+export function buildUserFilterFields(t: T, schema: GridSchemaRead | undefined): FilterFieldDef[] {
+  return schema ? filterFieldsFromGridSchema(schema, t) : []
+}
+
+/**
+ * The Users list's filters as `GET /v1/dealerships/{id}/users` takes them: one `filter`
+ * parameter per predicate, `field:condition[:value]` (the list-query layer, ADR-179),
+ * beside the status chip and the search box. Every offered field and condition is
+ * sent; `architecture/grid-filters-are-applied.test.ts` fails if one is not.
+ */
+export function applyUserFilters(params: URLSearchParams, predicates: FilterPredicate[], fields: FilterFieldDef[]): void {
+  for (const predicate of predicates) {
+    const filter = listQueryFilter(predicate, fields)
+    if (filter !== null) params.append('filter', filter)
+  }
 }
