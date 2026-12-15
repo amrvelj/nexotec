@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test'
 import { resolveTarget } from './e2e-drives/support/target'
 
 // KAN-1010 (AS2-13; ADR-367): the recorded test drives. A drive is a working
-// day of a garage, clicked through like a person in a real browser, signed in as one of the test
+// day of a garage, or one piece of it such as a sale (KAN-1172), clicked through like a person in
+// a real browser, signed in as one of the test
 // Betrieb's users (KAN-962), checking the German text on the screen. `npm run drives` runs every
 // drive against the local dev server (`npm run dev` and `scripts/dev/run-api`, after
 // `scripts/seed_test_betrieb.py`); `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npm run
