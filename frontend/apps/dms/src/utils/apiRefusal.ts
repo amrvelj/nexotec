@@ -166,6 +166,8 @@ const REASON_KEYS: Record<string, string> = {
       'user_last_manager_of_sister',
     ].map((reason) => [reason, `apiRefusal.reasons.${reason}`]),
   ),
+  // KAN-872 PR-3 (ADR-370): «darf lesen, ohne Preise» for a role that writes the module.
+  read_without_prices_writer: 'apiRefusal.reasons.read_without_prices_writer',
   // KAN-223 — Nexotec's status incidents (Platform Administration › Nexotec status).
   ...Object.fromEntries(
     [
