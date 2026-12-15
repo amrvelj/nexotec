@@ -27,11 +27,12 @@ import datetime as dt
 import hashlib
 import re
 import uuid
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import ColumnElement, Label, Select, or_, select, text, type_coerce
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
@@ -41,7 +42,7 @@ from app.core.constants import CANTON_CODES
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.export import ExportedTable, ExportScope, table_of
 from app.core.uuid7 import uuid7
-from app.vehicle.models.plate import VehiclePlate
+from app.vehicle.models.plate import KontrollschildText, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 
 PLATE_ENTITY_TYPE = "vehicle_plate"
@@ -460,6 +461,54 @@ def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uu
     for row in rows:
         newest.setdefault(row.vehicle_id, row.plate)
     return newest
+
+
+def current_plate_column(*, group_id: uuid.UUID) -> Label[str]:
+    """KAN-1168 (Anto, 2026-12-15; ADR-039 as amended): the Vehicles grid's «Kontrollschild» —
+    `current_plates`' rule as one SQL expression correlated to the list's `VehicleMdm` row, so the
+    grid shows, sorts and filters it in SQL and its keyset cursor reads the value a row was
+    ordered by (the list loads it into `VehicleMdm.grid_plate`). The current plate on the Swiss
+    day in the caller's group's register only — another group's plate-to-car link is never read
+    (KAN-467) — the newest of two (the Plates tab's order). A Wechselschild's plate shows on both
+    of its cars, each row being its own car's assignment. A plain read (KAN-1129): neither
+    limited per user nor audited, as every plate read since ADR-361. Targeted from the vehicle
+    side like `current_plates`: it reads the plates of the rows the list holds, never the
+    register on its own."""
+
+    today = swiss_today()
+    current = (
+        select(VehiclePlate.plate)
+        .where(
+            VehiclePlate.group_id == group_id,
+            VehiclePlate.vehicle_id == VehicleMdm.id,
+            VehiclePlate.valid_from <= today,
+            or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= today),
+        )
+        .order_by(VehiclePlate.valid_from.desc(), VehiclePlate.id.desc())
+        .limit(1)
+        .correlate_except(VehiclePlate)
+        .scalar_subquery()
+    )
+    return type_coerce(current, KontrollschildText()).label("grid_plate")
+
+
+def current_plate_candidates(
+    *, group_id: uuid.UUID, matches: Callable[[Any], ColumnElement[bool]]
+) -> Select[tuple[uuid.UUID]]:
+    """KAN-1168: the cars of the caller's group with a plate current on the Swiss day that
+    `matches` - the Vehicles grid's plate filter narrows to them first, so a filter reads the
+    group's plate rows once instead of working out every car's plate (200'000 at the planning
+    size; `scripts/measure_vehicle_list_query_performance.py`). A candidate is checked against
+    the plate the grid shows (`current_plate_column`) after, so the filter stays exact. A plain
+    read in the caller's group only (ADR-361, KAN-467)."""
+
+    today = swiss_today()
+    return select(VehiclePlate.vehicle_id).where(
+        VehiclePlate.group_id == group_id,
+        VehiclePlate.valid_from <= today,
+        or_(VehiclePlate.valid_to.is_(None), VehiclePlate.valid_to >= today),
+        matches(VehiclePlate.plate),
+    )
 
 
 def register_export_table() -> ExportedTable:

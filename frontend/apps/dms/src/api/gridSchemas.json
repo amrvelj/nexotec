@@ -2221,6 +2221,19 @@
       },
       {
         "defaultVisible": true,
+        "field": "vehiclePlate",
+        "labelKey": "valuationsList.columns.plate",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
         "field": "contactLabel",
         "labelKey": "valuationsList.columns.contact",
         "operators": [
@@ -2532,6 +2545,19 @@
         "defaultVisible": true,
         "field": "vehicleNumber",
         "labelKey": "vehiclesList.columns.vehicleNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "plate",
+        "labelKey": "vehiclesList.columns.plate",
         "operators": [
           "contains",
           "equals",

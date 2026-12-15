@@ -16,6 +16,7 @@
   "columns": {
     "number": "Numero",
     "vehicle": "Veicolo",
+    "plate": "Targa al momento della valutazione",
     "contact": "Contatto",
     "mileage": "Chilometraggio",
     "finalOffer": "Offerta di permuta",

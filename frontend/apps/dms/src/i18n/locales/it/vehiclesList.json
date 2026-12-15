@@ -6,6 +6,7 @@
   "allVehiclesView": "Tutti i veicoli",
   "columns": {
     "vehicleNumber": "N. veicolo",
+    "plate": "Targa",
     "vin": "Telaio",
     "make": "Marca",
     "model": "Modello",

@@ -2,11 +2,12 @@
 
 Every persisted fact of a valuation is a column or excluded with its reason; every column sorts
 both ways across pages and filters with the right rows; the derived status (ADR-066) sorts in the
-order a valuation passes it and filters as `derive_status` reads it; the plate is no column until
-Anto rules on it (KAN-461, 2026-12-12); anything outside the registry is 422; another Betrieb's
-valuation never shows (ADR-029)."""
+order a valuation passes it and filters as `derive_status` reads it; the plate typed on the
+valuation is a default column that sorts in byte order and filters in any spelling (Anto,
+2026-12-15); anything outside the registry is 422; another Betrieb's valuation never shows (ADR-029)."""
 
 import datetime as dt
+import re
 import uuid
 from decimal import Decimal
 
@@ -44,6 +45,10 @@ _CARS = [
     ("audi", "Q5", "Sport", None, "27500.00", None, "Garagenwagen", None),
     (None, None, None, 60000, "900.00", None, None, dt.date(2012, 6, 1)),  # names its car by the VIN only
 ]
+# The plate typed on each valuation (none on the fourth). The third is stored as typed before
+# KAN-948 normalised the spelling, so the filter must find «BE 45 678» in it too.
+_PLATES = ["ZH 348117", "ZH 12", "BE 45678", None, "SG 7710"]
+_STORED_AS_TYPED = {2: "be-45.678"}
 
 
 @pytest.fixture
@@ -52,8 +57,8 @@ def valuations(client, db_session):
     tenant = uuid.uuid4()
     headers = _headers(tenant)
     made: list[uuid.UUID] = []
-    for make, model, trim, mileage, offer, provider, note, first_reg in _CARS:
-        body = {
+    for (make, model, trim, mileage, offer, provider, note, first_reg), plate in zip(_CARS, _PLATES, strict=True):
+        body = {"vehiclePlate": plate,
             "vin": unique_vin(), "vehicleMake": make, "vehicleModel": model, "vehicleTrim": trim,
             "mileage": mileage, "finalOffer": offer, "source": "manual", "providerValue": provider,
             "note": note, "vehicleFirstRegistration": first_reg.isoformat() if first_reg else None,
@@ -72,9 +77,12 @@ def valuations(client, db_session):
     db_session.execute(update(Valuation).where(Valuation.id == made[4]).values(
         is_draft=True, vehicle_make=None, vehicle_model=None, vehicle_trim=None))
     db_session.execute(update(Valuation).where(Valuation.id.in_(made[:2])).values(is_draft=False))
+    for index, typed in _STORED_AS_TYPED.items():
+        db_session.execute(update(Valuation).where(Valuation.id == made[index]).values(vehicle_plate=typed))
     db_session.commit()
     other = client.post(LIST, json={"vin": unique_vin(), "vehicleMake": "Audi", "vehicleModel": "A4",
-                                    "finalOffer": "1.00", "source": "manual"}, headers=_headers(uuid.uuid4()))
+                                    "vehiclePlate": "ZH 348117", "finalOffer": "1.00", "source": "manual"},
+                        headers=_headers(uuid.uuid4()))
     assert other.status_code == 201, other.text
     rows = {row.id: row for row in db_session.query(Valuation).filter(Valuation.id.in_(made))}
     for row in rows.values():
@@ -87,6 +95,8 @@ def _value(spec, row: Valuation):
         return " ".join(p for p in (row.vehicle_make, row.vehicle_model, row.vehicle_trim) if p) or row.vehicle_vin
     if spec.api_name == "status":
         return derive_status(row)
+    if spec.api_name == "vehiclePlate":  # sorts as one spelling: «be-45.678» is «BE45678»
+        return re.sub(r"[\s.\-]", "", row.vehicle_plate.upper()) if row.vehicle_plate else None
     value = getattr(row, spec.column.key)
     return value.value if hasattr(value, "value") and not isinstance(value, (bool, Decimal)) else value
 
@@ -137,12 +147,15 @@ def test_the_served_schema_lists_every_column_and_the_default_set(client):
     assert list(fields) == [spec.api_name for spec in VALUATION_COLUMNS]
     assert all(f["sortable"] for f in fields.values()), "FR-UI-01: every column sorts"
     # The list's documented columns, as before: the rest one click away (ADR-060).
+    # Anto, 2026-12-15 (KAN-461): the plate is shown by default, beside the car.
     assert [name for name, f in fields.items() if f["defaultVisible"]] == [
-        "valuationNumber", "vehicle", "contactLabel", "mileage", "finalOffer", "source", "status", "validUntil",
+        "valuationNumber", "vehicle", "vehiclePlate", "contactLabel", "mileage", "finalOffer", "source", "status",
+        "validUntil",
     ]
     assert [o["value"] for o in fields["status"]["options"]] == ["draft", "valid", "expired", "used"]
     assert fields["status"]["options"][0]["labelKey"] == "valuationEnums.status.draft"
-    assert "vehiclePlate" not in fields, "no plate column until Anto rules (KAN-461, 2026-12-12)"
+    assert fields["vehiclePlate"]["labelKey"] == "valuationsList.columns.plate"
+    assert fields["vehiclePlate"]["sortable"]
 
 
 # --- Every field sorts, both ways, across pages --------------------------------------------------
@@ -225,6 +238,36 @@ def test_a_filter_returns_exactly_the_matching_valuations(client, valuations, pr
     assert _filtered(client, headers, predicate) == {i for i, r in rows.items() if pick(r)}, predicate
 
 
+@pytest.mark.parametrize(
+    ("predicate", "plates"),
+    [
+        ("vehiclePlate:equals:ZH 348117", {"ZH 348117"}),
+        ("vehiclePlate:equals:zh348117", {"ZH 348117"}),
+        ("vehiclePlate:equals:ZH-348.117", {"ZH 348117"}),
+        ("vehiclePlate:equals:BE 45678", {"be-45.678"}),  # stored as typed, before KAN-948
+        ("vehiclePlate:contains:45 6", {"be-45.678"}),
+        ("vehiclePlate:contains:zh", {"ZH 348117", "ZH 12"}),
+        ("vehiclePlate:contains:5%", set()),  # a wildcard is a character, not a pattern
+        ("vehiclePlate:notEquals:ZH 12", {"ZH 348117", "be-45.678", None, "SG 7710"}),
+    ],
+)
+def test_the_plate_filters_in_any_spelling(client, valuations, predicate, plates):
+    """Anto, 2026-12-15 (KAN-461): the plate typed on the valuation filters as the search box finds
+    it (KAN-1111) - without spaces, dots, dashes or case; «ist nicht gleich» keeps the valuations
+    naming no plate (ADR-102). Another Betrieb's «ZH 348117» never shows."""
+
+    headers, rows = valuations
+    assert {rows[i].vehicle_plate for i in _filtered(client, headers, predicate)} == plates
+
+
+def test_the_row_carries_the_plate_as_stored(client, valuations):
+    headers, rows = valuations
+    response = client.get(LIST, params={"sort": "vehiclePlate:asc", "limit": 50}, headers=headers)
+    assert response.status_code == 200, response.text
+    assert {uuid.UUID(i["id"]): i["vehiclePlate"] for i in response.json()["items"]} == {
+        i: r.vehicle_plate for i, r in rows.items()}
+
+
 def test_every_field_takes_every_condition_its_type_allows(client, valuations):
     headers, _rows = valuations
     samples = {"text": "a", "number": "1", "money": "1.00", "date": "2026-01-01", "boolean": "true"}
@@ -255,11 +298,12 @@ def test_a_filter_is_anded_with_the_chip_and_the_search(client, valuations):
 @pytest.mark.parametrize(
     ("params", "reason"),
     [
-        ({"filter": "vehiclePlate:equals:ZH 1"}, "unknown_field"),
+        ({"filter": "kontrollschild:equals:ZH 1"}, "unknown_field"),
+        ({"filter": "vehiclePlate:is:ZH 1"}, "operator_not_allowed"),
         ({"filter": "status:contains:val"}, "operator_not_allowed"),
         ({"filter": "status:is:superseded"}, "invalid_filter_value"),
         ({"filter": "mileage"}, "filter_malformed"),
-        ({"sort": "vehiclePlate:asc"}, "unknown_field"),
+        ({"sort": "kontrollschild:asc"}, "unknown_field"),
     ],
 )
 def test_anything_outside_the_registry_is_422(client, valuations, params, reason):
