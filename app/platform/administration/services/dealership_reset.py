@@ -95,8 +95,8 @@ def request_reset(
 
     # Under the Betrieb's lock, so the answer holds while the request is written: a second request
     # waits for the first and then finds it open, and one racing the seed's archive finds the Betrieb
-    # no longer trading.
-    db.get(Dealership, dealership_id, with_for_update=True)
+    # no longer trading. Read afresh: the lock alone leaves a row the session holds as it was loaded.
+    db.get(Dealership, dealership_id, with_for_update=True, populate_existing=True)
     verdict = may_request_reset(db, dealership_id=dealership_id, is_dealer_manager=is_dealer_manager)
     if verdict is ResetVerdict.NOT_PERMITTED:
         raise ForbiddenError(

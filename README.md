@@ -240,6 +240,21 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   directory; `browser.new_context(storage_state=…)` opens staging signed in.
   It refuses every base URL but staging's and a loopback address. A session
   ends at midnight Europe/Zurich: run it again the next day.
+- **The unattended run** (KAN-962 PR-8): `python scripts/staging_test_betrieb_run.py`
+  signs in as all three users, takes Laura Muster's open offer to «Rechnung
+  anfordern» (the Geschäftsführer delivers the pending events on the way) and
+  her car through a workshop order to «Rechnungsbereit», asks for the reset and
+  starts one staging deploy through Render's deploy hook, then waits until the
+  new Betrieb trades with its samples. Staging answers nothing while Render
+  swaps its instance, and the run waits through that; it gives up when 30
+  minutes after the deploy's start the reset is still not there. The hook is
+  `DMS_STAGING_DEPLOY_HOOK_URL`, a secret of the Claude Code environment (Anto,
+  2026-12-15; Render, dms-staging, Settings, Deploy Hook): only dms-staging's is
+  called, and it is never printed. Without it the next deploy carries the reset
+  out, and a Betrieb an earlier run used stops the next run until then; with it
+  such a Betrieb is reset first. Everything goes through the API, as the users'
+  screens call it; no browser. Exit 0 when every step passed, 1 when one stopped
+  (the line names the step and the server's reason), 2 for a refused setting.
 - **No auto-i-dat connection:** connections are per Betrieb (ADR-013) and
   the test Betrieb holds none, so nothing it does calls the identAPI. It
   still reads the global variant master data every Betrieb reads
