@@ -266,14 +266,15 @@ def test_of_two_runs_at_once_the_second_waits_and_archives_nothing(seed, engine,
 def test_the_request_reads_the_betrieb_afresh_under_its_lock(seed, engine, db_session):
     """KAN-962 PR-7 review: a Betrieb the asking session loaded before another session stopped it
     trading is read again under the lock, so the request is refused instead of judged on the old row.
-    `Session.get(..., with_for_update=True)` bypasses the identity map and refreshes the row it holds
-    (proved: this passes without `populate_existing`); this pins it, should SQLAlchemy ever change."""
+    The lock alone does not refresh a row the session holds (`with_for_update` skips the identity map's
+    lookup, not its copy): `populate_existing` does."""
     seed()
     betrieb_id = base._betrieb(db_session).id
     manager = base._user(db_session, "MANAGER")
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory() as asking, factory() as other:
-        assert asking.get(Dealership, betrieb_id).status == DealershipStatus.ACTIVE  # loaded first
+        held = asking.get(Dealership, betrieb_id)  # loaded first and held, as a caller's dependency might
+        assert held.status == DealershipStatus.ACTIVE
         other.get(Dealership, betrieb_id).status = DealershipStatus.SUSPENDED
         other.commit()
 

@@ -8,13 +8,17 @@ start command makes: the seed's own fixtures (tests/test_seed_test_betrieb.py).
 """
 
 import itertools
+import uuid
+from collections.abc import Callable
 
 import httpx
 import pytest
 from sqlalchemy import select
 
-from app.aftersales.models.service_order import ServiceOrder
+from app.aftersales.models.service_order import ServiceOrder, ServiceOrderPosition
+from app.core.audit_model import AuditEvent
 from app.platform.administration.models.dealership_reset import TestDealershipReset
+from app.platform.identity.models.user import User
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus
 from app.sales.models.contract import SalesContract
 from scripts import seed_test_betrieb
@@ -35,6 +39,18 @@ def _test_betriebe(db_session) -> list[Dealership]:
             select(Dealership).where(Dealership.is_test_dealership.is_(True)).order_by(Dealership.created_at)
         ).all()
     )
+
+
+def _users_of(db_session, betrieb: Dealership) -> dict[str, uuid.UUID]:
+    """The run's three users of a Betrieb by key, also once the archive has suffixed their addresses."""
+
+    local_parts = {user.email.split("@")[0]: user.key for user in run_script.USERS}
+    found = db_session.scalars(select(User).where(User.tenant_id == betrieb.id)).all()
+    return {
+        local_parts[user.email.split("@")[0].split("+")[0]]: user.id
+        for user in found
+        if user.email.split("@")[0].split("+")[0] in local_parts
+    }
 
 
 class _Deploys:
@@ -80,6 +96,18 @@ def test_the_run_takes_both_flows_and_resets_the_betrieb_through_one_deploy(seed
     assert len(db_session.scalars(asked).all()) == 1
     (order,) = db_session.scalars(select(ServiceOrder).where(ServiceOrder.tenant_id == archived.id)).all()
     assert order.state.value == "ready_for_billing"
+    # Each step as the user whose work it is: the seller asked for the invoice, the technician reported
+    # the work done, the Geschäftsführer set «Rechnungsbereit».
+    user_of = _users_of(db_session, archived)
+    invoice_asked = select(AuditEvent.actor_id).where(
+        AuditEvent.entity_type == "sales_contract", AuditEvent.action == "invoice_requested"
+    )
+    assert db_session.scalars(invoice_asked).all() == [user_of[run_script.SELLER.key]]
+    done = select(ServiceOrderPosition.done_by).where(
+        ServiceOrderPosition.service_order_id == order.id, ServiceOrderPosition.done_by.is_not(None)
+    )
+    assert set(db_session.scalars(done).all()) == {user_of[run_script.TECHNICIAN.key]}
+    assert order.ready_for_billing_by == user_of[run_script.MANAGER.key]
     # The reset carried out, and a new Betrieb trades, activated through the procedure.
     assert archived.status == DealershipStatus.OFFBOARDED
     assert new.status == DealershipStatus.ACTIVE and new.activated_at is not None
@@ -90,7 +118,7 @@ def test_the_run_takes_both_flows_and_resets_the_betrieb_through_one_deploy(seed
         f"Workshop order {order.order_number}",
         "The Geschäftsführer asked for the reset of the business.",
         "Started a staging deploy",
-        "The old business is archived",
+        "The old business is archived, and the Geschäftsführer signs in to a new one.",
         "The business is reset",
     ]
     assert f"at {run_script.FIRST_MILEAGE} km" in lines[2]
@@ -110,19 +138,23 @@ def test_without_the_hook_the_run_asks_for_the_reset_and_leaves_it_to_the_next_d
     assert betrieb.status == DealershipStatus.ACTIVE
     requests = db_session.scalars(select(TestDealershipReset)).all()
     assert [(r.dealership_id, r.archived_at) for r in requests] == [(betrieb.id, None)]
-    assert lines[-1] == "DMS_STAGING_DEPLOY_HOOK_URL is not set: the next deploy carries the reset out."
+    assert lines[-1] == run_script.NO_DEPLOY
 
     seed()  # the next deploy
 
     archived, new = _test_betriebe(db_session)
-    assert (archived.id, archived.status, new.status) == (betrieb.id, DealershipStatus.OFFBOARDED, DealershipStatus.ACTIVE)
+    assert (archived.id, archived.status, new.status) == (
+        betrieb.id,
+        DealershipStatus.OFFBOARDED,
+        DealershipStatus.ACTIVE,
+    )
 
 
 def test_a_used_betrieb_not_yet_reset_stops_the_run_without_the_hook(seed, catalogue, db_session, client):
     seed()
     _run(client, deploy=None, lines=[])
 
-    with pytest.raises(run_script.RunStopped, match="waits for its reset, and DMS_STAGING_DEPLOY_HOOK_URL is not set"):
+    with pytest.raises(run_script.RunStopped, match="waits for its reset. This run starts no staging deploy"):
         _run(client, deploy=None, lines=[])
 
     assert len(_test_betriebe(db_session)) == 1
@@ -169,7 +201,7 @@ def test_a_deploy_that_never_archives_stops_the_run_at_the_deadline(seed, catalo
     lines: list[str] = []
     ticks = itertools.count(step=run_script.POLL_SECONDS)
 
-    with pytest.raises(run_script.RunStopped, match="the old business's sessions did not end within 30 minutes"):
+    with pytest.raises(run_script.RunStopped, match="the old business was not archived within 30 minutes"):
         run_script.run(
             run_script.Api(client),
             dict(PASSWORDS),
@@ -180,6 +212,151 @@ def test_a_deploy_that_never_archives_stops_the_run_at_the_deadline(seed, catalo
         )
 
     assert lines[-1].startswith("Started a staging deploy (dep-nothing)")
+
+
+# --- how it waits for the deploy ----------------------------------------------------------------------
+# On staging the hook answers at once and the new instance's seed reaches the database while the run
+# waits: archive and new users, then the set-up and the activation, then the sample records. Here each
+# of the run's pauses lets the next stage of that seed happen.
+
+
+def _pauses(stages: dict[int, Callable[[], None]], taken: list[float]) -> Callable[[float], None]:
+    def sleep(seconds: float) -> None:
+        stage = stages.get(len(taken))
+        taken.append(seconds)
+        if stage is not None:
+            stage()
+
+    return sleep
+
+
+def _staged_run(api, sleep, lines: list[str]) -> None:
+    run_script.run(
+        api,
+        dict(PASSWORDS),
+        deploy=lambda: "dep-staged",
+        report=lines.append,
+        sleep=sleep,
+        clock=itertools.count().__next__,
+    )
+
+
+def test_the_run_waits_for_each_stage_of_the_deploy_s_seed(seed, catalogue, db_session, client, monkeypatch):
+    seed()
+
+    def archived_and_new_users_only() -> None:
+        with monkeypatch.context() as stage:
+            stage.setattr(seed_test_betrieb, "_set_up", lambda *args: None)
+            seed()
+
+    def activated_without_samples() -> None:
+        with monkeypatch.context() as stage:
+            stage.setattr(base.samples, "add_sample_records", lambda *args: None)
+            seed()
+
+    taken: list[float] = []
+    lines: list[str] = []
+    sleep = _pauses({0: archived_and_new_users_only, 2: activated_without_samples, 3: seed}, taken)
+
+    _staged_run(run_script.Api(client), sleep, lines)
+
+    # Waiting for the archive, one sign-in, waiting for the activation, waiting for the samples.
+    assert taken == [
+        run_script.POLL_SECONDS,
+        run_script.SIGN_IN_PAUSE_SECONDS,
+        run_script.POLL_SECONDS,
+        run_script.POLL_SECONDS,
+    ]
+    archived, new = _test_betriebe(db_session)
+    assert (archived.status, new.status) == (DealershipStatus.OFFBOARDED, DealershipStatus.ACTIVE)
+    assert lines[-1].startswith("The business is reset")
+
+
+class _RefusingApi(run_script.Api):
+    """Staging's API, refusing the Geschäftsführer's next sign-ins (401), as it does while the deploy's
+    seed has archived the old users and not yet made the new ones."""
+
+    refusals = 0
+
+    def try_sign_in(self, user, password):
+        if self.refusals and user.key == run_script.MANAGER.key:
+            self.refusals -= 1
+            return None
+        return super().try_sign_in(user, password)
+
+
+def _refusing_deploy(api: _RefusingApi, refusals: int, seed) -> Callable[[], str]:
+    def deploy() -> str:
+        seed()
+        api.refusals = refusals
+        return "dep-refusing"
+
+    return deploy
+
+
+def test_a_refused_sign_in_after_the_archive_is_tried_again_after_a_pause(seed, catalogue, db_session, client):
+    seed()
+    api = _RefusingApi(client)
+    taken: list[float] = []
+    lines: list[str] = []
+
+    run_script.run(
+        api,
+        dict(PASSWORDS),
+        deploy=_refusing_deploy(api, 2, seed),
+        report=lines.append,
+        sleep=taken.append,
+        clock=itertools.count().__next__,
+    )
+
+    assert taken == [run_script.SIGN_IN_PAUSE_SECONDS] * 3
+    assert lines[-1].startswith("The business is reset")
+    assert len(_test_betriebe(db_session)) == 2
+
+
+def test_a_sign_in_refused_every_time_stops_the_run_after_its_attempts(seed, catalogue, client):
+    seed()
+    api = _RefusingApi(client)
+    taken: list[float] = []
+
+    with pytest.raises(run_script.RunStopped, match=f"in {run_script.SIGN_IN_ATTEMPTS} attempts"):
+        run_script.run(
+            api,
+            dict(PASSWORDS),
+            deploy=_refusing_deploy(api, 99, seed),
+            report=lambda line: None,
+            sleep=taken.append,
+            clock=itertools.count().__next__,
+        )
+
+    assert taken == [run_script.SIGN_IN_PAUSE_SECONDS] * run_script.SIGN_IN_ATTEMPTS
+
+
+class _MidnightApi(run_script.Api):
+    """The API, where the Geschäftsführer's session ends on its own (at midnight, or left idle) before
+    the deploy's seed archives the business: the first look at it signs it out."""
+
+    ended_early = False
+
+    def session_ended(self, signed):
+        if not self.ended_early:
+            self.ended_early = True
+            self._send("Signing out", "POST", "/v1/auth/logout", headers=signed.headers)
+        return super().session_ended(signed)
+
+
+def test_a_session_ending_before_the_archive_does_not_pass_for_the_reset(seed, catalogue, db_session, client):
+    seed()
+    taken: list[float] = []
+    lines: list[str] = []
+
+    _staged_run(_MidnightApi(client), _pauses({1: seed}, taken), lines)
+
+    # The sign-in reached the old business again: the run watched that session until the archive.
+    assert taken == [run_script.SIGN_IN_PAUSE_SECONDS, run_script.POLL_SECONDS, run_script.SIGN_IN_PAUSE_SECONDS]
+    archived, new = _test_betriebe(db_session)
+    assert (archived.status, new.status) == (DealershipStatus.OFFBOARDED, DealershipStatus.ACTIVE)
+    assert lines[-1].startswith("The business is reset")
 
 
 # --- what it accepts -----------------------------------------------------------------------------------

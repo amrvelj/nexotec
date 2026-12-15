@@ -97,6 +97,14 @@ POLL_SECONDS = 20
 SIGN_IN_ATTEMPTS = 6
 SIGN_IN_PAUSE_SECONDS = 30
 DELIVERY_ROUNDS = 20
+NO_DEPLOY = (
+    f"This run starts no staging deploy ({DEPLOY_HOOK_VARIABLE} is not set, or the run is not against "
+    "staging): the next deploy carries the reset out."
+)
+
+
+# What a request can raise before an answer: its text may hold the URL, so only its kind is named.
+_TRANSPORT_ERRORS = (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError)
 
 
 class RunStopped(Exception):
@@ -108,8 +116,8 @@ class Signed:
     """A user's session: the cookie header and what `/v1/auth/me` answered."""
 
     user: TestUser
-    headers: dict[str, str]
-    me: dict[str, Any]
+    headers: dict[str, str] = dataclasses.field(repr=False)  # the session cookie
+    me: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     @property
     def business(self) -> dict[str, Any]:
@@ -125,7 +133,9 @@ def base_url_refusal(url: str) -> str | None:
     """None for staging's own origin or a loopback address; else why not (as scripts/dev/staging-session)."""
 
     parsed = urllib.parse.urlsplit(url)
-    if parsed.query or parsed.fragment or "@" in parsed.netloc:
+    if "@" in parsed.netloc:  # a user (and maybe a password) in it: not repeated
+        return f"The base URL names a user: give staging's ({STAGING_BASE_URL}) or a loopback address, bare."
+    if parsed.query or parsed.fragment:
         return f"{url} is not a bare origin: give staging's ({STAGING_BASE_URL}) or a loopback address."
     origin = f"{parsed.scheme}://{parsed.netloc}"
     if parsed.path not in ("", "/"):
@@ -167,7 +177,7 @@ def render_deploy(hook: str, *, timeout: float = 30.0) -> str:
 
     try:
         response = httpx.post(hook, timeout=timeout)
-    except httpx.HTTPError as error:  # its text holds the URL, and so the key: name the kind only
+    except _TRANSPORT_ERRORS as error:  # its text holds the URL, and so the key: name the kind only
         raise RunStopped(f"Starting the staging deploy: no answer from Render ({type(error).__name__}).") from None
     if response.status_code == 202:
         return "a deploy Render had queued already"
@@ -203,12 +213,17 @@ class Api:
         response = self._send(step, method, path, headers=headers, json=json, params=params)
         if response.status_code != status:
             raise RunStopped(f"{step}: the server answered {response.status_code}{_reason(response)}.")
-        return response.json() if response.content else None
+        if not response.content:
+            return None
+        try:
+            return response.json()
+        except ValueError:
+            raise RunStopped(f"{step}: the server answered {response.status_code} without JSON.") from None
 
     def _send(self, step: str, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
             return self.client.request(method, path, **kwargs)
-        except httpx.HTTPError as error:
+        except _TRANSPORT_ERRORS as error:
             raise RunStopped(f"{step}: no answer from the server ({type(error).__name__}).") from None
 
     def try_sign_in(self, user: TestUser, password: str) -> Signed | None:
@@ -223,8 +238,7 @@ class Api:
             return None
         if response.status_code != 200 or not cookie:
             raise RunStopped(f"{step}: the server answered {response.status_code}{_reason(response)}.")
-        headers = {"Cookie": f"{SESSION_COOKIE}={cookie}"}
-        signed = Signed(user, headers, {})
+        signed = Signed(user, {"Cookie": f"{SESSION_COOKIE}={cookie}"})
         signed.me = self.call(f"{step}: reading the session", "GET", "/v1/auth/me", signed)
         return signed
 
@@ -233,7 +247,7 @@ class Api:
         if signed is None:
             raise RunStopped(
                 f"Signing in as {user.label}: the server refused the sign-in (401). Is {user.password_var} "
-                "the password the last deploy set?"
+                "the password the last deploy set, or is a deploy making the business anew right now?"
             )
         return signed
 
@@ -246,11 +260,15 @@ class Api:
 
 def _reason(response: httpx.Response) -> str:
     try:
-        error = response.json().get("error") or {}
+        body = response.json()
     except ValueError:
         return ""
-    reason = (error.get("details") or {}).get("reason") or error.get("code")
-    return f" ({reason})" if reason else ""
+    error = body.get("error") if isinstance(body, dict) else None
+    if not isinstance(error, dict):
+        return ""
+    details = error.get("details")
+    reason = (details.get("reason") if isinstance(details, dict) else None) or error.get("code")
+    return f" ({reason})" if isinstance(reason, str) and reason else ""
 
 
 # --- the steps ---------------------------------------------------------------------------------------
@@ -306,13 +324,23 @@ def open_offer(offers: list[dict[str, Any]]) -> dict[str, Any] | None:
 def _sample_offer_open(api: Api, sessions: dict[str, Signed]) -> bool:
     """Whether the new Betrieb's samples are written: Laura Muster and her open offer."""
 
-    found = api.call("Finding the sample contact Laura Muster", "GET", "/v1/contacts", sessions[MANAGER.key],
-                     params={"q": LAURA_EMAIL})["items"]
+    found = api.call(
+        "Finding the sample contact Laura Muster",
+        "GET",
+        "/v1/contacts",
+        sessions[MANAGER.key],
+        params={"q": LAURA_EMAIL},
+    )["items"]
     matches = [contact for contact in found if contact.get("email") == LAURA_EMAIL]
     if len(matches) != 1:
         return False
-    offers = api.call("Reading Laura Muster's offers", "GET", "/v1/sales/offers", sessions[SELLER.key],
-                      params={"contactId": matches[0]["id"]})["items"]
+    offers = api.call(
+        "Reading Laura Muster's offers",
+        "GET",
+        "/v1/sales/offers",
+        sessions[SELLER.key],
+        params={"contactId": matches[0]["id"]},
+    )["items"]
     return open_offer(offers) is not None
 
 
@@ -330,15 +358,25 @@ def deliver_events(api: Api, manager: Signed) -> int:
 
 def sale(api: Api, seller: Signed, manager: Signed, offer: dict[str, Any], report: Report) -> None:
     contract = api.call(
-        "Making the contract from the offer", "POST", "/v1/sales/contracts", seller,
-        status=201, json={"offerId": offer["id"]},
+        "Making the contract from the offer",
+        "POST",
+        "/v1/sales/contracts",
+        seller,
+        status=201,
+        json={"offerId": offer["id"]},
     )
     path = f"/v1/sales/contracts/{contract['id']}"
-    confirmed = api.call("Confirming the contract", "POST", path + "/confirm", seller, json={},
-                         version=contract["version"])
+    confirmed = api.call(
+        "Confirming the contract", "POST", path + "/confirm", seller, json={}, version=contract["version"]
+    )
     delivered = deliver_events(api, manager)
-    asked = api.call("Asking for the invoice («Rechnung anfordern»)", "POST", path + "/request-invoice", seller,
-                     version=confirmed["version"])
+    asked = api.call(
+        "Asking for the invoice («Rechnung anfordern»)",
+        "POST",
+        path + "/request-invoice",
+        seller,
+        version=confirmed["version"],
+    )
     if not asked.get("invoiceRequestedAt"):
         raise RunStopped("Asking for the invoice: the contract does not say the invoice was asked for.")
     report(
@@ -357,7 +395,8 @@ def mileage_at_arrival(api: Api, manager: Signed, vehicle_id: str) -> int:
 def workshop_order(api: Api, manager: Signed, technician: Signed, contact: dict[str, Any], report: Report) -> None:
     business = f"/v1/dealerships/{manager.business['id']}"
     locations = [
-        location for location in api.call("Reading the locations", "GET", business + "/locations", manager)["items"]
+        location
+        for location in api.call("Reading the locations", "GET", business + "/locations", manager)["items"]
         if location.get("isActive", True)
     ]
     if not locations:
@@ -373,7 +412,11 @@ def workshop_order(api: Api, manager: Signed, technician: Signed, contact: dict[
     mileage = mileage_at_arrival(api, manager, car["id"])
 
     order = api.call(
-        "Opening the workshop order", "POST", "/v1/service-orders", manager, status=201,
+        "Opening the workshop order",
+        "POST",
+        "/v1/service-orders",
+        manager,
+        status=201,
         json={"locationId": locations[0]["id"], "contactId": contact["id"], "vehicleId": car["id"]},
     )
     path = f"/v1/service-orders/{order['id']}"
@@ -381,35 +424,89 @@ def workshop_order(api: Api, manager: Signed, technician: Signed, contact: dict[
     def version() -> int:
         return int(api.call("Reading the workshop order", "GET", path, manager)["version"])
 
-    order = api.call("Adding the job", "POST", path + "/jobs", manager, status=201,
-                     json={"name": package["name"]}, version=version())
+    order = api.call(
+        "Adding the job", "POST", path + "/jobs", manager, status=201, json={"name": package["name"]}, version=version()
+    )
     job = order["jobs"][0]["id"]
-    api.call("Putting the service package on the job", "POST", f"{path}/jobs/{job}/service-packages", manager,
-             status=201, json={"servicePackageId": package["id"]}, version=version())
-    api.call("Recording the customer's yes", "POST", path + "/answers", manager, status=201,
-             json={"channel": "desk", "jobs": [{"jobId": job, "result": "accepted"}]}, version=version())
-    order = api.call("Taking the car in («Fahrzeug ist da»)", "POST", path + "/arrival", manager, status=201,
-                     json={"mileage": mileage}, version=version())
+    api.call(
+        "Putting the service package on the job",
+        "POST",
+        f"{path}/jobs/{job}/service-packages",
+        manager,
+        status=201,
+        json={"servicePackageId": package["id"]},
+        version=version(),
+    )
+    api.call(
+        "Recording the customer's yes",
+        "POST",
+        path + "/answers",
+        manager,
+        status=201,
+        json={"channel": "desk", "jobs": [{"jobId": job, "result": "accepted"}]},
+        version=version(),
+    )
+    order = api.call(
+        "Taking the car in («Fahrzeug ist da»)",
+        "POST",
+        path + "/arrival",
+        manager,
+        status=201,
+        json={"mileage": mileage},
+        version=version(),
+    )
     labour = [p for job in order["jobs"] for p in job["positions"] if p["kind"] == "labour_time"]
     if not labour:
         raise RunStopped("Taking the car in: the order holds no labour to clock.")
     for position in labour:
-        api.call("Clocking in, as the technician", "POST", f"/v1/technician/positions/{position['id']}/clock",
-                 technician, status=201, json={})
-        api.call("Reporting the work done, as the technician", "POST",
-                 f"/v1/technician/positions/{position['id']}/done", technician, json={}, version=version())
-    api.call("Checking the car (quality check)", "POST", path + "/quality-checks", manager, status=201,
-             json={"passed": True}, version=version())
+        api.call(
+            "Clocking in, as the technician",
+            "POST",
+            f"/v1/technician/positions/{position['id']}/clock",
+            technician,
+            status=201,
+            json={},
+        )
+        api.call(
+            "Reporting the work done, as the technician",
+            "POST",
+            f"/v1/technician/positions/{position['id']}/done",
+            technician,
+            json={},
+            version=version(),
+        )
+    api.call(
+        "Checking the car (quality check)",
+        "POST",
+        path + "/quality-checks",
+        manager,
+        status=201,
+        json={"passed": True},
+        version=version(),
+    )
     for position in labour:
         billing = api.call("Reading the billing", "GET", path + "/billing", manager)
-        api.call("Choosing the time to bill", "PUT", f"{path}/positions/{position['id']}/time-to-bill", manager,
-                 json={"choice": "offered"}, version=billing["version"])
+        api.call(
+            "Choosing the time to bill",
+            "PUT",
+            f"{path}/positions/{position['id']}/time-to-bill",
+            manager,
+            json={"choice": "offered"},
+            version=billing["version"],
+        )
     billing = api.call("Reading the billing", "GET", path + "/billing", manager)
     if billing["stops"]:
         reasons = ", ".join(sorted({stop["reason"] for stop in billing["stops"]}))
         raise RunStopped(f"Setting «Rechnungsbereit»: the billing still stops at {reasons}.")
-    api.call("Setting «Rechnungsbereit»", "POST", path + "/ready-for-billing", manager, status=201, json={},
-             version=billing["version"])
+    api.call(
+        "Setting «Rechnungsbereit»",
+        "POST",
+        path + "/ready-for-billing",
+        manager,
+        status=201,
+        json={},
+        version=billing["version"],
+    )
     state = api.call("Reading the workshop order", "GET", path, manager)["state"]
     if state != "ready_for_billing":
         raise RunStopped(f"Setting «Rechnungsbereit»: the order is {state}.")
@@ -439,7 +536,7 @@ def reset(
 
     report(f"Started a staging deploy ({deploy()}): its seed archives the business and makes a new one.")
     deadline = clock() + DEPLOY_DEADLINE_SECONDS
-    manager = old[MANAGER.key]
+    old_id = old[MANAGER.key].business["id"]
 
     def wait(what: str) -> None:
         if clock() > deadline:
@@ -449,22 +546,28 @@ def reset(
             )
         sleep(POLL_SECONDS)
 
-    while not api.session_ended(manager):
-        wait("the old business's sessions did not end")
-    report("The old business is archived: its users' sessions ended.")
-
-    signed = None
-    for attempt in range(SIGN_IN_ATTEMPTS):
-        sleep(SIGN_IN_PAUSE_SECONDS)  # the seed makes the users right after the archive
-        signed = api.try_sign_in(MANAGER, passwords[MANAGER.key])
-        if signed is not None:
+    # The archive deactivates the old users, which ends their sessions (401). A session also ends at
+    # midnight or when idle: a sign-in then reaches the old business again, and the run watches that one.
+    watched = old[MANAGER.key]
+    attempts = 0
+    while True:
+        while not api.session_ended(watched):
+            wait("the old business was not archived")
+        signed = None
+        while signed is None:
+            if attempts == SIGN_IN_ATTEMPTS:
+                raise RunStopped(
+                    f"Waiting for the reset: the Geschäftsführer could not sign in to a new business in "
+                    f"{SIGN_IN_ATTEMPTS} attempts. The deploy's log on Render says why."
+                )
+            attempts += 1
+            sleep(SIGN_IN_PAUSE_SECONDS)  # the seed makes the new users right after the archive
+            signed = api.try_sign_in(MANAGER, passwords[MANAGER.key])
+        if signed.business["id"] != old_id:
             break
-    if signed is None:
-        raise RunStopped(
-            f"Waiting for the reset: the Geschäftsführer could not sign in to a new business after "
-            f"{SIGN_IN_ATTEMPTS} attempts. The deploy's log on Render says why."
-        )
-    while signed.business["id"] == manager.business["id"] or signed.business["status"] != "active":
+        watched = signed
+    report("The old business is archived, and the Geschäftsführer signs in to a new one.")
+    while signed.business["status"] != "active":
         wait("the new business was not trading")
         signed.me = api.call("Reading the Geschäftsführer's session", "GET", "/v1/auth/me", signed)
 
@@ -498,10 +601,7 @@ def run(
         report("An earlier run used this business and its reset has not been carried out yet.")
         ask_for_reset(api, signed[MANAGER.key], report)
         if deploy is None:
-            raise RunStopped(
-                f"The business waits for its reset, and {DEPLOY_HOOK_VARIABLE} is not set: the next deploy "
-                "carries the reset out; run again after it."
-            )
+            raise RunStopped(f"The business waits for its reset. {NO_DEPLOY} Run again after it.")
         signed = reset(api, passwords, signed, deploy, report, sleep=sleep, clock=clock)
         contact = laura(api, signed[MANAGER.key])
         offer = open_offer(offers_of(api, signed[SELLER.key], contact))
@@ -511,7 +611,7 @@ def run(
     workshop_order(api, signed[MANAGER.key], signed[TECHNICIAN.key], contact, report)
     ask_for_reset(api, signed[MANAGER.key], report)
     if deploy is None:
-        report(f"{DEPLOY_HOOK_VARIABLE} is not set: the next deploy carries the reset out.")
+        report(NO_DEPLOY)
         return
     reset(api, passwords, signed, deploy, report, sleep=sleep, clock=clock)
 
