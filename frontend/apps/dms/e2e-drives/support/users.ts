@@ -4,23 +4,30 @@
 
 export type DriveUser = 'manager' | 'seller' | 'technician'
 
+/** Where a user lands once signed in: the desk's shell, or the technician's phone screens
+ * («Meine Arbeiten», slice 1 section 4). The sign-in waits for it. */
+export type StartPage = 'desk' | 'phone'
+
 const EMAIL_DOMAIN = 'testgarage.nexotec-staging.example'
 
-export const USERS: Record<DriveUser, { email: string; passwordVariable: string; role: string }> = {
+export const USERS: Record<DriveUser, { email: string; passwordVariable: string; role: string; startPage: StartPage }> = {
   manager: {
     email: `claude-geschaeftsfuehrer@${EMAIL_DOMAIN}`,
     passwordVariable: 'DMS_TEST_BETRIEB_MANAGER_PASSWORD',
     role: 'Geschäftsführer, Betriebs-Admin and service advisor',
+    startPage: 'desk',
   },
   seller: {
     email: `claude-verkauf@${EMAIL_DOMAIN}`,
     passwordVariable: 'DMS_TEST_BETRIEB_SELLER_PASSWORD',
     role: 'seller',
+    startPage: 'desk',
   },
   technician: {
     email: `claude-werkstatt@${EMAIL_DOMAIN}`,
     passwordVariable: 'DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD',
     role: 'technician (the phone screens)',
+    startPage: 'phone',
   },
 }
 

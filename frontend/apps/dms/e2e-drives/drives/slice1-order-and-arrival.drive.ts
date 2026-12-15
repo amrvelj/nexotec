@@ -1,6 +1,7 @@
 // KAN-1010 PR-1: the first recorded test drive - slice 1's morning at the desk, from the order
-// list to the car standing in the house. The rest of the day (the appointment that becomes the
-// order, the technician's phone, the answer, «Rechnungsbereit», the handover) is PR-3's.
+// list to the car standing in the house. The answer, the technician's phone and «Rechnungsbereit»
+// are slice1-workshop-day's (PR-3a); the appointment that becomes the order and the handover are
+// later drives of PR-3.
 //
 // Who: the test Betrieb's Geschäftsführer, who is also its service advisor (KAN-962).
 // What it checks, on the screen and in German:
