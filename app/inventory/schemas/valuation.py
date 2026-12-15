@@ -7,15 +7,16 @@ the module that models a valuation's own inputs/deductibles/status
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
+from app.core.permissions import VALUATION_FIGURE
 from app.core.schemas import CamelModel
 from app.valuation.public import ValuationSource
 
 
 class ValuationRefRead(CamelModel):
     valuation_id: uuid.UUID | None
-    amount: Decimal | None
+    amount: Annotated[Decimal | None, VALUATION_FIGURE]
     valued_at: dt.datetime | None
     source: str | None
 
@@ -32,7 +33,7 @@ class StockItemValuationRead(CamelModel):
     created_by: uuid.UUID | None
     created_by_label: str | None
     source: ValuationSource
-    final_offer: Decimal
+    final_offer: Annotated[Decimal | None, VALUATION_FIGURE]
     # Derived on read by valuation, never stored.
     status: Literal["draft", "valid", "expired", "used"]
     is_current: bool
@@ -43,8 +44,8 @@ class ValuationDeltaRead(CamelModel):
     in CHF, and as a percentage of the previous figure (one decimal; absent
     when the previous figure is zero)."""
 
-    amount: Decimal
-    percent: Decimal | None
+    amount: Annotated[Decimal | None, VALUATION_FIGURE]
+    percent: Annotated[Decimal | None, VALUATION_FIGURE]
     previous_valuation_id: uuid.UUID
 
 

@@ -7,6 +7,7 @@ import datetime as dt
 import enum
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
 from pydantic import Field
 
@@ -26,6 +27,7 @@ from app.aftersales.models.service_order import (
 from app.aftersales.models.service_stay import ArrivalChannel, DepartureKind, TakerKind, WorkshopStatus
 from app.aftersales.models.stay_payment import PaymentMethod
 from app.core.money import PriceEntry
+from app.core.permissions import WORKSHOP_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.planning.public import WarningCode
@@ -320,7 +322,7 @@ class PositionRead(CamelModel):
     article: PositionArticleRead | None = None
     quantity: Decimal | None = None
     price_source: ArticlePriceSource | None = None
-    cost: PositionCostRead | None = None
+    cost: Annotated[PositionCostRead | None, WORKSHOP_FIGURE] = None
 
 
 class AmountRead(CamelModel):
@@ -380,7 +382,7 @@ class OrderArticleRead(CamelModel):
     kept_on_shelf: bool
     is_unchecked: bool
     proposal: OrderArticleProposalRead | None
-    purchase_price: Decimal | None
+    purchase_price: Annotated[Decimal | None, WORKSHOP_FIGURE]
 
 
 class JobAnswerRead(CamelModel):

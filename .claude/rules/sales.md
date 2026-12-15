@@ -88,7 +88,7 @@ Rendering, wording and sending: `sales-documents.md`.
   (`test_kan665_stock_options_four_languages.py`).
 
 ## Visibility and numbers
-- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869); **ADR-029** at the group boundary.
+- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: discount, margin, cost basis, trade-in purchase price null); **ADR-029** at the group boundary.
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). The contract's comes from Sales' own counter inside the
   caller's transaction. **The offer's comes from the Betrieb's `offer` range** (ADR-109,

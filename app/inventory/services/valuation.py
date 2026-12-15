@@ -16,6 +16,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy.orm import Session
 
 from app.core.idempotency import find_cached_response, store_response
+from app.core.private_figures import full_figures
 from app.inventory.models.stock_item import StockItem
 from app.inventory.schemas.valuation import (
     StockItemValuationList,
@@ -138,9 +139,11 @@ def set_valuation_ref(
     db.flush()
 
     result = ValuationRefRead(valuation_id=valuation_id, amount=amount, valued_at=valued_at, source=source)
+    with full_figures():  # the kept answer is the figure itself, whoever's request stores it (KAN-872)
+        kept = result.model_dump(mode="json")
     store_response(
         db, tenant_id=tenant_id, key=idempotency_key, path=path, body=request,
-        response_status=200, response_body=result.model_dump(mode="json"),
+        response_status=200, response_body=kept,
     )
     db.commit()
     return result

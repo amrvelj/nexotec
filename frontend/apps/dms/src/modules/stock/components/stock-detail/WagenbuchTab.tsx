@@ -42,6 +42,9 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
   const closedReasonId = useId()
 
   const total = entries.reduce((sum, e) => sum + effectOnResult(e), 0)
+  // KAN-872 PR-3: a role reading Bestand «ohne Preise» gets the entries without their amounts
+  // (null): the rows stay, their figures and the result read «—», never CHF 0.
+  const withheld = entries.some((e) => e.amount == null)
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
@@ -52,12 +55,12 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
           alignItems: 'center',
           padding: spacing.md,
           borderRadius: radius.md,
-          backgroundColor: total >= 0 ? semantic.success.surface : semantic.destructive.surface,
-          color: total >= 0 ? semantic.success.text : semantic.destructive.text,
+          backgroundColor: withheld ? slate[1] : total >= 0 ? semantic.success.surface : semantic.destructive.surface,
+          color: withheld ? slate[9] : total >= 0 ? semantic.success.text : semantic.destructive.text,
         }}
       >
         <span style={{ fontWeight: 600 }}>{t('stockDetail.wagenbuch.result')}</span>
-        <span style={{ fontWeight: 700, fontSize: 18 }}>{formatCurrencyChf(total)}</span>
+        <span style={{ fontWeight: 700, fontSize: 18 }}>{withheld ? '—' : formatCurrencyChf(total)}</span>
       </div>
 
       {canRecordCost && (
@@ -105,7 +108,7 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
                   >
                     {/* KAN-949: one sign, spaced as the result's negative amount: «+ CHF 24'500.00»,
                         «− CHF 480.00» (KAN-146: never «−-CHF …»). */}
-                    {formatSignedCurrencyChf(effectOnResult(entry))}
+                    {entry.amount == null ? '—' : formatSignedCurrencyChf(effectOnResult(entry))}
                   </td>
                   <td style={{ padding: spacing.sm, color: slate[5] }}>
                     {entry.isAuto ? t('stockDetail.wagenbuch.auto') : t('stockDetail.wagenbuch.manual')}
