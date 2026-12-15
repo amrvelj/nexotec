@@ -18,6 +18,7 @@ from sqlalchemy import ColumnElement, and_, false, or_
 
 from app.core.base import utcnow
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
 from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
@@ -171,8 +172,11 @@ STOCK_ITEM_COLUMNS: Registry = (
         filter_builder=_days_in_stock_filter,
     ),
     ColumnSpec("basePrice", StockItem.base_price, "money", _L + "basePrice"),
-    ColumnSpec("purchasePrice", StockItem.purchase_price, "money", _L + "purchasePrice"),
-    ColumnSpec("notionalInputTaxAmount", StockItem.notional_input_tax_amount, "money", _L + "notionalInputTaxAmount"),
+    ColumnSpec("purchasePrice", StockItem.purchase_price, "money", _L + "purchasePrice", figure=STOCK_FIGURE),
+    ColumnSpec(
+        "notionalInputTaxAmount", StockItem.notional_input_tax_amount, "money", _L + "notionalInputTaxAmount",
+        figure=STOCK_FIGURE,
+    ),
     ColumnSpec("isInvoiceable", StockItem.is_invoiceable, "boolean", _L + "isInvoiceable"),
     # KAN-465: the supplier contact's name (rule 2's copy) — `supplierLabel`, a
     # field of the read like every column; its header keeps the «Lieferant» key.
@@ -206,7 +210,9 @@ STOCK_ITEM_COLUMNS: Registry = (
         "boolean",
         _L + "notionalInputTaxOverridden",
     ),
-    ColumnSpec("valuationRefAmount", StockItem.valuation_ref_amount, "money", _L + "valuationRefAmount"),
+    ColumnSpec(
+        "valuationRefAmount", StockItem.valuation_ref_amount, "money", _L + "valuationRefAmount", figure=VALUATION_FIGURE
+    ),
     ColumnSpec("valuationRefValuedAt", StockItem.valuation_ref_valued_at, "datetime", _L + "valuationRefValuedAt"),
     ColumnSpec("valuationRefSource", StockItem.valuation_ref_source, "text", _L + "valuationRefSource"),
     ColumnSpec("createdAt", StockItem.created_at, "datetime", _L + "createdAt"),

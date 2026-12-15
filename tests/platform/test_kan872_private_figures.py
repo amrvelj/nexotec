@@ -37,7 +37,14 @@ from app.core.permissions import (
     ReadSetting,
     modules_without_prices,
 )
-from app.core.private_figures import PrivateFigure, full_figures, private_keys_of, reset_withheld, withholding
+from app.core.private_figures import (
+    PrivateFigure,
+    full_figures,
+    private_figure_of,
+    private_keys_of,
+    reset_withheld,
+    withholding,
+)
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_ledger import LedgerCategory
 from app.inventory.schemas.stock_item import StockItemCreate
@@ -547,3 +554,75 @@ def test_a_stored_answer_keeps_the_figure_whoever_stored_it(client, engine):
         assert session.get(StockItem, item.id).valuation_ref_amount == Decimal("15000.00")
     finally:
         session.close()
+
+
+# --- the list query: a withheld figure neither sorts nor filters (the review of 2026-12-15, F-A) -----
+
+
+def _registries():
+    from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS
+    from app.valuation.services.valuation_grid import VALUATION_COLUMNS
+
+    return {"StockItemRead": STOCK_ITEM_COLUMNS, "ValuationRead": VALUATION_COLUMNS}
+
+
+def test_every_grid_column_of_a_marked_field_carries_the_fields_mark():
+    """A sort, a bracketing filter and the cursor's sorted value give back what the row withholds,
+    so a column of a marked response field carries the same mark — and no other column does."""
+
+    import gc
+
+    from pydantic.alias_generators import to_camel
+
+    from app.core.list_query import ColumnSpec
+    from app.inventory.schemas.stock_item import StockItemRead
+    from app.main import app  # noqa: F401  (every registry imported)
+    from app.valuation.schemas.valuation import ValuationRead
+
+    reads = {"StockItemRead": StockItemRead, "ValuationRead": ValuationRead}
+    for read_name, registry in _registries().items():
+        fields = {to_camel(name): info for name, info in reads[read_name].model_fields.items()}
+        for spec in registry:
+            info = fields.get(spec.api_name)
+            mark = private_figure_of(info.metadata) if info is not None else None
+            assert spec.figure == mark, (read_name, spec.api_name, spec.figure, mark)
+    # Every other registry: a money column whose name says it is a private figure carries a mark.
+    for spec in (o for o in gc.get_objects() if isinstance(o, ColumnSpec)):
+        snake = re.sub(r"(?<!^)(?=[A-Z])", "_", spec.api_name).lower()
+        public = any(name.endswith(f".{snake}") for name in PUBLIC)
+        if spec.value_type == "money" and _FIGURE_NAME.search(snake) and not public:
+            assert spec.figure is not None, spec.api_name
+
+
+def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carries_it(client, engine):
+    dealership_id = _betrieb(client, engine)
+    manager = _manager(engine, dealership_id)
+    _stock_car(engine, dealership_id)
+    reader = _headers(engine, dealership_id, F)
+    assert _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=False).status_code == 200
+
+    for query in ("filter=purchasePrice:atLeast:19500", "sort=purchasePrice:asc&limit=1", "filter=valuationRefAmount:atLeast:1",
+                  "sort=notionalInputTaxAmount:desc"):
+        refused = client.get(f"/v1/inventory/stock-items?{query}", headers=reader)
+        assert refused.status_code == 422, (query, refused.text)
+        assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
+    # Its public neighbours still sort and filter.
+    assert client.get("/v1/inventory/stock-items?sort=listPrice:asc&filter=listPrice:atLeast:1", headers=reader).status_code == 200
+    # With prices — the manager, or the cell back — they sort and filter as before.
+    assert client.get("/v1/inventory/stock-items?filter=purchasePrice:atLeast:19500", headers=manager).json()["items"]
+    _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=True)
+    assert client.get("/v1/inventory/stock-items?sort=purchasePrice:asc&limit=1", headers=reader).status_code == 200
+
+    # Bewertungen: the same for the final offer.
+    assert _set(client, dealership_id, manager, "finance", "valuations", may_read=True, with_prices=False).status_code == 200
+    for query in ("sort=finalOffer:asc&limit=1", "filter=finalOffer:atLeast:12500", "filter=providerValue:atMost:1"):
+        refused = client.get(f"/v1/valuations?{query}", headers=reader)
+        assert refused.status_code == 422, (query, refused.text)
+        assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
+
+
+def test_a_version_frozen_before_kan920_withholds_its_landed_cost_too():
+    from app.sales.schemas.version import VersionRead
+
+    keys = private_keys_of(VersionRead.model_fields["vehicle_snapshot"].metadata).keys
+    assert {"purchasePrice", "landedCost", "landedCostTotal", "notionalInputTaxAmount"} <= set(keys)

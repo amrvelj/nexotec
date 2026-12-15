@@ -35,6 +35,11 @@ paths:
   tells «bought» by `purchaseDate` (`purchaseBooked`), never by the price.
 - **«Darf lesen, ohne Preise» is stored only for a role that writes no row of the module** (422
   `read_without_prices_writer`): a writer would send the nulls back and erase the figures — what it
-  may do is Anto's question on KAN-872. The audit log (`audit_logs`) is outside the setting.
+  may do is Anto's question on KAN-872. It does not close one case: a user holding a reader role
+  set «ohne Preise» and a writer role whose cell for that module is closed reads without prices and
+  still writes. The audit log (`audit_logs`) is outside the setting.
+- **A withheld figure neither sorts nor filters:** a grid column carries its field's mark
+  (`ColumnSpec(figure=…)`), and `app/core/list_query.py` refuses it while withheld (422
+  `field_withheld`) — a sort, a bracketing filter and the cursor's sorted value would give it back.
 - The session's `readableModules` (module + price flag) sits beside `writableCapabilities`, which
   drops a closed module's rows. It does not yet ask the entitlements (PR-4).

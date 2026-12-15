@@ -12,7 +12,13 @@ from app.sales.models.version import VersionKind
 # The private figures inside the blocks (KAN-872 PR-3, ADR-370): the keys `services/versions.py` and
 # `services/snapshot.py` write. A reader of Verkauf «ohne Preise» gets them as null.
 _SNAPSHOT_FIGURES = PrivateFigureKeys(
-    {"purchasePrice": MARGIN_FIGURE, "landedCostTotal": MARGIN_FIGURE, "notionalInputTaxAmount": MARGIN_FIGURE}
+    {
+        "purchasePrice": MARGIN_FIGURE,
+        "landedCostTotal": MARGIN_FIGURE,
+        # A snapshot frozen before KAN-920 keeps the item's single landed-cost figure under this key.
+        "landedCost": MARGIN_FIGURE,
+        "notionalInputTaxAmount": MARGIN_FIGURE,
+    }
 )
 _PRICING_FIGURES = PrivateFigureKeys(
     {
