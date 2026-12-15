@@ -264,7 +264,7 @@ def test_of_two_runs_at_once_the_second_waits_and_archives_nothing(seed, engine,
 
 
 def test_the_request_reads_the_betrieb_afresh_under_its_lock(seed, engine, db_session):
-    """KAN-962 PR-7 review: a Betrieb the asking session loaded before another session stopped it
+    """KAN-962 PR-8 review: a Betrieb the asking session loaded before another session stopped it
     trading is read again under the lock, so the request is refused instead of judged on the old row.
     The lock alone does not refresh a row the session holds (`with_for_update` skips the identity map's
     lookup, not its copy): `populate_existing` does."""

@@ -42,7 +42,7 @@ import sys
 import time
 import urllib.parse
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypeVar
 
 import httpx
 
@@ -86,8 +86,10 @@ SERVICE_PACKAGE = "Bremsbeläge vorne ersetzen"
 FIRST_MILEAGE = 42_000
 KM_SINCE_LAST_VISIT = 850
 
-# Waiting for the deploy: Render builds, then the new instance's start command migrates and runs the
-# seed, which archives the Betrieb and makes the new one before the instance serves. Every bound is a
+# Waiting for the deploy: Render builds while the old instance serves, then stops it (staging's disk
+# serves one instance at a time, render.yaml), and the new instance's start command migrates and runs
+# the seed, which archives the Betrieb and makes the new one, before it serves. Meanwhile staging
+# answers nothing: a refused or timed-out request, or Render's own 502, 503 or 504. Every bound is a
 # safety net; a passing run goes on as soon as the state is there.
 DEPLOY_DEADLINE_SECONDS = 30 * 60
 POLL_SECONDS = 20
@@ -105,10 +107,20 @@ NO_DEPLOY = (
 
 # What a request can raise before an answer: its text may hold the URL, so only its kind is named.
 _TRANSPORT_ERRORS = (httpx.HTTPError, httpx.InvalidURL, httpx.StreamError)
+# Render's own answers while no instance serves the service.
+GATEWAY_STATUSES = frozenset({502, 503, 504})
+
+
+_Found = TypeVar("_Found")
 
 
 class RunStopped(Exception):
     """A step that did not pass: the message names the step and the server's answer, never a secret."""
+
+
+class NoAnswer(RunStopped):
+    """Staging answered nothing (a deploy between its instances): while the run waits for the reset,
+    not yet; anywhere else, a stop."""
 
 
 @dataclasses.dataclass
@@ -222,9 +234,14 @@ class Api:
 
     def _send(self, step: str, method: str, path: str, **kwargs: Any) -> httpx.Response:
         try:
-            return self.client.request(method, path, **kwargs)
+            response = self.client.request(method, path, **kwargs)
+        except httpx.TransportError as error:
+            raise NoAnswer(f"{step}: no answer from the server ({type(error).__name__}).") from None
         except _TRANSPORT_ERRORS as error:
-            raise RunStopped(f"{step}: no answer from the server ({type(error).__name__}).") from None
+            raise RunStopped(f"{step}: the request failed ({type(error).__name__}).") from None
+        if response.status_code in GATEWAY_STATUSES:
+            raise NoAnswer(f"{step}: no answer from the server (Render answered {response.status_code}).")
+        return response
 
     def try_sign_in(self, user: TestUser, password: str) -> Signed | None:
         """The user's session, or None when the server refuses the sign-in (its 401 says no more)."""
@@ -538,42 +555,64 @@ def reset(
     deadline = clock() + DEPLOY_DEADLINE_SECONDS
     old_id = old[MANAGER.key].business["id"]
 
-    def wait(what: str) -> None:
+    def overdue(what: str) -> None:
         if clock() > deadline:
             raise RunStopped(
                 f"Waiting for the reset: {what} within {DEPLOY_DEADLINE_SECONDS // 60} minutes of the deploy's "
                 "start. Its log on Render says why."
             )
-        sleep(POLL_SECONDS)
 
-    # The archive deactivates the old users, which ends their sessions (401). A session also ends at
-    # midnight or when idle: a sign-in then reaches the old business again, and the run watches that one.
-    watched = old[MANAGER.key]
-    attempts = 0
-    while True:
-        while not api.session_ended(watched):
-            wait("the old business was not archived")
-        signed = None
-        while signed is None:
-            if attempts == SIGN_IN_ATTEMPTS:
+    def until(what: str, look: Callable[[], _Found | None]) -> _Found:
+        """What `look` finds, looking again every POLL_SECONDS. Staging answering nothing (the deploy
+        between its instances) is not yet."""
+
+        while True:
+            try:
+                found = look()
+                silent = False
+            except NoAnswer:
+                found, silent = None, True
+            if found is not None:
+                return found
+            overdue("staging did not answer again" if silent else what)
+            sleep(POLL_SECONDS)
+
+    def sign_in_after(watched: Signed, refused: int) -> tuple[Signed, int]:
+        """The Geschäftsführer's next session, once `watched` has ended, and the sign-ins refused so far."""
+
+        until("the old business was not archived", lambda: api.session_ended(watched) or None)
+        while True:
+            if refused == SIGN_IN_ATTEMPTS:
                 raise RunStopped(
                     f"Waiting for the reset: the Geschäftsführer could not sign in to a new business in "
                     f"{SIGN_IN_ATTEMPTS} attempts. The deploy's log on Render says why."
                 )
-            attempts += 1
+            overdue("the Geschäftsführer could not sign in to a new business")
             sleep(SIGN_IN_PAUSE_SECONDS)  # the seed makes the new users right after the archive
-            signed = api.try_sign_in(MANAGER, passwords[MANAGER.key])
-        if signed.business["id"] != old_id:
-            break
-        watched = signed
-    report("The old business is archived, and the Geschäftsführer signs in to a new one.")
-    while signed.business["status"] != "active":
-        wait("the new business was not trading")
-        signed.me = api.call("Reading the Geschäftsführer's session", "GET", "/v1/auth/me", signed)
+            try:
+                signed = api.try_sign_in(MANAGER, passwords[MANAGER.key])
+            except NoAnswer:
+                continue  # no sign-in failed: only refusals slow the next ones down
+            if signed is not None:
+                return signed, refused
+            refused += 1
 
-    sessions = sign_in_all(api, passwords)
-    while not _sample_offer_open(api, sessions):  # the seed writes the samples after the activation
-        wait("the new business's sample records were not there")
+    # The archive deactivates the old users, which ends their sessions (401). A session also ends at
+    # midnight or when idle: a sign-in then reaches the old business again, and the run watches that one.
+    manager, refused = sign_in_after(old[MANAGER.key], 0)
+    while manager.business["id"] == old_id:
+        manager, refused = sign_in_after(manager, refused)
+    report("The old business is archived, and the Geschäftsführer signs in to a new one.")
+
+    def trading() -> Signed | None:
+        manager.me = api.call("Reading the Geschäftsführer's session", "GET", "/v1/auth/me", manager)
+        return manager if manager.business["status"] == "active" else None
+
+    if manager.business["status"] != "active":
+        until("the new business was not trading", trading)
+    sessions = until("the new business's users could not sign in", lambda: sign_in_all(api, passwords))
+    # The seed writes the samples after the activation.
+    until("the new business's sample records were not there", lambda: _sample_offer_open(api, sessions) or None)
     report(
         f"The business is reset: a new «{LEGAL_NAME}» trades, the three users sign in to it, and Laura Muster's "
         "sample offer is open again."

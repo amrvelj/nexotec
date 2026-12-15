@@ -245,7 +245,9 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   anfordern» (the Geschäftsführer delivers the pending events on the way) and
   her car through a workshop order to «Rechnungsbereit», asks for the reset and
   starts one staging deploy through Render's deploy hook, then waits until the
-  new Betrieb trades with its samples (30 minutes at most). The hook is
+  new Betrieb trades with its samples. Staging answers nothing while Render
+  swaps its instance, and the run waits through that; it gives up when 30
+  minutes after the deploy's start the reset is still not there. The hook is
   `DMS_STAGING_DEPLOY_HOOK_URL`, a secret of the Claude Code environment (Anto,
   2026-12-15; Render, dms-staging, Settings, Deploy Hook): only dms-staging's is
   called, and it is never printed. Without it the next deploy carries the reset

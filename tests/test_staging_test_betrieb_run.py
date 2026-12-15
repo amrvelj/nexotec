@@ -359,6 +359,129 @@ def test_a_session_ending_before_the_archive_does_not_pass_for_the_reset(seed, c
     assert lines[-1].startswith("The business is reset")
 
 
+class _Outage:
+    """Staging between two instances (render.yaml: its disk serves one at a time): Render stops the old
+    instance before the new one has run its start command, the seed included. Until it serves, a request
+    is refused, times out, or gets Render's own 502, 503 or 504. `answer_for` gives, for each request
+    after the deploy started, such an answer, or None for the application's own."""
+
+    def __init__(self, client) -> None:
+        self.client, self.cookies = client, client.cookies
+        self.answer_for: Callable[[int], httpx.Response | Exception | None] | None = None
+        self.sent = 0
+
+    def request(self, method, path, **kwargs):
+        if self.answer_for is not None:
+            answer = self.answer_for(self.sent)
+            self.sent += 1
+            if isinstance(answer, Exception):
+                raise answer
+            if answer is not None:
+                return answer
+        return self.client.request(method, path, **kwargs)
+
+
+def _outage_deploy(staging: _Outage, answer_for, seed) -> Callable[[], str]:
+    def deploy() -> str:
+        staging.answer_for = answer_for  # Render stops the old instance
+        seed()  # the new one's start command, before it serves
+        return "dep-outage"
+
+    return deploy
+
+
+def test_the_run_waits_through_the_deploy_s_outage(seed, catalogue, db_session, client):
+    seed()
+    staging = _Outage(client)
+    silence = {
+        0: httpx.ConnectError("connection refused"),
+        1: httpx.Response(502),
+        2: httpx.ReadTimeout("timed out"),
+        3: httpx.Response(503),
+        4: httpx.Response(504),
+        # 5: the old session's 401, from the new instance
+        6: httpx.Response(502),  # the first sign-in: Render restarts the instance once more
+    }
+    taken: list[float] = []
+    lines: list[str] = []
+
+    run_script.run(
+        run_script.Api(staging),
+        dict(PASSWORDS),
+        deploy=_outage_deploy(staging, silence.get, seed),
+        report=lines.append,
+        sleep=taken.append,
+        clock=itertools.count().__next__,
+    )
+
+    # Five looks at the old session without an answer, then two sign-ins: the silent one is no refusal.
+    assert taken == [run_script.POLL_SECONDS] * 5 + [run_script.SIGN_IN_PAUSE_SECONDS] * 2
+    archived, new = _test_betriebe(db_session)
+    assert (archived.status, new.status) == (DealershipStatus.OFFBOARDED, DealershipStatus.ACTIVE)
+    assert lines[-1].startswith("The business is reset")
+
+
+def test_staging_silent_past_the_deadline_stops_the_run_saying_so(seed, catalogue, client):
+    seed()
+    staging = _Outage(client)
+    ticks = itertools.count(step=run_script.POLL_SECONDS)
+
+    with pytest.raises(run_script.RunStopped, match="staging did not answer again within 30 minutes"):
+        run_script.run(
+            run_script.Api(staging),
+            dict(PASSWORDS),
+            deploy=_outage_deploy(staging, lambda sent: httpx.Response(502), seed),
+            report=lambda line: None,
+            sleep=lambda seconds: None,
+            clock=ticks.__next__,
+        )
+
+
+SIGNED = run_script.Signed(run_script.MANAGER, {"Cookie": f"{run_script.SESSION_COOKIE}=Zq3SessionToken"})
+
+
+def _refused_connection(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectError(f"cannot reach {request.url}", request=request)
+
+
+@pytest.mark.parametrize(
+    ("answer", "says", "silent"),
+    [
+        (lambda request: httpx.Response(200, text="<html>maintenance</html>"), "answered 200 without JSON.", False),
+        (lambda request: httpx.Response(500, json=["not", "an", "object"]), "the server answered 500.", False),
+        (
+            lambda request: httpx.Response(403, json={"error": {"code": "forbidden", "details": {"reason": "r"}}}),
+            "the server answered 403 (r).",
+            False,
+        ),
+        (_refused_connection, "no answer from the server (ConnectError).", True),
+        (
+            lambda request: httpx.Response(502, text="Bad Gateway"),
+            "no answer from the server (Render answered 502).",
+            True,
+        ),
+    ],
+    ids=["no JSON", "JSON not an object", "a refusal", "no connection", "Render's 502"],
+)
+def test_an_answer_the_run_cannot_use_stops_it_with_a_plain_reason(answer, says, silent):
+    api = run_script.Api(httpx.Client(base_url="http://localhost:8000", transport=httpx.MockTransport(answer)))
+
+    with pytest.raises(run_script.RunStopped) as stopped:
+        api.call("Reading the session", "GET", "/v1/auth/me", SIGNED)
+
+    message = str(stopped.value)
+    assert message == f"Reading the session: {says}" or message.endswith(says)
+    assert isinstance(stopped.value, run_script.NoAnswer) is silent  # only silence is waited through
+    assert stopped.value.__cause__ is None and (stopped.value.__context__ is None or stopped.value.__suppress_context__)
+    assert "Zq3SessionToken" not in message and "localhost" not in message
+
+
+def test_a_session_never_shows_its_cookie_and_a_url_with_a_user_is_not_repeated():
+    assert "Zq3SessionToken" not in repr(SIGNED)
+    refusal = run_script.base_url_refusal("https://anna:Zq3Password@dms-staging-tb9w.onrender.com")
+    assert refusal is not None and "Zq3Password" not in refusal and "anna" not in refusal
+
+
 # --- what it accepts -----------------------------------------------------------------------------------
 
 
