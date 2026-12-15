@@ -10,8 +10,10 @@ import { resolveTarget } from './e2e-drives/support/target'
 // drives` runs them against staging. Any other address is refused here, before a browser starts.
 //
 // Not a merge gate (Route B: scripts/dev/check is), and not a lane of the check: a drive needs a
-// seeded Betrieb and its passwords. The robot that runs them after every deploy of main to staging
-// is .github/workflows/drives.yml (KAN-1171, support/robot.ts).
+// seeded Betrieb and its passwords. They run after every deploy of main to staging
+// (.github/workflows/drives.yml, KAN-1171, support/robot.ts) and every night on staging, after the
+// unattended run, in a scheduled session that looks at each step's screenshot and files what it
+// finds (KAN-1177, .claude/skills/staging-nightly).
 const target = resolveTarget(process.env.DRIVE_BASE_URL)
 if (target instanceof Error) throw target
 
@@ -37,9 +39,15 @@ export default defineConfig({
     // Which drive turned red at which named step, for the robot's issue (KAN-1171): in the results
     // folder, before the secret scan, which reads it with the rest of the record.
     ['./e2e-drives/support/outcome.ts', { file: './e2e-drives/results/outcome.json' }],
+    // Each named step's screenshot as a file, beside steps.json: what the nightly run looks at
+    // (KAN-1177, support/stepShots.ts).
+    ['./e2e-drives/support/stepShots.ts', { folder: './e2e-drives/steps' }],
     // Last: fails the run when its record holds a password (support/secretScan.ts).
     // KAN-1171: and writes its verdict, clean or not, for the robot, which reads it after the exit code.
-    ['./e2e-drives/support/secretScan.ts', { folders: ['./e2e-drives/record', './e2e-drives/results'], verdictFile: './e2e-drives/secret-scan.json' }],
+    [
+      './e2e-drives/support/secretScan.ts',
+      { folders: ['./e2e-drives/record', './e2e-drives/results', './e2e-drives/steps'], verdictFile: './e2e-drives/secret-scan.json' },
+    ],
   ],
   use: {
     baseURL: target.origin,

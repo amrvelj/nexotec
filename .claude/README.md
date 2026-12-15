@@ -39,7 +39,7 @@ after a change.
 |---|---|---|
 | `CLAUDE.md` | every session | Rules true in every session. No build status. At most 200 lines. |
 | `.claude/rules/*.md` | when Claude reads a file matching the rule's `paths` | Rulings for one area (UI, contact, vehicle, sales, …) |
-| `.claude/skills/*/SKILL.md` | when invoked (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`) | Workflows |
+| `.claude/skills/*/SKILL.md` | when invoked (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`, `/staging-nightly`) | Workflows |
 | `.claude/agents/reviewer.md` | when delegated to | Independent review with fresh context; cannot edit |
 | `.claude/hooks/nexotec_hooks.py` | on events, via `settings.json` | Every gate and guard |
 | `.claude/settings.json` | every session | Model and effort, permissions, hooks, env |
@@ -212,7 +212,10 @@ transaction) — and never change it.
   valuation's provider quotes (`valuation_provider_quote`). A table not named here that holds what a
   provider delivered is counted too: when in doubt, count.
 - **A session never changes staging:** a deploy is triggered by a merge; a data correction goes
-  through the API as a platform_admin. No agent login on staging (§3, §8: personal logins).
+  through the API as a platform_admin. No agent login on staging (§3, §8: personal logins). The one
+  exception is Nexotec's own test Betrieb «Claude Testgarage AG» (KAN-962, ADR-310): its three users
+  sign in, the unattended run sells and repairs in it and resets it through staging's deploy hook,
+  and the recorded drives click through it; the nightly run does both (KAN-1177, ADR-367).
 - **Resolve by name, at run time:** `list_workspaces` (one workspace → pass its id as `workspaceId`;
   `select_workspace` is denied), the service named `dms-staging`, the Postgres instance from
   `list_postgres_instances`. No id goes into the repository.
@@ -274,3 +277,14 @@ transaction) — and never change it.
 
 Code tab → Routines → New routine → **Cloud** → repository `amrvelj/nexotec`, weekly on Monday
 07:07, instructions `/drift-audit`, connectors: Notion only.
+
+## Nightly staging test (KAN-1177)
+
+A scheduled task starts a fresh cloud session every night at about 01:41 Zurich, repository
+`amrvelj/nexotec` on `main`, in the environment that holds `DMS_TEST_BETRIEB_*_PASSWORD` and
+`DMS_STAGING_DEPLOY_HOOK_URL`, instructions `/staging-nightly`, connectors: Notion only. It runs the
+unattended run and every recorded drive on staging (up to two staging deploys a night, for the
+test Betrieb's reset), asks for the reset again after the drives so the robot after each merge
+(KAN-1171, ADR-376) finds a fresh Betrieb, looks at each step's screenshot and files what it finds straight into Backlog as
+«[Staging test]» tickets, at most five a night, with one line a night on the Notion page «Nightly
+staging test: log». Its limits are in the skill; ADR-367 as amended records the design.

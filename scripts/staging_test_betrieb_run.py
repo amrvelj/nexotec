@@ -1,6 +1,6 @@
 """The unattended run on Nexotec's test business on staging (KAN-962 PR-8, ADR-310 as amended).
 
-    python scripts/staging_test_betrieb_run.py [--base-url URL]
+    python scripts/staging_test_betrieb_run.py [--base-url URL] [--ask-for-reset]
 
 A session with no person present runs it (the ticket's exit criterion). Through the application's API,
 as a person's screens call it, it
@@ -25,6 +25,11 @@ as a person's screens call it, it
 
 A business an earlier run used and that is not reset yet (Laura Muster's offer has its contract) is
 reset first, with the deploy hook; without it the run stops and says why.
+
+`--ask-for-reset` does nothing but sign in as the three users and ask for the reset; it starts no
+deploy, so the next one carries it out (KAN-1177). The nightly run ends so after its drives, which
+use the business up: the robot after each merge (KAN-1171, ADR-376) then starts on a fresh one, and
+asks for the reset at its own end in the same way. Asking again answers the open request.
 
 It refuses every base URL but staging's and a loopback address (a local run of the seed), and the
 deploy hook of every Render service but staging's `dms-staging`. It prints no password, session or
@@ -103,6 +108,7 @@ NO_DEPLOY = (
     f"This run starts no staging deploy ({DEPLOY_HOOK_VARIABLE} is not set, or the run is not against "
     "staging): the next deploy carries the reset out."
 )
+NO_DEPLOY_ASKED = "Only the reset was asked for, and no staging deploy started: the next deploy carries it out."
 
 
 # What a request can raise before an answer: its text may hold the URL, so only its kind is named.
@@ -539,6 +545,14 @@ def ask_for_reset(api: Api, manager: Signed, report: Report) -> None:
     report("The Geschäftsführer asked for the reset of the business.")
 
 
+def ask_for_reset_only(api: Api, passwords: dict[str, str], *, report: Report = print) -> None:
+    """`--ask-for-reset`: the three sign-in checks of a run, then the reset asked for, and no deploy."""
+
+    signed = sign_in_all(api, passwords)
+    ask_for_reset(api, signed[MANAGER.key], report)
+    report(NO_DEPLOY_ASKED)
+
+
 def reset(
     api: Api,
     passwords: dict[str, str],
@@ -666,6 +680,9 @@ def run(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--base-url", default=STAGING_BASE_URL, help="staging's (default) or a loopback address")
+    parser.add_argument(
+        "--ask-for-reset", action="store_true", help="only ask for the reset; the next deploy carries it out"
+    )
     args = parser.parse_args(argv)
     base_url = args.base_url.rstrip("/")
     refusal = base_url_refusal(base_url)
@@ -677,6 +694,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Not set: {', '.join(missing)} (secrets of the Claude Code environment).", file=sys.stderr)
         return 2
     passwords = {user.key: os.environ[user.password_var] for user in USERS}
+
+    if args.ask_for_reset:
+        with httpx.Client(base_url=base_url, timeout=60.0) as client:
+            try:
+                ask_for_reset_only(Api(client), passwords)
+            except RunStopped as stopped:
+                print(f"The run stopped. {stopped}", file=sys.stderr)
+                return 1
+        return 0
 
     deploy: Deploy | None = None
     hook = os.environ.get(DEPLOY_HOOK_VARIABLE, "")

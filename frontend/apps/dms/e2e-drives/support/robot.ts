@@ -40,6 +40,8 @@ const DRIVES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const PATHS = {
   record: join(DRIVES_DIR, 'record'),
   results: join(DRIVES_DIR, 'results'),
+  // The steps' screenshots as files (KAN-1177, support/stepShots.ts): read by the nightly run, never uploaded.
+  steps: join(DRIVES_DIR, 'steps'),
   outcome: join(DRIVES_DIR, 'results', 'outcome.json'),
   verdict: join(DRIVES_DIR, 'secret-scan.json'),
 }
@@ -444,6 +446,7 @@ export async function main(argv: string[], env: Env, report: Report = console.lo
           // Not read by anyone: a record that may hold a password is not kept on the runner either.
           rmSync(PATHS.record, { recursive: true, force: true })
           rmSync(PATHS.results, { recursive: true, force: true })
+          rmSync(PATHS.steps, { recursive: true, force: true })
         }
         const said: Record<DrivesVerdict, string> = {
           green: 'The drives passed, and their record holds no password: it is kept.',

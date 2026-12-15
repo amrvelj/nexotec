@@ -112,15 +112,32 @@ function expectNoStrays(page: Page): void {
   expect(strays, 'requests to an origin other than the drive\'s target').toEqual([])
 }
 
+/** What shows that the screen is still waiting for an answer: a loader, a button that is busy
+ * (Mantine marks it `data-loading`) or a skeleton standing in for content. */
+const BUSY = '.mantine-Loader-root, [data-loading], .mantine-Skeleton-root[data-visible]'
+
+/** How long a step's screenshot waits for the screen to settle. A screen still busy after that is
+ * photographed as it stands: a spinner that does not end is itself something to look at. */
+const SETTLE_MS = 10_000
+
 /** A named step of the day: its title is the record's sentence, and it ends with a screenshot
- * attached under that title (criterion 3, the record a person can read). The screenshot finishes
- * the page's transitions first, so a button that has just changed shows its new label, not a frame
- * of the change (PR-3a). */
+ * attached under that title (criterion 3, the record a person can read). The screenshot waits
+ * until no loader, busy button or skeleton is on the screen (KAN-1177: the nightly run reads every
+ * screenshot, and one taken while an answer was still on its way showed a spinner where the result
+ * belongs), and it finishes the page's transitions, so a button that has just changed shows its
+ * new label, not a frame of the change (PR-3a). */
 export async function step(page: Page, testInfo: TestInfo, title: string, body: () => Promise<void>): Promise<void> {
   await test.step(title, async () => {
     await guardContext(page)
     await body()
     expectNoStrays(page)
+    await page
+      .waitForFunction(
+        (selector) => ![...document.querySelectorAll(selector)].some((element) => element.getClientRects().length > 0),
+        BUSY,
+        { timeout: SETTLE_MS },
+      )
+      .catch(() => undefined)
     await testInfo.attach(title, { body: await page.screenshot({ fullPage: false, animations: 'disabled' }), contentType: 'image/png' })
   })
 }
