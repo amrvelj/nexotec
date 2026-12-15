@@ -190,25 +190,19 @@ def _breach_check_off():
         settings.hibp_enabled = original
 
 
-@pytest.fixture(scope="session")
-def _session_settings():
-    from app.core.config import get_settings
-
-    return get_settings()
-
-
 @pytest.fixture(autouse=True)
-def _settings_object_kept(_session_settings):
+def _settings_object_kept():
     """KAN-1166, KAN-1165: modules bind `get_settings()` at import (the mailer, MFA, many routers),
-    so every test must leave the cached settings object the one the session started with. A test
-    that clears `get_settings`' cache makes a later test on the same worker patch an object those
-    modules never read, and that test fails by chance of scheduling. Patch attributes on the
-    cached object instead (`monkeypatch.setattr(get_settings(), ...)`)."""
+    so every test must leave the cached settings object the one it found. A test that clears
+    `get_settings`' cache makes a later test on the same worker patch an object those modules
+    never read, and that test fails by chance of scheduling. Patch attributes on the cached object
+    instead (`monkeypatch.setattr(get_settings(), ...)`). The baseline is taken per test, so only
+    the test that replaced the object fails, never the ones after it."""
     from app.core.config import get_settings
 
+    before = get_settings()
     yield
-    if get_settings() is not _session_settings:
-        get_settings.cache_clear()
+    if get_settings() is not before:
         pytest.fail(
             "this test left get_settings() returning a new Settings object (did it call"
             " get_settings.cache_clear()?): patch attributes on the cached object instead (KAN-1166)",

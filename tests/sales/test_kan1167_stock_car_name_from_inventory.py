@@ -121,3 +121,36 @@ def test_a_manual_car_keeps_its_typed_name(db_session):
 
     assert offer.vehicle_label == "VW Käfer"
     assert _deal_row_label(db_session, offer_id=offer.id) == "VW Käfer"
+
+
+def test_aktualisieren_after_stock_renamed_the_car_takes_the_new_name(db_session):
+    """ADR-115: «Aktualisieren» re-freezes the car's current data, its name included, and stamps
+    when the pair (stock number, name) was read; until then the deal keeps the name it was given."""
+    from datetime import UTC, datetime
+
+    from app.sales.services.vehicle_change import flag_deal, refresh_vehicle
+
+    dealership = _make_dealership(db_session)
+    item = _stock_item(db_session, dealership.id)
+    offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
+    offer = update_offer(
+        db_session, offer=offer, group_id=uuid.uuid4(),
+        data=OfferUpdate(vehicle_source="stock", stock_item_id=item.id), actor_id=uuid.uuid4(),
+    )
+    db_session.commit()
+    copied_at = offer.stock_item_denorm_refreshed_at
+
+    item.vehicle_label = "VW Golf GTI Clubsport"
+    assert flag_deal(
+        db_session, deal=offer, changed_fields=["configurationLabel"], changed_at=datetime.now(UTC), reason="test"
+    )
+    db_session.commit()
+    assert offer.vehicle_label == "VW Golf GTI"
+
+    offer = refresh_vehicle(db_session, deal=offer, version_seen=offer.version, actor_id=uuid.uuid4())
+    db_session.commit()
+
+    assert offer.vehicle_label == "VW Golf GTI Clubsport"
+    assert offer.vehicle_snapshot["vehicleLabel"] == "VW Golf GTI Clubsport"
+    assert offer.stock_item_denorm_refreshed_at > copied_at
+    assert _deal_row_label(db_session, offer_id=offer.id) == "VW Golf GTI Clubsport"

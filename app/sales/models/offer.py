@@ -22,9 +22,11 @@ contract and their deal rows — within a day; a signed contract and its offer
 keep the name the buyer signed under (Anto, 2026-11-10). `contact_locality` is written by no path at all and stays so
 (Anto, 2026-11-10: neither filled nor dropped).
 
-`vehicle_label` here is a plain mutable working field, distinct from the
-ADR-041 *frozen* `vehicle_snapshot` that PR-3 adds once pricing exists —
-before a snapshot is taken there is nothing to freeze yet.
+`vehicle_label` here is a working field, distinct from the ADR-041 *frozen*
+`vehicle_snapshot` that PR-3 adds once pricing exists — before a snapshot is
+taken there is nothing to freeze yet. For a manual car it is the seller's
+text; for a stock car it is Stock's name for the car, copied at each freeze
+through `inventory.public` and never taken from the client (KAN-1167).
 """
 
 import datetime as dt
