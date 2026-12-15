@@ -55,11 +55,30 @@ from tests.cross_context.test_kan189_trade_in_without_register import (
     _contact_consumes,
     _parties,
 )
+from tests.migration_support import engine_for
 from tests.postgres_only import POSTGRES_SQL
 from tests.pre_rename_names import pre_rename_names
 from tests.sales.test_sales_lifecycle_reservation import _contact, _dealership
 
 _REPO = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The migration test shows the contact tables under their old names as temporary views
+    (`pre_rename_names`): DDL. On the shared schema, DDL has it rebuilt before the next test
+    (tests/conftest.py), so such a test asks for `migrated_database` and runs on a migrated
+    database of its own, emptied as the shared one is (KAN-1122); the other tests keep the
+    shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
+
 
 # --- What the publishers now say ------------------------------------------------
 
@@ -307,7 +326,9 @@ def _seed_sql() -> str:
 
 
 @POSTGRES_SQL
-def test_the_migration_seeds_bookings_consumed_before_it_so_a_stale_storno_stays_stale(db_session, engine):
+def test_the_migration_seeds_bookings_consumed_before_it_so_a_stale_storno_stays_stale(
+    db_session, engine, migrated_database
+):
     """P1 consumed → S1 (returned) undelivered → P2 consumed — all before the
     deploy, when no booking record existed. The migration seeds it from the
     outbox; S1, delivered after, is stale and reopens nobody."""

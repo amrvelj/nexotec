@@ -10,9 +10,9 @@ query).
 - FAILED and PENDING rows are not held (the second case before the
   migration is Anto's question, named in the migration).
 
-Tests build the schema with ``create_all``, so the migration is loaded by
-path and its own `downgrade()` / `upgrade()` run against the test schema
-(the `test_kan540_*` pattern).
+The migration is loaded by path and its own `downgrade()` / `upgrade()` run
+against a database at the heads, a migrated copy of each test's own
+(`tests/migration_support.py`, KAN-1122; the `test_kan540_*` pattern).
 """
 
 import datetime as dt
@@ -20,6 +20,7 @@ import importlib.util
 import pathlib
 import uuid
 
+import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
@@ -34,6 +35,7 @@ from tests.inventory.test_inventory_marketplace_transmission import (
     _make_ready_item,
     _register_fake,
 )
+from tests.migration_support import migrated_test_engine
 from tests.postgres_only import POSTGRES_SQL
 from tests.sales.test_sales_manual_configuration_link import _dealership
 
@@ -50,6 +52,16 @@ def _load():
 
 
 _MIGRATION = _load()
+
+
+@pytest.fixture()
+def engine():
+    """Each test runs the migration's downgrade() and upgrade(): DDL. On the shared schema, DDL
+    has it rebuilt before the next test (tests/conftest.py); each test here takes a migrated
+    database of its own instead, emptied as the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 def _run(engine, step) -> None:

@@ -46,9 +46,22 @@ from tests.enum_test_support import (
     scope_check_definition,
     widen_connection_scope_check,
 )
+from tests.migration_support import migrated_test_engine
 from tests.pre_rename_names import pre_rename_schema, renamed
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
+
+
+@pytest.fixture()
+def engine():
+    """These tests drop and replace CHECKs, recreate the retired legacy tables and run the
+    frozen migrations: DDL. On the shared schema, DDL has it rebuilt before the next test
+    (tests/conftest.py); each test here takes a migrated database of its own instead, emptied as
+    the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
+
 
 _VERSIONS = pathlib.Path(__file__).resolve().parents[1] / "alembic" / "versions"
 _CONTEXTS = ("core", "platform", "customer", "vehicle", "sales", "inventory", "valuation", "integration")

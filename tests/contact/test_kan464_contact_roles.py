@@ -15,6 +15,7 @@ import importlib.util
 import pathlib
 import uuid
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
@@ -30,6 +31,7 @@ from app.contact.reconciliation import CHECKS
 from app.core.audit_model import AuditEvent
 from app.core.reconciliation import StateCheck, find_rows_in_state
 from tests.membership_support import bearer, create_dealership, create_user, token
+from tests.migration_support import engine_for
 from tests.postgres_only import POSTGRES_SQL
 from tests.pre_rename_names import pre_rename_names
 
@@ -38,6 +40,23 @@ _spec = importlib.util.spec_from_file_location("kan464_migration", _MIGRATION)
 assert _spec and _spec.loader
 _migration = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_migration)
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The migration test shows the contact tables under their old names as temporary views
+    (`pre_rename_names`): DDL. On the shared schema, DDL has it rebuilt before the next test
+    (tests/conftest.py), so such a test asks for `migrated_database` and runs on a migrated
+    database of its own, emptied as the shared one is (KAN-1122); the other tests keep the
+    shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _manager(dealership: str, user_id: str | None = None) -> dict[str, str]:
@@ -99,7 +118,7 @@ def _open_rows(engine, contact_id) -> list[ContactRoleAssignment]:
 
 
 @POSTGRES_SQL
-def test_the_migration_gives_every_existing_customer_the_customer_role(db_session):
+def test_the_migration_gives_every_existing_customer_the_customer_role(db_session, migrated_database):
     """Exit criterion 2: existing customers migrate as `customer` — merged
     ones too, valid from their own creation; a second run writes nothing."""
 

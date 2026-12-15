@@ -148,3 +148,88 @@ def test_a_migration_waiting_on_a_lock_the_test_holds_fails_instead_of_hanging(m
             engine.dispose()
     assert run.returncode == 1
     assert "lock timeout" in run.output
+
+
+# --- KAN-1122: a test that runs DDL takes its `engine` from a migrated copy ----------------------
+
+
+def test_a_migrated_test_engine_starts_where_the_shared_schema_starts_at_the_heads():
+    with migration_support.migrated_test_engine() as engine:
+        with engine.connect() as conn:
+            occupied = list(conn.scalars(migration_support._OCCUPIED_TABLES))
+            tables = set(conn.scalars(text("SELECT tablename FROM pg_tables WHERE schemaname = current_schema()")))
+        assert engine.url.database.startswith(f"{make_url(os.environ['DMS_TEST_DATABASE_URL']).database}_mig_")
+        # the migrations' seed rows are gone (a copy holds them: the reference lists, the Betrieb ...)
+        assert occupied == []
+        assert {"reference_list", "dealership", "notification_event"} <= tables
+        assert _versions(engine.url.render_as_string(hide_password=False)) == _heads()  # kept: a test downgrades
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """This module's own use of `engine_for`, so the two tests below see what a test module sees."""
+
+    with migration_support.engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
+
+
+def _database_of(engine) -> str:
+    with engine.connect() as conn:
+        return conn.execute(text("SELECT current_database()")).scalar_one()
+
+
+def _countries(db_session) -> int:
+    return db_session.execute(
+        text(
+            "SELECT count(*) FROM reference_value v JOIN reference_list l ON l.id = v.list_id "
+            "WHERE l.list_code = 'country'"
+        )
+    ).scalar_one()
+
+
+def test_a_test_asking_for_a_migrated_database_runs_on_a_copy_with_the_autouse_seeds(
+    engine, db_session, migrated_database
+):
+    own = make_url(os.environ["DMS_TEST_DATABASE_URL"]).database
+    assert _database_of(engine).startswith(f"{own}_mig_")
+    assert db_session.get_bind() is engine
+    # The autouse fixtures ran on the copy, into its emptied tables: one country list, as on the
+    # shared schema, and the notification catalogue.
+    assert _countries(db_session) > 0
+    assert db_session.execute(text("SELECT count(*) FROM reference_list WHERE list_code = 'country'")).scalar_one() == 1
+    assert db_session.execute(text("SELECT count(*) FROM notification_event")).scalar_one() > 0
+    assert db_session.execute(text("SELECT count(*) FROM dealership")).scalar_one() == 0
+
+
+def test_a_test_not_asking_keeps_the_shared_schema(engine):
+    assert _database_of(engine) == make_url(os.environ["DMS_TEST_DATABASE_URL"]).database
+
+
+def test_a_session_left_open_in_a_transaction_on_a_copy_fails_its_test_and_is_ended():
+    """The harness's session check holds on a copy too (KAN-1122): `migrated_test_engine` fails the
+    test that leaves a session in a transaction, and ends that session."""
+
+    with (
+        pytest.raises(RuntimeError, match="open in a transaction on its migrated copy"),
+        migration_support.migrated_test_engine() as eng,
+    ):
+        held = eng.connect()
+        held.execute(text("SELECT 1"))  # begins the transaction it never ends
+        name = held.execute(text("SELECT current_database()")).scalar_one()
+    with psycopg.connect(migration_support._admin_url(), autocommit=True) as admin:
+        left = admin.execute(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = %s AND state LIKE 'idle in transaction%%'",
+            (name,),
+        ).fetchone()[0]
+    assert left == 0
+    held.invalidate()
+
+
+def test_a_closed_session_on_a_copy_passes():
+    with migration_support.migrated_test_engine() as eng, eng.connect() as conn:
+        conn.execute(text("SELECT 1"))

@@ -25,8 +25,25 @@ from tests.aftersales.service_order_support import (
     new_order,
     set_setting,
 )
+from tests.migration_support import engine_for
 
 _LABEL = "service_order_position.article_id names no article of its business"
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The answer-line test disables the table's triggers: DDL. On the shared schema, DDL has it
+    rebuilt before the next test (tests/conftest.py), so such a test asks for
+    `migrated_database` and runs on a migrated database of its own, emptied as the shared one is
+    (KAN-1122); the other tests keep the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _check() -> StateCheck:
@@ -132,7 +149,7 @@ def test_the_coverage_guard_is_not_vacuous():
         <= _aftersales_tables_naming_an_article()
 
 
-def test_an_answer_line_naming_another_betriebs_article_is_reported(client, db_session):
+def test_an_answer_line_naming_another_betriebs_article_is_reported(client, db_session, migrated_database):
     # The answer's lines are append-only (a trigger refuses UPDATE), so the wrong row is written as such.
     betrieb, order = _article_order(client, db_session)
     other = _betrieb(client, db_session)

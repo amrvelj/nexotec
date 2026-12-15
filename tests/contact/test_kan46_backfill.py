@@ -11,6 +11,8 @@ import importlib.util
 import pathlib
 import uuid
 
+import pytest
+
 from app.contact.models.contact import (
     Contact,
     ContactPhone,
@@ -18,6 +20,7 @@ from app.contact.models.contact import (
     Language,
     PhoneType,
 )
+from tests.migration_support import migrated_test_engine
 from tests.postgres_only import POSTGRES_SQL
 from tests.pre_rename_names import pre_rename_names
 
@@ -28,6 +31,17 @@ _MIG_PATH = (
 _spec = importlib.util.spec_from_file_location("kan46_backfill_migration", _MIG_PATH)
 _mig = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mig)
+
+
+@pytest.fixture()
+def engine():
+    """Each test shows the contact tables under their old names as temporary views
+    (`pre_rename_names`): DDL. On the shared schema, DDL has it rebuilt before the next test
+    (tests/conftest.py); each test here takes a migrated database of its own instead, emptied as
+    the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 def _contact(db_session) -> Contact:

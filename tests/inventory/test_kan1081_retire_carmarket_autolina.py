@@ -4,9 +4,10 @@
 - inventory migration `5427890e6bf8` audits and deletes every listing and due
   feed of the two channels, keeps AutoScout24's, and narrows both CHECK
   constraints — run here for real on seeded rows (`migrations-scripts.md`: a
-  data step is proven by a run and a query). The test schema is the models',
-  so the migration's own `downgrade()` (three values allowed) runs first to let
-  the old rows in, then `upgrade()` (the `test_kan718_*` pattern).
+  data step is proven by a run and a query). The schema is at the heads (a
+  migrated copy of the test's own, KAN-1122), so the migration's own `downgrade()`
+  (three values allowed) runs first to let the old rows in, then `upgrade()` (the
+  `test_kan718_*` pattern).
 """
 
 import datetime as dt
@@ -24,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from app.inventory.models.stock_item_publishing import MarketplaceChannel
 from app.inventory.services.publishing import publish
 from tests.inventory.test_inventory_marketplace_transmission import _make_ready_item
+from tests.migration_support import engine_for
 from tests.postgres_only import POSTGRES_SQL
 from tests.sales.test_sales_manual_configuration_link import _dealership
 
@@ -41,6 +43,22 @@ def _load():
 
 
 _MIGRATION = _load()
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The migration tests run its downgrade() and upgrade(): DDL. On the shared schema, DDL has
+    it rebuilt before the next test (tests/conftest.py), so such a test asks for
+    `migrated_database` and runs on a migrated database of its own, emptied as the shared one is
+    (KAN-1122); the other tests keep the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _run(engine, step) -> None:
@@ -85,7 +103,7 @@ def _copy_as(engine, publishing_id: uuid.UUID, channel: str, state: str) -> uuid
 
 
 @POSTGRES_SQL
-def test_the_migration_audits_and_deletes_the_retired_channels_rows(db_session, engine):
+def test_the_migration_audits_and_deletes_the_retired_channels_rows(db_session, engine, migrated_database):
     dealership = _dealership(db_session)
     item = _make_ready_item(db_session, dealership.id, vin="WVWZZZ1KZAW108101")
     kept = publish(db_session, item=item, channel=_AS24, actor_id=uuid.uuid4()).id
@@ -132,7 +150,7 @@ def test_the_migration_audits_and_deletes_the_retired_channels_rows(db_session, 
 
 
 @POSTGRES_SQL
-def test_with_no_retired_rows_the_migration_changes_no_listing(db_session, engine):
+def test_with_no_retired_rows_the_migration_changes_no_listing(db_session, engine, migrated_database):
     dealership = _dealership(db_session)
     item = _make_ready_item(db_session, dealership.id, vin="WVWZZZ1KZAW108102")
     kept = publish(db_session, item=item, channel=_AS24, actor_id=uuid.uuid4()).id

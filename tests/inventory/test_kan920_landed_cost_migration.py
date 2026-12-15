@@ -12,8 +12,9 @@ A difference of zero books nothing. The line is keyed as a purchase line, so
 Downgrade puts the figure back from every line not reversed and deletes the
 migrated lines and their counter-entries.
 
-Tests build the schema with ``create_all`` (no column), so the test first
-runs the downgrade to add it, writes figures, and runs the upgrade.
+The test runs on a database at the heads (no column; a migrated copy of its
+own, KAN-1122), so it first runs the downgrade to add it, writes figures, and
+runs the upgrade.
 """
 
 import datetime as dt
@@ -37,6 +38,7 @@ from app.inventory.services.purchase import record_purchase, storno_purchase
 from app.inventory.services.stock_item import create_stock_item
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, FranchiseType
 from tests.dealership_support import valid_uid
+from tests.migration_support import migrated_test_engine
 from tests.postgres_only import POSTGRES_SQL
 from tests.stock_support import supplier_contact
 from tests.vin_support import unique_vin
@@ -54,6 +56,16 @@ def _load():
 
 
 _MIGRATION = _load()
+
+
+@pytest.fixture()
+def engine():
+    """The test runs the migration's downgrade() and upgrade(): DDL. On the shared schema, DDL
+    has it rebuilt before the next test (tests/conftest.py); each test here takes a migrated
+    database of its own instead, emptied as the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 @pytest.fixture()
