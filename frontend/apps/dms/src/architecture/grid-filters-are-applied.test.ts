@@ -360,7 +360,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/vehicle-mdm/search']
     const fields = buildVehicleFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
-    // The Kontrollschild is not enumerable (ADR-039, ADR-085): never a filter.
+    // The Kontrollschild is no filter yet: it comes with KAN-947 (KAN-1129 PR-4, ADR-361).
     expect(fields.map((f) => f.id)).not.toContain('plate')
     // Every condition the endpoint serves is offered, but an enum's `in`
     // (the builder's select holds one value).

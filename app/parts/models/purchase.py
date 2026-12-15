@@ -125,7 +125,7 @@ class PartsPurpose(PrimaryKeyMixin, PartsTenantMixin, VersionedMixin, TimestampM
         GUID(), nullable=True, index=True, comment="Owned by the vehicle context (VehicleMdm.id). No DB-level FK."
     )
     # The car's plate as Vehicle had it at the stamp; read and refreshed by KAN-1006 plan step 8
-    # (check 222, ADR-085 amended for the purchase). Until then it stays empty.
+    # (check 222). Until then it stays empty.
     plate_label: Mapped[str | None] = mapped_column(String(PLATE_LABEL_LENGTH), nullable=True)
     plate_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     last_sequence: Mapped[int] = mapped_column(Integer, nullable=False)

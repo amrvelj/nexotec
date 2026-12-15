@@ -136,7 +136,7 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
         consumer_lags[consumer_name] = consumer_lag
         record_consumer_lag_seconds(consumer_name, consumer_lag)
 
-    reconciliation_age = record_reconciliation_gauges(db)  # and the drift count (KAN-828)
+    reconciliation_age = record_reconciliation_gauges(db)  # and the drift count (KAN-828), the previous key (KAN-1163)
 
     vehicle_party_label_age = oldest_vehicle_party_label_age_seconds(db)
     record_label_age_seconds("vehicle_party.vehicle", vehicle_party_label_age)
