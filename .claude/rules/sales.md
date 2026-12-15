@@ -20,6 +20,8 @@ sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to 
 - An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy; the
   car's name is Stock's, re-read at each freeze (KAN-1167). Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
+- **A pending contract's buyer is picked through the one `offer.apply_contact_change`** both hosts
+  use (the offer and the contract; `sales-contracts.md`).
 - **One live contract per offer** (`offer_already_contracted`, under the offer's row lock); a
   cancelled contract frees it, a cancelled offer makes none (`offer_cancelled`, KAN-921). **An offer with a live contract is read-only** (Anto, KAN-408):
   a draft's every write, and any offer's seller-only change, cancel and document, are 409

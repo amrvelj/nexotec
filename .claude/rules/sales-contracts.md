@@ -4,10 +4,17 @@ paths:
   - "app/sales/services/invoice_handover.py"
   - "app/sales/services/stock_item_purchase.py"
   - "app/sales/services/document.py"
+  - "app/sales/services/priced_deal.py"
+  - "app/sales/services/deal_projection.py"
+  - "app/sales/services/pipeline_link.py"
+  - "app/sales/models/contract.py"
+  - "app/sales/models/stock_item_purchase.py"
+  - "app/sales/schemas/contract.py"
   - "app/sales/api/contracts.py"
   - "app/sales/consumers.py"
   - "tests/sales/test_sales_contract*.py"
   - "tests/sales/test_sales_invoice*.py"
+  - "tests/sales/test_sales_confirm_compensation_race.py"
   - "tests/sales/test_sales_offer_contract_api.py"
   - "tests/sales/test_kan928_contract_*.py"
   - "tests/sales/test_kan555_*.py"
@@ -44,8 +51,8 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
 
 ## Creating, signing and reopening
 - **A contract starts from exactly one of an offer, a contact or a stock car**.
-  From a car it is a pending contract with that car (Path A, in the creating transaction); the
-  buyer is picked inside it through the one `offer.apply_contact_change` both hosts use.
+  From a car it is a pending contract with that car (Path A, in the creating transaction); its
+  buyer is picked as an offer's is (`sales.md`).
 - **No contract is signed without a buyer** (`missing_contact`, before the vehicle and price
   gates). A pending contract priced without inputs takes a PATCH carrying `contactId` alone or
   `ownerUserId` alone, price untouched, and can still be confirmed or cancelled; any other field is

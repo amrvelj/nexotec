@@ -2,8 +2,8 @@
 
 render.yaml's startCommand used to start a new Python for each of the four scripts below, and each
 one imported the whole application again before it did its own work (measured on the deploy of
-d524df2, 2026-12-15: the four took about 36 s between `alembic upgrade heads` and uvicorn, most of it
-interpreter start and imports). Here each script runs as it does from the command line — as
+d524df2, 2026-12-15: the four took about 36 s between `alembic upgrade heads` and uvicorn; locally,
+four processes took 18-21 s and one 15-16 s). Here each script runs as it does from the command line — as
 `__main__`, by its path, with its own arguments (`runpy.run_path`) — but the application is imported
 once.
 
@@ -11,6 +11,12 @@ What each script guarantees is unchanged, and so is the order. As the `|| true` 
 script that fails (a non-zero exit, `sys.exit(1)`, an exception) never stops the next one or the
 start: its exit status and traceback are printed and the next script runs. This runner itself always
 exits 0, so uvicorn starts as before.
+
+What one process gives up (ADR-368): a script that kills the process itself — killed for memory, a
+crash in a C extension, `os._exit` — now stops the scripts after it too, where each had its own
+process before; uvicorn still starts, as the start command's `|| true` keeps. The later scripts also
+run in a process that already holds what the earlier ones imported (the test Betrieb's seed imports
+the app and its test client) on the starter plan's 512 MB.
 
     python scripts/staging_start.py
 """
