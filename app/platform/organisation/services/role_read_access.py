@@ -34,6 +34,7 @@ from app.core.permissions import (
     ALWAYS_READABLE_MODULES,
     CONFIGURABLE_READ_MODULES,
     CONFIGURABLE_READ_ROLES,
+    READ_MODULE_ROWS,
     ReadModule,
     ReadSetting,
     ReadSettings,
@@ -41,6 +42,7 @@ from app.core.permissions import (
     default_read_setting,
     effective_read_setting,
     forget_read_settings,
+    may_write,
     set_read_settings_reader,
 )
 from app.platform.organisation.models.dealership import Dealership
@@ -110,6 +112,12 @@ def reset_cell(
     cell = ReadAccessCell(role=role, module=module, setting=default, is_default=True, always_readable=False,
                           is_partial=default_is_partial(role, module))
     return cell, changed
+
+
+def writes_module(role: AccessRole, module: ReadModule) -> bool:
+    """Does the matrix let this role write any row of the module (KAN-872 PR-3)."""
+
+    return any(may_write(row, roles=frozenset({role}), is_dealer_manager=False) for row in READ_MODULE_ROWS[module])
 
 
 def _rows(db: Session, dealership_id: uuid.UUID) -> list[RoleReadAccess]:
@@ -184,6 +192,16 @@ def set_cell(
         raise UnprocessableEntityError(f"The role '{role.value}' has no read setting.")
     if with_prices and not may_read:
         raise UnprocessableEntityError("«With prices» needs «may read».")
+    if may_read and not with_prices and writes_module(role, module):
+        # KAN-872 PR-3 (ADR-370): the private figures are withheld now, but a role that also WRITES
+        # the module would send the withheld nulls back on its next save (the offer's line items
+        # are a full replace) and erase the figures. What such a writer may do with a figure it
+        # is not shown is Anto's question on KAN-872; until it is answered, «darf lesen, ohne
+        # Preise» is stored only for a role that writes no row of the module.
+        raise UnprocessableEntityError(
+            "«May read without prices» is not yet available for a role that writes this module.",
+            details={"reason": "read_without_prices_writer"},
+        )
     db.scalars(select(Dealership.id).where(Dealership.id == dealership_id).with_for_update(key_share=True)).one()
     row = db.scalars(
         select(RoleReadAccess).where(

@@ -122,6 +122,51 @@ class PrivateFigure:
         return handler(inner if inner is not None else schema)
 
 
+@dataclasses.dataclass(frozen=True)
+class PrivateFigureKeys:
+    """The mark of an untyped JSON block (`dict[str, Any]`, a frozen snapshot, a version's pricing):
+    which of its keys are private figures, and of which modules. Those keys are serialised as
+    `null` exactly as a `PrivateFigure` field is; the other keys and the block's shape stay."""
+
+    keys: types.MappingProxyType[str, PrivateFigure]
+
+    def __init__(self, keys: dict[str, PrivateFigure]) -> None:
+        if not keys:
+            raise ValueError("A keyed mark names at least one key.")
+        object.__setattr__(self, "keys", types.MappingProxyType(dict(keys)))
+
+    def __get_pydantic_core_schema__(self, source: Any, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
+        schema = handler(source)
+
+        def serialize(value: Any, nxt: core_schema.SerializerFunctionWrapHandler) -> Any:
+            out = nxt(value)
+            if not isinstance(out, dict):
+                return out
+            hidden = [key for key, mark in self.keys.items() if key in out and mark.hidden()]
+            if not hidden:
+                return out
+            return {key: (None if key in hidden else item) for key, item in out.items()}
+
+        inner = dict(schema)
+        schema = dict(schema)
+        schema["serialization"] = core_schema.wrap_serializer_function_ser_schema(
+            serialize, schema=inner, when_used="always"
+        )
+        schema["metadata"] = {**schema.get("metadata", {}), "nexotec_private_figure_inner": inner}
+        return typing.cast(core_schema.CoreSchema, schema)
+
+    def __get_pydantic_json_schema__(self, schema: core_schema.CoreSchema, handler: Any) -> Any:
+        inner = schema.get("metadata", {}).get("nexotec_private_figure_inner")
+        return handler(inner if inner is not None else schema)
+
+
+def private_keys_of(metadata: Iterable[Any]) -> PrivateFigureKeys | None:
+    for item in metadata:
+        if isinstance(item, PrivateFigureKeys):
+            return item
+    return None
+
+
 def private_figure_of(metadata: Iterable[Any]) -> PrivateFigure | None:
     """The mark among a field's metadata, if any — for the walk of the response schemas."""
 

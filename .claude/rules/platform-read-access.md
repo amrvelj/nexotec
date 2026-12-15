@@ -24,10 +24,17 @@ paths:
   audited, no If-Match. Copied from a sister Betrieb (`role_read_access` subset, stored cells only).
 - **«Ohne Preise» withholds the private figures** (PR-3, ADR-370): a figure is marked once in its
   response schema, `Annotated[X | None, STOCK_FIGURE]` (`SALES_`, `WORKSHOP_`, `MARGIN_`,
-  `VALUATION_FIGURE`; `app/core/private_figures.py`), and serialised as `null` while the module
-  gate's async sub-dependency `withhold_private_figures` says the reader has a module it names
-  «ohne Preise» or closed. A new figure-like field is marked or listed public with its reason
+  `VALUATION_FIGURE`; `app/core/private_figures.py`), an untyped block by key
+  (`PrivateFigureKeys`: the sales versions' snapshot, pricing, trade-in), and serialised as `null`
+  while the module gate's async sub-dependency `withhold_private_figures` says the reader has a
+  module the mark names «ohne Preise» or closed. A new figure-like field is marked or listed public,
+  a new untyped block on a module's route keyed or declared, each with its reason
   (`tests/platform/test_kan872_private_figures.py` walks every route); a route answering one passes
-  a module gate. A copy that is stored is dumped inside `full_figures()`. The SPA reads «—» for null.
+  a module gate. `set_valuation_ref`'s kept answer is dumped inside `full_figures()`;
+  `IdempotentRoute` replays the body it sent, withheld or not. The SPA reads «—» for null and
+  tells «bought» by `purchaseDate` (`purchaseBooked`), never by the price.
+- **«Darf lesen, ohne Preise» is stored only for a role that writes no row of the module** (422
+  `read_without_prices_writer`): a writer would send the nulls back and erase the figures — what it
+  may do is Anto's question on KAN-872. The audit log (`audit_logs`) is outside the setting.
 - The session's `readableModules` (module + price flag) sits beside `writableCapabilities`, which
   drops a closed module's rows. It does not yet ask the entitlements (PR-4).

@@ -34,8 +34,10 @@ const ALL: StockRowMenuPermissions = {
   canEditConfiguration: true,
   canCorrectVin: true,
 }
-const PIPELINE: StockRowMenuItem = { purchasePrice: null, leftStockAt: null, reservationState: 'none', configurationId: 'cfg-1', vehicleId: null, conditionChangeTargets: ['demo', 'tagesz'] }
-const BOUGHT: StockRowMenuItem = { ...PIPELINE, purchasePrice: '20000.00', vehicleId: 'v-1' }
+const PIPELINE: StockRowMenuItem = { purchasePrice: null, purchaseDate: null, leftStockAt: null, reservationState: 'none', configurationId: 'cfg-1', vehicleId: null, conditionChangeTargets: ['demo', 'tagesz'] }
+const BOUGHT: StockRowMenuItem = { ...PIPELINE, purchasePrice: '20000.00', purchaseDate: '2026-11-20', vehicleId: 'v-1' }
+// KAN-872 PR-3: bought, read by a role with Bestand «ohne Preise» — the price withheld, the date not.
+const BOUGHT_WITHHELD: StockRowMenuItem = { ...BOUGHT, purchasePrice: null }
 
 const all = (menu: ReturnType<typeof buildStockRowMenu>) =>
   Object.values(menu.overflow).flatMap((group: RowMenuAction[] | undefined) => group ?? [])
@@ -75,6 +77,15 @@ describe('buildStockRowMenu (KAN-571; ADR-061, PRD-Stock FR-I-07)', () => {
       disabled: true,
       disabledReason: 'stockDetail.rowMenu.purchaseNotBooked',
     })
+  })
+
+  it('a bought car read «ohne Preise» is still bought: «Einkauf erfassen» stays disabled, the storno open (KAN-872 PR-3)', () => {
+    const bought = buildStockRowMenu(t, BOUGHT_WITHHELD, handlers(), ALL, null)
+    expect(find(bought, 'stockDetail.purchase.recordButton')).toMatchObject({
+      disabled: true,
+      disabledReason: 'stockDetail.rowMenu.purchaseAlreadyBooked',
+    })
+    expect(find(bought, 'stockDetail.purchase.storno.button').disabled).toBe(false)
   })
 
   it('a car that left stock allows no deal, purchase, condition or configuration edit, and says why on each', () => {

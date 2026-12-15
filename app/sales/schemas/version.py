@@ -2,10 +2,27 @@
 
 import datetime as dt
 import uuid
-from typing import Any
+from typing import Annotated, Any
 
+from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
+from app.core.private_figures import PrivateFigureKeys
 from app.core.schemas import CamelModel
 from app.sales.models.version import VersionKind
+
+# The private figures inside the blocks (KAN-872 PR-3, ADR-370): the keys `services/versions.py` and
+# `services/snapshot.py` write. A reader of Verkauf «ohne Preise» gets them as null.
+_SNAPSHOT_FIGURES = PrivateFigureKeys(
+    {"purchasePrice": MARGIN_FIGURE, "landedCostTotal": MARGIN_FIGURE, "notionalInputTaxAmount": MARGIN_FIGURE}
+)
+_PRICING_FIGURES = PrivateFigureKeys(
+    {
+        "discountValue": SALES_FIGURE,
+        "discountAmount": SALES_FIGURE,
+        "costBasis": MARGIN_FIGURE,
+        "margin": MARGIN_FIGURE,
+    }
+)
+_TRADE_IN_FIGURES = PrivateFigureKeys({"purchasePrice": SALES_FIGURE})
 
 
 class VersionRead(CamelModel):
@@ -16,9 +33,9 @@ class VersionRead(CamelModel):
     version_number: int
     kind: VersionKind
     document_id: uuid.UUID | None
-    vehicle_snapshot: dict[str, Any] | None
-    pricing: dict[str, Any]
-    trade_in: dict[str, Any] | None
+    vehicle_snapshot: Annotated[dict[str, Any] | None, _SNAPSHOT_FIGURES]
+    pricing: Annotated[dict[str, Any], _PRICING_FIGURES]
+    trade_in: Annotated[dict[str, Any] | None, _TRADE_IN_FIGURES]
     created_at: dt.datetime
     created_by: uuid.UUID | None
     created_by_label: str | None

@@ -565,7 +565,7 @@ def modules_without_prices(
 ) -> frozenset[ReadModule]:
     """The modules whose private figures these roles never receive (KAN-872 PR-3, ADR-370): read
     «ohne Preise», or not read at all — a figure of a closed module reached through another
-    module's route stays withheld. None for the manager and platform staff."""
+    module's route stays withheld. Empty for the manager and platform staff."""
 
     readable = readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
     return frozenset(module for module in ReadModule if not readable.get(module, False))

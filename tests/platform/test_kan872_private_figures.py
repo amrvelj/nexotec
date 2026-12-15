@@ -8,7 +8,10 @@ reads a module «ohne Preise» gets its private figures as null — never a hidd
 - Through the API: Bestand, Verkauf and Bewertungen «ohne Preise» return the purchase price, the
   Wagenbuch figures, the discount and the valuation as null, the public prices as they are; «mit
   Preisen», the manager and a module read with prices see them. «Darf lesen, ohne Preise» is
-  accepted now.
+  stored now for a role that writes no row of the module; a writer is refused until Anto rules
+  what it may do with a figure it is not shown (the review of 2026-12-15, F2).
+- The versions' untyped blocks withhold their figures by key; every untyped block on a module's
+  route is keyed or declared.
 - A copy that is stored keeps the figure whoever's request writes it.
 """
 
@@ -34,7 +37,7 @@ from app.core.permissions import (
     ReadSetting,
     modules_without_prices,
 )
-from app.core.private_figures import PrivateFigure, full_figures, reset_withheld, withholding
+from app.core.private_figures import PrivateFigure, full_figures, private_keys_of, reset_withheld, withholding
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_ledger import LedgerCategory
 from app.inventory.schemas.stock_item import StockItemCreate
@@ -121,6 +124,101 @@ def test_every_figure_reachable_from_a_route_is_marked_or_declared_public():
     assert set(PUBLIC) <= reached, set(PUBLIC) - reached
 
 
+# An untyped block (`dict`, `Any`) on a module's route: the walk cannot see its keys, so each one
+# carries a keyed mark (`PrivateFigureKeys`) or is declared here with how its figures are kept out.
+UNTYPED = {
+    "BillingPackageRead.lines": "the route drops each line's cost without «Einkaufspreise sehen» (`_COST_KEYS`)",
+    "HistoryEntryRead.before": "the order history drops the cost without it (`order_read._without_cost`)",
+    "HistoryEntryRead.after": "the order history drops the cost without it (`order_read._without_cost`)",
+    "EquipmentRead.provider_ausstattung": "the provider's equipment codes and texts, no money",
+    "PartsArticleGroupRead.name_translations": "texts",
+    "PartsReasonRead.name_translations": "texts",
+    "PartsUnitRead.name_translations": "texts",
+    "QualificationRead.name_translations": "texts",
+    "ServicePackageRead.name_translations": "texts",
+    "TechnicianTypeRead.name_translations": "texts",
+    "WorkplaceTypeRead.name_translations": "texts",
+}
+
+
+def _untyped(annotation) -> bool:
+    import types as _types
+    import typing as _typing
+
+    origin = _typing.get_origin(annotation)
+    if annotation is _typing.Any or annotation is dict:
+        return True
+    if origin is _typing.Annotated:
+        return _untyped(_typing.get_args(annotation)[0])
+    if origin is dict:
+        return True
+    if origin in (_typing.Union, _types.UnionType, list, tuple):
+        return any(_untyped(a) for a in _typing.get_args(annotation))
+    return False
+
+
+def test_every_untyped_block_on_a_modules_route_is_keyed_or_declared():
+    """The review of 2026-12-15 (F1): the versions' build-up is a plain dict the field walk cannot
+    see into, and it carried the discount and the margin to a reader «ohne Preise»."""
+
+    from app.sales.schemas.version import VersionRead
+
+    found = {}
+    for _path, route, field_path, _name, annotation, _mark, _covered in _walk():
+        if not _modules_of(route) or not _untyped(annotation):
+            continue
+        owner, field = field_path.split(">")[-1].split(".")
+        model = next(m for m in _models_named(route.response_model, owner))
+        found[f"{owner}.{field}"] = private_keys_of(model.model_fields[field].metadata)
+    undeclared = sorted(name for name, keys in found.items() if keys is None and name not in UNTYPED)
+    assert undeclared == [], f"untyped blocks neither keyed nor declared: {undeclared}"
+    assert set(UNTYPED) <= set(found), set(UNTYPED) - set(found)
+    assert {"VersionRead.pricing", "VersionRead.trade_in", "VersionRead.vehicle_snapshot"} <= {
+        name for name, keys in found.items() if keys is not None
+    }
+    assert "margin" in private_keys_of(VersionRead.model_fields["pricing"].metadata).keys
+
+
+def _models_named(model, name: str):
+    from tests.private_figure_walk import _models_in
+
+    seen: set = set()
+    stack = list(_models_in(model))
+    while stack:
+        cls = stack.pop()
+        if cls in seen:
+            continue
+        seen.add(cls)
+        if cls.__name__ == name:
+            yield cls
+        for info in cls.model_fields.values():
+            stack.extend(_models_in(info.annotation))
+
+
+def test_a_keyed_block_withholds_only_its_keys():
+    from app.core.private_figures import PrivateFigureKeys
+
+    class _Version(BaseModel):
+        pricing: Annotated[dict, PrivateFigureKeys({"margin": MARGIN_FIGURE, "discountAmount": SALES_FIGURE})]
+
+    version = _Version(pricing={"margin": "3000.00", "discountAmount": "500.00", "grossPrice": "29500.00"})
+    assert version.model_dump(mode="json")["pricing"]["margin"] == "3000.00"
+    token = withholding({"sales"})
+    try:
+        assert version.model_dump(mode="json")["pricing"] == {
+            "margin": None,
+            "discountAmount": None,
+            "grossPrice": "29500.00",
+        }
+    finally:
+        reset_withheld(token)
+    token = withholding({"workshop"})
+    try:
+        assert version.model_dump(mode="json")["pricing"]["margin"] == "3000.00"
+    finally:
+        reset_withheld(token)
+
+
 def test_every_route_answering_a_marked_figure_passes_a_module_read_gate():
     """The gate is what tells the response what to withhold: a route without it would send every
     figure to whoever reads it."""
@@ -141,7 +239,11 @@ def test_a_private_figure_is_nullable_in_the_contract_and_keeps_its_type():
     from app.main import app
 
     schemas = app.openapi()["components"]["schemas"]
-    for schema, field in (("StockItemRead", "purchasePrice"), ("LedgerEntryRead", "amount"), ("ValuationRead", "finalOffer")):
+    for schema, field in (
+        ("StockItemRead", "purchasePrice"),
+        ("LedgerEntryRead", "amount"),
+        ("ValuationRead", "finalOffer"),
+    ):
         prop = schemas[schema]["properties"][field]
         types = {option.get("type") for option in prop.get("anyOf", [prop])}
         assert types == {"string", "null"}, (schema, field, prop)
@@ -168,8 +270,12 @@ class _Answer(BaseModel):
 
 def test_a_figure_is_withheld_when_any_module_it_names_is_withheld_and_only_then():
     answer = _Answer(
-        purchase_price=Decimal("20000.00"), margin=Decimal("3000.00"), discount=Decimal("500.00"),
-        valuation=Decimal("18000.00"), cost=_Line(unit_cost=Decimal("4.00")), list_price=Decimal("25000.00"),
+        purchase_price=Decimal("20000.00"),
+        margin=Decimal("3000.00"),
+        discount=Decimal("500.00"),
+        valuation=Decimal("18000.00"),
+        cost=_Line(unit_cost=Decimal("4.00")),
+        list_price=Decimal("25000.00"),
     )
     nested = _Answer(purchase_price=Decimal("1.00"), lines=[answer])
 
@@ -180,7 +286,12 @@ def test_a_figure_is_withheld_when_any_module_it_names_is_withheld_and_only_then
     finally:
         reset_withheld(token)
     line = dumped["lines"][0]
-    assert (line["purchase_price"], line["margin"], line["discount"], line["valuation"]) == ("20000.00", None, None, None)
+    assert (line["purchase_price"], line["margin"], line["discount"], line["valuation"]) == (
+        "20000.00",
+        None,
+        None,
+        None,
+    )
     assert line["cost"] == {"unit_cost": "4.00"} and line["list_price"] == "25000.00"
     assert set(line) == set(answer.model_dump()), "the keys stay: no hidden column"
 
@@ -197,7 +308,10 @@ def test_a_figure_is_withheld_when_any_module_it_names_is_withheld_and_only_then
 def test_what_a_principal_withholds_is_every_module_it_does_not_read_with_prices():
     closed = ReadSetting(may_read=False, with_prices=False)
     without = ReadSetting(may_read=True, with_prices=False)
-    assert modules_without_prices(roles=frozenset({S}), is_dealer_manager=True, settings={(S, STOCK): without}) == frozenset()
+    assert (
+        modules_without_prices(roles=frozenset({S}), is_dealer_manager=True, settings={(S, STOCK): without})
+        == frozenset()
+    )
     assert modules_without_prices(roles=frozenset({AccessRole.PLATFORM_ADMIN}), is_dealer_manager=False) == frozenset()
     # The defaults withhold nothing a role reads today: a seller reads Bestand, Verkauf and
     # Bewertungen with prices; finance reads Werkstatt without (no purchase price today).
@@ -250,13 +364,13 @@ def test_bestand_ohne_preise_returns_the_purchase_price_the_wagenbuch_and_the_va
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
     item_id = _stock_car(engine, dealership_id)
-    seller = _headers(engine, dealership_id, S)
+    seller = _headers(engine, dealership_id, F)  # finance: reads Bestand, writes none of it
 
     before = client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller).json()
     assert (before["purchasePrice"], before["valuationRefAmount"]) == ("19500.00", "18800.00")
 
-    stored = _set(client, dealership_id, manager, "sales", "stock", may_read=True, with_prices=False)
-    assert stored.status_code == 200, stored.text  # accepted now (the interim 422 of PR-2 is gone)
+    stored = _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=False)
+    assert stored.status_code == 200, stored.text  # stored now for a role that writes no row of it
 
     item = client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller)
     assert item.status_code == 200, item.text
@@ -276,28 +390,40 @@ def test_bestand_ohne_preise_returns_the_purchase_price_the_wagenbuch_and_the_va
     for headers in (manager, _headers(engine, dealership_id, I)):
         seen = client.get(f"/v1/inventory/stock-items/{item_id}", headers=headers).json()
         assert seen["purchasePrice"] == "19500.00"
-        assert client.get(f"/v1/inventory/stock-items/{item_id}/ledger-entries", headers=headers).json()["items"][0][
-            "amount"
-        ] == "450.00"
+        assert (
+            client.get(f"/v1/inventory/stock-items/{item_id}/ledger-entries", headers=headers).json()["items"][0][
+                "amount"
+            ]
+            == "450.00"
+        )
 
     # Back «mit Preisen»: shown again.
-    _set(client, dealership_id, manager, "sales", "stock", may_read=True, with_prices=True)
+    _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=True)
     assert client.get(f"/v1/inventory/stock-items/{item_id}", headers=seller).json()["purchasePrice"] == "19500.00"
 
 
 def test_bewertungen_ohne_preise_returns_every_valuation_figure_as_null(client, engine):
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
-    seller = _headers(engine, dealership_id, S)
+    seller = _headers(engine, dealership_id, F)  # finance: reads Bewertungen, writes none of it
     created = client.post(
         "/v1/valuations",
-        json={"vin": unique_vin(), "vehicleMake": "VW", "vehicleModel": "Golf", "finalOffer": "12000.00", "source": "manual"},
+        json={
+            "vin": unique_vin(),
+            "vehicleMake": "VW",
+            "vehicleModel": "Golf",
+            "finalOffer": "12000.00",
+            "source": "manual",
+        },
         headers=_headers(engine, dealership_id, I),
     )
     assert created.status_code == 201, created.text
     valuation_id = created.json()["id"]
 
-    assert _set(client, dealership_id, manager, "sales", "valuations", may_read=True, with_prices=False).status_code == 200
+    assert (
+        _set(client, dealership_id, manager, "finance", "valuations", may_read=True, with_prices=False).status_code
+        == 200
+    )
     read = client.get(f"/v1/valuations/{valuation_id}", headers=seller)
     assert read.status_code == 200, read.text
     assert read.json()["finalOffer"] is None
@@ -316,8 +442,13 @@ def test_verkauf_ohne_preise_returns_the_discount_as_null_and_the_customers_pric
     offer = _offer_for(client, seller)
     patched = client.patch(
         f"/v1/sales/offers/{offer['id']}",
-        json={"vehicleSource": "manual", "vehicleLabel": "Škoda Octavia", "manualBasePrice": "30000.00",
-              "discountType": "amount", "discountValue": "1500.00"},
+        json={
+            "vehicleSource": "manual",
+            "vehicleLabel": "Škoda Octavia",
+            "manualBasePrice": "30000.00",
+            "discountType": "amount",
+            "discountValue": "1500.00",
+        },
         headers={**_as(seller), "If-Match": str(offer["version"])},
     )
     assert patched.status_code == 200, patched.text
@@ -325,16 +456,57 @@ def test_verkauf_ohne_preise_returns_the_discount_as_null_and_the_customers_pric
 
     manager = _manager(engine, dealership_id)
     reader = _headers(engine, dealership_id, I)
-    assert _set(client, dealership_id, manager, "inventory", "sales", may_read=True, with_prices=False).status_code == 200
+    assert (
+        _set(client, dealership_id, manager, "inventory", "sales", may_read=True, with_prices=False).status_code == 200
+    )
 
     body = client.get(f"/v1/sales/offers/{offer['id']}", headers=reader)
     assert body.status_code == 200, body.text
     read = body.json()
-    assert (read["discountValue"], read["discountAmount"], read["margin"], read["costBasis"]) == (None, None, None, None)
+    assert (read["discountValue"], read["discountAmount"], read["margin"], read["costBasis"]) == (
+        None,
+        None,
+        None,
+        None,
+    )
     assert read["grossPrice"] == patched.json()["grossPrice"] and read["grossPrice"] is not None
     assert read["discountType"] == "amount"
     # The seller reads Verkauf with prices (the setting is the inventory role's).
     assert client.get(f"/v1/sales/offers/{offer['id']}", headers=_as(seller)).json()["discountAmount"] == "1500.00"
+
+    # The versions keep the build-up as an untyped block: its figures are withheld by key
+    # (the review of 2026-12-15, F1), its customer prices are not.
+    document = client.post(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller))
+    assert document.status_code == 201, document.text
+    versions = client.get(f"/v1/sales/offers/{offer['id']}/versions", headers=reader)
+    assert versions.status_code == 200, versions.text
+    pricing = versions.json()["items"][0]["pricing"]
+    assert (pricing["discountValue"], pricing["discountAmount"], pricing["margin"], pricing["costBasis"]) == (
+        None,
+        None,
+        None,
+        None,
+    )
+    assert pricing["grossPrice"] == read["grossPrice"]
+    seen = client.get(f"/v1/sales/offers/{offer['id']}/versions", headers=_as(seller)).json()["items"][0]["pricing"]
+    assert seen["discountAmount"] == "1500.00"
+
+
+def test_a_role_that_writes_the_module_cannot_be_set_to_read_it_without_prices_yet(client, engine):
+    """The review of 2026-12-15 (F2): a writer gets the figures as null and would send them back on
+    its next save, erasing them. Until Anto rules what such a writer may do, the cell is refused for
+    a role that writes a row of the module; «mit Preisen» and «no read» stay as they were."""
+
+    dealership_id = _betrieb(client, engine)
+    manager = _manager(engine, dealership_id)
+    for role, module in (("sales", "sales"), ("inventory", "stock"), ("sales", "valuations"), ("parts", "workshop")):
+        refused = _set(client, dealership_id, manager, role, module, may_read=True, with_prices=False)
+        assert refused.status_code == 422, (role, module, refused.text)
+        assert refused.json()["error"]["details"]["reason"] == "read_without_prices_writer"
+    assert _set(client, dealership_id, manager, "sales", "stock", may_read=False, with_prices=False).status_code == 200
+    assert (
+        _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False).status_code == 200
+    )
 
 
 def test_a_stored_answer_keeps_the_figure_whoever_stored_it(client, engine):
@@ -358,8 +530,13 @@ def test_a_stored_answer_keeps_the_figure_whoever_stored_it(client, engine):
         token = withholding({"valuations", "stock", "sales"})
         try:
             answer = set_valuation_ref(
-                session, tenant_id=tenant, stock_item_id=item.id, valuation_id=uuid.uuid4(),
-                amount=Decimal("15000.00"), valued_at=dt.datetime.now(dt.UTC), source="manual",
+                session,
+                tenant_id=tenant,
+                stock_item_id=item.id,
+                valuation_id=uuid.uuid4(),
+                amount=Decimal("15000.00"),
+                valued_at=dt.datetime.now(dt.UTC),
+                source="manual",
                 idempotency_key=f"k-{uuid.uuid4()}",
             )
         finally:

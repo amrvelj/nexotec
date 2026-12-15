@@ -65,9 +65,19 @@ export function readStockOpenAction(state: unknown): StockOpenAction | null {
   return OPEN_ACTIONS.find((known) => known === action) ?? null
 }
 
+/**
+ * Whether the car's purchase is booked. Not the purchase price: a role reading Bestand «ohne
+ * Preise» gets it as null on a car that was bought (KAN-872 PR-3, ADR-370). The booking date is
+ * required at booking and cleared by the storno; the price is kept as a second sign for a booking
+ * from before.
+ */
+export function purchaseBooked(item: Pick<StockItemRead, 'purchaseDate' | 'purchasePrice'>): boolean {
+  return item.purchaseDate != null || item.purchasePrice != null
+}
+
 export type StockRowMenuItem = Pick<
   StockItemRead,
-  'purchasePrice' | 'leftStockAt' | 'reservationState' | 'configurationId' | 'vehicleId' | 'conditionChangeTargets'
+  'purchasePrice' | 'purchaseDate' | 'leftStockAt' | 'reservationState' | 'configurationId' | 'vehicleId' | 'conditionChangeTargets'
 >
 
 export interface StockRowMenuPermissions {
@@ -116,7 +126,7 @@ export function buildStockRowMenu(
 ): StockRowMenu {
   const leftStockReason = leftStockDate ? t('stockDetail.actions.leftStock', { date: leftStockDate }) : undefined
   const left = leftStockReason !== undefined
-  const booked = item.purchasePrice != null
+  const booked = purchaseBooked(item)
   const dealReason = leftStockReason ?? (creatingDeal ? t('stockDetail.rowMenu.creatingDeal') : undefined)
 
   const contract: RowMenuAction = {
