@@ -12,8 +12,7 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
-from app.core.sorting import build_page_for_sort
+from app.core.list_query import ListQuery, run_list_query
 from app.core.updated_since import updated_since_clause
 from app.sales.models.deal import SalesDeal
 
@@ -35,7 +34,7 @@ def list_deals(
     tenant_id: uuid.UUID,
     q: str | None,
     entity_type: str | None,
-    params: SortPageParams,
+    query: ListQuery,
     owner_user_id: uuid.UUID | None = None,
     unassigned: bool = False,
     vehicle_changed: bool | None = None,
@@ -50,7 +49,6 @@ def list_deals(
     deals flagged «Fahrzeug im Lager geändert», false the others."""
 
     stmt = select(SalesDeal).where(
-        SalesDeal.tenant_id == tenant_id,
         ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS),
     )
     if q:
@@ -85,8 +83,13 @@ def list_deals(
             ),
         )
 
-    total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
-    stmt = paginate_query_sorted(stmt, model=SalesDeal, params=params)
-    rows = list(db.scalars(stmt).all())
-    items, next_cursor = build_page_for_sort(rows, params)
-    return items, next_cursor, total, total_is_estimate
+    # KAN-461 PR-4c: the grid's filters and sort (`deal_grid.DEAL_COLUMNS`) on top, ANDed with the
+    # chips, the search and the sync filter above.
+    return run_list_query(
+        db,
+        stmt,
+        model=SalesDeal,
+        scope=[SalesDeal.tenant_id == tenant_id],
+        query=query,
+        count_threshold=get_settings().count_exact_threshold,
+    )

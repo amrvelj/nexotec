@@ -11,6 +11,7 @@ import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields,
 import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
 import { applyValuationFilters, buildValuationFilterFields } from '../modules/valuation/valuationOptions'
+import { applySalesDealFilters, buildSalesDealFilterFields } from '../modules/sales/salesOptions'
 import { applyUserFilters, buildUserFilterFields } from '../userOptions'
 import {
   applyArticleFilters,
@@ -68,6 +69,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/vehicle/components/catalogue/CatalogueBrowseGrid.tsx': 'applyCatalogueFilters',
   'modules/aftersales/pages/ServiceOrdersListPage.tsx': 'applyServiceOrderFilters',
   'modules/valuation/pages/ValuationsListPage.tsx': 'applyValuationFilters',
+  'modules/sales/pages/SalesListPage.tsx': 'applySalesDealFilters',
   'modules/parts/pages/ArticlesListPage.tsx': 'applyArticleFilters',
   'modules/parts/components/SupplierArticlesGrid.tsx': 'applyArticleFilters',
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
@@ -84,6 +86,7 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applyCatalogueFilters: { module: 'modules/vehicle/catalogueOptions.ts', endpoint: '/v1/catalogue/variants' },
   applyServiceOrderFilters: { module: 'modules/aftersales/serviceOrderOptions.ts', endpoint: '/v1/service-orders' },
   applyValuationFilters: { module: 'modules/valuation/valuationOptions.ts', endpoint: '/v1/valuations' },
+  applySalesDealFilters: { module: 'modules/sales/salesOptions.ts', endpoint: '/v1/sales/deals' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
   applyUserFilters: { module: 'userOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/users' },
 }
@@ -496,6 +499,37 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ])
   })
 
+  it('Sales: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4c)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/sales/deals']
+    const fields = buildSalesDealFilterFields(t, schema)
+    expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
+    for (const field of schema.fields) {
+      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+    }
+    // One «Offen» finds an open offer and a pending contract; a draft is never on the list.
+    expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['open', 'confirmed', 'invoiced', 'cancelled'])
+    const apply: Mapper = (params, predicates) => applySalesDealFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applySalesDealFilters.endpoint))).toEqual([])
+    const params = new URLSearchParams()
+    applySalesDealFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'status', type: 'select', condition: 'isNot', value: 'cancelled' },
+        { id: 'b', fieldId: 'margin', type: 'number', condition: 'between', value: 0, valueTo: 1500 },
+        { id: 'c', fieldId: 'ownerLabel', type: 'text', condition: 'equals', value: 'Meier Beat' },
+        { id: 'd', fieldId: 'contractSignedAt', type: 'date', condition: 'inTheLastDays', days: 30 },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual([
+      'status:isNot:cancelled',
+      'margin:between:0.00,1500.00',
+      'ownerLabel:equals:Meier Beat',
+      'contractSignedAt:inTheLastDays:30',
+    ])
+  })
+
   it('Catalogue: every offered field and condition is sent, and the URL scope matches what is offered', () => {
     const facets = {
       coded: Object.fromEntries(Object.keys(FACET_LIST_CODE).map((f) => [f, [{ valueCode: 'x', count: 1 }]])),
@@ -599,7 +633,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
-    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applyArticleFilters', 'applyUserFilters']
+    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters']
     const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())

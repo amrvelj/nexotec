@@ -43,8 +43,8 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, Index, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DECIMAL, Index, Integer, String, case, type_coerce
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
 from app.core.text_collation import IDENTIFIER_TEXT, text_sort_index_key
@@ -75,9 +75,9 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False)
 
     offer_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
-    offer_number: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    offer_number: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
     contract_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
-    contract_number: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    contract_number: Mapped[str | None] = mapped_column(String(16), nullable=True, info=IDENTIFIER_TEXT)
 
     contact_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     contact_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -118,3 +118,28 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
 # KAN-740 (ADR-190): the deal list's sort by responsible seller runs under the text sort collation;
 # its index is built under the same one, or it serves neither the ORDER BY nor the keyset `>`.
 Index("ix_sales_deal_owner_label", text_sort_index_key(SalesDeal.__table__.c.owner_label))
+
+
+# KAN-461 PR-4c: the list's status column, as the cell shows it. An offer's «open» and a contract's
+# «pending» both read «Offen», so the filter offers one «Offen» that finds both; the column sorts in
+# the order a deal passes it: open, confirmed, invoiced, cancelled. Derived on read, never stored.
+SalesDeal.grid_status = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case((SalesDeal.status == "pending", "open"), else_=SalesDeal.status),
+        String(),
+    ).label("grid_status"),
+    deferred=True,
+)
+SalesDeal.grid_status_rank = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            (SalesDeal.status.in_(("open", "pending")), 1),
+            (SalesDeal.status == "confirmed", 2),
+            (SalesDeal.status == "invoiced", 3),
+            (SalesDeal.status == "cancelled", 4),
+            else_=0,
+        ),
+        Integer(),
+    ).label("grid_status_rank"),
+    deferred=True,
+)

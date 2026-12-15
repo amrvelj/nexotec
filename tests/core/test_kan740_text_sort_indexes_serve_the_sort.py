@@ -20,9 +20,8 @@ from app.contact.models.contact import Contact
 from app.contact.services.contact_grid import CONTACT_COLUMNS
 from app.core.list_query import parse_list_query
 from app.core.pagination import SortPageParams, paginate_query_sorted
-from app.core.sorting import decode_cursor_for_sort, parse_sort
-from app.sales.api.deals import DEAL_SORT_FIELDS
 from app.sales.models.deal import SalesDeal
+from app.sales.services.deal_grid import DEAL_COLUMNS
 from tests.postgres_only import POSTGRES_SQL
 
 
@@ -33,12 +32,6 @@ def _plan(db_session, stmt) -> str:
     rows = db_session.execute(text(f"EXPLAIN {compiled}")).scalars().all()
     db_session.rollback()
     return "\n".join(rows)
-
-
-def _statement(base, model, sort: str, allowed, cursor=None):
-    fields = parse_sort(sort, allowed=allowed)
-    params = SortPageParams(limit=25, cursor=decode_cursor_for_sort(cursor, fields), sort_fields=fields)
-    return paginate_query_sorted(base, model=model, params=params), params
 
 
 def _assert_served(plan: str, index: str) -> None:
@@ -67,5 +60,8 @@ def test_the_contact_list_reads_its_name_indexes_in_order(db_session, sort, inde
 @POSTGRES_SQL
 def test_the_deal_list_reads_its_seller_index_in_order(db_session):
     base = select(SalesDeal).where(SalesDeal.tenant_id == uuid.uuid4())
-    stmt, _ = _statement(base, SalesDeal, "ownerLabel:asc", DEAL_SORT_FIELDS)
+    # KAN-461 PR-4c: the list sorts through its list-query registry.
+    query = parse_list_query(DEAL_COLUMNS, filters=None, sort="ownerLabel:asc", default_sort=(), limit=25, cursor=None)
+    params = SortPageParams(limit=25, cursor=None, sort_fields=query.sort_fields)
+    stmt = paginate_query_sorted(base, model=SalesDeal, params=params)
     _assert_served(_plan(db_session, stmt), "ix_sales_deal_owner_label")

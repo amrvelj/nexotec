@@ -566,9 +566,10 @@ def test_a_stored_answer_keeps_the_figure_whoever_stored_it(client, engine):
 
 def _registries():
     from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS
+    from app.sales.services.deal_grid import DEAL_COLUMNS
     from app.valuation.services.valuation_grid import VALUATION_COLUMNS
 
-    return {"StockItemRead": STOCK_ITEM_COLUMNS, "ValuationRead": VALUATION_COLUMNS}
+    return {"StockItemRead": STOCK_ITEM_COLUMNS, "ValuationRead": VALUATION_COLUMNS, "DealRead": DEAL_COLUMNS}
 
 
 def test_every_grid_column_of_a_marked_field_carries_the_fields_mark():
@@ -582,9 +583,10 @@ def test_every_grid_column_of_a_marked_field_carries_the_fields_mark():
     from app.core.list_query import ColumnSpec
     from app.inventory.schemas.stock_item import StockItemRead
     from app.main import app  # noqa: F401  (every registry imported)
+    from app.sales.schemas.deal import DealRead
     from app.valuation.schemas.valuation import ValuationRead
 
-    reads = {"StockItemRead": StockItemRead, "ValuationRead": ValuationRead}
+    reads = {"StockItemRead": StockItemRead, "ValuationRead": ValuationRead, "DealRead": DealRead}
     for read_name, registry in _registries().items():
         fields = {to_camel(name): info for name, info in reads[read_name].model_fields.items()}
         for spec in registry:

@@ -9,14 +9,20 @@ no double counting).
 import uuid
 from decimal import Decimal
 
-from app.core.pagination import SortPageParams
-from app.core.sorting import SortField
+from app.core.list_query import ListQuery, parse_list_query
 from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import OfferStatus
 from app.sales.services.contract import create_contract
 from app.sales.services.deal import list_deals
+from app.sales.services.deal_grid import DEAL_COLUMNS, DEFAULT_DEAL_SORT
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.offer import create_offer
+
+
+def _default_query() -> ListQuery:
+    """The list as the grid first asks for it: no filter, newest change first."""
+
+    return parse_list_query(DEAL_COLUMNS, filters=None, sort=None, default_sort=DEFAULT_DEAL_SORT, limit=50, cursor=None)
 
 
 def test_creating_an_offer_projects_a_deal_row(db_session):
@@ -87,12 +93,11 @@ def test_list_deals_filters_by_entity_type(db_session):
         upsert_deal_projection(db_session, offer=offer)
     create_contract(db_session, tenant_id=tenant_id, offer=None, actor_id=uuid.uuid4())
 
-    sort_fields = [SortField(api_name="updatedAt", column=SalesDeal.updated_at, direction="desc", nullable=False)]
-    params = SortPageParams(limit=50, cursor=None, sort_fields=sort_fields)
+    query = _default_query()
 
-    _all_rows, _cursor, total_all, _est = list_deals(db_session, tenant_id=tenant_id, q=None, entity_type=None, params=params)
+    _all_rows, _cursor, total_all, _est = list_deals(db_session, tenant_id=tenant_id, q=None, entity_type=None, query=query)
     offers_only, _cursor, total_offers, _est = list_deals(
-        db_session, tenant_id=tenant_id, q=None, entity_type="offer", params=params
+        db_session, tenant_id=tenant_id, q=None, entity_type="offer", query=query
     )
 
     assert total_all == 3
@@ -105,9 +110,8 @@ def test_list_deals_excludes_draft_offers_but_shows_pending_contracts(db_session
     create_offer(db_session, tenant_id=tenant_id, actor_id=uuid.uuid4())  # stays draft
     create_contract(db_session, tenant_id=tenant_id, offer=None, actor_id=uuid.uuid4())  # pending
 
-    sort_fields = [SortField(api_name="updatedAt", column=SalesDeal.updated_at, direction="desc", nullable=False)]
-    params = SortPageParams(limit=50, cursor=None, sort_fields=sort_fields)
-    rows, _cursor, total, _est = list_deals(db_session, tenant_id=tenant_id, q=None, entity_type=None, params=params)
+    query = _default_query()
+    rows, _cursor, total, _est = list_deals(db_session, tenant_id=tenant_id, q=None, entity_type=None, query=query)
 
     assert total == 1
     assert rows[0].entity_type == "contract"

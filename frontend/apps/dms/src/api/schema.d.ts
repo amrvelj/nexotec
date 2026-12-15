@@ -6398,6 +6398,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/deals/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Deal Grid Schema
+         * @description KAN-461 PR-4c: the Sales list's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its sortable headers, filter fields and default columns from it.
+         */
+        get: operations["get_deal_grid_schema_v1_sales_deals_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/documents/{document_id}/pdf": {
         parameters: {
             query?: never;
@@ -39411,7 +39431,9 @@ export interface operations {
                 unassigned?: boolean;
                 /** @description KAN-553: true = deals whose stock car changed after they were priced; false = the others. */
                 vehicleChanged?: boolean | null;
-                /** @description e.g. 'updatedAt:desc' */
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/sales/deals/grid-schema` (KAN-461 PR-4c); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value, field_withheld). */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts, e.g. 'status:asc,updatedAt:desc' */
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
@@ -39435,6 +39457,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DealPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_deal_grid_schema_v1_sales_deals_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */

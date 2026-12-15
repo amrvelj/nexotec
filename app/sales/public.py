@@ -54,6 +54,7 @@ from app.sales.services.configuration_reference import referenced_configuration_
 from app.sales.services.contact_label import oldest_contact_label_age_seconds, refresh_contact_labels
 from app.sales.services.contract_status import ContractFacts, list_contract_facts
 from app.sales.services.data_export import SalesExporter
+from app.sales.services.deal_grid import deal_grid_schema
 from app.sales.services.owner_label import oldest_owner_label_age_seconds, refresh_owner_labels
 from app.sales.services.ownership import SalesOwnershipProvider
 from app.sales.services.reconciliation_targets import (
@@ -81,6 +82,7 @@ __all__ = [
     "contract_changed_since",
     "contract_differs_from_projection",
     "contract_reference_check",
+    "deal_grid_schema",
     "get_trade_in_seller",
     "list_contract_facts",
     "oldest_contact_label_age_seconds",

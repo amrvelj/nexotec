@@ -6,6 +6,7 @@ any sort or filter). It knows no context: each grid's script
 `measure_contact_list_query_performance.py` for Contacts,
 `measure_vehicle_list_query_performance.py` for Vehicles,
 `measure_valuation_list_query_performance.py` for Valuations,
+`measure_deal_list_query_performance.py` for Sales,
 `measure_user_list_query_performance.py` for Users) seeds its own
 context's rows and hands its registry here (ADR-047: a script writes one
 context).
