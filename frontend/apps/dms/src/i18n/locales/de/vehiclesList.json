@@ -6,6 +6,7 @@
   "allVehiclesView": "Alle Fahrzeuge",
   "columns": {
     "vehicleNumber": "Fahrzeugnr.",
+    "plate": "Kontrollschild",
     "vin": "VIN",
     "make": "Marke",
     "model": "Modell",

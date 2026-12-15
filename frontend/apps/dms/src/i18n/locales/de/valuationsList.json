@@ -16,6 +16,7 @@
   "columns": {
     "number": "Nummer",
     "vehicle": "Fahrzeug",
+    "plate": "Kontrollschild bei Bewertung",
     "contact": "Kontakt",
     "mileage": "Kilometerstand",
     "finalOffer": "Eintauschangebot",

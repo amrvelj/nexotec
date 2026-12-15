@@ -6,6 +6,7 @@
   "allVehiclesView": "All vehicles",
   "columns": {
     "vehicleNumber": "Vehicle no.",
+    "plate": "Plate",
     "vin": "VIN",
     "make": "Brand",
     "model": "Model",

@@ -14,7 +14,8 @@ import { ValuationsListPage } from './ValuationsListPage'
 // visibility, sortable headers and filter fields from the served schema
 // (`GET /valuations/grid-schema`), and sends each filter as one
 // `filter=field:op[:value]` to `/valuations`, beside the chips and the search.
-// The plate is neither a column nor a filter until Anto rules on it (KAN-461, 2026-12-12).
+// The plate typed on the valuation is a column shown by default, sorting and filtering on the
+// server (Anto, 2026-12-15, KAN-461).
 
 // jsdom has no layout: render every row.
 vi.mock('@tanstack/react-virtual', () => ({
@@ -36,7 +37,7 @@ const tr = (key: string) => i18n.t(key)
 const VALUATION = {
   id: 'val-1', valuationNumber: 'B-000001', status: 'valid', source: 'auto_i_dat', hasSignedContract: false,
   contactId: null, contactLabel: 'Didier Perrin', vehicleId: null, vehicleMake: 'Skoda', vehicleModel: 'Octavia',
-  vehicleTrim: 'RS', vehicleVin: 'TMBZZZ1ZZKA000001', vehicleFirstRegistration: '2019-04-01', vehiclePlate: 'ZH 12345',
+  vehicleTrim: 'RS', vehicleVin: 'TMBZZZ1ZZKA000001', vehicleFirstRegistration: '2019-04-01', vehiclePlate: 'ZH12345',
   mileage: 61000, finalOffer: '14500.00', providerValue: '15800.00', note: 'Steinschlag Frontscheibe', deductions: [],
   version: 1, validFrom: '2026-12-01', validUntil: '2026-12-31T22:59:59Z', usedAt: null,
   createdAt: '2026-12-01T09:30:00Z', updatedAt: '2026-12-02T09:30:00Z', configurationLabel: null,
@@ -78,7 +79,7 @@ describe('Valuations grid — the served schema is the column registry (KAN-461 
     expect(headers().map((h) => h.textContent)).toEqual(SCHEMA.fields.filter((f) => f.defaultVisible).map((f) => tr(f.labelKey)))
   })
 
-  it('offers every schema field as a column (ADR-060), each sorting server-side, and no plate column', async () => {
+  it('offers every schema field as a column (ADR-060), each sorting server-side, the plate included', async () => {
     showEveryColumn()
     installFakeBackend([listRoute()])
     renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
@@ -86,12 +87,31 @@ describe('Valuations grid — the served schema is the column registry (KAN-461 
 
     expect(headers().map((h) => h.textContent).sort()).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)).sort())
     expect(headers().filter((h) => !h.hasAttribute('aria-sort')).map((h) => h.textContent)).toEqual([])
-    expect(SCHEMA.fields.map((f) => f.field)).not.toContain('vehiclePlate')
     const row = within(screen.getByText('B-000001').closest('[role="row"]') as HTMLElement)
     expect(row.getByText('Steinschlag Frontscheibe')).toBeInTheDocument()
     expect(row.getByText('TMBZZZ1ZZKA000001')).toBeInTheDocument()
     expect(row.getByText('01.04.2019')).toBeInTheDocument()
-    expect(row.queryByText('ZH 12345')).not.toBeInTheDocument()
+    // Stored as typed before KAN-948, shown in the register's spelling.
+    expect(row.getByText('ZH 12345')).toBeInTheDocument()
+  })
+
+  it('shows the plate by default, sorts by it and sends its filter (Anto, 2026-12-15, KAN-461)', async () => {
+    const backend = installFakeBackend([listRoute()])
+    renderWithProviders(<ValuationsListPage />, {
+      route: `/valuations?filters=${encodeURIComponent(
+        JSON.stringify([{ id: 'p', fieldId: 'vehiclePlate', type: 'text', condition: 'equals', value: 'zh 12345' }]),
+      )}`,
+    })
+    const row = within((await screen.findByText('B-000001')).closest('[role="row"]') as HTMLElement)
+    expect(row.getByText('ZH 12345')).toBeInTheDocument()
+    expect(SCHEMA.fields.find((f) => f.field === 'vehiclePlate')?.defaultVisible).toBe(true)
+    await waitFor(() =>
+      expect(backend.callsTo(LIST, 'GET').at(-1)?.params.getAll('filter')).toEqual(['vehiclePlate:equals:zh 12345']),
+    )
+
+    await userEvent.click(headers().find((h) => h.textContent === tr('valuationsList.columns.plate'))!)
+
+    await waitFor(() => expect(backend.callsTo(LIST, 'GET').at(-1)?.params.get('sort')).toBe('vehiclePlate:asc'))
   })
 
   it('sorting the worked-out status sends it to the API and writes it to the URL (U-10)', async () => {
@@ -113,7 +133,7 @@ describe('Valuations grid — the served schema is the column registry (KAN-461 
 
   it('a sort on a field the API does not sort is not sent', async () => {
     const backend = installFakeBackend([listRoute()])
-    renderWithProviders(<ValuationsListPage />, { route: '/valuations?sort=vehiclePlate:asc' })
+    renderWithProviders(<ValuationsListPage />, { route: '/valuations?sort=kontrollschild:asc' })
     await screen.findByText('B-000001')
 
     const calls = backend.callsTo(LIST, 'GET')
@@ -178,10 +198,10 @@ describe("Valuations grid — filters are the schema's, sent as filter=field:op:
     })
   })
 
-  it('a predicate the grid does not offer — a plate — is neither sent nor shown (ADR-102)', async () => {
+  it('a predicate the grid does not offer is neither sent nor shown (ADR-102)', async () => {
     const backend = installFakeBackend([listRoute()])
     renderWithProviders(<ValuationsListPage />, {
-      route: filtersRoute([{ id: 'p', fieldId: 'vehiclePlate', type: 'text', condition: 'equals', value: 'ZH 12345' }]),
+      route: filtersRoute([{ id: 'p', fieldId: 'kontrollschild', type: 'text', condition: 'equals', value: 'ZH 12345' }]),
     })
     await screen.findByText('B-000001')
 

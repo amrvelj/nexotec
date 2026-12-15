@@ -91,8 +91,10 @@ def search_vehicles(
     "resolves above the grid") by reading the unfiltered page itself.
     """
 
+    # KAN-1168: the registry with the plate bound to the caller's group's register.
+    columns = vehicle_grid.vehicle_columns(group_id=principal.group_id)
     query = parse_list_query(
-        vehicle_grid.VEHICLE_COLUMNS, filters=filter, sort=sort, default_sort=vehicle_grid.DEFAULT_VEHICLE_SORT,
+        columns, filters=filter, sort=sort, default_sort=vehicle_grid.DEFAULT_VEHICLE_SORT,
         limit=limit, cursor=cursor,
     )
 
@@ -104,7 +106,9 @@ def search_vehicles(
             filtered=_page([], None, 0, False),
         )
 
-    rows, next_cursor, total, total_is_estimate = filter_vehicles(db, text=q or None, query=query)
+    rows, next_cursor, total, total_is_estimate = filter_vehicles(
+        db, text=q or None, query=query, plate=vehicle_grid.plate_column(columns)
+    )
     return VehicleSearchResult(
         resolved=None,
         picker_candidates=[],
@@ -132,6 +136,7 @@ def _list_item(vehicle: VehicleMdm) -> VehicleListItem:
         **read.model_dump(),
         variant=vehicle.trim,
         mileage=vehicle.grid_mileage,  # type: ignore[attr-defined]
+        plate=vehicle.grid_plate,  # type: ignore[attr-defined]
         identifier_kind=vehicle.identifier_kind,
         ausstattung_codes=vehicle.ausstattung_codes or [],
         extras=vehicle.extras or [],

@@ -15,10 +15,19 @@ chips («Gültig», «Läuft ab», «Abgelaufen», «Ohne Kunde», «Meine») an
 they were; a filter is ANDed with them.
 
 Word columns sort under `nexotec_text_sort` (ADR-190, applied by `SortField`); the
-valuation number and the VIN are identifiers and keep byte order.
+valuation number, the VIN and the plate are identifiers and keep byte order.
+
+The plate (Anto, 2026-12-15, KAN-461) is the valuation's own copy, as typed that day - not
+Vehicle's register, so no plate rule of Vehicle's applies (ADR-085, ADR-361). It is shown by
+default and filters as the search box finds it (KAN-1111): compared without spaces, dots,
+dashes or case on both sides, since a valuation stored before KAN-948 keeps its spelling.
 """
 
 import enum
+import re
+from typing import Any
+
+from sqlalchemy import ColumnElement, func, not_, or_
 
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
 from app.valuation.models.valuation import Valuation, ValuationSource
@@ -34,10 +43,32 @@ class ValuationStatus(str, enum.Enum):
 
 
 _L = "valuationsList.columns."
+_PLATE_SEPARATORS = re.compile(r"[\s.\-]")
+
+
+def _compact(column: Any) -> Any:
+    return func.replace(func.replace(func.replace(func.upper(column), " ", ""), ".", ""), "-", "")
+
+
+def _plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    """«ZH 348117», «zh348117» and «ZH-348.117» are one plate; «ist nicht gleich» keeps the
+    valuations naming no plate (ADR-102)."""
+
+    wanted = _PLATE_SEPARATORS.sub("", value.upper())
+    compact = _compact(Valuation.vehicle_plate)
+    if operator == "contains":
+        return compact.contains(wanted, autoescape=True)
+    same = compact == wanted
+    return same if operator == "equals" else or_(Valuation.vehicle_plate.is_(None), not_(same))
+
 
 VALUATION_COLUMNS: Registry = (
     ColumnSpec("valuationNumber", Valuation.valuation_number, "text", _L + "number", default_visible=True),
     ColumnSpec("vehicle", Valuation.grid_vehicle, "text", _L + "vehicle", default_visible=True),  # type: ignore[attr-defined]
+    ColumnSpec(
+        "vehiclePlate", Valuation.vehicle_plate, "text", _L + "plate", default_visible=True,
+        filter_builder=_plate_filter,
+    ),
     ColumnSpec("contactLabel", Valuation.contact_label, "text", _L + "contact", default_visible=True),
     ColumnSpec("mileage", Valuation.mileage, "number", _L + "mileage", default_visible=True),
     ColumnSpec("finalOffer", Valuation.final_offer, "money", _L + "finalOffer", default_visible=True),
@@ -77,12 +108,6 @@ VALUATION_EXCLUDED_COLUMNS: dict[str, str] = {
     "configuration_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "contact_id": "the contact's id; shown by `contactLabel` (none: «Ohne Kunde», the chip)",
     "contact_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
-    "vehicle_plate": (
-        "held back for Anto's decision on KAN-461 (2026-12-12): the plate typed on the valuation is its own "
-        "tenant-private copy, not vehicle's register (ADR-039 governs that one), and the list's rows "
-        "already carry it and the search box matches it (KAN-1111). The list had no plate column before; whether "
-        "it gets one is a question of what a user sees (ADR-060), so it stays as it was until he rules"
-    ),
     "is_draft": "shown by `status` (draft), which it derives with `valid_until` and `used_at` (ADR-066)",
     "supersedes_valuation_id": "the earlier valuation's id; the detail links it («Neu bewerten», ADR-066)",
     "provider_quote_id": "the auto-i-dat quote's id; the figure is `providerValue`, the quote is on the detail",

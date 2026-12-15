@@ -74,6 +74,10 @@ def main(grid: "Grid", doc: str) -> int:
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--keep", action="store_true", help="keep the database afterwards")
+    parser.add_argument(
+        "--fields", default=None,
+        help="comma-separated registry fields to time (default: every field) — one column's cases at full size",
+    )
     args = parser.parse_args()
     args.items = grid.items if args.items is None else args.items
     args.other_tenants = grid.other_tenants if args.other_tenants is None else args.other_tenants
@@ -170,7 +174,13 @@ def _measure(grid: "Grid", args, url: str) -> int:
             body = body.get(key, {}) if isinstance(body, dict) else {}
         if first.status_code != 200 or not body:
             raise SystemExit(f"the measured scope reads no rows ({first.status_code}): not the seeded database")
+        wanted = set(args.fields.split(",")) if args.fields else None
+        unknown = (wanted or set()) - {spec.api_name for spec in registry}
+        if unknown:
+            raise SystemExit(f"--fields names no registry field: {sorted(unknown)}")
         for spec in registry:
+            if wanted is not None and spec.api_name not in wanted:
+                continue
             for label, params in _cases(spec):
                 query = {**params, "limit": 50}
                 for _ in range(args.warmup):

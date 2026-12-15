@@ -6,6 +6,11 @@ odometer readings and equipment lists. vehicle-mdm is global (ADR-043): the
 list reads every live record, so the measured scope is the whole register
 and `--other-tenants` defaults to 0. The worked-out columns (make, model,
 variant, mileage, the equipment lists' first value) are subqueries.
+KAN-1168: the Kontrollschild column reads the caller's group's register, so
+the run is scoped by that group: ~60% of the cars carry a current plate in
+it (a few a Wechselschild pair, ~10% an ended one before it), and as many
+again in another group's register, which the list must not read.
+`--fields plate` times one column's cases alone.
 
     python scripts/measure_vehicle_list_query_performance.py \\
         --database-url postgresql+psycopg://dms:dms@localhost:5432/postgres
@@ -58,7 +63,10 @@ def _catalogue(db, rng: random.Random) -> list[uuid.UUID]:
     return [uuid.UUID(str(row["id"])) for row in variants]
 
 
-def _seed_vehicles(session_factory, _scope: uuid.UUID, count: int, rng: random.Random) -> None:
+_CANTONS = ["ZH", "BE", "LU", "AG", "SG", "TI", "VD", "GE", "BS", "FR"]
+
+
+def _seed_vehicles(session_factory, scope: uuid.UUID, count: int, rng: random.Random) -> None:
     """`count` live records: ~70% matched to a variant, ~5% a merged-away
     duplicate beside them, 0–3 odometer readings each, ~50% equipment."""
 
@@ -67,6 +75,7 @@ def _seed_vehicles(session_factory, _scope: uuid.UUID, count: int, rng: random.R
 
     from app.core.base import utcnow
     from app.core.uuid7 import uuid7
+    from app.vehicle.models.plate import VehiclePlate
     from app.vehicle.models.vehicle_history import OdometerSource, VehicleOdometerReading
     from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
 
@@ -77,6 +86,8 @@ def _seed_vehicles(session_factory, _scope: uuid.UUID, count: int, rng: random.R
         variants = _catalogue(db, rng)
         vehicles: list[dict] = []
         readings: list[dict] = []
+        plates: list[dict] = []
+        other_group = uuid.uuid4()
 
         def flush() -> None:
             if vehicles:
@@ -85,7 +96,19 @@ def _seed_vehicles(session_factory, _scope: uuid.UUID, count: int, rng: random.R
             if readings:
                 db.execute(insert(VehicleOdometerReading), readings)
                 readings.clear()
+            if plates:
+                db.execute(insert(VehiclePlate), plates)
+                plates.clear()
             db.commit()
+
+        def plate(vehicle_id, group, number, *, start, end=None):
+            canton = _CANTONS[number % len(_CANTONS)]
+            plates.append({
+                "id": uuid7(), "version": 1, "created_at": now, "updated_at": now, "group_id": group,
+                "vehicle_id": vehicle_id, "plate": f"{canton} {number}", "canton": canton,
+                "valid_from": start, "valid_to": end, "is_interchangeable": False,
+                "plate_group_id": None, "recording_tenant_id": uuid.uuid4(),
+            })
 
         def maybe(value, empty=0.5):
             return None if rng.random() < empty else value
@@ -109,6 +132,15 @@ def _seed_vehicles(session_factory, _scope: uuid.UUID, count: int, rng: random.R
                 "eigenschaften": maybe(rng.sample(_TRAITS, rng.randint(1, 2)), 0.6),
                 "provider_ausstattung": maybe({"de": "Leder, Klimaautomatik", "fr": "Cuir, climatisation"}, 0.7),
             })
+            today = now.date()
+            if rng.random() < 0.6:
+                number = rng.randint(1, 999_999)
+                if rng.random() < 0.1:
+                    plate(vehicle_id, scope, rng.randint(1, 999_999), start=today - dt.timedelta(days=900),
+                          end=today - dt.timedelta(days=400))
+                plate(vehicle_id, scope, number, start=today - dt.timedelta(days=rng.randint(0, 399)))
+            if rng.random() < 0.6:
+                plate(vehicle_id, other_group, rng.randint(1, 999_999), start=today - dt.timedelta(days=10))
             for r in range(rng.choice([0, 1, 1, 2, 3])):
                 readings.append({
                     "id": uuid7(), "vehicle_id": vehicle_id, "value": rng.randint(0, 250_000),
@@ -129,8 +161,11 @@ def _registry():
 
 VEHICLE_GRID = Grid(
     path="/v1/vehicle-mdm/search", registry=_registry, seed=_seed_vehicles, items=200_000, other_tenants=0,
-    tables=("vehicle_mdm", "vehicle_odometer_reading", "vehicle_model_variant", "vehicle_model_group", "vehicle_brand"),
-    role="sales", items_path=("filtered", "items"),
+    tables=(
+        "vehicle_mdm", "vehicle_odometer_reading", "vehicle_plate", "vehicle_model_variant", "vehicle_model_group",
+        "vehicle_brand",
+    ),
+    role="sales", items_path=("filtered", "items"), scoped_by_group=True,
 )
 
 
