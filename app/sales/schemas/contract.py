@@ -28,9 +28,10 @@ class ContractCreate(CamelModel):
     # KAN-307 — "Vertrag erstellen" on a stock car: the contract starts with
     # that car (FR-S-05 Path A, priced as the contract's own PATCH prices
     # it) and the buyer is picked inside the contract, as on an offer.
-    # `vehicle_label` is the display label the offer workspace sends with
-    # the same Path A choice; allowed only with stock_item_id. The buyer is
-    # set afterwards through ContractUpdate.contact_id.
+    # `vehicle_label` is still accepted with stock_item_id (and only with it), so
+    # no client breaks, but ignored: the car's name is Stock's fact, copied through
+    # inventory.public when the car is chosen (KAN-1167). The buyer is set
+    # afterwards through ContractUpdate.contact_id.
     stock_item_id: uuid.UUID | None = None
     vehicle_label: str | None = Field(default=None, max_length=200)
 

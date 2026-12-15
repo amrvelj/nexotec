@@ -125,6 +125,11 @@ def freeze_vehicle_snapshot(db: Session, *, deal: PricedDeal, force: bool = Fals
             # this read already brings (Anto, 2026-11-03, option A).
             deal.stock_item_label = pricing["stockNumber"]
             deal.stock_item_denorm_refreshed_at = utcnow()
+        # KAN-1167 (rule 1): a stock car's name is Stock's fact, read with the price on every
+        # freeze — the car chosen, or the seller's «Aktualisieren» after Stock renamed it — and
+        # never the text a client sent (deal_editing drops it); stock_item_denorm_refreshed_at
+        # above says when the pair was copied.
+        deal.vehicle_label = pricing["vehicleLabel"]
         snapshot = {
             "_identity": identity,
             "vehicleLabel": deal.vehicle_label,
