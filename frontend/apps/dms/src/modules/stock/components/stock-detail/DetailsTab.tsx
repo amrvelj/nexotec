@@ -22,6 +22,7 @@ import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
 import type { ConfigurationRead, StockItemRead, ValuationRead, VehicleMdmDetailRead } from '../../../../api/types'
+import { purchaseBooked } from '../stockRowMenu'
 
 export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
 
@@ -162,7 +163,7 @@ export function DetailsTab({
   useEffect(() => {
     if (!requestedAction) return
     onRequestedActionHandled?.()
-    const booked = item.purchasePrice != null
+    const booked = purchaseBooked(item)
     const onStockNow = item.leftStockAt == null
     if (requestedAction === 'recordPurchase' && canRecordPurchase && !booked && onStockNow) {
       setPurchaseDialogOpen(true)
@@ -467,7 +468,7 @@ export function DetailsTab({
 
       <ProgressiveDisclosure label={t('stockDetail.purchase.title')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {item.purchasePrice == null ? (
+          {!purchaseBooked(item) ? (
             canRecordPurchase ? (
               <Button variant="default" onClick={() => setPurchaseDialogOpen(true)} style={{ alignSelf: 'flex-start' }}>
                 {t('stockDetail.purchase.recordButton')}
@@ -488,7 +489,8 @@ export function DetailsTab({
                 )}
               </KeyValueRow>
               <KeyValueRow label={t('stockDetail.purchase.fields.purchasePrice')}>
-                {formatCurrencyChf(Number(item.purchasePrice))}
+                {/* KAN-872 PR-3: «—» when the reader reads Bestand «ohne Preise». */}
+                {item.purchasePrice != null ? formatCurrencyChf(Number(item.purchasePrice)) : '—'}
               </KeyValueRow>
               <KeyValueRow label={t('stockDetail.purchase.fields.purchaseDate')}>
                 {item.purchaseDate ? formatDateOnly(item.purchaseDate, locale) : '—'}
@@ -497,7 +499,9 @@ export function DetailsTab({
                 {item.notionalInputTaxApplicable
                   ? item.notionalInputTaxAmount != null
                     ? formatCurrencyChf(Number(item.notionalInputTaxAmount))
-                    : t('stockDetail.purchase.notionalInputTaxRateNotConfigured')
+                    : item.purchasePrice == null
+                      ? '—' // withheld with the purchase price (KAN-872 PR-3), not a missing rate
+                      : t('stockDetail.purchase.notionalInputTaxRateNotConfigured')
                   : t('stockDetail.purchase.notionalInputTaxNotApplicable')}
               </KeyValueRow>
               <KeyValueRow label={t('stockDetail.purchase.isInvoiceable')}>

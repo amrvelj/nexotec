@@ -43,8 +43,8 @@ class ReadAccessCellRead(CamelModel):
     )
     with_prices: bool = Field(
         description=(
-            "«mit Preisen»: the module's private figures are shown. Stored and reported; hiding them is "
-            "KAN-872 PR-3."
+            "«mit Preisen»: the module's private figures are shown. Without it they arrive as null "
+            "(purchase price, cost, margin, commission, discount granted, valuations; ADR-370)."
         )
     )
     is_default: bool = Field(description="No value stored: the platform's default (today's permission matrix).")

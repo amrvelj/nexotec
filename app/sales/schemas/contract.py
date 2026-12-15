@@ -3,10 +3,11 @@
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
+from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.sales.models.contract import ContractStatus, FinancingKind
@@ -125,20 +126,20 @@ class ContractRead(CamelModel):
     accessories_total: Decimal | None = None
     total_before_discount: Decimal | None = None
     discount_type: str | None = None
-    discount_value: Decimal | None = None
-    discount_amount: Decimal | None = None
+    discount_value: Annotated[Decimal | None, SALES_FIGURE] = None
+    discount_amount: Annotated[Decimal | None, SALES_FIGURE] = None
     gross_price: Decimal | None
     # ADR-049/029 — entity-private, like OfferRead's: no group-scoped
     # endpoint returns a contract.
-    cost_basis: Decimal | None = None
-    margin: Decimal | None
+    cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = None
+    margin: Annotated[Decimal | None, MARGIN_FIGURE]
     trade_in_vehicle_id: uuid.UUID | None
     trade_in_label: str | None
     trade_in_vin: str | None
     trade_in_configuration_id: uuid.UUID | None = None
     trade_in_valuation_id: uuid.UUID | None
     trade_in_value: Decimal | None
-    trade_in_purchase_price: Decimal | None
+    trade_in_purchase_price: Annotated[Decimal | None, SALES_FIGURE]
     payable: Decimal | None
     financing: FinancingKind | None
     # KAN-943 — the leasing figures, as on OfferRead.

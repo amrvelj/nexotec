@@ -30,5 +30,6 @@
   "no_mailbox_connected": "Non è collegata nessuna casella. Colleghi la sua sotto «La mia casella», oppure un manager collega la casella dell'azienda.",
   "outbox_drain_not_in_production": "In produzione il worker recapita gli eventi da sé.",
   "own_mailbox_in_error": "La sua casella non può inviare al momento. La ricolleghi sotto «La mia casella».",
-  "setup_checklist_item_missing": "Manca un punto della configurazione: «{{item}}». Lo completi in Amministrazione › Configurazione."
+  "setup_checklist_item_missing": "Manca un punto della configurazione: «{{item}}». Lo completi in Amministrazione › Configurazione.",
+  "field_withheld": "Questo campo è mostrato senza prezzi; non si può né ordinare né filtrare in base ad esso."
 }

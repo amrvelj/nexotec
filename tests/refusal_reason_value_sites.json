@@ -66,6 +66,7 @@
     "app/core/list_query.py::_refuse::reason": {
       "kind": "refusal",
       "values": [
+        "field_withheld",
         "filter_malformed",
         "invalid_filter_value",
         "operator_not_allowed",

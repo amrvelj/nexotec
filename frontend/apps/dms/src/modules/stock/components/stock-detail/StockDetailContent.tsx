@@ -35,7 +35,7 @@ const DEFAULT_TAB = 'details'
 /** The menu is built on every render, before the car has loaded too (hooks
  * run before the loading state returns); until then it is built on this and
  * never shown or run. */
-const NOT_LOADED: StockRowMenuItem = { purchasePrice: null, leftStockAt: null, reservationState: 'none', configurationId: null, vehicleId: null, conditionChangeTargets: [] }
+const NOT_LOADED: StockRowMenuItem = { purchasePrice: null, purchaseDate: null, leftStockAt: null, reservationState: 'none', configurationId: null, vehicleId: null, conditionChangeTargets: [] }
 
 export interface StockDetailContentProps {
   stockItemId: string

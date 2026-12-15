@@ -30,5 +30,6 @@
   "no_mailbox_connected": "No mailbox is connected. Connect your own under «My mailbox», or a manager connects the business mailbox.",
   "outbox_drain_not_in_production": "In production the worker delivers the events itself.",
   "own_mailbox_in_error": "Your own mailbox cannot send right now. Reconnect it under «My mailbox».",
-  "setup_checklist_item_missing": "A setup item is missing: “{{item}}”. Complete it under Administration › Setup."
+  "setup_checklist_item_missing": "A setup item is missing: “{{item}}”. Complete it under Administration › Setup.",
+  "field_withheld": "This field is shown without prices, so it neither sorts nor filters."
 }

@@ -18,12 +18,13 @@ refused (KAN-324, Anto's option A), never stored unverified.
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import Field, ValidationInfo, computed_field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
+from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVin, NormalisedVinOrChassisNumber
 from app.inventory.models.stock_item import (
@@ -248,11 +249,11 @@ class StockItemRead(CamelModel):
     )
     supplier_is_vat_registered: bool | None
     purchase_date: dt.date | None
-    purchase_price: Decimal | None
+    purchase_price: Annotated[Decimal | None, STOCK_FIGURE]
     purchase_invoice_ref: str | None
     notional_input_tax_applicable: bool | None
     notional_input_tax_rate: Decimal | None
-    notional_input_tax_amount: Decimal | None
+    notional_input_tax_amount: Annotated[Decimal | None, STOCK_FIGURE]
     notional_input_tax_overridden: bool
     is_invoiceable: bool
     left_stock_at: dt.datetime | None
@@ -261,7 +262,7 @@ class StockItemRead(CamelModel):
     # WP-7 PR-9 (ADR-066/ADR-048) — a denormalized pointer only; the
     # valuation module (WP-8) is the single writer of the real record.
     valuation_ref_id: uuid.UUID | None
-    valuation_ref_amount: Decimal | None
+    valuation_ref_amount: Annotated[Decimal | None, VALUATION_FIGURE]
     valuation_ref_valued_at: dt.datetime | None
     valuation_ref_source: str | None
     # Computed on read (PR-7), never stored — see

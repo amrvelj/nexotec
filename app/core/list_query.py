@@ -19,7 +19,8 @@ declaration:
 
 Anything outside the registry is a 422 with `details.reason`
 (`unknown_field`, `operator_not_allowed`, `filter_malformed`,
-`invalid_filter_value`, `field_not_sortable`), never a silent ignore.
+`invalid_filter_value`, `field_not_sortable`; `field_withheld` for a private figure
+the request withholds, KAN-872), never a silent ignore.
 
 **Scope is the caller's, and mandatory** (rule 7): `run_list_query` takes
 the entity's scope predicates as a required, non-empty argument and this
@@ -49,6 +50,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
+from app.core.private_figures import PrivateFigure
 from app.core.relative_dates import start_of_current_period, start_of_day, start_of_day_days_ago, today_in_session_zone
 from app.core.schemas import CamelModel
 from app.core.sorting import SortField, build_page_for_sort, decode_cursor_for_sort, sort_field_nullable
@@ -124,6 +126,11 @@ class ColumnSpec:
     sort_column: Any = None
     sort_inverted: bool = False
     filter_builder: Callable[[str, Any], ColumnElement[bool]] | None = None
+    # KAN-872 PR-3 (ADR-370): the column is a private figure — the response field's own mark. While
+    # the request withholds it, the column neither sorts nor filters (422 `field_withheld`): a sort
+    # or a bracketing filter, and the cursor that carries the sorted value, would give back the
+    # figure the row sends as null.
+    figure: PrivateFigure | None = None
 
     def __post_init__(self) -> None:
         if self.value_type == "enum" and (self.enum is None or self.enum_label_prefix is None):
@@ -185,14 +192,20 @@ class GridSchemaRead(CamelModel):
     fields: list[GridField]
 
 
+def _withheld(spec: ColumnSpec) -> bool:
+    return spec.figure is not None and spec.figure.hidden()
+
+
 def grid_schema(registry: Registry) -> GridSchemaRead:
     return GridSchemaRead(
         fields=[
             GridField(
                 field=spec.api_name,
                 type=spec.value_type,
-                operators=list(spec.allowed_operators),
-                sortable=spec.sortable,
+                # KAN-872 PR-3: a column whose figure this request withholds offers neither (the
+                # list refuses both, `_refuse_withheld`), so the grid never offers what it refuses.
+                operators=[] if _withheld(spec) else list(spec.allowed_operators),
+                sortable=spec.sortable and not _withheld(spec),
                 label_key=spec.label_key,
                 default_visible=spec.default_visible,
                 options=(
@@ -282,6 +295,15 @@ def _parse_value(spec: ColumnSpec, operator: str, raw: str | None) -> Any:
     raise AssertionError(kind)
 
 
+def _refuse_withheld(spec: ColumnSpec) -> None:
+    if _withheld(spec):
+        raise _refuse(
+            "field_withheld",
+            f"'{spec.api_name}' is not shown to this reader, so it neither sorts nor filters.",
+            field=spec.api_name,
+        )
+
+
 def parse_filters(raw_filters: Sequence[str] | None, registry: Registry) -> list[Filter]:
     """Each `field:operator[:value]` — split at the first two colons, so a
     text value may hold colons of its own."""
@@ -297,6 +319,7 @@ def parse_filters(raw_filters: Sequence[str] | None, registry: Registry) -> list
         spec = specs.get(name)
         if spec is None:
             raise _refuse("unknown_field", f"Unknown filter field '{name}'.", field=name, allowed=sorted(specs))
+        _refuse_withheld(spec)
         if operator not in spec.allowed_operators:
             raise _refuse(
                 "operator_not_allowed", f"'{operator}' is not a condition of '{name}'.", field=name,
@@ -428,6 +451,7 @@ def parse_list_sort(sort: str | None, registry: Registry, *, default: Sequence[t
             raise UnprocessableEntityError(
                 f"Unknown sort field '{name}'.", details={"reason": "unknown_field", "field": name, "allowed": sorted(specs)}
             )
+        _refuse_withheld(spec)
         if not spec.sortable:
             raise UnprocessableEntityError(
                 f"'{name}' does not sort: {spec.not_sortable_reason}",

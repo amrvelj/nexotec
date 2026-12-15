@@ -3,9 +3,11 @@
 import datetime as dt
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
 from pydantic import ConfigDict, Field, field_validator
 
+from app.core.permissions import VALUATION_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber
 from app.valuation.models.valuation import ResidualTableState, ValuationSource
@@ -113,8 +115,8 @@ class ProviderMessageRead(CamelModel):
 class ResidualValueRead(CamelModel):
     duration_months: int
     km_per_year: int
-    total_percent: Decimal | None
-    total_price: Decimal | None
+    total_percent: Annotated[Decimal | None, VALUATION_FIGURE]
+    total_price: Annotated[Decimal | None, VALUATION_FIGURE]
 
 
 class ProviderQuoteRead(CamelModel):
@@ -125,15 +127,15 @@ class ProviderQuoteRead(CamelModel):
     first_registration: dt.date
     mileage: int
     # «Wert auto-i-dat» — the trade-in (exchange) price, vehicle and options.
-    exchange_price: Decimal
-    purchase_price: Decimal | None
-    sale_price: Decimal | None
-    vehicle_exchange_price: Decimal | None
-    options_exchange_price: Decimal | None
-    kilometre_correction_exchange: Decimal | None
+    exchange_price: Annotated[Decimal | None, VALUATION_FIGURE]
+    purchase_price: Annotated[Decimal | None, VALUATION_FIGURE]
+    sale_price: Annotated[Decimal | None, VALUATION_FIGURE]
+    vehicle_exchange_price: Annotated[Decimal | None, VALUATION_FIGURE]
+    options_exchange_price: Annotated[Decimal | None, VALUATION_FIGURE]
+    kilometre_correction_exchange: Annotated[Decimal | None, VALUATION_FIGURE]
     kilometre_expected: int | None
-    exchange_range_from: Decimal | None
-    exchange_range_to: Decimal | None
+    exchange_range_from: Annotated[Decimal | None, VALUATION_FIGURE]
+    exchange_range_to: Annotated[Decimal | None, VALUATION_FIGURE]
     provider_manual: bool
     screen_messages: list[ProviderMessageRead]
     residual_table_state: ResidualTableState
@@ -144,7 +146,7 @@ class ProviderQuoteRead(CamelModel):
 
 class DeductionRead(CamelModel):
     label: str
-    amount: Decimal
+    amount: Annotated[Decimal | None, VALUATION_FIGURE]
 
 
 class ValuationRead(CamelModel):
@@ -163,11 +165,11 @@ class ValuationRead(CamelModel):
     contact_id: uuid.UUID | None
     contact_label: str | None
     source: ValuationSource
-    provider_value: Decimal | None
+    provider_value: Annotated[Decimal | None, VALUATION_FIGURE]
     # KAN-552: the quote the provider figure came from — with `manual`, the
     # advisor's override, shown beside it.
     provider_quote: ProviderQuoteRead | None = None
-    final_offer: Decimal
+    final_offer: Annotated[Decimal | None, VALUATION_FIGURE]
     deductions: list[DeductionRead] = Field(default_factory=list)
     note: str | None
     valid_from: dt.date
