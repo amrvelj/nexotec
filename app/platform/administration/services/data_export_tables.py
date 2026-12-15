@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.export import ExportedTable, ExportFile, ExportScope, TableExporter, table_of
 from app.core.object_store import ObjectStore, get_object_store
+from app.platform.administration.models.dealership_reset import TestDealershipReset
 from app.platform.administration.models.export_job import ExportJob
 from app.platform.administration.models.setup_checklist import SetupChecklistRegression
 from app.platform.administration.models.status_page import PlatformStatusIncident, StatusItemState
@@ -219,6 +220,14 @@ class PlatformExporter(TableExporter):
                 scope=_by_dealership(table_of(ExportJob)),
                 in_archive=False,
                 exclusion_reason="The export's own bookkeeping; its files are the exports themselves.",
+                marks_write=False,
+            ),
+            # KAN-962 PR-7: a reset of Nexotec's own test business, which no customer's business holds.
+            ExportedTable(
+                table=table_of(TestDealershipReset),
+                scope=_by_dealership(table_of(TestDealershipReset)),
+                in_archive=False,
+                exclusion_reason="A reset request of Nexotec's own test business; no customer's business holds one.",
                 marks_write=False,
             ),
         )

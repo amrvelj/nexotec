@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole
 from app.core.deployment_environment import DeploymentEnvironment, current_deployment_environment
-from app.platform.organisation.models.dealership import Dealership, DealershipStatus
+from app.platform.organisation.services.marked_test_dealership import is_active_test_dealership
 
 
 class OnDemandDelivery(enum.StrEnum):
@@ -49,7 +49,7 @@ def on_demand_delivery(
     always answered (a dealer user in production hears «not permitted», not «not here»)."""
 
     if AccessRole.PLATFORM_ADMIN not in roles and not (
-        is_dealer_manager and _is_active_test_dealership(db, dealership_id)
+        is_dealer_manager and is_active_test_dealership(db, dealership_id)
     ):
         return OnDemandDelivery.NOT_PERMITTED
     if current_deployment_environment() is DeploymentEnvironment.PRODUCTION:
@@ -64,8 +64,3 @@ def may_deliver_events_on_demand(
         on_demand_delivery(db, dealership_id=dealership_id, roles=roles, is_dealer_manager=is_dealer_manager)
         is OnDemandDelivery.ALLOWED
     )
-
-
-def _is_active_test_dealership(db: Session, dealership_id: uuid.UUID) -> bool:
-    dealership = db.get(Dealership, dealership_id)
-    return dealership is not None and dealership.is_test_dealership and dealership.status == DealershipStatus.ACTIVE

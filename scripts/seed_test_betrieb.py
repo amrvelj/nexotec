@@ -19,8 +19,9 @@ through `|| true`, and docker compose's may run it locally. What it does:
   (one reused, say) exits 1 naming its variable, and what the run wrote before it stays: the
   Betrieb, the users, and any password already set;
 - creates the Betrieb as a system write (KAN-345) with its group, its first location and its number
-  ranges (`create_dealership`), licenses every module, sets it trading, and keeps
+  ranges (`create_dealership`), licenses every module, and keeps
   `dealership_auth_config.mfa_enforced` off - a deploy that finds it on switches it back, audited;
+  the Betrieb starts trading only when its Geschäftsführer activates it, at the end of the set-up;
 - creates the three users active, without an invitation, and sets each password from its variable
   through `identity.set_password` (the policy-checked path a user's own reset takes), reconciled on
   every run so a rotated secret takes effect at the next deploy. This widens FR-AU-10's one bootstrap
@@ -53,14 +54,21 @@ through `|| true`, and docker compose's may run it locally. What it does:
   never changes what exists. Nexotec's starting sets (article groups, units, technician and
   workplace types) arrive, as for every Betrieb, with the next delivery of events:
   the seed delivers none, because a delivery delivers every Betrieb's events, not this one's
-  (KAN-952); its Geschäftsführer delivers them on demand («Ereignisse zustellen»). A request the application refuses stops the run (exit 1), naming the step; what was
-  written before it stays.
+  (KAN-952); its Geschäftsführer delivers them on demand («Ereignisse zustellen»). The checklist
+  asks for an article group before that, so while the Betrieb has none the Geschäftsführer adds one
+  of its own («Fahrzeugpflege»). A request the application refuses stops the run (exit 1), naming
+  the step; what was written before it stays.
 
-- adds the sample records (KAN-962 PR-4), in the same signed-in session, once the setup checklist is
-  complete but for the starting sets: contacts, customer cars with a plate and an owner, a trade-in
-  valuation, stock cars with prices, an open offer and a confirmed contract, their cars matched to
-  the catalogue the platform already holds. `seed_test_betrieb_samples.py`, a sibling of this
-  script, holds them and says how each is written once.
+- activates the Betrieb (KAN-962 PR-7) once the setup checklist is complete, through «Betrieb
+  aktivieren» as its Geschäftsführer (FR-A-34): the application checks the checklist and the
+  accepted legal texts, freezes the number ranges and records him as the one who activated it. A
+  Betrieb already trading is left as it is.
+
+- adds the sample records (KAN-962 PR-4), in the same signed-in session, once the Betrieb trades:
+  contacts, customer cars with a plate and an owner, a trade-in valuation, stock cars with prices,
+  an open offer and a confirmed contract, their cars matched to the catalogue the platform already
+  holds. `seed_test_betrieb_samples.py`, a sibling of this script, holds them and says how each is
+  written once.
 
 The Betrieb is found by its UID, never by its name, and only when this seed created it (its create
 audit row): a Betrieb that only shares the name is never touched. The rows it writes as system
@@ -75,8 +83,15 @@ A), on every run, audited when a run sets it: the mark lets its Geschäftsführe
 events on demand on staging, as a platform admin may (`platform.public.on_demand_delivery`). This
 seed is the mark's one writer (`tests/architecture/test_test_dealership_marker_has_one_writer.py`).
 
-Not here yet: the reset with the activation through the procedure (KAN-962 PR-7). Signing in:
-`scripts/dev/staging-session`.
+It resets the Betrieb when its Geschäftsführer asked for it (KAN-962 PR-7, D1 = A; `POST
+/v1/platform/test-dealership/reset`, as a session with no person present does at the end of its run):
+at the start of the next run the Betrieb is archived (`administration/services/dealership_reset.py`:
+offboarded, its users deactivated and their addresses released, its name and its group's with
+«(archiviert, Datum)», its UID released, nothing deleted, the mark kept), and the run makes a new one
+from nothing, in a new group, with the same three sign-ins, as on a first run. Staff lists hide the
+archived ones.
+
+Signing in: `scripts/dev/staging-session`.
 """
 
 import os
@@ -94,6 +109,7 @@ from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityE
 from app.core.i18n import SwissLanguage
 from app.core.permissions import ModuleCode
 from app.db import SessionLocal
+from app.platform.administration.services import dealership_reset
 from app.platform.identity.models.auth_event import AuthEventKind
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
@@ -105,7 +121,6 @@ from app.platform.identity.services.password_policy import validate_new_password
 from app.platform.organisation.models.dealership import (
     DealerGroup,
     Dealership,
-    DealershipStatus,
     FranchiseType,
     Location,
 )
@@ -241,7 +256,11 @@ def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
     if dealership is not None:
         if not _seed_created(db, dealership):
             return f"The business holding the test business's UID {UID} was not created by this seed; nothing written."
-        return dealership, False
+        if dealership_reset.open_reset(db, dealership.id) is None:
+            return dealership, False
+        refusal = _archive(db, dealership)
+        if refusal:
+            return refusal
     dealership = dealership_service.create_dealership(
         db,
         data=DealershipCreate(
@@ -258,6 +277,24 @@ def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
     )
     print(f"Created the test business '{LEGAL_NAME}' (id={dealership.id}).")
     return dealership, True
+
+
+def _archive(db: Session, dealership: Dealership) -> str | None:
+    """The reset its Geschäftsführer asked for (KAN-962 PR-7, D1 = A): the Betrieb archived - its users
+    deactivated and their addresses released, renamed with the date, its UID released, nothing
+    deleted - as a system write (KAN-345), before the run makes the new one. None when done; else why
+    not, and nothing of the archive is written."""
+    try:
+        dealership_reset.archive_test_dealership(db, dealership=dealership, system_reason=AUDIT_REASON)
+    except ConflictError as exc:
+        db.rollback()
+        return f"The test business was not reset: {exc.message}"
+    db.commit()
+    print(
+        f"Reset the test business on its manager's request: archived as '{dealership.legal_name}' with its users "
+        "deactivated, nothing deleted; a new one follows."
+    )
+    return None
 
 
 def _mark_as_test(db: Session, dealership: Dealership) -> None:
@@ -419,15 +456,12 @@ def _hand_over(db: Session, manager: User, rows: Sequence[_ActorRow]) -> None:
     db.commit()
 
 
-def _finish(db: Session, dealership: Dealership, manager: User) -> None:
-    """Every module licensed and the Betrieb trading."""
+def _license(db: Session, dealership: Dealership, manager: User) -> None:
+    """Every module licensed, as the platform licenses a new Betrieb. It starts trading later, when its
+    Geschäftsführer activates it at the end of the set-up (KAN-962 PR-7): never on the row."""
     if not entitlement_service.list_active_modules(db, dealership.id):
         entitlement_service.set_entitlements(db, dealership=dealership, modules=set(ModuleCode), actor_id=manager.id)
         print("Licensed the test business for every module.")
-    if dealership.status == DealershipStatus.PENDING_ONBOARDING:
-        dealership.status = DealershipStatus.ACTIVE
-        db.flush()
-        print("Set the test business active (trading).")
     db.commit()
 
 
@@ -519,7 +553,7 @@ def main() -> None:
             # One the Betrieb has since deactivated is left out of the planner, as it would be.
             if member.in_planner and staff_user.status in (UserStatus.INVITED, UserStatus.ACTIVE):
                 technicians.append(staff_user)
-        _finish(db, dealership, users["MANAGER"])
+        _license(db, dealership, users["MANAGER"])
         refusal = _accept_legal_texts(db, dealership)
         if refusal:
             print(refusal)

@@ -15,9 +15,12 @@ name must be listed with its content's hash (`_TEXT_FILES`; none is). A string o
 name in any case and width (SQL folds unquoted names to lower case); a string in an expression
 statement (a docstring) is prose and does not count.
 
-Not caught, and left to the review: a write that never spells the column, with its name built at run
-time (`"is_test_" + "dealership"`), or a statement copying every column of a Betrieb (`INSERT …
-SELECT *`, a copy of all its attributes), which a reset must therefore never do; a Python file read
+Not caught, and left to the review: what is around a listed statement - the guard pins statements, not
+their context, so a loop around the writer's assignment or its call, or a name re-bound before it so
+that it acts on another Betrieb, passes unseen; a write that never spells the column, with its name
+built at run time (`"is_test_" + "dealership"`), or a statement copying every column of a Betrieb
+(`INSERT … SELECT *`, a copy of all its attributes), which a reset must therefore never do (KAN-962
+PR-7's reset copies nothing: the seed makes the new Betrieb from nothing); a Python file read
 as text (neither `.py` nor a python first line) that spells the name with escapes, a file in another
 encoding, and SQL's own escapes (`U&"…"`); and anything outside those three folders. A name read from
 a request cannot reach the column, since no schema carries it. Tests may mark a Betrieb; they are
@@ -59,11 +62,23 @@ _PLACES: _Places = {
             'comment="Nexotec\'s own test Betrieb (KAN-962), set by its seed alone.")'
         ),
     ),
-    # Reads it: the rule's one question about the Betrieb.
-    ("app/platform/identity/services/on_demand_delivery.py", "_is_active_test_dealership"): (
+    # Reads it: the one question the delivery on demand and the reset ask of the Betrieb (KAN-962 PR-7
+    # moved it here from the delivery's rule).
+    ("app/platform/organisation/services/marked_test_dealership.py", "is_active_test_dealership"): (
         (
             "return dealership is not None and dealership.is_test_dealership and "
             "(dealership.status == DealershipStatus.ACTIVE)"
+        ),
+    ),
+    # Reads it: staff lists hide an archived test Betrieb and its group (KAN-962 PR-7, D1 = A).
+    ("app/platform/organisation/services/dealer_dealerships.py", "_archived_test_dealership"): (
+        "return and_(Dealership.is_test_dealership, Dealership.status == DealershipStatus.OFFBOARDED)",
+    ),
+    # Reads it: the seed's archive takes only a marked Betrieb (KAN-962 PR-7); the mark stays.
+    ("app/platform/administration/services/dealership_reset.py", "archive_test_dealership"): (
+        (
+            "if not dealership.is_test_dealership:\n    raise ConflictError(\"Only Nexotec's own test business "
+            "is reset.\", details={'reason': 'not_a_test_dealership'})"
         ),
     ),
     # The writer's one call: the seed's run, on the Betrieb `_ensure_dealership` accepted.
