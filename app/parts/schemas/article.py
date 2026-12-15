@@ -8,6 +8,7 @@ from typing import Annotated
 from pydantic import ConfigDict, Field
 
 from app.core.money import PriceEntry
+from app.core.permissions import WORKSHOP_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.parts.models.article import (
@@ -113,7 +114,7 @@ class PartsArticleLocationRead(CamelModel):
     # Null: not kept on the shelf here.
     shelf: PartsArticleShelfRead | None
     # Null for a reader without «see purchase prices and cost».
-    purchase: PartsArticlePurchaseRead | None
+    purchase: Annotated[PartsArticlePurchaseRead | None, WORKSHOP_FIGURE]
     list_price: PartsArticlePriceRead | None
     manual_price: PartsArticlePriceRead | None
     # The mark «list price old» (decision 122) at this location.

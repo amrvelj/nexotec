@@ -30,5 +30,6 @@
   "no_mailbox_connected": "Aucune boîte n'est connectée. Connectez la vôtre sous « Ma boîte », ou un manager connecte la boîte de l'entreprise.",
   "outbox_drain_not_in_production": "En production, le worker distribue lui-même les événements.",
   "own_mailbox_in_error": "Votre propre boîte ne peut pas envoyer pour le moment. Reconnectez-la sous « Ma boîte ».",
-  "setup_checklist_item_missing": "Un point de la mise en service manque : « {{item}} ». Réglez-le dans Administration › Mise en service."
+  "setup_checklist_item_missing": "Un point de la mise en service manque : « {{item}} ». Réglez-le dans Administration › Mise en service.",
+  "field_withheld": "Ce champ est affiché sans prix ; il ne permet ni de trier ni de filtrer."
 }

@@ -165,3 +165,21 @@ describe('EvaluationTab — the car’s valuations (KAN-927 PR-2, FR-I-16)', () 
     expect(await screen.findByRole('alert')).toHaveTextContent(i18n.t('stockDetail.evaluation.notPermitted'))
   })
 })
+
+describe('EvaluationTab — Bestand or Bewertungen «ohne Preise» (KAN-872 PR-3)', () => {
+  it('reads «—» for a withheld figure and shows no delta, never CHF 0', async () => {
+    renderTab({
+      items: [{ ...CURRENT, finalOffer: null }, { ...PREVIOUS, finalOffer: null }],
+      currentDelta: { amount: null, percent: null, previousValuationId: 'v-2' },
+    })
+
+    const list = await screen.findByRole('list', { name: i18n.t('stockDetail.evaluation.listLabel') })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(within(row).getByText('—')).toBeInTheDocument()
+      expect(row.textContent).not.toMatch(/CHF/)
+    }
+    expect(screen.queryByLabelText(i18n.t('stockDetail.evaluation.deltaLabel'))).not.toBeInTheDocument()
+  })
+})

@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from app.core.permissions import WORKSHOP_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.parts.models.purchase import LABEL_LENGTH
@@ -43,7 +44,7 @@ class PartWithoutOrderRead(CamelModel):
     quantity: DecimalStr
     since: dt.datetime
     # Null for a reader without «see purchase prices and cost».
-    cost: PartWithoutOrderCostRead | None
+    cost: Annotated[PartWithoutOrderCostRead | None, WORKSHOP_FIGURE]
 
 
 class PartsWithoutOrderList(CamelModel):

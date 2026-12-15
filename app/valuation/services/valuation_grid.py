@@ -30,6 +30,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, func, not_, or_
 
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.permissions import VALUATION_FIGURE
 from app.valuation.models.valuation import Valuation, ValuationSource
 
 
@@ -71,7 +72,9 @@ VALUATION_COLUMNS: Registry = (
     ),
     ColumnSpec("contactLabel", Valuation.contact_label, "text", _L + "contact", default_visible=True),
     ColumnSpec("mileage", Valuation.mileage, "number", _L + "mileage", default_visible=True),
-    ColumnSpec("finalOffer", Valuation.final_offer, "money", _L + "finalOffer", default_visible=True),
+    ColumnSpec(
+        "finalOffer", Valuation.final_offer, "money", _L + "finalOffer", default_visible=True, figure=VALUATION_FIGURE
+    ),
     ColumnSpec(
         "source", Valuation.source, "enum", _L + "source", default_visible=True,
         enum=ValuationSource, enum_label_prefix="valuationSource",
@@ -89,7 +92,7 @@ VALUATION_COLUMNS: Registry = (
     ColumnSpec("vehicleTrim", Valuation.vehicle_trim, "text", _L + "trim"),
     ColumnSpec("vehicleVin", Valuation.vehicle_vin, "text", _L + "vin"),
     ColumnSpec("vehicleFirstRegistration", Valuation.vehicle_first_registration, "date", _L + "firstRegistration"),
-    ColumnSpec("providerValue", Valuation.provider_value, "money", _L + "providerValue"),
+    ColumnSpec("providerValue", Valuation.provider_value, "money", _L + "providerValue", figure=VALUATION_FIGURE),
     ColumnSpec("note", Valuation.note, "text", _L + "note"),
     ColumnSpec("validFrom", Valuation.valid_from, "date", _L + "validFrom"),
     ColumnSpec("usedAt", Valuation.used_at, "datetime", _L + "usedAt"),
