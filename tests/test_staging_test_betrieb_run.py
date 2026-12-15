@@ -437,6 +437,54 @@ def test_staging_silent_past_the_deadline_stops_the_run_saying_so(seed, catalogu
         )
 
 
+def test_a_sign_in_without_an_answer_is_no_refusal(seed, catalogue, client):
+    seed()
+    staging = _Outage(client)
+    unanswered = run_script.SIGN_IN_ATTEMPTS + 1
+    # Request 0 reads the old session (401, from the new instance); the next sign-ins get no answer.
+    silence = {sent: httpx.Response(502) for sent in range(1, unanswered + 1)}
+    taken: list[float] = []
+    lines: list[str] = []
+
+    run_script.run(
+        run_script.Api(staging),
+        dict(PASSWORDS),
+        deploy=_outage_deploy(staging, silence.get, seed),
+        report=lines.append,
+        sleep=taken.append,
+        clock=itertools.count().__next__,
+    )
+
+    # More unanswered sign-ins than refusals the run allows, then the one that passes.
+    assert taken == [run_script.SIGN_IN_PAUSE_SECONDS] * (unanswered + 1)
+    assert lines[-1].startswith("The business is reset")
+
+
+def test_sign_ins_never_answered_stop_the_run_at_the_deadline(seed, catalogue, client):
+    seed()
+    staging = _Outage(client)
+    ticks = itertools.count(step=run_script.SIGN_IN_PAUSE_SECONDS)
+    taken: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        taken.append(seconds)
+        assert len(taken) < 500, "the run never gave up"
+
+    with pytest.raises(
+        run_script.RunStopped, match="staging did not answer the Geschäftsführer's sign-in again within 30 minutes"
+    ):
+        run_script.run(
+            run_script.Api(staging),
+            dict(PASSWORDS),
+            deploy=_outage_deploy(staging, lambda sent: httpx.Response(503) if sent else None, seed),
+            report=lambda line: None,
+            sleep=sleep,
+            clock=ticks.__next__,
+        )
+
+    assert set(taken) == {run_script.SIGN_IN_PAUSE_SECONDS}
+
+
 SIGNED = run_script.Signed(run_script.MANAGER, {"Cookie": f"{run_script.SESSION_COOKIE}=Zq3SessionToken"})
 
 
@@ -470,7 +518,7 @@ def test_an_answer_the_run_cannot_use_stops_it_with_a_plain_reason(answer, says,
         api.call("Reading the session", "GET", "/v1/auth/me", SIGNED)
 
     message = str(stopped.value)
-    assert message == f"Reading the session: {says}" or message.endswith(says)
+    assert message.startswith("Reading the session: ") and message.endswith(says)
     assert isinstance(stopped.value, run_script.NoAnswer) is silent  # only silence is waited through
     assert stopped.value.__cause__ is None and (stopped.value.__context__ is None or stopped.value.__suppress_context__)
     assert "Zq3SessionToken" not in message and "localhost" not in message

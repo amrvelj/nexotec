@@ -581,18 +581,25 @@ def reset(
         """The Geschäftsführer's next session, once `watched` has ended, and the sign-ins refused so far."""
 
         until("the old business was not archived", lambda: api.session_ended(watched) or None)
+        silent = False
         while True:
             if refused == SIGN_IN_ATTEMPTS:
                 raise RunStopped(
                     f"Waiting for the reset: the Geschäftsführer could not sign in to a new business in "
                     f"{SIGN_IN_ATTEMPTS} attempts. The deploy's log on Render says why."
                 )
-            overdue("the Geschäftsführer could not sign in to a new business")
+            overdue(
+                "staging did not answer the Geschäftsführer's sign-in again"
+                if silent
+                else "the Geschäftsführer could not sign in to a new business"
+            )
             sleep(SIGN_IN_PAUSE_SECONDS)  # the seed makes the new users right after the archive
             try:
                 signed = api.try_sign_in(MANAGER, passwords[MANAGER.key])
             except NoAnswer:
+                silent = True
                 continue  # no sign-in failed: only refusals slow the next ones down
+            silent = False
             if signed is not None:
                 return signed, refused
             refused += 1
@@ -610,7 +617,8 @@ def reset(
 
     if manager.business["status"] != "active":
         until("the new business was not trading", trading)
-    sessions = until("the new business's users could not sign in", lambda: sign_in_all(api, passwords))
+    # Only no answer is waited through here: a refused sign-in or a wrong business stops the run.
+    sessions = until("staging did not answer the three sign-ins", lambda: sign_in_all(api, passwords))
     # The seed writes the samples after the activation.
     until("the new business's sample records were not there", lambda: _sample_offer_open(api, sessions) or None)
     report(
