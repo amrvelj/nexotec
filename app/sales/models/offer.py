@@ -22,9 +22,11 @@ contract and their deal rows — within a day; a signed contract and its offer
 keep the name the buyer signed under (Anto, 2026-11-10). `contact_locality` is written by no path at all and stays so
 (Anto, 2026-11-10: neither filled nor dropped).
 
-`vehicle_label` here is a plain mutable working field, distinct from the
-ADR-041 *frozen* `vehicle_snapshot` that PR-3 adds once pricing exists —
-before a snapshot is taken there is nothing to freeze yet.
+`vehicle_label` here is a working field, distinct from the ADR-041 *frozen*
+`vehicle_snapshot` that PR-3 adds once pricing exists — before a snapshot is
+taken there is nothing to freeze yet. For a manual car it is the seller's
+text; for a stock car it is Stock's name for the car, copied at each freeze
+through `inventory.public` and never taken from the client (KAN-1167).
 """
 
 import datetime as dt
@@ -92,9 +94,11 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
     stock_item_id: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the inventory context (StockItem.id). No DB-level FK."
     )
-    # Rule 2's display label (the stock number) and when it was copied —
-    # once, when the car is put on the offer (KAN-157, Anto 2026-11-03,
-    # option A: a stock number never changes). Cleared with stock_item_id.
+    # Rule 2's display label (the stock number), copied once when the car is
+    # put on the offer (KAN-157, Anto 2026-11-03, option A: a stock number
+    # never changes), and when the number and the car's name were last read
+    # from Stock: every stock freeze, «Aktualisieren» included (KAN-1167).
+    # Cleared with stock_item_id.
     stock_item_label: Mapped[str | None] = mapped_column(String(16), nullable=True)
     stock_item_denorm_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     vehicle_label: Mapped[str | None] = mapped_column(String(200), nullable=True)

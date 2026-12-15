@@ -29,8 +29,8 @@ sales-reconciliation.md. Last verified against main@ddd3bda (2026-12-07). -->
   bought again — re-read through `inventory.public.is_stock_item_purchased`, since delivery is
   unordered; only that consumer reads asynchronously, `request_invoice` reads the replica alone
   (ADR-052 addendum). An offer and a contract on a stock car carry its stock number (rule 2's pair),
-  copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy, never
-  refreshed. Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
+  copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy; the
+  car's name is Stock's, re-read at each freeze (KAN-1167). Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
 - **ADR-050 — `sales_contract` superseded the legacy `transaction` table**, dropped (KAN-555,
   ADR-117). A legacy contract stays `CONFIRMED`; `request_invoice` and `cancel_contract`
   refuse it (`legacy_sale`: the old system invoiced it), so its offer never frees
