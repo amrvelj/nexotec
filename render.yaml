@@ -48,8 +48,9 @@
 #      DMS_SEED_DEMO_PASSWORD is not read any more — delete it.
 #      Optional, same rules: DMS_STAGING_PLATFORM_ADMIN_EMAIL invites the
 #      first Nexotec staff user (KAN-1056) — `platform_admin`, homed in the
-#      platform tenant, MFA at the first sign-in — who alone can press
-#      «Ereignisse zustellen» (KAN-952). A separate address from the
+#      platform tenant, MFA at the first sign-in — who can press
+#      «Ereignisse zustellen» (KAN-952), as the test Betrieb's Geschäftsführer
+#      can (KAN-962 PR-6). A separate address from the
 #      manager's (uq_user_email); a Gmail «+» alias reaches the same inbox.
 #      Optional _FIRST_NAME / _LAST_NAME (else "Nexotec Staff").
 #   4. DMS_PLATFORM_MAIL_SMTP_PASSWORD — the staging mailbox's password (for

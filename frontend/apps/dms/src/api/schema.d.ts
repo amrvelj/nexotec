@@ -5656,7 +5656,8 @@ export interface paths {
          * Drain Outbox
          * @description Deliver every pending outbox event that is due, once (KAN-952). A
          *     failing consumer is retried with backoff on a later drain and
-         *     dead-lettered after its last attempt, exactly as the worker does.
+         *     dead-lettered after its last attempt, exactly as the worker does. A
+         *     platform admin, or the test Betrieb's manager (KAN-962 PR-6).
          */
         post: operations["drain_outbox_v1_platform_outbox_drain_post"];
         delete?: never;
@@ -14846,6 +14847,12 @@ export interface components {
              */
             isActiveDealershipManager?: boolean;
             legalAcceptanceDue?: components["schemas"]["LegalAcceptanceDue"] | null;
+            /**
+             * Maydelivereventsondemand
+             * @description Whether this session may deliver the pending events on demand (`POST /v1/platform/outbox/drain`, KAN-952): a platform admin, or the manager of Nexotec's own test Betrieb (KAN-962), never in production. The SPA offers «Ereignisse zustellen» only then; the route asks the same rule.
+             * @default false
+             */
+            mayDeliverEventsOnDemand?: boolean;
             /** Memberships */
             memberships: components["schemas"]["DealershipMembershipSummary"][];
             /**

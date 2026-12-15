@@ -314,6 +314,20 @@ class Dealership(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
         GUID(), nullable=True, comment="The manager who activated the Betrieb (platform user)."
     )
 
+    # KAN-962 PR-6 (ADR-310 as amended, D2 = A): Nexotec's own test Betrieb on staging, «Claude
+    # Testgarage AG». Its manager may deliver events on demand outside production
+    # (identity/services/on_demand_delivery.py). Set by `scripts/seed_test_betrieb.py` alone, on a
+    # Betrieb its own create audit row says it made (tests/architecture/
+    # test_test_dealership_marker_has_one_writer.py); in no request or response schema. The server
+    # default only, no Python one, as `kind`: an INSERT that does not name the column (older
+    # revisions' migration fixtures) gets false.
+    is_test_dealership: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=false(),
+        comment="Nexotec's own test Betrieb (KAN-962), set by its seed alone.",
+    )
+
     @property
     def address(self) -> dict[str, str]:
         """Read-side convenience: flat address_* columns as a nested dict

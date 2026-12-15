@@ -10,9 +10,17 @@ import { DmsShell } from './DmsShell'
 // KAN-952 (Anto, 2026-12-03, option 1) — drain on demand: where no outbox
 // worker runs (VITE_OUTBOX_WORKER_ABSENT=true, staging), a platform admin
 // delivers the pending events once from the deployment notice itself; a
-// dealer user sees the notice without the action.
+// dealer user sees the notice without the action. KAN-962 PR-6 (D2 = A): the
+// manager of Nexotec's own test Betrieb too — whom the session's
+// `mayDeliverEventsOnDemand` names, the server's rule, never the SPA's guess.
 
-function install(accessRoles: string[], drain: FakeRoute['handler'] = () => ({ rounds: 2, claimed: 4, published: 3, retried: 1, deadLettered: 0, morePending: false })) {
+const delivered = () => ({ rounds: 2, claimed: 4, published: 3, retried: 1, deadLettered: 0, morePending: false })
+
+function install(
+  accessRoles: string[],
+  drain: FakeRoute['handler'] = delivered,
+  { may = accessRoles.includes('platform_admin'), manager = false }: { may?: boolean; manager?: boolean } = {},
+) {
   return installFakeBackend([
     {
       method: 'GET',
@@ -31,6 +39,7 @@ function install(accessRoles: string[], drain: FakeRoute['handler'] = () => ({ r
         },
         activeDealership: { id: 'd-1', legalName: 'Nexotec AG' },
         memberships: [{ id: 'd-1', legalName: 'Nexotec AG' }], entitlements: ALL_ENTITLEMENTS,
+        isActiveDealershipManager: manager, mayDeliverEventsOnDemand: may,
       }),
     },
     { method: 'POST', match: /\/platform\/outbox\/drain$/, handler: drain },
@@ -87,6 +96,35 @@ describe('DmsShell — drain on demand (KAN-952)', () => {
   it('a dealer user sees the notice without the action', async () => {
     vi.stubEnv('VITE_OUTBOX_WORKER_ABSENT', 'true')
     install(['sales'])
+    await renderShell()
+
+    await waitFor(() => expect(screen.getAllByRole('status')[0]).toHaveTextContent(i18n.t('shell.environmentNotice.outboxWorkerAbsent')))
+    expect(drainButton()).not.toBeInTheDocument()
+  })
+
+  it("the test Betrieb's Geschäftsführer, whom the session names, delivers them too (KAN-962 PR-6)", async () => {
+    vi.stubEnv('VITE_OUTBOX_WORKER_ABSENT', 'true')
+    const backend = install(['sales', 'aftersales', 'inventory'], delivered, { may: true, manager: true })
+    await renderShell()
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: i18n.t('shell.environmentNotice.drain.action') }))
+
+    expect(await screen.findByText(i18n.t('shell.environmentNotice.drain.result', { published: 3, retried: 1, dead: 0 }))).toBeInTheDocument()
+    expect(backend.callsTo(/\/platform\/outbox\/drain$/, 'POST')).toHaveLength(1)
+  })
+
+  it("another Betrieb's manager sees the notice without the action", async () => {
+    vi.stubEnv('VITE_OUTBOX_WORKER_ABSENT', 'true')
+    install(['sales'], delivered, { may: false, manager: true })
+    await renderShell()
+
+    await waitFor(() => expect(screen.getAllByRole('status')[0]).toHaveTextContent(i18n.t('shell.environmentNotice.outboxWorkerAbsent')))
+    expect(drainButton()).not.toBeInTheDocument()
+  })
+
+  it('a platform admin whose session says no sees no action: the session decides, not the role', async () => {
+    vi.stubEnv('VITE_OUTBOX_WORKER_ABSENT', 'true')
+    install(['platform_admin'], delivered, { may: false })
     await renderShell()
 
     await waitFor(() => expect(screen.getAllByRole('status')[0]).toHaveTextContent(i18n.t('shell.environmentNotice.outboxWorkerAbsent')))

@@ -89,6 +89,7 @@ from app.platform.identity.services.identity_refs import (
 from app.platform.identity.services.key_rotation import rotate_encryption_key
 from app.platform.identity.services.notification_catalogue import NotificationEventCode
 from app.platform.identity.services.notifications import NotificationSubject, UnknownNotificationEvent, notify
+from app.platform.identity.services.on_demand_delivery import OnDemandDelivery, on_demand_delivery
 from app.platform.identity.services.reconciliation_targets import user_is_deactivated, user_reference_check
 from app.platform.identity.services.user_labour_category import labour_categories_of_user
 from app.platform.identity.services.user_location import get_primary_location_id
@@ -351,6 +352,7 @@ __all__ = [
     "NotificationEventCode",
     "NotificationSubject",
     "NumberRangeDocumentType",
+    "OnDemandDelivery",
     "ParagraphBlock",
     "Placeholder",
     "PlatformExporter",
@@ -424,6 +426,7 @@ __all__ = [
     "message_types",
     "notify",
     "oldest_agreement_contact_label_age_seconds",
+    "on_demand_delivery",
     "publishing_profile_missing_items",
     "publishing_profile_ready",
     "read_location_channel_image",

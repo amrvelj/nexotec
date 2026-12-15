@@ -77,9 +77,9 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  *
  * KAN-461 PR-3 (ADR-179): the grid's columns, default visibility, sortable
  * headers and filter fields are the endpoint's served schema
- * (`GET /vehicle-mdm/grid-schema`). The Kontrollschild is not a column or a
- * filter (ADR-039, ADR-085: plates are not enumerable) — only the search
- * box finds a car by one.
+ * (`GET /vehicle-mdm/grid-schema`). The Kontrollschild is not yet a column or
+ * a filter — it comes with KAN-947 (KAN-1129 PR-4; ADR-361 lifted the
+ * not-enumerable rule); until then the search box finds a car by one.
  */
 export function VehiclesListPage() {
   const { t, i18n } = useTranslation()

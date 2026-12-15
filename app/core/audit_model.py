@@ -1,7 +1,7 @@
 import datetime as dt
 import uuid
 
-from sqlalchemy import JSON, Index, String, Text, text
+from sqlalchemy import JSON, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.append_only import refuse_changes_on
@@ -30,15 +30,8 @@ class AuditEvent(PrimaryKeyMixin, Base):
         # The composite entity lookup the initial migration created
         # (c0a737bad71f), next to the single-column indexes below (KAN-170).
         Index("ix_audit_event_entity_type_entity_id", "entity_type", "entity_id"),
-        # KAN-231: the per-user plate-read limit counts this user's recent
-        # plate reads on every plate read. Partial, so it covers only those
-        # rows and costs nothing on every other audit write.
-        Index(
-            "ix_audit_event_plate_read_actor_created",
-            "actor_id",
-            "created_at",
-            postgresql_where=text("entity_type = 'vehicle_plate_history'"),
-        ),
+        # KAN-231's partial plate-read index is dropped by core/9e4c2a7b1f63 (KAN-1129, ADR-361):
+        # plate reads are neither limited nor audited.
     )
 
     entity_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

@@ -937,6 +937,8 @@ def test_the_invited_staff_user_enrols_a_factor_and_can_deliver_events(deployed_
     me = client.get("/v1/auth/me", headers=cookie_headers(cookie))
     assert me.status_code == 200, me.text
     assert AccessRole.PLATFORM_ADMIN.value in me.json()["user"]["accessRoles"]
+    # KAN-962 PR-6: the SPA offers «Ereignisse zustellen» on this flag, no longer on the role.
+    assert me.json()["mayDeliverEventsOnDemand"] is True
     drained = client.post("/v1/platform/outbox/drain", headers=cookie_headers(cookie))
     assert drained.status_code == 200, drained.text
 
