@@ -70,10 +70,12 @@ seconds and error, and each step with its sentence, result and screenshot
 `extra-<k>.png`.
 
 **A password in the record.** If `drives.log` holds «A password of the test Betrieb is in this run's
-record», delete `e2e-drives/record`, `e2e-drives/results` and `e2e-drives/steps` and upload nothing
-of this run. The finding is a Bug «[Staging test] A password of the test Betrieb reached the drives'
-record» (Severity High, Domain plattform, key «drives · record · password»), without a screenshot or
-a quote of the record; it goes through step 5 like any other, then the night's line, and you stop.
+record», delete the three folders (`rm -r e2e-drives/record e2e-drives/results e2e-drives/steps`;
+`rm -rf` is refused by the settings), look at no screenshot and upload nothing of this run. The
+finding is a Bug «[Staging test] A password of the test Betrieb reached the drives' record»
+(Severity High, Domain plattform, key «drives · record · password»), without a screenshot or a
+quote of the record. It and a stop of the unattended run, if there was one, go through steps 5 and
+6 like any other finding; then the night's line, and you stop.
 
 **No record.** No `steps.json` (the run was cut off, or a reporter failed): the finding is a Bug
 with the last lines of `drives.log` (key «drives · run · no record»), through step 5; the night's
