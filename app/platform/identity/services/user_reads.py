@@ -37,6 +37,7 @@ from app.platform.identity.services.user_common import (
     membership_is_active,
 )
 from app.platform.organisation.models.dealership import Dealership
+from app.platform.organisation.services.dealer_dealerships import dealer_dealerships_only
 
 
 def get_user_or_404(db: Session, dealership_id: uuid.UUID, user_id: uuid.UUID) -> User:
@@ -412,7 +413,8 @@ def _other_dealership_names(
     rows = db.execute(
         select(DealershipMembership.user_id, DealershipMembership.dealership_id, Dealership.legal_name)
         .join(Dealership, Dealership.id == DealershipMembership.dealership_id)
-        .where(DealershipMembership.user_id.in_(user_ids), membership_is_active())
+        # The same rows the list's sort and filter read (`models/user_grid_columns.py`, KAN-461 PR-4b).
+        .where(DealershipMembership.user_id.in_(user_ids), membership_is_active(), dealer_dealerships_only())
         .order_by(TextSortKey(Dealership.legal_name), Dealership.id)
     ).all()
     visible = visible_sister_dealerships(db, viewer_id=viewer_id, viewer_roles=viewer_roles)

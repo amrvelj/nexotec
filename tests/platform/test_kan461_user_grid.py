@@ -105,6 +105,7 @@ class Grid(NamedTuple):
     shown: dict[str, dict[uuid.UUID, object]]  # each worked-out column's sort value, as Élodie reads it
     staff_headers: dict[str, str]
     staff_other_dealerships: dict[uuid.UUID, str | None]
+    site_names: dict[uuid.UUID, str]  # each site's name by its id, as the screen resolves the cells
 
 
 @pytest.fixture
@@ -196,7 +197,7 @@ def users(client, db_session, engine) -> Grid:
     }
     staff = {made[n]: first_in_word_order(sisters_seen(n, None)) for n in range(5)}
     return Grid(dealership, _token(dealership, user_id=made[E]), rows, shown,
-                _token(dealership, platform_admin=True), staff)
+                _token(dealership, platform_admin=True), staff, {site.id: name for name, site in sites.items()})
 
 
 def _person(rows: dict[uuid.UUID, User], first_name: str) -> uuid.UUID:
@@ -444,6 +445,20 @@ def test_other_betriebe_sort_and_filter_over_what_the_reader_may_see(client, eng
         assert {i: (names[0] if names else None) for i, names in cells.items()} == expected
     # The two readers' orders differ, so the sort is the reader's.
     assert users.shown["otherDealerships"] != users.staff_other_dealerships
+
+
+def test_the_site_cells_read_what_their_columns_sort_by(client, engine, users):
+    """The list row names the sites by id and the screen shows their names: the primary site is
+    the column's value, and the further sites come in word order, so the cell starts with the
+    name the column sorts by («bern, Aarau» would sort as «Aarau»)."""
+    body = client.get(f"/v1/dealerships/{users.dealership}/users", params={"limit": 50}, headers=users.headers).json()
+    for item in body["items"]:
+        person = uuid.UUID(item["id"])
+        primary = item["primaryLocationId"]
+        assert (users.site_names[uuid.UUID(primary)] if primary else None) == users.shown["primaryLocation"][person]
+        further = [users.site_names[uuid.UUID(i)] for i in item["additionalLocationIds"]]
+        assert further == text_sort_order(engine, further, descending=False)
+        assert (further[0] if further else None) == users.shown["additionalLocations"][person]
 
 
 def test_a_reader_who_manages_nothing_sees_no_other_betriebe(client, users):

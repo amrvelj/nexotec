@@ -55,9 +55,6 @@ _ALLOWED: dict[str, str] = {
     "app/platform/identity/services/user_reads.py::list_user_dealer_group_ids": (
         "the groups of one user's own Betriebe, by id; the Nexotec group holds no contacts or records"
     ),
-    "app/platform/identity/services/user_reads.py::_other_dealership_names": (
-        "a user's active memberships; grant_membership refuses the platform tenant as a target"
-    ),
     "app/platform/identity/session_guard.py::enforce_open_dealership": _BY_ID,
     "app/platform/organisation/services/contact_group.py::set_contact_group_enabled": _BY_ID + " (a row lock)",
     "app/platform/organisation/services/role_read_access.py::set_cell": _BY_ID + " (a row lock)",

@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
+from app.core.text_collation import TextSortKey
 from app.platform.identity.models.user import User
 from app.platform.identity.models.user_location import UserLocation
 from app.platform.organisation.models.dealership import Location
@@ -23,7 +24,9 @@ UNSET: object = object()
 def locations_of(
     db: Session, *, user_ids: Iterable[uuid.UUID]
 ) -> dict[uuid.UUID, tuple[uuid.UUID | None, list[uuid.UUID]]]:
-    """(primary, additional) per user, in one query for a page of users."""
+    """(primary, additional) per user, in one query for a page of users. The additional sites
+    come in the word order of their names (ADR-190), so the Users list's «Weitere Standorte» cell
+    starts with the site its sort orders by (KAN-461 PR-4b)."""
 
     ids = list(user_ids)
     result: dict[uuid.UUID, tuple[uuid.UUID | None, list[uuid.UUID]]] = {uid: (None, []) for uid in ids}
@@ -31,8 +34,9 @@ def locations_of(
         return result
     rows = db.execute(
         select(UserLocation.user_id, UserLocation.location_id, UserLocation.is_primary)
+        .join(Location, Location.id == UserLocation.location_id)
         .where(UserLocation.user_id.in_(ids))
-        .order_by(UserLocation.user_id, UserLocation.id)
+        .order_by(UserLocation.user_id, TextSortKey(Location.name), Location.id)
     ).all()
     for user_id, location_id, is_primary in rows:
         _, additional = result[user_id]
