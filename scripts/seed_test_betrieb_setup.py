@@ -74,8 +74,19 @@ SETTING_VALUES: dict[str, dict[str, str]] = {
     "planning.grid_minutes": {"number": "15"},
     "planning.slot_minutes": {"number": "30"},
 }
-# Checklist items Nexotec's starting sets complete, with the next delivery of events.
-STARTING_SET_ITEMS = frozenset({"parts_article_groups"})
+# The checklist's article-group item (Parts', KAN-963), and the group of the Betrieb's own that
+# completes it (KAN-962 PR-7). Nexotec's starting set of article groups arrives only with a delivery
+# of events, which the seed never makes (a delivery delivers every Betrieb's events, KAN-952); an
+# article group is on the checklist, and the checklist must be complete before the Betrieb is
+# activated. So the Geschäftsführer adds a group of his own, as a garage does in «Artikelgruppen»: a
+# name the starting set does not hold, not made the default, so when the starting set arrives with
+# the first delivery «Ersatzteile» becomes the default (ruling 219: a default that only happened
+# gives way).
+ARTICLE_GROUPS_ITEM = "parts_article_groups"
+OWN_ARTICLE_GROUP: dict[str, Any] = {
+    "name": "Fahrzeugpflege",
+    "nameTranslations": {"fr": "Soin du véhicule", "it": "Cura del veicolo", "en": "Vehicle care"},
+}
 LABOUR_RATES = (("Mechanik", "165.00"), ("Diagnose und Elektrik", "185.00"), ("Carrosserie", "155.00"))
 # Each labour position names its category by name; time in hours.
 SERVICE_PACKAGES: tuple[dict[str, Any], ...] = (
@@ -421,6 +432,39 @@ def _planner(api: _Api, location_id: str, technicians: list[User]) -> None:
                 print(f"Added the workplace {name}.")
 
 
+def _own_article_group(api: _Api, missing: set[str]) -> None:
+    """The Betrieb's own article group, while it has none (the checklist's item misses exactly then:
+    any group completes it)."""
+    if ARTICLE_GROUPS_ITEM not in missing:
+        return
+    api.call(
+        f"Adding the article group {OWN_ARTICLE_GROUP['name']}",
+        "POST",
+        api.betrieb + "/parts/article-groups",
+        ok=201,
+        json=OWN_ARTICLE_GROUP,
+    )
+    print(f"Added the article group «{OWN_ARTICLE_GROUP['name']}».")
+
+
+def _activate(api: _Api) -> None:
+    """«Betrieb aktivieren» (FR-A-34), as the Geschäftsführer presses it, on a Betrieb still being set
+    up: the application checks the checklist and the accepted legal texts, freezes the number ranges,
+    records him as the one who activated it and publishes `platform.dealership.activated`. A Betrieb
+    already trading is left as it is - also one an earlier seed set trading on the row (before
+    KAN-962 PR-7), which has no activation date: the procedure takes only a Betrieb being set up."""
+    details = api.get("Reading the business details", "")
+    if details["status"] != "pending_onboarding":
+        return
+    api.call(
+        "Activating the business",
+        "POST",
+        api.betrieb + "/activation",
+        headers={"If-Match": str(details["version"])},
+    )
+    print("Activated the test business through «Betrieb aktivieren»: it is trading.")
+
+
 def set_up(
     db: Session,
     business: Business,
@@ -430,10 +474,10 @@ def set_up(
     *,
     session_factory: sessionmaker[Session],
 ) -> str | None:
-    """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), then the sample
-    records (PR-4). None when the setup checklist is complete but for what the starting sets bring and
-    the sample records are there; else why not. `db` reads the catalogue; the set-up's own requests
-    open their sessions from `session_factory`."""
+    """The set-up, through the application as the Geschäftsführer (KAN-962 PR-3), the activation
+    through «Betrieb aktivieren» (PR-7), then the sample records (PR-4). None when the setup checklist
+    is complete, the Betrieb is trading and the sample records are there; else why not. `db` reads the
+    catalogue; the set-up's own requests open their sessions from `session_factory`."""
     try:
         test_client, application = _load_application()
     except ImportError as failure:
@@ -461,22 +505,20 @@ def set_up(
             location_id = api.get("Reading the locations", "/locations")["items"][0]["id"]
             _service_packages(api, _labour_rates(api, location_id))
             _planner(api, location_id, technicians)
+            _own_article_group(api, missing)
             still = {
                 item["code"]
                 for item in api.get("Reading the setup checklist", "/setup-checklist")["items"]
                 if not item["complete"]
             }
-            if still - STARTING_SET_ITEMS:
-                return (
-                    "After the set-up the setup checklist still misses "
-                    f"{', '.join(sorted(still - STARTING_SET_ITEMS))}: an item this seed writes nothing for, or a "
-                    "list the business made its own without it. The sample records wait for it."
-                )
             if still:
-                print(
-                    f"Waiting for Nexotec's starting sets ({', '.join(sorted(still))}): they arrive with the next "
-                    "delivery of events."
+                return (
+                    f"After the set-up the setup checklist still misses {', '.join(sorted(still))}: an item this "
+                    "seed writes nothing for, or a list the business made its own without it. The activation and "
+                    "the sample records wait for it."
                 )
+            step = "The activation"
+            _activate(api)
             # A new price the catalogue states without VAT gets the Betrieb's rate, as it stands.
             vat_rate = Decimal(str(api.get("Reading the VAT rate", "").get("vatRate") or VAT_RATE))
             step = "The sample records"
