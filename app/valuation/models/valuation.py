@@ -28,7 +28,7 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, JSON, Boolean, Date, ForeignKey, Integer, String, case, func, type_coerce
+from sqlalchemy import DECIMAL, JSON, Boolean, Date, ForeignKey, Integer, String, TypeDecorator, case, func, type_coerce
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
@@ -265,5 +265,25 @@ Valuation.grid_status_rank = column_property(  # type: ignore[attr-defined]
         ),
         Integer(),
     ).label("grid_status_rank"),
+    deferred=True,
+)
+
+
+class PlateSortKey(TypeDecorator[str]):
+    """The plate's sort key is an identifier («ZH348117»), so a sort keeps byte order rather than
+    the word collation (ADR-190; `is_plain_text_column` is False for a TypeDecorator)."""
+
+    impl = String
+    cache_ok = True
+
+
+# KAN-461 (Anto, 2026-12-15): the plate column sorts by the plate as one spelling - upper case,
+# without spaces, dots or dashes - so a valuation stored as typed before KAN-948 («zh-348.117»)
+# sorts where the list shows it («ZH 348117»), as the filter and the search compare it (KAN-1111).
+Valuation.grid_plate_sort = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        func.replace(func.replace(func.replace(func.upper(Valuation.vehicle_plate), " ", ""), ".", ""), "-", ""),
+        PlateSortKey(),
+    ).label("grid_plate_sort"),
     deferred=True,
 )

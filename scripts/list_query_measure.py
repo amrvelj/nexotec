@@ -74,6 +74,7 @@ def main(grid: "Grid", doc: str) -> int:
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--keep", action="store_true", help="keep the database afterwards")
+    parser.add_argument("--text-value", default="a", help="the value a text condition is timed with (default «a»)")
     parser.add_argument(
         "--fields", default=None,
         help="comma-separated registry fields to time (default: every field) — one column's cases at full size",
@@ -102,12 +103,14 @@ def main(grid: "Grid", doc: str) -> int:
                 conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
-def _cases(spec) -> list[tuple[str, dict]]:
-    """(label, query params) for every sort direction and condition."""
+def _cases(spec, text_value: str = "a") -> list[tuple[str, dict]]:
+    """(label, query params) for every sort direction and condition; a text condition takes
+    `text_value` (`--text-value`: «a» is a narrow match on most columns, «1» a broad one on a
+    plate)."""
 
     cases = [(f"sort {spec.api_name}:{d}", {"sort": f"{spec.api_name}:{d}"}) for d in ("asc", "desc")]
     sample = {
-        "text": "a",
+        "text": text_value,
         "number": "50000",
         "money": "30000",
         "boolean": "true",
@@ -181,7 +184,7 @@ def _measure(grid: "Grid", args, url: str) -> int:
         for spec in registry:
             if wanted is not None and spec.api_name not in wanted:
                 continue
-            for label, params in _cases(spec):
+            for label, params in _cases(spec, args.text_value):
                 query = {**params, "limit": 50}
                 for _ in range(args.warmup):
                     response = client.get(path, params=query, headers=headers)

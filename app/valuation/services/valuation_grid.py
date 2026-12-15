@@ -19,8 +19,8 @@ valuation number, the VIN and the plate are identifiers and keep byte order.
 
 The plate (Anto, 2026-12-15, KAN-461) is the valuation's own copy, as typed that day - not
 Vehicle's register, so no plate rule of Vehicle's applies (ADR-085, ADR-361). It is shown by
-default and filters as the search box finds it (KAN-1111): compared without spaces, dots,
-dashes or case on both sides, since a valuation stored before KAN-948 keeps its spelling.
+default, and sorts and filters as the search box finds it (KAN-1111): compared without spaces,
+dots, dashes or case on both sides, since a valuation stored before KAN-948 keeps its spelling.
 """
 
 import enum
@@ -67,7 +67,7 @@ VALUATION_COLUMNS: Registry = (
     ColumnSpec("vehicle", Valuation.grid_vehicle, "text", _L + "vehicle", default_visible=True),  # type: ignore[attr-defined]
     ColumnSpec(
         "vehiclePlate", Valuation.vehicle_plate, "text", _L + "plate", default_visible=True,
-        filter_builder=_plate_filter,
+        sort_column=Valuation.grid_plate_sort, filter_builder=_plate_filter,  # type: ignore[attr-defined]
     ),
     ColumnSpec("contactLabel", Valuation.contact_label, "text", _L + "contact", default_visible=True),
     ColumnSpec("mileage", Valuation.mileage, "number", _L + "mileage", default_visible=True),

@@ -7,6 +7,7 @@ valuation is a default column that sorts in byte order and filters in any spelli
 2026-12-15); anything outside the registry is 422; another Betrieb's valuation never shows (ADR-029)."""
 
 import datetime as dt
+import re
 import uuid
 from decimal import Decimal
 
@@ -94,6 +95,8 @@ def _value(spec, row: Valuation):
         return " ".join(p for p in (row.vehicle_make, row.vehicle_model, row.vehicle_trim) if p) or row.vehicle_vin
     if spec.api_name == "status":
         return derive_status(row)
+    if spec.api_name == "vehiclePlate":  # sorts as one spelling: «be-45.678» is «BE45678»
+        return re.sub(r"[\s.\-]", "", row.vehicle_plate.upper()) if row.vehicle_plate else None
     value = getattr(row, spec.column.key)
     return value.value if hasattr(value, "value") and not isinstance(value, (bool, Decimal)) else value
 
