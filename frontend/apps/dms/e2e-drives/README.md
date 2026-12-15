@@ -9,8 +9,8 @@ mechanism is ADR-367 in the Target Architecture.
 drives/            one file per drive, `<slice>-<day>.drive.ts`, the test titled in German (project «drives»)
 harness/           the harness's own tests in the browser it guards (project «harness»), no sign-in
 support/target.ts  the only addresses a drive may reach: staging's origin, or a loopback one
-support/users.ts   the three users; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
-support/drive.ts   signIn (through the login screen), step (a named step + its screenshot)
+support/users.ts   the three users, each with the start page they land on; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
+support/drive.ts   signIn (through the login screen), step (a named step + its screenshot), the `phone` window
 support/records.ts the records a run makes itself, under a name no other run has
 ```
 
@@ -55,9 +55,15 @@ report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-
 - Every action sits in a `step(page, testInfo, 'Satz auf Deutsch', …)`: the step guards the
   context first, and its title is the record's sentence. A password is never typed with
   `fill`, `type` or `press` (their titles name the value); `signIn` is the one way in.
-- Until the test Betrieb can be reset (KAN-962 PR-5), a drive finds the records of every run
-  before it: it makes the records it changes itself, under a run's own name (`records.ts`), and
-  only reads the seed's.
+- A second person works in a window of their own: a drive that names `phone` in its test gets a
+  phone-sized window (the technician's phone screens), guarded like `page`, signed in by that person.
+  The desk's window shows what it read last (data is fresh for 30 seconds), so after the other
+  person's work the drive reloads it, as the advisor would.
+- The test Betrieb is reset to its seed by KAN-962 (PR-7: the reset is asked for and carried out at
+  the next deploy), not between two drives. So a drive still makes the records it changes itself,
+  under a run's own name (`records.ts`), and only reads the seed's: it runs again before the reset.
+- What each drive covers of slice 1's checks is listed in that slice's index,
+  `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on
   Postgres (ADR-011). No test is deleted because a drive covers the same ground.
 - No drive calls the identAPI of auto-i-dat; the test Betrieb holds no connection to it.
