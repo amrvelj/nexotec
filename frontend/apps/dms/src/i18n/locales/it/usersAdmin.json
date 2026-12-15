@@ -57,6 +57,8 @@
   "correspondenceLanguageDefault": "Predefinita dell'azienda",
   "columns": {
     "name": "Nome",
+    "lastName": "Cognome",
+    "firstName": "Nome",
     "status": "Stato",
     "jobTitle": "Funzione",
     "access": "Accesso",

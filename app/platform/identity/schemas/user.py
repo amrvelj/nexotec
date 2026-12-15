@@ -205,6 +205,9 @@ class UserRead(CamelModel):
 class UserPage(CamelModel):
     items: list[UserAdminRead]
     next_cursor: str | None
+    # KAN-461 PR-4b: the list-query layer's capped count of the filtered list, as the grid shows it.
+    total: int
+    total_is_estimate: bool
 
 
 # --- Deactivation with the reassignment step (FR-A-37, D-A-35) ------------
