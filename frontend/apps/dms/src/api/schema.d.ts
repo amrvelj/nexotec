@@ -21724,6 +21724,10 @@ export interface components {
             items: components["schemas"]["UserAdminRead"][];
             /** Nextcursor */
             nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
         };
         /** UserPreferenceListRead */
         UserPreferenceListRead: {

@@ -1323,6 +1323,52 @@
       },
       {
         "defaultVisible": true,
+        "field": "accessRoles",
+        "labelKey": "usersAdmin.columns.access",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "usersAdmin.accessRole.platform_admin",
+            "value": "platform_admin"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.sales",
+            "value": "sales"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.aftersales",
+            "value": "aftersales"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.parts",
+            "value": "parts"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.inventory",
+            "value": "inventory"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.finance",
+            "value": "finance"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.technician",
+            "value": "technician"
+          },
+          {
+            "labelKey": "usersAdmin.accessRole.auditor",
+            "value": "auditor"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
         "field": "isDealerManager",
         "labelKey": "usersAdmin.columns.manager",
         "operators": [
@@ -1331,6 +1377,32 @@
         "options": null,
         "sortable": true,
         "type": "boolean"
+      },
+      {
+        "defaultVisible": true,
+        "field": "otherDealerships",
+        "labelKey": "usersAdmin.columns.otherDealerships",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "primaryLocation",
+        "labelKey": "usersAdmin.columns.primaryLocation",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
       },
       {
         "defaultVisible": true,
@@ -1445,6 +1517,32 @@
         "defaultVisible": false,
         "field": "employeeNumber",
         "labelKey": "usersAdmin.columns.employeeNumber",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "lineManager",
+        "labelKey": "usersAdmin.columns.lineManager",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "additionalLocations",
+        "labelKey": "usersAdmin.columns.additionalLocations",
         "operators": [
           "contains",
           "equals",
@@ -1600,6 +1698,32 @@
         "defaultVisible": false,
         "field": "signatureBlock",
         "labelKey": "usersAdmin.columns.signatureBlock",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "createdBy",
+        "labelKey": "usersAdmin.columns.createdBy",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "updatedBy",
+        "labelKey": "usersAdmin.columns.updatedBy",
         "operators": [
           "contains",
           "equals",

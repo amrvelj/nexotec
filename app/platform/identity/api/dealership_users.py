@@ -181,15 +181,23 @@ def list_users(
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
-    # U-03 / ADR-060: every stored column the screen shows sorts and filters (`services/user_grid.py`).
+    # U-03 / U-10 / ADR-060: every column the screen shows sorts and filters (`services/user_grid.py`).
+    # «Weitere Betriebe» sorts and filters over what this reader may see (KAN-199).
+    visible = user_reads_service.visible_sister_dealerships(db, viewer_id=principal.user_id, viewer_roles=principal.roles)
+    columns = user_grid.user_columns(visible_dealership_ids=visible)
     query = parse_list_query(
-        user_grid.USER_COLUMNS, filters=filter, sort=sort, default_sort=user_grid.DEFAULT_USER_SORT,
-        limit=limit, cursor=cursor,
+        columns, filters=filter, sort=sort, default_sort=user_grid.DEFAULT_USER_SORT, limit=limit, cursor=cursor
     )
-    rows, next_cursor = user_reads_service.list_users(
-        db, dealership_id=dealership_id, role=role, status=status, query=query, q=q
+    rows, next_cursor, total, total_is_estimate = user_reads_service.list_users(
+        db, dealership_id=dealership_id, role=role, status=status, query=query, q=q,
+        other_dealerships=user_grid.other_dealerships_expression(columns),
     )
-    return UserPage(items=user_reads_service.user_reads(db, rows, viewer_id=principal.user_id, viewer_roles=principal.roles), next_cursor=next_cursor)
+    return UserPage(
+        items=user_reads_service.user_reads(db, rows, viewer_id=principal.user_id, viewer_roles=principal.roles),
+        next_cursor=next_cursor,
+        total=total,
+        total_is_estimate=total_is_estimate,
+    )
 
 
 # --- The deactivation step, the signature image (KAN-200; locations moved to api/locations.py, KAN-204)

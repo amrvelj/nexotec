@@ -87,7 +87,8 @@ type Chip = 'all' | UserStatus
  * fields and the default columns are the served schema's (`…/users/grid-schema`); a
  * column keeps its id (saved layouts name it) and says its schema field as `sortField`.
  * Each filter is sent as `filter=field:op[:value]`, beside the status chip and the search.
- * The columns worked out from other records (access, sites, colleagues' names) do not sort.
+ * Every column sorts and filters (U-10), those worked out from other records too (access,
+ * sites, colleagues' names, the other Betriebe - the last over what the reader may see).
  */
 export function UsersListPage() {
   const { t, i18n } = useTranslation()
@@ -202,6 +203,8 @@ export function UsersListPage() {
   })
 
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
+  const total = data?.pages[0]?.total ?? null
+  const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
   const locationName = useMemo(() => {
     const byId = new Map((locations.data?.items ?? []).map((l) => [l.id, l.name]))
     return (id: string | null | undefined) => (id ? (byId.get(id) ?? '—') : '—')
@@ -314,7 +317,8 @@ export function UsersListPage() {
           if (!primary) return '—'
           return rest.length > 0 ? `${accessRoleLabel(t, primary)} +${rest.length}` : accessRoleLabel(t, primary)
         },
-        meta: { exportValue: (row) => row.accessRoles.map((r) => accessRoleLabel(t, r)).join(', ') },
+        // Sorted by the codes the cell shows (`platform_admin` left out), filtered by role.
+        meta: { sortField: 'accessRoles', exportValue: (row) => row.accessRoles.map((r) => accessRoleLabel(t, r)).join(', ') },
       },
       {
         id: 'manager',
@@ -323,9 +327,16 @@ export function UsersListPage() {
         meta: { sortField: 'isDealerManager', exportValue: (row) => (row.isDealerManager ? t('common.yes') : t('common.no')) },
       },
       // KAN-407 (ADR-060): the sister Betriebe the user also works in, as far
-      // as the reader may see them (KAN-199); derived, so not sortable.
-      text('otherDealerships', t('usersAdmin.columns.otherDealerships'), (row) => row.otherDealershipNames?.join(', '), true),
-      text('primaryLocation', t('usersAdmin.columns.primaryLocation'), (row) => (row.primaryLocationId ? locationName(row.primaryLocationId) : null), true),
+      // as the reader may see them (KAN-199) - the server sorts and filters
+      // over the same ones.
+      text('otherDealerships', t('usersAdmin.columns.otherDealerships'), (row) => row.otherDealershipNames?.join(', '), true, 'otherDealerships'),
+      text(
+        'primaryLocation',
+        t('usersAdmin.columns.primaryLocation'),
+        (row) => (row.primaryLocationId ? locationName(row.primaryLocationId) : null),
+        true,
+        'primaryLocation',
+      ),
       {
         id: 'lastLogin',
         header: t('usersAdmin.columns.lastLogin'),
@@ -349,9 +360,19 @@ export function UsersListPage() {
       text('directDial', t('usersAdmin.columns.directDial'), (row) => row.directDial, false, 'directDial'),
       text('department', t('usersAdmin.columns.department'), (row) => row.department, false, 'department'),
       text('employeeNumber', t('usersAdmin.columns.employeeNumber'), (row) => row.employeeNumber, false, 'employeeNumber'),
-      text('lineManager', t('usersAdmin.columns.lineManager'), (row) => (row.lineManagerUserId ? colleagueName(row.lineManagerUserId) : null)),
-      text('additionalLocations', t('usersAdmin.columns.additionalLocations'), (row) =>
-        (row.additionalLocationIds ?? []).map(locationName).join(', '),
+      text(
+        'lineManager',
+        t('usersAdmin.columns.lineManager'),
+        (row) => (row.lineManagerUserId ? colleagueName(row.lineManagerUserId) : null),
+        false,
+        'lineManager',
+      ),
+      text(
+        'additionalLocations',
+        t('usersAdmin.columns.additionalLocations'),
+        (row) => (row.additionalLocationIds ?? []).map(locationName).join(', '),
+        false,
+        'additionalLocations',
       ),
       text('employmentStatus', t('usersAdmin.columns.employmentStatus'), (row) => employmentStatusLabel(t, row.employmentStatus), false, 'employmentStatus'),
       text('salesAdvisorCode', t('usersAdmin.columns.salesAdvisorCode'), (row) => row.salesAdvisorCode, false, 'salesAdvisorCode'),
@@ -381,9 +402,9 @@ export function UsersListPage() {
       ),
       text('signatureBlock', t('usersAdmin.columns.signatureBlock'), (row) => row.signatureBlock?.replace(/\s*\n\s*/g, ' · '), false, 'signatureBlock'),
       // ADR-060: who created and last changed the row are stored too (by id;
-      // shown by name, not sortable — the API sorts no actor column).
-      text('createdBy', t('usersAdmin.columns.createdBy'), (row) => (row.createdBy ? colleagueName(row.createdBy) : null)),
-      text('updatedBy', t('usersAdmin.columns.updatedBy'), (row) => (row.updatedBy ? colleagueName(row.updatedBy) : null)),
+      // shown, sorted and filtered by the name).
+      text('createdBy', t('usersAdmin.columns.createdBy'), (row) => (row.createdBy ? colleagueName(row.createdBy) : null), false, 'createdBy'),
+      text('updatedBy', t('usersAdmin.columns.updatedBy'), (row) => (row.updatedBy ? colleagueName(row.updatedBy) : null), false, 'updatedBy'),
       {
         id: 'createdAt',
         header: t('usersAdmin.columns.createdAt'),
@@ -399,8 +420,8 @@ export function UsersListPage() {
     ]
   }, [t, locale, locationName, colleagueName, dealershipId])
 
-  // A header sorts when the served registry sorts its field; a stored column's default
-  // visibility is the registry's, a column worked out on the screen keeps its own.
+  // A header sorts when the served registry sorts its field, and every column names one (U-10);
+  // its default visibility is the registry's.
   const servedColumns: GridColumnDef<UserAdminRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
     return columns.map((c) => {
@@ -548,8 +569,8 @@ export function UsersListPage() {
           onLoadMore={() => fetchNextPage()}
           error={(isError || schemaFailed) && !forbidden ? t('usersAdmin.loadError') : null}
           onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-          total={null}
-          totalIsEstimate={false}
+          total={total}
+          totalIsEstimate={totalIsEstimate}
           isFiltered={isFiltered}
           columnLayout={columnLayout}
           onColumnLayoutChange={gridPrefs.setColumnLayout}

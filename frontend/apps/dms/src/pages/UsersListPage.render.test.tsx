@@ -7,6 +7,7 @@ import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status, type FakeBackend } from '../test/fakeBackend'
 import { location } from '../test/fixtures'
 import { UsersListPage } from './UsersListPage'
+import gridSchemas from '../api/gridSchemas.json'
 import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../test/savedViewUrl'
 
 // KAN-200 — Dealer Administration › Users: the list shows each person's
@@ -88,6 +89,8 @@ function routes() {
 }
 
 /** The list's own requests (50 a page) — the colleagues' pickers read the same endpoint 100 a page. */
+const SCHEMA_FIELDS = gridSchemas['/v1/dealerships/{dealership_id}/users'].fields.map((f) => f.field)
+
 function listCalls(backend: FakeBackend) {
   return backend.callsTo(/\/dealerships\/dealership-1\/users$/, 'GET').filter((c) => c.params.get('limit') === '50')
 }
@@ -495,19 +498,30 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
     )
   })
 
-  it('sorts every stored column on the server, the signature included; a worked-out one does not sort', async () => {
+  it('sorts every column on the server, the worked-out ones too (U-10)', async () => {
     const ui = userEvent.setup()
     const backend = installFakeBackend(routes())
     renderWithProviders(<UsersListPage />, { route: '/administration/users' })
     await screen.findByText('Anna Keller')
 
-    // «Zugriff» is the access roles' badge, worked out on the screen: no sort.
-    expect(screen.getByRole('columnheader', { name: i18n.t('usersAdmin.columns.access') })).not.toHaveAttribute('aria-sort')
-    const signature = i18n.t('usersAdmin.columns.signature')
+    // Every column on: the panel lists each one by its header.
     await ui.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
-    await ui.click(screen.getByRole('checkbox', { name: new RegExp(`^${signature}$`) }))
-    await ui.click(screen.getByRole('columnheader', { name: new RegExp(signature) }))
-    await waitFor(() => expect(listCalls(backend).at(-1)?.params.get('sort')).toBe('hasSignatureImage:asc'))
+    for (const box of screen.getAllByRole('checkbox') as HTMLInputElement[]) {
+      if (!box.checked && !box.disabled) await ui.click(box)
+    }
+    await ui.keyboard('{Escape}')
+
+    const sent = new Set<string>()
+    const headers = screen.getAllByRole('columnheader').filter((h) => (h.textContent ?? '').trim() !== '')
+    for (const header of headers) {
+      expect(header, header.textContent ?? '').toHaveAttribute('aria-sort')
+      const before = listCalls(backend).length
+      await ui.click(header)
+      await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(before))
+      sent.add((listCalls(backend).at(-1)?.params.get('sort') ?? '').split(':')[0])
+    }
+    // Each header sorts its own field; «Vorname» is the Name column's second key, its own sort a saved view's.
+    expect([...sent].sort()).toEqual(SCHEMA_FIELDS.filter((f) => f !== 'firstName').sort())
   })
 
   it('sends a filter from the URL beside the status chip, and drops one the schema does not offer', async () => {

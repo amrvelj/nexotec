@@ -247,7 +247,8 @@ transaction) — and never change it.
   question, has the board Status **Attended Session** and the property «Attended Session» = Yes. Only Anto starts
   it: at the desk, where `/ticket` builds all of it in an attended mode, or in words in a session that is not attended
   (a cloud session, a project thread), where `/ticket` builds only the parts that need no desk and puts the ticket
-  back in the Status for the rest (his ruling of 2026-12-05). No scheduled run picks it (the daily
+  back in the Status for the rest (his ruling of 2026-12-05) - in a project thread, which pushes nothing (KAN-1093),
+  that build happens in a cloud session the thread hands the plan to. No scheduled run picks it (the daily
   runs carry that rule in their own prompts, which are not in the repository). **Anto Review** holds questions
   only. How a session parks a ticket there: `/ticket`, «3. Re-verify, then plan», **Needs Anto at the desk**.
 - `scripts/dev/check` runs the `config` lane whenever `.claude/`, `CLAUDE.md`, `scripts/dev/` or

@@ -75,8 +75,11 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    him what it cannot do there (the hook denies a preserved or setup edit; his sign-in,
    password or click stays his), then builds only the parts that need no desk (Status → In
    Progress meanwhile, the property stays Yes) and parks the rest again as **Needs Anto at the
-   desk** says. A ticket in the column only because Anto asked to watch it is built in the
-   thread he asked in, because he watches there; the hand-over says so and he can correct it.
+   desk** says. A project thread pushes nothing (§1, KAN-1093): there those parts are planned
+   and the build is handed to a cloud session. A ticket in the column only because Anto asked
+   to watch it is built in the session he asked in, because he watches there (a project thread:
+   planned there, built in a cloud session he can follow); the hand-over says so and he can
+   correct it.
    A scheduled run's prompt is never his asking. Whether the session is attended: the `Mode`
    line of `scripts/dev/gate status` prints the permission mode the Bash hook was last told (it
    is not established that it follows a change Anto makes while the session runs); a scheduled

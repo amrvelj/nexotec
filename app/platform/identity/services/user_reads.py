@@ -11,9 +11,10 @@ import datetime as dt
 import uuid
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import or_, select, union
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, undefer, with_expression
 
 from app.core.auth import AccessRole
 from app.core.config import get_settings
@@ -21,6 +22,9 @@ from app.core.errors import NotFoundError
 from app.core.list_query import ListQuery, run_list_query
 from app.core.tenancy import get_or_404
 from app.core.text_collation import TextSortKey
+from app.platform.identity.models import (
+    user_grid_columns,  # noqa: F401 - attaches the Users list's worked-out columns to User
+)
 from app.platform.identity.models.auth_token import AuthToken, AuthTokenKind
 from app.platform.identity.models.dealership_membership import DealershipMembership
 from app.platform.identity.models.user import User, UserStatus
@@ -111,8 +115,9 @@ def list_users(
     role: str | None,
     status: UserStatus | None,
     query: ListQuery,
+    other_dealerships: Any,
     q: str | None = None,
-) -> tuple[list[User], str | None]:
+) -> tuple[list[User], str | None, int, bool]:
     """The Users screen's list (KAN-200): filtered by role, status and the
     search box, ANDed with the grid's `filter` predicates and sorted by any
     registry field (KAN-461 PR-4b, `services/user_grid.py`), inside the
@@ -127,11 +132,17 @@ def list_users(
         # KAN-200: the Users screen's search box — name or address.
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(User.first_name.ilike(like), User.last_name.ilike(like), User.email.ilike(like)))
-    rows, next_cursor, _total, _estimate = run_list_query(
+    # The next page's cursor reads each sorted worked-out value from the last row: loaded with the
+    # page, never lazily; «Weitere Betriebe» is the reader's own (`user_grid.user_columns`).
+    worked_out = {field.column.key for field in query.sort_fields if field.column.key.startswith("grid_")}
+    stmt = stmt.options(
+        *(undefer(getattr(User, key)) for key in worked_out - {"grid_other_dealerships"}),
+        with_expression(User.grid_other_dealerships, other_dealerships),  # type: ignore[attr-defined]
+    )
+    return run_list_query(
         db, stmt, model=User, scope=[User.tenant_id == dealership_id], query=query,
         count_threshold=get_settings().count_exact_threshold,
     )
-    return rows, next_cursor
 
 
 def list_dealer_manager_emails(db: Session, *, dealership_id: uuid.UUID) -> list[str]:
@@ -359,6 +370,33 @@ def user_read(
     return user_reads(db, [user], viewer_id=viewer_id, viewer_roles=viewer_roles)[0]
 
 
+def visible_sister_dealerships(
+    db: Session, *, viewer_id: uuid.UUID | None, viewer_roles: frozenset[AccessRole]
+) -> set[uuid.UUID] | None:
+    """KAN-199/KAN-407: the Betriebe whose memberships the reader may see on the Users screen -
+    None for platform staff (every one); for anyone else the Betriebe they manage themselves (the
+    home through `User.is_dealer_manager`, a sister through its membership's own flag). The cell
+    («Weitere Betriebe»), its sort and its filter all read through this (KAN-461 PR-4b)."""
+
+    if AccessRole.PLATFORM_ADMIN in viewer_roles:
+        return None
+    viewer = db.get(User, viewer_id) if viewer_id is not None else None
+    managed: set[uuid.UUID] = set()
+    if viewer is not None:
+        if viewer.is_dealer_manager:
+            managed.add(viewer.tenant_id)
+        managed |= set(
+            db.scalars(
+                select(DealershipMembership.dealership_id).where(
+                    DealershipMembership.user_id == viewer.id,
+                    DealershipMembership.is_dealer_manager.is_(True),
+                    membership_is_active(),
+                )
+            ).all()
+        )
+    return managed
+
+
 def _other_dealership_names(
     db: Session, *, user_ids: list[uuid.UUID], viewer_id: uuid.UUID | None, viewer_roles: frozenset[AccessRole]
 ) -> dict[uuid.UUID, list[str]]:
@@ -377,22 +415,9 @@ def _other_dealership_names(
         .where(DealershipMembership.user_id.in_(user_ids), membership_is_active())
         .order_by(TextSortKey(Dealership.legal_name), Dealership.id)
     ).all()
-    if AccessRole.PLATFORM_ADMIN not in viewer_roles:
-        viewer = db.get(User, viewer_id) if viewer_id is not None else None
-        managed: set[uuid.UUID] = set()
-        if viewer is not None:
-            if viewer.is_dealer_manager:
-                managed.add(viewer.tenant_id)
-            managed |= set(
-                db.scalars(
-                    select(DealershipMembership.dealership_id).where(
-                        DealershipMembership.user_id == viewer.id,
-                        DealershipMembership.is_dealer_manager.is_(True),
-                        membership_is_active(),
-                    )
-                ).all()
-            )
-        rows = [row for row in rows if row.dealership_id in managed]
+    visible = visible_sister_dealerships(db, viewer_id=viewer_id, viewer_roles=viewer_roles)
+    if visible is not None:
+        rows = [row for row in rows if row.dealership_id in visible]
     names: dict[uuid.UUID, list[str]] = {}
     for user_id, _dealership_id, name in rows:
         names.setdefault(user_id, []).append(name)
