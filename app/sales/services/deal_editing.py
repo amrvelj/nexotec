@@ -50,6 +50,11 @@ def apply_vehicle_and_pricing_changes(
     elif changes.get("vehicle_source") == "stock":
         # Path A replaces Path B — a stock car carries no configuration.
         _clear_configuration(deal)
+    if changes.get("vehicle_source", deal.vehicle_source) == "stock":
+        # KAN-1167: a stock car's name is Stock's fact; the snapshot freeze below copies it
+        # through inventory.public. A `vehicleLabel` sent for a stock car is ignored, so a
+        # client can neither leave the deal nameless nor name another car.
+        changes.pop("vehicle_label", None)
 
     for field, value in changes.items():
         setattr(deal, field, value)

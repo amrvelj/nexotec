@@ -153,6 +153,9 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
         # contract's stock_item_id — read with the price the offer freezes
         # anyway, so no new hop (rule 11).
         "stockNumber": item.stock_number,
+        # KAN-1167: the car's name, a fact Stock owns (its configuration's label, ADR-117 (2)):
+        # Sales copies it onto the deal when the car is chosen, never the client's text.
+        "vehicleLabel": item.vehicle_label,
         "basePrice": base_price,
         "listPrice": item.list_price,
         "effectivePrice": item.effective_price,
