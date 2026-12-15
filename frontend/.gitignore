@@ -34,4 +34,6 @@ apps/dms/e2e-layout/results
 # KAN-1010: a test drive's results and its record (screenshots of each named step) stay local
 apps/dms/e2e-drives/results
 apps/dms/e2e-drives/record
+# KAN-1177: the same screenshots as plain files beside steps.json, for the nightly run to read
+apps/dms/e2e-drives/steps
 apps/dms/test-results

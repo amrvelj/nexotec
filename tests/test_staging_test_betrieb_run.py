@@ -656,22 +656,84 @@ def test_main_does_not_deploy_staging_from_a_local_run(monkeypatch, capsys):
     ("argv", "hook", "missing", "says"),
     [
         (["--base-url", "https://dms.nexotec.ch"], None, None, "is not staging"),
+        (["--ask-for-reset", "--base-url", "https://dms.nexotec.ch"], None, None, "is not staging"),
+        (["--ask-for-reset"], None, "DMS_TEST_BETRIEB_SELLER_PASSWORD", "Not set: DMS_TEST_BETRIEB_SELLER_PASSWORD"),
         ([], None, "DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD", "Not set: DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD"),
         ([], "https://api.render.com/deploy/srv-other?key=Zq3SecretDeployKey", None, "is not the deploy hook"),
     ],
-    ids=["foreign base URL", "a password missing", "another service's hook"],
+    ids=[
+        "foreign base URL",
+        "only asking, foreign base URL",
+        "only asking, a password missing",
+        "a password missing",
+        "another service's hook",
+    ],
 )
 def test_main_refuses_a_wrong_setting_before_any_call(monkeypatch, capsys, argv, hook, missing, says):
     _environment(monkeypatch, hook)
     if missing:
         monkeypatch.delenv(missing)
     caught = _caught_run(monkeypatch)
+    monkeypatch.setattr(run_script, "ask_for_reset_only", lambda api, passwords: pytest.fail("refused first"))
 
     assert run_script.main(argv) == 2
 
     assert caught == {}
     err = capsys.readouterr().err
     assert says in err and "Zq3SecretDeployKey" not in err
+
+
+def test_ask_for_reset_only_asks_for_it_and_the_next_deploy_carries_it_out(seed, catalogue, db_session, client):
+    # KAN-1177: the nightly run ends so after its drives; asked twice (the robot after each merge,
+    # KAN-1171, asks too), the one open request answers.
+    seed()
+    lines: list[str] = []
+    contracts = len(db_session.scalars(select(SalesContract)).all())  # the seed's samples have some
+
+    run_script.ask_for_reset_only(run_script.Api(client), dict(PASSWORDS), report=lines.append)
+    run_script.ask_for_reset_only(run_script.Api(client), dict(PASSWORDS), report=lines.append)
+
+    (betrieb,) = _test_betriebe(db_session)
+    assert betrieb.status == DealershipStatus.ACTIVE
+    requests = db_session.scalars(select(TestDealershipReset)).all()
+    assert [(r.dealership_id, r.archived_at) for r in requests] == [(betrieb.id, None)]
+    assert lines[-1] == run_script.NO_DEPLOY_ASKED
+    assert len(db_session.scalars(select(SalesContract)).all()) == contracts  # nothing sold
+
+    seed()  # the next deploy
+
+    archived, new = _test_betriebe(db_session)
+    assert (archived.id, archived.status, new.status) == (
+        betrieb.id,
+        DealershipStatus.OFFBOARDED,
+        DealershipStatus.ACTIVE,
+    )
+
+
+def test_main_asking_for_the_reset_only_starts_no_deploy_even_with_the_hook(monkeypatch, capsys):
+    _environment(monkeypatch, HOOK)
+    caught = _caught_run(monkeypatch)
+    asked: list[dict[str, str]] = []
+    monkeypatch.setattr(run_script, "ask_for_reset_only", lambda api, passwords: asked.append(passwords))
+    monkeypatch.setattr(run_script, "render_deploy", lambda hook: pytest.fail("no deploy when only asking"))
+
+    assert run_script.main(["--ask-for-reset"]) == 0
+
+    assert asked == [PASSWORDS] and caught == {}
+    assert "Zq3SecretDeployKey" not in capsys.readouterr().out
+
+
+def test_main_asking_for_the_reset_only_says_why_it_stopped(monkeypatch, capsys):
+    _environment(monkeypatch, None)
+
+    def stopped(api, passwords):
+        raise run_script.RunStopped("Signing in as the Geschäftsführer: refused.")
+
+    monkeypatch.setattr(run_script, "ask_for_reset_only", stopped)
+
+    assert run_script.main(["--ask-for-reset"]) == 1
+
+    assert "The run stopped. Signing in as the Geschäftsführer: refused." in capsys.readouterr().err
 
 
 # --- what it knows of the seed --------------------------------------------------------------------------

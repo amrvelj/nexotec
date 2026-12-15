@@ -11,6 +11,8 @@ harness/           the harness's own tests in the browser it guards (project «h
 support/target.ts  the only addresses a drive may reach: staging's origin, or a loopback one
 support/users.ts   the three users, each with the start page they land on; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
 support/drive.ts   signIn (through the login screen), step (a named step + its screenshot), the `phone` and `colleague` windows
+support/stepShots.ts the reporter that writes each step's screenshot as a file beside steps.json (KAN-1177)
+support/reportFolder.ts a reporter's folder, resolved against the config file wherever the run was started
 support/records.ts the records a run makes itself, under a name no other run has
 ```
 
@@ -54,6 +56,13 @@ reads the exit code first.
 
 The record — each named step in plain words, green or red, with its screenshot — is the HTML
 report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-drives/record`.
+The same screenshots are written as files to `e2e-drives/steps/` (not committed, written afresh by
+each run): `steps.json` lists every drive with its result and its steps, each step with its
+screenshot `<NN drive>/<MM step>.png`, a red drive's screenshots as `failed-<k>.png` and a picture
+no step claims as `extra-<k>.png`. That is
+what the nightly run reads (KAN-1177). A step's screenshot waits up to ten seconds for the screen
+to settle (no loader, busy button or skeleton), then is taken as the screen stands. The secret scan
+reads that folder too.
 
 ## Writing one
 
@@ -76,7 +85,13 @@ report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-
   KAN-962 (`scripts/staging_test_betrieb_run.py`) sells from the same offer and resets afterwards
   through staging's deploy hook (`DMS_STAGING_DEPLOY_HOOK_URL`); when it finds the offer used it
   resets first, or, without the hook, stops and says the Betrieb waits for its reset. So on
-  staging: that run first, which leaves a fresh Betrieb, then the drives.
+  staging, with the deploy hook: that run first, which leaves a fresh Betrieb, then the drives.
+  Without the hook that run stops before the reset and the sale stops red as above.
+- Every night a scheduled session does exactly that on staging, then asks for the reset
+  (`scripts/staging_test_betrieb_run.py --ask-for-reset`, no deploy: the next one carries it out),
+  looks at each step's screenshot and files what it finds straight into the Backlog (KAN-1177,
+  `.claude/skills/staging-nightly/`). A run that uses the Betrieb up leaves it asked for its reset,
+  so the next run, the nightly one or the robot after each merge (KAN-1171), finds a fresh one.
 - What each drive covers of slice 1's checks is listed in that slice's index,
   `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on

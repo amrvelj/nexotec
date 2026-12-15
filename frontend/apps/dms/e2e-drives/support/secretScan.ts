@@ -9,7 +9,8 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Reporter, TestCase, TestError, TestResult, TestStep } from '@playwright/test/reporter'
+import type { FullConfig, Reporter, TestCase, TestError, TestResult, TestStep } from '@playwright/test/reporter'
+import { reportFolder } from './reportFolder'
 import { USERS } from './users'
 
 /** The files under `folders` that hold one of `secrets`, as paths. Missing folders hold nothing. */
@@ -51,8 +52,15 @@ export function drivePasswords(env: Record<string, string | undefined>): string[
 export default class SecretScan implements Reporter {
   private readonly secrets = drivePasswords(process.env)
   private readonly leaks: string[] = []
+  private folders: string[]
 
-  constructor(private readonly options: { folders: string[] }) {}
+  constructor(private readonly options: { folders: string[] }) {
+    this.folders = options.folders
+  }
+
+  onBegin(config: FullConfig): void {
+    this.folders = this.options.folders.map((folder) => reportFolder(config, folder))
+  }
 
   printsToStdio(): boolean {
     return false
@@ -85,13 +93,13 @@ export default class SecretScan implements Reporter {
   // Reporters end one after the other, in the order of the config: listed after the HTML reporter,
   // this one runs once the record is written. Its answer sets the run's status, and with it the exit
   // code - not the record, which was written before and may still show the tests green. Whatever
-  // keeps or publishes a record (the robot, PR-2) reads the exit code and this message first.
+  // keeps or publishes a record (the nightly run, KAN-1177) reads the exit code and this message first.
   async onEnd(): Promise<{ status: 'failed' } | undefined> {
-    const leaks = [...this.leaks, ...filesHolding(this.options.folders, this.secrets)]
+    const leaks = [...this.leaks, ...filesHolding(this.folders, this.secrets)]
     if (leaks.length === 0) return undefined
     console.error(
       `A password of the test Betrieb is in this run's record (${leaks.join('; ')}). ` +
-        'Delete e2e-drives/record and e2e-drives/results; do not keep or publish them.',
+        'Delete e2e-drives/record, e2e-drives/results and e2e-drives/steps; do not keep or publish them.',
     )
     return { status: 'failed' }
   }
