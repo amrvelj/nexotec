@@ -8,10 +8,11 @@
 // What it checks, on the screen and in German (the slice-1 index, tests/aftersales/
 // test_slice1_acceptance_checks.py, names the checks it covers):
 //   - a package from the Betrieb's catalogue brings its labour with its time, priced at the
-//     category's rate, and the price says who entered it (check 44);
-//   - the customer's yes at the desk makes the order «Angenommen» and says how, who and when (check 4);
-//   - the phone finds the order of a car in the house, shows no price (check 25), and «Fertig» ends
-//     the running clock (check 28);
+//     category's rate (the seed's «Mechanik», CHF 165.00), and the price says who entered it (check 44);
+//   - the customer's yes at the desk makes the order «Angenommen» instead of «Entwurf» and says how,
+//     who and when (check 4);
+//   - the phone finds the order of a car in the house, shows no «CHF» from the search to «Fertig»
+//     (check 25), and «Fertig» ends the running clock (check 28);
 //   - the work needs its check («Prüfung nötig» in the package), the check is saved as passed with
 //     its name;
 //   - «Rechnungsbereit» waits for the time to bill and says so; once set, the package shows the
@@ -20,7 +21,7 @@
 // What it leaves: one car and one order of its own at «Rechnungsbereit», the car still in the house,
 // until the Betrieb's next reset (KAN-962).
 
-import type { Locator } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
 import { runVin } from '../support/records'
 
@@ -28,10 +29,14 @@ import { runVin } from '../support/records'
 // an hour, category «Mechanik», «Prüfung nötig».
 const PACKAGE = 'Bremsbeläge vorne ersetzen'
 const LABOUR = 'Bremsbeläge und Bremsscheiben vorne ersetzen'
+// The seed's net rate of «Mechanik» (LABOUR_RATES there), as the position's «Preis netto» shows it.
+const MECHANIK_RATE = 'CHF 165.00'
 
 test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, phone }, testInfo) => {
   const vin = runVin(Date.now())
   const main = page.getByRole('main')
+  // The badges under the order's title: the order's state, then the workshop's.
+  const badges = main.getByText(`${vin} · Laura Muster`, { exact: true }).locator('xpath=../following-sibling::div[1]')
   let orderNumber = ''
   let orderTotal = ''
 
@@ -57,7 +62,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     const number = main.getByText(/^SA-\d{4}-\d{5}$/)
     await expect(number).toBeVisible()
     orderNumber = (await number.textContent())?.trim() ?? ''
-    await expect(main.getByText('Entwurf', { exact: true })).toBeVisible()
+    await expect(badges.getByText('Entwurf', { exact: true })).toBeVisible()
   })
 
   await step(page, testInfo, `Er legt die Gruppe «${PACKAGE}» an`, async () => {
@@ -83,8 +88,9 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     const row = main.getByRole('row', { name: new RegExp(LABOUR) })
     await expect(row.getByText('nach Zeit · Mechanik')).toBeVisible()
     await expect(row.getByText(/^Preis erfasst von Claude Geschäftsführer, \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/)).toBeVisible()
-    await expect(row.getByRole('cell', { name: '1 h', exact: true })).toBeVisible()
-    await expect(row.getByRole('cell', { name: /^CHF \d+\.\d{2}$/ }).first()).toBeVisible()
+    // Art, Bezeichnung, Menge, Preis netto: an hour at the category's rate (check 44).
+    await expect(row.getByRole('cell').nth(2)).toHaveText('1 h')
+    await expect(row.getByRole('cell').nth(3)).toHaveText(MECHANIK_RATE)
     // The order's total for the customer, to compare with the package once it is made (check 14).
     orderTotal = await amountBeside(main, 'Total')
   })
@@ -98,7 +104,9 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await dialog.getByRole('button', { name: 'Speichern' }).click()
     await expect(dialog).toBeHidden()
     await expect(main.getByText(/^Angenommen am Schalter · Claude Geschäftsführer · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/)).toBeVisible()
-    await expect(main.getByText('Angenommen', { exact: true }).first()).toBeVisible()
+    // Check 4: the order itself is accepted now, no longer a draft.
+    await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
+    await expect(badges.getByText('Entwurf', { exact: true })).toHaveCount(0)
   })
 
   await step(page, testInfo, 'Das Fahrzeug kommt mit 42180 km', async () => {
@@ -107,6 +115,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
     await expect(arrival).toBeHidden()
+    await expect(badges.getByText('Fahrzeug ist da', { exact: true })).toBeVisible()
     await expect(main.getByRole('button', { name: 'Fahrzeug ist da' })).toBeDisabled()
   })
 
@@ -119,18 +128,19 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await phone.getByLabel('Fahrzeug im Haus suchen').fill(orderNumber)
     const card = phone.getByRole('button', { name: new RegExp(`${orderNumber} ${PACKAGE}`) })
     await expect(card.getByText('0 von 1 Positionen erledigt')).toBeVisible()
+    await expectNoPrice(phone)
     await card.click()
     await expect(phone.getByRole('heading', { name: PACKAGE })).toBeVisible()
     await expect(phone.getByText(`${vin} · ${orderNumber}`)).toBeVisible()
     await expect(phone.getByText(LABOUR)).toBeVisible()
-    // Check 25: no price anywhere on his screens.
-    await expect(phone.getByText(/CHF/)).toHaveCount(0)
+    await expectNoPrice(phone)
   })
 
   await step(phone, testInfo, 'Er stempelt ein', async () => {
     await phone.getByRole('button', { name: 'Start' }).click()
     await expect(phone.getByRole('button', { name: /^Stopp · \d{2}:\d{2}$/ })).toBeVisible()
     await expect(phone.getByText(new RegExp(`^${LABOUR} · \\d{2}:\\d{2}–läuft$`))).toBeVisible()
+    await expectNoPrice(phone)
   })
 
   await step(phone, testInfo, 'Er meldet die Arbeit fertig: die Uhr hält an', async () => {
@@ -140,12 +150,13 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     // Check 28: «Fertig» ends the clock - today's time of the group has an end, none runs.
     await expect(phone.getByText(new RegExp(`^${LABOUR} · \\d{2}:\\d{2}–\\d{2}:\\d{2} · \\d+ min$`))).toBeVisible()
     await expect(phone.getByText(/läuft/)).toHaveCount(0)
+    await expectNoPrice(phone)
   })
 
   await step(page, testInfo, 'Am Schalter: die Arbeit ist erledigt, die Kontrolle steht an', async () => {
     // The desk's window shows what it read last; the advisor opens the order afresh.
     await page.reload()
-    await expect(main.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
+    await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
     await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
     await expect(main.getByText(/^Erledigt: Claude Werkstatt, \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeVisible()
     await expect(main.getByText('Noch keine Qualitätskontrolle.')).toBeVisible()
@@ -157,7 +168,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(dialog.getByRole('radio', { name: 'Bestanden', exact: true })).toBeChecked()
     await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
     await expect(dialog).toBeHidden()
-    await expect(main.getByText('Kontrolliert', { exact: true })).toBeVisible()
+    await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
     await expect(main.getByText('Bestanden', { exact: true })).toBeVisible()
     await expect(main.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
   })
@@ -188,8 +199,9 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(main.getByText(/^Datum der Arbeit: \d{2}\.\d{2}\.\d{4}$/)).toBeVisible()
     await expect(main.getByText(/^Rechnungsempfänger: Laura Muster, Musterweg 5, 3012 Bern/)).toBeVisible()
     await expect(main.getByText(new RegExp(`^Fahrzeug: ohne Kontrollschild, VIN ${vin}, Kilometerstand 42['’]180 km$`))).toBeVisible()
-    // The car waits for its customer; the order cannot be changed any more.
-    await expect(main.getByText('Abholbereit', { exact: true })).toBeVisible()
+    // The order is ready for billing and the car waits for its customer; nothing can be changed.
+    await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
+    await expect(badges.getByText('Abholbereit', { exact: true })).toBeVisible()
     await expect(main.getByRole('button', { name: 'Antwort erfassen' })).toBeDisabled()
   })
 })
@@ -203,4 +215,9 @@ async function amountBeside(scope: Locator, label: string): Promise<string> {
   const amount = /CHF [\d'’]+\.\d{2}/.exec(line)?.[0]
   expect(amount, `the amount beside «${label}»`).toBeTruthy()
   return amount ?? ''
+}
+
+/** Check 25, as far as a screen shows it: no amount in francs on the technician's phone. */
+async function expectNoPrice(phone: Page): Promise<void> {
+  await expect(phone.getByText(/CHF/)).toHaveCount(0)
 }

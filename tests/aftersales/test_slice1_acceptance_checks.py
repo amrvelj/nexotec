@@ -177,17 +177,19 @@ WORKSHOP_DAY = DRIVE + "slice1-workshop-day.drive.ts::Ein Werkstatttag: vom Auft
 DRIVES: dict[int, list[str]] = {
     # A new order shows its number «SA-…» and «Entwurf».
     1: [ORDER_AND_ARRIVAL, WORKSHOP_DAY],
-    # The yes at the desk makes the order «Angenommen» and says how, who and when.
+    # The yes at the desk makes the order «Angenommen» instead of «Entwurf» and says how, who and when.
     4: [WORKSHOP_DAY],
     # The package made at «Rechnungsbereit» shows the order's total.
     14: [WORKSHOP_DAY],
     # «-5» km is refused with the screen's sentence; a whole number is taken (not: a lower one flagged).
     22: [ORDER_AND_ARRIVAL],
-    # No price on the technician's phone (not: his jobs of today, which needs a booking).
+    # No «CHF» on the technician's phone, from the search to «Fertig» (not: his jobs of today, which
+    # needs a booking).
     25: [WORKSHOP_DAY],
     # «Fertig» ends his running clock (not: with a colleague clocked on it).
     28: [WORKSHOP_DAY],
-    # A package from the catalogue brings its labour with its time, priced at the category's rate.
+    # A package from the catalogue brings its labour with its time, priced at the category's rate (the
+    # seed's «Mechanik»; not: that the rate of that day wins over an older one).
     44: [WORKSHOP_DAY],
     # The package keeps the date of the work, the recipient with the address, the car with VIN and
     # mileage (not: that a later change leaves it as it was).

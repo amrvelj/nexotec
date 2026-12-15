@@ -56,20 +56,25 @@ export const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor:
  * - its `page` - the desk's window - is guarded before the drive gets it, so no navigation of a
  *   drive can come before the guard (review of PR-1, finding D);
  * - `phone` is a second person's own window, phone-sized (the technician's phone, slice 1 section
- *   4): a context of its own, so its sign-in is its own, with the project's address, language, time
- *   zone and service-worker block, guarded the same way before the drive gets it, and closed after
- *   the test. Only a drive that asks for it gets one. */
+ *   4): a context of its own, so its sign-in is its own, with the test's address, language, time
+ *   zone and service-worker block, guarded the same way before the drive gets it, checked for
+ *   strays once more and closed after the test. Only a drive that asks for it gets one.
+ *   When a test fails, Playwright keeps one page snapshot (`error-context.md`): the one of the
+ *   window closed first, which is the phone's. The failure screenshots show both windows, and the
+ *   error names the step and its locator (review of PR-3a, F4). */
 export const test = base.extend<{ phone: Page }>({
   page: async ({ page }, provide) => {
     await guardContext(page)
     await provide(page)
   },
-  phone: async ({ browser }, provide, testInfo) => {
-    const { baseURL, locale, timezoneId, serviceWorkers } = testInfo.project.use
+  phone: async ({ browser, baseURL, locale, timezoneId, serviceWorkers }, provide, testInfo) => {
     const context = await browser.newContext({ baseURL, locale, timezoneId, serviceWorkers, ...PHONE })
     const phone = await context.newPage()
     await guardContext(phone)
     await provide(phone)
+    // The phone may have reached for another origin after its last step (a redirect hop is only
+    // noted): a drive that passed so far fails on it (review of PR-3a, F5).
+    if (testInfo.status === testInfo.expectedStatus) expectNoStrays(phone)
     await context.close()
   },
 })
