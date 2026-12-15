@@ -15,7 +15,7 @@ import { VehiclesListPage } from './VehiclesListPage'
 // default visibility, sortable headers and filter fields from the served
 // schema (`GET /vehicle-mdm/grid-schema`), and sends each filter as one
 // `filter=field:op[:value]` to `/vehicle-mdm/search`. The Kontrollschild is
-// neither a column nor a filter (ADR-039, ADR-085).
+// not yet a column or a filter: it comes with KAN-947 (KAN-1129 PR-4, ADR-361).
 
 // jsdom has no layout: render every row (the shim the paging test uses).
 vi.mock('@tanstack/react-virtual', () => ({

@@ -250,8 +250,9 @@ def test_resolve_plate_defaults_to_valid_today_and_historical_is_explicit(db_ses
 
 
 def test_no_audit_row_of_a_plate_write_carries_the_plate_value(db_session):
-    """The audit log is listable by a manager; plate values in it would make
-    the register enumerable through the back door (ADR-039, ADR-085)."""
+    """Audit rows of a plate write carry validity and plate group, never the
+    plate value (vehicle-mdm.md). ADR-361 lifted ADR-085's not-enumerable rule;
+    this rule of the write audit was not part of that ruling and stands."""
 
     old_car = _vehicle(db_session, "ZAR94000007123456")
     new_car = _vehicle(db_session, "WVWZZZ1JZXW000001")

@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Loader, Paper, Table, Text, TextInput } from "@mantine/core";
+import { purple } from "../tokens";
 
 /** One column of the hit table: what a hit shows there, and how the cell sits. */
 export interface SearchPickerColumn<T> {
@@ -50,6 +51,12 @@ export interface SearchPickerProps<T> {
  * kit's `Picker` stays the ranked list of a «which contact? / which vehicle?» dialog with its
  * create path. Here there is no create path — the record is created in its own module — and the
  * hits are table rows with as many columns as the caller needs (number, name, unit, a price).
+ *
+ * KAN-1155 — the keyboard: ↓/↑ in the field move through the hits (the active one is shaded and
+ * named by `aria-activedescendant`), Enter picks the active hit and does not submit the
+ * surrounding form. With no active hit Enter stays the field's (the form's implicit submit), and
+ * ⌘↵ / Ctrl+↵ is never taken: it reaches the dialog's `submitShortcut`. A new list of hits starts
+ * with none active.
  */
 export function SearchPicker<T>({
   label,
@@ -70,6 +77,32 @@ export function SearchPicker<T>({
   autoFocus = true,
   hitsTestId,
 }: SearchPickerProps<T>) {
+  const rowIdPrefix = useId();
+  const [activeIndex, setActiveIndex] = useState(-1);
+
+  useEffect(() => {
+    setActiveIndex(-1);
+  }, [hits]);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (hits.length === 0 || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((i) => Math.min(i + 1, hits.length - 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((i) => Math.max(i - 1, 0));
+    } else if (event.key === "Enter") {
+      const hit = hits[activeIndex];
+      if (!hit) return;
+      // The form's implicit submit is Enter's default in a field: picking replaces it.
+      event.preventDefault();
+      onPick(hit);
+    }
+  };
+  const activeHit = activeIndex >= 0 ? hits[activeIndex] : undefined;
+  const rowId = (key: string) => `${rowIdPrefix}-hit-${key}`;
+
   return (
     <>
       <TextInput
@@ -78,6 +111,10 @@ export function SearchPicker<T>({
         required={required}
         value={query}
         onChange={(event) => onQueryChange(event.currentTarget.value)}
+        onKeyDown={onKeyDown}
+        // The hit table is the element the field controls, so the active row it names is announced.
+        aria-controls={hits.length > 0 ? `${rowIdPrefix}-hits` : undefined}
+        aria-activedescendant={activeHit ? rowId(hitKey(activeHit)) : undefined}
         rightSection={searching ? <Loader size="xs" /> : null}
         error={error}
         // KAN-946: a Modal's focus trap honours only the marker.
@@ -90,16 +127,19 @@ export function SearchPicker<T>({
       )}
       {hits.length > 0 && (
         <Paper withBorder radius="sm" mah={maxHeight} style={{ overflowY: "auto" }}>
-          <Table highlightOnHover verticalSpacing={6} data-testid={hitsTestId}>
+          <Table highlightOnHover verticalSpacing={6} data-testid={hitsTestId} id={`${rowIdPrefix}-hits`}>
             <Table.Tbody>
-              {hits.map((hit) => {
+              {hits.map((hit, index) => {
                 const key = hitKey(hit);
                 const picked = pickedKey != null && pickedKey === key;
+                const active = index === activeIndex;
                 return (
                   <Table.Tr
                     key={key}
+                    id={rowId(key)}
                     onClick={() => onPick(hit)}
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: "pointer", backgroundColor: active ? purple[0] : undefined }}
+                    data-active={active || undefined}
                     aria-selected={pickedKey === undefined ? undefined : picked}
                   >
                     {columns.map((column) => (

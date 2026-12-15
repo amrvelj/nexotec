@@ -83,6 +83,12 @@ _encryption_drift_gauge = _alarm_meter.create_gauge(
     "dms.encryption.drift_count",
     description="Sampled encrypted values that do not decrypt, or whose search key does not match (KAN-828).",
 )
+# KAN-1163 (ADR-365): 1 while `DMS_TAX_ID_ENCRYPTION_KEY_PREVIOUS` is set, 0 otherwise. A rotation
+# needs it for hours; left set for days it keeps a replaced (perhaps leaked) key live.
+_encryption_previous_key_gauge = _alarm_meter.create_gauge(
+    "dms.encryption.previous_key_set",
+    description="1 while the previous encryption key is configured (a rotation runs), 0 otherwise (KAN-1163).",
+)
 _label_age_gauge = _alarm_meter.create_gauge(
     "dms.label.age_seconds",
     description="Age of the stalest denormalised cross-context label (CLAUDE.md rule 2), per label.",
@@ -119,6 +125,13 @@ def record_encryption_drift_count(count: int | None) -> None:
 
     if count is not None:
         _encryption_drift_gauge.set(count)
+
+
+def record_encryption_previous_key_set(is_set: bool) -> None:
+    """KAN-1163 (ADR-365): whether the replaced key is still configured. Always set, 0 included:
+    the alert fires on 1 held for days, and 0 is the healthy state, not a missing reading."""
+
+    _encryption_previous_key_gauge.set(1 if is_set else 0)
 
 
 def record_label_age_seconds(label: str, seconds: float | None) -> None:
