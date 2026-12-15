@@ -20,10 +20,11 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
   const main = page.getByRole('main')
   let offerNumber = ''
   let stockNumber = ''
-  // The contract's key under its title, «C-000002 ← O-000001», and the badges beside it: its kind
-  // and its state.
-  const contractKey = () => main.getByText(new RegExp(`^C-\\d{6} ← ${offerNumber}$`))
-  const contractBadges = () => contractKey().locator('xpath=../following-sibling::div[1]')
+  let price = ''
+  // The record's header: the title, the contract's key «C-000002 ← O-000001» and the badges under
+  // it (its kind and its state), and the main button.
+  const header = main.locator('[data-record-header]')
+  const contractKey = () => header.getByText(new RegExp(`^C-\\d{6} ← ${offerNumber}$`))
 
   await step(page, testInfo, 'Der Verkaufsberater meldet sich an', async () => {
     await signIn(page, 'seller')
@@ -35,6 +36,12 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
     const open = main.getByRole('row').filter({ hasText: 'Laura Muster' }).filter({ hasText: 'Offerte' }).filter({ hasText: 'Offen' })
     await expect(open, 'Laura Muster hat keine offene Offerte mehr: der Testbetrieb wartet auf seinen Reset (KAN-962).').toHaveCount(1)
     offerNumber = ((await open.getByRole('cell', { name: /^O-\d{6}$/ }).textContent()) ?? '').trim()
+    // The offer's price, as the list shows it in its column «Verkaufspreis».
+    const columns = await main.getByRole('columnheader').allTextContents()
+    const priceColumn = columns.findIndex((name) => name.trim() === 'Verkaufspreis')
+    expect(priceColumn, 'Die Liste zeigt keine Spalte «Verkaufspreis».').toBeGreaterThanOrEqual(0)
+    price = ((await open.getByRole('cell').nth(priceColumn).textContent()) ?? '').trim()
+    expect(price).toMatch(/^CHF [\d']+\.\d{2}$/)
     await open.getByRole('cell', { name: offerNumber, exact: true }).click()
     await expect(main.getByText(offerNumber, { exact: true })).toBeVisible()
     const stock = main.getByRole('button', { name: /^Lagernummer S-\d{6}$/ })
@@ -44,17 +51,21 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
   await step(page, testInfo, 'Er erstellt den Vertrag: Kontakt, Fahrzeug und Preis kommen aus der Offerte', async () => {
     await main.getByRole('button', { name: 'Vertrag erstellen' }).click()
     await expect(contractKey()).toBeVisible()
-    await expect(contractBadges().getByText('Vertrag', { exact: true })).toBeVisible()
-    await expect(contractBadges().getByText('Offen', { exact: true })).toBeVisible()
+    await expect(header.getByText('Vertrag', { exact: true })).toBeVisible()
+    await expect(header.getByText('Offen', { exact: true })).toBeVisible()
     await expect(main.getByRole('heading', { name: 'Vertrag vervollständigen' })).toBeVisible()
     await expect(main.getByRole('button', { name: 'Laura Muster' })).toBeVisible()
     await expect(main.getByRole('button', { name: `Lagernummer ${stockNumber}` })).toBeVisible()
-    await expect(main.getByText(/^Verkaufspreis/).first()).toBeVisible()
+    // The offer's price is the contract's: on the card «Verkaufspreis» (it shows «—» for a contract
+    // without one) and on the line «Verkaufspreis» of the form below it.
+    const priceLines = main.getByText('Verkaufspreis', { exact: true }).locator('xpath=..')
+    await expect(priceLines.first()).toBeVisible()
+    for (const line of await priceLines.all()) await expect(line).toHaveText(`Verkaufspreis${price}`)
   })
 
   await step(page, testInfo, 'Er bestätigt den Vertrag: er ist eingefroren, Version 1 ist festgehalten', async () => {
     await main.getByRole('button', { name: 'Vertrag bestätigen' }).click()
-    await expect(contractBadges().getByText('Bestätigt', { exact: true })).toBeVisible()
+    await expect(header.getByText('Bestätigt', { exact: true })).toBeVisible()
     await expect(main.getByRole('heading', { name: 'Vertrag vervollständigen' })).toHaveCount(0)
     await expect(main.getByRole('row', { name: /^Version 1/ })).toBeVisible()
   })
@@ -64,12 +75,16 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
     const notice = colleague.getByRole('status').filter({ hasText: 'Diese Umgebung betreibt keinen Hintergrund-Worker' })
     await expect(notice, 'Kein Hinweis «Ereignisse zustellen»: läuft die Umgebung ohne Hintergrund-Worker (README)?').toBeVisible()
     // Every Betrieb's events are delivered (KAN-952); «weitere stehen an» asks to deliver again.
-    for (let round = 0; round < 5; round += 1) {
+    // A click clears the last answer at once (OutboxDrainAction), so the answer awaited is this
+    // round's own.
+    let morePending = true
+    for (let round = 0; round < 5 && morePending; round += 1) {
       await notice.getByRole('button', { name: 'Ereignisse zustellen' }).click()
       const answer = notice.getByRole('status').filter({ hasText: /^Zugestellt: \d+ · erneut versuchen: \d+ · abgelegt: \d+/ })
       await expect(answer).toBeVisible()
-      if (!/weitere stehen an/.test((await answer.textContent()) ?? '')) break
+      morePending = /weitere stehen an/.test((await answer.textContent()) ?? '')
     }
+    expect(morePending, 'Nach fünf Zustellungen stehen noch Ereignisse an.').toBe(false)
   })
 
   await step(page, testInfo, 'Der Verkaufsberater fordert die Rechnung an, ohne Kontrollschild', async () => {

@@ -1,12 +1,12 @@
 # Recorded test drives (KAN-1010, AS2-13)
 
-A drive is one working day of a garage, written once and clicked through by a robot in a real
-browser: signed in as one of the test Betrieb's three users (KAN-962), in German, checking at each
+A drive is one working day of a garage, or one piece of it such as a sale, written once and
+clicked through by a robot in a real browser: signed in as one of the test Betrieb's three users (KAN-962), in German, checking at each
 step what the screen shows — never what the API answers. Anto's ruling 214 (5.12.2026); the
 mechanism is ADR-367 in the Target Architecture.
 
 ```
-drives/            one file per drive, `<slice>-<day>.drive.ts`, the test titled in German (project «drives»)
+drives/            one file per drive, `<slice or module>-<what it drives>.drive.ts`, the test titled in German (project «drives»)
 harness/           the harness's own tests in the browser it guards (project «harness»), no sign-in
 support/target.ts  the only addresses a drive may reach: staging's origin, or a loopback one
 support/users.ts   the three users, each with the start page they land on; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
@@ -29,6 +29,9 @@ npm --prefix frontend/apps/dms run drives
 as staging's build does (staging runs no worker, ADR-263); the sale needs it, the other drives do not mind it.
 
 On staging: `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npm --prefix frontend/apps/dms run drives`.
+The sale (`sales-offer-to-invoice`) runs once per reset of the test Betrieb (see «Writing one»): from
+its second run before a reset it stops red with «Laura Muster hat keine offene Offerte mehr …». To
+run the others then, add `-- --grep-invert "Ein Verkauf"`.
 Every other address is refused before a browser starts. Inside the browser the drives' `test` guards
 its `page` before the drive gets it (`guardContext`: the whole context, popups included): a request
 to another origin is stopped before it leaves, a WebSocket to another origin is closed, a redirect
@@ -70,8 +73,10 @@ report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-
   One drive cannot: the sale (`sales-offer-to-invoice`) needs a car bought into stock, and each run
   would use one up, so it starts from the seed's open offer of Laura Muster and runs once per reset;
   when the offer has its contract it stops with a sentence that says so. The unattended run of
-  KAN-962 (`scripts/staging_test_betrieb_run.py`) sells from the same offer and resets afterwards; it
-  resets first when it finds the offer used. So on staging: the sale drive, then that run.
+  KAN-962 (`scripts/staging_test_betrieb_run.py`) sells from the same offer and resets afterwards
+  through staging's deploy hook (`DMS_STAGING_DEPLOY_HOOK_URL`); when it finds the offer used it
+  resets first, or, without the hook, stops and says the Betrieb waits for its reset. So on
+  staging: that run first, which leaves a fresh Betrieb, then the drives.
 - What each drive covers of slice 1's checks is listed in that slice's index,
   `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on

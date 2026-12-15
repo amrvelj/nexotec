@@ -82,8 +82,10 @@ async function ownWindow(
  * - `phone` is a second person's window, phone-sized (the technician's phone, slice 1 section 4);
  * - `colleague` is a second person's window at a desk of their own, the size of `page`.
  * Only a drive that names one gets it. When a test fails, Playwright keeps one page snapshot
- * (`error-context.md`): the one of the window closed first, a second person's. The failure
- * screenshots show every window, and the error names the step and its locator (review of PR-3a, F4). */
+ * (`error-context.md`): for a failed `expect`, the window that `expect` looked at; for any other
+ * failure one window only, which need not be the one that failed. The failure screenshots show
+ * every window, and the error names the step and its locator (reviews of PR-3a, F4, and of
+ * KAN-1172, F6). */
 export const test = base.extend<{ phone: Page; colleague: Page }>({
   page: async ({ page }, provide) => {
     await guardContext(page)
