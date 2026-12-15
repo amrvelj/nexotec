@@ -41,8 +41,11 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   hooks, permission rules or `env` there (code.claude.com/docs/en/settings, «Settings in cloud
   sessions»; KAN-1093) — so there is no push gate, evidence commit or recorded verdict. A thread
   run on Anto's computer through Remote Control uses that machine's Claude Code settings, hooks
-  included (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»). Without
-  the hook's status block, push nothing: say so and ask Anto where the ticket runs.
+  included (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»). Ticket
+  work that pushes runs in a single-repository cloud session (claude.ai/code with the repository
+  selected) or at Anto's desk, never in a project thread; threads are for questions, planning and
+  Notion work (Anto, 2026-12-15, KAN-1093 option A). Without the hook's status block, push nothing:
+  say so, and tell Anto to start the ticket in a single-repository session or at his desk.
 
 ## 2. Read the ticket
 
@@ -72,8 +75,11 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
    him what it cannot do there (the hook denies a preserved or setup edit; his sign-in,
    password or click stays his), then builds only the parts that need no desk (Status → In
    Progress meanwhile, the property stays Yes) and parks the rest again as **Needs Anto at the
-   desk** says. A ticket in the column only because Anto asked to watch it is built in the
-   thread he asked in, because he watches there; the hand-over says so and he can correct it.
+   desk** says. A project thread pushes nothing (§1, KAN-1093): there those parts are planned
+   and the build is handed to a cloud session. A ticket in the column only because Anto asked
+   to watch it is built in the session he asked in, because he watches there (a project thread:
+   planned there, built in a cloud session he can follow); the hand-over says so and he can
+   correct it.
    A scheduled run's prompt is never his asking. Whether the session is attended: the `Mode`
    line of `scripts/dev/gate status` prints the permission mode the Bash hook was last told (it
    is not established that it follows a change Anto makes while the session runs); a scheduled

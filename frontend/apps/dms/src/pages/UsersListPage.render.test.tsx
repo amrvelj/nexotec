@@ -4,9 +4,10 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, status } from '../test/fakeBackend'
+import { installFakeBackend, status, type FakeBackend } from '../test/fakeBackend'
 import { location } from '../test/fixtures'
 import { UsersListPage } from './UsersListPage'
+import gridSchemas from '../api/gridSchemas.json'
 import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../test/savedViewUrl'
 
 // KAN-200 — Dealer Administration › Users: the list shows each person's
@@ -85,6 +86,13 @@ function routes() {
     { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => ({ items: USERS, nextCursor: null }) },
     { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [location()] }) },
   ]
+}
+
+/** The list's own requests (50 a page) — the colleagues' pickers read the same endpoint 100 a page. */
+const SCHEMA_FIELDS = gridSchemas['/v1/dealerships/{dealership_id}/users'].fields.map((f) => f.field)
+
+function listCalls(backend: FakeBackend) {
+  return backend.callsTo(/\/dealerships\/dealership-1\/users$/, 'GET').filter((c) => c.params.get('limit') === '50')
 }
 
 describe('UsersListPage (KAN-200)', () => {
@@ -288,7 +296,8 @@ describe('UsersListPage (KAN-200)', () => {
     const backend = installFakeBackend(routes())
     renderWithProviders(<UsersListPage />, { route: '/administration/users?sort=lastLoginAt:desc' })
     await screen.findByText('Anna Keller')
-    expect(backend.callsTo(/\/dealerships\/dealership-1\/users$/)[0].params.get('sort')).toBe('lastLoginAt:desc')
+    // The list's request (50 a page), not the colleagues' (100), which goes first: the list waits for its schema (KAN-461 PR-4b).
+    expect(listCalls(backend)[0].params.get('sort')).toBe('lastLoginAt:desc')
 
     await user.click(screen.getByRole('columnheader', { name: /Name/ }))
     await waitFor(() => {
@@ -346,7 +355,7 @@ describe('UsersListPage (KAN-200)', () => {
     const backend = installFakeBackend(routes())
     renderWithProviders(<UsersListPage />, { route: '/administration/users?status=invited' })
     await screen.findByText('Anna Keller')
-    expect(backend.callsTo(/\/dealerships\/dealership-1\/users$/)[0].params.get('status')).toBe('invited')
+    expect(listCalls(backend)[0].params.get('status')).toBe('invited')
 
     await user.type(screen.getByPlaceholderText('Name oder E-Mail …'), 'kel')
     await waitFor(() => {
@@ -467,3 +476,79 @@ describe('UsersListPage — the photo in the name column (KAN-401)', () => {
     }
   })
 })
+
+// KAN-461 PR-4b (ADR-179, ADR-060): the Users grid takes its sortable headers, filter fields
+// and the default visibility of its stored columns from the served schema
+// (`GET /dealerships/{id}/users/grid-schema`), and sends each filter as one
+// `filter=field:op[:value]`, beside the status chip and the search box.
+describe('UsersListPage — the served schema is the column registry (KAN-461 PR-4b)', () => {
+  // A sorted header carries its sort rank («Name1»): the label is what precedes it.
+  const headerTexts = () => screen.getAllByRole('columnheader').map((h) => (h.textContent ?? '').replace(/\d+$/, '')).filter((text) => text !== '')
+
+  it('reads the schema and shows the documented columns by default, as before', async () => {
+    const backend = installFakeBackend(routes())
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    await screen.findByText('Anna Keller')
+
+    expect(backend.callsTo(/\/dealerships\/dealership-1\/users\/grid-schema$/, 'GET').length).toBeGreaterThan(0)
+    expect(headerTexts()).toEqual(
+      ['name', 'status', 'jobTitle', 'access', 'manager', 'otherDealerships', 'primaryLocation', 'lastLogin'].map((c) =>
+        i18n.t(`usersAdmin.columns.${c}`),
+      ),
+    )
+  })
+
+  it('sorts every column on the server, the worked-out ones too (U-10)', async () => {
+    const ui = userEvent.setup()
+    const backend = installFakeBackend(routes())
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    await screen.findByText('Anna Keller')
+
+    // Every column on: the panel lists each one by its header.
+    await ui.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    for (const box of screen.getAllByRole('checkbox') as HTMLInputElement[]) {
+      if (!box.checked && !box.disabled) await ui.click(box)
+    }
+    await ui.keyboard('{Escape}')
+
+    const sent = new Set<string>()
+    const headers = screen.getAllByRole('columnheader').filter((h) => (h.textContent ?? '').trim() !== '')
+    for (const header of headers) {
+      expect(header, header.textContent ?? '').toHaveAttribute('aria-sort')
+      const before = listCalls(backend).length
+      await ui.click(header)
+      await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(before))
+      sent.add((listCalls(backend).at(-1)?.params.get('sort') ?? '').split(':')[0])
+    }
+    // Each header sorts its own field; «Vorname» is the Name column's second key, its own sort a saved view's.
+    expect([...sent].sort()).toEqual(SCHEMA_FIELDS.filter((f) => f !== 'firstName').sort())
+  })
+
+  it('sends a filter from the URL beside the status chip, and drops one the schema does not offer', async () => {
+    const backend = installFakeBackend(routes())
+    const filters = [
+      { id: 'a', fieldId: 'department', type: 'text', condition: 'equals', value: 'Werkstatt' },
+      { id: 'b', fieldId: 'isDealerManager', type: 'boolean', condition: 'is', value: true },
+      { id: 'c', fieldId: 'accessRoles', type: 'text', condition: 'contains', value: 'sales' },
+    ]
+    renderWithProviders(<UsersListPage />, {
+      route: `/administration/users?status=active&filters=${encodeURIComponent(JSON.stringify(filters))}`,
+    })
+    await screen.findByText('Anna Keller')
+
+    await waitFor(() => expect(listCalls(backend).at(-1)?.params.getAll('filter')).toEqual(['department:equals:Werkstatt', 'isDealerManager:is:true']))
+    expect(listCalls(backend).at(-1)?.params.get('status')).toBe('active')
+    // Nothing goes out before the schema has arrived: every list request carries the filters.
+    expect(listCalls(backend).every((c) => c.params.getAll('filter').length === 2)).toBe(true)
+  })
+
+  it('says a failed schema read instead of an endless skeleton', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/dealerships\/dealership-1\/users\/grid-schema$/, handler: () => status(500, { error: { code: 'internal', message: 'x', details: null } }) },
+      ...routes(),
+    ])
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    expect(await screen.findByText(i18n.t('usersAdmin.loadError'), {}, { timeout: 5000 })).toBeInTheDocument()
+  })
+})
+

@@ -35,6 +35,12 @@ _CONTACT_GRID_REASON = (
     "contacts the worked-out columns hold 59 of the 60 cases over the 250 ms p95 budget (up to 1.7 s) — KAN-1086 "
     "decides the read model that indexes them"
 )
+_USER_GRID_REASON = (
+    "KAN-461 PR-4b (U-10): {what}, worked out from `{table}` and never stored on the user; it sorts as a word under "
+    "the collation, as the cell reads it. One business's people are sorted (about 100, 1'000 measured); no index "
+    "serves it, and none is needed: at 1'000 people the worst p95 of all 191 cases is 31 ms "
+    "(`scripts/measure_user_list_query_performance.py`)"
+)
 _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.parts.services.article_grid.ARTICLE_COLUMNS", "article_group_name"): (
         "KAN-963: the article group's name, read from `parts_article_group` — never copied onto the article; "
@@ -116,6 +122,24 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ),
     ("app.vehicle.services.vehicle_grid.VEHICLE_COLUMNS", "grid_provider_ausstattung_sort"): _VEHICLE_GRID_REASON.format(
         what="the provider's equipment texts, the first of all languages in collation order", source="the JSON object `vehicle_mdm.provider_ausstattung` (one text per language)"
+    ),
+    ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_primary_location"): _USER_GRID_REASON.format(
+        what="the primary site's name", table="location"
+    ),
+    ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_additional_locations_sort"): _USER_GRID_REASON.format(
+        what="the first further site's name", table="location"
+    ),
+    ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_line_manager"): _USER_GRID_REASON.format(
+        what="the line manager's name", table="user"
+    ),
+    ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_created_by"): _USER_GRID_REASON.format(
+        what="the creator's name", table="user"
+    ),
+    ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_updated_by"): _USER_GRID_REASON.format(
+        what="the last editor's name", table="user"
+    ),
+    ("app.platform.identity.services.user_grid.USER_COLUMNS", "grid_other_dealerships"): _USER_GRID_REASON.format(
+        what="the first sister business's name the reader may see", table="dealership"
     ),
     ("app.valuation.services.valuation_grid.VALUATION_COLUMNS", "grid_vehicle"): (
         "KAN-461 PR-4a: «Fahrzeug» — make, model and trim, else the VIN — an expression over the valuation's own "

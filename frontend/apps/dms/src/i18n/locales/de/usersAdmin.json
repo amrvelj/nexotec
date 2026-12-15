@@ -57,6 +57,8 @@
   "correspondenceLanguageDefault": "Standard des Betriebs",
   "columns": {
     "name": "Name",
+    "lastName": "Nachname",
+    "firstName": "Vorname",
     "status": "Status",
     "jobTitle": "Funktion",
     "access": "Zugriff",

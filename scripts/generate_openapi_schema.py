@@ -13,6 +13,7 @@ from app.contact.public import contact_grid_schema
 from app.inventory.public import stock_item_grid_schema
 from app.main import app
 from app.parts.public import article_grid_schema
+from app.platform.public import user_grid_schema
 from app.valuation.public import valuation_grid_schema
 from app.vehicle.public import vehicle_grid_schema
 
@@ -34,6 +35,8 @@ GRID_SCHEMAS = {
     "/v1/vehicle-mdm/search": vehicle_grid_schema,
     # KAN-461 PR-4a: the valuation list.
     "/v1/valuations": valuation_grid_schema,
+    # KAN-461 PR-4b: the Users list of Dealer Administration (the path's Betrieb is the token's).
+    "/v1/dealerships/{dealership_id}/users": user_grid_schema,
 }
 
 

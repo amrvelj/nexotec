@@ -239,13 +239,16 @@ transaction) — and never change it.
   `/ticket` therefore pushes nothing without the status block the SessionStart hook prints (its «1. Preconditions»). A
   single-repository cloud session or a desk session starts inside the checkout and has every gate; so does a thread
   run on Anto's own computer through Remote Control, which uses that machine's Claude Code settings, hooks included
-  (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»).
+  (code.claude.com/docs/en/claude-projects, «Run a thread on your own computer»). **So ticket work that pushes runs
+  in a single-repository cloud session (claude.ai/code with the repository selected) or at Anto's desk, never in a
+  project thread; threads stay for questions, planning and Notion work** (Anto, 2026-12-15, KAN-1093 option A).
 - **Where such work waits (ADR-281; Anto, 2026-12-05).** A ticket that needs one of these edits or an edit to a
   preserved file, Anto's sign-in, password or click in another system, or that he asked to watch, and that holds no
   question, has the board Status **Attended Session** and the property «Attended Session» = Yes. Only Anto starts
   it: at the desk, where `/ticket` builds all of it in an attended mode, or in words in a session that is not attended
   (a cloud session, a project thread), where `/ticket` builds only the parts that need no desk and puts the ticket
-  back in the Status for the rest (his ruling of 2026-12-05). No scheduled run picks it (the daily
+  back in the Status for the rest (his ruling of 2026-12-05) - in a project thread, which pushes nothing (KAN-1093),
+  that build happens in a cloud session the thread hands the plan to. No scheduled run picks it (the daily
   runs carry that rule in their own prompts, which are not in the repository). **Anto Review** holds questions
   only. How a session parks a ticket there: `/ticket`, «3. Re-verify, then plan», **Needs Anto at the desk**.
 - `scripts/dev/check` runs the `config` lane whenever `.claude/`, `CLAUDE.md`, `scripts/dev/` or

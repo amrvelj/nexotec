@@ -3575,6 +3575,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/users/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get User Grid Schema
+         * @description KAN-461 PR-4b: the Users list's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its sortable headers, filter fields and default columns from it.
+         */
+        get: operations["get_user_grid_schema_v1_dealerships__dealership_id__users_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/users/{user_id}": {
         parameters: {
             query?: never;
@@ -21704,6 +21724,10 @@ export interface components {
             items: components["schemas"]["UserAdminRead"][];
             /** Nextcursor */
             nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
         };
         /** UserPreferenceListRead */
         UserPreferenceListRead: {
@@ -32615,7 +32639,9 @@ export interface operations {
                 role?: string | null;
                 status?: components["schemas"]["UserStatus"] | null;
                 q?: string | null;
-                /** @description e.g. 'lastName:asc,lastLoginAt:desc' */
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/dealerships/{dealership_id}/users/grid-schema` (KAN-461 PR-4b); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts, e.g. 'lastName:asc,lastLoginAt:desc' */
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;
@@ -32680,6 +32706,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserAdminRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_grid_schema_v1_dealerships__dealership_id__users_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */

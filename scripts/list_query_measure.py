@@ -5,7 +5,8 @@ any sort or filter). It knows no context: each grid's script
 (`measure_list_query_performance.py` for Stock,
 `measure_contact_list_query_performance.py` for Contacts,
 `measure_vehicle_list_query_performance.py` for Vehicles,
-`measure_valuation_list_query_performance.py` for Valuations) seeds its own
+`measure_valuation_list_query_performance.py` for Valuations,
+`measure_user_list_query_performance.py` for Users) seeds its own
 context's rows and hands its registry here (ADR-047: a script writes one
 context).
 
@@ -59,6 +60,9 @@ class Grid:
     scoped_by_group: bool = False
     # Where the page's rows are in the response (Vehicles answers `filtered.items`, KAN-461 PR-3).
     items_path: tuple[str, ...] = ("items",)
+    # A path naming the measured business (`{scope}`, the Users list, KAN-461 PR-4b) and a reader
+    # who is its manager rather than a role holder.
+    dealer_manager: bool = False
 
 
 def _admin_url(url: str, database: str) -> str:
@@ -147,7 +151,6 @@ def _measure(grid: "Grid", args, url: str) -> int:
     if app_engine.url.database != make_url(url).database:
         raise SystemExit(f"the API reads {app_engine.url.database}, not the seeded {make_url(url).database}")
     registry = grid.registry()
-    path = grid.path
 
     engine = create_engine(url)
     session_factory = sessionmaker(bind=engine, expire_on_commit=False)
@@ -155,6 +158,7 @@ def _measure(grid: "Grid", args, url: str) -> int:
     tenant_id = uuid.uuid4()
     group_id = uuid.uuid4()
     scope = group_id if grid.scoped_by_group else tenant_id
+    path = grid.path.replace("{scope}", str(scope))
     started = time.perf_counter()
     grid.seed(session_factory, scope, args.items, rng)
     for _ in range(args.other_tenants):
@@ -166,7 +170,8 @@ def _measure(grid: "Grid", args, url: str) -> int:
     print(f"Seeded {rows} {grid.tables[0]} rows ({args.items} in the measured scope) in {time.perf_counter() - started:.0f} s")
 
     token = create_access_token(
-        user_id=uuid.uuid4(), tenant_id=tenant_id, group_id=group_id, roles=frozenset({AccessRole(grid.role)})
+        user_id=uuid.uuid4(), tenant_id=tenant_id, group_id=group_id, roles=frozenset({AccessRole(grid.role)}),
+        is_dealer_manager=grid.dealer_manager,
     )
     headers = {"Authorization": f"Bearer {token}"}
     results: list[tuple[str, float, float, float, dict]] = []
