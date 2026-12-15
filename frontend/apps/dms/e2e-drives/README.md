@@ -10,7 +10,7 @@ drives/            one file per drive, `<slice>-<day>.drive.ts`, the test titled
 harness/           the harness's own tests in the browser it guards (project «harness»), no sign-in
 support/target.ts  the only addresses a drive may reach: staging's origin, or a loopback one
 support/users.ts   the three users, each with the start page they land on; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
-support/drive.ts   signIn (through the login screen), step (a named step + its screenshot), the `phone` window
+support/drive.ts   signIn (through the login screen), step (a named step + its screenshot), the `phone` and `colleague` windows
 support/records.ts the records a run makes itself, under a name no other run has
 ```
 
@@ -21,9 +21,12 @@ Locally, against the same seeded Betrieb (the three password variables set):
 ```
 alembic upgrade heads && python scripts/seed_test_betrieb.py
 scripts/dev/run-api --port 8000 &
-npm --prefix frontend/apps/dms run dev -- --port 5173 --strictPort &
+VITE_OUTBOX_WORKER_ABSENT=true npm --prefix frontend/apps/dms run dev -- --port 5173 --strictPort &
 npm --prefix frontend/apps/dms run drives
 ```
+
+`VITE_OUTBOX_WORKER_ABSENT=true` makes the dev server show the deployment notice with «Ereignisse zustellen»,
+as staging's build does (staging runs no worker, ADR-263); the sale needs it, the other drives do not mind it.
 
 On staging: `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npm --prefix frontend/apps/dms run drives`.
 Every other address is refused before a browser starts. Inside the browser the drives' `test` guards
@@ -56,12 +59,19 @@ report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-
   context first, and its title is the record's sentence. A password is never typed with
   `fill`, `type` or `press` (their titles name the value); `signIn` is the one way in.
 - A second person works in a window of their own: a drive that names `phone` in its test gets a
-  phone-sized window (the technician's phone screens), guarded like `page`, signed in by that person.
+  phone-sized window (the technician's phone screens), and one that names `colleague` gets a desk of
+  the same size as `page`; each is guarded like `page`, signed in by that person, checked for strays
+  once more after the test and closed whatever that check says.
   The desk's window shows what it read last (data is fresh for 30 seconds), so after the other
   person's work the drive reloads it, as the advisor would.
 - The test Betrieb is reset to its seed by KAN-962 (PR-7: the reset is asked for and carried out at
   the next deploy), not between two drives. So a drive still makes the records it changes itself,
   under a run's own name (`records.ts`), and only reads the seed's: it runs again before the reset.
+  One drive cannot: the sale (`sales-offer-to-invoice`) needs a car bought into stock, and each run
+  would use one up, so it starts from the seed's open offer of Laura Muster and runs once per reset;
+  when the offer has its contract it stops with a sentence that says so. The unattended run of
+  KAN-962 (`scripts/staging_test_betrieb_run.py`) sells from the same offer and resets afterwards; it
+  resets first when it finds the offer used. So on staging: the sale drive, then that run.
 - What each drive covers of slice 1's checks is listed in that slice's index,
   `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on
