@@ -44,6 +44,7 @@ import { formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatKi
 import { applyValuationFilters, buildValuationFilterFields, translatedValuationStatusLabel } from '../valuationOptions'
 import type { GridSchemaRead, ValuationPage, ValuationRead } from '../../../api/types'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { formatPlate } from '../../../shared/plate'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -74,8 +75,8 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  * column sorts server-side, the sortable headers, the filter fields and the default
  * visibility are the served schema's (`…/valuations/grid-schema`), a column's id is
  * its schema field; each filter is sent as `filter=field:op[:value]`, beside the chips
- * and the search. Every fact of the valuation is a column (ADR-060); the plate is
- * not, until Anto rules on it (KAN-461, 2026-12-12); search finds it.
+ * and the search. Every fact of the valuation is a column (ADR-060), the plate as it
+ * was typed on the valuation included, shown by default (Anto, 2026-12-15, KAN-461).
  */
 export function ValuationsListPage() {
   const { t, i18n } = useTranslation()
@@ -175,6 +176,13 @@ export function ValuationsListPage() {
         id: 'vehicle',
         header: t('valuationsList.columns.vehicle'),
         cell: ({ row }) => vehicleLabel(row.original),
+      },
+      {
+        // Anto, 2026-12-15 (KAN-461): the plate typed on the valuation, shown in the register's spelling.
+        id: 'vehiclePlate',
+        header: t('valuationsList.columns.plate'),
+        cell: ({ row }) => (row.original.vehiclePlate ? formatPlate(row.original.vehiclePlate) : '—'),
+        meta: { mono: true },
       },
       {
         id: 'contactLabel',

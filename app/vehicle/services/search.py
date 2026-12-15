@@ -6,9 +6,10 @@ filters the grid — never a second field, never a mode the user picks.
 import re
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 from sqlalchemy import or_, select
-from sqlalchemy.orm import Session, joinedload, undefer
+from sqlalchemy.orm import Session, joinedload, undefer, with_expression
 
 from app.core.config import get_settings
 from app.core.list_query import ListQuery, run_list_query
@@ -188,7 +189,7 @@ def _variants_named(like: str):
 
 
 def filter_vehicles(
-    db: Session, *, text: str | None, query: ListQuery
+    db: Session, *, text: str | None, query: ListQuery, plate: Any
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
     """The ordinary grid filter path — anything that didn't resolve as an
     identifier. `text` matches the vehicle's own VIN and vehicle number,
@@ -199,6 +200,8 @@ def filter_vehicles(
 
     KAN-461 PR-3: `query` carries the grid's predicates and sort over the
     column registry (`services/vehicle_grid.py`), ANDed with `text`.
+    KAN-1168: `plate` is the Kontrollschild expression that registry was bound
+    to (`vehicle_grid.plate_column`); each row carries it as `grid_plate`.
 
     Returns (page, next_cursor, total, total_is_estimate): sorted by the
     query's sort fields and counted before the page is cut.
@@ -218,13 +221,16 @@ def filter_vehicles(
     # the page, never lazily per row; so is the mileage cell (KAN-461 PR-3) and every worked-out
     # column the page sorts on, which the next page's cursor reads from the last row.
     worked_out = {VehicleMdm.grid_mileage} | {  # type: ignore[attr-defined]
-        field.column for field in query.sort_fields if field.column.key.startswith("grid_")
+        field.column
+        for field in query.sort_fields
+        if field.column.key.startswith("grid_") and field.column.key != "grid_plate"
     }
     stmt = stmt.options(
         joinedload(VehicleMdm.catalogue_variant).options(
             joinedload(ModelVariant.model_group).options(joinedload(ModelGroup.brand))
         ),
         *(undefer(getattr(VehicleMdm, column.key)) for column in worked_out),
+        with_expression(VehicleMdm.grid_plate, plate),  # type: ignore[attr-defined]
     )
     # vehicle-mdm is global (a VIN is decoded manufacturer data, ADR-043): no tenant or
     # group owns a record, so the list's scope is the live records — a merged-away

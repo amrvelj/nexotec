@@ -6,24 +6,32 @@ and variant, and the current mileage (`models/vehicle_history.py`, `grid_*`, nev
 `tests/vehicle/test_kan461_vehicle_grid.py` holds the lists to the model: a new column fails
 until someone decides.
 
-The default-visible set is FR-V-16's — vehicle number, VIN, brand, model, variant, first
-registration, mileage, status — without the Kontrollschild: a plate is not a field of the
-record but a row of the dealer group's register (ADR-039 as amended), never listed
-(non-enumerable) and read only through `services/plate.py`. It is found
-by exact match in the search box (FR-V-06, `services/search.py`), and is never a column
-that sorts or a filter over the list.
+The default-visible set is FR-V-16's — vehicle number, Kontrollschild, VIN, brand, model,
+variant, first registration, mileage, status. The plate is not a field of the record but a row
+of the dealer group's register (ADR-039 as amended), read only through `services/plate.py`;
+since Anto's ruling of 2026-12-15 (KAN-1168: «the most searched info on all the vehicles») it is
+a column like any other, sorting and filtering in SQL. Which register it reads is the caller's
+group's, so its expression is bound per request: the list runs on `vehicle_columns(group_id=…)`,
+never on `VEHICLE_COLUMNS` itself, whose plate entry serves the schema and the guards and refuses
+to filter. Its text conditions ignore spaces, dots and dashes and the letter case («zh123456»,
+«ZH 123 456» and «ZH 123456» are one plate), as the search box spells a typed plate
+(`normalise_kontrollschild`). The search box still resolves an exact plate to its car (FR-V-06).
 
 The equipment lists (ADR-062) filter as text over their values — a car matches when one of
 its codes or texts does — and sort by their first value; the provider's free text holds
 one text per language and is matched in any of them."""
 
+import dataclasses
+import re
+import uuid
 from typing import Any
 
-from sqlalchemy import ColumnElement, exists, func, not_, select
+from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
 
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
 from app.vehicle.models.vehicle_history import grid_json_values
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
+from app.vehicle.services import plate as plate_service
 
 _L = "vehiclesList.columns."
 _E = "vehiclesList."
@@ -51,6 +59,41 @@ def _json_text_filter(column: Any) -> Any:
     return build
 
 
+_PLATE_SEPARATORS = re.compile(r"[\s.\-]")
+
+
+def _plate_filter(column: Any, *, group_id: uuid.UUID) -> Any:
+    """Text conditions over the current plate, compared without spaces, dots or dashes and
+    without case on both sides (the register stores «ZH 123456»); «ist nicht gleich» keeps the
+    cars with no current plate (ADR-102). «enthält» and «ist gleich» first narrow to the cars
+    whose current plate in the group matches (`plate.current_plate_candidates`), then hold
+    each to the plate the row shows - the same answer, without working out every car's plate."""
+
+    def compact(plate: Any) -> Any:
+        return func.replace(func.upper(plate), " ", "")
+
+    def build(operator: str, value: Any) -> ColumnElement[bool]:
+        wanted = _PLATE_SEPARATORS.sub("", value.upper())
+
+        def matches(plate: Any) -> ColumnElement[bool]:
+            if operator == "contains":
+                return compact(plate).contains(wanted, autoescape=True)
+            return compact(plate) == wanted
+
+        if operator == "notEquals":
+            return or_(column.is_(None), not_(matches(column)))
+        candidates = plate_service.current_plate_candidates(group_id=group_id, matches=matches)
+        return and_(VehicleMdm.id.in_(candidates), matches(column))
+
+    return build
+
+
+def _unbound_plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    raise AssertionError(
+        "the plate column reads the caller's group's register: run the list on vehicle_columns(group_id=…)"
+    )
+
+
 def _equipment(api_name: str, attribute: str) -> ColumnSpec:
     column = VehicleMdm.__table__.c[attribute]  # type: ignore[attr-defined]
     return ColumnSpec(
@@ -60,8 +103,13 @@ def _equipment(api_name: str, attribute: str) -> ColumnSpec:
 
 
 VEHICLE_COLUMNS: Registry = (
-    # FR-V-16's default-visible cells (the plate aside: the module docstring).
+    # FR-V-16's default-visible cells.
     ColumnSpec("vehicleNumber", VehicleMdm.vehicle_number, "text", _L + "vehicleNumber", default_visible=True),
+    # Bound to the caller's group per request (`vehicle_columns`); this entry is the schema's.
+    ColumnSpec(
+        "plate", None, "text", _L + "plate", default_visible=True,
+        sort_column=_grid("grid_plate"), filter_builder=_unbound_plate_filter,
+    ),
     ColumnSpec("vin", VehicleMdm.vin, "text", _L + "vin", default_visible=True),
     ColumnSpec("make", _grid("grid_make"), "text", _L + "make", default_visible=True),
     ColumnSpec("model", _grid("grid_model"), "text", _L + "model", default_visible=True),
@@ -114,6 +162,29 @@ VEHICLE_EXCLUDED_COLUMNS: dict[str, str] = {
 
 # Vehicle numbers are allocated in creation order: the list's order before the registry, on an index.
 DEFAULT_VEHICLE_SORT: tuple[tuple[str, str], ...] = (("vehicleNumber", "asc"),)
+
+
+def vehicle_columns(*, group_id: uuid.UUID) -> Registry:
+    """The registry a list request runs on: `VEHICLE_COLUMNS` with the plate bound to the
+    caller's group's register (KAN-1168). The plate's expression is the registry's
+    `plate_column(…)`, which the list also loads into each row (`search.filter_vehicles`)."""
+
+    plate = plate_service.current_plate_column(group_id=group_id)
+    return tuple(
+        dataclasses.replace(spec, sort_column=plate, filter_builder=_plate_filter(plate, group_id=group_id))
+        if spec.api_name == "plate"
+        else spec
+        for spec in VEHICLE_COLUMNS
+    )
+
+
+def plate_column(registry: Registry) -> Any:
+    """The plate expression a `vehicle_columns` registry is bound to."""
+
+    (spec,) = (spec for spec in registry if spec.api_name == "plate")
+    if spec.filter_builder is _unbound_plate_filter:
+        raise AssertionError("an unbound registry: run the list on vehicle_columns(group_id=…)")
+    return spec.sort_column
 
 
 def vehicle_grid_schema() -> GridSchemaRead:

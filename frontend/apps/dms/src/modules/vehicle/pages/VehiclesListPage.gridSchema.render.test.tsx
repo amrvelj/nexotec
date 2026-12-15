@@ -14,8 +14,9 @@ import { VehiclesListPage } from './VehiclesListPage'
 // KAN-461 PR-3 (ADR-179, ADR-060): the Vehicles grid takes its columns,
 // default visibility, sortable headers and filter fields from the served
 // schema (`GET /vehicle-mdm/grid-schema`), and sends each filter as one
-// `filter=field:op[:value]` to `/vehicle-mdm/search`. The Kontrollschild is
-// not yet a column or a filter: it comes with KAN-947 (KAN-1129 PR-4, ADR-361).
+// `filter=field:op[:value]` to `/vehicle-mdm/search`. KAN-1168 (Anto,
+// 2026-12-15): the Kontrollschild is one of them — a default column that sorts
+// and filters like the others.
 
 // jsdom has no layout: render every row (the shim the paging test uses).
 vi.mock('@tanstack/react-virtual', () => ({
@@ -39,7 +40,7 @@ const CAR: VehicleListItem = {
   typeApprovalNumber: '1AB234', firstRegistrationDate: '2019-04-01', catalogueVariantId: 'var-1',
   catalogueMatchStatus: 'matched', vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
   createdAt: '2026-01-01T10:00:00Z', updatedAt: '2026-02-01T10:00:00Z',
-  make: 'Alfa Romeo', model: 'Giulia', variant: '2.0 Veloce', mileage: 48500,
+  plate: 'TI 245678', make: 'Alfa Romeo', model: 'Giulia', variant: '2.0 Veloce', mileage: 48500,
   ausstattungCodes: ['A1', 'B2'], extras: ['Anhängerkupplung', 'Standheizung'], eigenschaften: ['Nichtraucher'],
   providerAusstattung: { fr: 'Toit ouvrant', de: 'Schiebedach' },
 }
@@ -48,7 +49,7 @@ const BARE: VehicleListItem = {
   firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified', vehicleStatus: 'active',
   identifierKind: 'chassis_number', mergedIntoVehicleId: null, version: 1,
   createdAt: '2026-01-01T10:00:00Z', updatedAt: '2026-01-01T10:00:00Z',
-  make: null, model: null, variant: null, mileage: null, ausstattungCodes: [], extras: [], eigenschaften: [],
+  plate: null, make: null, model: null, variant: null, mileage: null, ausstattungCodes: [], extras: [], eigenschaften: [],
   providerAusstattung: { it: 'Tetto apribile' },
 }
 
@@ -93,7 +94,7 @@ describe('Vehicles grid — the served schema is the column registry (KAN-461 PR
     expect(headerTexts()).toEqual(expected)
   })
 
-  it('offers every schema field as a column (ADR-060), each sorting server-side, and no plate column', async () => {
+  it('offers every schema field as a column (ADR-060), each sorting server-side, the plate among them', async () => {
     showEveryColumn()
     installFakeBackend([searchRoute()])
     renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
@@ -102,7 +103,27 @@ describe('Vehicles grid — the served schema is the column registry (KAN-461 PR
     const headers = screen.getAllByRole('columnheader').filter((h) => h.textContent !== '')
     expect(headers.map((h) => h.textContent).sort()).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)).sort())
     expect(headers.filter((h) => !h.hasAttribute('aria-sort')).map((h) => h.textContent)).toEqual([])
-    expect(SCHEMA.fields.map((f) => f.field)).not.toContain('plate')
+    expect(headers.map((h) => h.textContent)).toContain('Kontrollschild')
+    expect(SCHEMA.fields.find((f) => f.field === 'plate')).toMatchObject({ defaultVisible: true, sortable: true })
+  })
+
+  it('shows the plate by default and sorts by it on the server (KAN-1168)', async () => {
+    const backend = installFakeBackend([searchRoute()])
+    renderWithProviders(
+      <>
+        <LocationProbe />
+        <VehiclesListPage />
+      </>,
+      { route: '/vehicles' },
+    )
+    await screen.findByText('F-000001')
+
+    expect(screen.getByText('TI 245678')).toBeInTheDocument()
+    const plate = screen.getAllByRole('columnheader').find((h) => h.textContent === tr('vehiclesList.columns.plate'))!
+    await userEvent.click(plate)
+
+    await waitFor(() => expect(backend.callsTo(SEARCH, 'GET').at(-1)?.params.get('sort')).toBe('plate:asc'))
+    expect(screen.getByTestId('location-search').textContent).toContain('sort=plate%3Aasc')
   })
 
   it('sorting a worked-out column sends it to the API and writes it to the URL', async () => {
@@ -142,7 +163,7 @@ describe('Vehicles grid — filters are the schema\'s, sent as filter=field:op:v
     await user.click(screen.getByRole('button', { name: new RegExp(tr('vehiclesList.allVehiclesView')) }))
     await user.click(await screen.findByRole('button', { name: tr('common.filterBuilder.addFilter') }))
     const field = screen.getAllByRole('combobox')[0]
-    // Every schema field is offered, the plate none of them.
+    // Every schema field is offered, the plate among them (KAN-1168).
     expect(within(field).getAllByRole('option').map((o) => o.textContent)).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)))
     await user.selectOptions(field, tr('vehiclesList.columns.identifierKind'))
     const [, condition, value] = screen.getAllByRole('combobox')
@@ -176,10 +197,21 @@ describe('Vehicles grid — filters are the schema\'s, sent as filter=field:op:v
     )
   })
 
-  it('a predicate the grid does not offer — a plate — is neither sent nor shown (ADR-102)', async () => {
+  it('a plate predicate is sent as one filter parameter (KAN-1168)', async () => {
     const backend = installFakeBackend([searchRoute()])
     renderWithProviders(<VehiclesListPage />, {
       route: filtersRoute([{ id: 'p', fieldId: 'plate', type: 'text', condition: 'equals', value: 'ZH 12345' }]),
+    })
+
+    await waitFor(() =>
+      expect(backend.callsTo(SEARCH, 'GET').at(-1)?.params.getAll('filter')).toEqual(['plate:equals:ZH 12345']),
+    )
+  })
+
+  it('a predicate the grid does not offer is neither sent nor shown (ADR-102)', async () => {
+    const backend = installFakeBackend([searchRoute()])
+    renderWithProviders(<VehiclesListPage />, {
+      route: filtersRoute([{ id: 'p', fieldId: 'kontrollschild', type: 'text', condition: 'equals', value: 'ZH 12345' }]),
     })
     await screen.findByText('F-000001')
 
@@ -234,6 +266,7 @@ describe('Vehicles grid — cells (KAN-461 PR-3)', () => {
     await screen.findByText('F-000001')
 
     const car = within(rowOf('F-000001'))
+    expect(car.getByText('TI 245678')).toBeInTheDocument()
     expect(car.getByText('Alfa Romeo')).toBeInTheDocument()
     expect(car.getByText('Giulia')).toBeInTheDocument()
     expect(car.getByText('2.0 Veloce')).toBeInTheDocument()
@@ -253,9 +286,9 @@ describe('Vehicles grid — cells (KAN-461 PR-3)', () => {
 
     const bare = within(rowOf('F-000002'))
     expect(bare.getByText(tr('vehiclesList.identifierKind.chassis_number'))).toBeInTheDocument()
-    // make, model, variant, first registration, mileage, Stammnummer, type
-    // approval, three equipment lists.
-    expect(bare.getAllByText(tr('common.notSet'))).toHaveLength(10)
+    // plate, make, model, variant, first registration, mileage, Stammnummer,
+    // type approval, three equipment lists.
+    expect(bare.getAllByText(tr('common.notSet'))).toHaveLength(11)
     // No German, French or English text: the one it delivered.
     expect(bare.getByText('Tetto apribile')).toBeInTheDocument()
   })

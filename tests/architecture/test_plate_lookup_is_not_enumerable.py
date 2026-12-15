@@ -1,7 +1,12 @@
 """WP-5 PR-4, ADR-039: "test this, not a code review" — a plate already
-held can be resolved, but the plate table can never be listed, browsed,
-paged or exported. Two independent guards, so a future PR that adds either
-kind of hole fails CI immediately:
+held can be resolved, but the plate table on its own can never be listed,
+browsed, paged or exported. Since ADR-361 a plate is no restricted
+information, and since KAN-1168 (Anto, 2026-12-15; ADR-039 as amended) the
+Vehicles grid shows, sorts and filters each listed car's current plate in the
+caller's group - read from the vehicle side (`current_plate_column`,
+`current_plate_candidates`), never the register as a list of its own. Two
+independent guards, so a future PR that adds either kind of hole fails CI
+immediately:
 
 1. Every public function in app.vehicle.services.plate that queries
    VehiclePlate must require an exact plate identifier — never expose a
@@ -30,6 +35,16 @@ _NOT_PLATE_LOOKUP_FUNCTIONS = {
     # KAN-1129: the current plate of known VEHICLE ids (the search hit, the shared lookup, the
     # workshop's cars) — targeted from the vehicle side like the Plates tab.
     "current_plates",
+    # KAN-1168 (Anto, 2026-12-15; ADR-039 as amended, ADR-361): the Vehicles grid's plate column —
+    # `current_plates`' rule as SQL correlated to the list's vehicle rows, in the caller's group's
+    # register. The list of cars shows each car's plate by Anto's ruling; it builds an expression
+    # and reads no row itself, and the register on its own is still never listed.
+    "current_plate_column",
+    # KAN-1168: the same list's plate filter narrows to the group's cars with a matching current
+    # plate before holding each to the plate the row shows; it builds a subquery and reads no row
+    # itself, in the caller's group only. Its one caller is the grid's plate filter (asserted in
+    # `test_every_plate_read_route_reads_through_plate_py`).
+    "current_plate_candidates",
     # KAN-467: one assignment by its own id, of a known vehicle, in the
     # caller's group — the Plates tab's «beenden» target, never a search.
     "get_vehicle_plate_or_404",
@@ -388,8 +403,9 @@ def test_the_guard_catches_every_shape_of_a_direct_read():
 
 def test_every_plate_read_route_reads_through_plate_py():
     """The routes that hand out a vehicle's plates — the Plates tab, the
-    resolved search hit and the shared identity lookup (KAN-279) — read them
-    through `plate.py`'s readers, each scoped by the caller's group (KAN-467)."""
+    resolved search hit and the shared identity lookup (KAN-279), the
+    Vehicles grid's plate column (KAN-1168) — read them through `plate.py`'s
+    readers, each scoped by the caller's group (KAN-467)."""
 
     import inspect as _inspect
 
@@ -399,5 +415,24 @@ def test_every_plate_read_route_reads_through_plate_py():
     assert "list_plates_for_vehicle" in _inspect.getsource(vehicle_mdm_detail.list_plates)
     assert "current_plates" in _inspect.getsource(vehicle_mdm._search_hit)
     assert "current_plates" in _inspect.getsource(lookup._to_shared_identity)
-    for reader in (plate_service.list_plates_for_vehicle, plate_service.current_plates):
+    # KAN-1168: the Vehicles grid's plate column, bound to the caller's group per request.
+    from app.vehicle.services import vehicle_grid
+
+    assert "vehicle_columns(group_id=principal.group_id)" in _inspect.getsource(vehicle_mdm.search_vehicles)
+    assert "current_plate_column(group_id=group_id)" in _inspect.getsource(vehicle_grid.vehicle_columns)
+    assert "current_plate_candidates(group_id=group_id" in _inspect.getsource(vehicle_grid._plate_filter)
+    # The candidate builder has no other caller: the grid's plate filter only.
+    import pathlib
+
+    app_root = pathlib.Path(plate_service.__file__).resolve().parents[2]
+    callers = {
+        path.relative_to(app_root.parent).as_posix()
+        for path in app_root.rglob("*.py")
+        if "current_plate_candidates" in path.read_text(encoding="utf-8")
+    }
+    assert callers == {"app/vehicle/services/plate.py", "app/vehicle/services/vehicle_grid.py"}, callers
+    for reader in (
+        plate_service.list_plates_for_vehicle, plate_service.current_plates, plate_service.current_plate_column,
+        plate_service.current_plate_candidates,
+    ):
         assert "group_id" in inspect.signature(reader).parameters
