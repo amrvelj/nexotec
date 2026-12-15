@@ -83,8 +83,15 @@ A), on every run, audited when a run sets it: the mark lets its Geschäftsführe
 events on demand on staging, as a platform admin may (`platform.public.on_demand_delivery`). This
 seed is the mark's one writer (`tests/architecture/test_test_dealership_marker_has_one_writer.py`).
 
-Not here yet: the reset with the activation through the procedure (KAN-962 PR-7). Signing in:
-`scripts/dev/staging-session`.
+It resets the Betrieb when its Geschäftsführer asked for it (KAN-962 PR-7, D1 = A; `POST
+/v1/platform/test-dealership/reset`, as a session with no person present does at the end of its run):
+at the start of the next run the Betrieb is archived (`administration/services/dealership_reset.py`:
+offboarded, its users deactivated and their addresses released, its name and its group's with
+«(archiviert, Datum)», its UID released, nothing deleted, the mark kept), and the run makes a new one
+from nothing, in a new group, with the same three sign-ins, as on a first run. Staff lists hide the
+archived ones.
+
+Signing in: `scripts/dev/staging-session`.
 """
 
 import os
@@ -102,6 +109,7 @@ from app.core.errors import BadRequestError, ConflictError, UnprocessableEntityE
 from app.core.i18n import SwissLanguage
 from app.core.permissions import ModuleCode
 from app.db import SessionLocal
+from app.platform.administration.services import dealership_reset
 from app.platform.identity.models.auth_event import AuthEventKind
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
@@ -113,7 +121,6 @@ from app.platform.identity.services.password_policy import validate_new_password
 from app.platform.organisation.models.dealership import (
     DealerGroup,
     Dealership,
-    DealershipStatus,
     FranchiseType,
     Location,
 )
@@ -249,7 +256,11 @@ def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
     if dealership is not None:
         if not _seed_created(db, dealership):
             return f"The business holding the test business's UID {UID} was not created by this seed; nothing written."
-        return dealership, False
+        if dealership_reset.open_reset(db, dealership.id) is None:
+            return dealership, False
+        refusal = _archive(db, dealership)
+        if refusal:
+            return refusal
     dealership = dealership_service.create_dealership(
         db,
         data=DealershipCreate(
@@ -266,6 +277,24 @@ def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
     )
     print(f"Created the test business '{LEGAL_NAME}' (id={dealership.id}).")
     return dealership, True
+
+
+def _archive(db: Session, dealership: Dealership) -> str | None:
+    """The reset its Geschäftsführer asked for (KAN-962 PR-7, D1 = A): the Betrieb archived - its users
+    deactivated and their addresses released, renamed with the date, its UID released, nothing
+    deleted - as a system write (KAN-345), before the run makes the new one. None when done; else why
+    not, and nothing of the archive is written."""
+    try:
+        dealership_reset.archive_test_dealership(db, dealership=dealership, system_reason=AUDIT_REASON)
+    except ConflictError as exc:
+        db.rollback()
+        return f"The test business was not reset: {exc.message}"
+    db.commit()
+    print(
+        f"Reset the test business on its manager's request: archived as '{dealership.legal_name}' with its users "
+        "deactivated, nothing deleted; a new one follows."
+    )
+    return None
 
 
 def _mark_as_test(db: Session, dealership: Dealership) -> None:

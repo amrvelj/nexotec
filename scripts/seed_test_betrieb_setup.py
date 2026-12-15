@@ -462,7 +462,7 @@ def _activate(api: _Api) -> None:
         api.betrieb + "/activation",
         headers={"If-Match": str(details["version"])},
     )
-    print("Activated the test business through «Betrieb aktivieren»: it is trading.")
+    print("Activated the test business through the activation procedure, as its manager: it is trading.")
 
 
 def set_up(

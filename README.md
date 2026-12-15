@@ -195,6 +195,13 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   - Nexotec's starting sets (article groups, units, technician and workplace
     types) arrive with the next delivery of events, as for every Betrieb; the
     seed delivers none, because a delivery delivers every Betrieb's events.
+    The checklist asks for an article group before that, so while the Betrieb
+    has none its Geschäftsführer adds one of its own («Fahrzeugpflege»).
+  - Once the checklist is complete it activates the Betrieb through
+    «Betrieb aktivieren» as its Geschäftsführer (KAN-962 PR-7): the number
+    ranges freeze and he is recorded as the one who activated it. A Betrieb
+    already trading is left as it is (the one on staging before PR-7 trades
+    without an activation date).
   - It marks the Betrieb as Nexotec's own test one (`is_test_dealership`,
     KAN-962 PR-6, Anto's D2 = A), audited when a run sets it; nothing else
     sets the mark. Its Geschäftsführer then sees «Ereignisse zustellen» in
@@ -238,8 +245,17 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   still reads the global variant master data every Betrieb reads
   (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
   automated use of the test access.
-- Not yet: a reset with its activation through the procedure (KAN-962 PR-7;
-  until then the setup checklist does not judge it).
+- **Reset** (KAN-962 PR-7, Anto's D1 = A): the Geschäftsführer asks for it
+  with `POST /v1/platform/test-dealership/reset` (202; never in production;
+  his colleagues and every other Betrieb's manager get 403), as a session
+  with no person present does at the end of its run. Until the next deploy
+  everything works as before. The seed's next run then archives the Betrieb
+  (offboarded; its users deactivated and their addresses released with
+  `+archiviert-<date>-…`; its name and its group's with «(archiviert, Datum)»;
+  its UID released; nothing deleted) and makes a new one from nothing, in a
+  new group, with the same three sign-ins. Staff lists hide the archived
+  ones; read by id they are there. The sample cars keep their VINs (vehicles
+  are global records).
 
 ## The demo provider's code map (KAN-649)
 
