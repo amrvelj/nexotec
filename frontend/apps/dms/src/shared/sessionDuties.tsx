@@ -36,16 +36,16 @@ export function useRebindPush(inboxReachable: boolean) {
  * deployment notice when both apply — never a second banner; undefined when there is none. */
 export function useSessionNotice(): ReactNode | undefined {
   const { t } = useTranslation()
-  const { user } = useAuth()
+  const { user, mayDeliverEventsOnDemand } = useAuth()
   const supportSession = useSupportSession(Boolean(user)).data?.session ?? null
-  const isPlatformAdmin = user?.accessRoles.includes('platform_admin') ?? false
   if (!supportSession && !outboxWorkerAbsent()) return undefined
   return (
     <>
       {supportSession && <SupportSessionBanner session={supportSession} />}
       {outboxWorkerAbsent() && (
-        // KAN-952: a platform admin delivers the pending events from here, once (drain on demand).
-        <EnvironmentNotice action={isPlatformAdmin ? <OutboxDrainAction /> : undefined}>
+        // KAN-952: the pending events are delivered from here, once (drain on demand), by whom the
+        // session says may: a platform admin, or the test Betrieb's manager (KAN-962 PR-6).
+        <EnvironmentNotice action={mayDeliverEventsOnDemand ? <OutboxDrainAction /> : undefined}>
           {t('shell.environmentNotice.outboxWorkerAbsent')}
         </EnvironmentNotice>
       )}

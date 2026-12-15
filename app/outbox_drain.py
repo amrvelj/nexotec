@@ -1,8 +1,9 @@
 """KAN-952 (Anto, 2026-12-03, option 1): «drain on demand». Staging runs no
 outbox worker (ADR-081 option D), so its pending events are delivered once,
-before a test session: by `python -m app.worker --drain` or by a platform
-admin's `POST /v1/platform/outbox/drain` (app/api/v1/outbox_drain.py, the
-shell notice's «Ereignisse zustellen»). Consumers only: no daily job runs,
+before a test session: by `python -m app.worker --drain` or by
+`POST /v1/platform/outbox/drain` (app/api/v1/outbox_drain.py, the shell
+notice's «Ereignisse zustellen»), which a platform admin may call and, since
+KAN-962 PR-6, the test Betrieb's manager. Consumers only: no daily job runs,
 and nothing keeps running afterwards (ADR-263).
 
 A composition root beside `app.worker`, whose consumers it runs.

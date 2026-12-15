@@ -112,7 +112,8 @@ DEFAULT_FIRST_MANAGER_LAST_NAME = "Manager"
 # homed in the platform tenant (KAN-221) — invited, optional. Staging had no
 # staff user, and nothing else can create the first one: only staff grant
 # `platform_admin` (KAN-97) and Render's free tier has no Shell. Without one,
-# nobody can deliver events on staging («Ereignisse zustellen», KAN-952).
+# only the test Betrieb's Geschäftsführer can deliver events on staging
+# («Ereignisse zustellen», KAN-952; KAN-962 PR-6).
 PLATFORM_ADMIN_EMAIL_VAR = "DMS_STAGING_PLATFORM_ADMIN_EMAIL"
 PLATFORM_ADMIN_FIRST_NAME_VAR = "DMS_STAGING_PLATFORM_ADMIN_FIRST_NAME"
 PLATFORM_ADMIN_LAST_NAME_VAR = "DMS_STAGING_PLATFORM_ADMIN_LAST_NAME"

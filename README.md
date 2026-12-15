@@ -127,7 +127,8 @@ local path.
   `…_LAST_NAME`) to an address no other user holds — a Gmail «+» alias of
   your own reaches the same inbox. The account is `platform_admin`, homed in
   the platform tenant, and enrols a second factor at its first sign-in. It
-  is the only account that sees «Ereignisse zustellen» (KAN-952). An invalid
+  sees «Ereignisse zustellen» (KAN-952), as only the test Betrieb's
+  Geschäftsführer does besides (KAN-962 PR-6, below). An invalid
   address skips only this step: the deploy log prints the refusal and the
   seed exits 1 after the first manager and MFA steps have run (KAN-1061).
 - **A demo viewer** (a colleague, a reviewer — never a prospective customer
@@ -194,6 +195,12 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   - Nexotec's starting sets (article groups, units, technician and workplace
     types) arrive with the next delivery of events, as for every Betrieb; the
     seed delivers none, because a delivery delivers every Betrieb's events.
+  - It marks the Betrieb as Nexotec's own test one (`is_test_dealership`,
+    KAN-962 PR-6, Anto's D2 = A), audited when a run sets it; nothing else
+    sets the mark. Its Geschäftsführer then sees «Ereignisse zustellen» in
+    the «no worker» notice and delivers the pending events on demand, as a
+    platform admin does (every Betrieb's, never in production); the seller
+    and the technician do not.
   - In the same session it adds the sample records (KAN-962 PR-4): four
     contacts (Laura Muster; Marc Exemple, who writes in French; the fleet
     customer Beispiel Logistik AG; the importer Muster Import AG, a supplier),
@@ -231,9 +238,8 @@ and **no second factor** — this Betrieb only (Anto, 2026-12-03):
   still reads the global variant master data every Betrieb reads
   (`vehicle-catalogue.md`). Connecting it waits on auto-i-dat's answer about
   automated use of the test access.
-- Not yet: «Ereignisse zustellen» for its Geschäftsführer (KAN-962 PR-6), and
-  a reset with its activation through the procedure (PR-7; until then the
-  setup checklist does not judge it).
+- Not yet: a reset with its activation through the procedure (KAN-962 PR-7;
+  until then the setup checklist does not judge it).
 
 ## The demo provider's code map (KAN-649)
 

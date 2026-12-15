@@ -53,7 +53,7 @@ through `|| true`, and docker compose's may run it locally. What it does:
   never changes what exists. Nexotec's starting sets (article groups, units, technician and
   workplace types) arrive, as for every Betrieb, with the next delivery of events:
   the seed delivers none, because a delivery delivers every Betrieb's events, not this one's
-  (KAN-952). A request the application refuses stops the run (exit 1), naming the step; what was
+  (KAN-952); its Geschäftsführer delivers them on demand («Ereignisse zustellen»). A request the application refuses stops the run (exit 1), naming the step; what was
   written before it stays.
 
 - adds the sample records (KAN-962 PR-4), in the same signed-in session, once the setup checklist is
@@ -70,8 +70,12 @@ The Betrieb holds no auto-i-dat (identAPI) connection - connections are per Betr
 nothing it does can call the identAPI until Anto has cleared automated calls with auto-i-dat and a
 connection is configured for it.
 
-Not here yet: drain on demand by its Geschäftsführer (KAN-962 PR-6), and the reset with the
-activation through the procedure (PR-7). Signing in:
+It marks the Betrieb as Nexotec's own test one (`dealership.is_test_dealership`, KAN-962 PR-6, D2 =
+A), on every run, audited when a run sets it: the mark lets its Geschäftsführer deliver the pending
+events on demand on staging, as a platform admin may (`platform.public.on_demand_delivery`). This
+seed is the mark's one writer (`tests/architecture/test_test_dealership_marker_has_one_writer.py`).
+
+Not here yet: the reset with the activation through the procedure (KAN-962 PR-7). Signing in:
 `scripts/dev/staging-session`.
 """
 
@@ -254,6 +258,30 @@ def _ensure_dealership(db: Session) -> tuple[Dealership, bool] | str:
     )
     print(f"Created the test business '{LEGAL_NAME}' (id={dealership.id}).")
     return dealership, True
+
+
+def _mark_as_test(db: Session, dealership: Dealership) -> None:
+    """The mark that makes this Betrieb Nexotec's own test one (KAN-962 PR-6, D2 = A): its manager
+    may then deliver events on demand, never in production. Set on every run, so a Betrieb found
+    unmarked (created before the mark, or cleared by hand) is marked again, audited. Only a Betrieb
+    `_ensure_dealership` accepted reaches here: one this seed created. No version bump: the mark is
+    in no schema, so no screen holds it."""
+    if dealership.is_test_dealership:
+        return
+    record_audit_event(
+        db,
+        entity_type="dealership",
+        entity_id=dealership.id,
+        tenant_id=dealership.id,
+        action="test_dealership_marked",
+        actor_id=None,
+        before={"is_test_dealership": False},
+        after={"is_test_dealership": True},
+        reason=AUDIT_REASON,
+    )
+    dealership.is_test_dealership = True
+    db.commit()
+    print("Marked the test business as Nexotec's own test business (its manager may deliver events on demand).")
 
 
 def _keep_mfa_off(db: Session, dealership: Dealership) -> None:
@@ -462,6 +490,7 @@ def main() -> None:
             print(found)
             sys.exit(1)
         dealership, created = found
+        _mark_as_test(db, dealership)
         _keep_mfa_off(db, dealership)
         users: dict[str, User] = {}
         for spec in USERS:  # the Geschäftsführer first: what this run writes is handed to him

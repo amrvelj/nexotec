@@ -26,6 +26,7 @@ paths:
   - "app/core/merge_chain.py"
   - "tests/cross_context/test_kan1001_merge_chain_race.py"
   - "app/api/v1/outbox_drain.py"
+  - "app/platform/identity/services/on_demand_delivery.py"
 ---
 <!-- Maintainer note. Moved out of events.md by KAN-615 (2026-11-13) so the broad file stays
 small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@ddd3bda (2026-12-07); planning's jobs added by KAN-808 PR-1b. -->
@@ -85,6 +86,8 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@d
   read-only `referenced_configuration_ids` before deleting one never taken, 30 days after
   creation (`vehicle-configurator.md`).
 - **Staging's drain on demand** (KAN-952, ADR-263): `app/outbox_drain.py` runs the worker's consumers
-  over what is due, once — `python -m app.worker --drain` or a platform admin's
-  `POST /v1/platform/outbox/drain` (the «no worker» notice's button; 403 in production). No daily job; then
+  over what is due, once — `python -m app.worker --drain` or `POST /v1/platform/outbox/drain` (the «no
+  worker» notice's button; 403 in production) by a platform admin or, since KAN-962 PR-6, the manager of
+  the active test Betrieb (`is_test_dealership`; `platform.public.on_demand_delivery`, which the session's
+  `mayDeliverEventsOnDemand` asks too). No daily job; then
   every marketplace feed recorded as due is sent, window or not (KAN-1032, `feed_window.send_due(flush=True)`).

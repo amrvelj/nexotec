@@ -13,13 +13,17 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import sessionmaker
 
 from app import outbox_drain, worker
+from app.core.auth import AccessRole, create_access_token
 from app.core.base import utcnow
 from app.core.deployment_environment import DeploymentEnvironment
 from app.core.outbox import OutboxEvent, publish
 from app.core.outbox_model import OutboxMessage
 from app.core.outbox_worker import MAX_ATTEMPTS
+from app.platform.identity.services import on_demand_delivery as rule
+from app.platform.organisation.models.dealership import Dealership
 from tests.demo_models import DemoWidget
-from tests.identity_support import platform_admin_headers
+from tests.identity_support import create_dealership, platform_admin_headers
+from tests.token_support import dealer_group_of
 
 PROBE = "test.kan952.pinged"
 FAILING = "test.kan952.refused"
@@ -140,6 +144,28 @@ def test_the_command_drains_once_and_says_what_happened(db_session, engine, work
 # --- the endpoint ---------------------------------------------------------------------
 
 
+def _in(monkeypatch, environment: DeploymentEnvironment) -> None:
+    # Where the route asks: the one rule it shares with the session (KAN-962 PR-6).
+    monkeypatch.setattr(rule, "current_deployment_environment", lambda: environment)
+
+
+def _dealer_headers(tenant: uuid.UUID, *, manager: bool = True) -> dict[str, str]:
+    token = create_access_token(
+        user_id=uuid.uuid4(), tenant_id=tenant, group_id=dealer_group_of(str(tenant)),
+        roles=frozenset({AccessRole.SALES}), is_dealer_manager=manager,
+    )
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _betrieb(client, db_session, *, marked: bool) -> uuid.UUID:
+    dealership_id = uuid.UUID(create_dealership(client))
+    db_session.execute(
+        Dealership.__table__.update().where(Dealership.id == dealership_id).values(is_test_dealership=marked)
+    )
+    db_session.commit()
+    return dealership_id
+
+
 def test_a_platform_admin_drains_over_the_api(client, db_session, worker_consumers):
     _publish(db_session, count=2)
 
@@ -151,30 +177,65 @@ def test_a_platform_admin_drains_over_the_api(client, db_session, worker_consume
 
 
 def test_anyone_but_platform_staff_is_refused_and_nothing_is_delivered(client, db_session, worker_consumers):
-    from app.core.auth import AccessRole, create_access_token
-    from tests.token_support import dealer_group_of
-
-    tenant = uuid.uuid4()
-    token = create_access_token(
-        user_id=uuid.uuid4(), tenant_id=tenant, group_id=dealer_group_of(str(tenant)),
-        roles=frozenset({AccessRole.SALES}), is_dealer_manager=True,
-    )
     _publish(db_session)
 
-    answer = client.post("/v1/platform/outbox/drain", headers={"Authorization": f"Bearer {token}"})
+    answer = client.post("/v1/platform/outbox/drain", headers=_dealer_headers(uuid.uuid4()))
 
     assert answer.status_code == 403
     assert _statuses(db_session) == {"pending": 1}
 
 
 def test_production_refuses_the_drain_its_worker_delivers_there(client, db_session, monkeypatch, worker_consumers):
-    import app.api.v1.outbox_drain as route
-
-    monkeypatch.setattr(route, "current_deployment_environment", lambda: DeploymentEnvironment.PRODUCTION)
+    _in(monkeypatch, DeploymentEnvironment.PRODUCTION)
     _publish(db_session)
 
     answer = client.post("/v1/platform/outbox/drain", headers=platform_admin_headers())
 
     assert answer.status_code == 403
     assert answer.json()["error"]["details"]["reason"] == "outbox_drain_not_in_production"
+    assert _statuses(db_session) == {"pending": 1}
+
+
+# --- KAN-962 PR-6 (Anto's D2 = A): the test Betrieb's manager may drain, never in production -----
+
+
+@pytest.mark.parametrize(
+    "environment", [DeploymentEnvironment.STAGING, DeploymentEnvironment.DEVELOPMENT, DeploymentEnvironment.TEST]
+)
+def test_the_test_betriebs_manager_drains_outside_production(client, db_session, monkeypatch, worker_consumers, environment):
+    _in(monkeypatch, environment)
+    test_betrieb = _betrieb(client, db_session, marked=True)
+    _publish(db_session, count=2)
+
+    answer = client.post("/v1/platform/outbox/drain", headers=_dealer_headers(test_betrieb))
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["published"] == 2
+    assert _statuses(db_session) == {"published": 2}
+
+
+def test_production_refuses_the_test_betriebs_manager_too(client, db_session, monkeypatch, worker_consumers):
+    _in(monkeypatch, DeploymentEnvironment.PRODUCTION)
+    test_betrieb = _betrieb(client, db_session, marked=True)
+    _publish(db_session)
+
+    answer = client.post("/v1/platform/outbox/drain", headers=_dealer_headers(test_betrieb))
+
+    assert answer.status_code == 403
+    assert answer.json()["error"]["details"]["reason"] == "outbox_drain_not_in_production"
+    assert _statuses(db_session) == {"pending": 1}
+
+
+def test_a_colleague_of_the_test_betrieb_and_the_manager_of_another_are_refused(
+    client, db_session, monkeypatch, worker_consumers
+):
+    _in(monkeypatch, DeploymentEnvironment.STAGING)
+    test_betrieb = _betrieb(client, db_session, marked=True)
+    other = _betrieb(client, db_session, marked=False)
+    _publish(db_session)
+
+    for headers in (_dealer_headers(test_betrieb, manager=False), _dealer_headers(other)):
+        answer = client.post("/v1/platform/outbox/drain", headers=headers)
+        assert answer.status_code == 403, answer.text
+        assert "reason" not in (answer.json()["error"].get("details") or {})
     assert _statuses(db_session) == {"pending": 1}
