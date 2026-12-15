@@ -10,7 +10,7 @@ model, so a new column fails until someone decides.
 The status is worked out, never stored as the list shows it (a deferred expression on
 `SalesDeal`): an offer's «open» and a contract's «pending» both read «Offen», so one «Offen»
 finds both, and the column sorts in the order a deal passes it (open, confirmed, invoiced,
-cancelled). The chips («Offerten», «Verträge», «Nicht zugewiesen», «Fahrzeug geändert»), the
+cancelled; ADR-375). The chips («Offerten», «Verträge», «Nicht zugewiesen», «Fahrzeug geändert»), the
 search box and the incremental-sync parameter stay as they were; a filter is ANDed with them.
 
 The margin is a private figure (ADR-370): while a request withholds it, it neither sorts nor
