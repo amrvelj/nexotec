@@ -93,6 +93,10 @@ def request_reset(
     actor. Refused (403) unless he manages a trading test Betrieb outside production. The caller
     commits."""
 
+    # Under the Betrieb's lock, so the answer holds while the request is written: a second request
+    # waits for the first and then finds it open, and one racing the seed's archive finds the Betrieb
+    # no longer trading.
+    db.get(Dealership, dealership_id, with_for_update=True)
     verdict = may_request_reset(db, dealership_id=dealership_id, is_dealer_manager=is_dealer_manager)
     if verdict is ResetVerdict.NOT_PERMITTED:
         raise ForbiddenError(
@@ -104,8 +108,6 @@ def request_reset(
             "Nexotec's test business is reset on staging only.",
             details={"reason": "test_dealership_reset_not_in_production"},
         )
-    # Two requests at once: the second waits for the first, then finds it open.
-    db.get(Dealership, dealership_id, with_for_update=True)
     existing = open_reset(db, dealership_id)
     if existing is not None:
         return existing
@@ -144,6 +146,10 @@ def archive_test_dealership(db: Session, *, dealership: Dealership, system_reaso
     one, and with no open request. The caller commits; it then makes the new Betrieb."""
 
     reason = system_write_reason(None, system_reason)
+    # Under the Betrieb's lock, read afresh: of two seed runs at once, the second finds the request
+    # carried out (`no_reset_requested`) and archives nothing.
+    locked = db.get(Dealership, dealership.id, with_for_update=True, populate_existing=True)
+    assert locked is dealership, "the caller's Betrieb, read again under its lock"
     if current_deployment_environment() is DeploymentEnvironment.PRODUCTION:
         raise ConflictError(
             "Nexotec's test business is reset on staging only.",

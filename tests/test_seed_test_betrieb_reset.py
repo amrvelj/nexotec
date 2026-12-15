@@ -8,11 +8,13 @@ The seed's own tests and fixtures are in tests/test_seed_test_betrieb.py; the fl
 again here on the new Betrieb.
 """
 
+import threading
 import uuid
 from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.orm import sessionmaker
 
 from app.core.audit_model import AuditEvent
 from app.core.deployment_environment import DeploymentEnvironment
@@ -91,6 +93,20 @@ def test_the_manager_of_any_other_business_may_not_ask_for_a_reset(demo_seed, db
     demo = base._session(client, base.seed_staging_demo.DEMO_EMAIL, base.DEMO_PASSWORD)
 
     refused = _ask(client, demo)
+
+    assert refused.status_code == 403
+    assert refused.json()["error"]["details"]["reason"] == "test_dealership_reset_not_permitted"
+
+
+def test_a_test_betrieb_not_trading_may_not_ask_for_a_reset(seed, db_session, client):
+    """Only a trading test Betrieb: one still being set up, or one a reset archived, may not."""
+    seed()
+    gf = _gf(client)
+    betrieb = base._betrieb(db_session)
+    betrieb.status = DealershipStatus.PENDING_ONBOARDING
+    db_session.commit()
+
+    refused = _ask(client, gf)
 
     assert refused.status_code == 403
     assert refused.json()["error"]["details"]["reason"] == "test_dealership_reset_not_permitted"
@@ -200,6 +216,73 @@ def test_staff_lists_hide_the_archived_betrieb_and_its_group(seed, db_session, c
     assert str(new.id) in listed and str(archived.id) not in listed
     assert str(new.dealer_group_id) in groups and str(archived.dealer_group_id) not in groups
     assert client.get(f"/v1/dealerships/{archived.id}", headers=staff).status_code == 200, "read by id, it is there"
+
+    # A group that also holds another Betrieb stays listed (the archive keeps its name too).
+    create_dealership(client, legalName="Nachbar Garage AG", dealerGroupId=str(archived.dealer_group_id))
+    groups = {row["id"] for row in base._get(client, "/v1/platform/dealer-groups?limit=100", staff)["items"]}
+    assert str(archived.dealer_group_id) in groups
+
+
+def test_of_two_runs_at_once_the_second_waits_and_archives_nothing(seed, engine, db_session, client):
+    """The archive reads the Betrieb and its request again under the Betrieb's lock: a second run waits
+    for the first's archive and then finds the request carried out, instead of archiving again."""
+    seed()
+    _ask(client, _gf(client))
+    betrieb_id = base._betrieb(db_session).id
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    outcome: dict[str, str] = {}
+    with factory() as first, factory() as second:
+        dealership_reset.archive_test_dealership(
+            first, dealership=first.get(Dealership, betrieb_id), system_reason=seed_test_betrieb.AUDIT_REASON
+        )  # holds the Betrieb's lock until it commits
+        stale = second.get(Dealership, betrieb_id)  # read before the first commits, as a second run would
+
+        def second_run() -> None:
+            try:
+                dealership_reset.archive_test_dealership(
+                    second, dealership=stale, system_reason=seed_test_betrieb.AUDIT_REASON
+                )
+                outcome["second"] = "archived again"
+            except ConflictError as refused:
+                outcome["second"] = refused.details["reason"]
+
+        running = threading.Thread(target=second_run)
+        running.start()
+        running.join(1.0)
+        waited = running.is_alive()
+        first.commit()
+        running.join(30.0)
+        second.rollback()
+
+    assert waited, "the second run waits for the first's lock"
+    assert outcome == {"second": "no_reset_requested"}
+    archived = select(func.count()).select_from(AuditEvent).where(
+        AuditEvent.action == dealership_reset.ARCHIVED_ACTION
+    )
+    assert db_session.scalar(archived) == 1
+
+
+def test_a_run_that_stopped_after_the_archive_is_finished_by_the_next(seed, db_session, client, monkeypatch):
+    """The archive commits before the new Betrieb is made: should the run stop in between, the next one
+    finds no Betrieb by the UID and makes the new one."""
+    seed()
+    _ask(client, _gf(client))
+    real = seed_test_betrieb.dealership_service.create_dealership
+
+    def stop(*args, **kwargs):
+        raise RuntimeError("the deploy stopped here")
+
+    monkeypatch.setattr(seed_test_betrieb.dealership_service, "create_dealership", stop)
+    with pytest.raises(RuntimeError):
+        seed()
+    assert [d.status for d in _test_betriebe(db_session)] == [DealershipStatus.OFFBOARDED]
+
+    monkeypatch.setattr(seed_test_betrieb.dealership_service, "create_dealership", real)
+    seed()
+
+    archived, new = _test_betriebe(db_session)
+    assert (archived.status, new.status) == (DealershipStatus.OFFBOARDED, DealershipStatus.ACTIVE)
+    assert base._login(client, SPECS["SELLER"].email, PASSWORDS["SELLER"]).status_code == 200
 
 
 # --- the archive itself ---------------------------------------------------------------------------------

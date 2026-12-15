@@ -15,7 +15,7 @@ reason, in `tests/architecture/test_dealer_dealership_reads.py`'s allow-list
 
 import uuid
 
-from sqlalchemy import ColumnElement, and_, select
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, UnprocessableEntityError
@@ -54,11 +54,13 @@ def archived_test_dealerships_hidden() -> ColumnElement[bool]:
 
 
 def archived_test_groups_hidden() -> ColumnElement[bool]:
-    """The group of an archived test Betrieb, left out where staff pick a group: the seed makes each
-    test Betrieb in a group of its own, archived with it."""
+    """A group that holds archived test Betriebe and no other, left out where staff pick a group: the
+    seed makes each test Betrieb in a group of its own, and the archive renames that group with it. A
+    group that also holds another Betrieb keeps its name and stays listed."""
 
     archived = select(Dealership.dealer_group_id).where(_archived_test_dealership(), dealer_dealerships_only())
-    return DealerGroup.id.not_in(archived)
+    other = select(Dealership.dealer_group_id).where(~_archived_test_dealership(), dealer_dealerships_only())
+    return or_(DealerGroup.id.not_in(archived), DealerGroup.id.in_(other))
 
 
 def is_platform_dealership(db: Session, dealership_id: uuid.UUID) -> bool:
