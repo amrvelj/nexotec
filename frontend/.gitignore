@@ -31,4 +31,7 @@ apps/dms/openapi.json
 
 # KAN-986: the layout lane's failure output (playwright.layout.config.ts).
 apps/dms/e2e-layout/results
+# KAN-1010: a test drive's results and its record (screenshots of each named step) stay local
+apps/dms/e2e-drives/results
+apps/dms/e2e-drives/record
 apps/dms/test-results
