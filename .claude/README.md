@@ -284,6 +284,7 @@ A scheduled task starts a fresh cloud session every night at about 01:41 Zurich,
 `amrvelj/nexotec` on `main`, in the environment that holds `DMS_TEST_BETRIEB_*_PASSWORD` and
 `DMS_STAGING_DEPLOY_HOOK_URL`, instructions `/staging-nightly`, connectors: Notion only. It runs the
 unattended run and every recorded drive on staging (up to two staging deploys a night, for the
-test Betrieb's reset), looks at each step's screenshot and files what it finds straight into Backlog as
+test Betrieb's reset), asks for the reset again after the drives so the robot after each merge
+(KAN-1171, ADR-376) finds a fresh Betrieb, looks at each step's screenshot and files what it finds straight into Backlog as
 «[Staging test]» tickets, at most five a night, with one line a night on the Notion page «Nightly
 staging test: log». Its limits are in the skill; ADR-367 as amended records the design.

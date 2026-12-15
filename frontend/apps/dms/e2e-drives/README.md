@@ -87,8 +87,11 @@ reads that folder too.
   resets first, or, without the hook, stops and says the Betrieb waits for its reset. So on
   staging, with the deploy hook: that run first, which leaves a fresh Betrieb, then the drives.
   Without the hook that run stops before the reset and the sale stops red as above.
-- Every night a scheduled session does exactly that on staging, looks at each step's screenshot
-  and files what it finds straight into the Backlog (KAN-1177, `.claude/skills/staging-nightly/`).
+- Every night a scheduled session does exactly that on staging, then asks for the reset
+  (`scripts/staging_test_betrieb_run.py --ask-for-reset`, no deploy: the next one carries it out),
+  looks at each step's screenshot and files what it finds straight into the Backlog (KAN-1177,
+  `.claude/skills/staging-nightly/`). A run that uses the Betrieb up leaves it asked for its reset,
+  so the next run, the nightly one or the robot after each merge (KAN-1171), finds a fresh one.
 - What each drive covers of slice 1's checks is listed in that slice's index,
   `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on

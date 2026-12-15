@@ -64,6 +64,13 @@ deploys of the night's line.
 From `frontend/apps/dms`, in the foreground **with a timeout of 600000 ms** (it takes a minute or
 two; the default of two minutes is too short):
 `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npx playwright test -c playwright.drives.config.ts --project=drives > /tmp/nightly/drives.log 2>&1; echo $?`.
+
+**Then, whatever the drives' end, ask for the reset.** From the repository's root:
+`.venv/bin/python scripts/staging_test_betrieb_run.py --ask-for-reset > /tmp/nightly/ask-reset.log 2>&1; echo $?`.
+It starts no deploy; the next one (a merge's, or tomorrow night's) carries the reset out, so the
+robot after each merge (KAN-1171, ADR-376) starts on a fresh Betrieb. Exit 1 is a finding (key
+«unattended run · ask for reset»).
+
 The record of the run is `e2e-drives/steps/`: `steps.json` lists each drive with its result,
 seconds and error, and each step with its sentence, result and screenshot
 (`<NN drive>/<MM step>.png`); a red drive also has `failed-<k>.png`, and a picture no step claims is
@@ -75,11 +82,12 @@ record», delete the three folders (`rm -r e2e-drives/record e2e-drives/results 
 finding is a Bug «[Staging test] A password of the test Betrieb reached the drives' record»
 (Severity High, Domain plattform, key «drives · record · password»), without a screenshot or a
 quote of the record. It and a stop of the unattended run, if there was one, go through steps 5 and
-6 like any other finding; then the night's line, and you stop.
+6 like any other finding; then the night's line, which takes each drive's result from the list
+reporter's lines in `drives.log` (✓ or ✘ per drive), and you stop.
 
 **No record.** No `steps.json` (the run was cut off, or a reporter failed): the finding is a Bug
-with the last lines of `drives.log` (key «drives · run · no record»), through step 5; the night's
-line says «drives: no record».
+with the last lines of `drives.log` (key «drives · run · no record»), through steps 5 and 6; the
+night's line says «drives: no record».
 
 ## 4. Look
 
