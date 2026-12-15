@@ -4,9 +4,9 @@
 // A drive checks what the screen shows, in German. It never calls the API to check a result
 // (the ticket's prompt): the only requests a drive causes are the page's own.
 
-import { expect, test as base, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
+import { expect, test as base, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mayNavigate, resolveTarget, shown, type Target } from './target'
-import { passwordOf, USERS, type DriveUser } from './users'
+import { passwordOf, USERS, type DriveUser, type StartPage } from './users'
 
 /** The target of this run; playwright.drives.config.ts refuses to start without one. */
 export function driveTarget(): Target {
@@ -48,12 +48,34 @@ export async function guardContext(page: Page): Promise<void> {
   })
 }
 
-/** The drives' `test`: its `page` is guarded before the drive gets it, so no navigation of a drive
- * can come before the guard (review of PR-1, finding D). */
-export const test = base.extend({
+/** The size of the technician's phone: a common phone's screen in CSS pixels, drawn at twice the
+ * density so its screenshots read as sharply as the desk's (PR-3a). */
+export const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
+
+/** The drives' `test`:
+ * - its `page` - the desk's window - is guarded before the drive gets it, so no navigation of a
+ *   drive can come before the guard (review of PR-1, finding D);
+ * - `phone` is a second person's own window, phone-sized (the technician's phone, slice 1 section
+ *   4): a context of its own, so its sign-in is its own, with the test's address, language, time
+ *   zone and service-worker block, guarded the same way before the drive gets it, checked for
+ *   strays once more and closed after the test. Only a drive that asks for it gets one.
+ *   When a test fails, Playwright keeps one page snapshot (`error-context.md`): the one of the
+ *   window closed first, which is the phone's. The failure screenshots show both windows, and the
+ *   error names the step and its locator (review of PR-3a, F4). */
+export const test = base.extend<{ phone: Page }>({
   page: async ({ page }, provide) => {
     await guardContext(page)
     await provide(page)
+  },
+  phone: async ({ browser, baseURL, locale, timezoneId, serviceWorkers }, provide, testInfo) => {
+    const context = await browser.newContext({ baseURL, locale, timezoneId, serviceWorkers, ...PHONE })
+    const phone = await context.newPage()
+    await guardContext(phone)
+    await provide(phone)
+    // The phone may have reached for another origin after its last step (a redirect hop is only
+    // noted): a drive that passed so far fails on it (review of PR-3a, F5).
+    if (testInfo.status === testInfo.expectedStatus) expectNoStrays(phone)
+    await context.close()
   },
 })
 
@@ -71,25 +93,36 @@ function expectNoStrays(page: Page): void {
 }
 
 /** A named step of the day: its title is the record's sentence, and it ends with a screenshot
- * attached under that title (criterion 3, the record a person can read). */
+ * attached under that title (criterion 3, the record a person can read). The screenshot finishes
+ * the page's transitions first, so a button that has just changed shows its new label, not a frame
+ * of the change (PR-3a). */
 export async function step(page: Page, testInfo: TestInfo, title: string, body: () => Promise<void>): Promise<void> {
   await test.step(title, async () => {
     await guardContext(page)
     await body()
     expectNoStrays(page)
-    await testInfo.attach(title, { body: await page.screenshot({ fullPage: false }), contentType: 'image/png' })
+    await testInfo.attach(title, { body: await page.screenshot({ fullPage: false, animations: 'disabled' }), contentType: 'image/png' })
   })
 }
 
 /** Signs in through the login screen as one of the test Betrieb's users, as the person would, and
- * waits for the start page. */
+ * waits for the user's start page. */
 export async function signIn(page: Page, user: DriveUser): Promise<void> {
   const password = passwordOf(user, process.env)
   if (password instanceof Error) throw password
-  await signInWith(page, USERS[user].email, password)
+  await signInWith(page, USERS[user].email, password, USERS[user].startPage)
 }
 
-/** The sign-in itself, for any address and password (the harness test uses a fake pair).
+/** What the start page shows once the sign-in is through: the desk's main navigation, or the
+ * heading of the technician's phone screens. */
+function startPageOf(page: Page, startPage: StartPage): Locator {
+  return startPage === 'phone'
+    ? page.getByRole('heading', { name: 'Meine Arbeiten' })
+    : page.getByRole('navigation').getByText('Aufträge')
+}
+
+/** The sign-in itself, for any address and password (the harness test uses a fake pair), waiting for
+ * the start page the user lands on (the desk's, unless said).
  *
  * The password is set into the field by a page script, never with `fill`/`type`/`press`: those
  * name the typed value in the step's title, which the HTML record keeps (review of PR-1). The
@@ -104,7 +137,7 @@ export async function signIn(page: Page, user: DriveUser): Promise<void> {
  * caught, never an `expect`; and only once the field is empty again does a plain error go on. If
  * the field cannot be emptied, the page is closed first: a closed page leaves no snapshot.
  * secretScan.ts fails a run whose record holds a password all the same. */
-export async function signInWith(page: Page, email: string, password: string): Promise<void> {
+export async function signInWith(page: Page, email: string, password: string, startPage: StartPage = 'desk'): Promise<void> {
   await guardContext(page)
   await page.goto('/login')
   await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
@@ -117,7 +150,7 @@ export async function signInWith(page: Page, email: string, password: string): P
     try {
       await setValue(field, password, SIGN_IN_WAIT_MS)
       await page.getByRole('button', { name: 'Anmelden' }).click({ timeout: SIGN_IN_WAIT_MS })
-      await page.getByRole('navigation').getByText('Aufträge').waitFor({ state: 'visible', timeout: SIGN_IN_WAIT_MS })
+      await startPageOf(page, startPage).waitFor({ state: 'visible', timeout: SIGN_IN_WAIT_MS })
       return true
     } catch {
       return false

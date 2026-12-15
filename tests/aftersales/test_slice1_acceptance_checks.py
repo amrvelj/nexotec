@@ -165,6 +165,37 @@ CHECKS: dict[int, list[str]] = {
          F + "components/order-detail/BillingTab.render.test.tsx::KAN-964 criterion 7: a version shows the date"],
 }
 
+# KAN-1010 criterion 7: the checks a recorded test drive (frontend/apps/dms/e2e-drives/, ADR-367) also
+# proves on the screen - in a real browser, in German, locally and on staging - named by the drive's
+# file and its title. A drive proves what a person sees, often only a part of a check: the comment
+# says which part. Every check keeps its tests above (no test is deleted because a drive covers the
+# same ground), so a check listed here is proven by both, any other by its tests only.
+DRIVE = "frontend/apps/dms/e2e-drives/drives/"
+ORDER_AND_ARRIVAL = DRIVE + "slice1-order-and-arrival.drive.ts::Ein Auftrag entsteht, und das Fahrzeug ist da"
+WORKSHOP_DAY = DRIVE + "slice1-workshop-day.drive.ts::Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»"
+
+DRIVES: dict[int, list[str]] = {
+    # A new order shows its number «SA-…» and «Entwurf».
+    1: [ORDER_AND_ARRIVAL, WORKSHOP_DAY],
+    # The yes at the desk makes the order «Angenommen» instead of «Entwurf» and says how, who and when.
+    4: [WORKSHOP_DAY],
+    # The package made at «Rechnungsbereit» shows the order's total.
+    14: [WORKSHOP_DAY],
+    # «-5» km is refused with the screen's sentence; a whole number is taken (not: a lower one flagged).
+    22: [ORDER_AND_ARRIVAL],
+    # No «CHF» on the technician's phone, from the search to «Fertig» (not: his jobs of today, which
+    # needs a booking).
+    25: [WORKSHOP_DAY],
+    # «Fertig» ends his running clock (not: with a colleague clocked on it).
+    28: [WORKSHOP_DAY],
+    # A package from the catalogue brings its labour with its time, priced at the category's rate (the
+    # seed's «Mechanik»; not: that the rate of that day wins over an older one).
+    44: [WORKSHOP_DAY],
+    # The package keeps the date of the work, the recipient with the address, the car with VIN and
+    # mileage (not: that a later change leaves it as it was).
+    54: [WORKSHOP_DAY],
+}
+
 
 @cache
 def _tests_in(path: str) -> frozenset[str]:
@@ -200,3 +231,28 @@ def test_every_named_test_exists():
             if not any(test == name or (path.endswith(".tsx") and test.startswith(name)) for test in names):
                 missing.append(f"check {number}: {node_id}")
     assert not missing, "A test the slice's checks name is gone:\n" + "\n".join(missing)
+
+
+@cache
+def _drives_in(path: str) -> frozenset[str]:
+    """The titles of a drive file's tests: `test('…', …)`."""
+
+    return frozenset(re.findall(r"\btest\(\s*'((?:[^'\\]|\\.)*)'", (ROOT / path).read_text(encoding="utf-8")))
+
+
+def test_every_named_drive_exists():
+    """A renamed or deleted drive cannot leave a check claiming it."""
+
+    missing = []
+    for number, drive_ids in DRIVES.items():
+        for drive_id in drive_ids:
+            path, title = drive_id.split("::")
+            titles = _drives_in(path) if (ROOT / path).is_file() else frozenset()
+            if title not in titles:
+                missing.append(f"check {number}: {drive_id}")
+    assert not missing, "A drive the slice's checks name is gone:\n" + "\n".join(missing)
+
+
+def test_a_drive_adds_to_the_tests_of_a_check_and_never_stands_for_them():
+    assert set(DRIVES) <= set(CHECKS)
+    assert all(CHECKS[number] for number in DRIVES)
