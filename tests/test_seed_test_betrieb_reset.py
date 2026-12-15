@@ -18,7 +18,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.core.audit_model import AuditEvent
 from app.core.deployment_environment import DeploymentEnvironment
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, ForbiddenError
 from app.core.outbox_model import OutboxMessage
 from app.platform.administration.models.dealership_reset import TestDealershipReset
 from app.platform.administration.services import dealership_reset
@@ -261,6 +261,27 @@ def test_of_two_runs_at_once_the_second_waits_and_archives_nothing(seed, engine,
         AuditEvent.action == dealership_reset.ARCHIVED_ACTION
     )
     assert db_session.scalar(archived) == 1
+
+
+def test_the_request_reads_the_betrieb_afresh_under_its_lock(seed, engine, db_session):
+    """KAN-962 PR-7 review: a Betrieb the asking session loaded before another session stopped it
+    trading is read again under the lock, so the request is refused instead of judged on the old row.
+    `Session.get(..., with_for_update=True)` bypasses the identity map and refreshes the row it holds
+    (proved: this passes without `populate_existing`); this pins it, should SQLAlchemy ever change."""
+    seed()
+    betrieb_id = base._betrieb(db_session).id
+    manager = base._user(db_session, "MANAGER")
+    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    with factory() as asking, factory() as other:
+        assert asking.get(Dealership, betrieb_id).status == DealershipStatus.ACTIVE  # loaded first
+        other.get(Dealership, betrieb_id).status = DealershipStatus.SUSPENDED
+        other.commit()
+
+        with pytest.raises(ForbiddenError) as refused:
+            dealership_reset.request_reset(asking, dealership_id=betrieb_id, user_id=manager.id, is_dealer_manager=True)
+        asking.rollback()
+
+    assert refused.value.details["reason"] == "test_dealership_reset_not_permitted"
 
 
 def test_a_run_that_stopped_after_the_archive_is_finished_by_the_next(seed, db_session, client, monkeypatch):

@@ -1,0 +1,344 @@
+"""KAN-962 PR-8 (ADR-310 as amended): the unattended run, `scripts/staging_test_betrieb_run.py`. It signs
+in as the test Betrieb's three users, takes the sale to «Rechnung anfordern» and the workshop order to
+«Rechnungsbereit», asks for the reset and carries it out with one staging deploy through Render's deploy
+hook (Anto's card, 2026-12-15), waiting for the new Betrieb.
+
+Here the run talks to the application in-process, and its «deploy» is the seed run that a deploy's
+start command makes: the seed's own fixtures (tests/test_seed_test_betrieb.py).
+"""
+
+import itertools
+
+import httpx
+import pytest
+from sqlalchemy import select
+
+from app.aftersales.models.service_order import ServiceOrder
+from app.platform.administration.models.dealership_reset import TestDealershipReset
+from app.platform.organisation.models.dealership import Dealership, DealershipStatus
+from app.sales.models.contract import SalesContract
+from scripts import seed_test_betrieb
+from scripts import staging_test_betrieb_run as run_script
+from tests import test_seed_test_betrieb as base
+from tests.test_staging_session import session as staging_session
+
+# The seed's fixtures, as its own tests have them.
+seed, catalogue = base.seed, base.catalogue
+PASSWORDS = base.PASSWORDS
+HOOK = f"https://api.render.com/deploy/{run_script.STAGING_SERVICE_ID}?key=Zq3SecretDeployKey"
+
+
+def _test_betriebe(db_session) -> list[Dealership]:
+    db_session.expire_all()
+    return list(
+        db_session.scalars(
+            select(Dealership).where(Dealership.is_test_dealership.is_(True)).order_by(Dealership.created_at)
+        ).all()
+    )
+
+
+class _Deploys:
+    """Render's deploy, as the run sees it: the new instance's start command runs the seed."""
+
+    def __init__(self, seed) -> None:
+        self.seed = seed
+        self.count = 0
+
+    def __call__(self) -> str:
+        self.count += 1
+        self.seed()
+        return f"dep-test{self.count}"
+
+
+def _run(client, *, deploy, lines: list[str]) -> None:
+    run_script.run(
+        run_script.Api(client),
+        dict(PASSWORDS),
+        deploy=deploy,
+        report=lines.append,
+        sleep=lambda seconds: None,
+        clock=itertools.count().__next__,
+    )
+
+
+# --- the run ------------------------------------------------------------------------------------------
+
+
+def test_the_run_takes_both_flows_and_resets_the_betrieb_through_one_deploy(seed, catalogue, db_session, client):
+    seed()
+    deploys = _Deploys(seed)
+    lines: list[str] = []
+
+    _run(client, deploy=deploys, lines=lines)
+
+    archived, new = _test_betriebe(db_session)
+    assert deploys.count == 1
+    # The flows ran on the Betrieb the reset archived.
+    asked = select(SalesContract.contract_number).where(
+        SalesContract.tenant_id == archived.id, SalesContract.invoice_requested_at.is_not(None)
+    )
+    assert len(db_session.scalars(asked).all()) == 1
+    (order,) = db_session.scalars(select(ServiceOrder).where(ServiceOrder.tenant_id == archived.id)).all()
+    assert order.state.value == "ready_for_billing"
+    # The reset carried out, and a new Betrieb trades, activated through the procedure.
+    assert archived.status == DealershipStatus.OFFBOARDED
+    assert new.status == DealershipStatus.ACTIVE and new.activated_at is not None
+    assert db_session.scalars(select(TestDealershipReset.archived_at)).all() != [None]
+    assert [line.split(":")[0].split(" (")[0] for line in lines] == [
+        "Signed in as the Geschäftsführer, the seller and the technician of «Claude Testgarage AG».",
+        "Sale",
+        f"Workshop order {order.order_number}",
+        "The Geschäftsführer asked for the reset of the business.",
+        "Started a staging deploy",
+        "The old business is archived",
+        "The business is reset",
+    ]
+    assert f"at {run_script.FIRST_MILEAGE} km" in lines[2]
+    printed = "\n".join(lines)
+    assert not any(password in printed for password in PASSWORDS.values())
+
+
+def test_without_the_hook_the_run_asks_for_the_reset_and_leaves_it_to_the_next_deploy(
+    seed, catalogue, db_session, client
+):
+    seed()
+    lines: list[str] = []
+
+    _run(client, deploy=None, lines=lines)
+
+    (betrieb,) = _test_betriebe(db_session)
+    assert betrieb.status == DealershipStatus.ACTIVE
+    requests = db_session.scalars(select(TestDealershipReset)).all()
+    assert [(r.dealership_id, r.archived_at) for r in requests] == [(betrieb.id, None)]
+    assert lines[-1] == "DMS_STAGING_DEPLOY_HOOK_URL is not set: the next deploy carries the reset out."
+
+    seed()  # the next deploy
+
+    archived, new = _test_betriebe(db_session)
+    assert (archived.id, archived.status, new.status) == (betrieb.id, DealershipStatus.OFFBOARDED, DealershipStatus.ACTIVE)
+
+
+def test_a_used_betrieb_not_yet_reset_stops_the_run_without_the_hook(seed, catalogue, db_session, client):
+    seed()
+    _run(client, deploy=None, lines=[])
+
+    with pytest.raises(run_script.RunStopped, match="waits for its reset, and DMS_STAGING_DEPLOY_HOOK_URL is not set"):
+        _run(client, deploy=None, lines=[])
+
+    assert len(_test_betriebe(db_session)) == 1
+
+
+def test_a_used_betrieb_is_reset_first_with_the_hook_and_the_car_comes_back_with_more_kilometres(
+    seed, catalogue, db_session, client
+):
+    seed()
+    _run(client, deploy=None, lines=[])
+    deploys = _Deploys(seed)
+    lines: list[str] = []
+
+    _run(client, deploy=deploys, lines=lines)
+
+    first, second, third = _test_betriebe(db_session)
+    assert deploys.count == 2
+    assert [b.status for b in (first, second, third)] == [
+        DealershipStatus.OFFBOARDED,
+        DealershipStatus.OFFBOARDED,
+        DealershipStatus.ACTIVE,
+    ]
+    assert lines[1] == "An earlier run used this business and its reset has not been carried out yet."
+    (order,) = db_session.scalars(select(ServiceOrder).where(ServiceOrder.tenant_id == second.id)).all()
+    assert order.state.value == "ready_for_billing"
+    # Laura Muster's car keeps its VIN across resets (ADR-013): its second visit reads the first.
+    workshop = next(line for line in lines if line.startswith("Workshop order"))
+    assert f"at {run_script.FIRST_MILEAGE + run_script.KM_SINCE_LAST_VISIT} km" in workshop
+
+
+def test_a_wrong_password_stops_the_run_naming_its_variable_and_not_the_password(seed, client):
+    seed()
+    passwords = {**PASSWORDS, "SELLER": "not-the-sellers-password-2026"}
+
+    with pytest.raises(run_script.RunStopped) as stopped:
+        run_script.run(run_script.Api(client), passwords, deploy=None, report=lambda line: None)
+
+    assert "DMS_TEST_BETRIEB_SELLER_PASSWORD" in str(stopped.value)
+    assert "not-the-sellers-password-2026" not in str(stopped.value)
+
+
+def test_a_deploy_that_never_archives_stops_the_run_at_the_deadline(seed, catalogue, client):
+    seed()
+    lines: list[str] = []
+    ticks = itertools.count(step=run_script.POLL_SECONDS)
+
+    with pytest.raises(run_script.RunStopped, match="the old business's sessions did not end within 30 minutes"):
+        run_script.run(
+            run_script.Api(client),
+            dict(PASSWORDS),
+            deploy=lambda: "dep-nothing",  # a deploy whose seed carries nothing out
+            report=lines.append,
+            sleep=lambda seconds: None,
+            clock=ticks.__next__,
+        )
+
+    assert lines[-1].startswith("Started a staging deploy (dep-nothing)")
+
+
+# --- what it accepts -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://dms-staging-tb9w.onrender.com",
+        "https://dms-staging-tb9w.onrender.com/",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "https://dms.nexotec.ch",
+        "https://dms-staging-tb9w.onrender.com.evil.example",
+        "https://dms-staging-tb9w.onrender.com/v1",
+        "https://user@dms-staging-tb9w.onrender.com",
+        "http://dms-staging-tb9w.onrender.com",
+        "https://dms-staging-tb9w.onrender.com?x=1",
+    ],
+)
+def test_it_goes_where_staging_session_goes_and_nowhere_else(url):
+    assert (run_script.base_url_refusal(url) is None) == (staging_session.base_url_refusal(url) is None)
+
+
+def test_it_calls_staging_s_deploy_hook_only_and_never_repeats_one():
+    assert run_script.deploy_hook_refusal(HOOK) is None
+    service = run_script.STAGING_SERVICE_ID
+    wrong = (
+        "https://api.render.com/deploy/srv-production0000000000?key=Zq3SecretDeployKey",
+        f"http://api.render.com/deploy/{service}?key=Zq3SecretDeployKey",
+        f"https://api.render.com.evil.example/deploy/{service}?key=Zq3SecretDeployKey",
+        f"https://api.render.com/deploy/{service}",
+        f"https://api.render.com/deploy/{service}?key=",
+        f"https://api.render.com/deploy/{service}?key=Zq3SecretDeployKey&ref=0123abc",
+        f"https://api.render.com/deploy/{service}?key=Zq3SecretDeployKey#x",
+        f"https://api.render.com/deploy/{service}/x?key=Zq3SecretDeployKey",
+    )
+    # One refusal for every wrong value: nothing of the value is in it.
+    (refusal,) = {run_script.deploy_hook_refusal(hook) for hook in wrong}
+    assert refusal is not None and "Zq3SecretDeployKey" not in refusal
+
+
+@pytest.mark.parametrize(
+    ("answer", "expected"),
+    [
+        (httpx.Response(200, json={"deploy": {"id": "dep-c3rfdgg6n88pa7t3a6ag"}}), "dep-c3rfdgg6n88pa7t3a6ag"),
+        (httpx.Response(202), "a deploy Render had queued already"),
+    ],
+)
+def test_the_deploy_hook_starts_one_deploy_and_names_it(monkeypatch, answer, expected):
+    calls: list[str] = []
+
+    def post(url, *, timeout):
+        calls.append(url)
+        return answer
+
+    monkeypatch.setattr(run_script.httpx, "post", post)
+
+    assert run_script.render_deploy(HOOK) == expected
+    assert calls == [HOOK]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [httpx.Response(401), httpx.ConnectError(f"cannot reach {HOOK}")],
+    ids=["refused", "unreachable"],
+)
+def test_a_failed_deploy_hook_stops_the_run_without_repeating_the_hook(monkeypatch, failure):
+    def post(url, *, timeout):
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    monkeypatch.setattr(run_script.httpx, "post", post)
+
+    with pytest.raises(run_script.RunStopped) as stopped:
+        run_script.render_deploy(HOOK)
+
+    assert "Zq3SecretDeployKey" not in str(stopped.value) and stopped.value.__cause__ is None
+
+
+def _environment(monkeypatch, hook: str | None) -> None:
+    for user in run_script.USERS:
+        monkeypatch.setenv(user.password_var, PASSWORDS[user.key])
+    if hook is None:
+        monkeypatch.delenv(run_script.DEPLOY_HOOK_VARIABLE, raising=False)
+    else:
+        monkeypatch.setenv(run_script.DEPLOY_HOOK_VARIABLE, hook)
+
+
+def _caught_run(monkeypatch) -> dict[str, object]:
+    caught: dict[str, object] = {}
+
+    def run(api, passwords, *, deploy):
+        caught.update(base_url=str(api.client.base_url), passwords=passwords, deploy=deploy)
+
+    monkeypatch.setattr(run_script, "run", run)
+    return caught
+
+
+def test_main_hands_the_run_staging_s_hook_and_the_three_passwords(monkeypatch, capsys):
+    _environment(monkeypatch, HOOK)
+    caught = _caught_run(monkeypatch)
+    started: list[str] = []
+    monkeypatch.setattr(run_script, "render_deploy", lambda hook: started.append(hook) or "dep-1")
+
+    assert run_script.main([]) == 0
+
+    assert caught["base_url"].rstrip("/") == run_script.STAGING_BASE_URL
+    assert caught["passwords"] == PASSWORDS
+    assert caught["deploy"]() == "dep-1" and started == [HOOK]
+    assert "Zq3SecretDeployKey" not in capsys.readouterr().out
+
+
+def test_main_does_not_deploy_staging_from_a_local_run(monkeypatch, capsys):
+    _environment(monkeypatch, HOOK)
+    caught = _caught_run(monkeypatch)
+
+    assert run_script.main(["--base-url", "http://localhost:8000"]) == 0
+
+    assert caught["deploy"] is None
+    assert "a run against http://localhost:8000 does not deploy" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("argv", "hook", "missing", "says"),
+    [
+        (["--base-url", "https://dms.nexotec.ch"], None, None, "is not staging"),
+        ([], None, "DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD", "Not set: DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD"),
+        ([], "https://api.render.com/deploy/srv-other?key=Zq3SecretDeployKey", None, "is not the deploy hook"),
+    ],
+    ids=["foreign base URL", "a password missing", "another service's hook"],
+)
+def test_main_refuses_a_wrong_setting_before_any_call(monkeypatch, capsys, argv, hook, missing, says):
+    _environment(monkeypatch, hook)
+    if missing:
+        monkeypatch.delenv(missing)
+    caught = _caught_run(monkeypatch)
+
+    assert run_script.main(argv) == 2
+
+    assert caught == {}
+    err = capsys.readouterr().err
+    assert says in err and "Zq3SecretDeployKey" not in err
+
+
+# --- what it knows of the seed --------------------------------------------------------------------------
+
+
+def test_it_signs_in_as_the_seed_s_three_users_to_the_seed_s_betrieb():
+    assert run_script.LEGAL_NAME == seed_test_betrieb.LEGAL_NAME
+    assert [(u.key, u.email, u.password_var) for u in run_script.USERS] == [
+        (u.key, u.email, u.password_var) for u in seed_test_betrieb.USERS
+    ]
+
+
+def test_it_takes_the_samples_the_seed_writes():
+    (laura,) = [contact for contact in base.samples.SAMPLE_CONTACTS if contact.key == "laura"]
+    assert run_script.LAURA_EMAIL == laura.email
+    assert run_script.LAURA_CAR_VIN in [car.vin for car in base.samples.CUSTOMER_CARS if car.owner == "laura"]
+    assert base.samples.OPEN_OFFER[0] == "laura"
+    assert run_script.SERVICE_PACKAGE in [package["name"] for package in base.seed_setup.SERVICE_PACKAGES]
