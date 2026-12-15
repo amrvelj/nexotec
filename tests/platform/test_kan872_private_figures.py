@@ -634,6 +634,18 @@ def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carrie
         assert refused.status_code == 422, (query, refused.text)
         assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
 
+    # Verkauf (KAN-461 PR-4c): the deal's margin, on the Sales list and in its schema.
+    assert _set(client, dealership_id, manager, "finance", "sales", may_read=True, with_prices=False).status_code == 200
+    for query in ("sort=margin:asc&limit=1", "filter=margin:atLeast:1", "filter=margin:lessThan:0"):
+        refused = client.get(f"/v1/sales/deals?{query}", headers=reader)
+        assert refused.status_code == 422, (query, refused.text)
+        assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
+    deal_fields = {f["field"]: f for f in client.get("/v1/sales/deals/grid-schema", headers=reader).json()["fields"]}
+    assert (deal_fields["margin"]["sortable"], deal_fields["margin"]["operators"]) == (False, [])
+    assert deal_fields["grossPrice"]["sortable"] is True and deal_fields["grossPrice"]["operators"]
+    assert client.get("/v1/sales/deals?sort=grossPrice:asc&filter=grossPrice:atLeast:1", headers=reader).status_code == 200
+    assert client.get("/v1/sales/deals?sort=margin:asc&filter=margin:atLeast:1", headers=manager).status_code == 200
+
 
 def test_a_version_frozen_before_kan920_withholds_its_landed_cost_too():
     from app.sales.schemas.version import VersionRead

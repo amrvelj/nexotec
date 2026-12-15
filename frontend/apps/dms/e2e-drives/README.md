@@ -86,9 +86,10 @@ the same push, installs, and waits until staging's `/v1/healthz` names the merge
    record, green or red, is kept as the run's artifact `drives-record-<sha>` (14 days); a record
    that holds a password, or a run that ended before its scan, is deleted and not kept;
 4. the Geschäftsführer asks for the reset (KAN-962 PR-7), also when a newer merge cancels the run:
-   the next merge's deploy carries it out, so every merge's run starts on a fresh Betrieb. A
-   dispatch has no deploy before it: it finds the Betrieb as the last run left it, and a drive that
-   runs once per reset turns red there.
+   the next merge's deploy carries it out (ADR-376 (3): no deploy hook), so a merge's run starts on a
+   fresh Betrieb when the run before it asked. A run whose reset step failed leaves the next run a
+   used Betrieb, and a dispatch has no deploy before it: both find the Betrieb as the last run left
+   it, and a drive that runs once per reset turns red there (its issue says which drive).
 
 A red run opens an issue labelled `drives-red` (or comments on the open one) naming the drive, its
 named step and the merge - never an error's text: the run's log and record hold it.

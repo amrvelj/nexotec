@@ -1,9 +1,10 @@
 """KAN-461 PR-4c, exit criterion 4 for Sales: `GET /v1/sales/deals` timed as the
 Stock grid is (`list_query_measure.py` says how), on a business of `--items`
-deal rows (default 50'000), beside `--other-tenants` other businesses of the same
+deal rows (default 100'000), beside `--other-tenants` other businesses of the same
 size (the deal row is tenant-private, ADR-029). The size is an assumption, stated so
 it can be corrected: a large business writes about 2'000 offers a year, about half of
-them become contracts and none is ever deleted — five years of them, times five. About
+them become contracts and none is ever deleted — five years of them (10'000 rows: the
+contract updates its offer's row), times ten, as every grid's measurement takes it. About
 a tenth are drafts the list never shows. The status is an expression on the row.
 
     python scripts/measure_deal_list_query_performance.py \\
@@ -90,7 +91,7 @@ def _registry():
 
 
 DEAL_GRID = Grid(
-    path="/v1/sales/deals", registry=_registry, seed=_seed_deals, items=50_000, other_tenants=4,
+    path="/v1/sales/deals", registry=_registry, seed=_seed_deals, items=100_000, other_tenants=4,
     tables=("sales_deal",), role="sales",
 )
 

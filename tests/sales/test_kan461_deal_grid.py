@@ -4,9 +4,10 @@ list-query layer.
 Every persisted fact of a deal row is a column or excluded with its reason; every column sorts
 both ways across pages and filters with the right rows; the status reads as the cell shows it - an
 offer's «open» and a contract's «pending» are one «Offen» - and sorts in the order a deal passes it;
-the margin neither sorts nor filters while it is withheld (ADR-370); a filter is ANDed with the
-chips and the search; a draft offer never shows; anything outside the registry is 422; another
-Betrieb's deal never shows (rule 7)."""
+the margin neither sorts nor filters while it is withheld (ADR-370; held in
+tests/platform/test_kan872_private_figures.py); a filter is ANDed with the chips and the search;
+a draft offer never shows; anything outside the registry is 422; another Betrieb's deal never
+shows (rule 7)."""
 
 import datetime as dt
 import uuid

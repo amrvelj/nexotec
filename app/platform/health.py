@@ -6,6 +6,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.deployment_environment import DeploymentEnvironment, current_deployment_environment
 from app.db import get_db
 
 router = APIRouter(tags=["health"])
@@ -30,10 +31,11 @@ def healthz() -> dict[str, str]:
     # deploy from git), so the robot that runs the recorded test drives after a deploy of main
     # (.github/workflows/drives.yml) knows when staging serves the merge. Still a static reply: a
     # value of the process's environment, nothing reached. (A comment, not the docstring: the
-    # docstring is the OpenAPI description, and schema.d.ts is generated from it.)
+    # docstring is the OpenAPI description, and schema.d.ts is generated from it.) Never in
+    # production: an unauthenticated reply there names no exact version (the review of KAN-1171).
     reply = {"status": "ok"}
     commit = os.environ.get(_RENDER_COMMIT_VARIABLE, "")
-    if _FULL_SHA.fullmatch(commit):
+    if _FULL_SHA.fullmatch(commit) and current_deployment_environment() is not DeploymentEnvironment.PRODUCTION:
         reply["commit"] = commit
     return reply
 
