@@ -62,6 +62,12 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   (`activated_at` null). Production never asks for or activates on a draft (< 1.0) ToS/DPA.
   An acceptance names the manager, or instead a `system_reason`: KAN-345's system path into
   `accept_legal_document`, taken by the test Betrieb's seed alone, refused in production (KAN-962 D4).
+- **Reset of Nexotec's test Betrieb (KAN-962 PR-7, D1 = A):** its manager asks
+  (`POST /v1/platform/test-dealership/reset`, `test_dealership_reset`, one open per Betrieb; 403 to
+  anyone else and in production); the seed's next run archives it (`dealership_reset.py`: offboarded,
+  users deactivated, addresses and UID released, renamed «(archiviert, Datum)», nothing deleted;
+  KAN-345's system path, the seed its one caller) and makes a new one. `archived_test_dealerships_hidden()`
+  keeps archived ones out of staff lists.
 - **Publishing profile — built (KAN-225):** `administration/services/publishing_profile.py`,
   `/administration/publishing`; the public stock projection is `reporting`'s (ADR-174, ADR-175).
   **A location's lead e-mail is the manager's on both screens** (KAN-734): the lead-routing PUT

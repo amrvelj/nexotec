@@ -41,11 +41,12 @@ from app.platform import reconciliation as platform_reconciliation
 from app.platform.identity.models.auth_event import AuthEvent, AuthEventKind
 from app.platform.identity.models.credential import Credential
 from app.platform.identity.models.dealership_auth_config import DealershipAuthConfig
-from app.platform.identity.models.legal import LegalAcceptance, LegalDocumentType
+from app.platform.identity.models.legal import LegalAcceptance, LegalDocument, LegalDocumentType
 from app.platform.identity.models.user import User, UserRole, UserStatus
 from app.platform.identity.services import legal_documents
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
+from app.platform.organisation.models.number_range import NumberRange
 from scripts import seed_staging_demo, seed_test_betrieb
 from tests import setup_checklist_support as checklist
 from tests.configuration_test_support import seed_reference_list
@@ -108,6 +109,9 @@ def seed(engine, monkeypatch):
         for list_code, values in CODED_LISTS.items():
             seed_reference_list(db, list_code, *values)
         db.commit()
+        # The ToS and the DPA a migration publishes on every real database (7fc41a67e7ed, drafts 0.9):
+        # the activation needs them accepted (KAN-962 PR-7).
+        checklist.publish_both(db, "0.9", effective_date=dt.date(2026, 1, 1))
 
     def run(environment: str = "staging", **passwords: str | None) -> None:
         monkeypatch.setattr(seed_test_betrieb, "_environment", lambda: environment)
@@ -326,7 +330,6 @@ def _acceptances(db_session, dealership: Dealership) -> set[tuple]:
 
 
 def test_the_seed_accepts_the_current_legal_texts_as_a_system_entry(seed, db_session, client):
-    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
 
     seed()
 
@@ -346,7 +349,6 @@ def test_the_seed_accepts_the_current_legal_texts_as_a_system_entry(seed, db_ses
 
 
 def test_a_version_published_later_is_accepted_by_the_next_run(seed, db_session):
-    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
     seed()
     checklist.publish_document(db_session, LegalDocumentType.DPA, "1.0", effective_date=dt.date(2026, 2, 1))
     dealership = _betrieb(db_session)
@@ -362,7 +364,6 @@ def test_a_version_published_later_is_accepted_by_the_next_run(seed, db_session)
 
 def test_a_betrieb_that_only_shares_the_name_is_never_touched(seed, db_session, client):
     """KAN-962 D4 «never for another Betrieb»: the seed finds its Betrieb by the UID, not the name."""
-    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
     namesake_id = uuid.UUID(create_dealership(client, legalName=seed_test_betrieb.LEGAL_NAME, mfa_enforced=True))
     auth_config = select(DealershipAuthConfig).where(DealershipAuthConfig.dealership_id == namesake_id)
     assert db_session.scalar(auth_config) is None  # the platform default holds: MFA on
@@ -382,7 +383,6 @@ def test_a_betrieb_that_only_shares_the_name_is_never_touched(seed, db_session, 
 
 
 def test_a_betrieb_holding_the_uid_that_the_seed_did_not_create_stops_the_run(seed, db_session, client, capsys):
-    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
     other_id = uuid.UUID(create_dealership(client, legalName="Andere Garage AG", uid=seed_test_betrieb.UID))
     before = _counts(db_session)
 
@@ -618,6 +618,9 @@ def test_the_test_betrieb_and_the_demo_betrieb_cannot_read_each_others_records(s
     assert _betrieb(db_session).dealer_group_id != demo.dealer_group_id
 
     demo_session = _session(client, seed_staging_demo.DEMO_EMAIL, DEMO_PASSWORD)
+    # The demo Betrieb's manager accepts the legal texts at his first sign-in, as on staging.
+    documents = {document.document_type: document for document in db_session.scalars(select(LegalDocument))}
+    checklist.accept_both(client, demo.id, documents, demo_session)
     manager_session = _session(client, SPECS["MANAGER"].email, PASSWORDS["MANAGER"])
     demo_records = _records(client, db_session, demo.id, demo_session)
     test_records = _records(client, db_session, _betrieb(db_session).id, manager_session)
@@ -701,16 +704,83 @@ def _missing(client, betrieb: str, headers: dict[str, str]) -> set[str]:
     return {item["code"] for item in items if not item["complete"]}
 
 
-def test_the_set_up_completes_the_setup_checklist_but_for_what_the_starting_sets_bring(seed, db_session, client):
+def test_the_set_up_completes_the_setup_checklist_with_an_article_group_of_its_own(seed, db_session, client):
+    """KAN-962 PR-7: the checklist asks for an article group, and Nexotec's starting set of them comes
+    only with a delivery of events, which the seed never makes. So the Geschäftsführer adds one of his
+    own, not made the default; the starting set joins it at the first delivery, and «Ersatzteile»
+    becomes the default (ruling 219)."""
     seed()
     betrieb, headers = _manager(client, db_session)
 
-    assert _missing(client, betrieb, headers) == seed_setup.STARTING_SET_ITEMS
+    assert _missing(client, betrieb, headers) == set(), "complete, with no delivery of events"
+    groups = _get(client, betrieb + "/parts/article-groups", headers)["items"]
+    assert [(g["name"], g["seedCode"]) for g in groups] == [(seed_setup.OWN_ARTICLE_GROUP["name"], None)]
 
     # Nexotec's starting sets arrive with a delivery of events, as for every Betrieb: the
     # Geschäftsführer delivers them on demand (KAN-962 PR-6), as an unattended session will.
     _deliver(client, headers)
-    assert _missing(client, betrieb, headers) == set()
+    groups = _get(client, betrieb + "/parts/article-groups", headers)["items"]
+    assert len(groups) == 8, "the seven of the starting set beside the Betrieb's own"
+    assert [g["name"] for g in groups if g["isDefault"]] == ["Ersatzteile"]
+
+
+def test_the_betrieb_is_activated_through_the_procedure_by_its_geschaeftsfuehrer(seed, db_session, client):
+    """KAN-962 PR-7: «Betrieb aktivieren» (FR-A-34), as the Geschäftsführer presses it, never a status
+    set on the row: the number ranges freeze, he is recorded as the one who activated it, the audit
+    row and the fact `platform.dealership.activated` are written. A second run activates nothing."""
+    seed()
+
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, "MANAGER")
+    db_session.expire_all()
+    assert dealership.status == DealershipStatus.ACTIVE
+    assert dealership.activated_at is not None and dealership.activated_by == manager.id
+    activations = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_id == dealership.id, AuditEvent.action == "activate")
+    ).all()
+    assert [(event.actor_id, event.reason) for event in activations] == [(manager.id, "dealership_activated")]
+    ranges = db_session.scalars(select(NumberRange).where(NumberRange.tenant_id == dealership.id)).all()
+    assert ranges and all(row.frozen_at is not None for row in ranges)
+    activated = select(func.count()).select_from(OutboxMessage).where(
+        OutboxMessage.event_type == "platform.dealership.activated", OutboxMessage.tenant_id == dealership.id
+    )
+    assert db_session.scalar(activated) == 1
+
+    seed()
+
+    assert db_session.scalar(activated) == 1, "a Betrieb that trades is not activated again"
+
+
+def test_a_betrieb_an_earlier_seed_set_trading_on_the_row_is_left_as_it_is(seed, db_session, capsys):
+    """The Betrieb on staging before KAN-962 PR-7 trades with no activation date (the seed set the
+    status on the row): the procedure takes only a Betrieb being set up, so a run leaves it so."""
+    seed()
+    dealership = _betrieb(db_session)
+    dealership.activated_at = dealership.activated_by = None  # as the earlier seed left it
+    db_session.commit()
+    capsys.readouterr()
+
+    seed()
+
+    db_session.expire_all()
+    assert (dealership.status, dealership.activated_at) == (DealershipStatus.ACTIVE, None)
+    assert "Activated" not in capsys.readouterr().out
+
+
+def test_without_the_legal_texts_the_activation_stops_the_run_and_says_why(seed, db_session, capsys):
+    """The activation needs the current ToS and DPA accepted; with none published (a database no
+    migration seeded) it is refused: the run says so, and the Betrieb stays being set up, without the
+    sample records."""
+    db_session.execute(LegalDocument.__table__.delete())
+    db_session.commit()
+
+    with pytest.raises(SystemExit) as exited:
+        seed()
+
+    assert exited.value.code == 1
+    out = capsys.readouterr().out
+    assert "The activation stopped at Activating the business: 409" in out
+    assert _betrieb(db_session).status == DealershipStatus.PENDING_ONBOARDING
 
 
 def test_the_set_up_writes_the_lists_a_garage_works_with(seed, db_session, client):
@@ -895,7 +965,6 @@ def test_an_application_that_does_not_load_stops_only_the_set_up(seed, db_sessio
         raise ImportError("No module named 'a_missing_module'")
 
     monkeypatch.setattr(seed_setup, "_load_application", broken)
-    checklist.publish_both(db_session, "0.9", effective_date=dt.date(2026, 1, 1))
 
     try:
         seed()
@@ -1687,8 +1756,6 @@ def test_a_row_the_seed_did_not_write_names_nobody_after_a_later_run(seed, db_se
     """KAN-962 review (14.12.2026): a row with no actor that a migration adds to the Betrieb later
     (KAN-1006's number range for write-offs, say) is not the seed's, and no later run records it as
     the Geschäftsführer's. What the seed writes is handed to him in the run that writes it."""
-
-    from app.platform.organisation.models.number_range import NumberRange
 
     seed()
     dealership = _betrieb(db_session)

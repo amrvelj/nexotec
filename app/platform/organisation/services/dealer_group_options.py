@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.pagination import SortPageParams, paginate_query_sorted
 from app.core.sorting import SortField, build_page_for_sort, decode_cursor_for_sort
 from app.platform.organisation.models.dealership import DealerGroup
-from app.platform.organisation.services.dealer_dealerships import dealer_groups_only
+from app.platform.organisation.services.dealer_dealerships import archived_test_groups_hidden, dealer_groups_only
 
 _BY_NAME = [SortField(api_name="name", column=DealerGroup.name, direction="asc", nullable=False)]
 
@@ -27,10 +27,11 @@ def list_dealer_group_options(
 ) -> tuple[list[DealerGroup], str | None]:
     """The groups whose name contains `q` (case-insensitive; `%` and `_` are
     literal), by name; a blank `q` lists every group, still a page at a time.
-    A cursor that is not one of this list's is a 400 (KAN-182)."""
+    A cursor that is not one of this list's is a 400 (KAN-182). The group of an
+    archived test Betrieb is left out (KAN-962 PR-7)."""
 
     params = SortPageParams(limit=limit, cursor=decode_cursor_for_sort(cursor, _BY_NAME), sort_fields=_BY_NAME)
-    stmt = select(DealerGroup).where(dealer_groups_only())
+    stmt = select(DealerGroup).where(dealer_groups_only(), archived_test_groups_hidden())
     term = (q or "").strip()
     if term:
         stmt = stmt.where(DealerGroup.name.ilike(_contains_pattern(term), escape="\\"))

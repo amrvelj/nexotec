@@ -7,10 +7,14 @@
   "logout": "platform/identity/api/auth.py: session_revoked event",
   "mfa_removed": "platform/identity/api/auth.py: session_revoked event",
   "no_credential": "platform/identity/services/identity.py: login_failed event",
+  "no_reset_requested": "platform/administration/services/dealership_reset.py: the test Betrieb seed's archive (KAN-962 PR-7); no route takes it, no SPA request reaches it",
+  "not_a_test_dealership": "platform/administration/services/dealership_reset.py: the test Betrieb seed's archive (KAN-962 PR-7); no route takes it, no SPA request reaches it",
   "not_this_tenants": "valuation/services/contract_carry.py: a log line's extra",
   "password": "platform/identity/services/identity.py: login_failed event",
   "service_order_billing_package_already_invoiced": "aftersales/services/billing.py: record_invoice_issued, Finance's call down (KAN-964, ADR-278 (6)); no SPA request reaches it",
   "service_order_billing_package_taken_back": "aftersales/services/billing.py: record_invoice_issued, Finance's call down (KAN-964, ADR-278 (6)); no SPA request reaches it",
   "signed": "valuation/services/contract_carry.py: a log line's extra",
+  "test_dealership_reset_not_in_production": "platform/administration/services/dealership_reset.py: a reset of Nexotec's test Betrieb (KAN-962 PR-7); no screen asks for one, the unattended run does (PR-8); the seed's archive says it too",
+  "test_dealership_reset_not_permitted": "platform/administration/services/dealership_reset.py: a reset of Nexotec's test Betrieb (KAN-962 PR-7); no screen asks for one, the unattended run does (PR-8)",
   "user": "platform/identity/api/auth.py: session_revoked event"
 }
