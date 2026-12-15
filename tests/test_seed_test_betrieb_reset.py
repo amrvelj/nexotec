@@ -25,6 +25,7 @@ from app.platform.administration.services import dealership_reset
 from app.platform.identity.models.user import User, UserStatus
 from app.platform.organisation.models.dealership import DealerGroup, Dealership, DealershipStatus
 from scripts import seed_test_betrieb
+from tests import race_support
 from tests import test_seed_test_betrieb as base
 from tests.identity_support import create_dealership, platform_admin_headers
 
@@ -248,13 +249,13 @@ def test_of_two_runs_at_once_the_second_waits_and_archives_nothing(seed, engine,
 
         running = threading.Thread(target=second_run)
         running.start()
-        running.join(1.0)
-        waited = running.is_alive()
+        race_support.wait_until_a_backend_waits_on_a_lock(engine, "the second run never waited for the first's lock")
+        assert "second" not in outcome, "the second run waits for the first's lock"
         first.commit()
-        running.join(30.0)
+        running.join(race_support.LOCK_WAIT_SECONDS)
+        assert not running.is_alive(), "the second run ended once the first committed"
         second.rollback()
 
-    assert waited, "the second run waits for the first's lock"
     assert outcome == {"second": "no_reset_requested"}
     archived = select(func.count()).select_from(AuditEvent).where(
         AuditEvent.action == dealership_reset.ARCHIVED_ACTION

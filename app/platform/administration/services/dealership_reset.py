@@ -149,7 +149,7 @@ def archive_test_dealership(db: Session, *, dealership: Dealership, system_reaso
     # Under the Betrieb's lock, read afresh: of two seed runs at once, the second finds the request
     # carried out (`no_reset_requested`) and archives nothing.
     locked = db.get(Dealership, dealership.id, with_for_update=True, populate_existing=True)
-    assert locked is dealership, "the caller's Betrieb, read again under its lock"
+    assert locked is dealership, "the caller's business, read again under its lock"
     if current_deployment_environment() is DeploymentEnvironment.PRODUCTION:
         raise ConflictError(
             "Nexotec's test business is reset on staging only.",
