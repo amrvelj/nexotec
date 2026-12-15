@@ -31,25 +31,26 @@ KEY_B = Fernet.generate_key().decode()
 
 
 def _clear_key_caches() -> None:
-    get_settings.cache_clear()
+    """Only the key-derived caches. Never `get_settings.cache_clear()`: modules that read
+    `get_settings()` at import keep the old object, so a later test on the same worker would patch
+    a settings object they never read (KAN-1166, KAN-1165)."""
     types._fernet.cache_clear()
     blind_index._search_key_secrets.cache_clear()
 
 
 @pytest.fixture
 def keys(monkeypatch):
-    """`keys(current, previous)` sets the configured keys as a deploy would."""
+    """`keys(current, previous)` sets the configured keys as a deploy would, on the one cached
+    settings object every module reads; monkeypatch puts the deployed values back afterwards."""
+    settings = get_settings()
 
     def use(current: str, previous: str | None = None) -> None:
-        monkeypatch.setenv("DMS_TAX_ID_ENCRYPTION_KEY", current)
-        if previous is None:
-            monkeypatch.delenv("DMS_TAX_ID_ENCRYPTION_KEY_PREVIOUS", raising=False)
-        else:
-            monkeypatch.setenv("DMS_TAX_ID_ENCRYPTION_KEY_PREVIOUS", previous)
+        monkeypatch.setattr(settings, "tax_id_encryption_key", current)
+        monkeypatch.setattr(settings, "tax_id_encryption_key_previous", previous)
         _clear_key_caches()
 
     yield use
-    _clear_key_caches()  # monkeypatch restores the env after this; the caches re-read it lazily
+    _clear_key_caches()  # runs before monkeypatch restores the keys; the caches re-read them lazily
 
 
 def _contact(db_session, number: str, tax_id: str | None = UID) -> Contact:
