@@ -39,6 +39,11 @@ Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
    bootstrap failed (<its last line>)», stop.
 4. Staging answers when `curl -s -o /dev/null -w '%{http_code}' https://dms-staging-tb9w.onrender.com/v1/auth/me`
    says 401. Try for up to ten minutes; still nothing: «could not start: staging does not answer», stop.
+5. The robot after each merge (KAN-1171, ADR-376, workflow `drives.yml`) uses the same Betrieb. If
+   `gh api 'repos/amrvelj/nexotec/actions/workflows/drives.yml/runs?status=in_progress&per_page=1' --jq .total_count`
+   (and the same with `status=queued`) is above 0, wait for it, up to 30 minutes; an answer of 404
+   means the workflow does not exist yet. A merge while this night runs can still make either
+   robot red for nothing: a finding that only that explains is not filed, and the night's line says so.
 
 ## 2. The unattended run
 
@@ -46,7 +51,7 @@ Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
 default of 30 minutes would kill it between its two deploys):
 `.venv/bin/python scripts/staging_test_betrieb_run.py > /tmp/nightly/api-run.log 2>&1; echo $? > /tmp/nightly/api-run.exit`.
 It resets a Betrieb that an earlier run used, sells, takes a workshop order to «Rechnungsbereit» and
-resets again: one or two staging deploys (two whenever the drives ran the night before), each waited
+resets again: one or two staging deploys (two when the Betrieb is still used at the start), each waited
 for up to 30 minutes. Wait in foreground calls of at most nine minutes
 (`timeout 540 bash -c 'until [ -f /tmp/nightly/api-run.exit ]; do sleep 15; done'`), at most 80
 minutes in all. Then read the log. Whatever its end, the lines «Started a staging deploy» are the
@@ -66,10 +71,11 @@ two; the default of two minutes is too short):
 `DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npx playwright test -c playwright.drives.config.ts --project=drives > /tmp/nightly/drives.log 2>&1; echo $?`.
 
 **Then, whatever the drives' end, ask for the reset.** From the repository's root:
-`.venv/bin/python scripts/staging_test_betrieb_run.py --ask-for-reset > /tmp/nightly/ask-reset.log 2>&1; echo $?`.
-It starts no deploy; the next one (a merge's, or tomorrow night's) carries the reset out, so the
-robot after each merge (KAN-1171, ADR-376) starts on a fresh Betrieb. Exit 1 is a finding (key
-«unattended run · ask for reset»).
+`.venv/bin/python scripts/staging_test_betrieb_run.py --ask-for-reset > /tmp/nightly/ask-reset.log 2>&1; echo $?`,
+in the foreground with a timeout of 300000 ms. It starts no deploy; the next one (a merge's, or
+tomorrow night's) carries the reset out, so the robot after each merge (KAN-1171, ADR-376) starts
+on a fresh Betrieb. Exit 1 is a finding (key «unattended run · ask for reset · <its reason>»),
+unless the unattended run stopped for the same reason: one defect, one finding.
 
 The record of the run is `e2e-drives/steps/`: `steps.json` lists each drive with its result,
 seconds and error, and each step with its sentence, result and screenshot
@@ -81,11 +87,12 @@ record», delete the three folders (`rm -r e2e-drives/record e2e-drives/results 
 `rm -rf` is refused by the settings), look at no screenshot and upload nothing of this run. The
 finding is a Bug «[Staging test] A password of the test Betrieb reached the drives' record»
 (Severity High, Domain plattform, key «drives · record · password»), without a screenshot or a
-quote of the record. It and a stop of the unattended run, if there was one, go through steps 5 and
+quote of the record. It and every other finding of the night so far (a stop of the unattended
+run, a failed request for the reset) go through steps 5 and
 6 like any other finding; then the night's line, which takes each drive's result from the list
 reporter's lines in `drives.log` (✓ or ✘ per drive), and you stop.
 
-**No record.** No `steps.json` (the run was cut off, or a reporter failed): the finding is a Bug
+**No record.** No `steps.json` (the run was cut off, or a reporter failed): one more finding, a Bug
 with the last lines of `drives.log` (key «drives · run · no record»), through steps 5 and 6; the
 night's line says «drives: no record».
 

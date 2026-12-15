@@ -656,10 +656,18 @@ def test_main_does_not_deploy_staging_from_a_local_run(monkeypatch, capsys):
     ("argv", "hook", "missing", "says"),
     [
         (["--base-url", "https://dms.nexotec.ch"], None, None, "is not staging"),
+        (["--ask-for-reset", "--base-url", "https://dms.nexotec.ch"], None, None, "is not staging"),
+        (["--ask-for-reset"], None, "DMS_TEST_BETRIEB_SELLER_PASSWORD", "Not set: DMS_TEST_BETRIEB_SELLER_PASSWORD"),
         ([], None, "DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD", "Not set: DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD"),
         ([], "https://api.render.com/deploy/srv-other?key=Zq3SecretDeployKey", None, "is not the deploy hook"),
     ],
-    ids=["foreign base URL", "a password missing", "another service's hook"],
+    ids=[
+        "foreign base URL",
+        "only asking, foreign base URL",
+        "only asking, a password missing",
+        "a password missing",
+        "another service's hook",
+    ],
 )
 def test_main_refuses_a_wrong_setting_before_any_call(monkeypatch, capsys, argv, hook, missing, says):
     _environment(monkeypatch, hook)
