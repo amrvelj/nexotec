@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal, get_current_principal
 from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.private_figures import PrivateFigure, withhold_figures_of
 from app.db import get_db
 
 
@@ -262,6 +263,16 @@ class ReadModule(str, enum.Enum):
     CONTACTS = "contacts"  # Kontakte — always readable
     VEHICLES = "vehicles"  # Fahrzeuge — always readable
 
+
+# The marks of the private figures (KAN-872 PR-3, ADR-370; the PRD's table «Read access per role»):
+# a figure is withheld when the reader has any module it names «ohne Preise» or closed. A valuation
+# is named by Bestand, Verkauf and Bewertungen alike; the margin and its cost basis by Bestand and
+# Verkauf; the rest by its own module.
+STOCK_FIGURE = PrivateFigure(ReadModule.STOCK)
+SALES_FIGURE = PrivateFigure(ReadModule.SALES)
+WORKSHOP_FIGURE = PrivateFigure(ReadModule.WORKSHOP)
+MARGIN_FIGURE = PrivateFigure(ReadModule.STOCK, ReadModule.SALES)
+VALUATION_FIGURE = PrivateFigure(ReadModule.STOCK, ReadModule.SALES, ReadModule.VALUATIONS)
 
 ALWAYS_READABLE_MODULES: frozenset[ReadModule] = frozenset({ReadModule.CONTACTS, ReadModule.VEHICLES})
 CONFIGURABLE_READ_MODULES: tuple[ReadModule, ...] = tuple(m for m in ReadModule if m not in ALWAYS_READABLE_MODULES)
@@ -540,12 +551,38 @@ def require_module_read(module: ReadModule):
     def _check(
         principal: Principal = Depends(get_current_principal),
         settings: ReadSettings = Depends(principal_read_settings),
+        _figures: None = Depends(withhold_private_figures),
     ) -> Principal:
         if reads_module(module, roles=principal.roles, is_dealer_manager=principal.is_dealer_manager, settings=settings):
             return principal
         raise ForbiddenError(f"Not permitted to read the module '{module.value}'.")
 
     return _check
+
+
+def modules_without_prices(
+    *, roles: frozenset[AccessRole], is_dealer_manager: bool, settings: ReadSettings = _NO_SETTINGS
+) -> frozenset[ReadModule]:
+    """The modules whose private figures these roles never receive (KAN-872 PR-3, ADR-370): read
+    «ohne Preise», or not read at all — a figure of a closed module reached through another
+    module's route stays withheld. None for the manager and platform staff."""
+
+    readable = readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
+    return frozenset(module for module in ReadModule if not readable.get(module, False))
+
+
+async def withhold_private_figures(
+    principal: Principal = Depends(get_current_principal),
+    settings: ReadSettings = Depends(principal_read_settings),
+) -> None:
+    """Sub-dependency of every module's read gate: puts the modules whose figures this request
+    withholds on the request's context (`app.core.private_figures`). Async on purpose — FastAPI
+    awaits it in the request's own task, where the response is serialised; a sync dependency runs
+    in a worker thread whose context the response never sees."""
+
+    withhold_figures_of(
+        modules_without_prices(roles=principal.roles, is_dealer_manager=principal.is_dealer_manager, settings=settings)
+    )
 
 
 def may_write(capability: str, *, roles: frozenset[AccessRole], is_dealer_manager: bool) -> bool:

@@ -190,7 +190,7 @@ export function ValuationsListPage() {
       {
         id: 'finalOffer',
         header: t('valuationsList.columns.finalOffer'),
-        cell: ({ row }) => formatCurrencyChf(Number(row.original.finalOffer)),
+        cell: ({ row }) => (row.original.finalOffer == null ? '—' : formatCurrencyChf(Number(row.original.finalOffer))),
         meta: { align: 'right' },
       },
       {

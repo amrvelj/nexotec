@@ -152,8 +152,8 @@ function ValuationLine({
         </span>
       </div>
       <div style={{ textAlign: 'right' }}>
-        <div style={{ fontWeight: 600 }}>{formatCurrencyChf(Number(row.finalOffer))}</div>
-        {delta && (
+        <div style={{ fontWeight: 600 }}>{row.finalOffer == null ? '—' : formatCurrencyChf(Number(row.finalOffer))}</div>
+        {delta && delta.amount != null && (
           <div style={{ fontSize: 12, color: slate[6] }} aria-label={t('stockDetail.evaluation.deltaLabel')}>
             {formatSignedCurrencyChf(delta.amount)}
             {delta.percent != null && ` (${signedPercent(Number(delta.percent))})`}

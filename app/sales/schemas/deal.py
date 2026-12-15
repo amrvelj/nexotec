@@ -7,7 +7,9 @@ a read model.
 import datetime as dt
 import uuid
 from decimal import Decimal
+from typing import Annotated
 
+from app.core.permissions import MARGIN_FIGURE
 from app.core.schemas import CamelModel
 
 
@@ -35,7 +37,7 @@ class DealRead(CamelModel):
     owner_user_id: uuid.UUID | None = None
     owner_label: str | None = None
     gross_price: Decimal | None
-    margin: Decimal | None
+    margin: Annotated[Decimal | None, MARGIN_FIGURE]
     documents_count: int
     created_at: dt.datetime
     updated_at: dt.datetime

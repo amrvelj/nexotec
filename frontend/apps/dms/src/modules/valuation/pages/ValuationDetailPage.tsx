@@ -25,6 +25,11 @@ import type { ValuationRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatPlate } from '../../../shared/plate'
 
+/** A figure, or «—» when it is withheld from the reader (KAN-872 PR-3: «ohne Preise»). */
+function chfOrDash(value: string | null | undefined): string {
+  return value != null ? formatCurrencyChf(Number(value)) : '—'
+}
+
 export function ValuationDetailPage() {
   const { id } = useParams<{ id: string }>()
   if (!id) return null
@@ -130,6 +135,8 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
   })
 
   const deductionsTotal = (valuation.deductions ?? []).reduce((sum, d) => sum + Number(d.amount), 0)
+  // KAN-872 PR-3: a role reading Bewertungen «ohne Preise» gets every figure as null.
+  const deductionWithheld = (valuation.deductions ?? []).some((d) => d.amount == null)
 
   return (
     <Stack gap="lg">
@@ -188,32 +195,32 @@ export function ValuationDetailContent({ valuationId: id, embedded = false }: Va
         <Stack gap={4}>
           <Group justify="space-between">
             <Text size="sm" c="dimmed">{t('valuationDetail.valueCard.providerValue')}</Text>
-            <Text size="sm">{valuation.providerValue != null ? formatCurrencyChf(Number(valuation.providerValue)) : '—'}</Text>
+            <Text size="sm">{valuation.providerValue != null && !deductionWithheld ? formatCurrencyChf(Number(valuation.providerValue)) : '—'}</Text>
           </Group>
           {valuation.source === 'manual' && valuation.providerQuote && (
             // KAN-552: an advisor's own figure keeps the provider's beside it.
             <Group justify="space-between">
               <Text size="xs" c="dimmed">{t('valuationQuote.exchange')}</Text>
-              <Text size="xs" c="dimmed">{formatCurrencyChf(Number(valuation.providerQuote.exchangePrice))}</Text>
+              <Text size="xs" c="dimmed">{chfOrDash(valuation.providerQuote.exchangePrice)}</Text>
             </Group>
           )}
           {(valuation.deductions ?? []).map((d, i) => (
             <Group key={i} justify="space-between">
               <Text size="sm" c="dimmed">{d.label}</Text>
-              <Text size="sm" c="red">− {formatCurrencyChf(Number(d.amount))}</Text>
+              <Text size="sm" c="red">− {chfOrDash(d.amount)}</Text>
             </Group>
           ))}
           {(valuation.deductions ?? []).length > 0 && (
             <Group justify="space-between">
               <Text size="sm" fw={600}>{t('valuationDetail.valueCard.netValue')}</Text>
               <Text size="sm" fw={600}>
-                {valuation.providerValue != null ? formatCurrencyChf(Number(valuation.providerValue) - deductionsTotal) : '—'}
+                {valuation.providerValue != null && !deductionWithheld ? formatCurrencyChf(Number(valuation.providerValue) - deductionsTotal) : '—'}
               </Text>
             </Group>
           )}
           <Group justify="space-between" mt="xs" pt="xs" style={{ borderTop: '1px solid var(--mantine-color-gray-3)' }}>
             <Text fw={700}>{t('valuationDetail.valueCard.finalOffer')}</Text>
-            <Text fw={700}>{formatCurrencyChf(Number(valuation.finalOffer))}</Text>
+            <Text fw={700}>{chfOrDash(valuation.finalOffer)}</Text>
           </Group>
           <Text size="xs" c="dimmed">{t('valuationDetail.valueCard.finalOfferHint')}</Text>
         </Stack>

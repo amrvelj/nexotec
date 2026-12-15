@@ -12708,7 +12708,7 @@ export interface components {
         /** DeductionRead */
         DeductionRead: {
             /** Amount */
-            amount: string;
+            amount: string | null;
             /** Label */
             label: string;
         };
@@ -14113,7 +14113,7 @@ export interface components {
         /** LedgerEntryRead */
         LedgerEntryRead: {
             /** Amount */
-            amount: string;
+            amount: string | null;
             category: components["schemas"]["LedgerCategory"];
             /**
              * Createdat
@@ -18084,7 +18084,7 @@ export interface components {
              */
             configurationId: string;
             /** Exchangeprice */
-            exchangePrice: string;
+            exchangePrice: string | null;
             /** Exchangerangefrom */
             exchangeRangeFrom: string | null;
             /** Exchangerangeto */
@@ -18871,7 +18871,7 @@ export interface components {
             role: components["schemas"]["AccessRole"];
             /**
              * Withprices
-             * @description «mit Preisen»: the module's private figures are shown. Stored and reported; hiding them is KAN-872 PR-3.
+             * @description «mit Preisen»: the module's private figures are shown. Without it they arrive as null (purchase price, cost, margin, commission, discount granted, valuations; ADR-370).
              */
             withPrices: boolean;
         };
@@ -20897,7 +20897,7 @@ export interface components {
             /** Createdbylabel */
             createdByLabel: string | null;
             /** Finaloffer */
-            finalOffer: string;
+            finalOffer: string | null;
             /** Iscurrent */
             isCurrent: boolean;
             source: components["schemas"]["ValuationSource"];
@@ -21956,7 +21956,7 @@ export interface components {
          */
         ValuationDeltaRead: {
             /** Amount */
-            amount: string;
+            amount: string | null;
             /** Percent */
             percent: string | null;
             /**
@@ -21996,7 +21996,7 @@ export interface components {
             /** Deductions */
             deductions?: components["schemas"]["DeductionRead"][];
             /** Finaloffer */
-            finalOffer: string;
+            finalOffer: string | null;
             /**
              * Haspendingcontract
              * @default false

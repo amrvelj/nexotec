@@ -588,15 +588,17 @@ def test_the_session_reports_the_readable_modules(client, engine, login):
     )
 
 
-def test_may_read_without_prices_is_refused_until_the_figures_are_withheld(client, engine):
-    """Until KAN-872 PR-3 withholds the private figures, a cell «darf lesen, ohne Preise» would open
-    the module with its figures — the opposite of the manager's choice. It is refused (ADR-349)."""
+def test_may_read_without_prices_is_stored_now_that_the_figures_are_withheld(client, engine):
+    """PR-2 refused «darf lesen, ohne Preise» (422) while it would have opened the module with its
+    figures (ADR-349). PR-3 withholds them (ADR-370), so the cell is stored, audited and reported;
+    what it withholds: `test_kan872_private_figures.py`."""
 
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
-    refused = _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False)
-    assert refused.status_code == 422, refused.text
-    assert _cell(client, dealership_id, manager, "technician", "stock")["isDefault"] is True
+    stored = _set(client, dealership_id, manager, "technician", "stock", may_read=True, with_prices=False)
+    assert stored.status_code == 200, stored.text
+    cell = _cell(client, dealership_id, manager, "technician", "stock")
+    assert (cell["isDefault"], cell["mayRead"], cell["withPrices"]) == (False, True, False)
 
 
 def test_a_cell_goes_back_to_its_default_and_the_matrix_decides_again(client, engine):

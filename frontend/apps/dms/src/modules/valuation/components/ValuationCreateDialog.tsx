@@ -258,7 +258,8 @@ export function ValuationCreateDialog({
       const fetched = await api.post<ProviderQuoteRead>('/valuations/provider-quotes', body, quoteKey.headers(body))
       quoteKey.renew()
       setQuote(fetched)
-      setProviderValue(Number(fetched.exchangePrice))
+      // A reader of Bewertungen «ohne Preise» gets the quote without its figures (KAN-872 PR-3).
+      if (fetched.exchangePrice != null) setProviderValue(Number(fetched.exchangePrice))
     } catch (err) {
       const reason = err instanceof ApiError ? (err.details?.reason as string | undefined) : undefined
       setQuoteError(reason && QUOTE_REFUSALS[reason] ? t(QUOTE_REFUSALS[reason]) : apiRefusalText(t, err, 'valuationCreate.quote.failed'))
