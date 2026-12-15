@@ -674,6 +674,7 @@ def test_main_refuses_a_wrong_setting_before_any_call(monkeypatch, capsys, argv,
     if missing:
         monkeypatch.delenv(missing)
     caught = _caught_run(monkeypatch)
+    monkeypatch.setattr(run_script, "ask_for_reset_only", lambda api, passwords: pytest.fail("refused first"))
 
     assert run_script.main(argv) == 2
 

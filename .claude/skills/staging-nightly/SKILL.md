@@ -39,11 +39,14 @@ Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
    bootstrap failed (<its last line>)», stop.
 4. Staging answers when `curl -s -o /dev/null -w '%{http_code}' https://dms-staging-tb9w.onrender.com/v1/auth/me`
    says 401. Try for up to ten minutes; still nothing: «could not start: staging does not answer», stop.
-5. The robot after each merge (KAN-1171, ADR-376, workflow `drives.yml`) uses the same Betrieb. If
-   `gh api 'repos/amrvelj/nexotec/actions/workflows/drives.yml/runs?status=in_progress&per_page=1' --jq .total_count`
-   (and the same with `status=queued`) is above 0, wait for it, up to 30 minutes; an answer of 404
-   means the workflow does not exist yet. A merge while this night runs can still make either
-   robot red for nothing: a finding that only that explains is not filed, and the night's line says so.
+5. The robot after each merge (KAN-1171, ADR-376, workflow `drives.yml`) uses the same Betrieb.
+   Wait while it runs, in foreground calls with a timeout of 600000 ms, at most three:
+   `timeout 540 bash -c 'while [ "$(gh api "repos/amrvelj/nexotec/actions/workflows/drives.yml/runs?status=in_progress&per_page=1" --jq .total_count 2>/dev/null)" -gt 0 ] 2>/dev/null || [ "$(gh api "repos/amrvelj/nexotec/actions/workflows/drives.yml/runs?status=queued&per_page=1" --jq .total_count 2>/dev/null)" -gt 0 ] 2>/dev/null; do sleep 30; done'`
+   (a 404, while the workflow does not exist yet, ends the wait at once). Still running after 30
+   minutes: start anyway, and the night's line says so. A merge while this night runs can still
+   make either robot red for nothing. So at the end compare `git ls-remote origin refs/heads/main`
+   with the head of step 1: a red step that only a new merge explains (staging was deploying it, or
+   the offer was sold by that robot) is not filed, and the night's line names the merge.
 
 ## 2. The unattended run
 
