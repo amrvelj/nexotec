@@ -192,14 +192,20 @@ class GridSchemaRead(CamelModel):
     fields: list[GridField]
 
 
+def _withheld(spec: ColumnSpec) -> bool:
+    return spec.figure is not None and spec.figure.hidden()
+
+
 def grid_schema(registry: Registry) -> GridSchemaRead:
     return GridSchemaRead(
         fields=[
             GridField(
                 field=spec.api_name,
                 type=spec.value_type,
-                operators=list(spec.allowed_operators),
-                sortable=spec.sortable,
+                # KAN-872 PR-3: a column whose figure this request withholds offers neither (the
+                # list refuses both, `_refuse_withheld`), so the grid never offers what it refuses.
+                operators=[] if _withheld(spec) else list(spec.allowed_operators),
+                sortable=spec.sortable and not _withheld(spec),
                 label_key=spec.label_key,
                 default_visible=spec.default_visible,
                 options=(
@@ -290,7 +296,7 @@ def _parse_value(spec: ColumnSpec, operator: str, raw: str | None) -> Any:
 
 
 def _refuse_withheld(spec: ColumnSpec) -> None:
-    if spec.figure is not None and spec.figure.hidden():
+    if _withheld(spec):
         raise _refuse(
             "field_withheld",
             f"'{spec.api_name}' is not shown to this reader, so it neither sorts nor filters.",

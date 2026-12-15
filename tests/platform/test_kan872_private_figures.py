@@ -61,7 +61,7 @@ STOCK, SALES, VALUATIONS, WORKSHOP = ReadModule.STOCK, ReadModule.SALES, ReadMod
 # figures, margin, discount granted, commission, trade-in purchase price, valuations, cost of parts).
 _FIGURE_NAME = re.compile(
     r"purchase|cost|margin|commission|discount|valuation|final_offer|provider_value|exchange|sale_price"
-    r"|einstandspreis|landed|input_tax_amount|residual|deduction|markup"
+    r"|einstandspreis|landed|input_tax_amount|residual|deduction|markup|trade_in"
 )
 
 # Figure-like fields a reader sees «ohne Preise» too, each with its reason. A new figure-like field
@@ -70,6 +70,11 @@ PUBLIC = {
     "BillingRead.cost_ceiling": "the customer's own «Kostendach», on the order the customer signs",
     "ServiceOrderRead.cost_ceiling": "the customer's own «Kostendach», on the order the customer signs",
     "ServiceOrderSummary.cost_ceiling": "the customer's own «Kostendach», on the order the customer signs",
+    # The customer's credit for the trade-in, printed on the offer: on attach it is the valuation's
+    # final offer, and with the two totals the discount can be worked out. Whether these customer
+    # figures stay for a reader of Verkauf «ohne Preise» is Anto's question on KAN-872 (Q3).
+    "OfferRead.trade_in_value": "the customer's trade-in credit on the offer (PRD: customer prices stay; KAN-872 Q3)",
+    "ContractRead.trade_in_value": "the customer's trade-in credit on the contract (PRD: customer prices stay; KAN-872 Q3)",
     "OfferRead.total_before_discount": "a price the customer sees on the offer (PRD: those stay)",
     "ContractRead.total_before_discount": "a price the customer sees on the contract (PRD: those stay)",
     "EffectiveProfileRead.financing_residual_value_chf": "the financing example the website publishes",
@@ -606,6 +611,13 @@ def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carrie
         refused = client.get(f"/v1/inventory/stock-items?{query}", headers=reader)
         assert refused.status_code == 422, (query, refused.text)
         assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
+    # The grid's schema offers what the list takes: neither a sort nor a filter on a withheld column,
+    # so a header or a saved view never asks for what is refused (the review of 2026-12-15).
+    fields = {f["field"]: f for f in client.get("/v1/inventory/stock-items/grid-schema", headers=reader).json()["fields"]}
+    assert (fields["purchasePrice"]["sortable"], fields["purchasePrice"]["operators"]) == (False, [])
+    assert fields["listPrice"]["sortable"] is True and fields["listPrice"]["operators"]
+    manager_fields = client.get("/v1/inventory/stock-items/grid-schema", headers=manager).json()["fields"]
+    assert next(f for f in manager_fields if f["field"] == "purchasePrice")["sortable"] is True
     # Its public neighbours still sort and filter.
     assert client.get("/v1/inventory/stock-items?sort=listPrice:asc&filter=listPrice:atLeast:1", headers=reader).status_code == 200
     # With prices — the manager, or the cell back — they sort and filter as before.
