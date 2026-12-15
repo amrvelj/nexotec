@@ -176,7 +176,10 @@ def _assert_no_sister_loses_its_last_manager(db: Session, *, dealership_id: uuid
                 ) from None
 
 
-def _deactivate(db: Session, user: User, *, actor_id: uuid.UUID, now: dt.datetime) -> None:
+def deactivate_user(db: Session, user: User, *, actor_id: uuid.UUID | None, now: dt.datetime) -> None:
+    """A user of the leaving Betrieb deactivated (A-RULE-5: never deleted): their delegations, connected
+    accounts and sessions end, audited. `actor_id` None: the archive of Nexotec's test Betrieb, a system
+    write (KAN-962 PR-7, `dealership_reset.py`). The caller commits."""
     before = {"status": user.status.value}
     user.status = UserStatus.DEACTIVATED
     user.deactivated_at = now
@@ -199,7 +202,9 @@ def _deactivate(db: Session, user: User, *, actor_id: uuid.UUID, now: dt.datetim
     )
 
 
-def _end_memberships_into(db: Session, *, dealership_id: uuid.UUID, actor_id: uuid.UUID, now: dt.datetime) -> int:
+def end_memberships_into(
+    db: Session, *, dealership_id: uuid.UUID, actor_id: uuid.UUID | None, now: dt.datetime
+) -> int:
     rows = db.scalars(
         select(DealershipMembership)
         .where(DealershipMembership.dealership_id == dealership_id, membership_is_active())
@@ -275,9 +280,9 @@ def offboard(db: Session, *, dealership: Dealership, actor_id: uuid.UUID, reason
     deactivated = 0
     for user in users:
         if user.status != UserStatus.DEACTIVATED:
-            _deactivate(db, user, actor_id=actor_id, now=now)
+            deactivate_user(db, user, actor_id=actor_id, now=now)
             deactivated += 1
-    ended = _end_memberships_into(db, dealership_id=dealership.id, actor_id=actor_id, now=now)
+    ended = end_memberships_into(db, dealership_id=dealership.id, actor_id=actor_id, now=now)
 
     before_status = dealership.status.value
     dealership.status = DealershipStatus.OFFBOARDED

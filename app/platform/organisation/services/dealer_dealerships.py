@@ -15,7 +15,7 @@ reason, in `tests/architecture/test_dealer_dealership_reads.py`'s allow-list
 
 import uuid
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError, UnprocessableEntityError
@@ -25,6 +25,7 @@ from app.platform.organisation.models.dealership import (
     DealerGroup,
     Dealership,
     DealershipKind,
+    DealershipStatus,
 )
 
 
@@ -38,6 +39,28 @@ def dealer_groups_only() -> ColumnElement[bool]:
     """The WHERE clause that drops the platform tenant's group «Nexotec»."""
 
     return DealerGroup.id != PLATFORM_DEALER_GROUP_ID
+
+
+def _archived_test_dealership() -> ColumnElement[bool]:
+    return and_(Dealership.is_test_dealership, Dealership.status == DealershipStatus.OFFBOARDED)
+
+
+def archived_test_dealerships_hidden() -> ColumnElement[bool]:
+    """KAN-962 PR-7 (Anto's D1 = A): a reset archives Nexotec's own test Betrieb - offboarded, renamed
+    with the date, nothing deleted - and the seed makes a new one, so staging collects one archived
+    test Betrieb per reset, which staff lists hide. Read by its id, one is still there."""
+
+    return ~_archived_test_dealership()
+
+
+def archived_test_groups_hidden() -> ColumnElement[bool]:
+    """A group that holds archived test Betriebe and no other, left out where staff pick a group: the
+    seed makes each test Betrieb in a group of its own, and the archive renames that group with it. A
+    group that also holds another Betrieb keeps its name and stays listed."""
+
+    archived = select(Dealership.dealer_group_id).where(_archived_test_dealership(), dealer_dealerships_only())
+    other = select(Dealership.dealer_group_id).where(~_archived_test_dealership(), dealer_dealerships_only())
+    return or_(DealerGroup.id.not_in(archived), DealerGroup.id.in_(other))
 
 
 def is_platform_dealership(db: Session, dealership_id: uuid.UUID) -> bool:

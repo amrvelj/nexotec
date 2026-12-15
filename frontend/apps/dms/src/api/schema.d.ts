@@ -5849,6 +5849,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/platform/test-dealership/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Test Dealership Reset
+         * @description Ask for a reset of Nexotec's own test business (KAN-962 D1 = A): its manager, outside
+         *     production. The seed archives the business at its next run and makes a new one with the same
+         *     sign-ins; until then everything works as before. 403 for anyone else, and in production.
+         */
+        post: operations["request_test_dealership_reset_v1_platform_test_dealership_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/platform/ui-translations": {
         parameters: {
             query?: never;
@@ -21157,6 +21179,31 @@ export interface components {
             rank?: number | null;
             /** Sortorder */
             sortOrder?: number | null;
+        };
+        /** TestDealershipResetRead */
+        TestDealershipResetRead: {
+            /** Archivedat */
+            archivedAt: string | null;
+            /**
+             * Dealershipid
+             * Format: uuid
+             */
+            dealershipId: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Requestedat
+             * Format: date-time
+             */
+            requestedAt: string;
+            /**
+             * Requestedby
+             * Format: uuid
+             */
+            requestedBy: string;
         };
         /** TextDelegationsRead */
         TextDelegationsRead: {
@@ -38097,6 +38144,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupportSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_test_dealership_reset_v1_platform_test_dealership_reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestDealershipResetRead"];
                 };
             };
             /** @description Validation Error */

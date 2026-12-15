@@ -30,6 +30,7 @@ from app.platform.organisation.schemas.dealership import (
     DealershipUpdate,
 )
 from app.platform.organisation.services.dealer_dealerships import (
+    archived_test_dealerships_hidden,
     assert_dealer_dealership,
     dealer_dealerships_only,
     refuse_platform_dealer_group,
@@ -237,7 +238,7 @@ def list_dealerships(
     status: DealershipStatus | None,
     dealer_group_id: uuid.UUID | None,
 ) -> tuple[list[Dealership], str | None]:
-    stmt = select(Dealership).where(dealer_dealerships_only())
+    stmt = select(Dealership).where(dealer_dealerships_only(), archived_test_dealerships_hidden())
     if status is not None:
         stmt = stmt.where(Dealership.status == status)
     if dealer_group_id is not None:

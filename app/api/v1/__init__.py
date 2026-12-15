@@ -42,6 +42,7 @@ from app.planning.api.resources import router as planning_resources_router
 from app.platform.administration.api.area_settings import router as area_settings_router
 from app.platform.administration.api.configuration_copy import router as configuration_copy_router
 from app.platform.administration.api.data_exports import router as data_exports_router
+from app.platform.administration.api.dealership_reset import router as dealership_reset_router
 from app.platform.administration.api.labour_rates import router as labour_rates_router
 from app.platform.administration.api.publishing_profile import router as publishing_profile_router
 from app.platform.administration.api.setup import router as setup_router
@@ -121,6 +122,7 @@ api_v1_router.include_router(contact_groups_router)
 api_v1_router.include_router(role_read_access_router)
 api_v1_router.include_router(dealer_groups_router)
 api_v1_router.include_router(outbox_drain_router)
+api_v1_router.include_router(dealership_reset_router)
 api_v1_router.include_router(platform_recovery_router)
 api_v1_router.include_router(support_sessions_router)
 api_v1_router.include_router(platform_staff_router)

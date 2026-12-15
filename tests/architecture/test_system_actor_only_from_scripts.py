@@ -14,6 +14,11 @@ principal's id. `scripts/` may.
 KAN-962 D4 (Anto, 2026-12-10): `accept_legal_document` is the third service on
 this path — the test Betrieb's seed accepts the legal texts without naming a
 person; the manager's route passes the principal's id.
+
+KAN-962 PR-7 (D1 = A): `archive_test_dealership` is the fourth, and has no
+other path — the seed archives the test Betrieb its Geschäftsführer asked to
+reset; his request is the route, the archive the seed's
+(`test_test_dealership_archive_has_one_caller.py`).
 """
 
 import ast
@@ -132,11 +137,12 @@ def test_matches_the_shapes_it_exists_to_stop():
     ]
 
 
-def test_the_test_betriebs_seed_takes_it_for_its_betrieb_its_users_and_the_legal_texts():
+def test_the_test_betriebs_seed_takes_it_for_its_betrieb_its_users_the_legal_texts_and_the_reset():
     source = (_REPO_ROOT / "scripts" / "seed_test_betrieb.py").read_text()
     taken = sorted(o.split(": ", 1)[1] for o in _offences(source) if "system_reason" in o)
     assert taken == [
         "accept_legal_document(system_reason=…)",
+        "archive_test_dealership(system_reason=…)",
         "create_dealership(system_reason=…)",
         "create_user(system_reason=…)",
     ]
