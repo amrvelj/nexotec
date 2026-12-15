@@ -51,13 +51,16 @@ SCENARIOS: dict[str, list[tuple[str, ...]]] = {
         ("tests/sales/test_sales_contract.py",),
         ("alembic/versions/sales/e7a3c5d1b9f4_kan570_deal_stock_item_label.py",),
     ],
+    # A ticket on the offer workspace (KAN-1138, ADR recorded on the ticket): its backend test is an offer
+    # test. Until 2026-12-15 this entry was tests/sales/test_sales_contract.py, copied from the backend
+    # scenario above, which loads the contract's own rules (sales-contracts.md) an offer ticket does not open.
     "full-stack sales ticket": [
         ("app/sales/services/offer.py",),
         ("app/sales/api/offers.py",),
         ("app/sales/public.py",),
         ("app/core/permissions.py",),
         ("app/main.py",),
-        ("tests/sales/test_sales_contract.py",),
+        ("tests/sales/test_sales_offer.py",),
         ("alembic/versions/sales/e7a3c5d1b9f4_kan570_deal_stock_item_label.py",),
         ("frontend/apps/dms/src/modules/sales/pages/OfferWorkspacePage.tsx", "frontend/apps/dms/src/pages/OfferWorkspacePage.tsx"),
         ("frontend/apps/dms/src/modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx",
