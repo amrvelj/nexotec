@@ -43,7 +43,8 @@ from dataclasses import dataclass
 
 import psycopg
 from alembic.config import Config
-from sqlalchemy.engine import make_url
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import Engine, make_url
 
 from alembic import command
 from scripts.check_concurrent_alembic_upgrade import libpq_url, sqlalchemy_url_for
@@ -231,6 +232,114 @@ def migrated_copy() -> Iterator[str]:
 
     with scratch_database(template=_TEMPLATE.get()) as url:
         yield url
+
+
+# A migrated copy holds the rows the migrations seed (the reference lists, the holiday calendars,
+# the standard texts, the platform's own Betrieb ...); the shared schema starts every test without
+# them. Alembic's version table is never emptied: a test downgrades and upgrades the copy.
+_OCCUPIED_TABLES = text(
+    """
+    SELECT c.relname FROM pg_class c
+    WHERE c.relnamespace = current_schema()::regnamespace AND c.relkind = 'r'
+      AND c.relname <> 'alembic_version' AND pg_relation_size(c.oid) > 0
+    """
+)
+
+
+@contextlib.contextmanager
+def migrated_test_engine() -> Iterator[Engine]:
+    """An engine on a `migrated_copy()` of its own whose every table is empty: where a test on
+    the shared schema starts (tests/conftest.py), at the heads (KAN-1122).
+
+    For a module whose tests run DDL — a migration's upgrade() or downgrade(), a table of the
+    test's own, an ANALYZE — which on the shared schema has it rebuilt before the next test
+    (1.2 s each). The module overrides conftest's `engine` with it:
+
+        @pytest.fixture()
+        def engine():
+            with migrated_test_engine() as eng:
+                yield eng
+
+    `db_session`, `client` and the autouse fixtures then run on the copy as they run on the
+    shared schema: the country list and the notification catalogue are seeded into its empty
+    tables, test tokens read their dealer group from it. What the copy is not: it has no
+    test-only `DemoBase` table, a table the migrations seeded may keep the planner statistics
+    the template gathered. A session left open in a transaction fails the test at teardown, as on
+    the shared schema (`_fail_on_an_open_transaction`). The engine is
+    released at the end as conftest releases its own (`release_engine`, KAN-1140)."""
+
+    from tests.conftest import release_engine  # the harness's own release, not a copy of it
+
+    with migrated_copy() as url:
+        engine = create_engine(url)
+        try:
+            with engine.begin() as conn:
+                occupied = list(conn.scalars(_OCCUPIED_TABLES))
+                if occupied:
+                    names = ", ".join(conn.dialect.identifier_preparer.quote(name) for name in occupied)
+                    conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+            yield engine
+            _fail_on_an_open_transaction(url)
+        finally:
+            release_engine(engine)
+
+
+def _fail_on_an_open_transaction(url: str) -> None:
+    """The harness's session check (tests/conftest.py, `check_sessions_closed`) for a copy: a
+    session the test left open in a transaction fails it, and its connection is ended. The copy
+    is the test's alone, so any session on it in a transaction is the test's."""
+
+    import gc
+
+    name = make_url(url).database
+    query = (
+        "SELECT pid FROM pg_stat_activity WHERE datname = %s AND pid <> pg_backend_pid() "
+        "AND state LIKE 'idle in transaction%%'"
+    )
+    with psycopg.connect(_admin_url(), autocommit=True) as admin:
+        pids = [pid for (pid,) in admin.execute(query, (name,)).fetchall()]
+        if pids:
+            gc.collect()  # a session left only for the garbage collector to close holds nothing after this
+            pids = [pid for (pid,) in admin.execute(query, (name,)).fetchall()]
+        for pid in pids:
+            admin.execute("SELECT pg_terminate_backend(%s, 5000)", (pid,))
+    if pids:
+        raise RuntimeError(
+            f"The test left {len(pids)} database session(s) open in a transaction on its migrated copy; "
+            "close every session a test opens."
+        )
+
+
+# The fixture a test asks for, in a module that overrides `engine` with `engine_for`, to run on a
+# migrated copy (KAN-1122). The module defines it, empty; asking for it is the whole signal.
+ON_A_MIGRATED_COPY = "migrated_database"
+
+
+@contextlib.contextmanager
+def engine_for(request, shared: Engine) -> Iterator[Engine]:
+    """`migrated_test_engine()` for a test that asks for the fixture `migrated_database`, the shared
+    schema's engine for every other test: for a module where only some tests run DDL, so the rest
+    do not pay for a copy each (the autouse fixtures ask every test for `engine`). The module:
+
+        @pytest.fixture()
+        def engine(engine, request):
+            with engine_for(request, engine) as chosen:
+                yield chosen
+
+
+        @pytest.fixture()
+        def migrated_database():
+            ...  # asked for by a test that runs DDL: it runs on a migrated copy
+
+    A test that asks for it runs on the copy whole: `db_session`, `client` and the autouse
+    fixtures included. The shared schema's `engine` is still set up for it (a reset, nothing
+    more) and checked after it."""
+
+    if ON_A_MIGRATED_COPY not in request.fixturenames or not os.environ.get("DMS_TEST_DATABASE_URL"):
+        yield shared  # on the SQLite fast lane too: no copy there, the test runs as it always has
+        return
+    with migrated_test_engine() as engine:
+        yield engine
 
 
 def drop_all() -> None:

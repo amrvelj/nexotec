@@ -22,6 +22,7 @@ import importlib.util
 import pathlib
 import uuid
 
+import pytest
 from sqlalchemy import text
 
 from app.contact.models.contact import Contact, ContactType, Language
@@ -29,6 +30,7 @@ from app.contact.services import contact_search as contact_search_service
 from app.core.list_query import ListQuery
 from app.core.sorting import SortField
 from tests.enum_test_support import drop_enum_checks
+from tests.migration_support import migrated_test_engine
 from tests.postgres_only import POSTGRES_SQL
 from tests.pre_rename_names import pre_rename_names
 
@@ -38,6 +40,17 @@ _MIG_PATH = (
 _spec = importlib.util.spec_from_file_location("kan60_fix_migration", _MIG_PATH)
 _mig = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_mig)
+
+
+@pytest.fixture()
+def engine():
+    """Each test drops the enum CHECKs (`drop_enum_checks`), and the migration tests show the
+    contact tables under their old names as temporary views (`pre_rename_names`): DDL. On the
+    shared schema, DDL has it rebuilt before the next test (tests/conftest.py); each test here
+    takes a migrated database of its own instead, emptied as the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 def _insert_raw_contact(db_session, *, contact_number: str, preferred_channel: str) -> uuid.UUID:

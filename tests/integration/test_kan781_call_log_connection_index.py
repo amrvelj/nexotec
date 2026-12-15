@@ -12,12 +12,23 @@ from sqlalchemy import insert, inspect, text
 
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.services import connections, gbp_status
+from tests.migration_support import migrated_test_engine
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="index use is Postgres-only")
 
 COMPOSITE = "ix_integration_call_log_connection_id_created_at"
 DROPPED = "ix_integration_call_log_connection_id"
 START = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+
+
+@pytest.fixture()
+def engine():
+    """The index tests ANALYZE the call log, which on the shared schema has it rebuilt before
+    the next test (tests/conftest.py); each test here takes a migrated database of its own
+    instead, emptied as the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 def _seed(db_session, connection_id: uuid.UUID, count: int) -> None:

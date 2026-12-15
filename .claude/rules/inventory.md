@@ -77,7 +77,7 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
 ## Facts other contexts read
 - **ADR-052 — `is_invoiceable` is Stock's fact**, replicated to Sales through
   `inventory.stock_item.purchased` (once per booking — twice for a car bought, stornoed and bought
-  again); Sales never asks on the invoicing path (`sales.md`). Reservation does not need the purchase
+  again); Sales never asks on the invoicing path (`sales-contracts.md`). Reservation does not need the purchase
   (K-12); invoicing does. For a trade-in the event (and the storno) carries the contract's contact
   and signature, which the contact context uses (`contact-vehicle-party.md`).
 - **A configured car is named by its configuration** (ADR-117 (2)): on an item with one,

@@ -4,7 +4,8 @@ empty in the exact shape they had at `63bb7ea0e61c`, because the older
 migrations' downgrades (`0ba433107313`'s enum CHECKs, `e1b483faad5c`,
 `22708a77f565`'s foreign keys) run over those names in CI's round trip.
 
-The models are gone, so the test schema has neither table: the downgrade is
+The models are gone, so a database at the heads (a migrated copy of the
+test's own, KAN-1122) has neither table: the downgrade is
 run first (it creates them), its catalogue compared with the shape the
 `pg_dump` of a database at `63bb7ea0e61c` showed, then the upgrade (gone).
 """
@@ -17,6 +18,8 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
+from tests.migration_support import migrated_test_engine
 
 _VERSIONS = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "vehicle"
 _postgres_only = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
@@ -33,6 +36,16 @@ def _load():
 
 _MIGRATION = _load()
 _TABLES = ("vehicle", "vehicle_custody_event")
+
+
+@pytest.fixture()
+def engine():
+    """The test runs the migration's downgrade() and upgrade(): DDL. On the shared schema, DDL
+    has it rebuilt before the next test (tests/conftest.py); each test here takes a migrated
+    database of its own instead, emptied as the shared one is (KAN-1122)."""
+
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 def _run(engine, step) -> None:
