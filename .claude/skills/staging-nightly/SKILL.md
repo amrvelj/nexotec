@@ -1,6 +1,6 @@
 ---
 name: staging-nightly
-description: The nightly staging test (KAN-1177, ADR-367): the unattended run and every recorded drive on staging, each step's screenshot looked at, what it finds filed straight into Backlog as «[Staging test]» tickets, and one line on the log page. Runs as the nightly scheduled task; also usable as /staging-nightly.
+description: The nightly staging test (KAN-1177, ADR-367) runs the unattended run and every recorded drive on staging, looks at each step's screenshot, files what it finds straight into Backlog as «[Staging test]» tickets and writes one line on the log page. Runs as the nightly scheduled task; also usable as /staging-nightly.
 ---
 <!-- Deliberately not disable-model-invocation: that flag would also stop the scheduled task from starting it. -->
 
