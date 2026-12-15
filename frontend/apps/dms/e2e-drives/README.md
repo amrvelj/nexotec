@@ -12,6 +12,7 @@ support/target.ts  the only addresses a drive may reach: staging's origin, or a 
 support/users.ts   the three users, each with the start page they land on; each password comes from DMS_TEST_BETRIEB_<USER>_PASSWORD
 support/drive.ts   signIn (through the login screen), step (a named step + its screenshot), the `phone` and `colleague` windows
 support/stepShots.ts the reporter that writes each step's screenshot as a file beside steps.json (KAN-1177)
+support/reportFolder.ts a reporter's folder, resolved against the config file wherever the run was started
 support/records.ts the records a run makes itself, under a name no other run has
 ```
 
@@ -57,7 +58,8 @@ The record — each named step in plain words, green or red, with its screenshot
 report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-drives/record`.
 The same screenshots are written as files to `e2e-drives/steps/` (not committed, written afresh by
 each run): `steps.json` lists every drive with its result and its steps, each step with its
-screenshot `<NN drive>/<MM step>.png`, and a red drive's screenshots as `failed-<k>.png`. That is
+screenshot `<NN drive>/<MM step>.png`, a red drive's screenshots as `failed-<k>.png` and a picture
+no step claims as `extra-<k>.png`. That is
 what the nightly run reads (KAN-1177). A step's screenshot waits up to ten seconds for the screen
 to settle (no loader, busy button or skeleton), then is taken as the screen stands. The secret scan
 reads that folder too.

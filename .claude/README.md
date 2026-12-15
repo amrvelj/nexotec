@@ -212,7 +212,10 @@ transaction) — and never change it.
   valuation's provider quotes (`valuation_provider_quote`). A table not named here that holds what a
   provider delivered is counted too: when in doubt, count.
 - **A session never changes staging:** a deploy is triggered by a merge; a data correction goes
-  through the API as a platform_admin. No agent login on staging (§3, §8: personal logins).
+  through the API as a platform_admin. No agent login on staging (§3, §8: personal logins). The one
+  exception is Nexotec's own test Betrieb «Claude Testgarage AG» (KAN-962, ADR-310): its three users
+  sign in, the unattended run sells and repairs in it and resets it through staging's deploy hook,
+  and the recorded drives click through it; the nightly run does both (KAN-1177, ADR-367).
 - **Resolve by name, at run time:** `list_workspaces` (one workspace → pass its id as `workspaceId`;
   `select_workspace` is denied), the service named `dms-staging`, the Postgres instance from
   `list_postgres_instances`. No id goes into the repository.
@@ -280,7 +283,7 @@ Code tab → Routines → New routine → **Cloud** → repository `amrvelj/nexo
 A scheduled task starts a fresh cloud session every night at about 01:41 Zurich, repository
 `amrvelj/nexotec` on `main`, in the environment that holds `DMS_TEST_BETRIEB_*_PASSWORD` and
 `DMS_STAGING_DEPLOY_HOOK_URL`, instructions `/staging-nightly`, connectors: Notion only. It runs the
-unattended run and every recorded drive on staging (two staging deploys a night, for the test
-Betrieb's reset), looks at each step's screenshot and files what it finds straight into Backlog as
+unattended run and every recorded drive on staging (up to two staging deploys a night, for the
+test Betrieb's reset), looks at each step's screenshot and files what it finds straight into Backlog as
 «[Staging test]» tickets, at most five a night, with one line a night on the Notion page «Nightly
 staging test: log». Its limits are in the skill; ADR-367 as amended records the design.

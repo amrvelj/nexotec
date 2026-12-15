@@ -5,6 +5,7 @@
 //   e2e-drives/steps/steps.json                      the run: each drive, its result, its steps
 //   e2e-drives/steps/<NN> <drive>/<MM> <step>.png    a named step's screenshot (support/drive.ts, step)
 //   e2e-drives/steps/<NN> <drive>/failed-<k>.png     the screenshots Playwright takes of a red test
+//   e2e-drives/steps/<NN> <drive>/extra-<k>.png      any other picture the test attached, so none is lost
 //
 // The folder is written afresh by each run and is not committed. It holds what the record holds, so
 // support/secretScan.ts reads it too (it runs after this reporter).
@@ -12,6 +13,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { FullConfig, Reporter, TestCase, TestResult, TestStep } from '@playwright/test/reporter'
+import { reportFolder } from './reportFolder'
 
 export type StepEntry = {
   n: number
@@ -33,6 +35,8 @@ export type DriveEntry = {
   error?: string
   steps: StepEntry[]
   failureScreenshots: string[]
+  /** Pictures no named step claims (one attached inside a nested step, say): written, never dropped. */
+  extraScreenshots: string[]
 }
 
 export type StepsRecord = { origin: string; startedAt: string; status: string; drives: DriveEntry[] }
@@ -58,8 +62,8 @@ export function shortError(message: string | undefined): string | undefined {
 }
 
 /** One test's entry and the screenshots to write for it: the named steps (`test.step`, the drives'
- * `step`) in order, each with the screenshot attached under its title, and the screenshots of a red
- * test. `readPath` reads an attachment kept as a file. */
+ * `step`) in order, each with the screenshot attached under its title, the screenshots of a red
+ * test, and any other picture it attached. `readPath` reads an attachment kept as a file. */
 export function driveEntry(
   n: number,
   test: Pick<TestCase, 'title' | 'expectedStatus' | 'location'> & { projectName: string },
@@ -95,6 +99,14 @@ export function driveEntry(
       failureScreenshots.push(file)
       shots.push({ file, body })
     })
+  const extraScreenshots: string[] = []
+  named.forEach((attachment, index) => {
+    const body = attachment.body ?? (attachment.path ? readPath(attachment.path) : undefined)
+    if (!body) return
+    const file = `${folder}/extra-${index + 1}.png`
+    extraScreenshots.push(file)
+    shots.push({ file, body })
+  })
   const entry: DriveEntry = {
     n,
     title: test.title,
@@ -105,6 +117,7 @@ export function driveEntry(
     seconds: Math.round(result.duration / 100) / 10,
     steps,
     failureScreenshots,
+    extraScreenshots,
   }
   const error = shortError(result.errors[0]?.message)
   if (error) entry.error = error
@@ -116,14 +129,18 @@ export default class StepShots implements Reporter {
   private readonly shots: Shot[] = []
   private origin = ''
   private readonly startedAt = new Date().toISOString()
+  private folder: string
 
-  constructor(private readonly options: { folder: string }) {}
+  constructor(private readonly options: { folder: string }) {
+    this.folder = options.folder
+  }
 
   printsToStdio(): boolean {
     return false
   }
 
   onBegin(config: FullConfig): void {
+    this.folder = reportFolder(config, this.options.folder)
     const baseURL = config.projects[0]?.use.baseURL
     this.origin = typeof baseURL === 'string' ? baseURL : ''
   }
@@ -140,14 +157,14 @@ export default class StepShots implements Reporter {
   }
 
   onEnd(result: { status: string }): void {
-    rmSync(this.options.folder, { recursive: true, force: true })
+    rmSync(this.folder, { recursive: true, force: true })
     for (const shot of this.shots) {
-      const path = join(this.options.folder, shot.file)
+      const path = join(this.folder, shot.file)
       mkdirSync(join(path, '..'), { recursive: true })
       writeFileSync(path, shot.body)
     }
     const record: StepsRecord = { origin: this.origin, startedAt: this.startedAt, status: result.status, drives: this.drives }
-    mkdirSync(this.options.folder, { recursive: true })
-    writeFileSync(join(this.options.folder, 'steps.json'), `${JSON.stringify(record, null, 2)}\n`)
+    mkdirSync(this.folder, { recursive: true })
+    writeFileSync(join(this.folder, 'steps.json'), `${JSON.stringify(record, null, 2)}\n`)
   }
 }

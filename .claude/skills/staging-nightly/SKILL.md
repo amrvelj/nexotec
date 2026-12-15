@@ -18,7 +18,8 @@ ask and never wait for an answer. What needs a person goes into a ticket or into
 - Never print a password or the deploy hook: check each variable only for presence, never run
   `env`, `printenv` or `set -x`, never echo a value.
 - Staging changes only through the unattended run (its deploy hook, its reset) and the drives. No
-  Render change or deploy of your own, no SQL, no identAPI of auto-i-dat, no Betrieb but the test one.
+  Render change or deploy of your own, no SQL on staging's database, no identAPI of auto-i-dat, no
+  Betrieb but the test one.
 - Notion: create tickets on the Kanban board, add a dated line to an open «[Staging test]» ticket,
   add the night's line to the log page. No other page, no status of an existing ticket.
 - At most **five** new tickets a night.
@@ -41,40 +42,49 @@ Kanban data source: `collection://3cf3e793-34dd-805c-9017-000b5a24915f`.
 
 ## 2. The unattended run
 
-`mkdir -p /tmp/nightly`, then in the background:
+`mkdir -p /tmp/nightly`, then as a background command **with a timeout of 7200000 ms** (the
+default of 30 minutes would kill it between its two deploys):
 `.venv/bin/python scripts/staging_test_betrieb_run.py > /tmp/nightly/api-run.log 2>&1; echo $? > /tmp/nightly/api-run.exit`.
-It resets a used Betrieb first, sells, takes a workshop order to «Rechnungsbereit» and resets again:
-two staging deploys, each waited for up to 30 minutes. Wait in foreground calls of at most nine
-minutes (`timeout 540 bash -c 'until [ -f /tmp/nightly/api-run.exit ]; do sleep 15; done'`), at
-most 80 minutes in all. Then read the log:
+It resets a Betrieb that an earlier run used, sells, takes a workshop order to «Rechnungsbereit» and
+resets again: one or two staging deploys (two whenever the drives ran the night before), each waited
+for up to 30 minutes. Wait in foreground calls of at most nine minutes
+(`timeout 540 bash -c 'until [ -f /tmp/nightly/api-run.exit ]; do sleep 15; done'`), at most 80
+minutes in all. Then read the log. Whatever its end, the lines «Started a staging deploy» are the
+deploys of the night's line.
 
-- **0**, «The run passed.»: count the lines «Started a staging deploy» for the night's line.
+- **0**, «The run passed.»
 - **2**, a refused setting: «could not start: <its line>», stop (the drives need the same settings).
 - **1**, «The run stopped. <reason>»: a finding (step 4), the reason and the lines before it its
-  evidence. The drives still run; the sale then stops red with «Laura Muster hat keine offene
+  evidence. The drives still run; the sale may then stop red with «Laura Muster hat keine offene
   Offerte mehr …», a consequence of the stop and not a finding of its own.
 - Still running after 80 minutes: a finding as for 1, with the last lines of the log.
 
 ## 3. The drives
 
-From `frontend/apps/dms`:
-`DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npx playwright test -c playwright.drives.config.ts --project=drives > /tmp/nightly/drives.log 2>&1; echo $?`
-(about a minute). The record of the run is `e2e-drives/steps/`: `steps.json` lists each drive with
-its result, seconds and error, and each step with its sentence, result and screenshot
-(`<NN drive>/<MM step>.png`); a red drive also has `failed-<k>.png`.
+From `frontend/apps/dms`, in the foreground **with a timeout of 600000 ms** (it takes a minute or
+two; the default of two minutes is too short):
+`DRIVE_BASE_URL=https://dms-staging-tb9w.onrender.com npx playwright test -c playwright.drives.config.ts --project=drives > /tmp/nightly/drives.log 2>&1; echo $?`.
+The record of the run is `e2e-drives/steps/`: `steps.json` lists each drive with its result,
+seconds and error, and each step with its sentence, result and screenshot
+(`<NN drive>/<MM step>.png`); a red drive also has `failed-<k>.png`, and a picture no step claims is
+`extra-<k>.png`.
 
 **A password in the record.** If `drives.log` holds «A password of the test Betrieb is in this run's
-record», delete `e2e-drives/record`, `e2e-drives/results` and `e2e-drives/steps`, upload nothing of
-this run, file one Bug «[Staging test] A password of the test Betrieb reached the drives' record»
-(Severity High, Domain plattform, key «drives · record · password») without a screenshot or a
-quote of the record, write the night's line and stop.
+record», delete `e2e-drives/record`, `e2e-drives/results` and `e2e-drives/steps` and upload nothing
+of this run. The finding is a Bug «[Staging test] A password of the test Betrieb reached the drives'
+record» (Severity High, Domain plattform, key «drives · record · password»), without a screenshot or
+a quote of the record; it goes through step 5 like any other, then the night's line, and you stop.
+
+**No record.** No `steps.json` (the run was cut off, or a reporter failed): the finding is a Bug
+with the last lines of `drives.log` (key «drives · run · no record»), through step 5; the night's
+line says «drives: no record».
 
 ## 4. Look
 
 For each drive and each step, in order: read the step's sentence and result, then the screenshot
-itself (the Read tool shows the image), then a red drive's failure screenshots. The drive's file
-(`e2e-drives/drives/<file>`) says what each step is meant to show. Judge the screen as the person
-of that step would.
+itself (the Read tool shows the image), then a red drive's failure screenshots and any extra ones.
+The drive's file (`e2e-drives/drives/<file>`) says what each step is meant to show. Judge the
+screen as the person of that step would.
 
 - **Bug:** a red step or drive, or a stop of the unattended run; on a green step, a screen that is
   wrong: a missing or wrong value, a figure that disagrees with another screen, an error message,
@@ -134,10 +144,13 @@ stumbles), Low (it only looks wrong). The body follows KAN-1173
   `## Why it matters`, `## Exit criterion`, `## Do not touch`, `## Prompt for Claude Code` (a code
   block), `## Screenshots`.
 
-Each screenshot: `notion-create-file-upload` with a plain ASCII file name, then
-`curl -s -X POST "<upload_url>" -H "Authorization: Bearer <token from that answer>" -F "file=@<png>;type=image/png"`,
+Each screenshot: first copy it to `/tmp/nightly/shot.png` (curl cannot send a path with a comma or
+a semicolon, and step titles have them), then `notion-create-file-upload` with a plain ASCII file
+name, then
+`curl -sS -X POST "<upload_url>" -H "Authorization: Bearer <token from that answer>" -F "file=@/tmp/nightly/shot.png;type=image/png"`,
 then `<image source="file-upload://<id>" />` under `## Screenshots`, with one sentence above it. An
-upload not placed within the hour expires.
+upload not placed within the hour expires. An upload that fails leaves the ticket with the step's
+file name in place of the picture, and the night's line says so.
 
 ## 7. The night's line
 
