@@ -4,7 +4,7 @@
 // A drive checks what the screen shows, in German. It never calls the API to check a result
 // (the ticket's prompt): the only requests a drive causes are the page's own.
 
-import { expect, test as base, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { expect, test as base, type Browser, type BrowserContext, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { mayNavigate, resolveTarget, shown, type Target } from './target'
 import { passwordOf, USERS, type DriveUser, type StartPage } from './users'
 
@@ -52,30 +52,50 @@ export async function guardContext(page: Page): Promise<void> {
  * density so its screenshots read as sharply as the desk's (PR-3a). */
 export const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 
+type WindowOptions = { baseURL?: string; locale?: string; timezoneId?: string; serviceWorkers?: 'allow' | 'block' }
+
+/** A second person's own window: a context of its own, so its sign-in is its own, with the test's
+ * address, language, time zone and service-worker block, guarded before the drive gets it. After
+ * the test it is checked for strays once more - a redirect hop is only noted, never stopped - and
+ * closed whatever that check says (reviews of PR-3a, F5 and F7). */
+async function ownWindow(
+  browser: Browser,
+  options: WindowOptions,
+  size: { viewport: { width: number; height: number }; deviceScaleFactor?: number; isMobile?: boolean; hasTouch?: boolean } | undefined,
+  provide: (page: Page) => Promise<void>,
+  testInfo: TestInfo,
+): Promise<void> {
+  const context = await browser.newContext({ ...options, ...size })
+  const own = await context.newPage()
+  await guardContext(own)
+  try {
+    await provide(own)
+    if (testInfo.status === testInfo.expectedStatus) expectNoStrays(own)
+  } finally {
+    await context.close()
+  }
+}
+
 /** The drives' `test`:
  * - its `page` - the desk's window - is guarded before the drive gets it, so no navigation of a
  *   drive can come before the guard (review of PR-1, finding D);
- * - `phone` is a second person's own window, phone-sized (the technician's phone, slice 1 section
- *   4): a context of its own, so its sign-in is its own, with the test's address, language, time
- *   zone and service-worker block, guarded the same way before the drive gets it, checked for
- *   strays once more and closed after the test. Only a drive that asks for it gets one.
- *   When a test fails, Playwright keeps one page snapshot (`error-context.md`): the one of the
- *   window closed first, which is the phone's. The failure screenshots show both windows, and the
- *   error names the step and its locator (review of PR-3a, F4). */
-export const test = base.extend<{ phone: Page }>({
+ * - `phone` is a second person's window, phone-sized (the technician's phone, slice 1 section 4);
+ * - `colleague` is a second person's window at a desk of their own, the size of `page`.
+ * Only a drive that names one gets it. When a test fails, Playwright keeps one page snapshot
+ * (`error-context.md`): for a failed `expect`, the window that `expect` looked at; for any other
+ * failure one window only, which need not be the one that failed. The failure screenshots show
+ * every window, and the error names the step and its locator (reviews of PR-3a, F4, and of
+ * KAN-1172, F6). */
+export const test = base.extend<{ phone: Page; colleague: Page }>({
   page: async ({ page }, provide) => {
     await guardContext(page)
     await provide(page)
   },
   phone: async ({ browser, baseURL, locale, timezoneId, serviceWorkers }, provide, testInfo) => {
-    const context = await browser.newContext({ baseURL, locale, timezoneId, serviceWorkers, ...PHONE })
-    const phone = await context.newPage()
-    await guardContext(phone)
-    await provide(phone)
-    // The phone may have reached for another origin after its last step (a redirect hop is only
-    // noted): a drive that passed so far fails on it (review of PR-3a, F5).
-    if (testInfo.status === testInfo.expectedStatus) expectNoStrays(phone)
-    await context.close()
+    await ownWindow(browser, { baseURL, locale, timezoneId, serviceWorkers }, PHONE, provide, testInfo)
+  },
+  colleague: async ({ browser, baseURL, locale, timezoneId, serviceWorkers, viewport }, provide, testInfo) => {
+    await ownWindow(browser, { baseURL, locale, timezoneId, serviceWorkers }, viewport ? { viewport } : undefined, provide, testInfo)
   },
 })
 
