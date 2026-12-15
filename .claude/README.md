@@ -39,7 +39,7 @@ after a change.
 |---|---|---|
 | `CLAUDE.md` | every session | Rules true in every session. No build status. At most 200 lines. |
 | `.claude/rules/*.md` | when Claude reads a file matching the rule's `paths` | Rulings for one area (UI, contact, vehicle, sales, …) |
-| `.claude/skills/*/SKILL.md` | when invoked (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`) | Workflows |
+| `.claude/skills/*/SKILL.md` | when invoked (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`, `/staging-nightly`) | Workflows |
 | `.claude/agents/reviewer.md` | when delegated to | Independent review with fresh context; cannot edit |
 | `.claude/hooks/nexotec_hooks.py` | on events, via `settings.json` | Every gate and guard |
 | `.claude/settings.json` | every session | Model and effort, permissions, hooks, env |
@@ -274,3 +274,13 @@ transaction) — and never change it.
 
 Code tab → Routines → New routine → **Cloud** → repository `amrvelj/nexotec`, weekly on Monday
 07:07, instructions `/drift-audit`, connectors: Notion only.
+
+## Nightly staging test (KAN-1177)
+
+A scheduled task starts a fresh cloud session every night at about 01:41 Zurich, repository
+`amrvelj/nexotec` on `main`, in the environment that holds `DMS_TEST_BETRIEB_*_PASSWORD` and
+`DMS_STAGING_DEPLOY_HOOK_URL`, instructions `/staging-nightly`, connectors: Notion only. It runs the
+unattended run and every recorded drive on staging (two staging deploys a night, for the test
+Betrieb's reset), looks at each step's screenshot and files what it finds straight into Backlog as
+«[Staging test]» tickets, at most five a night, with one line a night on the Notion page «Nightly
+staging test: log». Its limits are in the skill; ADR-367 as amended records the design.
