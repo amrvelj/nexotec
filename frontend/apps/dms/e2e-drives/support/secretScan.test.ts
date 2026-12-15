@@ -1,0 +1,57 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { drivePasswords, filesHolding, holdsSecret } from './secretScan'
+import { resolveTarget, shown } from './target'
+
+// KAN-1010, review of PR-1: no password in a drive's record (finding 1), and no credential in a
+// refusal's message (finding 3). The reporter's run-level behaviour - a step titled with a typed
+// password fails the run with exit code 1 - was proven by hand with `fill` in signIn (PR-1's notes).
+
+describe('holdsSecret', () => {
+  it('finds a password inside a step title as Playwright writes it', () => {
+    expect(holdsSecret(['Fill "s3cr3t-Pw!"'], ['s3cr3t-Pw!'])).toBe(true)
+    expect(holdsSecret(['Fill "claude@example"', undefined], ['s3cr3t-Pw!'])).toBe(false)
+  })
+
+  it('never matches an unset password, which would match everything', () => {
+    expect(holdsSecret(['anything'], [''])).toBe(false)
+  })
+})
+
+describe('filesHolding', () => {
+  it('names each file under the folders that holds a password, nested ones included', () => {
+    const root = mkdtempSync(join(tmpdir(), 'drive-record-'))
+    mkdirSync(join(root, 'data'))
+    writeFileSync(join(root, 'index.html'), '<p>Fill "e-mail"</p>')
+    writeFileSync(join(root, 'data', 'step.json'), '{"title":"Fill \\"s3cr3t-Pw!\\""}')
+    expect(filesHolding([root, join(root, 'missing')], ['s3cr3t-Pw!'])).toEqual([join(root, 'data', 'step.json')])
+    expect(filesHolding([root], [])).toEqual([])
+  })
+})
+
+describe('drivePasswords', () => {
+  it('reads the three variables and leaves out the unset ones', () => {
+    expect(
+      drivePasswords({ DMS_TEST_BETRIEB_MANAGER_PASSWORD: 'a', DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD: '', OTHER: 'x' }),
+    ).toEqual(['a'])
+  })
+})
+
+describe('a refusal shows no credential', () => {
+  it.each([
+    'https://user:s3cr3t-Pw!@dms-staging-tb9w.onrender.com',
+    'https://dms-staging-tb9w.onrender.com/?token=s3cr3t-Pw!',
+    'https://evil.example/#s3cr3t-Pw!',
+  ])('%s', (raw) => {
+    const refused = resolveTarget(raw)
+    expect(refused).toBeInstanceOf(Error)
+    expect((refused as Error).message).not.toContain('s3cr3t-Pw!')
+  })
+
+  it('shows scheme, host and path, and nothing for what is not a URL', () => {
+    expect(shown('https://u:p@evil.example:8443/a/b?q=1#f')).toBe('https://evil.example:8443/a/b')
+    expect(shown('not a url s3cr3t')).toBe('The address given')
+  })
+})
