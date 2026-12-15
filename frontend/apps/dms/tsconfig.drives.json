@@ -10,6 +10,9 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "verbatimModuleSyntax": true,
+    // KAN-1171: support/robot.ts runs in Node as it is (types stripped), which needs its imports
+    // to name the `.ts` file.
+    "allowImportingTsExtensions": true,
     "moduleDetection": "force",
     "noEmit": true,
     "strict": true,

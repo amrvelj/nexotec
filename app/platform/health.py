@@ -1,3 +1,6 @@
+import os
+import re
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -6,6 +9,11 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 
 router = APIRouter(tags=["health"])
+
+# KAN-1171: the commit a deploy from git runs, as Render names it to the process (RENDER_GIT_COMMIT).
+# Only a full SHA is shown: any other value in the variable is left out, never echoed.
+_RENDER_COMMIT_VARIABLE = "RENDER_GIT_COMMIT"
+_FULL_SHA = re.compile(r"[0-9a-f]{40}")
 
 
 @router.get("/healthz")
@@ -18,7 +26,16 @@ def healthz() -> dict[str, str]:
     endpoint must never cause.
     """
 
-    return {"status": "ok"}
+    # KAN-1171: it also names the commit this process runs, where the host says which (Render, for a
+    # deploy from git), so the robot that runs the recorded test drives after a deploy of main
+    # (.github/workflows/drives.yml) knows when staging serves the merge. Still a static reply: a
+    # value of the process's environment, nothing reached. (A comment, not the docstring: the
+    # docstring is the OpenAPI description, and schema.d.ts is generated from it.)
+    reply = {"status": "ok"}
+    commit = os.environ.get(_RENDER_COMMIT_VARIABLE, "")
+    if _FULL_SHA.fullmatch(commit):
+        reply["commit"] = commit
+    return reply
 
 
 @router.get("/readyz")

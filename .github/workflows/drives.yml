@@ -1,0 +1,197 @@
+name: drives
+
+# KAN-1171 (ADR-367): the recorded test drives (frontend/apps/dms/e2e-drives, KAN-1010) after every
+# deploy of main to staging, so a drive that turns red is found at the merge that broke it, not by
+# chance. Each step below is one command of the robot, frontend/apps/dms/e2e-drives/support/robot.ts
+# (its rules are unit-tested beside it); the README there says what a run does.
+#
+# The trigger: Render deploys main by itself on every push (render.yaml, dms-staging) and starts
+# nothing in GitHub when it is done, so there is no deploy workflow for a `workflow_run` to follow.
+# The robot starts on the same push and waits until staging's /v1/healthz names the merged commit
+# (app/platform/health.py, from Render's RENDER_GIT_COMMIT): staging then runs it, and its start
+# command has migrated and seeded before it serves. 30 minutes at most, the bound
+# scripts/staging_test_betrieb_run.py waits for a deploy. A schedule would test whatever was
+# deployed by then, and name no merge. A dispatch on main runs the same for main's head.
+#
+# The test Betrieb (KAN-962): its reset (PR-7) is carried out by the seed at a deploy, so each run
+# asks for it at its end and the next merge's deploy carries it out; this merge's deploy carried
+# out the one the run before asked for. The new Betrieb's pending events - its starting sets among
+# them - are delivered before the drives, by its Geschäftsführer's drain on demand (D2, ADR-263).
+#
+# Not a merge gate (Route B): no pull request runs it and no protection rule requires it;
+# scripts/dev/check stays the gate. A red run opens an issue labelled `drives-red`, or comments on
+# the open one, as a red night does (test.yml's `alert`); it names the drive, its step and the merge.
+#
+# Billed minutes (ADR-248): a run bills the wait for Render's deploy as well as the drives. The
+# install runs before the wait, so it costs no time of its own, and a newer merge cancels the run
+# of the one before it (below). Free while the repository is public; when it is private again,
+# every merge costs about the deploy's duration plus a few minutes.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: drives-${{ github.ref }}
+  # A newer merge redeploys staging under a running drive, which would turn it red for nothing:
+  # the older run stops, and the newer run tests both merges. A cancelled run opens no issue.
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  drives:
+    name: test drives on staging
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    # The wait (30), the drives (25 at most), the set-up and the reset.
+    timeout-minutes: 70
+    env:
+      # The drives' target and the robot's: support/target.ts refuses every other address.
+      DRIVE_BASE_URL: https://dms-staging-tb9w.onrender.com
+    defaults:
+      run:
+        working-directory: frontend/apps/dms
+    outputs:
+      title: ${{ steps.issue.outputs.title }}
+      body: ${{ steps.issue.outputs.body }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      # The passwords reach only the steps that sign in, each through its environment: never the
+      # install, whose packages' scripts would see them. GitHub masks them in the log besides.
+      - name: the three passwords are set
+        id: secrets
+        env:
+          DMS_TEST_BETRIEB_MANAGER_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_MANAGER_PASSWORD }}
+          DMS_TEST_BETRIEB_SELLER_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_SELLER_PASSWORD }}
+          DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD }}
+        run: node e2e-drives/support/robot.ts secrets
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
+      - name: Playwright Chromium cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: wait until staging serves this commit
+        id: wait
+        # The robot's own bound is 30 minutes; this one only ends a hang.
+        timeout-minutes: 35
+        run: node e2e-drives/support/robot.ts wait "$GITHUB_SHA"
+      - name: deliver the pending events (the test Betrieb's drain on demand)
+        id: prepare
+        timeout-minutes: 10
+        env:
+          DMS_TEST_BETRIEB_MANAGER_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_MANAGER_PASSWORD }}
+        run: node e2e-drives/support/robot.ts prepare
+      # The step never fails on a red drive: it keeps the exit code for the verdict below. Only its
+      # own timeout ends it red, and the verdict then finds no exit code.
+      - name: npm run drives
+        id: drives
+        timeout-minutes: 25
+        env:
+          DMS_TEST_BETRIEB_MANAGER_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_MANAGER_PASSWORD }}
+          DMS_TEST_BETRIEB_SELLER_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_SELLER_PASSWORD }}
+          DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_TECHNICIAN_PASSWORD }}
+        run: |
+          # Nothing of an earlier run may stand in for this one's record or verdict.
+          rm -rf e2e-drives/record e2e-drives/results e2e-drives/secret-scan.json
+          set +e
+          npm run drives
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+      # ADR-367 (5): the exit code first, then the secret scan's verdict (support/secretScan.ts). Red
+      # unless both say green; a record that may hold a password is deleted here and not kept.
+      - name: read the exit code, then the secret scan
+        id: verdict
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          EXIT_CODE: ${{ steps.drives.outputs.exit }}
+        run: node e2e-drives/support/robot.ts verdict "$EXIT_CODE"
+      - name: keep the record (HTML report and screenshots)
+        if: ${{ !cancelled() && steps.verdict.outputs.upload == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: drives-record-${{ github.sha }}
+          path: frontend/apps/dms/e2e-drives/record
+          if-no-files-found: error
+          retention-days: 14
+      # Whatever the drives' colour, once they may have run: the next deploy carries the reset out.
+      # Also when a newer merge cancels this run (`always()`): its deploy is the next one, and a drive
+      # that runs once per reset (the sale, KAN-1172) would otherwise find the Betrieb used.
+      - name: ask for the test Betrieb's reset
+        id: reset
+        if: ${{ always() && steps.prepare.outcome == 'success' }}
+        timeout-minutes: 5
+        env:
+          DMS_TEST_BETRIEB_MANAGER_PASSWORD: ${{ secrets.DMS_TEST_BETRIEB_MANAGER_PASSWORD }}
+        run: node e2e-drives/support/robot.ts reset
+      # The issue's title and body, for the alert job: the drive, its step and the merge, read from
+      # the outcome the drives' reporter wrote (support/outcome.ts) and from the steps above. The
+      # commit's subject goes in through the environment, never into the script.
+      - name: say what is red
+        id: issue
+        if: ${{ failure() }}
+        env:
+          ROBOT_STEPS: ${{ toJSON(steps) }}
+          ROBOT_ARTIFACT: drives-record-${{ github.sha }}
+        run: |
+          MERGE_SUBJECT=$(git log -1 --format=%s "$GITHUB_SHA") node e2e-drives/support/robot.ts issue
+
+  # As test.yml's `alert`: a red run opens a GitHub issue, or comments on the one still open (label
+  # `drives-red`), with the workflow's own token; it holds no secret and runs none of the
+  # repository's code. A job past its `timeout-minutes` ends `cancelled`, which `failure()` does not
+  # see, so a cancelled job raises the alert too; a run cancelled by hand or by a newer merge
+  # (`cancelled()`) raises nothing. The issue is closed by hand once a run is green again.
+  alert:
+    name: open an issue when the drives are red
+    needs: drives
+    if: ${{ !cancelled() && (failure() || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TITLE: ${{ needs.drives.outputs.title }}
+          BODY: ${{ needs.drives.outputs.body }}
+          RESULT: ${{ needs.drives.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title=$TITLE
+          body=$BODY
+          if [ -z "$title" ]; then
+            # The job ended before it could say what is red (it timed out, or its last step failed).
+            how="failed"
+            [ "$RESULT" = "cancelled" ] && how="timed out"
+            title="Test drives red $(date -u +%F) on ${GITHUB_SHA:0:7}: the robot's job ${how}"
+            body="The test drives on staging after ${GITHUB_SHA} did not pass: the robot's job ${how} before it said why.
+
+          Run: ${RUN_URL}
+
+          The drives run after every deploy of main to staging (drives.yml, KAN-1171, ADR-367); they are not a merge gate (Route B). File a Bug ticket on the Kanban board naming what the run's log shows, fix it on a branch, and close this issue once a run of drives.yml is green again."
+          fi
+          gh api "repos/${REPO}/labels" -f name=drives-red -f color=D93F0B \
+            -f description="The recorded test drives on staging are red after a deploy of main (KAN-1171)" >/dev/null 2>&1 || true
+          open=$(gh api "repos/${REPO}/issues?labels=drives-red&state=open&per_page=1" --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh api "repos/${REPO}/issues/${open}/comments" -f body="**${title}**
+
+          ${body}" >/dev/null
+            echo "Commented on the open issue #${open}."
+          else
+            gh api "repos/${REPO}/issues" -f title="$title" -f body="$body" -f "labels[]=drives-red" >/dev/null
+            echo "Opened an issue: ${title}"
+          fi

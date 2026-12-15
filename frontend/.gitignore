@@ -34,4 +34,6 @@ apps/dms/e2e-layout/results
 # KAN-1010: a test drive's results and its record (screenshots of each named step) stay local
 apps/dms/e2e-drives/results
 apps/dms/e2e-drives/record
+# KAN-1171: the secret scan's verdict for the robot (support/secretScan.ts, support/robot.ts)
+apps/dms/e2e-drives/secret-scan.json
 apps/dms/test-results

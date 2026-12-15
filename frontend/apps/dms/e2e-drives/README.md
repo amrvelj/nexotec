@@ -69,3 +69,29 @@ report in `e2e-drives/record/` (not committed): `npx playwright show-report e2e-
 - No drive calls the identAPI of auto-i-dat; the test Betrieb holds no connection to it.
 - Not a merge gate: `scripts/dev/check` stays the gate (Route B), and it does not run the drives —
   they need the seeded Betrieb and its passwords.
+
+## After every deploy: the robot (KAN-1171)
+
+`.github/workflows/drives.yml` runs the drives on staging after every merge to main, and on a
+dispatch on main. Render deploys main by itself and tells GitHub nothing, so the robot starts on
+the same push, installs, and waits until staging's `/v1/healthz` names the merged commit (Render's
+`RENDER_GIT_COMMIT`; 30 minutes at most). Then, one command of `support/robot.ts` per step:
+
+1. the Geschäftsführer delivers the pending events (the drain on demand, KAN-962 D2, ADR-263) - a
+   new Betrieb's starting sets arrive that way; a drive that needs events between two of its steps
+   clicks «Ereignisse zustellen» itself;
+2. `npm run drives`, with the passwords from the repository secrets `DMS_TEST_BETRIEB_MANAGER_PASSWORD`,
+   `…_SELLER_PASSWORD` and `…_TECHNICIAN_PASSWORD` (the values Render's dms-staging holds);
+3. the exit code first, then the secret scan's verdict (`e2e-drives/secret-scan.json`): a clean
+   record, green or red, is kept as the run's artifact `drives-record-<sha>` (14 days); a record
+   that holds a password, or a run that ended before its scan, is deleted and not kept;
+4. the Geschäftsführer asks for the reset (KAN-962 PR-7), also when a newer merge cancels the run:
+   the next merge's deploy carries it out, so every merge's run starts on a fresh Betrieb. A
+   dispatch has no deploy before it: it finds the Betrieb as the last run left it, and a drive that
+   runs once per reset turns red there.
+
+A red run opens an issue labelled `drives-red` (or comments on the open one) naming the drive, its
+named step and the merge - never an error's text: the run's log and record hold it.
+`support/outcome.ts` writes which drive turned red at which step for it. A newer merge cancels the
+run of the one before (its deploy would replace staging under the drive); a cancelled run opens no
+issue. Not a merge gate: Route B is unchanged.

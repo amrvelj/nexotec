@@ -9,7 +9,8 @@ import { resolveTarget } from './e2e-drives/support/target'
 // drives` runs them against staging. Any other address is refused here, before a browser starts.
 //
 // Not a merge gate (Route B: scripts/dev/check is), and not a lane of the check: a drive needs a
-// seeded Betrieb and its passwords. The robot that runs them after every deploy is PR-2.
+// seeded Betrieb and its passwords. The robot that runs them after every deploy of main to staging
+// is .github/workflows/drives.yml (KAN-1171, support/robot.ts).
 const target = resolveTarget(process.env.DRIVE_BASE_URL)
 if (target instanceof Error) throw target
 
@@ -32,8 +33,12 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { outputFolder: './e2e-drives/record', open: 'never' }],
+    // Which drive turned red at which named step, for the robot's issue (KAN-1171): in the results
+    // folder, before the secret scan, which reads it with the rest of the record.
+    ['./e2e-drives/support/outcome.ts', { file: './e2e-drives/results/outcome.json' }],
     // Last: fails the run when its record holds a password (support/secretScan.ts).
-    ['./e2e-drives/support/secretScan.ts', { folders: ['./e2e-drives/record', './e2e-drives/results'] }],
+    // KAN-1171: and writes its verdict, clean or not, for the robot, which reads it after the exit code.
+    ['./e2e-drives/support/secretScan.ts', { folders: ['./e2e-drives/record', './e2e-drives/results'], verdictFile: './e2e-drives/secret-scan.json' }],
   ],
   use: {
     baseURL: target.origin,
