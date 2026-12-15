@@ -152,8 +152,9 @@ def test_merged_away_vehicles_are_neither_listed_nor_counted(client, db_session)
 
 @pytest.mark.parametrize(
     "sort",
-    # KAN-461 PR-3: `make` sorts now (every grid column does, FR-V-16); the plate never does (ADR-039).
-    ["colour:asc", "vin:sideways", "vin", "vin:asc,vin:desc", "plate:asc"],
+    # KAN-461 PR-3: `make` sorts now (every grid column does, FR-V-16); since KAN-1168 the plate does too
+    # (Anto, 2026-12-15; ADR-039 as amended) - `kontrollschild` is no field of the registry.
+    ["colour:asc", "vin:sideways", "vin", "vin:asc,vin:desc", "kontrollschild:asc"],
 )
 def test_unknown_or_malformed_sort_is_422(client, sort):
     response = client.get("/v1/vehicle-mdm/search", params={"sort": sort}, headers=_bearer())

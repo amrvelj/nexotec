@@ -6,6 +6,7 @@
   "allVehiclesView": "Tous les véhicules",
   "columns": {
     "vehicleNumber": "N° véhicule",
+    "plate": "Plaque",
     "vin": "N° de châssis",
     "make": "Marque",
     "model": "Modèle",

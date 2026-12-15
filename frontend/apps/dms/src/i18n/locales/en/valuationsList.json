@@ -16,6 +16,7 @@
   "columns": {
     "number": "Number",
     "vehicle": "Vehicle",
+    "plate": "Plate at valuation",
     "contact": "Contact",
     "mileage": "Mileage",
     "finalOffer": "Trade-in offer",

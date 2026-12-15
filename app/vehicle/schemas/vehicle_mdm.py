@@ -118,9 +118,11 @@ class VehicleMdmCreateResult(CamelModel):
 class VehicleListItem(VehicleMdmRead):
     """KAN-461 PR-3: one row of the Vehicles grid — the record and every column
     the grid schema names (ADR-060: every persisted field is available as a
-    column), the worked-out ones read with the page. The Kontrollschild is not
-    one of them (ADR-039: found by exact match in the search box)."""
+    column), the worked-out ones read with the page — the Kontrollschild among
+    them since KAN-1168: the car's current plate in the caller's group's
+    register (ADR-039 as amended), none when it has no current one."""
 
+    plate: str | None = None
     variant: str | None = None
     mileage: int | None = None
     identifier_kind: VehicleIdentifierKind

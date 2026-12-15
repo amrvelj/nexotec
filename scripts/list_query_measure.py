@@ -74,6 +74,11 @@ def main(grid: "Grid", doc: str) -> int:
     parser.add_argument("--warmup", type=int, default=3)
     parser.add_argument("--runs", type=int, default=20)
     parser.add_argument("--keep", action="store_true", help="keep the database afterwards")
+    parser.add_argument("--text-value", default="a", help="the value a text condition is timed with (default «a»)")
+    parser.add_argument(
+        "--fields", default=None,
+        help="comma-separated registry fields to time (default: every field) — one column's cases at full size",
+    )
     args = parser.parse_args()
     args.items = grid.items if args.items is None else args.items
     args.other_tenants = grid.other_tenants if args.other_tenants is None else args.other_tenants
@@ -98,12 +103,14 @@ def main(grid: "Grid", doc: str) -> int:
                 conn.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
 
 
-def _cases(spec) -> list[tuple[str, dict]]:
-    """(label, query params) for every sort direction and condition."""
+def _cases(spec, text_value: str = "a") -> list[tuple[str, dict]]:
+    """(label, query params) for every sort direction and condition; a text condition takes
+    `text_value` (`--text-value`: «a» is a narrow match on most columns, «1» a broad one on a
+    plate)."""
 
     cases = [(f"sort {spec.api_name}:{d}", {"sort": f"{spec.api_name}:{d}"}) for d in ("asc", "desc")]
     sample = {
-        "text": "a",
+        "text": text_value,
         "number": "50000",
         "money": "30000",
         "boolean": "true",
@@ -170,8 +177,14 @@ def _measure(grid: "Grid", args, url: str) -> int:
             body = body.get(key, {}) if isinstance(body, dict) else {}
         if first.status_code != 200 or not body:
             raise SystemExit(f"the measured scope reads no rows ({first.status_code}): not the seeded database")
+        wanted = set(args.fields.split(",")) if args.fields else None
+        unknown = (wanted or set()) - {spec.api_name for spec in registry}
+        if unknown:
+            raise SystemExit(f"--fields names no registry field: {sorted(unknown)}")
         for spec in registry:
-            for label, params in _cases(spec):
+            if wanted is not None and spec.api_name not in wanted:
+                continue
+            for label, params in _cases(spec, args.text_value):
                 query = {**params, "limit": 50}
                 for _ in range(args.warmup):
                     response = client.get(path, params=query, headers=headers)

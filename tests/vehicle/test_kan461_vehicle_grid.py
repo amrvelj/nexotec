@@ -18,11 +18,13 @@ from zoneinfo import ZoneInfo
 import pytest
 from sqlalchemy import inspect
 
+from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.base import utcnow
 from app.core.list_query import OPERATORS_BY_TYPE
 from app.core.text_collation import is_plain_text_column
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
+from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_history import OdometerSource, VehicleOdometerReading
 from app.vehicle.models.vehicle_mdm import (
     CatalogueMatchStatus,
@@ -31,9 +33,10 @@ from app.vehicle.models.vehicle_mdm import (
     VehicleStatus,
 )
 from app.vehicle.schemas.vehicle_mdm import VehicleListItem
-from app.vehicle.services.vehicle_grid import VEHICLE_COLUMNS, VEHICLE_EXCLUDED_COLUMNS
+from app.vehicle.services.vehicle_grid import VEHICLE_COLUMNS, VEHICLE_EXCLUDED_COLUMNS, plate_column
 from tests.cross_context.test_grid_exclusion_filters import _headers
 from tests.text_sort_support import text_sort_order
+from tests.token_support import dealer_group_of
 
 pytestmark = pytest.mark.skipif(
     not os.environ.get("DMS_TEST_DATABASE_URL"),
@@ -44,6 +47,8 @@ ZURICH = ZoneInfo("Europe/Zurich")
 SPECS = {spec.api_name: spec for spec in VEHICLE_COLUMNS}
 SEARCH = "/v1/vehicle-mdm/search"
 ROWS = 7
+# The caller of every request here: its group's register holds the plates below (KAN-1168).
+TENANT = uuid.uuid4()
 _DAY_OFFSETS = [0, None, -3, -40, -400, 10, -3]  # days from today; None = no value
 _EQUIPMENT = {
     "ausstattungCodes": ("ausstattung_codes", [["B12", "a01"], None, ["Zx9"], [], ["c3", "b12"], None, ["Ä7"]]),
@@ -87,19 +92,31 @@ def test_every_vehicle_grid_column_sorts():
     assert [spec.api_name for spec in VEHICLE_COLUMNS if not spec.sortable] == []
 
 
-def test_the_kontrollschild_is_no_column():
-    """No Kontrollschild column, sort or filter yet: ADR-361 lifted ADR-085's
-    not-enumerable rule, and the column comes with KAN-947 (KAN-1129 PR-4), which
-    inverts this test. Until then the search box finds a plate by exact match."""
+def test_the_kontrollschild_is_a_default_visible_column_that_sorts_and_filters():
+    """KAN-1168 (Anto, 2026-12-15: «the most searched info on all the vehicles»; ADR-039 as
+    amended, ADR-361): the plate is a column like any other — shown by default, every text
+    condition, sortable. This inverts the test that held it out of the list until the ruling."""
 
-    assert not any("plate" in name.lower() or "kontrollschild" in name.lower() for name in SPECS)
+    spec = SPECS["plate"]
+    assert spec.default_visible and spec.sortable
+    assert spec.allowed_operators == OPERATORS_BY_TYPE["text"]
+
+
+def test_the_schemas_plate_entry_refuses_to_run_unbound():
+    """`VEHICLE_COLUMNS`' plate reads no register: which one is the caller's, so a list runs on
+    `vehicle_columns(group_id=…)`. The unbound entry refuses rather than filter on nothing."""
+
+    with pytest.raises(AssertionError):
+        SPECS["plate"].filter_builder("equals", "ZH 1")
+    with pytest.raises(AssertionError):
+        plate_column(VEHICLE_COLUMNS)
 
 
 # --- The served schema ------------------------------------------------------------------------
 
 
 def test_the_grid_schema_serves_the_registry(client):
-    response = client.get("/v1/vehicle-mdm/grid-schema", headers=_headers(uuid.uuid4(), AccessRole.SALES))
+    response = client.get("/v1/vehicle-mdm/grid-schema", headers=_headers(TENANT, AccessRole.SALES))
 
     assert response.status_code == 200, response.text
     fields = {field["field"]: field for field in response.json()["fields"]}
@@ -114,10 +131,12 @@ def test_the_grid_schema_serves_the_registry(client):
     assert fields["identifierKind"]["options"] == [
         {"value": code.value, "labelKey": f"vehiclesList.identifierKind.{code.value}"} for code in VehicleIdentifierKind
     ]
-    # FR-V-16's default set, the plate aside (vehicle_grid's docstring).
+    # FR-V-16's default set, the plate included since KAN-1168.
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
-        "vehicleNumber", "vin", "make", "model", "variant", "firstRegistrationDate", "mileage", "vehicleStatus",
+        "vehicleNumber", "plate", "vin", "make", "model", "variant", "firstRegistrationDate", "mileage",
+        "vehicleStatus",
     }
+    assert fields["plate"]["labelKey"] == "vehiclesList.columns.plate"
 
 
 # --- The seeded vehicles -------------------------------------------------------------------------
@@ -156,6 +175,26 @@ def _variants(db) -> list[ModelVariant | None]:
         db.flush()
         variants.append(variant)
     return variants
+
+
+# KAN-1168: each car's plates — (plate, valid from, valid to) in days from today; `other` is
+# another group's register, never shown to TENANT. Cars 0 and 3 carry one Wechselschild; car 2
+# an ended plate beside its current one; car 6 only one that starts tomorrow.
+_PLATES: list[list[tuple[str, int, int | None]]] = [
+    [("ZH 123456", -20, None)],
+    [],
+    [("BE 99", -300, -1), ("BE 45", 0, None)],
+    [("ZH 123456", -5, None)],
+    [],
+    [("VD 1", -1, 30)],
+    [("GE 5", 1, None)],
+]
+_OTHER_GROUP_PLATES = {4: "AG 777", 1: "ZH 123456"}
+
+
+def _current_plate(index: int) -> str | None:
+    current = [plate for plate, start, end in _PLATES[index] if start <= 0 and (end is None or end >= 0)]
+    return current[-1] if current else None
 
 
 _READINGS = [
@@ -208,6 +247,23 @@ def vehicles(db_session):
                 source=OdometerSource.MANUAL, recording_tenant_id=uuid.uuid4(),
             ))
         ids.append(vehicle.id)
+    group = dealer_group_of(TENANT)
+    wechselschild = uuid.uuid4()
+    for i, plates in enumerate(_PLATES):
+        for plate, start, end in plates:
+            shared = plate == "ZH 123456"
+            db_session.add(VehiclePlate(
+                group_id=group, vehicle_id=ids[i], plate=plate, canton=plate[:2],
+                valid_from=today + dt.timedelta(days=start),
+                valid_to=None if end is None else today + dt.timedelta(days=end),
+                is_interchangeable=shared, plate_group_id=wechselschild if shared else None,
+                recording_tenant_id=TENANT,
+            ))
+    for i, plate in _OTHER_GROUP_PLATES.items():
+        db_session.add(VehiclePlate(
+            group_id=uuid.uuid4(), vehicle_id=ids[i], plate=plate, canton=plate[:2],
+            valid_from=today - dt.timedelta(days=10), recording_tenant_id=uuid.uuid4(),
+        ))
     survivor = db_session.get(VehicleMdm, ids[0])
     merged = VehicleMdm(
         vin="WVWZZZ1KZAW999999", vehicle_number="F-9999", merged_into_vehicle_id=survivor.id,
@@ -216,6 +272,13 @@ def vehicles(db_session):
     db_session.add(merged)
     db_session.commit()
     return {vehicle_id: db_session.get(VehicleMdm, vehicle_id) for vehicle_id in ids}
+
+
+def _index(vehicle: VehicleMdm) -> int:
+    for i in range(ROWS):
+        if f"F-{1000 + (i * 53) % 89:04d}" == vehicle.vehicle_number:
+            return i
+    raise AssertionError(vehicle.vehicle_number)
 
 
 def _mileage(vehicle: VehicleMdm) -> int | None:
@@ -246,6 +309,8 @@ def _key(spec, vehicle: VehicleMdm, engine=None):
         return vehicle.trim
     if name == "mileage":
         return _mileage(vehicle)
+    if name == "plate":
+        return _current_plate(_index(vehicle))
     if name in _EQUIPMENT:
         values = _values(spec, vehicle)
         if not values:
@@ -277,7 +342,7 @@ def _pages(client, headers, **params) -> list[str]:
 @pytest.mark.parametrize("direction", ["asc", "desc"])
 def test_every_field_sorts_both_ways_across_pages(client, engine, vehicles, field, direction):
     spec = SPECS[field]
-    ids = _pages(client, _headers(uuid.uuid4(), AccessRole.SALES), sort=f"{field}:{direction}")
+    ids = _pages(client, _headers(TENANT, AccessRole.SALES), sort=f"{field}:{direction}")
 
     assert sorted(ids) == sorted(str(i) for i in vehicles), "every live record once, never a merged one"
     keys = [_key(spec, vehicles[uuid.UUID(i)], engine) for i in ids]
@@ -293,7 +358,7 @@ def test_every_field_sorts_both_ways_across_pages(client, engine, vehicles, fiel
 
 
 def test_the_default_order_is_the_vehicle_number(client, vehicles):
-    ids = _pages(client, _headers(uuid.uuid4(), AccessRole.SALES))
+    ids = _pages(client, _headers(TENANT, AccessRole.SALES))
     numbers = [vehicles[uuid.UUID(i)].vehicle_number for i in ids]
     assert numbers == sorted(numbers)
 
@@ -391,7 +456,7 @@ def _matches(spec, op, expected, vehicle) -> bool:
 @pytest.mark.parametrize("field", list(SPECS))
 def test_every_condition_of_every_field_filters_to_the_right_rows(client, vehicles, field):
     spec = SPECS[field]
-    headers = _headers(uuid.uuid4(), AccessRole.SALES)
+    headers = _headers(TENANT, AccessRole.SALES)
     for op, wire, expected in _cases(spec, vehicles):
         predicate = f"{field}:{op}" + (f":{wire}" if wire is not None else "")
         response = client.get(SEARCH, params={"filter": predicate, "limit": 50}, headers=headers)
@@ -404,7 +469,7 @@ def test_every_condition_of_every_field_filters_to_the_right_rows(client, vehicl
 
 
 def test_predicates_and_the_search_text_are_anded(client, vehicles):
-    headers = _headers(uuid.uuid4(), AccessRole.SALES)
+    headers = _headers(TENANT, AccessRole.SALES)
     response = client.get(
         SEARCH,
         params=[("q", "WVWZZZ"), ("filter", "make:equals:audi"), ("filter", "mileage:atLeast:40000")],
@@ -422,7 +487,7 @@ def test_a_row_carries_every_column_it_names(client, vehicles):
     """The worked-out cells come with the page: make, model, variant, mileage, equipment."""
 
     first = next(v for v in vehicles.values() if v.vehicle_number == "F-1000")
-    response = client.get(SEARCH, params={"filter": "vehicleNumber:equals:F-1000"}, headers=_headers(uuid.uuid4(), AccessRole.SALES))
+    response = client.get(SEARCH, params={"filter": "vehicleNumber:equals:F-1000"}, headers=_headers(TENANT, AccessRole.SALES))
     (item,) = response.json()["filtered"]["items"]
     assert item["make"] == first.make == "Škoda"
     assert item["model"] == "Octavia"
@@ -434,7 +499,7 @@ def test_a_row_carries_every_column_it_names(client, vehicles):
 
 
 def test_a_text_filter_takes_wildcards_and_colons_literally(client, vehicles):
-    headers = _headers(uuid.uuid4(), AccessRole.SALES)
+    headers = _headers(TENANT, AccessRole.SALES)
     for field in ("make", "extras"):
         for value in ("%", "_", "a:b"):
             response = client.get(SEARCH, params={"filter": f"{field}:contains:{value}"}, headers=headers)
@@ -447,18 +512,19 @@ def test_a_text_filter_takes_wildcards_and_colons_literally(client, vehicles):
 @pytest.mark.parametrize(
     ("params", "reason"),
     [
-        ({"filter": "plate:equals:ZH12345"}, "unknown_field"),
+        ({"filter": "kontrollschild:equals:ZH12345"}, "unknown_field"),
         ({"filter": "mileage:contains:5"}, "operator_not_allowed"),
         ({"filter": "mileage"}, "filter_malformed"),
         ({"filter": "mileage:atLeast:12'000"}, "invalid_filter_value"),
         ({"filter": "vehicleStatus:is:verkauft"}, "invalid_filter_value"),
         ({"filter": "firstRegistrationDate:on:15.11.2026"}, "invalid_filter_value"),
-        ({"sort": "plate:asc"}, "unknown_field"),
+        ({"sort": "kontrollschild:asc"}, "unknown_field"),
+        ({"filter": "plate:is:ZH 1"}, "operator_not_allowed"),
         ({"sort": "mileage:up"}, "sort_malformed"),
     ],
 )
 def test_anything_outside_the_registry_is_422_with_its_reason(client, params, reason):
-    response = client.get(SEARCH, params=params, headers=_headers(uuid.uuid4(), AccessRole.SALES))
+    response = client.get(SEARCH, params=params, headers=_headers(TENANT, AccessRole.SALES))
 
     assert response.status_code == 422, response.text
     assert response.json()["error"]["details"]["reason"] == reason
@@ -466,12 +532,12 @@ def test_anything_outside_the_registry_is_422_with_its_reason(client, params, re
 
 def test_a_malformed_filter_is_422_even_when_the_search_resolves(client, vehicles):
     vin = next(iter(vehicles.values())).vin
-    response = client.get(SEARCH, params={"q": vin, "filter": "plate:is:x"}, headers=_headers(uuid.uuid4(), AccessRole.SALES))
+    response = client.get(SEARCH, params={"q": vin, "filter": "mileage:is:x"}, headers=_headers(TENANT, AccessRole.SALES))
     assert response.status_code == 422, response.text
 
 
 def test_a_cursor_from_another_sort_is_refused_not_a_500(client, vehicles):
-    headers = _headers(uuid.uuid4(), AccessRole.SALES)
+    headers = _headers(TENANT, AccessRole.SALES)
     first = client.get(SEARCH, params={"sort": "mileage:asc", "limit": 2}, headers=headers)
     cursor = first.json()["filtered"]["nextCursor"]
     assert cursor is not None
@@ -479,3 +545,75 @@ def test_a_cursor_from_another_sort_is_refused_not_a_500(client, vehicles):
     replay = client.get(SEARCH, params={"sort": "make:asc", "limit": 2, "cursor": cursor}, headers=headers)
     assert replay.status_code == 400, replay.text
     assert replay.json()["error"]["details"]["reason"] == "cursor_invalid"
+
+
+# --- KAN-1168: the Kontrollschild column ------------------------------------------------------------
+
+
+def _plates_of(response) -> dict[str, str | None]:
+    assert response.status_code == 200, response.text
+    return {item["vehicleNumber"]: item["plate"] for item in response.json()["filtered"]["items"]}
+
+
+def test_each_row_shows_its_current_plate_in_the_callers_register(client, vehicles):
+    """The plate valid today (Swiss day) in the caller's group's register: an ended plate and
+    one that starts tomorrow are not shown, nor another group's plate of the same car."""
+
+    plates = _plates_of(client.get(SEARCH, params={"limit": 50}, headers=_headers(TENANT, AccessRole.SALES)))
+
+    assert plates == {vehicle.vehicle_number: _current_plate(_index(vehicle)) for vehicle in vehicles.values()}
+    assert sorted(p for p in plates.values() if p) == ["BE 45", "VD 1", "ZH 123456", "ZH 123456"]
+
+
+def test_a_wechselschild_shows_on_both_of_its_cars_and_filters_to_both(client, vehicles):
+    headers = _headers(TENANT, AccessRole.SALES)
+    pair = {vehicle.vehicle_number for vehicle in vehicles.values() if _index(vehicle) in (0, 3)}
+
+    found = _plates_of(client.get(SEARCH, params={"filter": "plate:equals:ZH 123456"}, headers=headers))
+
+    assert set(found) == pair
+    assert set(found.values()) == {"ZH 123456"}
+
+
+@pytest.mark.parametrize("typed", ["zh123456", "ZH.123.456", "zh-123 456", "  ZH 123456"])
+def test_the_plate_filter_ignores_spaces_dots_dashes_and_case(client, vehicles, typed):
+    headers = _headers(TENANT, AccessRole.SALES)
+
+    equals = _plates_of(client.get(SEARCH, params={"filter": f"plate:equals:{typed}"}, headers=headers))
+    contains = _plates_of(client.get(SEARCH, params={"filter": "plate:contains:h12"}, headers=headers))
+
+    assert set(equals.values()) == {"ZH 123456"} and len(equals) == 2
+    assert set(contains.values()) == {"ZH 123456"} and len(contains) == 2
+
+
+def test_another_groups_plate_is_never_shown_sorted_or_matched(client, vehicles):
+    """KAN-467: the register is the group's. A caller of another group sees none of TENANT's
+    plates, and TENANT never finds a car by another group's plate."""
+
+    ours = _headers(TENANT, AccessRole.SALES)
+    assert _plates_of(client.get(SEARCH, params={"filter": "plate:equals:AG 777"}, headers=ours)) == {}
+
+    stranger = _headers(uuid.uuid4(), AccessRole.SALES)
+    plates = _plates_of(client.get(SEARCH, params={"limit": 50, "sort": "plate:asc"}, headers=stranger))
+    assert set(plates.values()) == {None}
+    assert _plates_of(client.get(SEARCH, params={"filter": "plate:contains:ZH"}, headers=stranger)) == {}
+
+
+def test_reading_plates_down_the_list_writes_no_audit_row_and_meets_no_limit(client, db_session, vehicles):
+    """ADR-361 (superseding ADR-085; Anto, 2026-12-11): a plate read is a plain read — no
+    per-user limit and no audit row. Every page of the list shows every plate, however many
+    cars a user has read before."""
+
+    headers = _headers(TENANT, AccessRole.SALES)
+    before = db_session.query(AuditEvent).count()
+
+    for _ in range(3):
+        ids = _pages(client, headers, sort="plate:asc")
+        assert len(ids) == ROWS
+    plates = _plates_of(client.get(SEARCH, params={"limit": 50}, headers=headers))
+
+    assert [p for p in plates.values() if p] and all(
+        plates[vehicle.vehicle_number] == _current_plate(_index(vehicle)) for vehicle in vehicles.values()
+    )
+    db_session.expire_all()
+    assert db_session.query(AuditEvent).count() == before

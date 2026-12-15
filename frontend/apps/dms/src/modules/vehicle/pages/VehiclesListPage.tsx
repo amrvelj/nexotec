@@ -77,9 +77,9 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
  *
  * KAN-461 PR-3 (ADR-179): the grid's columns, default visibility, sortable
  * headers and filter fields are the endpoint's served schema
- * (`GET /vehicle-mdm/grid-schema`). The Kontrollschild is not yet a column or
- * a filter — it comes with KAN-947 (KAN-1129 PR-4; ADR-361 lifted the
- * not-enumerable rule); until then the search box finds a car by one.
+ * (`GET /vehicle-mdm/grid-schema`). KAN-1168 (Anto, 2026-12-15): the
+ * Kontrollschild is a default column that sorts and filters like the others;
+ * the search box still resolves an exact plate to its car.
  */
 export function VehiclesListPage() {
   const { t, i18n } = useTranslation()
@@ -212,6 +212,8 @@ export function VehiclesListPage() {
         cell: ({ row }) => row.original.vehicleNumber,
         meta: { pinned: 'left', mono: true, locked: true },
       },
+      // KAN-1168: the car's current Kontrollschild in the caller's group's register.
+      text('plate', t('vehiclesList.columns.plate'), (row) => row.plate, { mono: true }),
       {
         id: 'vin',
         header: t('vehiclesList.columns.vin'),

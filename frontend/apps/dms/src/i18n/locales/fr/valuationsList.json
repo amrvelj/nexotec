@@ -16,6 +16,7 @@
   "columns": {
     "number": "Numéro",
     "vehicle": "Véhicule",
+    "plate": "Plaque lors de l’évaluation",
     "contact": "Contact",
     "mileage": "Kilométrage",
     "finalOffer": "Offre de reprise",

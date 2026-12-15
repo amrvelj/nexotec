@@ -28,8 +28,8 @@ data-quality queue ADR-039 first ruled (`vehicle_plate_conflict`) is gone.
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, Date, ForeignKey, Index, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import Boolean, Date, ForeignKey, Index, String, TypeDecorator, null, type_coerce
+from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin, utcnow
 from app.core.types import GUID, UTCDateTime
@@ -69,6 +69,23 @@ class VehiclePlate(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     )
 
     vehicle: Mapped[VehicleMdm] = relationship()
+
+
+class KontrollschildText(TypeDecorator[str]):
+    """The type of the grid's plate expression: text that is an identifier («ZH 123456»), so a
+    sort keeps byte order rather than the word collation (ADR-190) — as `VehiclePlate.plate`'s
+    own exact lookups and the VIN's sort do."""
+
+    impl = String
+    cache_ok = True
+
+
+# KAN-1168 (Anto, 2026-12-15; ADR-039 as amended): the Vehicles grid's «Kontrollschild» cell — the
+# car's current plate in the CALLER's group's register. Which register depends on who asks, so it
+# is no fixed column property: the list query fills it per request with
+# `services/plate.py::current_plate_column(group_id=…)` (`with_expression`), and every other read
+# sees NULL. Named `grid_*` so no from-attributes read picks it up.
+VehicleMdm.grid_plate = query_expression(type_coerce(null(), KontrollschildText()))  # type: ignore[attr-defined]
 
 
 class DealerPlate(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
