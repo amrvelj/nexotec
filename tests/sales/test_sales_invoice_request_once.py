@@ -22,7 +22,24 @@ from app.core.append_only import DOORS, REFUSING_TABLES, allow_changes, refuse_c
 from app.core.audit_model import AuditEvent
 from app.core.outbox_model import OutboxMessage
 from app.sales.models.contract import SalesContract
+from tests.migration_support import engine_for
 from tests.sales.test_sales_idempotency import _dealership, _invoiceable_contract, _token
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The migration test takes the audit log's refusal away and puts it back: DDL. On the
+    shared schema, DDL has it rebuilt before the next test (tests/conftest.py), so such a test
+    asks for `migrated_database` and runs on a migrated database of its own, emptied as the
+    shared one is (KAN-1122); the other tests keep the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _invoice_events(db_session, contract_id: uuid.UUID) -> int:
@@ -101,7 +118,9 @@ def _load_migration():
     not os.environ.get("DMS_TEST_DATABASE_URL"),
     reason="Migration backfill: migrations target Postgres only (ADR-011).",
 )
-def test_the_migration_stamps_contracts_requested_before_it_from_the_event_log(client, db_session, engine):
+def test_the_migration_stamps_contracts_requested_before_it_from_the_event_log(
+    client, db_session, engine, migrated_database
+):
     """A request before KAN-523 wrote no audit row, only the outbox event;
     one since writes both. Either way the backfill stamps the earliest, so a
     contract requested before the migration is refused a second request."""

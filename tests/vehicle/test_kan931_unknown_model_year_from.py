@@ -4,8 +4,8 @@ parser and the browsed brand tree), through the upsert, and a later visit
 that knows the year fills it (fill-if-NULL, KAN-83). Vehicle migration
 `3a9e5c1f7b24` turns every stored 0 into NULL; its downgrade writes 0 back.
 
-The migration is loaded by path and run against the test schema (built with
-``create_all``); the real `alembic upgrade heads` run is `scripts/dev/check`'s.
+The migration is loaded by path and run against a database at the heads (a
+migrated copy of the test's own, KAN-1122); the real `alembic upgrade heads` run is `scripts/dev/check`'s.
 """
 
 from __future__ import annotations
@@ -23,10 +23,27 @@ from app.integration.adapters import identapi_parse as parse
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.services import catalogue_sync, catalogue_tree
 from tests import identapi_fixtures as fix
+from tests.migration_support import engine_for
 from tests.vehicle.test_catalogue_tree_cache import KIND_CODE, _tree_row
 
 _VERSIONS = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "vehicle"
 _postgres_only = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The migration test runs its upgrade() and downgrade(): DDL. On the shared schema, DDL has
+    it rebuilt before the next test (tests/conftest.py), so such a test asks for
+    `migrated_database` and runs on a migrated database of its own, emptied as the shared one is
+    (KAN-1122); the other tests keep the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def test_the_identapi_parser_reads_a_missing_production_start_as_unknown():
@@ -74,7 +91,7 @@ def _years(engine) -> dict[str, int | None]:
 
 
 @_postgres_only
-def test_the_migration_turns_a_stored_zero_into_null_and_back(db_session, engine):
+def test_the_migration_turns_a_stored_zero_into_null_and_back(db_session, engine, migrated_database):
     brand = Brand(code="t931", display_name="Testmarke")
     db_session.add(brand)
     db_session.flush()

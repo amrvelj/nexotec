@@ -5,7 +5,9 @@ the schema the tests build cannot hold a member NAME or an unknown string.
 The tests of the older migrations (KAN-60, KAN-86 step 2) and KAN-175's own
 migration tests seed exactly such rows, as a database from before KAN-175
 holds them: they drop those constraints first. Dropping a constraint is DDL,
-so tests/conftest.py rebuilds the shared schema before the next test.
+which on the shared schema has tests/conftest.py rebuild it before the next
+test, so those tests run on a migrated copy of their own
+(`tests/migration_support.py::migrated_test_engine`, KAN-1122).
 """
 
 import uuid
@@ -138,8 +140,8 @@ def _to_name_form(db_session, customer_id: str) -> None:
 # 63b0d0b20fab, KAN-175's 0ba433107313 and bfbe941673c3) still read and rewrite
 # them. Their tests recreate all three, with one row each, in the shape the
 # dropping migrations' own downgrades recreate them (their DDL, run here), and
-# drop them again afterwards (`drop_retired_legacy_tables`): the schema rebuild
-# after a DDL test drops only the tables the models know.
+# drop them again afterwards (`drop_retired_legacy_tables`): on the shared
+# schema the rebuild after a DDL test drops only the tables the models know.
 RETIRED_LEGACY_TABLES = frozenset({"vehicle", "vehicle_custody_event", "transaction"})
 
 

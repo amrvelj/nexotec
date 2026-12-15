@@ -47,7 +47,8 @@ from app.platform.identity.services import legal_documents
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus, Location
 from app.platform.organisation.models.module_entitlement import ModuleEntitlement
 from app.platform.organisation.models.number_range import NumberRange
-from scripts import seed_staging_demo, seed_test_betrieb
+from scripts import seed_staging_demo, seed_test_betrieb, staging_start
+from scripts.staging_start import Step
 from tests import setup_checklist_support as checklist
 from tests.configuration_test_support import seed_reference_list
 from tests.conftest import _create_all, _make_engine, release_engine
@@ -59,7 +60,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def _sibling(name: str) -> ModuleType:
     """A module beside the seed, under the name the seed imports it by: run by path
-    (`python scripts/seed_test_betrieb.py`, render.yaml) the seed finds it as a sibling, not as
+    (`python scripts/seed_test_betrieb.py`, or scripts/staging_start.py on staging) the seed finds it as a sibling, not as
     `scripts.…`, so the tests load it under that name, once, and the seed's import then finds it."""
 
     if name not in sys.modules:
@@ -658,8 +659,11 @@ def test_every_staging_deploy_runs_the_seed_without_stopping_the_start():
         s for s in yaml.safe_load((ROOT / "render.yaml").read_text())["services"] if s["name"] == "dms-staging"
     )
     start = service["startCommand"]
-    assert "(python scripts/seed_test_betrieb.py || true)" in start
-    assert start.index("seed_test_betrieb.py") < start.index("uvicorn")
+    # KAN-1119: the start-up scripts run through scripts/staging_start.py, one interpreter; a script
+    # that fails never stops the next one or uvicorn (tests/test_kan1119_staging_start.py).
+    assert "(python scripts/staging_start.py || true)" in start
+    assert start.index("staging_start.py") < start.index("uvicorn")
+    assert Step("seed_test_betrieb.py") in staging_start.STEPS
     declared = {var["key"]: var for var in service["envVars"]}
     for key in PASSWORDS:
         # A secret: declared, never valued in the repository.

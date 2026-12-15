@@ -7,7 +7,8 @@ PR-2's foreign keys) run over those names in CI's round trip. The vehicle
 migration `778849af53d8` drops `vehicle_mdm_custody_event.transaction_id`,
 the one column that named it.
 
-The model is gone, so the test schema has no `transaction` table: the
+The model is gone, so a database at the heads (a migrated copy of the test's
+own, KAN-1122) has no `transaction` table: the
 downgrade runs first (it creates it), its catalogue is compared with the shape
 a database at `976ea5f43dc0` had, then the upgrade drops it again.
 """
@@ -22,6 +23,8 @@ import pytest
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+
+from tests.migration_support import migrated_test_engine
 
 _VERSIONS = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions"
 _postgres_only = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
@@ -50,15 +53,14 @@ def _has_table(engine) -> bool:
 
 
 @pytest.fixture
-def engine(engine):
-    """The test schema is the models' (`create_all`), so a fresh database has no
-    `transaction` table. One built before KAN-555 still holds it, and the schema
-    reset drops only the tables the models know: drop that leftover first."""
+def engine():
+    """Each test runs a migration's downgrade() and upgrade(): DDL. On the shared schema that
+    has it rebuilt before the next test (tests/conftest.py); each test here takes a migrated
+    database of its own instead, emptied as the shared one is (KAN-1122). At the heads it has no
+    `transaction` table: `4726dcd89260` dropped it."""
 
-    if _has_table(engine):
-        with engine.begin() as conn:
-            conn.execute(sa.text('DROP TABLE "transaction"'))
-    return engine
+    with migrated_test_engine() as eng:
+        yield eng
 
 
 def _shape(engine) -> dict:
