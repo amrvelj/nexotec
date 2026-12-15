@@ -38,3 +38,6 @@ paths:
   is a copy of a per-worker template migrated once to `heads`, and `run_alembic` runs Alembic in-process; only a
   test of the command line itself (two concurrent upgraders, `--sql`, the lock across an autocommit block) keeps
   a subprocess.
+- **A test that runs DDL or an `ANALYZE` runs on a copy, not the shared schema** (KAN-1122): a module overrides
+  `engine` with `migration_support.migrated_test_engine()` (a copy with emptied tables), or with `engine_for()` so only
+  the tests asking for a `migrated_database` fixture move; a session left in a transaction there fails the test too.
