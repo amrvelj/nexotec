@@ -15,7 +15,7 @@ from sqlalchemy import create_engine, text
 
 from app.core.append_only import REFUSING_TABLES, allow_changes_sql, refuse_changes_sql
 from tests.append_only_support import assert_delete_refused, assert_update_refused, has_refusal_trigger
-from tests.migration_support import migrated_copy
+from tests.migration_support import migrated_copy, scratch_database
 from tests.postgres_only import POSTGRES_SQL
 
 
@@ -58,8 +58,22 @@ def test_every_declared_table_carries_the_trigger_in_the_test_schema_and_the_mig
             migrated.dispose()
 
 
+@pytest.fixture()
+def scratch_engine():
+    """An empty database of the test's own (KAN-1122): the probe table and its trigger are DDL, which
+    in the shared test schema has it rebuilt before the next test (tests/conftest.py)."""
+
+    with scratch_database() as url:
+        engine = create_engine(url)
+        try:
+            yield engine
+        finally:
+            engine.dispose()
+
+
 @POSTGRES_SQL
-def test_a_raw_update_and_delete_are_refused_and_only_named_columns_may_change(engine):
+def test_a_raw_update_and_delete_are_refused_and_only_named_columns_may_change(scratch_engine):
+    engine = scratch_engine
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE append_only_probe (id uuid PRIMARY KEY, fixed text, open text)"))
         for statement in refuse_changes_sql("append_only_probe", updatable_columns=["open"]):

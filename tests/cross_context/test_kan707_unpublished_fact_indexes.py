@@ -16,11 +16,28 @@ from app.core.outbox_model import OutboxMessage, OutboxStatus
 from app.inventory.models.sales_contract import InventorySalesContractBackfill
 from app.inventory.services.sales_contract import INVOICE_REQUESTED, contract_with_invoice_requested
 from app.vehicle.services.stock_holding import VIN_ASSIGNED, held_stock_item
+from tests.migration_support import engine_for
 from tests.postgres_only import POSTGRES_SQL
 
 VIN_INDEX = "ix_outbox_message_unpublished_vin_assigned_vehicle_id"
 INVOICE_INDEX = "ix_outbox_message_unpublished_invoice_requested_stock_item_id"
 PUBLISHED_FACTS = 4000
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The plan tests ANALYZE the outbox, which on the shared schema has it rebuilt before the
+    next test (tests/conftest.py), so such a test asks for `migrated_database` and runs on a
+    migrated database of its own, emptied as the shared one is (KAN-1122); the other tests keep
+    the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _seed(db_session, *, event_type: str, key: str, tenant_id: uuid.UUID) -> uuid.UUID:
@@ -106,7 +123,7 @@ def _plan_indexes(db_session, statement: str, parameters: dict, *, generic: bool
 
 
 @POSTGRES_SQL
-def test_the_stock_holding_read_finds_an_unapplied_vin_assigned_fact_by_its_index(db_session):
+def test_the_stock_holding_read_finds_an_unapplied_vin_assigned_fact_by_its_index(db_session, migrated_database):
     tenant_id = uuid.uuid4()
     vehicle_id = _seed(db_session, event_type=VIN_ASSIGNED, key="vehicleId", tenant_id=tenant_id)
 
@@ -119,7 +136,7 @@ def test_the_stock_holding_read_finds_an_unapplied_vin_assigned_fact_by_its_inde
 
 
 @POSTGRES_SQL
-def test_the_invoice_request_read_finds_an_unapplied_fact_by_its_index_once_the_backfill_is_recorded(db_session):
+def test_the_invoice_request_read_finds_an_unapplied_fact_by_its_index_once_the_backfill_is_recorded(db_session, migrated_database):
     tenant_id = uuid.uuid4()
     stock_item_id = _seed(db_session, event_type=INVOICE_REQUESTED, key="stockItemId", tenant_id=tenant_id)
     db_session.add(InventorySalesContractBackfill(contracts_read=0, rows_written=0))

@@ -6,9 +6,9 @@ job (a real `alembic upgrade heads`). Here: the upgrade refuses — naming the
 connections — while any `aes_key` reference is left, rather than dropping a
 pointer to secret material it cannot reach, and passes when none is.
 
-The test schema is built from the models, whose CHECK already forbids
-`aes_key`, so the test drops that CHECK to stage the pre-upgrade state (DDL:
-the schema is rebuilt before the next test, `tests/conftest.py`).
+The schema stands at the heads, whose CHECK already forbids `aes_key`, so
+the refusal test drops that CHECK to stage the pre-upgrade state — DDL, run on
+a migrated database of its own (`tests/migration_support.py`, KAN-1122).
 """
 
 import importlib.util
@@ -23,9 +23,26 @@ from app.integration.models.secret_ref import SecretSlot
 from app.integration.schemas.connection import ConnectionCreate
 from app.integration.services import connections as connection_service
 from tests.integration.test_integration_registry import _make_provider
+from tests.migration_support import engine_for
 from tests.postgres_only import POSTGRES_SQL
 
 _VERSIONS = Path(__file__).resolve().parent.parent.parent / "alembic" / "versions" / "integration"
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The refusal test drops the slot's CHECK: DDL. On the shared schema, DDL has it rebuilt
+    before the next test (tests/conftest.py), so such a test asks for `migrated_database` and
+    runs on a migrated database of its own, emptied as the shared one is (KAN-1122); the other
+    tests keep the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _migration():
@@ -63,7 +80,7 @@ def test_the_model_no_longer_names_the_slot():
 
 
 @POSTGRES_SQL
-def test_the_upgrade_refuses_while_an_aes_key_reference_is_left_and_names_its_connection(db_session):
+def test_the_upgrade_refuses_while_an_aes_key_reference_is_left_and_names_its_connection(db_session, migrated_database):
     connection = _connection(db_session)
     db_session.execute(text("ALTER TABLE integration_secret_ref DROP CONSTRAINT ck_integration_secret_ref_slot_enum"))
     _insert_ref(db_session, connection.id, "aes_key")

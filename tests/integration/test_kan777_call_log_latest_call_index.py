@@ -12,11 +12,28 @@ from sqlalchemy import insert, inspect, text
 
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.services import gbp_status
+from tests.migration_support import engine_for
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="index use is Postgres-only")
 
 INDEX = "ix_integration_call_log_connection_id_created_at"
 START = dt.datetime(2026, 1, 1, tzinfo=dt.UTC)
+
+
+@pytest.fixture()
+def engine(engine, request):
+    """The plan tests ANALYZE the call log, which on the shared schema has it rebuilt before the
+    next test (tests/conftest.py), so such a test asks for `migrated_database` and runs on a
+    migrated database of its own, emptied as the shared one is (KAN-1122); the other tests keep
+    the shared schema."""
+
+    with engine_for(request, engine) as chosen:
+        yield chosen
+
+
+@pytest.fixture()
+def migrated_database():
+    """Asked for by a test that runs DDL: it runs on a migrated copy (`engine`)."""
 
 
 def _seed(db_session, connection_id: uuid.UUID, count: int) -> None:
@@ -48,7 +65,7 @@ def test_the_index_is_declared_with_the_migrations_shape(db_session):
 
 
 @pytest.mark.parametrize("query", [gbp_status._latest_call, gbp_status._latest_deciding_call])
-def test_the_latest_call_reads_use_the_index_and_sort_nothing(db_session, query):
+def test_the_latest_call_reads_use_the_index_and_sort_nothing(db_session, query, migrated_database):
     client = uuid.uuid4()
     _seed(db_session, client, 3000)
     for _ in range(5):

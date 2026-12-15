@@ -3,22 +3,25 @@ holds `.value` and nothing else — decoding, encoding, filtering, and the
 CHECK constraint each column carries — on a throwaway table, so no model's
 vocabulary is involved.
 
-The table is DDL, and any DDL in a test has the shared schema rebuilt before
-the next one (tests/conftest.py), so the database checks share two tests
-rather than one each.
+The table is DDL, which in the shared test schema has it rebuilt before the
+next test (tests/conftest.py): the two database tests each create it in an
+empty scratch database of their own (`tests/migration_support.py`, KAN-1122).
 """
 
+import contextlib
 import enum
+import os
 
 import pytest
 from alembic.autogenerate import render_python_code
 from alembic.operations import ops
-from sqlalchemy import CheckConstraint, Column, Integer, MetaData, Table, insert, select, text
+from sqlalchemy import CheckConstraint, Column, Integer, MetaData, Table, create_engine, insert, select, text
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, StatementError
 from sqlalchemy.schema import CreateTable
 
 from app.core.enum_type import StoredEnum, enum_check_condition, enum_check_name, render_autogenerate_item
+from tests.migration_support import scratch_database
 
 
 class Colour(str, enum.Enum):
@@ -45,15 +48,35 @@ _paint = Table(
 )
 
 
+@contextlib.contextmanager
+def _own_database(engine):
+    """An empty scratch database of the test's own on Postgres (KAN-1122): the table created in the
+    shared test schema had it rebuilt before the next test. The SQLite fast lane's `engine` is a
+    fresh in-memory database already."""
+
+    if not os.environ.get("DMS_TEST_DATABASE_URL"):
+        yield engine
+        return
+    with scratch_database() as url:
+        own = create_engine(url)
+        try:
+            yield own
+        finally:
+            own.dispose()
+
+
 @pytest.fixture()
 def paint(engine):
-    _metadata.create_all(engine)
-    try:
-        with engine.begin() as conn:
-            conn.execute(text("INSERT INTO kan86_paint (id, colour) VALUES (1, 'dark_red'), (2, 'blue'), (3, NULL)"))
-        yield engine
-    finally:
-        _metadata.drop_all(engine)
+    with _own_database(engine) as database:
+        _metadata.create_all(database)
+        try:
+            with database.begin() as conn:
+                conn.execute(
+                    text("INSERT INTO kan86_paint (id, colour) VALUES (1, 'dark_red'), (2, 'blue'), (3, NULL)")
+                )
+            yield database
+        finally:
+            _metadata.drop_all(database)
 
 
 def _ids(engine, where) -> list[int]:
