@@ -10,7 +10,8 @@
     "recordAccessory": "Record accessory",
     "resync": "Re-sync from catalogue",
     "resyncDisabledReason": "Not yet available",
-    "recordPlate": "Record plate"
+    "recordPlate": "Record plate",
+    "currentPlate": "Plate"
   },
   "errors": {
     "somethingWentWrong": "Something went wrong."

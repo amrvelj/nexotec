@@ -10,7 +10,8 @@
     "recordAccessory": "Registra un accessorio",
     "resync": "Aggiorna dal catalogo",
     "resyncDisabledReason": "Non ancora disponibile",
-    "recordPlate": "Registrare una targa"
+    "recordPlate": "Registrare una targa",
+    "currentPlate": "Targa"
   },
   "errors": {
     "somethingWentWrong": "Qualcosa è andato storto."
