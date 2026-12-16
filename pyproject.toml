@@ -555,3 +555,41 @@ forbidden_modules = [
     "app.planning.services",
 ]
 allow_indirect_imports = true
+
+# Finance (KAN-1183, FIN1-01 PR 1; check 193 of Finance build slice 1): its four inner layers
+# are its only top-level packages; every one is forbidden to the other contexts.
+[[tool.importlinter.contracts]]
+name = "Only app.finance.public is reachable from outside finance"
+type = "forbidden"
+source_modules = [
+    "app.platform",
+    "app.planning",
+    "app.contact",
+    "app.vehicle",
+    "app.sales",
+    "app.inventory",
+    "app.valuation",
+    "app.integration",
+    "app.aftersales",
+    "app.parts",
+    "app.reporting",
+    "app.compliance",
+]
+forbidden_modules = [
+    "app.finance.api",
+    "app.finance.engine",
+    "app.finance.ledger",
+    "app.finance.processes",
+]
+allow_indirect_imports = true
+
+# ADR-288 (1): Finance is one context with four inner layers, lowest last — the API, the
+# sub-ledgers and processes, the engine, the ledger core. A layer imports only the layers below
+# it. `exhaustive` fails on a fifth package beside them; `public` is the door, not a layer.
+[[tool.importlinter.contracts]]
+name = "Finance's four inner layers (ADR-288)"
+type = "layers"
+containers = ["app.finance"]
+layers = ["api", "processes", "engine", "ledger"]
+exhaustive = true
+exhaustive_ignores = ["public"]

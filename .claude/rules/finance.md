@@ -11,8 +11,17 @@ Last verified against main@ddd3bda (2026-12-07); /drift-audit re-checks "not bui
 
 # Finance, numbering and invoicing
 
-- **WP-9 — numbering, period lock and invoicing — is not built** (KAN-74 closed Wont Do). `app/finance` is a stub with no migration chain yet (its first migration:
-  `migrations.md`). Read the WP-9 page and ADR-032 before writing any of it.
+- **WP-9 — numbering, period lock and invoicing — is not built** (KAN-74 closed Wont Do). Read the WP-9 page and ADR-032
+  before writing any of it.
+- **The ground of Finance (FIN1-01 PR 1, KAN-1183; ADR-288 (1), ADR-336 (17), (24)):** four inner layers, lowest last —
+  `api` · `processes` (sub-ledgers and processes) · `engine` (inbox, selection, posting rules) · `ledger` (journal,
+  accounts, periods, tax codes) — held by import-linter's `layers` contract (`exhaustive`; `public` is the door, not a
+  layer) beside the door contract; its own chain `alembic/versions/finance/` (branch root `4b1f0c2e9a17`, label
+  `finance`). **One clock:** Finance reads the time only from `app.finance.ledger.clock` (`now()`, `today()` — the
+  Swiss day), which tests set with `set_clock`; `test_finance_clock.py` refuses any other reading of the system or
+  database clock under `app/finance`. **The index of checks** `tests/finance_slice1_checks.py` holds section 8's
+  «Checks» column verbatim per ticket; a pull request that proves a check adds its `PROOFS` (or `SCREENSHOTS`) row,
+  and a finished ticket joins `BUILT` (`test_finance_slice1_checks.py`).
 - **ADR-032 — gapless, immutable document numbering per legal entity per document type**,
   allocated transactionally, never eventually consistent. Issued documents are never modified;
   corrections are credit notes. Closed accounting periods lock against everyone. The archive is
