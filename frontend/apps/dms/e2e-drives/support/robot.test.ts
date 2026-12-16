@@ -196,7 +196,7 @@ describe('askForReset', () => {
 
 describe('judge (ADR-367 (5): the exit code first)', () => {
   it.each([
-    ['0', { clean: true }, 'green', true],
+    ['0', { clean: true }, 'green', false], // a green run keeps nothing (Anto, 2026-12-16, option B)
     ['1', { clean: true }, 'red', true],
     ['1', { clean: false }, 'leak', false],
     ['0', null, 'unfinished', false],

@@ -280,9 +280,10 @@ export function judge(exitCode: string | undefined, scan: { clean: boolean } | n
   return code === '0' ? 'green' : 'red'
 }
 
-/** Only a clean record is kept. */
+/** Only a clean record of a red run is kept (Anto, 2026-12-16, option B on KAN-1171): it is there to
+ * find out why a drive is red, and a green run leaves nothing on the public repository. */
 export function mayUpload(verdict: DrivesVerdict): boolean {
-  return verdict === 'green' || verdict === 'red'
+  return verdict === 'red'
 }
 
 export function readScan(file: string): { clean: boolean } | null {
@@ -443,13 +444,14 @@ export async function main(argv: string[], env: Env, report: Report = console.lo
         const verdict = judge(argument, readScan(PATHS.verdict))
         setOutputs(env, { verdict, upload: String(mayUpload(verdict)) })
         if (!mayUpload(verdict)) {
-          // Not read by anyone: a record that may hold a password is not kept on the runner either.
+          // Not read by anyone: a record that is not kept (green, or one that may hold a password) is
+          // not left on the runner either.
           rmSync(PATHS.record, { recursive: true, force: true })
           rmSync(PATHS.results, { recursive: true, force: true })
           rmSync(PATHS.steps, { recursive: true, force: true })
         }
         const said: Record<DrivesVerdict, string> = {
-          green: 'The drives passed, and their record holds no password: it is kept.',
+          green: 'The drives passed: their record is not kept (only a red run keeps one).',
           red: 'A drive is red; the record holds no password: it is kept.',
           leak: 'A password of the test Betrieb is in the record: it is deleted, not kept.',
           unfinished: 'The run ended before its secret scan: its record is deleted, not kept.',

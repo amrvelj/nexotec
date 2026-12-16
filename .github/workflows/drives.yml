@@ -117,14 +117,15 @@ jobs:
         env:
           EXIT_CODE: ${{ steps.drives.outputs.exit }}
         run: node e2e-drives/support/robot.ts verdict "$EXIT_CODE"
-      - name: keep the record (HTML report and screenshots)
+      # Kept only for a red run with a clean record, 7 days (Anto, 2026-12-16, option B on KAN-1171).
+      - name: keep a red run's record (HTML report and screenshots)
         if: ${{ !cancelled() && steps.verdict.outputs.upload == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: drives-record-${{ github.sha }}
           path: frontend/apps/dms/e2e-drives/record
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7
       # Whatever the drives' colour, once they may have run: the next deploy carries the reset out.
       # Also when a newer merge cancels this run (`always()`): its deploy is the next one, and a drive
       # that runs once per reset (the sale, KAN-1172) would otherwise find the Betrieb used.

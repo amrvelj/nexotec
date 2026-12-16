@@ -112,9 +112,10 @@ the same push, installs, and waits until staging's `/v1/healthz` names the merge
    clicks «Ereignisse zustellen» itself;
 2. `npm run drives`, with the passwords from the repository secrets `DMS_TEST_BETRIEB_MANAGER_PASSWORD`,
    `…_SELLER_PASSWORD` and `…_TECHNICIAN_PASSWORD` (the values Render's dms-staging holds);
-3. the exit code first, then the secret scan's verdict (`e2e-drives/secret-scan.json`): a clean
-   record, green or red, is kept as the run's artifact `drives-record-<sha>` (14 days); a record
-   that holds a password, or a run that ended before its scan, is deleted and not kept;
+3. the exit code first, then the secret scan's verdict (`e2e-drives/secret-scan.json`): a red
+   run's clean record is kept as the run's artifact `drives-record-<sha>` (7 days; Anto, 2026-12-16,
+   option B on KAN-1171); a green run's record, one that holds a password, or a run that ended
+   before its scan, is deleted and not kept;
 4. the Geschäftsführer asks for the reset (KAN-962 PR-7), also when a newer merge cancels the run:
    the next merge's deploy carries it out (ADR-376 (3): no deploy hook), so a merge's run starts on a
    fresh Betrieb when the run before it asked. A run whose reset step failed leaves the next run a
