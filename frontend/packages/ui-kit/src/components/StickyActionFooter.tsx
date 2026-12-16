@@ -106,7 +106,8 @@ export function StickyActionFooter({
         id={missingId}
         role={shownAsAlert ? "alert" : undefined}
         style={{
-          flex: "1 1 12rem",
+          // With words it claims a line of its own on a narrow window; without, it only fills.
+          flex: hasMissing ? "1 1 12rem" : "1 1 0",
           minWidth: 0,
           fontSize: typography.body.size,
           color: slate[5],
