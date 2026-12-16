@@ -89,7 +89,8 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
 
 ## The Kontrollschild register is the dealer group's (ADR-039 as amended)
 - `vehicle_plate.group_id`; every read and write in `services/plate.py` names the caller's group
-  from the token — search, the Plates tab, the lookup's `currentPlate` and the trade-in match
+  from the token — search, the Plates tab, the lookup's `currentPlate`, the Vehicle 360 read's `currentPlate`
+  (KAN-1129) and the trade-in match
   (`vehicle.public.match_vehicle(group_id=…)`) never see another group's plate (`plate.py` is on
   the group-read allow-list). Reconciliation checks the group against the recording Betrieb's.
 - A plate is stored in one spelling (`normalise_kontrollschild`); «current» is the **Swiss** day

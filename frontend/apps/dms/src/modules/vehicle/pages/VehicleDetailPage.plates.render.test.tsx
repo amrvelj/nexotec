@@ -29,9 +29,9 @@ const holder = {
   isInterchangeable: false, version: 2,
 }
 
-function install(onPost: (body: Record<string, unknown>) => unknown) {
+function install(onPost: (body: Record<string, unknown>) => unknown, read: () => unknown = () => vehicle) {
   return installFakeBackend([
-    { match: new RegExp(`^/vehicle-mdm/${ID}$`), handler: () => vehicle },
+    { match: new RegExp(`^/vehicle-mdm/${ID}$`), handler: read },
     { method: 'GET', match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: () => [current] },
     { method: 'POST', match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: (req) => onPost(req.body as Record<string, unknown>) },
     {
@@ -226,5 +226,37 @@ describe('Vehicle 360 › Plates — record and end a Kontrollschild (KAN-467)',
 
     expect(await within(dialog).findByText(i18n.t('vehicleDetail.plates.missing.endsOn'))).toBeInTheDocument()
     expect(backend.callsTo(/\/plates\/p-1\/end$/, 'POST')).toHaveLength(0)
+  })
+})
+
+describe('Vehicle 360 › header — the current Kontrollschild (KAN-1129, ADR-361)', () => {
+  it('shows the car\'s current plate in the header, and a recorded plate replaces it there', async () => {
+    const user = userEvent.setup()
+    let headerPlate: string | null = 'BE 4711'
+    install(
+      (body) => {
+        headerPlate = 'ZH 123456'
+        return { ...current, id: 'p-new', plate: 'ZH 123456', canton: 'ZH', ...body, version: 1 }
+      },
+      () => ({ ...vehicle, stockItem: null, currentPlate: headerPlate }),
+    )
+    render()
+
+    const badge = await screen.findByTestId('vehicle-header-plate')
+    expect(badge).toHaveTextContent('BE 4711')
+    expect(badge).toHaveAccessibleName(`${i18n.t('vehicleDetail.header.currentPlate')} BE 4711`)
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('vehicleDetail.header.recordPlate') }))
+    const dialog = await fillThePlate(user)
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('vehicleDetail.plates.recordSubmit') }))
+    await waitFor(() => expect(screen.getByTestId('vehicle-header-plate')).toHaveTextContent('ZH 123456'))
+  })
+
+  it('shows no plate badge for a car without a current plate', async () => {
+    install(() => ({}), () => ({ ...vehicle, stockItem: null, currentPlate: null }))
+    render()
+
+    await screen.findByText(vehicle.vin, { exact: false })
+    expect(screen.queryByTestId('vehicle-header-plate')).toBeNull()
   })
 })

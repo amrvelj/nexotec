@@ -22341,6 +22341,10 @@ export interface components {
          *     /v1/vehicle-mdm/{id}`): the record, and `stockItem` — the caller's own
          *     Betrieb's stock car holding it, or null. Only the caller's Betrieb counts
          *     (rule 7): another Betrieb's stock is never named, and leaves it null.
+         *     `currentPlate` (KAN-1129, ADR-361: plates are shown wherever a car is): the
+         *     Kontrollschild current on the Swiss day in the caller's group's register —
+         *     the newest of two, as the Plates tab orders them — or null; another group's
+         *     plate is never read (KAN-467).
          */
         VehicleMdmDetailRead: {
             catalogueMatchStatus: components["schemas"]["CatalogueMatchStatus"];
@@ -22351,6 +22355,8 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Currentplate */
+            currentPlate: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**

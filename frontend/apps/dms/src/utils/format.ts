@@ -30,10 +30,14 @@ export function todayLocalIsoDate(now: Date = new Date()): string {
   return `${yyyy}-${mm}-${dd}`
 }
 
+// KAN-1214 — the UI/UX Specification's one date-and-time pattern, «dd.MM.yyyy HH:mm»
+// («08.08.2026 14:41»), the same in all four UI languages (FR-13), in the browser's zone. Built
+// from the date and the time, never `Intl`'s own joint: de-CH, it-CH and en-CH put a comma
+// between them and fr-CH does not, so one order page read «16.12.2026, 01:51» beside the
+// planner's «16.12.2026 01:51». A screen showing the Betrieb's wall clock uses `zurichDateTime`
+// (planning), which writes the same pattern.
 export function formatDateTime(iso: string, locale = 'de-CH'): string {
-  return new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(
-    new Date(iso)
-  )
+  return `${formatDate(iso, locale)} ${formatTime(iso, locale)}`
 }
 
 // KAN-221 PR-6 — a time of day within the hour (a support session's end, at

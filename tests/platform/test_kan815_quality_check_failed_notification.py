@@ -72,3 +72,35 @@ def test_a_person_no_longer_working_here_is_not_told(db_session):
     db_session.commit()
 
     assert _rows(db_session, uuid.UUID(message.payload["serviceOrderId"])) == []
+
+
+def test_a_failed_self_check_tells_the_others_who_clocked_never_the_checker(db_session):
+    """KAN-1125 (Anto, 2026-12-15, D1 A): a «Selbstkontrolle» (KAN-1103) puts the checker among
+    the people who clocked on the order. The colleague who clocked too is told; the checker, who
+    has just typed the note himself, is not — the fact still names him in `people` (ADR-202)."""
+
+    dealership = _make_dealership(db_session)
+    lea, tom = technician(db_session, dealership.id, name="Lea"), technician(db_session, dealership.id, name="Tom")
+    message = make_quality_check_failed_fact(db_session, dealership.id, people=[lea.id, tom.id], checked_by=lea.id,
+                                             checked_by_label="Lea")
+    assert str(lea.id) in message.payload["people"]  # the payload is unchanged
+
+    handle_quality_check_failed_message(db_session, message)
+    db_session.commit()
+
+    (row,) = _rows(db_session, uuid.UUID(message.payload["serviceOrderId"]))
+    assert row.user_id == tom.id
+    assert row.params["checkedBy"] == "Lea"
+
+
+def test_a_failed_self_check_nobody_else_clocked_on_tells_nobody(db_session):
+    """KAN-1125: the checker alone clocked on the order — nobody is told."""
+
+    dealership = _make_dealership(db_session)
+    lea = technician(db_session, dealership.id, name="Lea")
+    message = make_quality_check_failed_fact(db_session, dealership.id, people=[lea.id], checked_by=lea.id)
+
+    handle_quality_check_failed_message(db_session, message)
+    db_session.commit()
+
+    assert _rows(db_session, uuid.UUID(message.payload["serviceOrderId"])) == []

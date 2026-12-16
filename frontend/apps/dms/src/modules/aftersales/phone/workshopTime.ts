@@ -6,8 +6,7 @@
  */
 
 import type { TFunction } from 'i18next'
-import { formatDateOnly } from '../../../utils/format'
-import { wallClock, zurichToday } from '../../planning'
+import { wallClock, zurichDateTime, zurichToday } from '../../planning'
 
 export const workshopKeys = {
   all: ['workshop'] as const,
@@ -21,11 +20,13 @@ export function clockTime(instant: string): string {
   return wallClock(instant).time
 }
 
-/** «01.12.2026, 13:34», Zurich wall-clock date and time (KAN-888: when a check was made; KAN-898:
- * every time on the desk's order page, so it reads in the same zone as the clocks). */
-export function clockDateTime(instant: string, locale: string): string {
-  const { date, time } = wallClock(instant)
-  return `${formatDateOnly(date, locale)}, ${time}`
+/** «01.12.2026 13:34», Zurich wall-clock date and time (KAN-888: when a check was made; KAN-898:
+ * every time on the desk's order page, so it reads in the same zone as the clocks). KAN-1214: the
+ * UI/UX Specification's «dd.MM.yyyy HH:mm», the same in every UI language (FR-13), so it is the
+ * planner's `zurichDateTime` itself — one helper for every date and time of an order. The locale
+ * its callers pass is no longer read. */
+export function clockDateTime(instant: string, _locale?: string): string {
+  return zurichDateTime(instant)
 }
 
 /** Minutes (a decimal string or number) as hours and minutes, «1 h 53 min» or «35 min»,
