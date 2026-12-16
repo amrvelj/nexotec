@@ -462,7 +462,7 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     expect(alert).toHaveTextContent(t('workshop.job.checkFailed'))
     expect(screen.getByTestId('workshop-check-failed-note').textContent).toBe(note)
     // The Betrieb's zone (Europe/Zurich), whatever the phone's own, like every time on the phone.
-    expect(alert).toHaveTextContent('Sandra Kundendienst · 01.12.2026, 10:30')
+    expect(alert).toHaveTextContent('Sandra Kundendienst · 01.12.2026 10:30')
   })
 
   it('KAN-888: shows no fail when none is open', async () => {

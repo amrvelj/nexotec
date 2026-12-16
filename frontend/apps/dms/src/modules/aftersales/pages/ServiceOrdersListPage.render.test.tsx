@@ -369,9 +369,9 @@ describe('the order list reads its times in Zurich (KAN-902)', () => {
       await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${i18n.t(`serviceOrders.columns.${key}`)}$`) }))
     }
     // 08:10Z is 09:10 in Zurich (03:10 in New York); 06:30Z is 07:30; 09:30Z is 10:30.
-    expect(await screen.findByText('26.11.2026, 09:10')).toBeInTheDocument()
-    expect(screen.getByText('27.11.2026, 07:30')).toBeInTheDocument()
-    expect(screen.getByText('26.11.2026, 10:30')).toBeInTheDocument()
+    expect(await screen.findByText('26.11.2026 09:10')).toBeInTheDocument()
+    expect(screen.getByText('27.11.2026 07:30')).toBeInTheDocument()
+    expect(screen.getByText('26.11.2026 10:30')).toBeInTheDocument()
     expect(screen.queryByText(/03:10/)).not.toBeInTheDocument()
   })
 })

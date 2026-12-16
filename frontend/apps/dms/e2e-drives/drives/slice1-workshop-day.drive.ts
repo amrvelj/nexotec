@@ -87,7 +87,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(dialog).toBeHidden()
     const row = main.getByRole('row', { name: new RegExp(LABOUR) })
     await expect(row.getByText('nach Zeit · Mechanik')).toBeVisible()
-    await expect(row.getByText(/^Preis erfasst von Claude Geschäftsführer, \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/)).toBeVisible()
+    await expect(row.getByText(/^Preis erfasst von Claude Geschäftsführer, \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeVisible()
     // Art, Bezeichnung, Menge, Preis netto: an hour at the category's rate (check 44).
     await expect(row.getByRole('cell').nth(2)).toHaveText('1 h')
     await expect(row.getByRole('cell').nth(3)).toHaveText(MECHANIK_RATE)
@@ -103,7 +103,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await page.getByRole('option', { name: 'Angenommen' }).click()
     await dialog.getByRole('button', { name: 'Speichern' }).click()
     await expect(dialog).toBeHidden()
-    await expect(main.getByText(/^Angenommen am Schalter · Claude Geschäftsführer · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}$/)).toBeVisible()
+    await expect(main.getByText(/^Angenommen am Schalter · Claude Geschäftsführer · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeVisible()
     // Check 4: the order itself is accepted now, no longer a draft.
     await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
     await expect(badges.getByText('Entwurf', { exact: true })).toHaveCount(0)
