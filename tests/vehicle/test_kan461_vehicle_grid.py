@@ -11,6 +11,7 @@ on Postgres (the equipment lists are Postgres JSON functions).
 """
 
 import datetime as dt
+import json
 import os
 import uuid
 from zoneinfo import ZoneInfo
@@ -99,7 +100,9 @@ def test_the_kontrollschild_is_a_default_visible_column_that_sorts_and_filters()
 
     spec = SPECS["plate"]
     assert spec.default_visible and spec.sortable
-    assert spec.allowed_operators == OPERATORS_BY_TYPE["text"]
+    # Every text condition its builder answers; «Nur leere» (KAN-1204, ADR-377) is not composed for a
+    # derived column, so the plate offers it only once its builder answers it itself.
+    assert spec.allowed_operators == tuple(op for op in OPERATORS_BY_TYPE["text"] if op != "isEmpty")
 
 
 def test_the_schemas_plate_entry_refuses_to_run_unbound():
@@ -380,7 +383,13 @@ def _cases(spec, vehicles) -> list[tuple[str, str | None, object]]:
         present = [v for v in (_key(spec, vehicle) for vehicle in vehicles.values()) if v is not None]
     cases = []
     for op in spec.allowed_operators:
-        if kind == "text":
+        if op == "isEmpty":
+            cases.append((op, None, None))
+        elif kind == "text" and op == "in":
+            # KAN-1204 (ADR-377): a set of values, a JSON array; the second differs only in case.
+            chosen = [present[0], present[-1].swapcase()]
+            cases.append((op, json.dumps(chosen), chosen))
+        elif kind == "text":
             word = present[0]
             needle = word[1:4] if op == "contains" else word.swapcase()
             cases.append((op, needle, needle))
@@ -396,15 +405,20 @@ def _cases(spec, vehicles) -> list[tuple[str, str | None, object]]:
                 cases.append((op, str(mid), mid))
         elif op in ("inTheLastDays", "moreThanDaysAgo"):
             cases.append((op, "30", 30))
-        elif op in ("on", "before", "after"):
+        elif op in ("on", "before", "after", "atLeast", "atMost"):
             day = _as_day(present[2])
             cases.append((op, day.isoformat(), day))
+        elif op == "between":
+            days = sorted({_as_day(v) for v in present})
+            cases.append((op, f"{days[1].isoformat()},{days[-2].isoformat()}", (days[1], days[-2])))
         else:
             cases.append((op, None, None))
     return cases
 
 
 def _text_matches(op, expected, values: list[str]) -> bool:
+    if op == "in":
+        return any(value.lower() == v.lower() for value in values for v in expected)
     if op == "contains":
         return any(expected.lower() in value.lower() for value in values)
     same = any(value.lower() == expected.lower() for value in values)
@@ -418,6 +432,8 @@ def _matches(spec, op, expected, vehicle) -> bool:
     value = _key(spec, vehicle)
     if hasattr(value, "value") and kind == "enum":
         value = value.value
+    if op == "isEmpty":
+        return value is None or value == ""
     if kind == "text":
         if value is None:
             return op == "notEquals"
@@ -449,6 +465,9 @@ def _matches(spec, op, expected, vehicle) -> bool:
         "on": lambda: day == expected,
         "before": lambda: day < expected,
         "after": lambda: day > expected,
+        "atLeast": lambda: day >= expected,
+        "atMost": lambda: day <= expected,
+        "between": lambda: expected[0] <= day <= expected[1],
     }
     return checks[op]()
 

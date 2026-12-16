@@ -9,6 +9,7 @@ Postgres.
 """
 
 import datetime as dt
+import json
 import uuid
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -73,7 +74,10 @@ def test_the_grid_schema_serves_the_registry(client):
     assert fields["condition"]["options"] == [
         {"value": code.value, "labelKey": f"stockEnums.condition.{code.value}"} for code in StockItemCondition
     ]
-    assert fields["updatedAt"]["operators"][-3:] == ["on", "before", "after"]
+    assert fields["updatedAt"]["operators"][-6:] == ["on", "before", "after", "atLeast", "atMost", "between"]
+    # KAN-1204 (ADR-377): «Nur leere» only where a car can lack the value — never a NOT NULL column.
+    assert "isEmpty" not in fields["updatedAt"]["operators"]
+    assert fields["expectedDelivery"]["operators"][-1] == "isEmpty"
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
         "stockNumber", "vehicleLabel", "condition", "lifecycleStatus", "reservationState", "odometerKm",
         "effectivePrice", "updatedAt",
@@ -225,7 +229,13 @@ def _cases(spec, items) -> list[tuple[str, str | None, object]]:
     kind = spec.value_type
     cases = []
     for op in spec.allowed_operators:
-        if kind == "text":
+        if op == "isEmpty":
+            cases.append((op, None, None))
+        elif kind == "text" and op == "in":
+            # KAN-1204 (ADR-377): a set of values, a JSON array; the second differs only in case.
+            chosen = [present[0], present[-1].upper()]
+            cases.append((op, json.dumps(chosen), chosen))
+        elif kind == "text":
             word = present[0]
             needle = word.split(" ")[-1][1:4] if op == "contains" else word.upper()
             cases.append((op, needle, needle))
@@ -243,9 +253,13 @@ def _cases(spec, items) -> list[tuple[str, str | None, object]]:
             cases.extend([(op, "true", True), (op, "false", False)])
         elif op in ("inTheLastDays", "moreThanDaysAgo"):
             cases.append((op, "30", 30))
-        elif op in ("on", "before", "after"):
+        elif op in ("on", "before", "after", "atLeast", "atMost"):
             day = _as_day(present[2])
             cases.append((op, day.isoformat(), day))
+        elif op == "between":
+            days = sorted({_as_day(v) for v in present})
+            first, last = days[1], days[-2]
+            cases.append((op, f"{first.isoformat()},{last.isoformat()}", (first, last)))
         else:
             cases.append((op, None, None))
     return cases
@@ -259,7 +273,11 @@ def _matches(spec, op, expected, item) -> bool:
     elif hasattr(value, "value") and spec.value_type == "enum":
         value = value.value
     kind = spec.value_type
+    if op == "isEmpty":
+        return value is None or value == ""
     if kind == "text":
+        if op == "in":
+            return value is not None and value.lower() in {v.lower() for v in expected}
         if op == "contains":
             return value is not None and expected.lower() in value.lower()
         same = value is not None and value.lower() == expected.lower()
@@ -293,6 +311,9 @@ def _matches(spec, op, expected, item) -> bool:
         "on": lambda: day == expected,
         "before": lambda: day < expected,
         "after": lambda: day > expected,
+        "atLeast": lambda: day >= expected,
+        "atMost": lambda: day <= expected,
+        "between": lambda: expected[0] <= day <= expected[1],
     }
     return checks[op]()
 
