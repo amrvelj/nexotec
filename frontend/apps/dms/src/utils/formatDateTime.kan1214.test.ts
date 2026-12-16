@@ -6,7 +6,8 @@ import { clockDateTime } from '../modules/aftersales/phone/workshopTime'
 // KAN-1214: the UI/UX Specification writes a date with its time as «dd.MM.yyyy HH:mm»
 // («08.08.2026 14:41»), the same in all four UI languages (FR-13). `Intl` alone puts a comma
 // between them in de-CH, it-CH and en-CH and none in fr-CH, so one order page showed both.
-// The three helpers that write a date with its time write that one pattern.
+// The helpers that write a date with its time write that one pattern; the workshop's
+// `clockDateTime` is the planner's `zurichDateTime` itself.
 
 const LOCALES = ['de-CH', 'fr-CH', 'it-CH', 'en-CH']
 const tz = process.env.TZ
