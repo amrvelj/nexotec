@@ -70,3 +70,50 @@ def test_a_catalogue_open_that_logs_a_successful_call_is_marked_needs_its_own_co
         "the call log commits inside _load_one's savepoint, which the SQLite lane's shared "
         f"connection cannot keep; mark these NEEDS_ITS_OWN_CONNECTION: {unmarked}"
     )
+
+
+# KAN-1170: Postgres-only trigger statements, run straight from a test. The SQLite lane cannot
+# parse them (`ALTER TABLE … DISABLE TRIGGER` is no SQLite syntax; it has no
+# `session_replication_role`), so such a test fails there for no reason of its own. The two
+# classes above did not cover it, which is how KAN-1141's reconciliation test went red there.
+_POSTGRES_TRIGGER_SQL = ("DISABLE TRIGGER", "ENABLE TRIGGER", "SESSION_REPLICATION_ROLE")
+
+
+def _module_skips_the_sqlite_lane(path: Path) -> bool:
+    """A module-level `pytestmark = pytest.mark.skipif(...)` — the Postgres-only skip a whole file
+    takes (`tests/test_postgres_test_isolation.py`)."""
+
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    return any(
+        isinstance(node, ast.Assign)
+        and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets)
+        and any(isinstance(n, ast.Attribute) and n.attr == "skipif" for n in ast.walk(node.value))
+        for node in tree.body
+    )
+
+
+def test_a_test_running_postgres_trigger_sql_is_marked_or_writes_past_the_refusal():
+    unmarked = []
+    for path in sorted(TESTS.rglob("test_*.py")):
+        if path.parent.name == "architecture":
+            continue  # the rulings scan such statements as text, they never run them
+        if _module_skips_the_sqlite_lane(path):
+            continue
+        for node, marked in _test_functions(path):
+            runs = any(
+                isinstance(c, ast.Call)
+                and isinstance(c.func, ast.Name) and c.func.id == "text"
+                and any(
+                    isinstance(a, ast.Constant) and isinstance(a.value, str)
+                    and any(s in a.value.upper() for s in _POSTGRES_TRIGGER_SQL)
+                    for a in c.args
+                )
+                for c in ast.walk(node)
+            )
+            if runs and not marked:
+                unmarked.append(f"{path.relative_to(TESTS)}::{node.name}")
+    assert unmarked == [], (
+        "these tests run Postgres-only trigger SQL the SQLite lane cannot parse; write the refused row "
+        "inside tests/append_only_support.py's past_the_refusal (it does nothing where there is no "
+        f"trigger), or mark the test POSTGRES_SQL (tests/postgres_only.py): {unmarked}"
+    )

@@ -7,12 +7,15 @@ leaves the row as it was. Postgres only: the SQLite lane carries no trigger (rul
 
 from __future__ import annotations
 
+import contextlib
 import uuid
+from collections.abc import Iterator
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import Session
 
 from app.core.append_only import REFUSED_SQLSTATE
 
@@ -49,3 +52,21 @@ def has_refusal_trigger(engine: Engine, table: str) -> bool:
                 {"name": f"trg_{table}_refuse_change"},
             ).scalar()
         )
+
+
+@contextlib.contextmanager
+def past_the_refusal(session: Session, table: str) -> Iterator[None]:
+    """KAN-1170: a test that must write a row the trigger refuses (a reconciliation probe seeding
+    the wrong state) writes it inside this block. On Postgres it silences the table's user
+    triggers for the block, in the session's transaction; the SQLite lane carries no trigger
+    (rule 9), so there it does nothing and the test runs on both lanes. Never for a service:
+    only a test seeds a state the database refuses (ADR-276)."""
+
+    on_postgres = session.get_bind().dialect.name == "postgresql"
+    if on_postgres:
+        session.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
+    try:
+        yield
+    finally:
+        if on_postgres:
+            session.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))
