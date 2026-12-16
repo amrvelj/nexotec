@@ -18,6 +18,7 @@ from sqlalchemy import inspect
 
 from app.core.auth import AccessRole, create_access_token
 from app.core.base import utcnow
+from app.core.relative_dates import today_in_session_zone
 from app.core.text_collation import is_plain_text_column
 from app.sales.models.deal import SalesDeal
 from app.sales.schemas.deal import DealRead
@@ -28,6 +29,10 @@ from tests.token_support import dealer_group_of
 SPECS = {spec.api_name: spec for spec in DEAL_COLUMNS}
 LIST = "/v1/sales/deals"
 _RANK = {"open": 1, "confirmed": 2, "invoiced": 3, "cancelled": 4}
+
+
+def _zone_day(moment: dt.datetime) -> dt.date:
+    return moment.astimezone(today_in_session_zone()[1]).date()
 
 
 def _headers(tenant_id: uuid.UUID) -> dict[str, str]:
@@ -223,7 +228,9 @@ def test_one_offen_finds_the_open_offer_and_the_pending_contract(client, deals):
         ("contractNumber:equals:C-000003", lambda r: r.contract_number == "C-000003"),
         ("vehicleChangedAt:inTheLastDays:7", lambda r: r.vehicle_changed_at is not None and r.status == "pending"),
         ("contractSignedAt:moreThanDaysAgo:30", lambda r: r.contract_signed_at is not None and r.status == "invoiced"),
-        ("updatedAt:today", lambda r: r.updated_at.date() == utcnow().date()),
+        # «Today» is the session zone's day (Zurich), as the layer reads it, never UTC's: the two
+        # differ for an hour every night (a run at 23:40 UTC failed with UTC's day).
+        ("updatedAt:today", lambda r: _zone_day(r.updated_at) == today_in_session_zone()[0]),
         ("createdAt:before:2000-01-01", lambda r: False),
     ],
 )
