@@ -72,7 +72,7 @@ KAN-614 (2026-11-10); the status page moved to platform-administration.md (KAN-7
   same rules) and `assignment.workshop_clock_corrected` (KAN-814 part 3b, decision 81: `…_on_workshop_clock_corrected`
   of `aftersales.service_order_clock.corrected` tells the clock's person when somebody else corrected it),
   `assignment.workshop_quality_check_failed` (KAN-815, decision 58: `…_on_quality_check_failed` of
-  `aftersales.service_order_quality_check.failed` tells each person in `people`, with the note cut to 64, linking
+  `aftersales.service_order_quality_check.failed` tells each person in `people` but the checker (`checkedBy`; a «Selbstkontrolle», KAN-1125), with the note cut to 64, linking
   to the job of his latest clock on the phone, `jobs`), and KAN-1005's `assignment.workshop_position_done_for` (the done consumer, when
   `recordedBy` is not him) and `assignment.workshop_clock_added` (`…_on_workshop_clock_added`). From
   another context `notify` would write
