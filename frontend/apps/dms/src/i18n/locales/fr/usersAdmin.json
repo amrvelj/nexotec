@@ -123,6 +123,11 @@
     "editTitle": "Modifier {{name}}",
     "invite": "Envoyer l'invitation",
     "conflict": "Cet utilisateur a été modifié entre-temps. Fermez la fenêtre et rouvrez-la.",
+    "missing": {
+      "firstName": "Saisissez le prénom.",
+      "lastName": "Saisissez le nom.",
+      "email": "Saisissez l’adresse e-mail avec laquelle la personne se connecte."
+    },
     "sections": {
       "identity": "Identité",
       "organisation": "Organisation",

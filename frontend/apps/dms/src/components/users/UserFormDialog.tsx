@@ -30,6 +30,10 @@ import type {
   UserUpdate,
 } from '../../api/types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
+import { isEmailShaped } from '../../shared/emailShape'
+import { useMissingFields } from '../../shared/useMissingFields'
+import { refusedField } from '../../utils/apiRefusal'
+import { fieldFormatText } from '../../utils/fieldRefusal'
 import { UserConnectedAccountsSection } from './UserConnectedAccountsSection'
 import { UserMembershipsSection } from './UserMembershipsSection'
 import { UserAvatar } from './UserAvatar'
@@ -130,6 +134,10 @@ function fromUser(user: UserAdminRead): FormValues {
 }
 
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim())
+
+/** KAN-1180 — the fields whose refusal is said beside the field, not above the form. */
+type CheckedField = 'firstName' | 'lastName' | 'email' | 'phone'
+const CHECKED_FIELDS: readonly CheckedField[] = ['firstName', 'lastName', 'email', 'phone']
 const FORM_ID = 'user-form'
 
 /**
@@ -157,6 +165,26 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
   // KAN-407: a membership write saved from its section moves the user's
   // version on; the form's own writes check the newest one.
   const [userVersion, setUserVersion] = useState<number | null>(null)
+  // KAN-1180 (ui-forms.md): the required fields and the e-mail's shape are
+  // checked before anything is sent and said beside each field; the submit
+  // stays enabled. A server 422 naming one of these fields lands there too.
+  const emailEditable = !editing || user.status === 'invited'
+  const missing = useMissingFields<CheckedField>({
+    firstName: form.firstName.trim() ? undefined : t('usersAdmin.form.missing.firstName'),
+    lastName: form.lastName.trim() ? undefined : t('usersAdmin.form.missing.lastName'),
+    email: !emailEditable
+      ? undefined
+      : !form.email.trim()
+        ? t('usersAdmin.form.missing.email')
+        : isEmailShaped(form.email)
+          ? undefined
+          : fieldFormatText(t, 'emailAddress'),
+    phone: undefined,
+  })
+  const [serverFieldError, setServerFieldError] = useState<{ field: CheckedField; value: string; text: string } | null>(null)
+  const fieldError = (field: CheckedField): string | undefined =>
+    missing.error(field) ??
+    (serverFieldError?.field === field && serverFieldError.value === form[field] ? serverFieldError.text : undefined)
 
   const delegations = useQuery({
     queryKey: ['users', dealershipId, user?.id, 'text-delegations'],
@@ -173,6 +201,8 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
     setRemovePhoto(false)
     setError(null)
     setUserVersion(null)
+    missing.reset()
+    setServerFieldError(null)
     idempotency.renew()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, user?.id])
@@ -203,14 +233,30 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
   const additionalRoleOptions = GRANTABLE_ACCESS_ROLES.filter((r) => r !== form.primaryAccessRole)
 
   const say = (err: unknown) => {
+    // KAN-1180: a schema 422 on a field of this form is said beside it (it
+    // goes once the value is changed), never only in the alert above.
+    const refused = err instanceof ApiError && err.status === 422 ? refusedField(err) : null
+    if (refused && (CHECKED_FIELDS as readonly string[]).includes(refused)) {
+      const field = refused as CheckedField
+      const text =
+        field === 'email'
+          ? fieldFormatText(t, 'emailAddress')
+          : field === 'phone'
+            ? fieldFormatText(t, 'phoneE164')
+            : t(`usersAdmin.form.missing.${field}`)
+      setServerFieldError({ field, value: form[field], text })
+      return
+    }
     if (err instanceof ApiError && err.status === 409) setError(t('usersAdmin.form.conflict'))
     else if (err instanceof ApiError) setError(refusalText(t, err)) // the last-manager rule in the UI language; else a translated generic
     else setError(t('common.requestFailed'))
   }
 
   const submit = async () => {
+    if (!missing.guard()) return
     setSubmitting(true)
     setError(null)
+    setServerFieldError(null)
     const accessRoles: AccessRole[] = [form.primaryAccessRole, ...form.additionalAccessRoles.filter((r) => r !== form.primaryAccessRole)]
     try {
       let saved: UserAdminRead
@@ -333,10 +379,10 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             {t('usersAdmin.form.sections.identity')}
           </Text>
           <SimpleGrid cols={2}>
-            <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required />
-            <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required />
-            <TextInput {...hint(t('usersAdmin.fields.email'), editing && user.status !== 'invited' ? t('usersAdmin.fields.emailLocked') : undefined)} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} required disabled={editing && user.status !== 'invited'} />
-            <TextInput label={t('usersAdmin.fields.mobile')} value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} placeholder="+41 79 …" />
+            <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required error={fieldError('firstName')} />
+            <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required error={fieldError('lastName')} />
+            <TextInput {...hint(t('usersAdmin.fields.email'), editing && user.status !== 'invited' ? t('usersAdmin.fields.emailLocked') : undefined)} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} required disabled={!emailEditable} error={fieldError('email')} />
+            <TextInput label={t('usersAdmin.fields.mobile')} value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} placeholder="+41 79 …" error={fieldError('phone')} />
             <TextInput label={t('usersAdmin.fields.directDial')} value={form.directDial} onChange={(e) => set('directDial', e.currentTarget.value)} placeholder="+41 44 …" />
             <TextInput label={t('usersAdmin.fields.employeeNumber')} value={form.employeeNumber} onChange={(e) => set('employeeNumber', e.currentTarget.value)} />
           </SimpleGrid>
