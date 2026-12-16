@@ -115,8 +115,8 @@ describe('D10 the quality check (KAN-815)', () => {
       renderPage()
       const entries = await screen.findAllByTestId('quality-check-entry')
       // 11:00Z and 09:00Z on 27 November (CET, UTC+1) are 12:00 and 10:00 in Zurich (06:00 and 04:00 in New York).
-      expect(entries[0]).toHaveTextContent('27.11.2026, 12:00')
-      expect(entries[1]).toHaveTextContent('27.11.2026, 10:00')
+      expect(entries[0]).toHaveTextContent('27.11.2026 12:00')
+      expect(entries[1]).toHaveTextContent('27.11.2026 10:00')
       expect(entries[1]).not.toHaveTextContent('04:00')
     } finally {
       if (tz === undefined) delete process.env.TZ
@@ -189,7 +189,7 @@ describe('D10 the quality check (KAN-815)', () => {
     expect(within(entry).getByTestId('quality-check-self')).toHaveTextContent(t('serviceOrder.qualityCheck.selfCheck'))
     expect(entry).toHaveTextContent('Samstag allein in der Werkstatt')
     expect(entry).toHaveTextContent('Sandra Keller')
-    expect(entry).toHaveTextContent('27.11.2026, 13:00')
+    expect(entry).toHaveTextContent('27.11.2026 13:00')
   })
 
   it('somebody who did not clock is never asked for a reason (KAN-1103)', async () => {

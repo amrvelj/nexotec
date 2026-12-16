@@ -351,14 +351,22 @@ def handle_quality_check_failed_message(db: Session, message: OutboxMessage) -> 
     """KAN-815 (decision 58: «the people who worked on it see the note»): Aftersales' fact that
     a quality check failed becomes an `assignment` notification to each person named in
     `people` — everyone who clocked on the order — who still works in the Betrieb. The
-    payload is trusted for ids, the order number, the note and the checker's name only."""
+    payload is trusted for ids, the order number, the note and the checker's name only.
+
+    KAN-1125 (Anto, 2026-12-15, D1 A): the checker (`checkedBy`) is never told about his own
+    check. Only a «Selbstkontrolle» (KAN-1103) puts him in `people` — he clocked on the order —
+    and he has just typed the note himself; the others who clocked are told as before. A check
+    by somebody else is unchanged (decision 58), and the payload keeps its shape (ADR-202)."""
 
     dealership_id = message.tenant_id
     if dealership_id is None:
         raise ValueError(f"{message.event_type} message {message.id} names no business.")
     payload = message.payload
     order_id = uuid.UUID(payload["serviceOrderId"])
+    checker = uuid.UUID(payload["checkedBy"])
     for person in dict.fromkeys(uuid.UUID(value) for value in payload["people"]):
+        if person == checker:
+            continue
         if user_reads.get_active_user_acting_in(db, dealership_id=dealership_id, user_id=person) is None:
             continue
         notifications.notify(

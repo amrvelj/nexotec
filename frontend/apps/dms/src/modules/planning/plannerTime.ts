@@ -71,7 +71,8 @@ export function isoWeekday(day: string): number {
 }
 
 /** An instant as the planner shows it: «dd.MM.yyyy HH:mm», Zurich time (the
- * Betrieb's day — the same in every UI language, FR-13). */
+ * Betrieb's day — the same in every UI language, FR-13). The UI/UX Specification's one
+ * date-and-time pattern; `formatDateTime` and the workshop's `clockDateTime` write it too (KAN-1214). */
 export function zurichDateTime(instant: string): string {
   const { date, time } = wallClock(instant)
   const [y, m, d] = date.split('-')

@@ -195,7 +195,7 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(backend.calls.find((c) => c.method === 'POST')!.headers.get('If-Match')).toBe('7')
     expect(await screen.findByTestId('billing-ready')).toBeInTheDocument()
     // KAN-902: when it was made, on the Betrieb's clock (10:00Z is 11:00 in Zurich), whatever the browser's zone.
-    expect(screen.getByTestId('billing-ready')).toHaveTextContent('01.12.2026, 11:00')
+    expect(screen.getByTestId('billing-ready')).toHaveTextContent('01.12.2026 11:00')
     expect(screen.getByTestId('billing-total')).toHaveTextContent('121.60')
     expect(screen.getByTestId('billing-terms')).toHaveTextContent(t('serviceOrderBilling.terms.codes.on_delivery'))
     expect(screen.queryByTestId('billing-confirm')).not.toBeInTheDocument()
@@ -269,7 +269,7 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(versions[0]).toHaveTextContent(t('serviceOrderBilling.versions.version', { version: 1 }))
     expect(versions[0]).toHaveTextContent(t('serviceOrderBilling.versions.takenBackBadge'))
     expect(within(versions[0]).getByTestId('billing-version-taken-back')).toHaveTextContent('Wischerblätter dazu')
-    expect(within(versions[0]).getByTestId('billing-version-taken-back')).toHaveTextContent('01.12.2026, 16:00')
+    expect(within(versions[0]).getByTestId('billing-version-taken-back')).toHaveTextContent('01.12.2026 16:00')
     expect(versions[1]).not.toHaveTextContent(t('serviceOrderBilling.versions.takenBackBadge'))
     expect(screen.getByTestId('billing-ready')).toHaveTextContent(t('serviceOrderBilling.versions.current', { version: 2 }))
   })

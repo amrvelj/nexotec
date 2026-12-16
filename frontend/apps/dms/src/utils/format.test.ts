@@ -45,7 +45,7 @@ describe('formatDateOnly', () => {
 
 describe('formatDateTime', () => {
   it('appends hour:minute after the dd.MM.yyyy date', () => {
-    expect(formatDateTime(NOON_UTC)).toMatch(/^05\.03\.2026, \d{2}:\d{2}$/)
+    expect(formatDateTime(NOON_UTC)).toMatch(/^05\.03\.2026 \d{2}:\d{2}$/)
   })
 })
 

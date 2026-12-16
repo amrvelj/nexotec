@@ -89,6 +89,23 @@ function renderTab(search = '?tab=work') {
 }
 
 describe('D3 «Arbeit & Zeit» (KAN-814 part 4c)', () => {
+  it('KAN-1214: «Arbeit & Zeit» writes «16.12.2026 01:51» (the UI/UX Specification), in the Betrieb\'s zone under Pacific/Honolulu', async () => {
+    const tz = process.env.TZ
+    process.env.TZ = 'Pacific/Honolulu'
+    try {
+      // 00:51 UTC is 01:51 in Zurich on 16.12.2026, and still 15.12.2026 in Honolulu.
+      install(order(), {
+        clocks: [clock({ startedAt: '2026-12-16T00:51:00Z', stoppedAt: '2026-12-16T00:51:30Z', clockedMinutes: '0.50', countedMinutes: '0.50', corrections: [] })],
+      })
+      renderTab()
+
+      const row = await screen.findByTestId('work-time-clock')
+      expect(row).toHaveTextContent('Dragan Petrović · 16.12.2026 01:51–01:51 ·')
+    } finally {
+      process.env.TZ = tz
+    }
+  })
+
   it('shows each labour position with its offered time in AW and everybody\'s clocks, the factor and the kept corrections', async () => {
     install(order())
     renderTab()
