@@ -36,7 +36,9 @@ tests-frontend.md carry the detail (KAN-615). Last verified against main@ddd3bda
 - **A gating test never skips silently.** The one accepted skip is a Postgres-only test on the
   SQLite fast lane (`skipif(not os.environ.get("DMS_TEST_DATABASE_URL"))`, or a reasoned marker
   of `tests/postgres_only.py`) — CI's gating lane always runs Postgres. No other
-  environment-based skip on a gating test.
+  environment-based skip on a gating test. A test seeding a row an append-only trigger refuses
+  writes it inside `tests/append_only_support.past_the_refusal` (the DDL runs only where the trigger
+  is; KAN-1170), never a bare `DISABLE TRIGGER` (`test_kan1048_sqlite_lane_markers.py`).
 - **Know what your fixture sets.** A fixture that quietly satisfies a precondition (a
   VAT-registered supplier, a primary contact already present) means the test never exercises
   the case it is named after.

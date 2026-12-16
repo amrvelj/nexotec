@@ -41,8 +41,11 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   opening a group, or arriving inside it, scrolls as far as the `aria-current` entry; closed entries are `hidden`. Narrow, a group is one icon opening a flyout of links.
   «Verwaltung» is the active Betrieb's Betriebs-Admin's and staff's, «Nexotec» staff's (who sees which:
   `platform-admin-access.md`); hiding a menu is presentation, never a permission.
-- **The account menu takes the app's entries** (`SidebarProps.accountEntries`): «Mein Konto», then
-  «Status» (`/status`, every user's). **Its state marker sits on the account card**
+- **The account menu takes the app's entries** (`SidebarProps.accountEntries`, a link `href` or an
+  action `onSelect`): «Mein Konto», then «Status» (`/status`, every user's), then «Alle Grid-Layouts
+  zurücksetzen» (KAN-946; spec «Global reset»): a confirmation, then `DELETE /v1/me/grid-layouts` (every
+  `grid:*` scope; saved views stay) and `hooks/usePersistedPreference.resetPersistedScopes` puts each open
+  grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
   description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb and search only.

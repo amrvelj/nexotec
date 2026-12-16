@@ -112,7 +112,11 @@
       "notWith": "Nicht verfügbar mit {{option}}",
       "onlyWith": "Nur verfügbar mit {{option}}",
       "notInCombinationWith": "Nicht verfügbar in Kombination mit {{option}}",
-      "onlyInCombinationWith": "Nur verfügbar in Kombination mit {{option}}"
+      "onlyInCombinationWith": "Nur verfügbar in Kombination mit {{option}}",
+      "priceInCombinationWithOnTarget": "{{option}} kostet mit dieser Option {{price}}",
+      "becomesStandardWithOnTarget": "{{option}} wird mit dieser Option Serie",
+      "onlyWithOnTarget": "{{option}} nur mit dieser Option",
+      "onlyInCombinationWithOnTarget": "{{option}} nur in Kombination mit dieser Option"
     },
     "searchPlaceholder": "Option oder Code suchen…",
     "searchLabel": "Optionen durchsuchen",

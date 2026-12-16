@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiError } from '../api/client'
-import { readLocalMirror, writeLocalMirror } from './persistedPreferenceStorage'
+import { clearLocalMirrors, readLocalMirror, writeLocalMirror } from './persistedPreferenceStorage'
 
 const WRITE_DEBOUNCE_MS = 500
 
@@ -27,6 +27,34 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   // KAN-531 — the write the timer will send, so an unmount (or a scope
   // change) can send it at once instead of leaving it on the timer.
   const pendingWrite = useRef<T | null>(null)
+  const defaultsRef = useRef(defaults)
+  defaultsRef.current = defaults
+  // KAN-946: bumped by a reset, so a first read still on its way cannot put the old value back.
+  const resetEpoch = useRef(0)
+
+  // KAN-946 — this scope can be reset from outside (the user menu's
+  // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`).
+  useEffect(() => {
+    const entry: MountedScope = {
+      scope,
+      takePending: () => {
+        if (writeTimer.current) clearTimeout(writeTimer.current)
+        writeTimer.current = null
+        const pending = pendingWrite.current
+        pendingWrite.current = null
+        return pending
+      },
+      resend: (payload) => sendPreference(scope, payload),
+      reset: () => {
+        resetEpoch.current += 1
+        setValue(defaultsRef.current)
+      },
+    }
+    mountedScopes.add(entry)
+    return () => {
+      mountedScopes.delete(entry)
+    }
+  }, [scope])
 
   useEffect(() => {
     // Sends a write still waiting on its debounce at once, under this scope.
@@ -61,9 +89,11 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   }, [scope])
 
   useEffect(() => {
+    const epoch = resetEpoch.current
     api
       .get<{ payload: Partial<T> }>(`/me/preferences/${scope}`)
       .then((res) => {
+        if (resetEpoch.current !== epoch) return // reset since this read left: the row is gone
         if (Object.keys(res.payload).length > 0) {
           // The server's answer is also the next load's optimistic mirror, so
           // the first frame paints with it (KAN-104 item 2: a new user's
@@ -111,6 +141,50 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   return { value, update }
 }
 
+interface MountedScope {
+  scope: string
+  /** The write still waiting on its debounce, taken off the timer (null: none). */
+  takePending: () => unknown
+  resend: (payload: unknown) => void
+  /** Back to the module default, without writing it (the server holds no row). */
+  reset: () => void
+}
+
+/** Every scope a mounted screen holds right now (KAN-946). */
+const mountedScopes = new Set<MountedScope>()
+
+/** Preference writes on their way to the server (KAN-946: a reset waits for them). */
+const writesInFlight = new Set<Promise<unknown>>()
+
+/**
+ * KAN-946 — UI/UX Specification, «Global reset»: deletes every stored scope
+ * under `scopePrefix` through `remove` (the server's own delete), then clears
+ * their local mirrors (`storageKeyPrefix`) and puts every mounted screen
+ * holding one back to its module default — at once, without a reload, so
+ * the screen underneath is never lost. A write still waiting on its debounce
+ * is dropped first and one already sent is waited for, so neither lands
+ * after the delete and stores the old layout again. A failed delete changes
+ * nothing: the dropped writes are sent after all, and the error is the caller's.
+ */
+export async function resetPersistedScopes(
+  scopePrefix: string,
+  storageKeyPrefix: string,
+  remove: () => Promise<unknown>,
+): Promise<void> {
+  const affected = [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
+  const dropped = affected.map((entry) => [entry, entry.takePending()] as const)
+  // A failed keepalive write is sent again from its own catch, so wait until none is left.
+  while (writesInFlight.size > 0) await Promise.allSettled([...writesInFlight])
+  try {
+    await remove()
+  } catch (err) {
+    for (const [entry, pending] of dropped) if (pending != null) entry.resend(pending)
+    throw err
+  }
+  clearLocalMirrors(storageKeyPrefix)
+  for (const entry of affected) entry.reset()
+}
+
 /** The latest write sent per scope — a resend is made only while its write
  * is still the latest (KAN-532). */
 const latestSendPerScope = new Map<string, number>()
@@ -131,7 +205,13 @@ let sendCounter = 0
 function sendPreference(scope: string, payload: unknown, keepalive = false): void {
   const send = ++sendCounter
   latestSendPerScope.set(scope, send)
-  api.put(`/me/preferences/${scope}`, payload, undefined, { keepalive }).catch((err) => {
+  const write = api.put(`/me/preferences/${scope}`, payload, undefined, { keepalive })
+  writesInFlight.add(write)
+  void write.then(
+    () => writesInFlight.delete(write),
+    () => writesInFlight.delete(write),
+  )
+  write.catch((err) => {
     if (keepalive && !(err instanceof ApiError)) {
       if (latestSendPerScope.get(scope) === send) sendPreference(scope, payload, false)
       return

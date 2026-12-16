@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
-from sqlalchemy import select, text, update
+from sqlalchemy import select, update
 
 from app.aftersales import reconciliation
 from app.aftersales.models.service_order import ServiceOrderJobAnswerLine, ServiceOrderPosition
@@ -25,6 +25,7 @@ from tests.aftersales.service_order_support import (
     new_order,
     set_setting,
 )
+from tests.append_only_support import past_the_refusal
 from tests.migration_support import engine_for
 
 _LABEL = "service_order_position.article_id names no article of its business"
@@ -164,10 +165,9 @@ def test_an_answer_line_naming_another_betriebs_article_is_reported(client, db_s
     (answer_line_id,) = db_session.scalars(
         select(ServiceOrderJobAnswerLine.id).where(ServiceOrderJobAnswerLine.article_id.is_not(None))
     ).all()
-    db_session.execute(text("ALTER TABLE service_order_job_answer_line DISABLE TRIGGER USER"))
-    db_session.execute(update(ServiceOrderJobAnswerLine).where(ServiceOrderJobAnswerLine.id == answer_line_id)
-                       .values(article_id=elsewhere))
-    db_session.execute(text("ALTER TABLE service_order_job_answer_line ENABLE TRIGGER USER"))
+    with past_the_refusal(db_session, "service_order_job_answer_line"):
+        db_session.execute(update(ServiceOrderJobAnswerLine).where(ServiceOrderJobAnswerLine.id == answer_line_id)
+                           .values(article_id=elsewhere))
     db_session.commit()
 
     assert find_rows_in_state(db_session, check) == [(answer_line_id, answer_line_id)]

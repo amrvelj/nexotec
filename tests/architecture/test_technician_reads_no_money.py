@@ -184,6 +184,7 @@ _NO_MODEL: dict[str, str] = {
     "DELETE /v1/dealerships/{dealership_id}/standard-texts/{category}/{text_id}": "204, no body",
     "DELETE /v1/integrations/mail/own-mailbox/{mailbox_id}": "204, no body",
     "DELETE /v1/me/preferences/{scope}": "204, no body",
+    "DELETE /v1/me/grid-layouts": "204, no body",
     "DELETE /v1/me/push-subscriptions/{subscription_id}": "204, no body",
     "DELETE /v1/auth/sessions/{session_id}": "204, no body",
     "DELETE /v1/auth/mfa/totp": "204, no body",

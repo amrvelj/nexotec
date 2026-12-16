@@ -259,3 +259,26 @@ def test_a_null_language_and_the_list_read_the_betriebs_language_too(client, db_
     assert client.get("/v1/me/preferences/ui", headers=headers).json()["payload"]["uiLanguage"] == "it"
     listed = {item["scope"]: item["payload"] for item in client.get("/v1/me/preferences", headers=headers).json()["items"]}
     assert listed["ui"]["uiLanguage"] == "it"
+
+
+def test_reset_all_grid_layouts_deletes_every_grid_scope_and_nothing_else(client):
+    """KAN-946 (UI/UX Specification, «Global reset»): the user menu's «Alle Grid-Layouts
+    zurücksetzen» deletes every `grid:*` scope of the caller; saved views, the `ui` scope and
+    another user's grids stay. A second reset is no error."""
+    headers = _setup(client)
+    dealer_id = _create_dealer(client)
+    other = _bearer(_token(user_id=_create_user(client, dealer_id)["id"], tenant_id=dealer_id))
+    for scope in ("grid:mdm.contacts.list", "grid:mdm.stock.list", "views:mdm.contacts.list", "ui"):
+        assert client.put(f"/v1/me/preferences/{scope}", json={"sort": []}, headers=headers).status_code == 200
+    assert client.put("/v1/me/preferences/grid:mdm.contacts.list", json={"sort": []}, headers=other).status_code == 200
+    # a scope that only looks like a prefix match is not a grid
+    assert client.put("/v1/me/preferences/gridx", json={}, headers=headers).status_code == 200
+
+    response = client.delete("/v1/me/grid-layouts", headers=headers)
+
+    assert response.status_code == 204
+    left = sorted(item["scope"] for item in client.get("/v1/me/preferences", headers=headers).json()["items"])
+    assert left == ["gridx", "ui", "views:mdm.contacts.list"]
+    others = [item["scope"] for item in client.get("/v1/me/preferences", headers=other).json()["items"]]
+    assert others == ["grid:mdm.contacts.list"]
+    assert client.delete("/v1/me/grid-layouts", headers=headers).status_code == 204

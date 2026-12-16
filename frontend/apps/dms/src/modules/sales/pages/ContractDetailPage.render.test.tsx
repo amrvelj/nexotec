@@ -328,3 +328,29 @@ describe('ContractDetailPage — the buyer is picked in the contract (KAN-307)',
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.missing_contact'))).toBeInTheDocument()
   })
 })
+
+describe('ContractDetailPage — a cancelled contract prints no new document (KAN-1047)', () => {
+  it('«Dokument erzeugen» is disabled with its reason on a cancelled contract', async () => {
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...CONTRACT, status: 'cancelled' }) },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
+    expect(screen.getByText(i18n.t('salesDocuments.contractCancelled'))).toBeInTheDocument()
+  })
+
+  it('a pending contract keeps «Dokument erzeugen» enabled', async () => {
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => CONTRACT },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeEnabled()
+    expect(screen.queryByText(i18n.t('salesDocuments.contractCancelled'))).not.toBeInTheDocument()
+  })
+})

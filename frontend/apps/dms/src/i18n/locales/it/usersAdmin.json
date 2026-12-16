@@ -123,6 +123,12 @@
     "editTitle": "Modifica {{name}}",
     "invite": "Invia l'invito",
     "conflict": "Questo utente è stato modificato nel frattempo. Chiuda la finestra e la riapra.",
+    "tooLong": "Al massimo {{count, number}} caratteri.",
+    "missing": {
+      "firstName": "Inserisca il nome.",
+      "lastName": "Inserisca il cognome.",
+      "email": "Inserisca l’indirizzo e-mail con cui la persona accede."
+    },
     "sections": {
       "identity": "Identità",
       "organisation": "Organizzazione",

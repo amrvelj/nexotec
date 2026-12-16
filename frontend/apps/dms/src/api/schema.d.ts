@@ -5155,6 +5155,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/grid-layouts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Reset My Grid Layouts
+         * @description KAN-946 — the user menu's «Alle Grid-Layouts zurücksetzen» (UI/UX Specification, «Global
+         *     reset»): deletes every `grid:*` scope of the caller, nobody else's; saved views and the `ui`
+         *     scope stay. Idempotent.
+         */
+        delete: operations["reset_my_grid_layouts_v1_me_grid_layouts_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/notification-preferences": {
         parameters: {
             query?: never;
@@ -36528,6 +36550,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConnectedAccountRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_my_grid_layouts_v1_me_grid_layouts_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

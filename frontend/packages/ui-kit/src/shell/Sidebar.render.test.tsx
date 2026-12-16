@@ -337,6 +337,24 @@ describe("Sidebar — the account cluster (KAN-910)", () => {
     expect(status).toHaveAttribute("href", "/status");
   });
 
+  it("KAN-946: an action entry is a menu button that runs its callback, not a link", async () => {
+    const onSelect = vi.fn();
+    renderSidebar({
+      accountEntries: [
+        { label: "entry-account", href: "/account/profile", icon: ShieldCheck },
+        { label: "entry-reset", onSelect, icon: Activity },
+      ],
+    });
+    await userEvent.click(screen.getByRole("button", { name: "nav-account" }));
+    const reset = await screen.findByRole("menuitem", { name: "entry-reset" });
+    expect(reset.tagName).toBe("BUTTON");
+    expect(reset).not.toHaveAttribute("href");
+    const names = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+    expect(names.indexOf("entry-reset")).toBeLessThan(names.indexOf("nav-sign-out"));
+    await userEvent.click(reset);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
   it("wide: dot and count at the right of the user card, its label the account button's description", () => {
     const { container } = renderSidebar({ accountIndicator: indicator });
     const account = screen.getByRole("button", { name: "nav-account" });
