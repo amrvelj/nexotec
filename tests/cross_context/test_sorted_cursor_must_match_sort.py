@@ -321,7 +321,6 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
     from app.platform.identity.api.recovery import _DEFAULT_SORT
     from app.platform.organisation.services.dealer_group_options import _BY_NAME
     from app.sales.api.contracts import _DEFAULT_CONTRACT_SORT
-    from app.sales.api.deals import _DEFAULT_DEAL_SORT
     from app.sales.api.offers import _DEFAULT_OFFER_SORT
 
     fixed = [
@@ -331,7 +330,6 @@ def test_every_fixed_sort_declares_its_columns_nullability_truly():
         *_DEFAULT_SORT,
         *_BY_NAME,
         *_DEFAULT_CONTRACT_SORT,
-        *_DEFAULT_DEAL_SORT,
         *_DEFAULT_OFFER_SORT,
     ]
     wrong = [
@@ -489,7 +487,8 @@ def test_discovery_finds_every_list_the_hand_list_named():
         "GROUP_STOCK_SORT_FIELDS",
         "RECOVERY_SORT_FIELDS",
         "CONTRACT_SORT_FIELDS",
-        "DEAL_SORT_FIELDS",
+        # KAN-461 PR-4c moved the Sales list onto the list-query layer.
+        "DEAL_COLUMNS",
         "OFFER_SORT_FIELDS",
         # KAN-461 PR-4a moved the Valuations list onto the list-query layer: its default sort is a
         # registry field, its nullability the layer's (`sort_field_nullable`), never stated by hand.

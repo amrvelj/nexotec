@@ -107,6 +107,20 @@ If the argument ends in `land`, skip to **Land before the merge**; if it ends in
   blocks: two tickets may overlap, they must know.
 - **Effort (KAN-621):** sessions run at medium. When the change touches a context boundary, a migration with a backfill, a preserved
   file or a public API contract, or the ticket is Severity High and Type Bug, plan at high: delegate the plan to the `Plan` agent with `effort: high`.
+- **Size (KAN-1094), before any code:**
+  - **One decision.** The plan names the one decision the ticket makes. A ticket that holds a
+    measurement and a change, more than one decision, or more than one context's code is split into
+    tickets on the board (the board's format, linked from this one) before any code is written; the
+    measurement goes first and the change waits for its result (as KAN-1088 did).
+  - **About 800 lines.** The plan estimates the slice's changed lines: code, tests, rules and docs, not
+    `schema.d.ts`, `gridSchemas.json`, evidence or lockfiles (about 400 lines of `app/` and `src/` code
+    is about 800 in all: tests are half). Over about 800, the slice is cut before building into a
+    numbered sequence, each part mergeable on its own («Small PRs», CLAUDE.md), and the plan names the
+    cut; or it says in one sentence why it cannot be cut.
+  - **Wide reach.** A small diff with a wide reach (a build setting, a guard or hook, a change proved
+    only by measuring) asks the same: split, or say how it will be proved before the review.
+  - The threshold is measured, not guessed: of the 30 PRs merged 2026-12-12…15, every one that took four
+    or more review rounds was over 800 lines, every one at or under 800 passed in two or three (ADR-374).
 - **Business questions go to Anto; technical decisions are yours, as architect** (CLAUDE.md,
   «How we work»; ADR-126). State the plan, then sort every open point in it:
   - **Technical** — structure, a context boundary, patterns, a migration, tooling, a public API

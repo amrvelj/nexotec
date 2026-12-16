@@ -15,7 +15,12 @@
     "changed": "Changed",
     "owner": "Responsible",
     "stockNumber": "Stock number",
-    "vehicleChanged": "Vehicle changed"
+    "vehicleChanged": "Vehicle changed",
+    "offerNumber": "Offer number",
+    "contractNumber": "Contract number",
+    "contractSignedAt": "Signed",
+    "documentsCount": "Documents",
+    "createdAt": "Created"
   },
   "chips": {
     "all": "All",

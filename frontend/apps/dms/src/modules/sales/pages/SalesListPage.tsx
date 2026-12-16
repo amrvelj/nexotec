@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Copy, Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -12,10 +12,13 @@ import {
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  type FilterPredicate,
   type GridColumnDef,
+  offeredPredicates,
   OverviewShellRegion,
   SalesStatusBadge,
   SalesTypeBadge,
+  type SavedView,
   SelectionBar,
   type SortSpec,
   sortSpecFromQueryParam,
@@ -31,9 +34,15 @@ import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabel
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { translatedSalesDealStatusLabel, translatedSalesEntityTypeLabel } from '../salesOptions'
-import { formatDate, formatCurrencyChf } from '../../../utils/format'
-import type { SalesDealPage, SalesDealRead } from '../../../api/types'
+import {
+  applySalesDealFilters,
+  buildSalesDealFilterFields,
+  translatedSalesDealStatusLabel,
+  translatedSalesEntityTypeLabel,
+} from '../salesOptions'
+import { formatDate, formatDateTime, formatCurrencyChf } from '../../../utils/format'
+import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
+import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
@@ -44,6 +53,25 @@ const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 type DealTypeFilter = 'all' | 'offer' | 'contract'
+
+function parseFiltersParam(raw: string): FilterPredicate[] {
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
+  } catch {
+    // A hand-edited or truncated URL opens with no filters rather than failing.
+    return []
+  }
+}
+
+/**
+ * «Offerten & Verträge». KAN-461 PR-4c: on the list-query layer (ADR-179) — every column
+ * sorts and filters server-side; which headers sort, the filter fields and the default
+ * columns are the served schema's (`…/sales/deals/grid-schema`). A column keeps its id
+ * (saved layouts name it) and says its schema field as `sortField`; each filter is sent as
+ * `filter=field:op[:value]`, ANDed with the chips and the search. One «Offen» finds an
+ * open offer and a pending contract; the status sorts in the order a deal passes it.
+ */
 
 export function SalesListPage() {
   // KAN-884 (ADR-104): «Neue Offerte» only for a role that may write offers.
@@ -58,7 +86,19 @@ export function SalesListPage() {
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
 
-  const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
+  // The served registry: which headers sort, which fields filter, which columns show by default.
+  // Fetched once; the list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
+  const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
+    queryKey: ['grid-schema', 'sales-deals'],
+    queryFn: () => api.get<GridSchemaRead>('/sales/deals/grid-schema'),
+    staleTime: Infinity,
+  })
+  const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
+  // A sort from the URL (hand-edited, or a stale link) keeps only the fields the API sorts by.
+  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
+    sortableFields.has(s.field),
+  )
+  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
   // § ADR-056 — search/sort/type-filter are the shareable-URL slice; the
   // reference prototype's own "Alle/Offerten/Verträge" chips are a single
   // equality predicate, not a general filter expression, so they live
@@ -77,6 +117,13 @@ export function SalesListPage() {
     gridPrefs.setSort(next)
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
   }
+  const setPredicates = (next: FilterPredicate[]) => {
+    updateUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
+  }
+  // The filter fields are the served schema's; empty until it has arrived (the list waits for it).
+  const filterFields = useMemo(() => buildSalesDealFilterFields(t, gridSchema), [t, gridSchema])
+  // KAN-458: a predicate from the URL or a saved view this grid does not offer is neither sent nor shown.
+  const predicates = offeredPredicates(urlPredicates, filterFields)
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -97,7 +144,7 @@ export function SalesListPage() {
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, dealType, unassigned, vehicleChanged],
+      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, dealType, unassigned, vehicleChanged],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
         const params = new URLSearchParams()
         if (debouncedQuery) params.set('q', debouncedQuery)
@@ -105,12 +152,14 @@ export function SalesListPage() {
         if (dealType !== 'all') params.set('entityType', dealType)
         if (unassigned) params.set('unassigned', 'true')
         if (vehicleChanged) params.set('vehicleChanged', 'true')
+        applySalesDealFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
         return api.get<SalesDealPage>(`/sales/deals?${params.toString()}`)
       },
       initialPageParam: null as string | null,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
+      enabled: gridSchema !== undefined,
     })
 
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
@@ -140,17 +189,19 @@ export function SalesListPage() {
         id: 'entityType',
         header: t('salesList.columns.type'),
         cell: ({ row }) => <SalesTypeBadge entityType={row.original.entityType} label={translatedSalesEntityTypeLabel(t, row.original.entityType)} />,
-        meta: { locked: true },
+        meta: { sortField: 'entityType', locked: true },
       },
       {
         id: 'contactLabel',
         header: t('salesList.columns.contact'),
         cell: ({ row }) => row.original.contactLabel ?? '—',
+        meta: { sortField: 'contactLabel' },
       },
       {
         id: 'vehicleLabel',
         header: t('salesList.columns.vehicle'),
         cell: ({ row }) => row.original.vehicleLabel ?? '—',
+        meta: { sortField: 'vehicleLabel' },
       },
       {
         // KAN-570: the stock car's number (the live entity's KAN-157 copy) —
@@ -158,7 +209,7 @@ export function SalesListPage() {
         id: 'stockItemLabel',
         header: t('salesList.columns.stockNumber'),
         cell: ({ row }) => row.original.stockItemLabel ?? '—',
-        meta: { sortField: 'stockItemLabel', mono: true, defaultVisible: false },
+        meta: { sortField: 'stockItemLabel', mono: true },
       },
       {
         id: 'grossPrice',
@@ -184,6 +235,7 @@ export function SalesListPage() {
             label={translatedSalesDealStatusLabel(t, row.original.status as never)}
           />
         ),
+        meta: { sortField: 'status' },
       },
       {
         // KAN-553 (ADR-115): the marker of a deal whose stock car changed
@@ -194,12 +246,13 @@ export function SalesListPage() {
           row.original.vehicleChangedAt ? (
             <KitBadge tone="warning">{t('salesList.vehicleChangedMarker')}</KitBadge>
           ) : null,
+        meta: { sortField: 'vehicleChangedAt' },
       },
       {
         id: 'margin',
         header: t('salesList.columns.margin'),
         cell: ({ row }) => (row.original.margin != null ? formatCurrencyChf(Number(row.original.margin)) : '—'),
-        meta: { align: 'right' },
+        meta: { sortField: 'margin', align: 'right' },
       },
       {
         id: 'updatedAt',
@@ -207,19 +260,66 @@ export function SalesListPage() {
         cell: ({ row }) => formatDate(row.original.updatedAt, locale),
         meta: { sortField: 'updatedAt', align: 'right' },
       },
+      // KAN-461 PR-4c (ADR-060): every other fact of the deal, one click away.
+      {
+        id: 'offerNumber',
+        header: t('salesList.columns.offerNumber'),
+        cell: ({ row }) => row.original.offerNumber ?? '—',
+        meta: { sortField: 'offerNumber', mono: true },
+      },
+      {
+        id: 'contractNumber',
+        header: t('salesList.columns.contractNumber'),
+        cell: ({ row }) => row.original.contractNumber ?? '—',
+        meta: { sortField: 'contractNumber', mono: true },
+      },
+      {
+        id: 'contractSignedAt',
+        header: t('salesList.columns.contractSignedAt'),
+        cell: ({ row }) => (row.original.contractSignedAt ? formatDateTime(row.original.contractSignedAt, locale) : '—'),
+        meta: { sortField: 'contractSignedAt', align: 'right' },
+      },
+      {
+        id: 'documentsCount',
+        header: t('salesList.columns.documentsCount'),
+        cell: ({ row }) => row.original.documentsCount,
+        meta: { sortField: 'documentsCount', align: 'right' },
+      },
+      {
+        id: 'createdAt',
+        header: t('salesList.columns.createdAt'),
+        cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
+        meta: { sortField: 'createdAt', align: 'right' },
+      },
     ],
     [t, locale]
   )
 
+  // Each column's header sorts only when the served schema sorts its field (a withheld margin does
+  // not, ADR-370), and shows by default as the schema says; the rest is one click away (ADR-060).
+  const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
+    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
+    return columns.map((c) => {
+      const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
+      return {
+        ...c,
+        meta: {
+          ...c.meta,
+          sortField: field?.sortable ? c.meta?.sortField : undefined,
+          defaultVisible: Boolean(c.meta?.locked) || (field?.defaultVisible ?? false),
+        },
+      }
+    })
+  }, [columns, gridSchema])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      columns.map((c) => ({
+      servedColumns.map((c) => ({
         id: String(c.id),
         label: typeof c.header === 'string' ? c.header : String(c.id),
         defaultVisible: c.meta?.defaultVisible ?? true,
         locked: c.meta?.locked,
       })),
-    [columns]
+    [servedColumns]
   )
   // A user with no saved layout sees the documented default subset, the
   // rest one click away (ADR-060): DataGrid without a layout would render
@@ -233,7 +333,7 @@ export function SalesListPage() {
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
 
-  const isFiltered = debouncedQuery.length > 0
+  const isFiltered = debouncedQuery.length > 0 || predicates.length > 0
   const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('salesList.allDealsView')
 
   // KAN-405: «Übernehmen» — the deal's one definition, shared with the
@@ -341,20 +441,28 @@ export function SalesListPage() {
                   labels={viewsAndFiltersLabels}
                   currentViewName={currentViewName}
                   views={savedViews.views}
-                  onApplyView={(view) => {
+                  onApplyView={(view: SavedView) => {
                     setAppliedViewId(view.id)
                     if (view.snapshot.sort) setSort(view.snapshot.sort)
                     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+                    if (view.snapshot.filters) setPredicates(view.snapshot.filters)
                   }}
                   onSaveCurrentAsView={(name) =>
-                    savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: [] })
+                    savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
                   }
                   onDeleteView={savedViews.deleteView}
                   onSetDefaultView={savedViews.setDefaultView}
-                  fields={[]}
-                  predicates={[]}
-                  onPredicatesChange={() => {}}
-                  onResetFilters={() => {}}
+                  fields={filterFields}
+                  narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+                  predicates={predicates}
+                  onPredicatesChange={(next) => {
+                    setPredicates(next)
+                    setAppliedViewId(null)
+                  }}
+                  onResetFilters={() => {
+                    setPredicates([])
+                    setAppliedViewId(null)
+                  }}
                 />
               }
               columnsSlot={
@@ -385,7 +493,7 @@ export function SalesListPage() {
         }
       >
         <DataGrid<SalesDealRead>
-          columns={columns}
+          columns={servedColumns}
           rows={rows}
           getRowId={(row) => row.id}
           sort={sort}
@@ -399,13 +507,14 @@ export function SalesListPage() {
             selectAllLabel: t('common.selectAllLabel'),
             selectRowLabel: (row) => t('common.selectRowLabel', { label: [row.number, row.contactLabel].filter(Boolean).join(' · ') }),
           }}
-          loading={isLoading}
+          // A failed schema read is said, never an endless skeleton (as the workshop orders, KAN-848).
+          loading={!schemaFailed && (isLoading || gridSchema === undefined)}
           refetching={isRefetching && !isLoading}
           fetchingNextPage={isFetchingNextPage}
           hasNextPage={Boolean(hasNextPage)}
           onLoadMore={() => fetchNextPage()}
-          error={isError ? t('salesList.loadError') : null}
-          onRetry={() => refetch()}
+          error={isError || schemaFailed ? t('salesList.loadError') : null}
+          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
           total={total}
           totalIsEstimate={totalIsEstimate}
           isFiltered={isFiltered}
@@ -427,7 +536,13 @@ export function SalesListPage() {
             title: t('salesList.emptyFilteredState.title'),
             description: t('salesList.emptyFilteredState.description'),
             action: (
-              <Button variant="default" onClick={() => setQuery('')}>
+              <Button
+                variant="default"
+                onClick={() => {
+                  setQuery('')
+                  setPredicates([])
+                }}
+              >
                 {t('salesList.emptyFilteredState.action')}
               </Button>
             ),
