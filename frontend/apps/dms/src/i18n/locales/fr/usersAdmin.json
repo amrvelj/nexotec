@@ -123,7 +123,7 @@
     "editTitle": "Modifier {{name}}",
     "invite": "Envoyer l'invitation",
     "conflict": "Cet utilisateur a été modifié entre-temps. Fermez la fenêtre et rouvrez-la.",
-    "tooLong": "{{count}} caractères au maximum.",
+    "tooLong": "{{count, number}} caractères au maximum.",
     "missing": {
       "firstName": "Saisissez le prénom.",
       "lastName": "Saisissez le nom.",

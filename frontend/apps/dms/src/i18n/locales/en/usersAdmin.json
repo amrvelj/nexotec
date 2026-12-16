@@ -123,7 +123,7 @@
     "editTitle": "Edit {{name}}",
     "invite": "Send invitation",
     "conflict": "This user was changed in the meantime. Close the dialog and open it again.",
-    "tooLong": "At most {{count}} characters.",
+    "tooLong": "At most {{count, number}} characters.",
     "missing": {
       "firstName": "Enter the first name.",
       "lastName": "Enter the last name.",

@@ -123,7 +123,7 @@
     "editTitle": "{{name}} bearbeiten",
     "invite": "Einladung senden",
     "conflict": "Dieser Benutzer wurde inzwischen geändert. Schliessen Sie den Dialog und öffnen Sie ihn erneut.",
-    "tooLong": "Höchstens {{count}} Zeichen.",
+    "tooLong": "Höchstens {{count, number}} Zeichen.",
     "missing": {
       "firstName": "Geben Sie den Vornamen ein.",
       "lastName": "Geben Sie den Nachnamen ein.",
