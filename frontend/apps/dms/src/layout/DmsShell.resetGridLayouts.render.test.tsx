@@ -74,11 +74,11 @@ describe('DmsShell — «Alle Grid-Layouts zurücksetzen» (KAN-946)', () => {
 })
 
 function Grid({ gridKey }: { gridKey: string }) {
-  const { sort, setSort } = useGridPreferences(gridKey, { sort: [{ id: 'name', desc: false }] })
+  const { sort, setSort } = useGridPreferences(gridKey, { sort: [{ field: 'name', direction: 'asc' }] })
   return (
     <div>
       <p data-testid={`sort-${gridKey}`}>{JSON.stringify(sort)}</p>
-      <button type="button" onClick={() => setSort([{ id: 'createdAt', desc: true }])}>
+      <button type="button" onClick={() => setSort([{ field: 'createdAt', direction: 'desc' }])}>
         sort {gridKey}
       </button>
     </div>
@@ -87,7 +87,7 @@ function Grid({ gridKey }: { gridKey: string }) {
 
 describe('resetAllGridLayouts — an open grid shows its default at once (KAN-946)', () => {
   it('a stored layout goes back to the module default, and the local copy goes with it', async () => {
-    window.localStorage.setItem('dms.preferences.grid.contacts', JSON.stringify({ schemaVersion: 1, columnLayout: null, sort: [{ id: 'city', desc: true }] }))
+    window.localStorage.setItem('dms.preferences.grid.contacts', JSON.stringify({ schemaVersion: 1, columnLayout: null, sort: [{ field: 'city', direction: 'desc' }] }))
     window.localStorage.setItem('dms.preferences.views.contacts', JSON.stringify({ schemaVersion: 1, views: [] }))
     installFakeBackend([
       { method: 'GET', match: /\/me\/preferences\/grid:contacts$/, handler: () => ({ payload: {} }) },
@@ -118,5 +118,40 @@ describe('resetAllGridLayouts — an open grid shows its default at once (KAN-94
 
     expect(backend.callsTo(/\/me\/preferences\/grid:stock$/, 'PUT')).toHaveLength(0)
     expect(screen.getByTestId('sort-stock')).toHaveTextContent('"name"')
+  })
+
+  it('a failed reset changes nothing: the dropped change is sent after all', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/me\/preferences\/grid:offers$/, handler: () => ({ payload: {} }) },
+      { method: 'PUT', match: /\/me\/preferences\/grid:offers$/, handler: () => ({ scope: 'grid:offers', payload: {}, updatedAt: null }) },
+      { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: () => ({ __status: 500, body: { error: { code: 'internal', message: 'x' } } }) },
+    ])
+    render(<Grid gridKey="offers" />)
+    await userEvent.click(screen.getByRole('button', { name: 'sort offers' }))
+
+    await act(async () => {
+      await expect(resetAllGridLayouts()).rejects.toBeTruthy()
+    })
+
+    await waitFor(() => expect(backend.callsTo(/\/me\/preferences\/grid:offers$/, 'PUT')).toHaveLength(1))
+    expect(screen.getByTestId('sort-offers')).toHaveTextContent('createdAt')
+  })
+
+  it('a first read still on its way when the reset lands does not bring the old layout back', async () => {
+    let answerRead: (value: unknown) => void = () => {}
+    installFakeBackend([
+      { method: 'GET', match: /\/me\/preferences\/grid:deals$/, handler: () => new Promise((resolve) => { answerRead = resolve }) },
+      { method: 'DELETE', match: /\/me\/grid-layouts$/, handler: () => ({ __status: 204, body: null }) },
+    ])
+    render(<Grid gridKey="deals" />)
+
+    await act(() => resetAllGridLayouts())
+    await act(async () => {
+      answerRead({ payload: { schemaVersion: 1, columnLayout: null, sort: [{ field: 'city', direction: 'desc' }] } })
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
+
+    expect(screen.getByTestId('sort-deals')).toHaveTextContent('"name"')
+    expect(window.localStorage.getItem('dms.preferences.grid.deals')).toBeNull()
   })
 })

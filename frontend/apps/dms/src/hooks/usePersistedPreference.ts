@@ -29,6 +29,8 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   const pendingWrite = useRef<T | null>(null)
   const defaultsRef = useRef(defaults)
   defaultsRef.current = defaults
+  // KAN-946: bumped by a reset, so a first read still on its way cannot put the old value back.
+  const resetEpoch = useRef(0)
 
   // KAN-946 — this scope can be reset from outside (the user menu's
   // «Alle Grid-Layouts zurücksetzen», `resetPersistedScopes`).
@@ -43,7 +45,10 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
         return pending
       },
       resend: (payload) => sendPreference(scope, payload),
-      reset: () => setValue(defaultsRef.current),
+      reset: () => {
+        resetEpoch.current += 1
+        setValue(defaultsRef.current)
+      },
     }
     mountedScopes.add(entry)
     return () => {
@@ -84,9 +89,11 @@ export function usePersistedPreference<T extends { schemaVersion: number }>(
   }, [scope])
 
   useEffect(() => {
+    const epoch = resetEpoch.current
     api
       .get<{ payload: Partial<T> }>(`/me/preferences/${scope}`)
       .then((res) => {
+        if (resetEpoch.current !== epoch) return // reset since this read left: the row is gone
         if (Object.keys(res.payload).length > 0) {
           // The server's answer is also the next load's optimistic mirror, so
           // the first frame paints with it (KAN-104 item 2: a new user's
@@ -166,7 +173,8 @@ export async function resetPersistedScopes(
 ): Promise<void> {
   const affected = [...mountedScopes].filter((entry) => entry.scope.startsWith(scopePrefix))
   const dropped = affected.map((entry) => [entry, entry.takePending()] as const)
-  await Promise.allSettled([...writesInFlight])
+  // A failed keepalive write is sent again from its own catch, so wait until none is left.
+  while (writesInFlight.size > 0) await Promise.allSettled([...writesInFlight])
   try {
     await remove()
   } catch (err) {

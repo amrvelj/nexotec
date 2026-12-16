@@ -60,11 +60,11 @@ export interface CollapsibleNavGroupConfig {
 
 export type NavGroupConfig = PlainNavGroupConfig | CollapsibleNavGroupConfig;
 
-/** An entry of the account menu, under the e-mail address and above sign-out
- * (KAN-910: «Mein Konto», «Status»). A link, so it opens with a middle click
- * too; the label comes translated from the app. */
-/** An entry of the account menu: a link to a screen (`href`), or — KAN-946,
- * «Alle Grid-Layouts zurücksetzen» — an action the caller runs (`onSelect`). */
+/** An entry of the account menu, under the e-mail address and above sign-out;
+ * the label comes translated from the app. A screen is a link (`href`; KAN-910:
+ * «Mein Konto», «Status»), so it opens with a middle click too. An entry that
+ * opens no screen — KAN-946, «Alle Grid-Layouts zurücksetzen», which asks
+ * first — is an action the caller runs (`onSelect`), a menu button. */
 export type SidebarAccountEntry =
   | { label: string; href: string; icon: NavIcon; onSelect?: never }
   | { label: string; onSelect: () => void; icon: NavIcon; href?: never };

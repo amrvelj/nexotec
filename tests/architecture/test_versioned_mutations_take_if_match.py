@@ -234,6 +234,8 @@ UNVERSIONED = {
     ("DELETE", "/v1/integrations/connections/{connection_id}/secrets/{slot}"): (IntegrationSecretRef, "a secret slot"),
     ("PUT", "/v1/me/preferences/{scope}"): (UserPreference, "the caller's own preference, last write wins"),
     ("DELETE", "/v1/me/preferences/{scope}"): (UserPreference, "the caller's own preference"),
+    # KAN-946: «Alle Grid-Layouts zurücksetzen» — the caller's own grid:* rows, unversioned, idempotent.
+    ("DELETE", "/v1/me/grid-layouts"): (UserPreference, "the caller's own grid layouts"),
     ("DELETE", "/v1/auth/sessions/{session_id}"): (AuthSession, "revoking one's own session; one row, idempotent"),
     ("DELETE", "/v1/auth/mfa/totp"): (MfaTotp, "removing one's own factor"),
     ("DELETE", "/v1/auth/mfa/passkeys/{passkey_id}"): (MfaPasskey, "removing one's own passkey"),

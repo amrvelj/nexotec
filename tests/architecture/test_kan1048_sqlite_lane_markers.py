@@ -1,7 +1,7 @@
 """KAN-1048: two tests went red on the SQLite fast lane for reasons `tests/postgres_only.py`
 already names, because they were added without the marker their siblings carry. These checks
-keep the two classes marked as they are written (KAN-651: the lane stays usable, ADR-011: it
-never counts as verification).
+keep three classes marked as they are written (KAN-651: the lane stays usable, ADR-011: it
+never counts as verification); the third since KAN-1170.
 
 1. A test whose cursor hook judges the rendered SQL for «FOR UPDATE» waits for a statement
    SQLite never renders (its dialect drops the row-lock clause), so the hook never runs there.
@@ -9,6 +9,9 @@ never counts as verification).
    committed the gateway's call log inside `_load_one`'s per-detail savepoint: on the lane's
    one shared connection that commit ends the caller's transaction and the RELEASE fails («no
    such savepoint», KAN-90 / ADR-123).
+3. A test that runs Postgres-only trigger SQL (`DISABLE TRIGGER`, `session_replication_role`)
+   through `text()`: SQLite cannot parse it. Such a test writes its refused row inside
+   `tests/append_only_support.past_the_refusal`, or is marked (KAN-1170).
 """
 
 import ast
@@ -80,14 +83,18 @@ _POSTGRES_TRIGGER_SQL = ("DISABLE TRIGGER", "ENABLE TRIGGER", "SESSION_REPLICATI
 
 
 def _module_skips_the_sqlite_lane(path: Path) -> bool:
-    """A module-level `pytestmark = pytest.mark.skipif(...)` — the Postgres-only skip a whole file
-    takes (`tests/test_postgres_test_isolation.py`)."""
+    """A module-level `pytestmark = pytest.mark.skipif(...)` on the Postgres lane's own variable —
+    the Postgres-only skip a whole file takes (`tests/test_postgres_test_isolation.py`); any other
+    module-level skip is no answer here."""
 
     tree = ast.parse(path.read_text(encoding="utf-8"))
     return any(
         isinstance(node, ast.Assign)
         and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets)
         and any(isinstance(n, ast.Attribute) and n.attr == "skipif" for n in ast.walk(node.value))
+        and any(
+            isinstance(n, ast.Constant) and n.value == "DMS_TEST_DATABASE_URL" for n in ast.walk(node.value)
+        )
         for node in tree.body
     )
 

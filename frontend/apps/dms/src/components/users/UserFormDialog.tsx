@@ -32,7 +32,6 @@ import type {
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { isEmailShaped } from '../../shared/emailShape'
 import { useMissingFields } from '../../shared/useMissingFields'
-import { refusedField } from '../../utils/apiRefusal'
 import { fieldFormatText } from '../../utils/fieldRefusal'
 import { UserConnectedAccountsSection } from './UserConnectedAccountsSection'
 import { UserMembershipsSection } from './UserMembershipsSection'
@@ -138,6 +137,23 @@ const orNull = (value: string) => (value.trim() === '' ? null : value.trim())
 /** KAN-1180 — the fields whose refusal is said beside the field, not above the form. */
 type CheckedField = 'firstName' | 'lastName' | 'email' | 'phone'
 const CHECKED_FIELDS: readonly CheckedField[] = ['firstName', 'lastName', 'email', 'phone']
+/** The API's limit on a name (`UserCreate.first_name`/`last_name`, max_length=100). */
+const NAME_MAX_LENGTH = 100
+
+/** Every field of this form a schema 422 refused, with the error type pydantic named. */
+function refusedFormFields(err: ApiError): { field: CheckedField; type: string }[] {
+  const errors = (err.details as { errors?: unknown } | null)?.errors
+  if (!Array.isArray(errors)) return []
+  const found: { field: CheckedField; type: string }[] = []
+  for (const entry of errors) {
+    const { loc, type } = (entry ?? {}) as { loc?: unknown; type?: unknown }
+    const last = Array.isArray(loc) && loc[0] === 'body' ? loc[loc.length - 1] : undefined
+    if (typeof last === 'string' && (CHECKED_FIELDS as readonly string[]).includes(last) && !found.some((f) => f.field === last)) {
+      found.push({ field: last as CheckedField, type: typeof type === 'string' ? type : '' })
+    }
+  }
+  return found
+}
 const FORM_ID = 'user-form'
 
 /**
@@ -186,10 +202,12 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
   const focusField = (field: CheckedField | undefined) => {
     if (field) requestAnimationFrame(() => fieldRefs.current[field]?.focus())
   }
-  const [serverFieldError, setServerFieldError] = useState<{ field: CheckedField; value: string; text: string } | null>(null)
-  const fieldError = (field: CheckedField): string | undefined =>
-    missing.error(field) ??
-    (serverFieldError?.field === field && serverFieldError.value === form[field] ? serverFieldError.text : undefined)
+  // A server refusal stays beside its field until that field's value changes.
+  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<CheckedField, { value: string; text: string }>>>({})
+  const fieldError = (field: CheckedField): string | undefined => {
+    const server = serverFieldErrors[field]
+    return missing.error(field) ?? (server && server.value === form[field] ? server.text : undefined)
+  }
 
   const delegations = useQuery({
     queryKey: ['users', dealershipId, user?.id, 'text-delegations'],
@@ -207,7 +225,7 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
     setError(null)
     setUserVersion(null)
     missing.reset()
-    setServerFieldError(null)
+    setServerFieldErrors({})
     idempotency.renew()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, user?.id])
@@ -240,17 +258,26 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
   const say = (err: unknown) => {
     // KAN-1180: a schema 422 on a field of this form is said beside it (it
     // goes once the value is changed), never only in the alert above.
-    const refused = err instanceof ApiError && err.status === 422 ? refusedField(err) : null
-    if (refused && (CHECKED_FIELDS as readonly string[]).includes(refused)) {
-      const field = refused as CheckedField
+    // Each refused field gets the sentence for what was wrong with it; a name is said by its error
+    // type (empty or too long), and a type this form has no sentence for goes to the alert above.
+    const said: Partial<Record<CheckedField, { value: string; text: string }>> = {}
+    for (const { field, type } of err instanceof ApiError && err.status === 422 ? refusedFormFields(err) : []) {
       const text =
         field === 'email'
           ? fieldFormatText(t, 'emailAddress')
           : field === 'phone'
             ? fieldFormatText(t, 'phoneE164')
-            : t(`usersAdmin.form.missing.${field}`)
-      setServerFieldError({ field, value: form[field], text })
-      focusField(field)
+            : type === 'string_too_long'
+              ? t('usersAdmin.form.tooLong', { count: NAME_MAX_LENGTH })
+              : type === 'string_too_short' || type === 'missing'
+                ? t(`usersAdmin.form.missing.${field}`)
+                : null
+      if (text) said[field] = { value: form[field], text }
+    }
+    const saidFields = CHECKED_FIELDS.filter((field) => said[field])
+    if (saidFields.length > 0) {
+      setServerFieldErrors(said)
+      focusField(saidFields[0])
       return
     }
     if (err instanceof ApiError && err.status === 409) setError(t('usersAdmin.form.conflict'))
@@ -265,7 +292,7 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
     }
     setSubmitting(true)
     setError(null)
-    setServerFieldError(null)
+    setServerFieldErrors({})
     const accessRoles: AccessRole[] = [form.primaryAccessRole, ...form.additionalAccessRoles.filter((r) => r !== form.primaryAccessRole)]
     try {
       let saved: UserAdminRead
@@ -388,8 +415,8 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             {t('usersAdmin.form.sections.identity')}
           </Text>
           <SimpleGrid cols={2}>
-            <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required error={fieldError('firstName')} ref={(el) => { fieldRefs.current.firstName = el }} />
-            <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required error={fieldError('lastName')} ref={(el) => { fieldRefs.current.lastName = el }} />
+            <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required maxLength={NAME_MAX_LENGTH} error={fieldError('firstName')} ref={(el) => { fieldRefs.current.firstName = el }} />
+            <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required maxLength={NAME_MAX_LENGTH} error={fieldError('lastName')} ref={(el) => { fieldRefs.current.lastName = el }} />
             <TextInput {...hint(t('usersAdmin.fields.email'), editing && user.status !== 'invited' ? t('usersAdmin.fields.emailLocked') : undefined)} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} required disabled={!emailEditable} error={fieldError('email')} ref={(el) => { fieldRefs.current.email = el }} />
             <TextInput label={t('usersAdmin.fields.mobile')} value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} placeholder="+41 79 …" error={fieldError('phone')} ref={(el) => { fieldRefs.current.phone = el }} />
             <TextInput label={t('usersAdmin.fields.directDial')} value={form.directDial} onChange={(e) => set('directDial', e.currentTarget.value)} placeholder="+41 44 …" />

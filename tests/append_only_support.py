@@ -65,8 +65,8 @@ def past_the_refusal(session: Session, table: str) -> Iterator[None]:
     on_postgres = session.get_bind().dialect.name == "postgresql"
     if on_postgres:
         session.execute(text(f"ALTER TABLE {table} DISABLE TRIGGER USER"))
-    try:
-        yield
-    finally:
-        if on_postgres:
-            session.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))
+    # A failing block leaves the transaction aborted: re-enabling there would raise and hide the
+    # test's own error, and the rollback that follows undoes the DISABLE anyway (DDL is transactional).
+    yield
+    if on_postgres:
+        session.execute(text(f"ALTER TABLE {table} ENABLE TRIGGER USER"))

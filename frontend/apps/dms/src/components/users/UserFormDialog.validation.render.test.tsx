@@ -119,4 +119,45 @@ describe('UserFormDialog — the invitation is checked before it is sent (KAN-11
     await user.type(field(dialog, /^E-Mail \(Anmeldung\)/), 'x')
     expect(errorOf(field(dialog, /^E-Mail \(Anmeldung\)/))).toBeNull()
   })
+
+  it('a 422 naming two fields says each at its own field, a too-long name as such', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'POST',
+        match: USERS_POST,
+        handler: () =>
+          status(422, {
+            error: {
+              code: 'unprocessable_entity',
+              message: 'Request validation failed.',
+              details: {
+                errors: [
+                  { type: 'string_too_long', loc: ['body', 'firstName'], msg: 'String should have at most 100 characters' },
+                  { type: 'value_error', loc: ['body', 'email'], msg: 'value is not a valid email address' },
+                ],
+              },
+            },
+          }),
+      },
+    ])
+    renderInvite()
+    const dialog = within(await screen.findByRole('dialog'))
+    await user.type(field(dialog, /^Vorname/), 'Dana')
+    await user.type(field(dialog, /^Nachname/), 'Vogel')
+    await user.type(field(dialog, /^E-Mail \(Anmeldung\)/), 'dana@example.invalid')
+    await user.click(dialog.getByRole('button', { name: i18n.t('usersAdmin.form.invite') }))
+
+    await waitFor(() => expect(errorOf(field(dialog, /^Vorname/))).toBe(i18n.t('usersAdmin.form.tooLong', { count: 100 })))
+    expect(errorOf(field(dialog, /^E-Mail \(Anmeldung\)/))).toBe(i18n.t('apiRefusal.fields.emailAddress'))
+    expect(errorOf(field(dialog, /^Nachname/))).toBeNull()
+  })
+
+  it('a name takes no more than the API\'s 100 characters', async () => {
+    installFakeBackend([])
+    renderInvite()
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(field(dialog, /^Vorname/)).toHaveAttribute('maxlength', '100')
+    expect(field(dialog, /^Nachname/)).toHaveAttribute('maxlength', '100')
+  })
 })
