@@ -436,6 +436,29 @@ def test_contract_document_refuses_a_contract_with_no_vehicle_or_no_price(db_ses
     ) == 0
 
 
+def test_a_cancelled_contract_generates_no_document_and_keeps_the_earlier_ones(db_session):
+    """KAN-1047 (Anto, 2026-12-15, option A): a cancelled contract is closed —
+    it prints no new document; the refusal names its reason (the screen
+    translates it) and the versions printed before stay listed. The same rule
+    as KAN-1034's for a cancelled offer."""
+
+    dealership = _make_dealership(db_session)
+    contract = _bare_contract(tenant_id=dealership.id)
+    db_session.add(contract)
+    db_session.commit()
+    db_session.refresh(contract)
+    generate_contract_document(db_session, contract=contract, actor_id=None)  # printed while pending
+    contract.status = ContractStatus.CANCELLED
+    db_session.commit()
+
+    with pytest.raises(ConflictError) as exc:
+        generate_contract_document(db_session, contract=contract, actor_id=None)
+    assert exc.value.details == {"reason": "contract_cancelled", "contractNumber": "C-000001"}
+    assert count_documents(
+        db_session, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.CONTRACT, owner_id=contract.id
+    ) == 1
+
+
 def test_document_without_a_contact_language_prints_in_the_betriebs_default_never_german(db_session):
     """KAN-104 item 5 (Anto, 2026-11-03, decision 3 A): an offer or contract
     whose contact has no correspondence language prints in the Betrieb's own

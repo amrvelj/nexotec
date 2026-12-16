@@ -550,7 +550,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <DealLeasingContainer deal={contract} patch={patchContract} readOnly />
       )}
 
-      <SalesDocumentsSection ownerType="contract" ownerId={id} />
+      <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} />
       <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
 
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />

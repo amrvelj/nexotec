@@ -119,3 +119,29 @@ def test_a_cancelled_offer_generates_no_document(client, db_session):
     assert refused.json()["error"]["details"]["reason"] == "offer_cancelled"
     listed = client.get(f"/v1/sales/offers/{offer['id']}/documents", headers=_as(seller)).json()["items"]
     assert [d["version"] for d in listed] == [1]
+
+
+def test_a_cancelled_contract_generates_no_document(client, db_session):
+    """KAN-1047 (Anto, 2026-12-15, option A): a cancelled contract is closed —
+    it prints no new document; the 409 names the reason the screen translates,
+    and the documents printed before stay listed."""
+    seller = create_user(client, create_dealership(client))
+    offer = _open_unassigned_offer(client, db_session, seller)
+    contract = client.post("/v1/sales/contracts", json={"offerId": offer["id"]}, headers=_as(seller)).json()
+    printed = client.post(f"/v1/sales/contracts/{contract['id']}/documents", headers=_as(seller))
+    assert printed.status_code == 201, printed.text
+    current = client.get(f"/v1/sales/contracts/{contract['id']}", headers=_as(seller)).json()
+    cancelled = client.post(
+        f"/v1/sales/contracts/{contract['id']}/cancel",
+        json={"reason": "Kunde hat abgesagt."},
+        headers={**_as(seller), "If-Match": str(current["version"])},
+    )
+    assert cancelled.status_code == 200, cancelled.text
+
+    refused = client.post(f"/v1/sales/contracts/{contract['id']}/documents", headers=_as(seller))
+
+    assert refused.status_code == 409, refused.text
+    details = refused.json()["error"]["details"]
+    assert details == {"reason": "contract_cancelled", "contractNumber": contract["contractNumber"]}
+    listed = client.get(f"/v1/sales/contracts/{contract['id']}/documents", headers=_as(seller)).json()["items"]
+    assert [d["version"] for d in listed] == [1]

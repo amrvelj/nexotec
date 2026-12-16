@@ -204,4 +204,58 @@ describe('SalesDocumentsSection — a cancelled offer generates no document (KAN
     expect(await screen.findByText(i18n.t('salesDocuments.offerCancelled'))).toBeInTheDocument()
     expect(screen.queryByText(/no document can be generated/)).not.toBeInTheDocument()
   })
+
+  it('KAN-1047: a cancelled contract disables «Dokument erzeugen» with its reason and keeps the earlier versions', async () => {
+    const backend = installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/sales\/contracts\/k1\/documents$/,
+        handler: () => ({
+          items: [{ id: 'd1', ownerType: 'contract', ownerId: 'k1', version: 1, correspondenceLanguage: 'de', renderedAt: '2026-12-01T10:00:00Z', renderedBy: null, deliveries: [] }],
+          nextCursor: null,
+        }),
+      },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => new Blob(['%PDF'], { type: 'application/pdf' }) },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" contractCancelled />)
+
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
+    expect(screen.getByText(i18n.t('salesDocuments.contractCancelled'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('salesDocuments.version', { version: 1 }))).toBeInTheDocument()
+    expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(0)
+  })
+
+  it('KAN-1047: an offer document is never blocked by the contract flag', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="offer" ownerId="o1" contractCancelled />)
+
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeEnabled()
+  })
+
+  it('KAN-1047: a 409 contract_cancelled (cancelled after the page loaded) says the same sentence, not the API text', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/documents$/,
+        handler: () =>
+          status(409, {
+            error: {
+              code: 'conflict',
+              message: 'Contract C-000001 is cancelled; no document can be generated from it.',
+              details: { reason: 'contract_cancelled', contractNumber: 'C-000001' },
+            },
+          }),
+      },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" />)
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') }))
+
+    expect(await screen.findByText(i18n.t('salesDocuments.contractCancelled'))).toBeInTheDocument()
+    expect(screen.queryByText(/no document can be generated/)).not.toBeInTheDocument()
+  })
 })
