@@ -123,6 +123,12 @@
     "editTitle": "{{name}} bearbeiten",
     "invite": "Einladung senden",
     "conflict": "Dieser Benutzer wurde inzwischen geändert. Schliessen Sie den Dialog und öffnen Sie ihn erneut.",
+    "tooLong": "Höchstens {{count, number}} Zeichen.",
+    "missing": {
+      "firstName": "Geben Sie den Vornamen ein.",
+      "lastName": "Geben Sie den Nachnamen ein.",
+      "email": "Geben Sie die E-Mail-Adresse ein, mit der sich die Person anmeldet."
+    },
     "sections": {
       "identity": "Identität",
       "organisation": "Organisation",

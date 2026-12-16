@@ -20,12 +20,20 @@ import { optionMatchesSearch } from './optionSearch'
 // with …" — one i18n template per `option_relation_type` code (the
 // platform-seeded canonical list, alembic platform/a3d9c1e58f27). Under the
 // content of a chosen pack, `contains` reads «schon in Pack X enthalten»
-// (`inChosenPackage`, KAN-979). Every other type uses its one template on
-// both rows, naming whichever option is the "other" one. That reads right
-// for `excludes` and `not_with`, which hold both ways, but not for the
-// directed types on their target's row: `price_in_combination_with` carries
-// the source's price, so the target would read as if the price were its own
-// (KAN-983).
+// (`inChosenPackage`, KAN-979). The types that hold both ways (`excludes`,
+// `not_with`, `not_in_combination_with`) use their one template on both rows,
+// naming whichever option is the "other" one. The four directed types read
+// from the source's side on the source's row and name the source as the
+// subject on the target's row (KAN-983; Anto, 2026-12-15, option 1): under B,
+// «A kostet mit dieser Option CHF 400», never «CHF 400 in Kombination mit A»,
+// which would make A's price B's.
+const RELATION_ON_TARGET_I18N_KEY: Record<string, string> = {
+  price_in_combination_with: 'priceInCombinationWithOnTarget',
+  becomes_standard_with: 'becomesStandardWithOnTarget',
+  only_with: 'onlyWithOnTarget',
+  only_in_combination_with: 'onlyInCombinationWithOnTarget',
+}
+
 const RELATION_I18N_KEY: Record<string, string> = {
   excludes: 'excludes',
   contains: 'contains',
@@ -308,6 +316,8 @@ export function OptionsTab({
       } else if (r.relationType === 'excludes') {
         if (containsPairs.has(pair) || (option.isIncluded && other.isIncluded)) return
         key = 'excludes'
+      } else if (!fromThisOption && r.relationType in RELATION_ON_TARGET_I18N_KEY) {
+        key = RELATION_ON_TARGET_I18N_KEY[r.relationType]
       } else {
         key = RELATION_I18N_KEY[r.relationType]
       }

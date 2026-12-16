@@ -14,6 +14,7 @@ import type {
 } from '../../../../api/types'
 import { detailsPresent } from '../../test/catalogueDetails'
 import { optionMatchesSearch } from './optionSearch'
+import { formatCurrencyChf } from '../../../../utils/format'
 
 // KAN-43 (C-E) exit criteria 1-3, 5: grouped options with relations
 // inline, a conflicting selection warns and proceeds (never blocks), a
@@ -874,6 +875,69 @@ describe('OptionsTab — relation lines only for the current selection (KAN-979)
     ).toHaveLength(1)
     // the content is ticked, the pack is not: no «schon in» line under it
     expect(within(screen.getByTestId('option-row-opt-child')).queryAllByTestId('option-relation-line')).toHaveLength(0)
+  })
+})
+
+// KAN-983 (Anto, 2026-12-15, option 1): a directed relation reads from the
+// source's side on the source's row and names the source as the subject on
+// its target's row — the target never reads the source's price as its own.
+describe('OptionsTab — a directed relation reads right on both rows (KAN-983)', () => {
+  // Sport seats (A) is the source, Fog lights (B) the target; both chosen, so
+  // each row shows its line (KAN-979).
+  const directed = (relationType: string, priceInCombination: string | null = null): CatalogueOptionRelationRead => ({
+    fromOptionId: SPORT.id,
+    toOptionId: FOG.id,
+    toOptionCode: FOG.optionCode,
+    toOptionDescription: FOG.description,
+    relationType,
+    priceInCombination,
+  })
+  const bothChosen = new Map([[SPORT.id, toInput(SPORT)], [FOG.id, toInput(FOG)]])
+  const lineTexts = (row: string) =>
+    within(screen.getByTestId(row)).queryAllByTestId('option-relation-line').map((el) => el.textContent)
+  const text = (key: string, option: string, price = '') => i18n.t(`configurator.options.relations.${key}`, { option, price })
+
+  it.each([
+    ['price_in_combination_with', 'priceInCombinationWith', '400.00'],
+    ['becomes_standard_with', 'becomesStandardWith', null],
+    ['only_with', 'onlyWith', null],
+    ['only_in_combination_with', 'onlyInCombinationWith', null],
+  ])('%s: the source names the target as today, the target names the source as the subject', (type, key, price) => {
+    renderTab({ spec: buildSpec({ options: [SPORT, FOG], optionRelations: [directed(type, price)] }), selected: bothChosen })
+    const chf = price != null ? formatCurrencyChf(Number(price)) : ''
+
+    expect(lineTexts('option-row-opt-sport')).toEqual([text(key, 'Fog lights', chf)])
+    expect(lineTexts('option-row-opt-fog')).toEqual([text(`${key}OnTarget`, 'Sport seats', chf)])
+    // the source's own wording never appears under the target
+    expect(lineTexts('option-row-opt-fog')).not.toContain(text(key, 'Sport seats', chf))
+  })
+
+  it('the price on the target\'s row is the source\'s: «Sport seats kostet mit dieser Option CHF 400.00»', () => {
+    renderTab({
+      spec: buildSpec({ options: [SPORT, FOG], optionRelations: [directed('price_in_combination_with', '400.00')] }),
+      selected: bothChosen,
+    })
+    const [line] = lineTexts('option-row-opt-fog')
+    expect(line?.startsWith('Sport seats')).toBe(true)
+    expect(line).toContain(formatCurrencyChf(400))
+  })
+
+  it.each(['fr', 'it', 'en'])('the target\'s wording exists in %s and differs from the source\'s', async (lng) => {
+    await i18n.loadLanguages(lng)
+    const fixed = i18n.getFixedT(lng)
+    for (const key of ['priceInCombinationWith', 'becomesStandardWith', 'onlyWith', 'onlyInCombinationWith']) {
+      const onTarget = fixed(`configurator.options.relations.${key}OnTarget`, { option: 'A', price: 'CHF 1.00' })
+      expect(onTarget.startsWith('A')).toBe(true)
+      expect(onTarget).not.toBe(fixed(`configurator.options.relations.${key}`, { option: 'A', price: 'CHF 1.00' }))
+    }
+  })
+
+  it('a relation that holds both ways keeps its one wording on the target\'s row', () => {
+    renderTab({
+      spec: buildSpec({ options: [SPORT, FOG], optionRelations: [directed('not_in_combination_with')] }),
+      selected: bothChosen,
+    })
+    expect(lineTexts('option-row-opt-fog')).toEqual([text('notInCombinationWith', 'Sport seats')])
   })
 })
 

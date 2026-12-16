@@ -55,6 +55,13 @@
       "failed": "The events could not be delivered."
     }
   },
+  "resetGridLayouts": {
+    "menu": "Reset all grid layouts",
+    "title": "Reset all grid layouts?",
+    "body": "The columns, column widths, order and sorting of every list return to the default. Your saved views are kept.",
+    "confirm": "Reset grid layouts",
+    "failed": "The grid layouts could not be reset. Please try again."
+  },
   "sidebar": {
     "mainNavigation": "Main navigation",
     "expandSidebar": "Expand sidebar",

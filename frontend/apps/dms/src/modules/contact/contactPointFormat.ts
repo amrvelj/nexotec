@@ -1,4 +1,5 @@
 import type { FormatField } from '../../utils/fieldRefusal'
+import { isEmailShaped } from '../../shared/emailShape'
 
 /**
  * KAN-951 — the format a phone row and an e-mail row must have, checked
@@ -16,8 +17,6 @@ import type { FormatField } from '../../utils/fieldRefusal'
  */
 export const E164_PATTERN = /^\+[1-9]\d{6,14}$/
 
-// Something before the @, a domain with a dot after it, no whitespace.
-const EMAIL_SHAPE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/
 
 export type ContactPointKind = 'phone' | 'email'
 
@@ -25,7 +24,7 @@ export type ContactPointKind = 'phone' | 'email'
 export function contactPointFormatFault(kind: ContactPointKind, value: string): FormatField | null {
   const trimmed = value.trim()
   if (kind === 'phone') return E164_PATTERN.test(trimmed) ? null : 'phoneE164'
-  return EMAIL_SHAPE.test(trimmed) ? null : 'emailAddress'
+  return isEmailShaped(trimmed) ? null : 'emailAddress'
 }
 
 /** A value a row refuses, carrying the field it names (said by `fieldFormatText`). */

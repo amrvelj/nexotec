@@ -79,7 +79,7 @@ from app.platform.public import (
     render_standard_text,
 )
 from app.sales.i18n import t
-from app.sales.models.contract import FinancingKind, SalesContract
+from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -485,6 +485,14 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
 
 
 def generate_contract_document(db: Session, *, contract: SalesContract, actor_id: uuid.UUID | None) -> SalesDocument:
+    if contract.status == ContractStatus.CANCELLED:
+        # KAN-1047 (Anto, 2026-12-15, option A): a cancelled contract is
+        # closed — no new print of it; the ones made before stay listed. The
+        # same rule as KAN-1034's for a cancelled offer.
+        raise ConflictError(
+            f"Contract {contract.contract_number} is cancelled; no document can be generated from it.",
+            details={"reason": "contract_cancelled", "contractNumber": contract.contract_number},
+        )
     # KAN-67 — a contract with no vehicle or no price is refused by reason,
     # never rendered as an empty document; the same rule confirmation uses.
     require_complete(contract, action="printed")

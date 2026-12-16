@@ -1129,6 +1129,9 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         "/v1/contacts/{contact_id}/external-ids/{external_id_row_id}",
         "/v1/contacts/{contact_id}/vehicles/{party_id}",
         "/v1/me/preferences/{scope}",
+        # KAN-946: «Alle Grid-Layouts zurücksetzen» — the caller's own grid:*
+        # preference rows, never an FK target, as the one-scope delete above.
+        "/v1/me/grid-layouts",
         # KAN-216: a browser's Web Push subscription (push off on one's own
         # device) — a real delete of the user's own child row, bound to a
         # session and never the target of any dropped FK; a revoked session

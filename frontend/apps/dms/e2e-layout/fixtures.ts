@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import type { Page } from '@playwright/test'
 
 import type { UserRead } from '../src/api/types'
@@ -31,8 +33,28 @@ const STAFF_USER: UserRead = {
   updatedAt: '2026-01-01T00:00:00Z',
 }
 
+// The served list-query schemas (`…/grid-schema`), as generated from the backend: a grid on
+// the list-query layer builds its filters from one, and an empty list in its place crashed the
+// Users screen these tests open, sidebar and all (KAN-461 PR-4b moved Users onto it).
+const GRID_SCHEMAS = JSON.parse(readFileSync(new URL('../src/api/gridSchemas.json', import.meta.url), 'utf8')) as Record<
+  string,
+  unknown
+>
+
+function gridSchema(path: string): unknown {
+  const listPath = `/v1${path.replace(/\/grid-schema$/, '')}`
+  const key = Object.keys(GRID_SCHEMAS).find((pattern) =>
+    new RegExp(`^${pattern.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(listPath),
+  )
+  return key ? GRID_SCHEMAS[key] : undefined
+}
+
 function answer(method: string, path: string): unknown {
   if (method !== 'GET') return { ok: true }
+  if (path.endsWith('/grid-schema')) {
+    const schema = gridSchema(path)
+    if (schema) return schema
+  }
   if (path === '/auth/me') {
     return {
       user: STAFF_USER,

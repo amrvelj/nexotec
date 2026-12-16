@@ -1,4 +1,5 @@
-import { usePersistedPreference } from './usePersistedPreference'
+import { api } from '../api/client'
+import { resetPersistedScopes, usePersistedPreference } from './usePersistedPreference'
 import type { ColumnLayoutState, SortSpec } from '@nexotec/ui-kit'
 
 interface GridPreferencesPayload {
@@ -38,4 +39,14 @@ export function useGridPreferences(gridKey: string, moduleDefaults: { sort: Sort
     setColumnLayout: (columnLayout: ColumnLayoutState) => update({ columnLayout }),
     setSort: (sort: SortSpec[]) => update({ sort }),
   }
+}
+
+/**
+ * KAN-946 — the user menu's «Alle Grid-Layouts zurücksetzen» (UI/UX
+ * Specification, «Global reset»): every grid's stored layout and sort go
+ * (`DELETE /v1/me/grid-layouts`, every `grid:*` scope), and each open grid
+ * shows its module default at once. Saved views stay: they are no layout.
+ */
+export function resetAllGridLayouts(): Promise<void> {
+  return resetPersistedScopes('grid:', 'dms.preferences.grid.', () => api.delete('/me/grid-layouts'))
 }

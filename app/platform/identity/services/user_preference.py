@@ -123,3 +123,23 @@ def delete_preference(db: Session, *, user_id: uuid.UUID, scope: str) -> None:
     if pref is not None:
         db.delete(pref)
         db.commit()
+
+
+GRID_SCOPE_PREFIX = "grid:"
+
+
+def delete_grid_layouts(db: Session, *, user_id: uuid.UUID) -> int:
+    """KAN-946 (UI/UX Specification, § User-Level Preference Persistence, «Global reset»): every
+    `grid:*` scope of the caller, deleted in one transaction — each grid shows its module default
+    again. Saved views (`views:*`) and the `ui` scope are not layouts and stay. Idempotent; returns
+    how many scopes went."""
+
+    rows = db.scalars(
+        select(UserPreference).where(
+            UserPreference.user_id == user_id, UserPreference.scope.startswith(GRID_SCOPE_PREFIX, autoescape=True)
+        )
+    ).all()
+    for row in rows:
+        db.delete(row)
+    db.commit()
+    return len(rows)

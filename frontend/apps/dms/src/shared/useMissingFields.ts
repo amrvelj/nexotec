@@ -25,5 +25,6 @@ export function useMissingFields<K extends string>(problems: Record<K, string | 
 
   const reset = useCallback(() => setShown(false), [])
 
-  return { guard, error, reset, shown }
+  // KAN-1180: `problems` lets a long form focus its first refused field after `guard()`.
+  return { guard, error, reset, shown, problems }
 }

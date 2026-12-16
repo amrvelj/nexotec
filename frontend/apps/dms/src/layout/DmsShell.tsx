@@ -29,6 +29,7 @@ import {
   Megaphone,
   FileImage,
   Plug,
+  RotateCcw,
   Receipt,
   Scale,
   ServerCog,
@@ -76,6 +77,7 @@ import { useNavGroupsOpen } from './useNavGroupsOpen'
 import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
 import { formatDocumentTitle } from '../shared/documentTitle'
+import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
 
 /** The ids of the two collapsible groups (KAN-910). */
 const ADMINISTRATION_GROUP = 'administration'
@@ -513,6 +515,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
   const { sidebarCollapsed, uiLanguage, setSidebarCollapsed, setUiLanguage } = useUiPreferencesContext()
   const [switchError, setSwitchError] = useState<string | null>(null)
+  // KAN-946 — «Alle Grid-Layouts zurücksetzen» asks first (UI/UX Specification, «Global reset»).
+  const [resetGridsOpen, setResetGridsOpen] = useState(false)
 
   // KAN-223 (Q2 A): the status indicator is the active Betrieb's managers'
   // only — a salesperson cannot fix a bank account or a domain.
@@ -636,6 +640,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
         accountEntries: [
           { label: t('shell.sidebar.accountSecurity'), href: '/account/profile', icon: ShieldCheck },
           { label: t('shell.nav.status'), href: STATUS_PATH, icon: Activity },
+          // KAN-946 (§ Sidebar: «profile, preferences, reset all grid layouts and sign out»).
+          { label: t('shell.resetGridLayouts.menu'), icon: RotateCcw, onSelect: () => setResetGridsOpen(true) },
         ],
         accountIndicator: statusIndicator,
         labels: {
@@ -724,6 +730,7 @@ function DmsShellInner({ children }: { children: ReactNode }) {
           </Alert>
         )}
         {children}
+        <ResetGridLayoutsDialog opened={resetGridsOpen} onClose={() => setResetGridsOpen(false)} />
       </OverlayProvider>
     </AppShell>
   )
