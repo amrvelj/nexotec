@@ -51,6 +51,8 @@ describe('UserFormDialog — the invitation is checked before it is sent (KAN-11
     expect(errorOf(field(dialog, /^Nachname/))).toBe(i18n.t('usersAdmin.form.missing.lastName'))
     expect(errorOf(field(dialog, /^E-Mail \(Anmeldung\)/))).toBe(i18n.t('usersAdmin.form.missing.email'))
     expect(field(dialog, /^Vorname/)).toHaveAttribute('aria-invalid', 'true')
+    // the dialog is long: the first refused field takes the focus, so it is in view
+    await waitFor(() => expect(field(dialog, /^Vorname/)).toHaveFocus())
     expect(backend.callsTo(USERS_POST, 'POST')).toHaveLength(0)
   })
 
@@ -67,6 +69,7 @@ describe('UserFormDialog — the invitation is checked before it is sent (KAN-11
 
     expect(errorOf(field(dialog, /^E-Mail \(Anmeldung\)/))).toBe(i18n.t('apiRefusal.fields.emailAddress'))
     expect(errorOf(field(dialog, /^Vorname/))).toBeNull()
+    await waitFor(() => expect(field(dialog, /^E-Mail \(Anmeldung\)/)).toHaveFocus())
     expect(backend.callsTo(USERS_POST, 'POST')).toHaveLength(0)
   })
 

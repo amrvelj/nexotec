@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -181,6 +181,11 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
           : fieldFormatText(t, 'emailAddress'),
     phone: undefined,
   })
+  // The dialog is long: a refused field is focused (and so scrolled into view), the first in form order.
+  const fieldRefs = useRef<Partial<Record<CheckedField, HTMLInputElement | null>>>({})
+  const focusField = (field: CheckedField | undefined) => {
+    if (field) requestAnimationFrame(() => fieldRefs.current[field]?.focus())
+  }
   const [serverFieldError, setServerFieldError] = useState<{ field: CheckedField; value: string; text: string } | null>(null)
   const fieldError = (field: CheckedField): string | undefined =>
     missing.error(field) ??
@@ -245,6 +250,7 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             ? fieldFormatText(t, 'phoneE164')
             : t(`usersAdmin.form.missing.${field}`)
       setServerFieldError({ field, value: form[field], text })
+      focusField(field)
       return
     }
     if (err instanceof ApiError && err.status === 409) setError(t('usersAdmin.form.conflict'))
@@ -253,7 +259,10 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
   }
 
   const submit = async () => {
-    if (!missing.guard()) return
+    if (!missing.guard()) {
+      focusField(CHECKED_FIELDS.find((field) => missing.problems[field] !== undefined))
+      return
+    }
     setSubmitting(true)
     setError(null)
     setServerFieldError(null)
@@ -379,10 +388,10 @@ export function UserFormDialog({ opened, onClose, dealershipId, user, locations,
             {t('usersAdmin.form.sections.identity')}
           </Text>
           <SimpleGrid cols={2}>
-            <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required error={fieldError('firstName')} />
-            <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required error={fieldError('lastName')} />
-            <TextInput {...hint(t('usersAdmin.fields.email'), editing && user.status !== 'invited' ? t('usersAdmin.fields.emailLocked') : undefined)} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} required disabled={!emailEditable} error={fieldError('email')} />
-            <TextInput label={t('usersAdmin.fields.mobile')} value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} placeholder="+41 79 …" error={fieldError('phone')} />
+            <TextInput label={t('usersAdmin.fields.firstName')} value={form.firstName} onChange={(e) => set('firstName', e.currentTarget.value)} required error={fieldError('firstName')} ref={(el) => { fieldRefs.current.firstName = el }} />
+            <TextInput label={t('usersAdmin.fields.lastName')} value={form.lastName} onChange={(e) => set('lastName', e.currentTarget.value)} required error={fieldError('lastName')} ref={(el) => { fieldRefs.current.lastName = el }} />
+            <TextInput {...hint(t('usersAdmin.fields.email'), editing && user.status !== 'invited' ? t('usersAdmin.fields.emailLocked') : undefined)} type="email" value={form.email} onChange={(e) => set('email', e.currentTarget.value)} required disabled={!emailEditable} error={fieldError('email')} ref={(el) => { fieldRefs.current.email = el }} />
+            <TextInput label={t('usersAdmin.fields.mobile')} value={form.phone} onChange={(e) => set('phone', e.currentTarget.value)} placeholder="+41 79 …" error={fieldError('phone')} ref={(el) => { fieldRefs.current.phone = el }} />
             <TextInput label={t('usersAdmin.fields.directDial')} value={form.directDial} onChange={(e) => set('directDial', e.currentTarget.value)} placeholder="+41 44 …" />
             <TextInput label={t('usersAdmin.fields.employeeNumber')} value={form.employeeNumber} onChange={(e) => set('employeeNumber', e.currentTarget.value)} />
           </SimpleGrid>

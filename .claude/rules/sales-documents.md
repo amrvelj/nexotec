@@ -21,6 +21,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   language** with the seller-only margin panel beside it, never on it
   (`test_margin_never_in_rendered_document.py`). No contact language: the Betrieb's own default
   (Contacts FR-13), never a silent German.
+- **A cancelled deal prints no new document** (KAN-1034 the offer, `offer_cancelled`; KAN-1047 the
+  contract, `contract_cancelled`; Anto, 2026-12-15): 409 with its reason, «Dokument erzeugen» disabled
+  with it on the page; the versions printed before stay listed and open.
 - **The wording is the Betrieb's standard text**: offer intro and footer, contract footer, through
   `platform.public.render_standard_text` with Sales' facts; a token Sales cannot fill fails the
   generation before anything is written. Sales holds no text column (ADR-051,
