@@ -35,10 +35,12 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - **The conditions ADR-377 (3) adds, server side (KAN-1204, UIR-01 PR 1):** a field's one filter may be a set (`in`:
   an enum's codes by commas, a text's values as a JSON array — a value may hold a comma; ≤ `MAX_SET_VALUES`), both
   bounds (`between`, inclusive; a date also `atLeast`/`atMost`, whole days in the session zone) or «Nur leere»
-  (`isEmpty`: no value, or an empty text; never offered on a NOT NULL non-text column). A bound drops a record without a
-  value; `notEquals`/`isNot` keep it. A derived column's `filter_builder` is never asked for a set or a day bound — the
-  layer composes them from its `equals`, `after` and `before` — and offers `isEmpty` only by naming it in `operators`.
-  The kit offers none of them until UIR-01 PR 3 (`filterFieldsFromGridSchema` narrows them away).
+  (`isEmpty`: no value, or an empty text; offered only on a mapped column that is nullable or a text — never on a
+  worked-out expression). A bound drops a record without a value; `notEquals`/`isNot` keep it. A derived column's
+  `filter_builder` is never asked for a set or a day bound — the layer composes them from its `equals`, `after` and
+  `before` — and offers `isEmpty` only by naming it in `operators`. **Applied, not yet served:** `grid_schema` leaves them
+  out (`NOT_YET_SERVED`) until the kit's editor offers them in UIR-01 PR 3, which empties the set; the SPA guard
+  `grid-filters-are-applied.test.ts` then holds the editor to every one.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
   KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; more in PR-3…4) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. The workshop

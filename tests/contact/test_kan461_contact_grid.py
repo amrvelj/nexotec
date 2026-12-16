@@ -42,7 +42,7 @@ from app.contact.services.projections import compute_contact_projections_batch
 from app.contact.services.roles import CUSTOMER_LIFECYCLE_STATUSES
 from app.core.auth import AccessRole
 from app.core.base import utcnow
-from app.core.list_query import OPERATORS_BY_TYPE
+from app.core.list_query import NOT_YET_SERVED, OPERATORS_BY_TYPE
 from app.core.text_collation import is_plain_text_column
 from tests.cross_context.test_grid_exclusion_filters import _headers
 from tests.text_sort_support import text_sort_order
@@ -152,7 +152,7 @@ def test_the_grid_schema_serves_the_registry(client):
     fields = {field["field"]: field for field in response.json()["fields"]}
     assert list(fields) == list(SPECS)
     assert fields["creditLimit"] == {
-        "field": "creditLimit", "type": "money", "operators": list(OPERATORS_BY_TYPE["money"]), "sortable": True,
+        "field": "creditLimit", "type": "money", "operators": [op for op in OPERATORS_BY_TYPE["money"] if ("money", op) not in NOT_YET_SERVED], "sortable": True,
         "labelKey": "contactsList.columns.creditLimit", "defaultVisible": False, "options": None,
     }
     assert fields["language"]["options"] == [

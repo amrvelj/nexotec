@@ -5,12 +5,16 @@ import { radius, shadow, slate, spacing, typography, white, zIndex } from "../to
 /** ADR-378 (2): the process's one act. Pale until `ready`, never disabled:
  * pressed too early the bar says what is missing (its `missingLabel`, as an
  * alert) and `onNotReady` takes the user there. */
+/** How pale the main action is until ready: still legible, plainly not the moment yet. */
+const PALE = 0.55;
+
 export interface ProcessMainAction {
   label: ReactNode;
   ready: boolean;
   onClick: () => void;
-  /** Called instead of `onClick` while not ready: scroll or focus to what is missing. */
-  onNotReady?: () => void;
+  /** Called instead of `onClick` while not ready: scroll or focus to what is missing
+   * (ADR-378 (2): «goes there» — required, so no process forgets it). */
+  onNotReady: () => void;
   loading?: boolean;
 }
 
@@ -50,8 +54,12 @@ export interface StickyActionFooterProps {
  *
  * At the bottom of the window: the bar is sticky at the bottom of the page's
  * scroll area, so it stays in view while a long guide scrolls under it and
- * never covers the side navigation (a `position: fixed` bar would). On a
- * narrow window the words wrap onto their own line above the buttons.
+ * never covers the side navigation (a `position: fixed` bar would), and it
+ * takes the free height above it (`margin-top: auto`), so on a short page it
+ * still sits at the bottom of the window — the process page lays its parts
+ * out as a column that fills the window, as each page UIR-05 moves onto the
+ * bar does. On a narrow window the words wrap onto their own line above the
+ * buttons.
  *
  * WP-8 PR-2 introduced it as the generation workspace's bottom bar; KAN-305 —
  * it carries its own stacking level (`zIndex.stickyBar`): the content
@@ -67,20 +75,21 @@ export function StickyActionFooter({
   primaryDisabledReason,
 }: StickyActionFooterProps) {
   const missingId = useId();
-  // Pressed too early: the words become an alert, so a screen reader hears them too.
-  const [announced, setAnnounced] = useState(false);
+  // Pressed too early: the words become an alert, so a screen reader hears them too; each
+  // press mounts it anew, so a second early press is announced again.
+  const [announced, setAnnounced] = useState(0);
   const hasMissing = missingLabel !== undefined && missingLabel !== null && missingLabel !== false;
-  const shownAsAlert = announced && hasMissing && mainAction !== undefined && !mainAction.ready;
+  const shownAsAlert = announced > 0 && hasMissing && mainAction !== undefined && !mainAction.ready;
 
   const pressMain = () => {
     if (!mainAction) return;
     if (mainAction.ready) {
-      setAnnounced(false);
+      setAnnounced(0);
       mainAction.onClick();
       return;
     }
-    setAnnounced(true);
-    mainAction.onNotReady?.();
+    setAnnounced((count) => count + 1);
+    mainAction.onNotReady();
   };
 
   return (
@@ -89,6 +98,7 @@ export function StickyActionFooter({
       style={{
         position: "sticky",
         bottom: 0,
+        marginTop: "auto",
         zIndex: zIndex.stickyBar,
         display: "flex",
         flexWrap: "wrap",
@@ -103,6 +113,7 @@ export function StickyActionFooter({
     >
       {exitAction !== undefined && <span style={{ flex: "0 0 auto" }}>{exitAction}</span>}
       <span
+        key={shownAsAlert ? `alert-${announced}` : "words"}
         id={missingId}
         role={shownAsAlert ? "alert" : undefined}
         style={{
@@ -130,7 +141,7 @@ export function StickyActionFooter({
             onClick={pressMain}
             aria-describedby={hasMissing && !mainAction.ready ? missingId : undefined}
             // Pale, never disabled (ADR-378 (2)): it still takes the press and the focus.
-            style={mainAction.ready ? undefined : { opacity: 0.55 }}
+            style={mainAction.ready ? undefined : { opacity: PALE }}
           >
             {mainAction.label}
           </Button>

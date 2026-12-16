@@ -15,7 +15,7 @@ import uuid
 import pytest
 
 from app.core.auth import AccessRole
-from app.core.list_query import MAX_SET_VALUES, ColumnSpec, filter_clause, parse_filters
+from app.core.list_query import MAX_SET_VALUES, NOT_YET_SERVED, ColumnSpec, filter_clause, grid_schema, parse_filters
 from app.core.relative_dates import start_of_day
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItem, StockItemCondition
 from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS
@@ -121,9 +121,31 @@ def test_a_malformed_set_or_bound_is_refused_with_its_reason(client, cars, predi
 
 def test_nur_leere_is_not_offered_on_a_column_that_always_holds_a_value():
     specs = {spec.api_name: spec for spec in STOCK_ITEM_COLUMNS}
+    assert "isEmpty" in specs["expectedDelivery"].allowed_operators  # a nullable column
     assert "isEmpty" not in specs["condition"].allowed_operators  # NOT NULL enum
     assert "isEmpty" in specs["stockNumber"].allowed_operators  # a NOT NULL text may still be empty
     assert "isEmpty" not in specs["ageingBucket"].allowed_operators  # derived: its builder does not answer it
+
+
+def test_nur_leere_is_not_offered_on_a_worked_out_expression():
+    """A CASE over a NOT NULL status (the Sales list's `status`) never finds an empty record: a
+    worked-out expression is not offered «Nur leere» unless its spec names it."""
+
+    from app.sales.services.deal_grid import DEAL_COLUMNS
+
+    status = next(spec for spec in DEAL_COLUMNS if spec.api_name == "status")
+    assert status.filter_builder is None and "isEmpty" not in status.allowed_operators
+
+
+def test_the_schema_serves_the_new_conditions_only_once_the_kit_offers_them():
+    """Applied now, served from UIR-01 PR 3: the SPA's guard holds every served condition to an
+    offered one, and the kit offers none of them yet."""
+
+    served = {field.field: field.operators for field in grid_schema(STOCK_ITEM_COLUMNS).fields}
+    assert "in" not in served["locationLabel"] and "isEmpty" not in served["locationLabel"]
+    assert {"atLeast", "atMost", "between", "isEmpty"}.isdisjoint(served["purchaseDate"])
+    assert {"atLeast", "atMost", "between"} <= set(served["odometerKm"])  # served before KAN-1204
+    assert ("text", "in") in NOT_YET_SERVED
 
 
 def test_a_derived_column_answers_the_new_conditions_through_its_own_builder():

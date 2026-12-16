@@ -19,7 +19,7 @@ from sqlalchemy import inspect
 
 from app.core.auth import AccessRole
 from app.core.base import utcnow
-from app.core.list_query import OPERATORS_BY_TYPE
+from app.core.list_query import NOT_YET_SERVED, OPERATORS_BY_TYPE
 from app.core.text_collation import is_plain_text_column
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemRead
@@ -68,16 +68,15 @@ def test_the_grid_schema_serves_the_registry(client):
     fields = {field["field"]: field for field in response.json()["fields"]}
     assert set(fields) == set(SPECS)
     assert fields["listPrice"] == {
-        "field": "listPrice", "type": "money", "operators": list(OPERATORS_BY_TYPE["money"]), "sortable": True,
+        "field": "listPrice", "type": "money",
+        # KAN-1204: what is applied but served only from UIR-01 PR 3 is left out (`NOT_YET_SERVED`).
+        "operators": [op for op in OPERATORS_BY_TYPE["money"] if ("money", op) not in NOT_YET_SERVED], "sortable": True,
         "labelKey": "stockList.columns.listPrice", "defaultVisible": False, "options": None,
     }
     assert fields["condition"]["options"] == [
         {"value": code.value, "labelKey": f"stockEnums.condition.{code.value}"} for code in StockItemCondition
     ]
-    assert fields["updatedAt"]["operators"][-6:] == ["on", "before", "after", "atLeast", "atMost", "between"]
-    # KAN-1204 (ADR-377): «Nur leere» only where a car can lack the value — never a NOT NULL column.
-    assert "isEmpty" not in fields["updatedAt"]["operators"]
-    assert fields["expectedDelivery"]["operators"][-1] == "isEmpty"
+    assert fields["updatedAt"]["operators"][-3:] == ["on", "before", "after"]
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
         "stockNumber", "vehicleLabel", "condition", "lifecycleStatus", "reservationState", "odometerKm",
         "effectivePrice", "updatedAt",

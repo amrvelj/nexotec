@@ -139,6 +139,26 @@ describe("StickyActionFooter — the process bar (ADR-378)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Es fehlt noch: Kunde");
   });
 
+  it("says it again on a second early press", async () => {
+    render(bar());
+    const main = screen.getByRole("button", { name: "Offerte erstellen" });
+    await userEvent.click(main);
+    const first = screen.getByRole("alert");
+
+    await userEvent.click(main);
+
+    expect(screen.getByRole("alert")).not.toBe(first);
+    expect(screen.getByRole("alert")).toHaveTextContent("Es fehlt noch: Kunde");
+  });
+
+  it("takes the free height above it, so a short page still has it at the bottom", () => {
+    const { container } = render(bar());
+    const processBar = container.querySelector("[data-process-bar]") as HTMLElement;
+    expect(processBar.style.marginTop).toBe("auto");
+    expect(processBar.style.position).toBe("sticky");
+    expect(processBar.style.bottom).toBe("0px");
+  });
+
   it("acts once ready, and is no longer pale", async () => {
     const onClick = vi.fn();
     const onNotReady = vi.fn();

@@ -101,6 +101,17 @@ _COMPOSED = {
 }
 MAX_SET_VALUES = 50
 
+# Applied, not yet served (KAN-1204, UIR-01 PR 1): the grid schema leaves out the conditions
+# ADR-377 added until the kit's filter editor offers them (UIR-01 PR 3), because the SPA's
+# `grid-filters-are-applied.test.ts` holds every served condition to an offered one. A request
+# that names one is applied all the same; PR 3 empties this set, and the guard then holds the
+# editor to all of them.
+NOT_YET_SERVED: frozenset[tuple[str, str]] = frozenset({
+    ("text", "in"),
+    *((kind, op) for kind in ("date", "datetime") for op in ("atLeast", "atMost", "between")),
+    *((kind, IS_EMPTY) for kind in OPERATORS_BY_TYPE),
+})
+
 # The conditions that carry no value of their own.
 _VALUELESS = frozenset({"today", "thisWeek", "thisMonth", "thisYear", IS_EMPTY})
 _PERIOD_OF = {"today": "day", "thisWeek": "week", "thisMonth": "month", "thisYear": "year"}
@@ -178,18 +189,19 @@ class ColumnSpec:
         return tuple(op for op in OPERATORS_BY_TYPE[self.value_type] if op != IS_EMPTY or self._can_be_empty())
 
     def _can_be_empty(self) -> bool:
-        """«Nur leere» is offered where a record can lack the value: never on a
+        """«Nur leere» is offered where a record can lack the value: on a mapped
+        column that is nullable, or a text (an empty one counts). Never on a
         derived column (its builder does not answer it unless `operators` names
-        it), never on a NOT NULL column other than text (a text may be empty)."""
+        it) nor on a worked-out expression."""
 
         if self.filter_builder is not None or self.column is None:
             return False
-        if self.value_type == "text":
-            return True
         columns = getattr(getattr(self.column, "property", None), "columns", None)
-        if columns and len(columns) == 1 and isinstance(columns[0], Column):
-            return bool(columns[0].nullable)
-        return True
+        if not (columns and len(columns) == 1 and isinstance(columns[0], Column)):
+            # A worked-out expression (a CASE, a coalesce, an IS NULL): whether it can be empty is
+            # not known here, and offering a condition that always finds nothing misleads.
+            return False
+        return self.value_type == "text" or bool(columns[0].nullable)
 
     @property
     def enum_codes(self) -> tuple[str, ...]:
@@ -245,7 +257,11 @@ def grid_schema(registry: Registry) -> GridSchemaRead:
                 type=spec.value_type,
                 # KAN-872 PR-3: a column whose figure this request withholds offers neither (the
                 # list refuses both, `_refuse_withheld`), so the grid never offers what it refuses.
-                operators=[] if _withheld(spec) else list(spec.allowed_operators),
+                operators=(
+                    []
+                    if _withheld(spec)
+                    else [op for op in spec.allowed_operators if (spec.value_type, op) not in NOT_YET_SERVED]
+                ),
                 sortable=spec.sortable and not _withheld(spec),
                 label_key=spec.label_key,
                 default_visible=spec.default_visible,
