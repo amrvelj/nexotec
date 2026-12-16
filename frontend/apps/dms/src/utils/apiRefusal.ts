@@ -295,6 +295,8 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-928 — «Wieder öffnen» on a cancelled contract.
       'contract_not_cancelled',
       'contract_signed_before_cancel',
+      // KAN-1047 — «Dokument erzeugen» on a cancelled contract.
+      'contract_cancelled',
       'page_invalid',
       'passkey_key_not_accepted',
       'passkey_not_verified',
