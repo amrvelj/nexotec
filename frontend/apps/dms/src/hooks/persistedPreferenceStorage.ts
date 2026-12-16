@@ -29,3 +29,18 @@ export function writeLocalMirror<T>(storageKey: string, value: T): void {
     // still reaches the server via the debounced PUT either way.
   }
 }
+
+/** KAN-946 — removes every local mirror whose key starts with `prefix` (the
+ * global grid reset); a blocked localStorage is no failure here either. */
+export function clearLocalMirrors(prefix: string): void {
+  try {
+    const keys: string[] = []
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i)
+      if (key?.startsWith(prefix)) keys.push(key)
+    }
+    for (const key of keys) localStorage.removeItem(key)
+  } catch {
+    // nothing to clear where nothing could be stored
+  }
+}

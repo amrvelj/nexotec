@@ -55,6 +55,13 @@
       "failed": "Non è stato possibile recapitare gli eventi."
     }
   },
+  "resetGridLayouts": {
+    "menu": "Ripristina tutti i layout delle griglie",
+    "title": "Ripristinare tutti i layout delle griglie?",
+    "body": "Colonne, larghezze, ordine e ordinamento di ogni elenco tornano allo standard. Le Sue viste salvate restano invariate.",
+    "confirm": "Ripristina i layout",
+    "failed": "Non è stato possibile ripristinare i layout delle griglie. Riprovi."
+  },
   "sidebar": {
     "mainNavigation": "Navigazione principale",
     "expandSidebar": "Espandi la barra laterale",

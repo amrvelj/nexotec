@@ -55,6 +55,13 @@
       "failed": "Les événements n'ont pas pu être distribués."
     }
   },
+  "resetGridLayouts": {
+    "menu": "Réinitialiser toutes les dispositions de grille",
+    "title": "Réinitialiser toutes les dispositions de grille ?",
+    "body": "Les colonnes, leurs largeurs, leur ordre et le tri de chaque liste reviennent à la valeur par défaut. Vos vues enregistrées sont conservées.",
+    "confirm": "Réinitialiser les dispositions",
+    "failed": "Les dispositions de grille n’ont pas pu être réinitialisées. Veuillez réessayer."
+  },
   "sidebar": {
     "mainNavigation": "Navigation principale",
     "expandSidebar": "Déplier la barre latérale",

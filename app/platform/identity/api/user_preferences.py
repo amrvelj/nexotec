@@ -86,3 +86,16 @@ def delete_my_preference(
 ) -> Response:
     user_preference_service.delete_preference(db, user_id=principal.user_id, scope=scope)
     return Response(status_code=204)
+
+
+@router.delete("/me/grid-layouts", status_code=204)
+def reset_my_grid_layouts(
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> Response:
+    """KAN-946 — the user menu's «Alle Grid-Layouts zurücksetzen» (UI/UX Specification, «Global
+    reset»): deletes every `grid:*` scope of the caller, nobody else's; saved views and the `ui`
+    scope stay. Idempotent."""
+
+    user_preference_service.delete_grid_layouts(db, user_id=principal.user_id)
+    return Response(status_code=204)

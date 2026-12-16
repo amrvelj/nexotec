@@ -564,11 +564,19 @@ export function Sidebar({
               <Menu.Divider />
               {(accountEntries ?? []).map((entry) => {
                 const EntryIcon = entry.icon;
+                const href = entry.href;
+                if (href === undefined) {
+                  return (
+                    <Menu.Item key={entry.label} leftSection={<EntryIcon size={16} />} onClick={entry.onSelect}>
+                      {entry.label}
+                    </Menu.Item>
+                  );
+                }
                 return (
                   <Menu.Item
-                    key={entry.href}
+                    key={href}
                     leftSection={<EntryIcon size={16} />}
-                    renderRoot={(props) => <Link to={entry.href} {...props} />}
+                    renderRoot={(props) => <Link to={href} {...props} />}
                   >
                     {entry.label}
                   </Menu.Item>

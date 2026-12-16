@@ -55,6 +55,13 @@
       "failed": "Die Ereignisse konnten nicht zugestellt werden."
     }
   },
+  "resetGridLayouts": {
+    "menu": "Alle Grid-Layouts zurücksetzen",
+    "title": "Alle Grid-Layouts zurücksetzen?",
+    "body": "Spalten, Spaltenbreiten, Reihenfolge und Sortierung jeder Liste kehren zum Standard zurück. Ihre gespeicherten Ansichten bleiben erhalten.",
+    "confirm": "Grid-Layouts zurücksetzen",
+    "failed": "Die Grid-Layouts konnten nicht zurückgesetzt werden. Versuchen Sie es erneut."
+  },
   "sidebar": {
     "mainNavigation": "Hauptnavigation",
     "expandSidebar": "Seitenleiste ausklappen",
