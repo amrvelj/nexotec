@@ -188,7 +188,12 @@ export function VehicleDetailPage() {
     void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', id, 'accessories'] })
   }
 
-  const invalidatePlates = () => void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', id, 'plates'] })
+  // The header's current plate (KAN-1129) is part of the car's own read: a plate recorded or
+  // ended refreshes the list and that read, nothing else of the car.
+  const invalidatePlates = () => {
+    void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', id, 'plates'] })
+    void queryClient.invalidateQueries({ queryKey: ['vehicle-mdm', id], exact: true })
+  }
 
   const recordPlate = async (request: RecordPlateRequest) => {
     const path = `/vehicle-mdm/${id}/plates`
@@ -311,6 +316,18 @@ export function VehicleDetailPage() {
         businessKey={carName ? `${vehicle.vehicleNumber} · ${vehicle.vin}` : vehicle.vin}
         badges={
           <>
+            {/* KAN-1129 (ADR-361): the car's current Kontrollschild, shown where the car is. */}
+            {vehicle.currentPlate && (
+              <Badge
+                variant="outline"
+                color="dark"
+                data-testid="vehicle-header-plate"
+                aria-label={`${t('vehicleDetail.header.currentPlate')} ${vehicle.currentPlate}`}
+                title={t('vehicleDetail.header.currentPlate')}
+              >
+                {vehicle.currentPlate}
+              </Badge>
+            )}
             <Badge variant="light">{t(`vehiclesList.status.${vehicle.vehicleStatus}`)}</Badge>
             <Badge variant="light" color={vehicle.catalogueMatchStatus === 'matched' ? 'grape' : 'gray'}>
               {t(`vehiclesList.matchStatus.${vehicle.catalogueMatchStatus}`)}

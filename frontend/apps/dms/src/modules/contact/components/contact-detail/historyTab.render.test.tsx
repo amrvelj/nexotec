@@ -215,8 +215,8 @@ describe('HistoryTab — empty fields are not listed and dates are formatted (KA
       }),
     ])
     // 10:00 UTC is 00:00 in Honolulu (UTC−10).
-    expect(screen.getByText(/— → 01\.10\.2026, 00:00/)).toBeInTheDocument()
-    expect(screen.getByText(/— → 06\.03\.2026, 03:30/)).toBeInTheDocument()
+    expect(screen.getByText(/— → 01\.10\.2026 00:00/)).toBeInTheDocument()
+    expect(screen.getByText(/— → 06\.03\.2026 03:30/)).toBeInTheDocument()
     expect(screen.queryByText(/2026-10-01T/)).not.toBeInTheDocument()
     expect(screen.queryByText(/2026-03-06T/)).not.toBeInTheDocument()
     // effectiveFrom did not change: not listed.

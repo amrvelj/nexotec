@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import type { Page } from '@playwright/test'
 
-import type { UserRead } from '../src/api/types'
+import type { ReferenceValueBatch, UserRead } from '../src/api/types'
 
 // KAN-986: the API as a staff session sees it, answered in the page — the
 // layout lane needs the shell, not the data. A staff user (`platform_admin`)
@@ -49,8 +49,18 @@ function gridSchema(path: string): unknown {
   return key ? GRID_SCHEMAS[key] : undefined
 }
 
-function answer(method: string, path: string): unknown {
+// KAN-1216: the reference-values batch (`GET /reference-data?listCodes=…`, KAN-940) in its own
+// shape — each list asked for, with no values. The generic list answer below carries no `lists`,
+// and the batch's reader threw on it («Cannot read properties of undefined (reading 'map')»,
+// an unhandled rejection on every layout run).
+function referenceValueBatch(search: URLSearchParams): ReferenceValueBatch {
+  const codes = (search.get('listCodes') ?? '').split(',').filter(Boolean)
+  return { lists: codes.map((listCode) => ({ listCode, items: [] })), unknownListCodes: [] }
+}
+
+function answer(method: string, path: string, search: URLSearchParams): unknown {
   if (method !== 'GET') return { ok: true }
+  if (path === '/reference-data') return referenceValueBatch(search)
   if (path.endsWith('/grid-schema')) {
     const schema = gridSchema(path)
     if (schema) return schema
@@ -76,7 +86,8 @@ function answer(method: string, path: string): unknown {
 export async function serveStaffSession(page: Page): Promise<void> {
   await page.route('**/v1/**', async (route) => {
     const request = route.request()
-    const path = new URL(request.url()).pathname.replace(/^\/v1/, '')
-    await route.fulfill({ json: answer(request.method(), path) })
+    const url = new URL(request.url())
+    const path = url.pathname.replace(/^\/v1/, '')
+    await route.fulfill({ json: answer(request.method(), path, url.searchParams) })
   })
 }

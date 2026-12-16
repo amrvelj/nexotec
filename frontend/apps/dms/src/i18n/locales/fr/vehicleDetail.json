@@ -10,7 +10,8 @@
     "recordAccessory": "Saisir un accessoire",
     "resync": "Actualiser depuis le catalogue",
     "resyncDisabledReason": "Pas encore disponible",
-    "recordPlate": "Saisir une plaque"
+    "recordPlate": "Saisir une plaque",
+    "currentPlate": "Plaque"
   },
   "errors": {
     "somethingWentWrong": "Une erreur est survenue."

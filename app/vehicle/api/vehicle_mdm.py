@@ -176,7 +176,8 @@ def create_vehicle(
 def _detail(db: Session, vehicle: VehicleMdm, principal: Principal) -> VehicleMdmDetailRead:
     """KAN-667: the record, and the stock car of the caller's own Betrieb
     (the token's tenant, never a parameter) that holds it — another
-    Betrieb's stock is never named (rule 7)."""
+    Betrieb's stock is never named (rule 7). KAN-1129: and its current plate
+    in the caller's group's register (the token's group), for the header."""
 
     held = held_stock_item(db, tenant_id=principal.tenant_id, vehicle_id=vehicle.id)
     read = VehicleMdmRead.model_validate(vehicle, from_attributes=True)
@@ -184,6 +185,9 @@ def _detail(db: Session, vehicle: VehicleMdm, principal: Principal) -> VehicleMd
         **read.model_dump(),
         stock_item=(
             VehicleStockItemLink(id=held.stock_item_id, stock_number=held.stock_number) if held is not None else None
+        ),
+        current_plate=plate_service.current_plates(db, group_id=principal.group_id, vehicle_ids=[vehicle.id]).get(
+            vehicle.id
         ),
     )
 

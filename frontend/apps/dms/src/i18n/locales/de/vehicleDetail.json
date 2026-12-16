@@ -10,7 +10,8 @@
     "recordAccessory": "Zubehör erfassen",
     "resync": "Aus dem Katalog aktualisieren",
     "resyncDisabledReason": "Noch nicht verfügbar",
-    "recordPlate": "Kontrollschild erfassen"
+    "recordPlate": "Kontrollschild erfassen",
+    "currentPlate": "Kontrollschild"
   },
   "errors": {
     "somethingWentWrong": "Etwas ist schiefgelaufen."
