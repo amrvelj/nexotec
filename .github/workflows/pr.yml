@@ -142,8 +142,17 @@ jobs:
       - name: import-linter (context seams)
         if: ${{ !cancelled() }}
         run: lint-imports
+      # Docker Hub refuses anonymous pulls from GitHub's shared runners at random (429 Too Many
+      # Requests on the token request; PR #600 failed three runs on it, 16.12.2026). BuildKit and
+      # the Dockerfile's base images (node, python) are pulled through Google's public Docker Hub
+      # mirror instead: the same images, no anonymous Docker Hub limit.
       - uses: docker/setup-buildx-action@v3
         if: ${{ !cancelled() }}
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # The same build as `docker build -t dms-platform:ci .`, starting from the layers the
       # nightly run cached on main (KAN-908); a layer the PR changes is rebuilt.
       - name: docker build
