@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
@@ -23,6 +23,23 @@ const ACTION_COLUMN_WIDTH = 48;
 const UNSIZED_MIN_WIDTH = 120;
 /** A header cell's horizontal padding (`spacing.md` on each side). */
 const HEADER_PADDING_X = 28;
+
+/** KAN-1158 — a column's measured minimum (its heading's width) and an unsized
+ * left-pinned column's rendered width live in CSS custom properties on the
+ * table, written by its header when it measures: a measurement re-lays the
+ * grid out but never re-renders it. The column id is escaped injectively
+ * (every character but a letter, digit or «-» as `_<code point>_`), since an
+ * id need not be a CSS identifier. */
+const cssName = (columnId: string) => columnId.replace(/[^A-Za-z0-9-]/g, (c) => `_${c.codePointAt(0)}_`);
+const minWidthVar = (columnId: string) => `--dg-col-min-${cssName(columnId)}`;
+const renderedWidthVar = (columnId: string) => `--dg-col-w-${cssName(columnId)}`;
+/** A sum of pixel lengths, some of them `var(…)`s: a number while all are numbers. */
+function sumLengths(terms: (number | string)[]): number | string {
+  const pixels = terms.reduce<number>((sum, term) => (typeof term === "number" ? sum + term : sum), 0);
+  const variables = terms.filter((term): term is string => typeof term === "string");
+  if (variables.length === 0) return pixels;
+  return `calc(${[...(pixels ? [`${pixels}px`] : []), ...variables].join(" + ")})`;
+}
 
 const NO_WRAP_ELLIPSIS: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 
@@ -258,18 +275,13 @@ export function DataGrid<T>({
 
   // KAN-578 (Anto, 2026-11-07, option A) — a column without a width of its
   // own (`meta.width` or the user's) is never narrower than its heading, in
-  // whatever language: each header reports the width its label and sort
+  // whatever language: each header measures the width its label and sort
   // indicator need, and the column's header and body cells take it as their
   // minimum. When the columns' minimums exceed the grid, the grid scrolls
   // sideways (Shift + wheel) instead of cutting a heading — before, every
   // unsized column could shrink to 120 px and «KILOMETERSTAND» was clipped.
-  const [headingWidths, setHeadingWidths] = useState<Record<string, number>>({});
-  const reportHeadingWidth = useCallback((columnId: string, width: number) => {
-    // A heading not measured yet counts as 0 wide (`unsizedMinWidth`), so a
-    // first report of 0 (a hidden heading; every heading in jsdom) stores
-    // nothing and re-renders nothing (KAN-1132).
-    setHeadingWidths((previous) => ((previous[columnId] ?? 0) === width ? previous : { ...previous, [columnId]: width }));
-  }, []);
+  // KAN-1158: the header writes that minimum to the column's custom property
+  // (`minWidthVar`) on the table; every cell reads it with the floor as fallback.
   // KAN-1178 — an identifier column that must never be cut (a VIN: 17
   // characters) names its length in `meta.fitChars`, and starts at least
   // that wide in its own cell font.
@@ -281,19 +293,20 @@ export function DataGrid<T>({
       fitCharsWidth.set(String(column.id), Math.ceil(meta.fitChars * CELL_FONT_SIZE * em) + HEADER_PADDING_X);
     }
   }
-  const unsizedMinWidth = (columnId: string) =>
-    Math.max(UNSIZED_MIN_WIDTH, Math.ceil((headingWidths[columnId] ?? 0) + HEADER_PADDING_X), fitCharsWidth.get(columnId) ?? 0);
+  const minFloor = (columnId: string) => Math.max(UNSIZED_MIN_WIDTH, fitCharsWidth.get(columnId) ?? 0);
+  const unsizedMinWidth = (columnId: string) => `var(${minWidthVar(columnId)}, ${minFloor(columnId)}px)`;
   // The table is at least as wide as its columns' minimums together, so the
   // header and every body row (each `width: 100%` of it) span the whole
   // scrollable width: scrolled sideways, a row's divider, hover and selection
   // background and its link still reach the last column.
-  const tableMinWidth = allColumns.reduce((sum, column) => {
-    const id = String(column.id);
-    if (id === "__actions") return sum + ACTION_COLUMN_WIDTH;
-    if (id === "__select") return sum + SELECTION_COLUMN_WIDTH;
-    const ownWidth = (column.meta as GridColumnDef<T>["meta"])?.width;
-    return sum + (ownWidth ?? unsizedMinWidth(id));
-  }, 0);
+  const tableMinWidth = sumLengths(
+    allColumns.map((column) => {
+      const id = String(column.id);
+      if (id === "__actions") return ACTION_COLUMN_WIDTH;
+      if (id === "__select") return SELECTION_COLUMN_WIDTH;
+      return (column.meta as GridColumnDef<T>["meta"])?.width ?? unsizedMinWidth(id);
+    }),
+  );
 
   // KAN-582 — every left-pinned column sticks *after* the left-pinned columns
   // before it, never at `left: 0` on top of them: scrolled sideways, the
@@ -301,23 +314,29 @@ export function DataGrid<T>({
   // and several pinned columns stand one after the other. A column's share of
   // the offset is its own width when it has one (`meta.width`, the user's
   // resize, the select column's 40 px); an unsized pinned column grows with
-  // the grid (`flex: 1 1 0`), so its header reports its rendered width and
-  // that is used (its minimum until the first measurement).
-  const [pinnedWidths, setPinnedWidths] = useState<Record<string, number>>({});
-  const reportPinnedWidth = useCallback((columnId: string, width: number) => {
-    setPinnedWidths((previous) => (previous[columnId] === width ? previous : { ...previous, [columnId]: width }));
-  }, []);
-  const stickyLeftOffsets = new Map<string, number>();
+  // the grid (`flex: 1 1 0`), so its header writes its rendered width to the
+  // column's `renderedWidthVar` and that is used (its minimum until then).
+  const stickyLeftOffsets = new Map<string, number | string>();
   {
-    let offset = 0;
+    const before: (number | string)[] = [];
     for (const column of allColumns) {
       const id = String(column.id);
       const meta = column.meta as GridColumnDef<T>["meta"];
       if (meta?.pinned !== "left") continue;
-      stickyLeftOffsets.set(id, offset);
-      offset += id === "__select" ? SELECTION_COLUMN_WIDTH : (meta.width ?? pinnedWidths[id] ?? unsizedMinWidth(id));
+      stickyLeftOffsets.set(id, sumLengths(before));
+      before.push(id === "__select" ? SELECTION_COLUMN_WIDTH : (meta.width ?? `var(${renderedWidthVar(id)}, ${unsizedMinWidth(id)})`));
     }
   }
+
+  // KAN-1158 — the header cells are memoised: what they call back through is
+  // stable, reading the caller's latest `onSortChange`, layout and selection.
+  const latest = useRef({ onSortChange, columnLayout, onColumnLayoutChange, toggleAll: () => {} });
+  const sortChange = useCallback((next: SortSpec[]) => latest.current.onSortChange(next), []);
+  const resizeTo = useCallback((columnId: string, width: number) => {
+    const { columnLayout: layout, onColumnLayoutChange: change } = latest.current;
+    if (layout && change) change(resizeColumn(layout, columnId, width));
+  }, []);
+  const toggleAllRows = useCallback(() => latest.current.toggleAll(), []);
 
   const virtualizer = useVirtualizer({
     count: tableRows.length,
@@ -360,6 +379,7 @@ export function DataGrid<T>({
     if (!selection) return;
     selection.onSelectionChange(allSelected ? new Set() : new Set(allLoadedIds));
   };
+  latest.current = { onSortChange, columnLayout, onColumnLayoutChange, toggleAll };
   const toggleOne = (id: string) => {
     if (!selection) return;
     const next = new Set(selection.selectedIds);
@@ -471,7 +491,7 @@ export function DataGrid<T>({
                         checked={allSelected}
                         indeterminate={someSelected && !allSelected}
                         label={selection.selectAllLabel}
-                        onChange={toggleAll}
+                        onChange={toggleAllRows}
                         pinnedEdge={pinnedEdge(header.column.id)}
                       />
                     );
@@ -480,27 +500,21 @@ export function DataGrid<T>({
                   return (
                     <HeaderCell
                       key={header.id}
+                      columnId={columnId}
                       label={isActions ? "" : flexRender(header.column.columnDef.header, header.getContext())}
                       sortField={isActions ? undefined : sortableFields ? (sortableFields.has(columnId) ? columnId : undefined) : meta?.sortField}
                       sort={sort}
-                      onSortChange={onSortChange}
+                      onSortChange={sortChange}
                       pinned={isActions ? "right" : meta?.pinned}
                       stickyLeft={stickyLeftOffsets.get(columnId)}
                       pinnedEdge={pinnedEdge(columnId)}
                       align={meta?.align}
                       width={isActions ? ACTION_COLUMN_WIDTH : meta?.width}
                       minWidth={unsizedMinWidth(columnId)}
-                      onMeasureHeading={isActions ? undefined : (width) => reportHeadingWidth(columnId, width)}
-                      onMeasureWidth={
-                        meta?.pinned === "left" && meta.width === undefined
-                          ? (width) => reportPinnedWidth(columnId, width)
-                          : undefined
-                      }
-                      onResize={
-                        columnLayout && onColumnLayoutChange
-                          ? (width) => onColumnLayoutChange(resizeColumn(columnLayout, columnId, width))
-                          : undefined
-                      }
+                      minVar={isActions ? undefined : minWidthVar(columnId)}
+                      minFloor={minFloor(columnId)}
+                      widthVar={meta?.pinned === "left" && meta.width === undefined ? renderedWidthVar(columnId) : undefined}
+                      onResize={columnLayout && onColumnLayoutChange ? resizeTo : undefined}
                     />
                   );
                 })}
@@ -681,7 +695,8 @@ export function DataGrid<T>({
   );
 }
 
-function HeaderCell({
+const HeaderCell = memo(function HeaderCell({
+  columnId,
   label,
   sortField,
   sort,
@@ -692,61 +707,64 @@ function HeaderCell({
   align,
   width,
   minWidth,
-  onMeasureHeading,
-  onMeasureWidth,
+  minVar,
+  minFloor,
+  widthVar,
   onResize,
 }: {
+  columnId: string;
   label: ReactNode;
   sortField?: string;
   sort: SortSpec[];
   onSortChange: (sort: SortSpec[]) => void;
   pinned?: "left" | "right";
   /** A left-pinned column's sticky offset: the widths of the left-pinned
-   * columns before it (KAN-582). */
-  stickyLeft?: number;
+   * columns before it (KAN-582), a `calc()` while one of them is measured. */
+  stickyLeft?: number | string;
   /** The inner edge of the pinned columns (KAN-940, datagrid.css). */
   pinnedEdge?: "left" | "right";
   align?: "left" | "right";
   width?: number;
-  /** An unsized column's minimum (KAN-578): at least its heading's width. */
-  minWidth?: number;
-  /** Reports the width the label and sort indicator need (KAN-578). */
-  onMeasureHeading?: (width: number) => void;
-  /** Reports the cell's rendered width — an unsized left-pinned column's
-   * share of the next pinned column's offset (KAN-582). */
-  onMeasureWidth?: (width: number) => void;
+  /** An unsized column's minimum (KAN-578): its `minVar`, the floor until measured. */
+  minWidth: string;
+  /** Where the header writes the width the label and sort indicator need,
+   * never less than `minFloor` (KAN-578, KAN-1158). */
+  minVar?: string;
+  minFloor: number;
+  /** Where the header writes its rendered width — an unsized left-pinned
+   * column's share of the next pinned column's offset (KAN-582). */
+  widthVar?: string;
   /** Present only when the caller wired `columnLayout` +
    * `onColumnLayoutChange` — renders the resize handle at all only then,
    * since without it there's nowhere to persist the result. */
-  onResize?: (width: number) => void;
+  onResize?: (columnId: string, width: number) => void;
 }) {
   const headingRef = useRef<HTMLSpanElement>(null);
   const cellRef = useRef<HTMLDivElement>(null);
-  const measuresWidth = onMeasureWidth !== undefined;
-  const measureWidthRef = useRef(onMeasureWidth);
-  measureWidthRef.current = onMeasureWidth;
+  // KAN-1158 — a measurement goes to the table's custom property, never to
+  // React state: it re-lays the grid out without a second commit. Written in a
+  // layout effect, before the browser paints.
   useLayoutEffect(() => {
     const element = cellRef.current;
-    if (!element || !measuresWidth) return;
-    const measure = () => measureWidthRef.current?.(element.getBoundingClientRect().width);
+    if (!element || !widthVar) return;
+    const measure = () => writeLength(element, widthVar, element.getBoundingClientRect().width);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [measuresWidth]);
+  }, [widthVar]);
   const sortIndex = sortField ? sort.findIndex((s) => s.field === sortField) : -1;
   // Measured when what the heading shows changes — its label (a language
-  // switch), the sort indicator and its ordinal — never on a scroll; the grid
-  // stores a width only when it changed, so this never loops.
+  // switch), the sort indicator and its ordinal — never on a scroll. A heading
+  // that measures 0 (hidden; every heading in jsdom) keeps the floor.
   const ordinal = sort.length > 1 && sortIndex !== -1 ? sortIndex + 1 : 0;
   useLayoutEffect(() => {
     const heading = headingRef.current;
-    if (heading && onMeasureHeading) onMeasureHeading(heading.scrollWidth);
-    // onMeasureHeading is a new closure on every grid render; the width it
-    // reports depends only on what the heading shows.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [label, sortIndex, ordinal]);
+    if (heading && cellRef.current && minVar) {
+      writeLength(cellRef.current, minVar, Math.max(minFloor, Math.ceil(heading.scrollWidth + HEADER_PADDING_X)));
+    }
+  }, [label, sortIndex, ordinal, minVar, minFloor]);
   const isSorted = sortIndex !== -1;
   const direction = isSorted ? sort[sortIndex].direction : null;
 
@@ -774,7 +792,7 @@ function HeaderCell({
         zIndex: pinned ? 3 : undefined,
         width: width ?? "1%",
         flex: width ? `0 0 ${width}px` : "1 1 0",
-        minWidth: width ?? minWidth ?? UNSIZED_MIN_WIDTH,
+        minWidth: width ?? minWidth,
         textAlign: align ?? "left",
         padding: `${spacing.sm} ${spacing.md}`,
         backgroundColor: slate25,
@@ -820,9 +838,16 @@ function HeaderCell({
           </>
         )}
       </span>
-      {onResize && <ResizeHandle onResizeEnd={onResize} />}
+      {onResize && <ResizeHandle onResizeEnd={(resized) => onResize(columnId, resized)} />}
     </div>
   );
+});
+
+/** Sets a header's measured length on its table, when it changed (KAN-1158). */
+function writeLength(headerCell: HTMLElement, name: string, pixels: number) {
+  const table = headerCell.closest<HTMLElement>('[role="table"]');
+  const value = `${pixels}px`;
+  if (table && table.style.getPropertyValue(name) !== value) table.style.setProperty(name, value);
 }
 
 function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void }) {
@@ -892,14 +917,14 @@ function Cell({
   children: ReactNode;
   pinned?: "left" | "right";
   /** As the header's: after the left-pinned columns before it (KAN-582). */
-  stickyLeft?: number;
+  stickyLeft?: number | string;
   /** The inner edge of the pinned columns (KAN-940, datagrid.css). */
   pinnedEdge?: "left" | "right";
   mono?: boolean;
   align?: "left" | "right";
   width?: number;
   /** An unsized column's minimum (KAN-578), the same as its header's. */
-  minWidth?: number;
+  minWidth: string;
 }) {
   return (
     <div
@@ -913,7 +938,7 @@ function Cell({
         backgroundColor: pinned ? white : undefined,
         width: width ?? "1%",
         flex: width ? `0 0 ${width}px` : "1 1 0",
-        minWidth: width ?? minWidth ?? UNSIZED_MIN_WIDTH,
+        minWidth: width ?? minWidth,
         padding: `${spacing.sm} ${spacing.md}`,
         fontFamily: mono ? "ui-monospace, SF Mono, Menlo, monospace" : undefined,
         textAlign: align ?? "left",

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { DataGrid } from "./DataGrid";
 import type { GridColumnDef } from "./types";
+import { resolvedLength } from "../test/resolvedLength";
 import { FR_DATA_GRID_LABELS } from "../test/frenchLabels";
 
 // jsdom has no layout (see DataGrid.rowActivate.render.test.tsx): render
@@ -147,8 +148,8 @@ describe("DataGrid — a plain cell that does not fit ends in «…» (KAN-1178)
     render(grid());
     const cell = screen.getByText("WVWZZZ1KZAW000001").closest('[role="cell"]') as HTMLElement;
     // 17 × 0.61 em of 14 px mono, plus the cell's 28 px of padding: above the 120 px floor.
-    expect(cell.style.minWidth).toBe(`${Math.ceil(17 * 14 * 0.61) + 28}px`);
-    expect(screen.getByRole("columnheader", { name: "VIN" }).style.minWidth).toBe(cell.style.minWidth);
+    expect(resolvedLength(cell, "minWidth")).toBe(`${Math.ceil(17 * 14 * 0.61) + 28}px`);
+    expect(resolvedLength(screen.getByRole("columnheader", { name: "VIN" }), "minWidth")).toBe(resolvedLength(cell, "minWidth"));
   });
 
   it("the scroll area carries the class that keeps its horizontal scrollbar visible", () => {
