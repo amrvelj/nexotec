@@ -200,6 +200,14 @@ class StockItemRead(CamelModel):
     location_id: uuid.UUID | None
     # KAN-739: the location's name (rule 2's copy, platform's), «Standort».
     location_label: str | None
+    plate: str | None = Field(
+        default=None,
+        description=(
+            "KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's "
+            "register, read from Vehicle on every read and never stored here; null for a car without one or "
+            "without a vehicle record (a pipeline car)."
+        ),
+    )
     odometer_km: int | None
     exterior_colour: str | None
     body_style: str | None

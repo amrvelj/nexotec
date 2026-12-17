@@ -444,15 +444,16 @@ def search_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: u
     return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
 
 
-def current_plates_in_house(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
-    """KAN-814 part 4: the current plate («VD 498605») of each car the caller names (the cars in
-    the house at its Betrieb, for the technician's phone) in the caller's group's register
-    (`group_id`, from the token); a car without one is absent. Reads only, on the caller's session — a
-    plate read is neither limited nor audited (KAN-1129, superseding ADR-085)."""
+def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The current plate («VD 498605», canton included) of each car the caller names, in the
+    caller's group's register (`group_id`, from the token): the plate current on the Swiss day,
+    the newest of two; a car without one is absent. Plates are shown wherever a car is (ADR-361,
+    KAN-1129 PR-4b): the workshop's phone for every order, the Stock grid and the group stock row.
+    Plain values; reads only, on the caller's session — neither limited nor audited."""
 
-    from app.vehicle.services.plate import current_plates
+    from app.vehicle.services.plate import current_plates as _current_plates
 
-    return current_plates(db, group_id=group_id, vehicle_ids=vehicle_ids)
+    return _current_plates(db, group_id=group_id, vehicle_ids=vehicle_ids)
 
 
 def current_plate_for_billing_package(db: Session, *, group_id: uuid.UUID, vehicle_id: uuid.UUID) -> str | None:
@@ -720,7 +721,7 @@ __all__ = [
     "count_unapplied_stock_purchase_facts",
     "create_or_get_vehicle_mdm",
     "current_plate_for_billing_package",
-    "current_plates_in_house",
+    "current_plates",
     "discard_configuration_copy",
     "find_merged_vehicle_ids",
     "find_vehicle_mdm_by_chassis_number",

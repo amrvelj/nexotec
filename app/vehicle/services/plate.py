@@ -447,8 +447,10 @@ def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uu
     if not ids:
         return {}
     today = swiss_today()
-    rows = db.scalars(
-        select(VehiclePlate)
+    # Two columns, not the rows: the Stock grid asks for a Betrieb's whole stock (5'000 cars at the
+    # planning size, KAN-1129 PR-4b), and loading as many ORM rows costs more than the query.
+    rows = db.execute(
+        select(VehiclePlate.vehicle_id, VehiclePlate.plate)
         .where(
             VehiclePlate.group_id == group_id,
             VehiclePlate.vehicle_id.in_(ids),
@@ -458,8 +460,8 @@ def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uu
         .order_by(VehiclePlate.valid_from.desc(), VehiclePlate.id.desc())
     ).all()
     newest: dict[uuid.UUID, str] = {}
-    for row in rows:
-        newest.setdefault(row.vehicle_id, row.plate)
+    for vehicle_id, plate in rows:
+        newest.setdefault(vehicle_id, plate)
     return newest
 
 

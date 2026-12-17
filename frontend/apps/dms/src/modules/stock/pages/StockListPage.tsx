@@ -187,6 +187,13 @@ export function StockListPage() {
         cell: ({ row }) => <span style={{ fontWeight: 600 }}>{row.original.vehicleLabel}</span>,
         meta: { locked: true, width: STOCK_VEHICLE_COLUMN_WIDTH, secondary: (row) => row.vin },
       },
+      // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild in the group's register, Vehicle's value.
+      {
+        id: 'plate',
+        header: t('stockList.columns.plate'),
+        cell: ({ row }) => row.original.plate ?? '—',
+        meta: { mono: true },
+      },
       {
         id: 'condition',
         header: t('stockList.columns.condition'),

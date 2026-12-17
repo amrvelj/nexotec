@@ -7,26 +7,56 @@ the model: a new column fails until someone decides.
 The default-visible set is the grid's documented one (unchanged by
 KAN-461; KAN-739 adds «Standort», Anto's ruling of 2026-11-15). Stock's technical columns (fuel, power …) are not here: they need
 inventory's own specification snapshot (a separate ticket) — Stock never
-reads vehicle-mdm's tables (rule 2)."""
+reads vehicle-mdm's tables (rule 2).
 
+KAN-1129 PR-4b (ADR-361): «Kontrollschild» is the car's current plate in the caller's group's
+register. Stock holds no plate and never queries Vehicle's tables: when a request sorts or filters
+by it, `read_stock_plates` asks `vehicle.public.current_plates` for the plates of the Betrieb's
+cars in stock (plain values, one call) and `stock_item_columns` binds the column to them — the
+filter as the matching cars' ids, the sort as a join to those values (ADR-384)."""
+
+import dataclasses
 import datetime as dt
 import math
+import re
+import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, false, or_
+from sqlalchemy import (
+    ColumnElement,
+    String,
+    and_,
+    any_,
+    bindparam,
+    case,
+    false,
+    func,
+    not_,
+    null,
+    or_,
+    select,
+    type_coerce,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
+from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import Label
+from sqlalchemy.sql.selectable import FromClause
 
 from app.core.base import utcnow
-from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.list_query import ColumnSpec, GridSchemaRead, ListQuery, Registry, grid_schema
 from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
 from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
+    PlateText,
     ReservationState,
     StockItem,
     StockItemCondition,
 )
 from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, AGEING_GREEN_MAX_DAYS
+from app.vehicle.public import current_plates
 
 _L = "stockList.columns."
 
@@ -106,6 +136,103 @@ def _days_in_stock_filter(operator: str, value: Any) -> ColumnElement[bool]:
     raise ValueError(f"daysInStock does not filter by {operator!r}")
 
 
+_PLATE_SEPARATORS = re.compile(r"[\s.\-]")
+
+
+def _compact_plate(plate: str) -> str:
+    """A plate compared without spaces, dots, dashes or case, as on the Vehicles grid."""
+
+    return _PLATE_SEPARATORS.sub("", plate.upper())
+
+
+@dataclasses.dataclass(frozen=True)
+class StockPlates:
+    """The current plate of each car of the Betrieb's stock list, Vehicle's answer (plain values),
+    and the grid column bound to them: `table` is those values as a row source the list joins by
+    `vehicle_id` (None when no car has a plate), `column` the plate each row sorts by. `on_postgres`
+    picks how the values travel (below)."""
+
+    by_vehicle: dict[uuid.UUID, str]
+    table: FromClause | None
+    column: Label[str]
+    on_postgres: bool
+
+
+def _uuid_array(name: str, ids: list[uuid.UUID]) -> Any:
+    return bindparam(name, ids, type_=ARRAY(PG_UUID(as_uuid=True)), unique=True)
+
+
+def _plate_rows(pairs: list[tuple[uuid.UUID, str]]) -> FromClause:
+    """The values as rows (vehicle_id, plate) on Postgres: two array parameters, whatever the
+    number of cars — bound pair by pair, 5'000 cars cost about half a second to compile and send
+    (measured, KAN-1129 PR-4b)."""
+
+    return (
+        func.unnest(
+            _uuid_array("stock_plate_vehicle", [vehicle_id for vehicle_id, _ in pairs]),
+            bindparam("stock_plate_value", [plate for _, plate in pairs], type_=ARRAY(String()), unique=True),
+        )
+        .table_valued("vehicle_id", "plate")
+        .render_derived(name="stock_plate")
+    )
+
+
+def read_stock_plates(db: Session, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> StockPlates:
+    """The plates of the cars the Betrieb's stock list holds (its own items not yet out of stock,
+    each with a vehicle record), current on the Swiss day in the caller's group's register — one
+    call through `vehicle.public` (rule 3), never a query of Vehicle's tables (rule 2). At the
+    planning size that is 5'000 cars (Anto, 2026-11-15)."""
+
+    on_postgres = db.get_bind().dialect.name == "postgresql"
+    vehicle_ids = db.scalars(
+        select(StockItem.vehicle_id).where(
+            StockItem.tenant_id == tenant_id, StockItem.left_stock_at.is_(None), StockItem.vehicle_id.is_not(None)
+        )
+    ).all()
+    by_vehicle = current_plates(db, group_id=group_id, vehicle_ids=[v for v in vehicle_ids if v is not None])
+    if not by_vehicle:
+        empty = type_coerce(null(), PlateText()).label("grid_plate")
+        return StockPlates(by_vehicle={}, table=None, column=empty, on_postgres=on_postgres)
+    if not on_postgres:
+        # The SQLite fast lane (never verification, ADR-011) has no arrays: the plate per car as a CASE.
+        mapped = case(*((StockItem.vehicle_id == vehicle_id, plate) for vehicle_id, plate in by_vehicle.items()))
+        return StockPlates(
+            by_vehicle=by_vehicle, table=None, column=type_coerce(mapped, PlateText()).label("grid_plate"),
+            on_postgres=False,
+        )
+    table = _plate_rows(sorted(by_vehicle.items()))
+    plate = type_coerce(table.c.plate, PlateText()).label("grid_plate")
+    return StockPlates(by_vehicle=by_vehicle, table=table, column=plate, on_postgres=True)
+
+
+def _plate_filter(plates: StockPlates):
+    """Text conditions over the current plate, compared without spaces, dots, dashes or case;
+    «ist nicht gleich» keeps the cars with no current plate (ADR-102). Matched in Python over
+    Vehicle's answer, applied as the matching cars' ids (one array parameter on Postgres)."""
+
+    def build(operator: str, value: Any) -> ColumnElement[bool]:
+        wanted = _compact_plate(value)
+
+        def matches(plate: str) -> bool:
+            return wanted in _compact_plate(plate) if operator == "contains" else _compact_plate(plate) == wanted
+
+        hits = sorted(vehicle_id for vehicle_id, plate in plates.by_vehicle.items() if matches(plate))
+        held: ColumnElement[bool] = (
+            StockItem.vehicle_id == any_(_uuid_array("stock_plate_hit", hits))
+            if plates.on_postgres
+            else StockItem.vehicle_id.in_(hits)
+        )
+        if operator == "notEquals":
+            return or_(StockItem.vehicle_id.is_(None), not_(held))
+        return held
+
+    return build
+
+
+def _unbound_plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    raise AssertionError("the plate column reads the caller's group's plates: run the list on stock_item_columns(…)")
+
+
 STOCK_ITEM_COLUMNS: Registry = (
     # The documented default-visible set (StockListPage, ADR-060).
     ColumnSpec("stockNumber", StockItem.stock_number, "text", _L + "stockNumber", default_visible=True),
@@ -143,6 +270,13 @@ STOCK_ITEM_COLUMNS: Registry = (
     # KAN-739 (Anto, 2026-11-15): «Standort» joins the documented default-visible
     # set — the location's name, rule 2's copy beside `location_id`.
     ColumnSpec("locationLabel", StockItem.location_label, "text", _L + "location", default_visible=True),
+    # KAN-1129 PR-4b (ADR-361; Anto, 2026-12-11: plates are shown wherever a car is, «very important
+    # information»): the car's current Kontrollschild, as on the Vehicles grid. Bound to the caller's
+    # group per request (`stock_item_columns`); this entry is the schema's.
+    ColumnSpec(
+        "plate", None, "text", _L + "plate", default_visible=True,
+        sort_column=StockItem.grid_plate, filter_builder=_unbound_plate_filter,  # type: ignore[attr-defined]
+    ),
     # Every other persisted field, one click away.
     ColumnSpec("vin", StockItem.vin, "text", _L + "vin"),
     ColumnSpec("listPrice", StockItem.list_price, "money", _L + "listPrice"),
@@ -243,6 +377,26 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
 }
 
 DEFAULT_STOCK_ITEM_SORT: tuple[tuple[str, str], ...] = (("updatedAt", "desc"),)
+
+
+def names_the_plate(query: ListQuery) -> bool:
+    """The request sorts or filters by the plate, so the list needs the Betrieb's plates."""
+
+    return any(field.api_name == "plate" for field in query.sort_fields) or any(
+        f.spec.api_name == "plate" for f in query.filters
+    )
+
+
+def stock_item_columns(plates: StockPlates) -> Registry:
+    """The registry a list request that names the plate runs on: `STOCK_ITEM_COLUMNS` with the
+    plate bound to `plates` (KAN-1129 PR-4b)."""
+
+    return tuple(
+        dataclasses.replace(spec, sort_column=plates.column, filter_builder=_plate_filter(plates))
+        if spec.api_name == "plate"
+        else spec
+        for spec in STOCK_ITEM_COLUMNS
+    )
 
 
 def stock_item_grid_schema() -> GridSchemaRead:

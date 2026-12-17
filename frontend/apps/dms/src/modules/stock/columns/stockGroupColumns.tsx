@@ -26,6 +26,7 @@ type Translate = (key: string) => string
 export const STOCK_GROUP_COLUMN_IDS = [
   'stockNumber',
   'vehicleLabel',
+  'plate',
   'dealershipLabel',
   'condition',
   'lifecycleStatus',
@@ -50,6 +51,14 @@ export function buildStockGroupColumns(t: Translate, locale: string): GridColumn
       header: t('stockList.columns.vehicle'),
       cell: ({ row }) => <span style={{ fontWeight: 600 }}>{row.original.vehicleLabel}</span>,
       meta: { locked: true, width: STOCK_VEHICLE_COLUMN_WIDTH },
+    },
+    {
+      id: 'plate',
+      header: t('stockList.columns.plate'),
+      cell: ({ row }) => row.original.plate ?? '—',
+      // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild, Vehicle's value — not sortable,
+      // like the Betrieb's name: the group endpoint sorts only on stock's own columns.
+      meta: { mono: true },
     },
     {
       id: 'dealershipLabel',

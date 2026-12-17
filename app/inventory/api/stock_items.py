@@ -9,7 +9,7 @@ from app.core.auth import Principal, get_current_principal
 from app.core.concurrency import check_version, require_if_match
 from app.core.config import get_settings
 from app.core.idempotent_route import IdempotentRoute
-from app.core.list_query import GridSchemaRead, parse_list_query
+from app.core.list_query import GridSchemaRead, ListQuery, Registry, parse_list_query
 from app.core.permissions import (
     ModuleCode,
     ReadModule,
@@ -37,7 +37,14 @@ from app.inventory.schemas.stock_item import (
 from app.inventory.services import purchase as purchase_service
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services import stock_item_condition, stock_list
-from app.inventory.services.stock_grid import DEFAULT_STOCK_ITEM_SORT, STOCK_ITEM_COLUMNS, stock_item_grid_schema
+from app.inventory.services.stock_grid import (
+    DEFAULT_STOCK_ITEM_SORT,
+    STOCK_ITEM_COLUMNS,
+    names_the_plate,
+    read_stock_plates,
+    stock_item_columns,
+    stock_item_grid_schema,
+)
 from app.inventory.services.supplier_lock import lock_supplier_contact
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
@@ -71,7 +78,7 @@ def create_stock_item(
     item = stock_item_service.create_stock_item(
         db, tenant_id=principal.tenant_id, data=body, actor_id=principal.user_id
     )
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.get(
@@ -152,14 +159,20 @@ def list_stock_items(
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
-    query = parse_list_query(
-        STOCK_ITEM_COLUMNS,
-        filters=[*_legacy_filters(lifecycle_status, condition, lifecycle_status_not, condition_not), *(filter or [])],
-        sort=sort,
-        default_sort=DEFAULT_STOCK_ITEM_SORT,
-        limit=limit,
-        cursor=cursor,
-    )
+    filters = [*_legacy_filters(lifecycle_status, condition, lifecycle_status_not, condition_not), *(filter or [])]
+
+    def parse(columns: Registry) -> ListQuery:
+        return parse_list_query(
+            columns, filters=filters, sort=sort, default_sort=DEFAULT_STOCK_ITEM_SORT, limit=limit, cursor=cursor
+        )
+
+    query = parse(STOCK_ITEM_COLUMNS)
+    # KAN-1129 PR-4b: a sort or filter by the Kontrollschild runs on the Betrieb's plates, read once
+    # from Vehicle (plain values) only when the request names it.
+    plates = None
+    if names_the_plate(query):
+        plates = read_stock_plates(db, tenant_id=principal.tenant_id, group_id=principal.group_id)
+        query = parse(stock_item_columns(plates))
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
         db,
         tenant_id=principal.tenant_id,
@@ -167,9 +180,10 @@ def list_stock_items(
         q=q,
         query=query,
         updated_since=updated_since,
+        plates=plates,
     )
     return StockItemPage(
-        items=_stock_item_reads(db, list(rows)),
+        items=_stock_item_reads(db, list(rows), group_id=principal.group_id),
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
@@ -183,7 +197,7 @@ def get_stock_item(
     db: Session = Depends(get_db),
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.patch("/inventory/stock-items/{stock_item_id}", response_model=StockItemRead)
@@ -197,7 +211,7 @@ def update_stock_item(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = stock_item_service.update_stock_item(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/configuration", response_model=StockItemRead)
@@ -215,7 +229,7 @@ def attach_configuration(
     item = stock_item_service.attach_configuration(
         db, item=item, configuration_id=body.configuration_id, actor_id=principal.user_id
     )
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.post(
@@ -239,7 +253,7 @@ def change_condition(
     item = stock_item_condition.change_condition(
         db, item=item, condition=body.condition, reason=body.reason, actor_id=principal.user_id
     )
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.post(
@@ -270,7 +284,7 @@ def correct_vin(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = stock_item_service.correct_vin(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/purchase", response_model=StockItemRead)
@@ -285,7 +299,7 @@ def record_purchase(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = purchase_service.record_purchase(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.post("/inventory/stock-items/{stock_item_id}/purchase/storno", response_model=PurchaseStornoRead)
@@ -303,7 +317,7 @@ def storno_purchase(
     check_version(item.version, if_match, entity_name="StockItem")
     outcome = purchase_service.storno_and_withdraw(db, item=item, data=body, actor_id=principal.user_id)
     return PurchaseStornoRead(
-        **_stock_item_read(db, outcome.item).model_dump(),
+        **_stock_item_read(db, outcome.item, group_id=principal.group_id).model_dump(),
         withdrawn_from=outcome.withdrawn_from,
         still_shown_on=outcome.still_shown_on,
     )
@@ -320,4 +334,4 @@ def override_notional_input_tax(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = purchase_service.override_notional_input_tax(db, item=item, data=body, actor_id=principal.user_id)
-    return _stock_item_read(db, item)
+    return _stock_item_read(db, item, group_id=principal.group_id)

@@ -59,7 +59,7 @@ def set_options(
     item = pricing_service.set_options(
         db, item=item, base_price=body.base_price, options=body.options, actor_id=principal.user_id
     )
-    return stock_item_read(db, item)
+    return stock_item_read(db, item, group_id=principal.group_id)
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/valuation", response_model=ValuationRefRead)
