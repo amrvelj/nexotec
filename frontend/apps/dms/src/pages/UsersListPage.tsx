@@ -21,6 +21,7 @@ import {
   sortSpecToQueryParam,
   useSetBreadcrumb,
   ViewsAndFilters,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import type { GridSchemaRead, LocationList, OwnershipTransfersRead, UserAdminRead, UserDeactivatedRead, UserPage, UserStatus, UserUpdate } from '../api/types'
@@ -474,9 +475,9 @@ export function UsersListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('usersAdmin.title')}</Title>
-        <Button leftSection={<UserPlus size={16} />} onClick={() => setFormUser(null)} disabled={forbidden}>
+        <PrimaryActionButton leftSection={<UserPlus size={16} />} onClick={() => setFormUser(null)} disabled={forbidden}>
           {t('usersAdmin.invite')}
-        </Button>
+        </PrimaryActionButton>
       </Group>
 
       {forbidden && (

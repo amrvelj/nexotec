@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Group, Paper, Skeleton, Stack, Table, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, PrimaryActionButton } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
   AreaSettingsRead,
@@ -134,9 +134,9 @@ export function ServicePackagesPage() {
           {t('serviceCatalogue.subtitle')}
         </Text>
         {canWrite && (
-          <Button onClick={() => setDialog({ pkg: null })} disabled={!categories.data}>
+          <PrimaryActionButton onClick={() => setDialog({ pkg: null })} disabled={!categories.data}>
             {t('serviceCatalogue.add')}
-          </Button>
+          </PrimaryActionButton>
         )}
       </Group>
       {loadError && (

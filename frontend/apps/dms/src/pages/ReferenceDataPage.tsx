@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, Check, Languages, Pencil, Plus, ShieldCheck } from 'lucide-react'
+import { CircleAlert, Check, Languages, Pencil, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ColumnConfigPanel,
@@ -16,6 +16,7 @@ import {
   useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import { useCanWrite } from '../auth/useCanWrite'
@@ -279,9 +280,7 @@ export function ReferenceDataPage() {
               )}
               <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
               {canWrite && (
-                <Button variant="light" leftSection={<Plus size={16} />} onClick={() => setDialogValue(null)}>
-                  {t('referenceData.create.trigger')}
-                </Button>
+                <PrimaryActionButton onClick={() => setDialogValue(null)}>{t('referenceData.create.trigger')}</PrimaryActionButton>
               )}
             </Group>
           </Group>

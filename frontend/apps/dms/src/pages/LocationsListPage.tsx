@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Group, Stack, Text, Title } from '@mantine/core'
+import { Alert, Group, Stack, Text, Title } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { MapPin, Plus } from 'lucide-react'
+import { MapPin } from 'lucide-react'
 import {
   Badge,
   ColumnConfigPanel,
@@ -12,6 +12,7 @@ import {
   useSetBreadcrumb,
   type ColumnRegistryEntry,
   type GridColumnDef,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { HolidayCalendarList, LocationList, LocationRead } from '../api/types'
@@ -175,9 +176,7 @@ export function LocationsListPage() {
         <Group gap="sm">
           <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
           {canWrite && (
-            <Button leftSection={<Plus size={16} />} onClick={() => setCreating(true)}>
-              {t('locations.new')}
-            </Button>
+            <PrimaryActionButton onClick={() => setCreating(true)}>{t('locations.new')}</PrimaryActionButton>
           )}
         </Group>
       </Group>
