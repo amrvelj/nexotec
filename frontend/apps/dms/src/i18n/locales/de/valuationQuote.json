@@ -13,7 +13,7 @@
   "months": "{{months}} Mt.",
   "residualState": {
     "present": "Keine Restwerte geliefert.",
-    "not_in_contract": "Restwerte nicht im Vertrag mit auto-i-dat.",
+    "not_in_contract": "Restwerte: Abfrage vom Anbieter abgelehnt.",
     "unavailable": "Restwerte derzeit nicht verfügbar.",
     "declined": "auto-i-dat liefert für dieses Fahrzeug keine Restwerte."
   }

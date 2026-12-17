@@ -227,13 +227,13 @@
     "listPriceOfYear": "Prix catalogue {{year}} : {{price}}",
     "notFittingRegistration": "ne correspond pas à la 1re mise en circulation {{year}}",
     "notes": {
-      "vin_decode_not_entitled": "Requête VIN non comprise dans le contrat – identifier le véhicule par la plaque, le numéro matricule ou la réception par type.",
+      "vin_decode_not_entitled": "Requête VIN refusée par le fournisseur – identifier le véhicule par la plaque, le numéro matricule ou la réception par type.",
       "no_provider_connection": "Aucun fournisseur de données véhicule connecté — parcourez le catalogue ou configurez manuellement.",
-      "plate_lookup_not_entitled": "La recherche par plaque n'est pas activée pour ce compte.",
+      "plate_lookup_not_entitled": "Recherche par plaque refusée par le fournisseur.",
       "plate_lookup_failed": "La recherche par plaque chez le fournisseur a échoué. Réessayez plus tard.",
       "plate_cache_hit": "Issu d'une recherche antérieure (non refacturé).",
       "plate_not_found": "Aucun véhicule n'est enregistré pour cette plaque.",
-      "provider_not_entitled": "L'identification de véhicules n'est pas activée pour ce compte — chercher dans le catalogue ou configurer manuellement.",
+      "provider_not_entitled": "Identification du véhicule refusée par le fournisseur — chercher dans le catalogue ou configurer manuellement.",
       "provider_unavailable": "Le fournisseur de données véhicule est indisponible. Les véhicules connus restent trouvés ; réessayer plus tard."
     }
   },
@@ -288,6 +288,10 @@
       "title": "Pas dans votre contrat",
       "body": "auto-i-dat ne fournit pas ces données pour votre accès : l'option n'est pas sous licence. Dès qu'un test de la connexion constate que l'option est sous licence, elles sont chargées à la prochaine ouverture."
     },
+    "providerRefused": {
+      "title": "Requête refusée par le fournisseur",
+      "body": "auto-i-dat a refusé la requête de ces données. Dès qu'un test de la connexion confirme l'option, elle est renvoyée à la prochaine ouverture."
+    },
     "unavailable": {
       "title": "Indisponible chez le fournisseur pour le moment",
       "body": "auto-i-dat n'a pas fourni ces données. Elles seront redemandées à la prochaine ouverture du véhicule."
@@ -314,6 +318,7 @@
     "state": {
       "present": "Chargé",
       "notInContract": "Pas dans votre contrat",
+      "providerRefused": "Refusé par le fournisseur",
       "unavailable": "Indisponible",
       "notLoaded": "Pas encore chargé"
     },

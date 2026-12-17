@@ -13,7 +13,7 @@
   "months": "{{months}} mesi",
   "residualState": {
     "present": "Nessun valore residuo fornito.",
-    "not_in_contract": "Valori residui non compresi nel contratto con auto-i-dat.",
+    "not_in_contract": "Valori residui: richiesta rifiutata dal fornitore.",
     "unavailable": "Valori residui al momento non disponibili.",
     "declined": "auto-i-dat non fornisce valori residui per questo veicolo."
   }

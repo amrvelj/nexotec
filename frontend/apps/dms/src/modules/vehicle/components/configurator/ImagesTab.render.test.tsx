@@ -110,18 +110,19 @@ describe('ImagesTab', () => {
     expect(screen.getByText(i18n.t('common.loading'))).toBeInTheDocument()
   })
 
-  // KAN-211 / KAN-212 (ADR-123), exit criterion 6: photos the licence
-  // refused are marked «Nicht in Ihrem Vertrag», never an empty gallery.
-  it('marks the photos «Nicht in Ihrem Vertrag» when the licence refused them, even with the probe entitled', () => {
+  // KAN-211 / KAN-212 (ADR-123), exit criterion 6: photos the provider
+  // refused are marked as refused, never an empty gallery. KAN-933: the
+  // provider's own 403 reads «Abfrage vom Anbieter abgelehnt», not the contract.
+  it('marks the photos «Abfrage vom Anbieter abgelehnt» when the provider refused them, even with the probe entitled', () => {
     renderTab({
       spec: buildSpec({
         images: [],
         imagesAvailable: true,
-        details: { ...detailsPresent, images: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z' } },
+        details: { ...detailsPresent, images: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderNotEntitledError' } },
       }),
     })
     const notice = screen.getByTestId('detail-state-images')
-    expect(notice).toHaveTextContent(i18n.t('configurator.details.notInContract.title'))
+    expect(notice).toHaveTextContent(i18n.t('configurator.details.providerRefused.title'))
     expect(screen.queryByText(i18n.t('configurator.images.empty'))).not.toBeInTheDocument()
     expect(screen.queryByTestId('images-entitlement-notice')).not.toBeInTheDocument()
   })
