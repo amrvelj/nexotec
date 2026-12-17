@@ -127,7 +127,7 @@ export function ViewsAndFilters({
             display: "flex",
             alignItems: "center",
             gap: spacing.xs,
-            height: 36,
+            minHeight: 36,
             padding: `0 ${spacing.sm}`,
             border: `1px solid ${slate[3]}`,
             borderRadius: radius.md,
@@ -136,10 +136,17 @@ export function ViewsAndFilters({
             fontSize: typography.body.size,
             fontWeight: typography.bodyStrong.weight,
             cursor: "pointer",
-            maxWidth: 220,
+            textAlign: "start",
           }}
         >
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{currentViewName}</span>
+          {/* KAN-1181 (§ i18n: no ellipsis on a label): the trigger names the
+              applied view in full. It was capped at 220 px and cut with «…»
+              («Toutes les offres et contr…» on Sales in French); it now takes
+              the width its name needs, and a name too long for the bar wraps
+              onto a second line rather than being cut. */}
+          <span data-views-trigger-label style={{ overflowWrap: "break-word" }}>
+            {currentViewName}
+          </span>
           {narrowed && (
             <span
               role="img"

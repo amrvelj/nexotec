@@ -654,11 +654,11 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
                   views={savedViews.views}
                   onApplyView={applyView}
                   onSaveCurrentAsView={(name) =>
-                    savedViews.saveView(name, {
+                    setAppliedViewId(savedViews.saveView(name, {
                       sort,
                       columnLayout: gridPrefs.columnLayout ?? undefined,
                       filters: predicates,
-                    })
+                    }))
                   }
                   onDeleteView={savedViews.deleteView}
                   onSetDefaultView={savedViews.setDefaultView}
