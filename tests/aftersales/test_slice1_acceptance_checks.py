@@ -173,12 +173,18 @@ CHECKS: dict[int, list[str]] = {
 DRIVE = "frontend/apps/dms/e2e-drives/drives/"
 ORDER_AND_ARRIVAL = DRIVE + "slice1-order-and-arrival.drive.ts::Ein Auftrag entsteht, und das Fahrzeug ist da"
 WORKSHOP_DAY = DRIVE + "slice1-workshop-day.drive.ts::Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»"
+CUSTOMER_ANSWERS = DRIVE + "slice1-customer-answers.drive.ts::Der Kunde antwortet: ja, nein und eine Ergänzung"
 
 DRIVES: dict[int, list[str]] = {
     # A new order shows its number «SA-…» and «Entwurf».
     1: [ORDER_AND_ARRIVAL, WORKSHOP_DAY],
-    # The yes at the desk makes the order «Angenommen» instead of «Entwurf» and says how, who and when.
-    4: [WORKSHOP_DAY],
+    # The yes at the desk makes the order «Angenommen» instead of «Entwurf» and says how, who and when;
+    # one yes is enough while another group is declined (with its note).
+    4: [WORKSHOP_DAY, CUSTOMER_ANSWERS],
+    # As slice 2's check 136 replaced it: a line added to an accepted group opens «Ergänzung 1», which
+    # waits for its own answer with what it costs more, and the group keeps its yes (not: a higher
+    # price, paying less, or a text that changes nothing).
+    5: [CUSTOMER_ANSWERS],
     # The package made at «Rechnungsbereit» shows the order's total.
     14: [WORKSHOP_DAY],
     # «-5» km is refused with the screen's sentence; a whole number is taken (not: a lower one flagged).
