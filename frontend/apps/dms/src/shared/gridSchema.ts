@@ -25,16 +25,25 @@ const KIT_TYPE: Record<GridField['type'], FilterFieldType> = {
 
 /** One filter field per served field, offering exactly the conditions the
  * endpoint applies that the builder can take (an enum's `in` is served, not
- * offered: the builder's select holds one value). */
-export function filterFieldsFromGridSchema(schema: GridSchemaRead, t: Translate): FilterFieldDef[] {
+ * offered: the builder's select holds one value). A field named in
+ * `ownOptions` takes the grid's own option list, and its served option keys are
+ * never looked up: a lookup that finds no text is reported as a missing
+ * translation even when the label is thrown away (KAN-1181 — the contacts'
+ * cantons and languages, 30 keys a session reported on every visit). */
+export function filterFieldsFromGridSchema(
+  schema: GridSchemaRead,
+  t: Translate,
+  ownOptions: Readonly<Record<string, FilterFieldDef['options']>> = {},
+): FilterFieldDef[] {
   return schema.fields.map((field) => {
     const type = KIT_TYPE[field.type]
     const kitConditions = new Set<string>(ALL_CONDITIONS_BY_TYPE[type])
+    const own = Object.hasOwn(ownOptions, field.field) ? ownOptions[field.field] : undefined
     return {
       id: field.field,
       label: t(field.labelKey),
       type,
-      options: field.options?.map((o) => ({ value: o.value, label: t(o.labelKey) })),
+      options: own ?? field.options?.map((o) => ({ value: o.value, label: t(o.labelKey) })),
       conditions: field.operators.filter((op) => kitConditions.has(op)),
       numberFormat: field.type === 'money' ? 'chf' : undefined,
     }

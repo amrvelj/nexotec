@@ -11,19 +11,29 @@ import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnR
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
 import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
+import { SELECTION_COLUMN_WIDTH, SelectCell, SelectHeaderCell, SelectRowCheckbox } from "./DataGridSelection";
 import { useHiddenSides } from "./useHiddenSides";
+import { CELL_TEXT_ATTRIBUTE, showCutCellText } from "./cellTitle";
 import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
 import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 
 const ACTION_COLUMN_WIDTH = 48;
-const SELECTION_COLUMN_WIDTH = 40;
 /** The narrowest an unsized column gets — unless its heading needs more. */
 const UNSIZED_MIN_WIDTH = 120;
 /** A header cell's horizontal padding (`spacing.md` on each side). */
 const HEADER_PADDING_X = 28;
 
 const NO_WRAP_ELLIPSIS: CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+
+/** A body cell's font size, and the advance of one character of the
+ * monospace stack at that size (0.6 em in SF Mono, Menlo and DejaVu Sans
+ * Mono; 0.61 leaves a pixel of slack). `meta.fitChars` sizes by it (KAN-1178). */
+const CELL_FONT_SIZE = 14;
+const MONO_CHAR_EM = 0.61;
+/** A proportional font's widest digit or capital is about as wide (VINs and
+ * numbers are the identifiers `fitChars` is for). */
+const SANS_CHAR_EM = 0.62;
 
 /** § Composite cells, `default` density, one line: the primary keeps its
  * content width (capped at the cell) and does not shrink (KAN-573). */
@@ -34,6 +44,16 @@ const INLINE_COMPOSITE_PRIMARY_STYLE: CSSProperties = {
   flex: "0 0 auto",
   maxWidth: "100%",
 };
+
+/** The clipping box reaches 4 px into the cell's padding (and gives it
+ * back), so a focus ring (`--focus-ring`, 3.5 px) on a link inside is not
+ * clipped by it; the text and the «…» stay where they were. */
+const CELL_TEXT_FOCUS_ROOM: CSSProperties = { padding: 4, margin: -4 };
+/** KAN-1178 — a plain cell's line. The ellipsis is drawn by the box whose
+ * own inline content overflows: set only on the cell, around this block, it
+ * never showed, and the text was cut mid-character. */
+const PLAIN_CELL_PRIMARY_STYLE: CSSProperties = { ...NO_WRAP_ELLIPSIS, ...CELL_TEXT_FOCUS_ROOM, fontSize: CELL_FONT_SIZE, color: slate[9] };
+const PLAIN_CELL_SECONDARY_STYLE: CSSProperties = { ...NO_WRAP_ELLIPSIS, ...CELL_TEXT_FOCUS_ROOM, fontSize: 12, color: slate[5] };
 
 /** …and the secondary takes what is left, shrinking to an ellipsis (to
  * zero width if need be) before the primary gives up anything. */
@@ -250,8 +270,19 @@ export function DataGrid<T>({
     // nothing and re-renders nothing (KAN-1132).
     setHeadingWidths((previous) => ((previous[columnId] ?? 0) === width ? previous : { ...previous, [columnId]: width }));
   }, []);
+  // KAN-1178 — an identifier column that must never be cut (a VIN: 17
+  // characters) names its length in `meta.fitChars`, and starts at least
+  // that wide in its own cell font.
+  const fitCharsWidth = new Map<string, number>();
+  for (const column of allColumns) {
+    const meta = column.meta as GridColumnDef<T>["meta"];
+    if (meta?.fitChars) {
+      const em = meta.mono ? MONO_CHAR_EM : SANS_CHAR_EM;
+      fitCharsWidth.set(String(column.id), Math.ceil(meta.fitChars * CELL_FONT_SIZE * em) + HEADER_PADDING_X);
+    }
+  }
   const unsizedMinWidth = (columnId: string) =>
-    Math.max(UNSIZED_MIN_WIDTH, Math.ceil((headingWidths[columnId] ?? 0) + HEADER_PADDING_X));
+    Math.max(UNSIZED_MIN_WIDTH, Math.ceil((headingWidths[columnId] ?? 0) + HEADER_PADDING_X), fitCharsWidth.get(columnId) ?? 0);
   // The table is at least as wide as its columns' minimums together, so the
   // header and every body row (each `width: 100%` of it) span the whole
   // scrollable width: scrolled sideways, a row's divider, hover and selection
@@ -410,8 +441,12 @@ export function DataGrid<T>({
         onWheel={onWheel}
         onKeyDown={onGridKeyDown}
         onScroll={measureHiddenSides}
+        onMouseMove={showCutCellText}
         data-hidden-left={hiddenSides.left || undefined}
         data-hidden-right={hiddenSides.right || undefined}
+        // KAN-1178: `dg-scroll` keeps the scrollbars drawn (datagrid.css) —
+        // an overlay scrollbar that hides left columns out of view unseen.
+        className="dg-scroll"
         style={{ overflow: "auto", maxHeight: "70vh" }}
       >
         {/* Virtualized rows are absolutely positioned, which real <table>
@@ -555,11 +590,11 @@ export function DataGrid<T>({
                               </InlineComposite>
                             ) : (
                               <>
-                                <div style={{ fontSize: 14, color: slate[9] }}>
+                                <CellText style={PLAIN_CELL_PRIMARY_STYLE}>
                                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                </div>
+                                </CellText>
                                 {density === "comfortable" && meta?.secondary && (
-                                  <div style={{ fontSize: 12, color: slate[5] }}>{meta.secondary(row.original)}</div>
+                                  <CellText style={PLAIN_CELL_SECONDARY_STYLE}>{meta.secondary(row.original)}</CellText>
                                 )}
                               </>
                             )}
@@ -821,96 +856,6 @@ function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void })
   );
 }
 
-function SelectHeaderCell({
-  checked,
-  indeterminate,
-  label,
-  onChange,
-  pinnedEdge,
-}: {
-  checked: boolean;
-  indeterminate: boolean;
-  label: string;
-  onChange: () => void;
-  pinnedEdge?: "left" | "right";
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (inputRef.current) inputRef.current.indeterminate = indeterminate;
-  }, [indeterminate]);
-  return (
-    <div
-      role="columnheader"
-      data-pinned-edge={pinnedEdge}
-      style={{
-        position: "sticky",
-        left: 0,
-        zIndex: 3,
-        width: SELECTION_COLUMN_WIDTH,
-        flex: `0 0 ${SELECTION_COLUMN_WIDTH}px`,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: slate25,
-        borderBottom: `1px solid ${slate[2]}`,
-      }}
-    >
-      <input type="checkbox" checked={checked} ref={inputRef} onChange={onChange} aria-label={label} />
-    </div>
-  );
-}
-
-/** The body's selection cell — laid out like `SelectHeaderCell`: centred,
- * no padding, no ellipsis (KAN-591). The generic `Cell` pads
- * `spacing.sm spacing.md` and clips with `text-overflow: ellipsis`; in the
- * 40 px column the padding plus the checkbox overflowed it, and the browser
- * drew a stray «…» beside every row's checkbox. */
-function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinnedEdge?: "left" | "right" }) {
-  return (
-    <div
-      role="cell"
-      data-pinned-edge={pinnedEdge}
-      data-dg-own-click=""
-      style={{
-        position: "sticky",
-        left: 0,
-        backgroundColor: white,
-        width: SELECTION_COLUMN_WIDTH,
-        flex: `0 0 ${SELECTION_COLUMN_WIDTH}px`,
-        minWidth: SELECTION_COLUMN_WIDTH,
-        // The body row centres its cells (`alignItems: center`); the header
-        // row stretches them. Stretched, the sticky white column covers the
-        // row's whole height, as the padded Cell did, so content scrolled
-        // under it sideways never shows above or below the checkbox.
-        alignSelf: "stretch",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-function SelectRowCheckbox({ checked, label, onChange, holdsSelection }: { checked: boolean; label: string; onChange: () => void; holdsSelection: boolean }) {
-  // Sits in the sticky SelectCell (`position: sticky`), which already paints above
-  // `.dg-row-link` — see Row's own comment. `stopPropagation` is a
-  // defensive backstop, not what makes this clickable.
-  // KAN-1101: Mantine's Modal reads this flag on the key's own target, so the checkbox carries it
-  // as its row does while the grid holds a selection (Esc clears the selection, not the dialog).
-  return (
-    <input
-      type="checkbox"
-      checked={checked}
-      onChange={onChange}
-      aria-label={label}
-      onClick={(e) => e.stopPropagation()}
-      data-mantine-stop-propagation={holdsSelection ? "true" : undefined}
-    />
-  );
-}
-
 /** § Composite cells, one line (`compact`, `default`): «Primary · secondary».
  * A row without a secondary fact shows the primary alone, with no stray «·». */
 function InlineComposite({ children, secondary }: { children: ReactNode; secondary: ReactNode }) {
@@ -980,6 +925,19 @@ function Cell({
       {/* KAN-710: content that shows more than its one line (an inline
           edit's refusal) shows it outside the clipping cell. */}
       <GridCellContext.Provider value={true}>{children}</GridCellContext.Provider>
+    </div>
+  );
+}
+
+/**
+ * KAN-1178 — one line of a plain cell, cut with «…» when it does not fit; a
+ * cut line names its full text on hover (`cellTitle.ts`, on the row link the
+ * pointer is on, set only while cut).
+ */
+function CellText({ style, children }: { style: CSSProperties; children: ReactNode }) {
+  return (
+    <div style={style} {...{ [CELL_TEXT_ATTRIBUTE]: "" }}>
+      {children}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Button, Group, Paper, Skeleton, Stack, Tabs, Text, Title } from '@mantine/core'
+import { Alert, Group, Paper, Skeleton, Stack, Tabs, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -13,6 +13,7 @@ import {
   useSetBreadcrumb,
   type GridColumnDef,
   type RowMenuGroups,
+  PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { StandardTextCategory, StandardTextList, StandardTextRegistryRead } from '../api/types'
@@ -211,7 +212,7 @@ export function StandardTextsPage() {
         </div>
         <Group gap="sm">
           <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
-          {categoryWritable && targets.length > 0 && <Button onClick={() => setEditing({ code: null })}>{t('standardTexts.newText')}</Button>}
+          {categoryWritable && targets.length > 0 && <PrimaryActionButton onClick={() => setEditing({ code: null })}>{t('standardTexts.newText')}</PrimaryActionButton>}
         </Group>
       </Group>
       <Alert color="yellow" variant="light">

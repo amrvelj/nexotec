@@ -256,3 +256,26 @@ describe('the suppliers — applying a saved view (KAN-1107)', () => {
     await expectViewInUrl('name:desc', [predicate])
   })
 })
+
+// KAN-1181 (F6): «Aktuelle Ansicht speichern als …» saved the view, but the trigger kept «Alle …» and
+// the new view stood unticked in the list — the page never applied what it had just saved. Every
+// grid's save goes through `useSavedViews().saveView`, which now returns the id the page applies
+// (`architecture/saved-view-is-applied.test.ts` holds every grid to it).
+describe('the suppliers — saving the current view (KAN-1181)', () => {
+  it('names the just-saved view on the trigger', async () => {
+    installFakeBackend([
+      { method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) },
+      { method: 'PUT', match: /\/v1\/me\/preferences\/views:parts\.suppliers$/, handler: () => ({ payload: {} }) },
+    ])
+    renderList()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: new RegExp(t('parts.suppliers.allView')) }))
+    await user.click(await screen.findByText(t('common.viewsAndFilters.saveCurrentView')))
+    await user.type(await screen.findByPlaceholderText(t('common.viewsAndFilters.savePlaceholder')), 'Meine Lieferanten')
+    await user.click(screen.getByRole('button', { name: t('common.viewsAndFilters.confirmSaveView') }))
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeNull())
+    expect(screen.getByRole('button', { name: /Meine Lieferanten/ })).toBeTruthy()
+  })
+})

@@ -49,6 +49,7 @@ import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { VIN_LENGTH } from '../../../utils/vin'
 
 const GRID_KEY = 'valuations.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -243,7 +244,7 @@ export function ValuationsListPage() {
         id: 'vehicleVin',
         header: t('valuationsList.columns.vin'),
         cell: ({ row }) => row.original.vehicleVin ?? '',
-        meta: { mono: true },
+        meta: { mono: true, fitChars: VIN_LENGTH },
       },
       {
         id: 'vehicleFirstRegistration',
@@ -386,7 +387,7 @@ export function ValuationsListPage() {
                   if (view.snapshot.filters) setPredicates(view.snapshot.filters)
                 }}
                 onSaveCurrentAsView={(name) =>
-                  savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
+                  setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
                 }
                 onDeleteView={savedViews.deleteView}
                 onSetDefaultView={savedViews.setDefaultView}

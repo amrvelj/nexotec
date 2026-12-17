@@ -205,6 +205,16 @@ export const UNASSIGNED_ADVISOR = '__unassigned__'
 
 type FieldOption = { value: string; label: string }
 
+/** Two option lists keep their one shared source, whatever the schema's label
+ * keys: the languages are named in themselves (KAN-343, `LANGUAGE_OPTIONS`),
+ * the cantons by the reference list every screen uses (`CANTON_OPTIONS`). The
+ * schema's own keys for them (`contactEnums.language.*`, `contactEnums.canton.*`)
+ * have no text and are never looked up (KAN-1181). */
+export const CONTACT_OWN_OPTIONS: Readonly<Record<string, FieldOption[]>> = {
+  language: LANGUAGE_OPTIONS,
+  addressCanton: CANTON_OPTIONS,
+}
+
 /** The Contacts grid's filter fields (KAN-461 PR-2): one per field the served
  * schema gives conditions to (`shared/gridSchema.ts`), in schema order, sent
  * as `filter` predicates. Two fields filter through their own parameters,
@@ -235,12 +245,8 @@ export function buildContactFilterFields(
       conditions: ['is', 'isNot'],
     },
   }
-  // Two option lists keep their one shared source, whatever the schema's label
-  // keys: the languages are named in themselves (KAN-343, `LANGUAGE_OPTIONS`),
-  // the cantons by the reference list every screen uses (`CANTON_OPTIONS`).
-  const optionsOf: Record<string, FieldOption[]> = { language: LANGUAGE_OPTIONS, addressCanton: CANTON_OPTIONS }
-  return filterFieldsFromGridSchema(schema, t)
-    .map((field) => own[field.id] ?? (optionsOf[field.id] ? { ...field, options: optionsOf[field.id] } : field))
+  return filterFieldsFromGridSchema(schema, t, CONTACT_OWN_OPTIONS)
+    .map((field) => own[field.id] ?? field)
     .filter((field) => (field.conditions ?? []).length > 0)
 }
 

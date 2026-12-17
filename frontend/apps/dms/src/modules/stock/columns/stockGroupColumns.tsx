@@ -10,6 +10,7 @@ import {
   translatedStockReservationLabel,
 } from '../stockOptions'
 import { formatCurrencyChf, formatDate, formatDateOnly, formatKilometres } from '../../../utils/format'
+import { VIN_LENGTH } from '../../../utils/vin'
 import type { StockItemGroupRead } from '../../../api/types'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from './stockVehicleColumn'
 
@@ -101,7 +102,7 @@ export function buildStockGroupColumns(t: Translate, locale: string): GridColumn
       id: 'vin',
       header: t('stockList.columns.vin'),
       cell: ({ row }) => row.original.vin ?? '—',
-      meta: { defaultVisible: false, mono: true, sortField: 'vin' },
+      meta: { defaultVisible: false, mono: true, fitChars: VIN_LENGTH, sortField: 'vin' },
     },
     {
       id: 'updatedAt',

@@ -6,6 +6,9 @@
 
 import { ApiError } from '../api/client'
 
+/** ISO 3779: a VIN is 17 characters. A VIN grid column fits them (`meta.fitChars`, KAN-1178). */
+export const VIN_LENGTH = 17
+
 const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/
 
 /** The VIN the API would store for `input`, or null when the API would refuse it. */

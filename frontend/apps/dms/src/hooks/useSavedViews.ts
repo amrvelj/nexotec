@@ -27,9 +27,14 @@ export function useSavedViews(gridKey: string) {
     DEFAULTS
   )
 
-  const saveView = (name: string, snapshot: SavedViewSnapshot) => {
+  /** Returns the new view's id: the caller applies it, because what was just
+   * saved is what the grid shows — the trigger names it and the list ticks it
+   * (KAN-1181; before, the trigger kept «Alle …» and the new view stood
+   * unticked, as if the save had not happened). */
+  const saveView = (name: string, snapshot: SavedViewSnapshot): string => {
     const view: SavedView = { id: crypto.randomUUID(), name, snapshot }
     update({ views: upsertView(value.views, view) })
+    return view.id
   }
 
   const renameView = (id: string, name: string) => {

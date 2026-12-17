@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Button, Group, Paper, Select, Skeleton, Stack, Table, Text, TextInput, Textarea, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Badge, FormDialog, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { Badge, FormDialog, PrimaryActionButton, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type {
   BusinessProfileClientCheckRead,
@@ -191,7 +191,7 @@ export function PlatformStatusPage() {
             {t('statusPage.platform.subtitle')}
           </Text>
         </div>
-        <Button onClick={() => setEditing('new')}>{t('statusPage.platform.new')}</Button>
+        <PrimaryActionButton onClick={() => setEditing('new')}>{t('statusPage.platform.new')}</PrimaryActionButton>
       </Group>
       {(incidents.isError || endError) && (
         <Alert color="red" role="alert">

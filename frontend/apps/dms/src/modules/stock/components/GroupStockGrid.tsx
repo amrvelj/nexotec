@@ -170,7 +170,7 @@ export function GroupStockGrid({
               views={savedViews.views}
               onApplyView={applyView}
               onSaveCurrentAsView={(name) =>
-                savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })
+                setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
               }
               onDeleteView={savedViews.deleteView}
               onSetDefaultView={savedViews.setDefaultView}

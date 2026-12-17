@@ -11,7 +11,7 @@
   "no_fields": "Choose at least one field to re-sync.",
   "provider_code_already_mapped": "This provider code is already mapped to {{mapping}}.",
   "unknown_fields": "Some of the chosen specification fields are unknown.",
-  "unrecognised_identifier": "The input is not a VIN, a licence plate, a Stammnummer, a Typenschein or a Werkscode.",
+  "unrecognised_identifier": "The input is not a VIN, a licence plate, a Stammnummer, a Typenschein or a factory code.",
   "brand_code_taken": "A brand with this code already exists.",
   "plate_already_ended": "This assignment has already ended.",
   "plate_already_on_vehicle": "This plate is already recorded on this vehicle for that period.",

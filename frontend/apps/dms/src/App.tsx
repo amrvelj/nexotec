@@ -97,6 +97,11 @@ const ServiceOrdersListPage = lazyPage(() => import('./modules/aftersales/pages/
 const ServiceOrderDetailPage = lazyPage(() => import('./modules/aftersales/pages/ServiceOrderDetailPage'), 'ServiceOrderDetailPage', ['sales', 'workshop'])
 const WorkshopMyDayPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopMyDayPage'), 'WorkshopMyDayPage', ['workshop'])
 const WorkshopJobPage = lazyPage(() => import('./modules/aftersales/pages/WorkshopJobPage'), 'WorkshopJobPage', ['workshop'])
+const WorkshopNotificationsPage = lazyPage(
+  () => import('./modules/aftersales/pages/WorkshopNotificationsPage'),
+  'WorkshopNotificationsPage',
+  ['workshop'],
+)
 
 function ProtectedLayout() {
   return (
@@ -274,6 +279,8 @@ export default function App() {
               <Route element={<RequireEntitlement module="aftersales" />}>
                 <Route path="/workshop" element={<WorkshopMyDayPage />} />
                 <Route path="/workshop/jobs/:jobId" element={<WorkshopJobPage />} />
+                {/* KAN-1179: the phone menu's notifications, in the phone shell. */}
+                <Route path="/workshop/notifications" element={<WorkshopNotificationsPage />} />
               </Route>
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

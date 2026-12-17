@@ -43,9 +43,12 @@ const GRID_SCHEMAS = JSON.parse(readFileSync(new URL('../src/api/gridSchemas.jso
 
 function gridSchema(path: string): unknown {
   const listPath = `/v1${path.replace(/\/grid-schema$/, '')}`
-  const key = Object.keys(GRID_SCHEMAS).find((pattern) =>
-    new RegExp(`^${pattern.replace(/\{[^}]+\}/g, '[^/]+')}$`).test(listPath),
-  )
+  // The vehicle register's list is `…/search` beside its `…/grid-schema` (KAN-1181: without this
+  // the Vehicles screen crashed in the lane).
+  const key = Object.keys(GRID_SCHEMAS).find((pattern) => {
+    const listed = new RegExp(`^${pattern.replace(/\{[^}]+\}/g, '[^/]+')}$`)
+    return listed.test(listPath) || listed.test(`${listPath}/search`)
+  })
   return key ? GRID_SCHEMAS[key] : undefined
 }
 
@@ -79,7 +82,10 @@ function answer(method: string, path: string, search: URLSearchParams): unknown 
   if (path === '/me/notifications/unread-count') return { count: 0 }
   if (path === '/me/support-session') return { session: null }
   // Every list the screen behind the sidebar reads: empty.
-  return { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
+  const empty = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
+  // The vehicle register's one search box answers in its own shape (`VehicleSearchResult`).
+  if (path === '/vehicle-mdm/search') return { filtered: empty, pickerCandidates: [], resolved: null }
+  return empty
 }
 
 /** Answers every `/v1/*` request of the page from the fixtures above. */
