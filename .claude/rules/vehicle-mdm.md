@@ -130,8 +130,10 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   The Vehicles grid shows each car's current plate in the caller's group's register (Anto,
   2026-12-15, KAN-1168; ADR-039 as amended): `plate.current_plate_column`, a correlated expression,
   and its filter's `current_plate_candidates` - never the register listed on its own.
-  The workshop's and the billing package's reads (`vehicle.public.current_plates_in_house`,
-  `current_plate_for_billing_package`) are plain reads too.
+  Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
+  the caller's group): the workshop's phone, the billing package (`current_plate_for_billing_package`),
+  and the Stock grid and group stock row (KAN-1129 PR-4b, ADR-384: Stock binds its sort and filter per
+  request from those values and stores no plate).
 
 ## Changes and audits
 - A VIN change on a car the caller's Betrieb holds in stock is refused (KAN-667, ADR-160; own Betrieb only, never another's; the

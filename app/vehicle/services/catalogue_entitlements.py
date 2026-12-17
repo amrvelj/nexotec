@@ -204,19 +204,19 @@ def _detail_states(
     # A car without one was never asked and never will be until a visit links
     # one: «noch nicht geladen» would promise a load that cannot come, so the
     # state carries why. Asked only when such a detail has no row.
-    # KAN-1013 (Anto, 2026-12-05): a Betrieb with no enabled connection reads
-    # that they come with an auto-i-dat connection instead — a Typenschein
-    # brings nothing there. `has_connection` is the one connection read of
-    # this specification read (get_catalogue_entitlements); never stored.
+    # KAN-1030 (Anto, 2026-12-15, option B; replaces KAN-1013's per-detail
+    # note): a Betrieb with no enabled connection is said once, by the page's
+    # `has_provider_connection` — the configurator's banner. Its details go
+    # quiet: a plain «never asked», no note, and never «Kein Typenschein» (a
+    # Typenschein brings nothing there). `has_connection` is the one
+    # connection read of this specification read; never stored.
     type_approval: bool | None = None
 
     def spec(detail: CatalogueDetail) -> DetailStateSpec:
         nonlocal type_approval
         row = rows.get(detail)
         if row is None:
-            if catalogue_details.asked_by_type_approval(detail):
-                if not has_connection:
-                    return DetailStateSpec(state="notLoaded", note=catalogue_details.PROVIDER_CONNECTION_REQUIRED)
+            if has_connection and catalogue_details.asked_by_type_approval(detail):
                 if type_approval is None:
                     type_approval = catalogue_details.has_type_approval(db, model_variant_id=model_variant_id)
                 if not type_approval:

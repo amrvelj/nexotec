@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
-import { serveStaffSession } from './fixtures'
+import { expect, type Locator, type Page } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
 
 // KAN-986 (KAN-910 criterion 4): the collapsible sidebar groups at 1440 × 768,
 // laid out by a real browser. Both headings stay findable — inside the scroll

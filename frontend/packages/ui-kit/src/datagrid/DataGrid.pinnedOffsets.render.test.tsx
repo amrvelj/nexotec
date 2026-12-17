@@ -6,6 +6,7 @@ import { testTheme } from "../test/testTheme";
 import { DataGrid } from "./DataGrid";
 import type { GridColumnDef } from "./types";
 import { FR_DATA_GRID_LABELS } from "../test/frenchLabels";
+import { resolvedLength } from "../test/resolvedLength";
 
 // jsdom has no layout (see DataGrid.rowActivate.render.test.tsx): render
 // every row instead of letting TanStack Virtual window down to none.
@@ -26,7 +27,10 @@ vi.mock("@tanstack/react-virtual", () => ({
 // A left-pinned column now sticks after the left-pinned columns before it:
 // the select column's 40 px, a sized column's own width, an unsized column's
 // rendered width (jsdom lays nothing out, so `getBoundingClientRect` is
-// stubbed: an unsized pinned header renders `RENDERED_WIDTH` px wide).
+// stubbed: an unsized pinned header renders `RENDERED_WIDTH` px wide). That
+// width is written to a custom property on the table and the offsets are
+// `calc()`s over it (KAN-1158); jsdom resolves neither, so the offsets are
+// resolved as a browser would (`resolvedLength`).
 
 const RENDERED_WIDTH = 173;
 
@@ -97,24 +101,24 @@ describe("DataGrid — left-pinned columns stick one after the other (KAN-582)",
     render(grid({ selection }));
     const selectHeader = screen.getByRole("checkbox", { name: "Tout sélectionner" }).closest('[role="columnheader"]') as HTMLElement;
     const selectCell = screen.getByRole("checkbox", { name: "Sélectionner K-1" }).closest('[role="cell"]') as HTMLElement;
-    expect(selectHeader.style.left).toBe("0px");
-    expect(selectCell.style.left).toBe("0px");
-    expect(header("NUMÉRO").style.left).toBe("40px");
-    expect(cell("K-1").style.left).toBe("40px");
+    expect(resolvedLength(selectHeader, "left")).toBe("0px");
+    expect(resolvedLength(selectCell, "left")).toBe("0px");
+    expect(resolvedLength(header("NUMÉRO"), "left")).toBe("40px");
+    expect(resolvedLength(cell("K-1"), "left")).toBe("40px");
   });
 
   it("a second pinned column sticks after the first one's rendered width (cumulative offsets)", () => {
     render(grid({ selection }));
     // 40 (checkboxes) + 173 (NUMÉRO, unsized: its rendered width)
-    expect(header("NOM").style.left).toBe(`${40 + RENDERED_WIDTH}px`);
-    expect(cell("Müller Hans").style.left).toBe(`${40 + RENDERED_WIDTH}px`);
+    expect(resolvedLength(header("NOM"), "left")).toBe(`${40 + RENDERED_WIDTH}px`);
+    expect(resolvedLength(cell("Müller Hans"), "left")).toBe(`${40 + RENDERED_WIDTH}px`);
   });
 
   it("without a selection, the first pinned column sticks at 0", () => {
     render(grid());
-    expect(header("NUMÉRO").style.left).toBe("0px");
-    expect(cell("K-1").style.left).toBe("0px");
-    expect(header("NOM").style.left).toBe(`${RENDERED_WIDTH}px`);
+    expect(resolvedLength(header("NUMÉRO"), "left")).toBe("0px");
+    expect(resolvedLength(cell("K-1"), "left")).toBe("0px");
+    expect(resolvedLength(header("NOM"), "left")).toBe(`${RENDERED_WIDTH}px`);
   });
 
   it("a sized pinned column adds its own width, and an unpinned column stays unstuck", () => {
@@ -124,9 +128,9 @@ describe("DataGrid — left-pinned columns stick one after the other (KAN-582)",
       columns[2],
     ];
     render(grid({ selection, columns: sizedFirst }));
-    expect(header("NOM").style.left).toBe("40px");
+    expect(resolvedLength(header("NOM"), "left")).toBe("40px");
     // 40 + 210 (NOM's own width, never measured)
-    expect(header("NUMÉRO").style.left).toBe("250px");
+    expect(resolvedLength(header("NUMÉRO"), "left")).toBe("250px");
     expect(header("LOCALITÉ").style.position).toBe("relative");
     expect(cell("Bern").style.left).toBe("");
   });

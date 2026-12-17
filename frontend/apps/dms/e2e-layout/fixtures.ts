@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import type { Page } from '@playwright/test'
+import { test as base, type Page } from '@playwright/test'
 
 import type { ReferenceValueBatch, UserRead } from '../src/api/types'
 
@@ -88,8 +88,38 @@ function answer(method: string, path: string, search: URLSearchParams): unknown 
   return empty
 }
 
+// KAN-1218: a layout run fails on a page error — an uncaught exception or an unhandled rejection
+// in the app. Before, one showed only in Vite's forwarded console, and Vite forwards it only when
+// it detects an agent: run by hand or on CI it was silent (KAN-1216's reference-values crash).
+// Every layout test takes `test` from here; its `page` collects the page's errors while the test
+// runs and fails the test after it with each one named. The test's own assertions are untouched.
+const WATCHED = new WeakSet<Page>()
+
+function described(error: Error): string {
+  return error.stack ?? `${error.name}: ${error.message}`
+}
+
+export const test = base.extend({
+  page: async ({ page }, provide) => {
+    const errors: Error[] = []
+    page.on('pageerror', (error) => errors.push(error))
+    WATCHED.add(page)
+    await provide(page)
+    if (errors.length > 0) {
+      throw new Error(
+        `the page threw ${errors.length} uncaught error(s) during the test (KAN-1218):\n\n` +
+          errors.map(described).join('\n\n'),
+      )
+    }
+  },
+})
+
 /** Answers every `/v1/*` request of the page from the fixtures above. */
 export async function serveStaffSession(page: Page): Promise<void> {
+  // A page from `@playwright/test`'s own `test` collects no page errors: refused, not silent.
+  if (!WATCHED.has(page)) {
+    throw new Error("a layout test takes `test` from './fixtures', whose page fails the test on a page error (KAN-1218)")
+  }
   await page.route('**/v1/**', async (route) => {
     const request = route.request()
     const url = new URL(request.url())

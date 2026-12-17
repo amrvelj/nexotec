@@ -485,8 +485,9 @@ def reload_variant_energy_label(
     """«Energieetikette abrufen» (KAN-927, FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label
     is the Energieetikette): one fresh energy-label request for the car's Typenschein, nothing else
     asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042). The
-    answer says whether a request was sent, the label's state (with the specification read's notes:
-    `type_approval_required`, `provider_connection_required`), and the class held for the current
+    answer says whether a request was sent (`notAskedReason`: `provider_connection_required`,
+    `no_provider_key`, `type_approval_required`), the label's state as the specification read words
+    it, and the class held for the current
     Swiss year, or none. The same gate as «Neu laden»: the dealer manager or platform staff, audited.
     No `If-Match`, as there."""
 
@@ -498,7 +499,7 @@ def reload_variant_energy_label(
     fetch = catalogue_details.reload_energy_label(
         db, tenant_id=principal.tenant_id, variant=variant, actor_id=principal.user_id
     )
-    # The state as the specification read words it (its notes derived on read, KAN-982, KAN-1013).
+    # The state as the specification read words it (its notes derived on read, KAN-982, KAN-1030).
     result = catalogue_entitlements.get_catalogue_specification(
         db,
         tenant_id=principal.tenant_id,

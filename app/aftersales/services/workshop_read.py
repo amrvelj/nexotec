@@ -41,7 +41,7 @@ from app.aftersales.services.service_order import OPEN_STATES, get_order_or_404
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
 from app.platform.public import get_group_display_labels
-from app.vehicle.public import current_plates_in_house
+from app.vehicle.public import current_plates
 
 
 def get_job_or_404(db: Session, *, tenant_id: uuid.UUID, job_id: uuid.UUID) -> ServiceOrderJob:
@@ -123,7 +123,7 @@ def job_read(
     plate = None
     if with_plate and car_here and order.state in OPEN_STATES:
         if order.vehicle_id is not None:
-            plate = current_plates_in_house(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(
+            plate = current_plates(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(
                 order.vehicle_id
             )
         else:

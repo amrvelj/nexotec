@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { serveStaffSession } from './fixtures'
+import { expect } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
 
 // KAN-946 (§ i18n: no ellipsis on a label): at 1440 px the sidebar cut
 // «Kontowiederherstell…» in German and four entries in French («Ressources du

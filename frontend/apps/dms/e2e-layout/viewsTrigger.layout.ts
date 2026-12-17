@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test'
-import { serveStaffSession } from './fixtures'
+import { expect } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
 
 // KAN-1181 (F7; § i18n: no ellipsis on a label): the views-and-filters trigger was capped at
 // 220 px and cut its label with «…» — «Toutes les offres et contr…» on Sales in French at

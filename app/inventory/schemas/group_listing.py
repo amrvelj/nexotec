@@ -12,6 +12,8 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
+from pydantic import Field
+
 from app.core.schemas import CamelModel
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItemCondition
 
@@ -23,6 +25,13 @@ class StockItemGroupRead(CamelModel):
     stock_number: str
     vin: str | None
     vehicle_label: str
+    plate: str | None = Field(
+        default=None,
+        description=(
+            "KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's "
+            "register; null for a car without one or without a vehicle record. Not sortable (Vehicle's value)."
+        ),
+    )
     lifecycle_status: LifecycleStatus
     reservation_state: ReservationState
     condition: StockItemCondition

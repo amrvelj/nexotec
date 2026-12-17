@@ -36,3 +36,7 @@ paths:
 - A configured car's name shows read-only with a hint. The purchase card and the row menu carry
   «Einkauf stornieren» (`PurchaseStornoDialog`), which asks about the return only on a trade-in's
   car. «Zustand ändern» is `ChangeConditionDialog` (`stock_condition`, If-Match): only along PRD-Stock K-11's path (new → demo, new → tagesz, demo ↔ tagesz; the read's `conditionChangeTargets`, defined once as `CONDITION_CHANGES`), with a required reason, audited `condition_changed` (KAN-926, `services/stock_item_condition.py`); else 422 `condition_change_not_allowed` / `condition_unchanged`. The stock PATCH never changes a condition (422 `condition_change_needs_reason`).
+- **«Kontrollschild»** (KAN-1129 PR-4b, ADR-384): default-visible on the Stock grid, Vehicle's current plate in the
+  caller's group, never stored — each read asks `vehicle.public.current_plates`; a sort or filter by it binds the
+  registry per request to the Betrieb's plates (`stock_grid.read_stock_plates`, `stock_item_columns`). The group
+  stock row shows it, unsorted like the Betrieb.
