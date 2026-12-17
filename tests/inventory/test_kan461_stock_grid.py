@@ -30,6 +30,9 @@ from tests.text_sort_support import text_sort_order
 
 ZURICH = ZoneInfo("Europe/Zurich")
 SPECS = {spec.api_name: spec for spec in STOCK_ITEM_COLUMNS}
+# KAN-1129 PR-4b: the plate is Vehicle's value for cars with a record; the seeded stock below has
+# none, so its every sort and condition is proved in `test_kan1129_stock_plate.py`, over cars that do.
+SEEDED = [name for name in SPECS if name != "plate"]
 ROWS = 7
 _WORDS = ["Alpha", "beta", "Gamma", "alpha", "Delta", "Epsilon", "Zeta"]
 _DAY_OFFSETS = [0, None, -3, -40, -400, 10, -3]  # days from today; None = no value
@@ -39,7 +42,8 @@ _DAY_OFFSETS = [0, None, -3, -40, -400, 10, -3]  # days from today; None = no va
 
 
 def test_every_persisted_stock_column_is_a_grid_column_or_excluded_with_a_reason():
-    persisted = {column.key for column in inspect(StockItem).columns}
+    # A `grid_*` attribute is a value worked out per request (KAN-1129's plate), not a stored column.
+    persisted = {column.key for column in inspect(StockItem).columns if not column.key.startswith("grid_")}
     registered = {spec.column.key for spec in STOCK_ITEM_COLUMNS if spec.column is not None}
     excluded = set(STOCK_ITEM_EXCLUDED_COLUMNS)
 
@@ -82,6 +86,8 @@ def test_the_grid_schema_serves_the_registry(client):
         "effectivePrice", "updatedAt",
         # KAN-739 (Anto, 2026-11-15): «Standort» is visible by default.
         "locationLabel",
+        # KAN-1129 PR-4b (ADR-361; Anto, 2026-12-11): the Kontrollschild, as on the Vehicles grid.
+        "plate",
     }
 
 
@@ -185,7 +191,7 @@ def _pages(client, headers, **params) -> list[str]:
 # --- Exit criterion 5(b): every field sorts, both ways, across pages ----------------------
 
 
-@pytest.mark.parametrize("field", list(SPECS))
+@pytest.mark.parametrize("field", SEEDED)
 @pytest.mark.parametrize("direction", ["asc", "desc"])
 def test_every_field_sorts_both_ways_across_pages(client, engine, stock, field, direction):
     tenant_id, items = stock
@@ -317,7 +323,7 @@ def _matches(spec, op, expected, item) -> bool:
     return checks[op]()
 
 
-@pytest.mark.parametrize("field", list(SPECS))
+@pytest.mark.parametrize("field", SEEDED)
 def test_every_condition_of_every_field_filters_to_the_right_rows(client, stock, field):
     tenant_id, items = stock
     spec = SPECS[field]

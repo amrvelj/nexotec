@@ -13,7 +13,7 @@ number») reads the jobs of the cars in the house — a running stay at the Betr
 with an open order — whose order number or current plate contains the query.
 
 **Plates** (KAN-814 part 4): a car in the house shows its current plate, read through
-`vehicle.public.current_plates_in_house` in the caller's group's register — a plain read,
+`vehicle.public.current_plates` in the caller's group's register — a plain read,
 neither limited nor audited (KAN-1129, superseding ADR-085).
 A car before its VIN (KAN-862, ADR-242) has no record and no register entry: its plate is the
 one its configuration holds — the workshop's own data, by which the search finds it too.
@@ -49,7 +49,7 @@ from app.aftersales.services.service_order import OPEN_STATES
 from app.core.base import utcnow
 from app.core.relative_dates import session_zone
 from app.planning.public import person_of_user
-from app.vehicle.public import current_plates_in_house
+from app.vehicle.public import current_plates
 
 _LABOUR = (PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME)
 # The shortest query the search answers: one letter would list nearly every car of the house.
@@ -129,7 +129,7 @@ def _with_plates(
     here = [card for card in cards if card.car_here and card.order.state in OPEN_STATES]
     in_house = [card.order.vehicle_id for card in here if card.order.vehicle_id is not None]
     plates = (
-        current_plates_in_house(db, group_id=group_id, vehicle_ids=in_house)
+        current_plates(db, group_id=group_id, vehicle_ids=in_house)
         if in_house
         else {}
     )
@@ -240,7 +240,7 @@ def search_in_house(
     by_number = {row.id for row in in_house if wanted in "".join(row.order_number.split()).upper()}
     with_record = [row for row in in_house if row.vehicle_id is not None]
     plates = (
-        current_plates_in_house(db, group_id=group_id, vehicle_ids=[row.vehicle_id for row in with_record])
+        current_plates(db, group_id=group_id, vehicle_ids=[row.vehicle_id for row in with_record])
         if with_record
         else {}
     )

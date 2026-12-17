@@ -18637,6 +18637,11 @@ export interface components {
             orderDate: string | null;
             /** Pipelineref */
             pipelineRef: string | null;
+            /**
+             * Plate
+             * @description KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's register, read from Vehicle on every read and never stored here; null for a car without one or without a vehicle record (a pipeline car).
+             */
+            plate?: string | null;
             /** Purchasedate */
             purchaseDate: string | null;
             /** Purchaseinvoiceref */
@@ -20758,6 +20763,11 @@ export interface components {
             listPrice: string | null;
             /** Odometerkm */
             odometerKm: number | null;
+            /**
+             * Plate
+             * @description KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's register; null for a car without one or without a vehicle record. Not sortable (Vehicle's value).
+             */
+            plate?: string | null;
             reservationState: components["schemas"]["ReservationState"];
             /** Stocknumber */
             stockNumber: string;
@@ -20847,6 +20857,11 @@ export interface components {
             orderDate: string | null;
             /** Pipelineref */
             pipelineRef: string | null;
+            /**
+             * Plate
+             * @description KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's register, read from Vehicle on every read and never stored here; null for a car without one or without a vehicle record (a pipeline car).
+             */
+            plate?: string | null;
             /** Purchasedate */
             purchaseDate: string | null;
             /** Purchaseinvoiceref */

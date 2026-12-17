@@ -1,20 +1,26 @@
 """The one builder of a `StockItemRead` (every route that returns one goes
 through it: the stock-item routes and the pricing PUT)."""
 
+import uuid
+
 from sqlalchemy.orm import Session
 
 from app.inventory.models.stock_item import StockItem
 from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.sales_contract import contract_numbers
+from app.vehicle.public import current_plates
 
 
-def stock_item_reads(db: Session, items: list[StockItem]) -> list[StockItemRead]:
+def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID) -> list[StockItemRead]:
     """ageingBucket and daysInStock are computed here (PR-7), never stored — every endpoint
     that returns a StockItemRead goes through this one place so it can't
     be forgotten on a new call site. KAN-920: so is the number of the
     contract holding a reserved car, from Stock's own projection of Sales'
     contracts (one query for the page; ADR-131, Stock never asks Sales).
+    KAN-1129 PR-4b (ADR-361): so is each car's current Kontrollschild, Vehicle's answer for the
+    page's cars in the caller's group's register (`vehicle.public.current_plates`, one query,
+    plain values; rule 2) — never stored on the item.
     """
 
     numbers = (
@@ -26,6 +32,7 @@ def stock_item_reads(db: Session, items: list[StockItem]) -> list[StockItemRead]
         if items
         else {}
     )
+    plates = current_plates(db, group_id=group_id, vehicle_ids=[i.vehicle_id for i in items if i.vehicle_id is not None])
     return [
         StockItemRead.model_validate(item, from_attributes=True).model_copy(
             update={
@@ -33,11 +40,12 @@ def stock_item_reads(db: Session, items: list[StockItem]) -> list[StockItemRead]
                 "reserved_by_contract_number": (
                     numbers.get(item.reserved_by_contract_id) if item.reserved_by_contract_id is not None else None
                 ),
+                "plate": plates.get(item.vehicle_id) if item.vehicle_id is not None else None,
             }
         )
         for item in items
     ]
 
 
-def stock_item_read(db: Session, item: StockItem) -> StockItemRead:
-    return stock_item_reads(db, [item])[0]
+def stock_item_read(db: Session, item: StockItem, *, group_id: uuid.UUID) -> StockItemRead:
+    return stock_item_reads(db, [item], group_id=group_id)[0]

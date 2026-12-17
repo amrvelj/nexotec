@@ -1944,6 +1944,19 @@
         "type": "text"
       },
       {
+        "defaultVisible": true,
+        "field": "plate",
+        "labelKey": "stockList.columns.plate",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
         "defaultVisible": false,
         "field": "vin",
         "labelKey": "stockList.columns.vin",

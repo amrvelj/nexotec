@@ -25,8 +25,20 @@ import enum
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, Boolean, Date, Index, Integer, String, UniqueConstraint, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    DECIMAL,
+    Boolean,
+    Date,
+    Index,
+    Integer,
+    String,
+    TypeDecorator,
+    UniqueConstraint,
+    null,
+    text,
+    type_coerce,
+)
+from sqlalchemy.orm import Mapped, mapped_column, query_expression
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
@@ -376,3 +388,18 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     valuation_ref_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     valuation_ref_valued_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     valuation_ref_source: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+
+class PlateText(TypeDecorator[str]):
+    """The type of the grid's plate value: text that is an identifier («ZH 123456»), so a sort
+    keeps byte order rather than the word collation (ADR-190), as on the Vehicles grid."""
+
+    impl = String
+    cache_ok = True
+
+
+# KAN-1129 PR-4b (ADR-361): the Stock grid's «Kontrollschild» cell when the grid sorts by it — the
+# car's current plate in the CALLER's group's register, Vehicle's answer as plain values, bound per
+# request (`services/stock_grid.py::read_stock_plates`, `with_expression`). Never stored on the item;
+# every other read sees NULL. Named `grid_*` so no from-attributes read picks it up.
+StockItem.grid_plate = query_expression(type_coerce(null(), PlateText()))  # type: ignore[attr-defined]

@@ -1,4 +1,4 @@
-"""KAN-814 part 4a: `vehicle.public.current_plates_in_house` — the current plate of each car the
+"""KAN-814 part 4a: `vehicle.public.current_plates` (was `current_plates_in_house`) — the current plate of each car the
 workshop names, in the caller's group's register. Since KAN-1129 (Anto, 2026-12-11, superseding
 ADR-085) a plain read on the caller's session: neither limited nor audited."""
 
@@ -28,7 +28,7 @@ def _car(db, plate: str | None = None, **plate_args) -> uuid.UUID:
 
 
 def _read(db, cars) -> dict[uuid.UUID, str]:
-    return vehicle.current_plates_in_house(db, group_id=GROUP, vehicle_ids=cars)
+    return vehicle.current_plates(db, group_id=GROUP, vehicle_ids=cars)
 
 
 def _audit_rows(db) -> int:
