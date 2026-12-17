@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, DataGrid, type GridColumnDef } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
+import { VIN_LENGTH } from '../../../../utils/vin'
 import { translatedVehiclePartyRoleLabel } from '../../contactOptions'
 import type { ContactVehicleRead } from '../../../../api/types'
 import { vehicleLabel } from './vehicleLabel'
@@ -63,7 +64,7 @@ export function VehiclesTab({
   const hasVehicleMergeCopy = vehicles.some((row) => row.mergedIntoVehicleId)
   const columns: GridColumnDef<ContactVehicleRead>[] = useMemo(
     () => [
-      { id: 'vin', header: t('contactDetail.vehicles.columns.vin'), cell: ({ row }) => row.original.vehicle.vin ?? '—', meta: { mono: true } },
+      { id: 'vin', header: t('contactDetail.vehicles.columns.vin'), cell: ({ row }) => row.original.vehicle.vin ?? '—', meta: { mono: true, fitChars: VIN_LENGTH } },
       {
         id: 'vehicle',
         header: t('contactDetail.vehicles.columns.vehicle'),

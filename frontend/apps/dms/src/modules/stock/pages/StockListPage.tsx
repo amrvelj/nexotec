@@ -41,6 +41,7 @@ import {
   translatedStockReservationLabel,
 } from '../stockOptions'
 import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
+import { VIN_LENGTH } from '../../../utils/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
@@ -237,7 +238,7 @@ export function StockListPage() {
         id: 'vin',
         header: t('stockList.columns.vin'),
         cell: ({ row }) => row.original.vin ?? '—',
-        meta: { mono: true },
+        meta: { mono: true, fitChars: VIN_LENGTH },
       },
       {
         id: 'listPrice',

@@ -37,6 +37,11 @@ export interface GridColumnMeta<T> {
    * `DataGrid` on top of whatever a column def declares here at design
    * time. Omit for the default flexible (`flex: 1 1 0`) sizing. */
   width?: number;
+  /** An unsized column's minimum, in characters of its cell font (KAN-1178):
+   * an identifier that must never be cut — a VIN is 17 — names its length
+   * here and its column starts wide enough for it, whatever its heading.
+   * A user's own width (`ColumnLayoutState.widths`) still wins. */
+  fitChars?: number;
   /** Second line under the primary cell content at `comfortable` density,
    * inline with it at `default`, absent at `compact` (§ Composite cells). */
   secondary?: (row: T) => ReactNode;

@@ -38,6 +38,7 @@ import { VehicleCreateDialog } from '../components/VehicleCreateDialog'
 import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '../components/vehicleRowMenu'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../utils/format'
+import { VIN_LENGTH } from '../../../utils/vin'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import {
   applyVehicleFilters,
@@ -218,7 +219,7 @@ export function VehiclesListPage() {
         id: 'vin',
         header: t('vehiclesList.columns.vin'),
         cell: ({ row }) => row.original.vin,
-        meta: { mono: true },
+        meta: { mono: true, fitChars: VIN_LENGTH },
       },
       text('make', t('vehiclesList.columns.make'), (row) => row.make),
       text('model', t('vehiclesList.columns.model'), (row) => row.model),
