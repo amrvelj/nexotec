@@ -283,6 +283,10 @@
     "noneChosen": "Choisissez au moins un champ à appliquer.",
     "error": "L'actualisation a échoué."
   },
+  "noProviderConnection": {
+    "title": "Pas d'accès auto-i-dat",
+    "body": "Les données du catalogue ne sont pas chargées pour cette entreprise ; configuration sous <integrations>Intégrations</integrations>."
+  },
   "details": {
     "notInContract": {
       "title": "Pas dans votre contrat",
@@ -297,8 +301,7 @@
       "body": "Ces données n'ont pas encore été demandées à auto-i-dat pour cette entreprise."
     },
     "providerConnectionRequired": {
-      "title": "Pas d'accès auto-i-dat",
-      "body": "Les pneus et l'étiquette-énergie sont fournis avec une connexion auto-i-dat. Aucune n'est active pour cette entreprise ; elle se configure sous Intégrations."
+      "title": "Pas d'accès auto-i-dat"
     },
     "typeApprovalRequired": {
       "title": "Pas de réception par type",
