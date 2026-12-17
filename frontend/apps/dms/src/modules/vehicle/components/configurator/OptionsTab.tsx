@@ -222,7 +222,7 @@ export function OptionsTab({
         {t('configurator.options.empty')}
       </Alert>
     ) : (
-      <DetailStateNotice detail="options" state={detailState} />
+      <DetailStateNotice detail="options" state={detailState} hasProviderConnection={spec.hasProviderConnection} />
     )
   }
 
@@ -339,7 +339,7 @@ export function OptionsTab({
 
   return (
     <Stack gap="md" data-testid="options-tab">
-      {detailState.state !== 'present' && <DetailStateNotice detail="options" state={detailState} />}
+      {detailState.state !== 'present' && <DetailStateNotice detail="options" state={detailState} hasProviderConnection={spec.hasProviderConnection} />}
 
       <TextInput
         aria-label={t('configurator.options.searchLabel')}

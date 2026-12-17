@@ -283,6 +283,10 @@
     "noneChosen": "Scelga almeno un campo da applicare.",
     "error": "L'aggiornamento non è riuscito."
   },
+  "noProviderConnection": {
+    "title": "Nessun accesso auto-i-dat",
+    "body": "I dati del catalogo non vengono caricati per questa azienda; configurazione in <integrations>Integrazioni</integrations>."
+  },
   "details": {
     "notInContract": {
       "title": "Non nel suo contratto",
@@ -297,8 +301,7 @@
       "body": "Questi dati non sono ancora stati richiesti ad auto-i-dat per questa azienda."
     },
     "providerConnectionRequired": {
-      "title": "Nessun accesso auto-i-dat",
-      "body": "Pneumatici ed etichetta energetica sono forniti con una connessione auto-i-dat. Per questa azienda non ne è attiva nessuna; si configura in Integrazioni."
+      "title": "Nessun accesso auto-i-dat"
     },
     "typeApprovalRequired": {
       "title": "Nessuna approvazione del tipo",

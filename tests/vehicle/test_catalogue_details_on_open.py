@@ -1121,12 +1121,12 @@ def test_a_betrieb_without_a_connection_reads_not_loaded_states(client, db_sessi
     )
 
 
-def test_kan1013_a_betrieb_without_a_connection_reads_that_tyres_and_label_come_with_one(client, db_session):
-    """KAN-1013 (Anto, 2026-12-05): without an enabled vehicle-data connection,
-    tyres and the energy label say they come with an auto-i-dat connection —
-    not «Kein Typenschein», which a Typenschein would not cure there. The car
-    here HAS a Typenschein, so «noch nicht geladen» is replaced as well. The
-    other details stay plain «noch nicht geladen»; nothing is stored."""
+def test_kan1030_a_betrieb_without_a_connection_reads_one_page_flag_and_no_detail_note(client, db_session):
+    """KAN-1030 (Anto, 2026-12-15, option B; replaces KAN-1013's two lines):
+    without an enabled vehicle-data connection the configurator says so once,
+    in a banner read from `hasProviderConnection`; every detail goes quiet —
+    a plain `notLoaded` with no note, tyres and the energy label included. The
+    car here HAS a Typenschein. Nothing is stored."""
 
     variant = see_demo_variant(db_session, "FZ100001")
     assert variant.type_approval_links, "the demo variant carries a Typenschein"
@@ -1137,22 +1137,20 @@ def test_kan1013_a_betrieb_without_a_connection_reads_that_tyres_and_label_come_
     )
 
     assert response.status_code == 200
-    details = response.json()["details"]
-    for name in ("tyreSpecs", "energyLabel"):
-        assert details[name] == {
-            "state": "notLoaded",
-            "loadedAt": None,
-            "note": catalogue_details.PROVIDER_CONNECTION_REQUIRED,
-        }
-    for name in ("options", "colours", "images"):
-        assert (details[name]["state"], details[name]["note"]) == ("notLoaded", None)
+    body = response.json()
+    assert body["hasProviderConnection"] is False
+    assert body["details"] == {
+        name: {"state": "notLoaded", "loadedAt": None, "note": None}
+        for name in ("options", "colours", "tyreSpecs", "images", "energyLabel")
+    }
     stored = catalogue_details.detail_states(db_session, tenant_id=tenant_id, model_variant_id=variant.id)
-    assert stored.state_of(catalogue_details.CatalogueDetail.TYRE_SPECS) is None, "a note on read, never stored"
+    assert stored.state_of(catalogue_details.CatalogueDetail.TYRE_SPECS) is None, "nothing stored"
 
 
-def test_kan1013_without_a_connection_a_car_without_a_typenschein_does_not_read_kein_typenschein(db_session):
-    """The connection note wins over the Typenschein note: a dealer without
-    auto-i-dat is never told to identify the car to link a Typenschein."""
+def test_kan1030_without_a_connection_a_car_without_a_typenschein_does_not_read_kein_typenschein(db_session):
+    """The banner covers it: a dealer without auto-i-dat is never told to
+    identify the car to link a Typenschein (KAN-1013's ruling kept), and no
+    detail carries a note of its own."""
 
     variant = see_demo_variant(db_session, "FZ100001")
     for link in list(variant.type_approval_links):
@@ -1166,7 +1164,7 @@ def test_kan1013_without_a_connection_a_car_without_a_typenschein_does_not_read_
 
     assert spec.has_provider_connection is False
     for detail in (spec.details.tyre_specs, spec.details.energy_label):
-        assert (detail.state, detail.note) == ("notLoaded", catalogue_details.PROVIDER_CONNECTION_REQUIRED)
+        assert (detail.state, detail.note) == ("notLoaded", None)
 
 
 @NEEDS_ITS_OWN_CONNECTION
@@ -1241,10 +1239,11 @@ def test_kan982_the_type_approval_note_is_the_one_the_spa_tests_for():
 
 
 def test_kan1013_the_connection_note_is_the_one_the_spa_tests_for():
-    """KAN-1013: the SPA shows «Kein auto-i-dat-Zugang» on tyres and the energy
-    label only for the note it spells in `PROVIDER_CONNECTION_REQUIRED`
-    (detailState.ts). A renamed backend constant would otherwise read on
-    screen as «Noch nicht geladen» with every test green."""
+    """KAN-1013, KAN-1030: the note lives on where the configurator's banner
+    does not reach — «Energieetikette abrufen» on a host's card says «Kein
+    auto-i-dat-Zugang» only for the `notAskedReason` it spells in
+    `PROVIDER_CONNECTION_REQUIRED` (detailState.ts). A renamed backend constant
+    would otherwise read there as «nicht abgefragt» with every test green."""
 
     from pathlib import Path
 

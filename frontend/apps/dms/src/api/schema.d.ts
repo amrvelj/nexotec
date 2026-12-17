@@ -522,8 +522,9 @@ export interface paths {
          * @description «Energieetikette abrufen» (KAN-927, FR-I-18; Anto, 2026-12-07, D4 = A: the identAPI's label
          *     is the Energieetikette): one fresh energy-label request for the car's Typenschein, nothing else
          *     asked. A year the provider sends that is not held yet is stored for every Betrieb (ADR-042). The
-         *     answer says whether a request was sent, the label's state (with the specification read's notes:
-         *     `type_approval_required`, `provider_connection_required`), and the class held for the current
+         *     answer says whether a request was sent (`notAskedReason`: `provider_connection_required`,
+         *     `no_provider_key`, `type_approval_required`), the label's state as the specification read words
+         *     it, and the class held for the current
          *     Swiss year, or none. The same gate as «Neu laden»: the dealer manager or platform staff, audited.
          *     No `If-Match`, as there.
          */
@@ -9801,9 +9802,10 @@ export interface components {
          *     `ProviderAnswerEmptyError` (a 200 with no row, KAN-977)
          *     or `energy_label_ambiguous` — which looks like a clean empty load otherwise;
          *     on `notLoaded`, `type_approval_required` for tyres and the energy label of
-         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251),
-         *     and `provider_connection_required` for the same two details at a Betrieb with
-         *     no enabled vehicle-data connection, which they come with (KAN-1013).
+         *     a car with no Typenschein, which cannot be asked for them (KAN-982, ADR-251).
+         *     At a Betrieb with no enabled vehicle-data connection no detail carries a
+         *     note: `CatalogueSpecificationRead.hasProviderConnection` says it once for the
+         *     page (KAN-1030).
          */
         CatalogueDetailStateRead: {
             /** Loadedat */
@@ -9979,6 +9981,9 @@ export interface components {
          *     `images` is always empty and `dealerCanUploadImages` is the one
          *     marker PR-7's UI renders in its place (no upload endpoint exists
          *     behind it yet — see the WP-6 plan's own Open Items).
+         *     `hasProviderConnection=False` (no enabled vehicle-data connection) is the
+         *     page-level state the configurator's one banner reads (KAN-1030): no
+         *     detail is ever loaded there, and no detail state repeats it.
          */
         CatalogueSpecificationRead: {
             /** Colours */

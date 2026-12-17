@@ -283,6 +283,10 @@
     "noneChosen": "Wählen Sie mindestens ein Feld, das übernommen wird.",
     "error": "Die Aktualisierung ist fehlgeschlagen."
   },
+  "noProviderConnection": {
+    "title": "Kein auto-i-dat-Zugang",
+    "body": "Katalogdaten werden für diesen Betrieb nicht geladen; Einrichtung unter <integrations>Integrationen</integrations>."
+  },
   "details": {
     "notInContract": {
       "title": "Nicht in Ihrem Vertrag",
@@ -297,8 +301,7 @@
       "body": "Diese Daten wurden für diesen Betrieb noch nicht von auto-i-dat abgefragt."
     },
     "providerConnectionRequired": {
-      "title": "Kein auto-i-dat-Zugang",
-      "body": "Reifen und Energieetikette kommen mit einer auto-i-dat-Verbindung. Für diesen Betrieb ist keine aktiv; sie wird unter Integrationen eingerichtet."
+      "title": "Kein auto-i-dat-Zugang"
     },
     "typeApprovalRequired": {
       "title": "Kein Typenschein",
