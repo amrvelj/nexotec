@@ -272,7 +272,7 @@ describe('IdentificationPanel', () => {
     expect(backend.calls.filter((c) => c.pathname === '/vehicle-identification/best-match')).toHaveLength(0)
   })
 
-  it('says a VIN lookup is not in the contract and how to go on (KAN-549; KAN-933: nothing was sent)', async () => {
+  it('says a VIN lookup is not in the contract and how to go on (KAN-549)', async () => {
     const user = userEvent.setup()
     setup([
       {
@@ -283,14 +283,14 @@ describe('IdentificationPanel', () => {
             kind: 'vin',
             matchMethod: 'vin',
             observed: { ...identification().observed, vin: 'WVWZZZ1KZAW000099' },
-            notes: ['vin_decode_not_granted'],
+            notes: ['vin_decode_not_entitled'],
           }),
       },
     ])
 
     await identify(user, 'WVWZZZ1KZAW000099')
     await screen.findByText(i18n.t('configurator.identify.none'))
-    expect(screen.getByText(i18n.t('configurator.identify.notes.vin_decode_not_granted'))).toBeTruthy()
+    expect(screen.getByText(i18n.t('configurator.identify.notes.vin_decode_not_entitled'))).toBeTruthy()
     expect(screen.getByTestId('identification-result').textContent).toMatch(/nicht im Vertrag/)
   })
 

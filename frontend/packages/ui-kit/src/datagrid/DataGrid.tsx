@@ -45,13 +45,13 @@ const INLINE_COMPOSITE_PRIMARY_STYLE: CSSProperties = {
   maxWidth: "100%",
 };
 
-/** KAN-1178 — a plain cell's line. The ellipsis is drawn by the box whose
- * own inline content overflows: set only on the cell, around this block, it
- * never showed, and the text was cut mid-character. */
 /** The clipping box reaches 4 px into the cell's padding (and gives it
  * back), so a focus ring (`--focus-ring`, 3.5 px) on a link inside is not
  * clipped by it; the text and the «…» stay where they were. */
 const CELL_TEXT_FOCUS_ROOM: CSSProperties = { padding: 4, margin: -4 };
+/** KAN-1178 — a plain cell's line. The ellipsis is drawn by the box whose
+ * own inline content overflows: set only on the cell, around this block, it
+ * never showed, and the text was cut mid-character. */
 const PLAIN_CELL_PRIMARY_STYLE: CSSProperties = { ...NO_WRAP_ELLIPSIS, ...CELL_TEXT_FOCUS_ROOM, fontSize: CELL_FONT_SIZE, color: slate[9] };
 const PLAIN_CELL_SECONDARY_STYLE: CSSProperties = { ...NO_WRAP_ELLIPSIS, ...CELL_TEXT_FOCUS_ROOM, fontSize: 12, color: slate[5] };
 

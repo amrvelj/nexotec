@@ -362,7 +362,7 @@ def test_a_vin_without_the_vin_option_sends_nothing_and_says_so(db_session, monk
 
     for result in (unprobed, refused):
         assert result.outcome is IdentificationOutcome.NONE and result.observed.vin == VIN
-        assert result.notes == [IdentificationNote.VIN_DECODE_NOT_GRANTED]
+        assert result.notes == [IdentificationNote.VIN_DECODE_NOT_ENTITLED]
     assert s.fake.api_requests() == [] and _calls(db_session, "vehicle_vin") == 0
 
 

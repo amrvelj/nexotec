@@ -67,10 +67,7 @@ const DEDUCTIONS_EMPTY: { label: string; amount: string }[] = []
 // KAN-552 — the quote's refusals in this dialog's own words («nicht im
 // Vertrag», «derzeit nicht verfügbar»); anything else through apiRefusalText.
 const QUOTE_REFUSALS: Record<string, string> = {
-  // KAN-933: the provider's own 403 reads as its refusal; `not_granted` (the
-  // `bewertung` option is not recorded as granted, nothing was sent) keeps the contract's words.
   not_entitled: 'valuationCreate.quote.notInContract',
-  not_granted: 'valuationCreate.quote.notGranted',
   no_provider_connection: 'valuationCreate.quote.noConnection',
   provider_unavailable: 'valuationCreate.quote.unavailable',
   no_catalogue_variant: 'valuationCreate.quote.noCatalogueVariant',

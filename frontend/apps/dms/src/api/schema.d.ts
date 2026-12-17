@@ -13530,14 +13530,12 @@ export interface components {
         /**
          * IdentificationNote
          * @description Why the waterfall did what it did — rendered as a hint, never as an
-         *     error. `VIN_DECODE_NOT_GRANTED` (KAN-549, KAN-933): the connection's
-         *     `vin` licence option is not granted, so no VIN query was sent — the
-         *     advisor is told to identify by plate, Stammnummer or Typenschein.
-         *     `VIN_DECODE_NOT_ENTITLED`: a VIN query was sent and the provider declined
-         *     it (403).
+         *     error. `VIN_DECODE_NOT_ENTITLED` (KAN-549): the connection's `vin`
+         *     licence option is not granted, so no VIN query was sent — the advisor
+         *     is told to identify by plate, Stammnummer or Typenschein.
          * @enum {string}
          */
-        IdentificationNote: "vin_decode_not_entitled" | "no_provider_connection" | "plate_lookup_not_entitled" | "plate_lookup_failed" | "plate_cache_hit" | "plate_not_found" | "provider_not_entitled" | "provider_unavailable" | "vin_decode_not_granted" | "plate_lookup_not_granted" | "provider_not_granted";
+        IdentificationNote: "vin_decode_not_entitled" | "no_provider_connection" | "plate_lookup_not_entitled" | "plate_lookup_failed" | "plate_cache_hit" | "plate_not_found" | "provider_not_entitled" | "provider_unavailable";
         /**
          * IdentificationOutcome
          * @description What the overlay renders next. `variants` with exactly one entry is

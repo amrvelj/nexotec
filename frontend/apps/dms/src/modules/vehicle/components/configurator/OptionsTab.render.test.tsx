@@ -523,7 +523,7 @@ describe('OptionsTab', () => {
 describe('OptionsTab — per-detail state (KAN-211, KAN-212)', () => {
   it('says «Nicht in Ihrem Vertrag» instead of the empty state when the licence refused the options', () => {
     renderTab({
-      spec: buildSpec({ options: [], details: { ...detailsPresent, options: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z', note: 'entitlement_absent' } } }),
+      spec: buildSpec({ options: [], details: { ...detailsPresent, options: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z' } } }),
     })
     const notice = screen.getByTestId('detail-state-options')
     expect(notice).toHaveTextContent(i18n.t('configurator.details.notInContract.title'))
@@ -565,7 +565,7 @@ describe('OptionsTab — per-detail state (KAN-211, KAN-212)', () => {
   it('follows the UI language', async () => {
     await i18n.changeLanguage('fr')
     try {
-      renderTab({ spec: buildSpec({ options: [], details: { ...detailsPresent, options: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z', note: 'entitlement_absent' } } }) })
+      renderTab({ spec: buildSpec({ options: [], details: { ...detailsPresent, options: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z' } } }) })
       expect(screen.getByTestId('detail-state-options')).toHaveTextContent('Pas dans votre contrat')
     } finally {
       await i18n.changeLanguage('de')

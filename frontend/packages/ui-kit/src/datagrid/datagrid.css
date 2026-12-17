@@ -119,7 +119,8 @@
    scrollbar (macOS, and Chromium's by default there) shows only while
    scrolling, so columns out of view on the right were columns the user
    did not know existed (ADR-060). A styled WebKit scrollbar is always a
-   classic one; Firefox draws `scrollbar-width` thin and always. */
+   classic one (verified in Chromium). Firefox gets `scrollbar-width: thin`;
+   whether macOS Firefox then keeps it drawn follows the OS setting (not verified). */
 .dg-scroll::-webkit-scrollbar {
   width: 10px;
   height: 10px;

@@ -13,7 +13,7 @@
   "months": "{{months}} mo.",
   "residualState": {
     "present": "No residual values delivered.",
-    "not_in_contract": "Residual values: query refused by the provider.",
+    "not_in_contract": "Residual values not in the contract with auto-i-dat.",
     "unavailable": "Residual values currently unavailable.",
     "declined": "auto-i-dat delivers no residual values for this vehicle."
   }

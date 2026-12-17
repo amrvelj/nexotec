@@ -250,7 +250,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
   const reloaded = {
     hasCatalogueMatch: true, hasProviderConnection: true, packagesAvailable: true, imagesAvailable: true,
     dealerCanUploadImages: false, options: [], optionRelations: [], colours: [], tyreSpecs: [], images: [],
-    details: { ...detailsPresent, images: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z', note: 'ProviderNotEntitledError' } },
+    details: { ...detailsPresent, images: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z' } },
   }
 
   it('is offered to a dealer manager and asks the provider once, then lists each detail\'s state', async () => {
@@ -273,7 +273,7 @@ describe('Stock detail — «Neu laden» of the catalogue details (KAN-211)', ()
     expect(calls).toHaveLength(1)
     expect(calls[0].headers.get('Idempotency-Key')).toBeTruthy()
     expect(within(result).getByTestId('reload-state-options')).toHaveTextContent(i18n.t('configurator.details.state.present'))
-    expect(within(result).getByTestId('reload-state-images')).toHaveTextContent(i18n.t('configurator.details.state.providerRefused'))
+    expect(within(result).getByTestId('reload-state-images')).toHaveTextContent(i18n.t('configurator.details.state.notInContract'))
     // The card is re-read so its texts follow the fresh rows.
     await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET').length).toBeGreaterThan(1))
   })

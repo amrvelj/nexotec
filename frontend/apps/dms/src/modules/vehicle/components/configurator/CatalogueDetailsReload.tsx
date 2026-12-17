@@ -88,7 +88,7 @@ export function CatalogueDetailsReload({ catalogueVariantId, configurationId }: 
                 {t(`configurator.details.names.${detail}`)}
               </Text>
               <Text size="xs" c={result.details[detail].state === 'present' ? 'dimmed' : 'orange'} data-testid={`reload-state-${detail}`}>
-                {t(detailStateLabelKey(result.details[detail]))}
+                {t(detailStateLabelKey(result.details[detail].state))}
               </Text>
             </Group>
           ))}

@@ -7,7 +7,7 @@
   "valuation_expired": "This valuation has expired.",
   "configuration_vin_differs": "The configuration's VIN is not this vehicle's VIN. The configuration describes another vehicle.",
   "cursor_invalid": "Invalid page.",
-  "not_entitled": "Query refused by the provider.",
+  "not_entitled": "This request is not in the contract with the provider.",
   "provider_unavailable": "The provider is currently unavailable. Please try again later.",
   "provider_not_configured": "The auto-i-dat connection is not fully set up — check it under Integrations in the business administration.",
   "vehicle_merged": "The vehicle was merged with another in the vehicle records. Please reload.",

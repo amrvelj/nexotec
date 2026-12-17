@@ -3,28 +3,9 @@ import type { CatalogueSpecificationRead } from '../../../../api/types'
 export type CatalogueDetailName = keyof CatalogueSpecificationRead['details']
 export type CatalogueDetailStateRead = CatalogueSpecificationRead['details'][CatalogueDetailName]
 
-/** The note `catalogue_details.py` writes when the probe, not the provider, decided. */
-export const ENTITLEMENT_ABSENT = 'entitlement_absent'
-
-/** KAN-933 (Anto, 2026-12-15, Q2 A): a `notInContract` detail the provider
- * refused with its own 403 (any note but `entitlement_absent`). auto-i's 403
- * is no licence statement (ADR-251), so it reads «Abfrage vom Anbieter
- * abgelehnt», as the catalogue browse does (KAN-767). Only `entitlement_absent`
- * (nothing was sent: the option is recorded as not granted, today a person's
- * declared statement) keeps «Nicht in Ihrem Vertrag». The API state is unchanged. */
-export function isProviderRefusal(state: Pick<CatalogueDetailStateRead, 'state' | 'note'>): boolean {
-  return state.state === 'notInContract' && state.note !== ENTITLEMENT_ABSENT
-}
-
-/** The `configurator.details` sub-key a state reads under: its own name, or
- * `providerRefused` for the provider's own 403 (KAN-933). */
-export function detailStateTextKey(state: Pick<CatalogueDetailStateRead, 'state' | 'note'>): string {
-  return isProviderRefusal(state) ? 'providerRefused' : state.state
-}
-
-/** The key under `configurator.details.state` for a detail's state. */
-export function detailStateLabelKey(state: Pick<CatalogueDetailStateRead, 'state' | 'note'>): string {
-  return `configurator.details.state.${detailStateTextKey(state)}`
+/** The key under `configurator.details.state` for a state value. */
+export function detailStateLabelKey(state: CatalogueDetailStateRead['state']): string {
+  return `configurator.details.state.${state}`
 }
 
 /** KAN-211 (ADR-123): the notes the backend writes on a detail state

@@ -274,7 +274,7 @@ describe('ColourWheelsTab — colour type (KAN-211)', () => {
 describe('ColourWheelsTab — per-detail state (KAN-211, KAN-212)', () => {
   it('says the colours are not in the contract and still offers the free-text fields', () => {
     renderTab({
-      spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z', note: 'entitlement_absent' } } }),
+      spec: buildSpec({ colours: [], details: { ...detailsPresent, colours: { state: 'notInContract', loadedAt: '2026-11-08T10:00:00Z' } } }),
     })
     expect(screen.getByTestId('detail-state-colours')).toHaveTextContent(i18n.t('configurator.details.notInContract.title'))
     expect(screen.getByLabelText(i18n.t('configurator.colour.exterior'))).toBeInTheDocument()

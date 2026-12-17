@@ -5,7 +5,6 @@ import {
   DETAIL_NOTE_I18N_KEY,
   PROVIDER_CONNECTION_REQUIRED,
   TYPE_APPROVAL_REQUIRED,
-  detailStateTextKey,
   hasNoteToShow,
   type CatalogueDetailName,
   type CatalogueDetailStateRead,
@@ -18,10 +17,8 @@ export interface DetailStateNoticeProps {
 
 /**
  * KAN-211 / KAN-212 (ADR-123) — how a catalogue detail's load state reads on
- * screen, the same on every tab that shows a detail: «Abfrage vom Anbieter
- * abgelehnt» when the provider refused it with a 403, «Nicht in Ihrem
- * Vertrag» when the option is recorded as not granted and nothing was sent
- * (KAN-933), «derzeit nicht verfügbar»
+ * screen, the same on every tab that shows a detail: «Nicht in Ihrem
+ * Vertrag» when the provider's licence refused it, «derzeit nicht verfügbar»
  * when the request failed (the next open asks again), «noch nicht geladen»
  * when this Betrieb never asked, «Kein Typenschein» when tyres or the
  * energy label cannot be asked for a car without one (KAN-982), «Kein
@@ -81,17 +78,15 @@ export function DetailStateNotice({ detail, state }: DetailStateNoticeProps) {
 
   const icon = state.state === 'notInContract' ? <Plug size={16} /> : state.state === 'unavailable' ? <Unplug size={16} /> : <Info size={16} />
   const color = state.state === 'notInContract' ? 'yellow' : state.state === 'unavailable' ? 'orange' : 'gray'
-  // KAN-933: the provider's own 403 reads as its refusal, not as the contract's.
-  const textKey = detailStateTextKey(state)
   return (
     <Alert
       color={color}
       icon={icon}
-      title={t(`configurator.details.${textKey}.title`)}
+      title={t(`configurator.details.${state.state}.title`)}
       data-testid={`detail-state-${detail}`}
       data-state={state.state}
     >
-      <Text size="sm">{t(`configurator.details.${textKey}.body`)}</Text>
+      <Text size="sm">{t(`configurator.details.${state.state}.body`)}</Text>
       {noteKey && (
         <Text size="xs" c="dimmed" mt={4}>
           {t(noteKey)}
