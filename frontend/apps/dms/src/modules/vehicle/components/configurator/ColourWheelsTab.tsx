@@ -133,7 +133,7 @@ export function ColourWheelsTab({
         <Text fw={600} size="sm">
           {t('configurator.colour.exterior')}
         </Text>
-        {coloursState && <DetailStateNotice detail="colours" state={coloursState} />}
+        {spec && coloursState && <DetailStateNotice detail="colours" state={coloursState} hasProviderConnection={spec.hasProviderConnection} />}
         <Group grow align="flex-end">
           <TextInput
             label={t('configurator.colour.exterior')}
@@ -196,7 +196,7 @@ export function ColourWheelsTab({
         <Text fw={600} size="sm">
           {t('configurator.wheels.title')}
         </Text>
-        {tyresState && <DetailStateNotice detail="tyreSpecs" state={tyresState} />}
+        {spec && tyresState && <DetailStateNotice detail="tyreSpecs" state={tyresState} hasProviderConnection={spec.hasProviderConnection} />}
 
         {tyreSpecs.length > 0 && (
           <Table data-testid="tyre-spec-table" withTableBorder={false}>

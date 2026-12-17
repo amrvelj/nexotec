@@ -28,6 +28,7 @@ from app.inventory.schemas.group_listing import (
 )
 from app.inventory.services.group_listing import list_group_stock_dealerships, list_group_stock_items
 from app.platform.public import DealershipRef
+from app.vehicle.public import current_plates
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -81,8 +82,19 @@ def _is_authorized(principal: Principal) -> bool:
 
 
 def _to_page(
-    rows: list[tuple[StockItem, DealershipRef]], next_cursor: str | None, total: int, total_is_estimate: bool
+    db: Session,
+    group_id: uuid.UUID,
+    rows: list[tuple[StockItem, DealershipRef]],
+    next_cursor: str | None,
+    total: int,
+    total_is_estimate: bool,
 ) -> StockItemGroupPage:
+    """KAN-1129 PR-4b (ADR-361): each row carries its car's current Kontrollschild in the caller's
+    group's register — Vehicle's answer for the page's cars (`vehicle.public.current_plates`, plain
+    values, one call), read only once the listing passed its roster check (its rows exist only then).
+    Not sortable, like `dealershipLabel`: the group endpoint sorts on Stock's own columns only."""
+
+    plates = current_plates(db, group_id=group_id, vehicle_ids=[i.vehicle_id for i, _ in rows if i.vehicle_id is not None])
     return StockItemGroupPage(
         items=[
             StockItemGroupRead(
@@ -92,6 +104,7 @@ def _to_page(
                 stock_number=item.stock_number,
                 vin=item.vin,
                 vehicle_label=item.vehicle_label,
+                plate=plates.get(item.vehicle_id) if item.vehicle_id is not None else None,
                 lifecycle_status=item.lifecycle_status,
                 reservation_state=item.reservation_state,
                 condition=item.condition,
@@ -118,6 +131,8 @@ def list_my_group_stock(
     dealership_ids_not: list[uuid.UUID] | None = _DEALERSHIP_IDS_NOT,
 ):
     return _to_page(
+        db,
+        principal.group_id,
         *list_group_stock_items(
             db, principal_group_id=principal.group_id, requested_group_id=principal.group_id,
             tenant_id=principal.tenant_id, is_authorized=lambda: _is_authorized(principal), q=q, params=params,
@@ -153,6 +168,8 @@ def list_group_stock(
     dealership_ids_not: list[uuid.UUID] | None = _DEALERSHIP_IDS_NOT,
 ):
     return _to_page(
+        db,
+        principal.group_id,
         *list_group_stock_items(
             db, principal_group_id=principal.group_id, requested_group_id=group_id,
             tenant_id=principal.tenant_id, is_authorized=lambda: _is_authorized(principal), q=q, params=params,

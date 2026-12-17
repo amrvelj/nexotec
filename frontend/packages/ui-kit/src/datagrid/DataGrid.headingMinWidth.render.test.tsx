@@ -6,6 +6,7 @@ import { testTheme } from "../test/testTheme";
 import { DataGrid } from "./DataGrid";
 import type { GridColumnDef } from "./types";
 import { FR_DATA_GRID_LABELS } from "../test/frenchLabels";
+import { resolvedLength } from "../test/resolvedLength";
 
 // jsdom has no layout (see DataGrid.rowActivate.render.test.tsx): render
 // every row instead of letting TanStack Virtual window down to none.
@@ -30,7 +31,10 @@ vi.mock("@tanstack/react-virtual", () => ({
 // its own or the user's — keeps it.
 //
 // jsdom measures nothing, so the heading's `scrollWidth` is stubbed: each
-// heading needs as many pixels as `HEADING_WIDTHS` says for its text.
+// heading needs as many pixels as `HEADING_WIDTHS` says for its text. The
+// header writes the minimum to a custom property on the table, read by every
+// cell of the column (KAN-1158); jsdom resolves no `var()`, so the lengths are
+// resolved as a browser would (`resolvedLength`).
 
 const HEADING_WIDTHS: Record<string, number> = { CHILOMETRAGGIO: 111, VEICOLO: 60, ID: 20 };
 
@@ -91,26 +95,26 @@ describe("DataGrid — a column is never narrower than its heading (KAN-578)", (
   it("an unsized column takes its heading's width (plus padding) as the minimum, header and body alike", () => {
     render(grid());
     // 111 px of heading + 28 px of padding: above the 120 px floor.
-    expect(header("CHILOMETRAGGIO").style.minWidth).toBe("139px");
-    expect(cell("23'000").style.minWidth).toBe("139px");
+    expect(resolvedLength(header("CHILOMETRAGGIO"), "minWidth")).toBe("139px");
+    expect(resolvedLength(cell("23'000"), "minWidth")).toBe("139px");
   });
 
   it("a short heading keeps the 120 px floor", () => {
     render(grid());
-    expect(header("ID").style.minWidth).toBe("120px");
-    expect(cell("S-1").style.minWidth).toBe("120px");
+    expect(resolvedLength(header("ID"), "minWidth")).toBe("120px");
+    expect(resolvedLength(cell("S-1"), "minWidth")).toBe("120px");
   });
 
   it("a column with a width of its own keeps it", () => {
     render(grid());
-    expect(header("VEICOLO").style.minWidth).toBe("300px");
-    expect(cell("Škoda Octavia Combi 2.0 TDI RS 4x4").style.minWidth).toBe("300px");
+    expect(resolvedLength(header("VEICOLO"), "minWidth")).toBe("300px");
+    expect(resolvedLength(cell("Škoda Octavia Combi 2.0 TDI RS 4x4"), "minWidth")).toBe("300px");
   });
 
   it("the table is at least as wide as its columns' minimums, so a row spans the whole scrolled width", () => {
     render(grid());
     // 120 (ID) + 300 (VEICOLO, its own width) + 139 (CHILOMETRAGGIO)
-    expect(screen.getByRole("table").style.minWidth).toBe("559px");
+    expect(resolvedLength(screen.getByRole("table"), "minWidth")).toBe("559px");
   });
 
   it("counts the selection (40 px) and action (48 px) columns too", () => {
@@ -127,6 +131,6 @@ describe("DataGrid — a column is never narrower than its heading (KAN-578)", (
         })}
       </MantineProvider>,
     );
-    expect(screen.getByRole("table").style.minWidth).toBe(`${559 + 40 + 48}px`);
+    expect(resolvedLength(screen.getByRole("table"), "minWidth")).toBe(`${559 + 40 + 48}px`);
   });
 });

@@ -283,6 +283,10 @@
     "noneChosen": "Choose at least one field to apply.",
     "error": "Re-sync failed."
   },
+  "noProviderConnection": {
+    "title": "No auto-i-dat access",
+    "body": "Catalogue data is not loaded for this business; set up under <integrations>Integrations</integrations>."
+  },
   "details": {
     "notInContract": {
       "title": "Not in your contract",
@@ -297,8 +301,7 @@
       "body": "This data has not been asked from auto-i-dat for this business yet."
     },
     "providerConnectionRequired": {
-      "title": "No auto-i-dat access",
-      "body": "Tyres and the energy label come with an auto-i-dat connection. None is active for this business; it is set up under Integrations."
+      "title": "No auto-i-dat access"
     },
     "typeApprovalRequired": {
       "title": "No Typenschein",

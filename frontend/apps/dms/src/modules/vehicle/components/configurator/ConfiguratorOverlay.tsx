@@ -23,6 +23,7 @@ import { OptionsTab } from './OptionsTab'
 import { ColourWheelsTab } from './ColourWheelsTab'
 import { ImagesTab } from './ImagesTab'
 import { DetailStateNotice } from './DetailStateNotice'
+import { ProviderConnectionBanner } from './ProviderConnectionBanner'
 import type { IdentifiedStart } from './IdentificationPanel'
 import { vehicleLabel } from '../../vehicleLabels'
 import { ConfigurationResyncPanel } from './ConfigurationResyncPanel'
@@ -746,6 +747,10 @@ export function ConfiguratorOverlay({
         />
       )}
 
+      {/* KAN-1030 (Anto, option B): one notice for the page at a Betrieb with no
+          auto-i-dat connection; every detail's own line goes quiet under it. */}
+      {specQuery.data?.hasProviderConnection === false && <ProviderConnectionBanner />}
+
       <DetailTabs
         tabs={[
           { id: 'specification', label: t('configurator.sections.specification') },
@@ -825,7 +830,13 @@ export function ConfiguratorOverlay({
           {/* KAN-211 / KAN-212: the Energieetikette's load state, where the label is
            * read — nothing for a plain loaded label, the reason when the gearboxes
            * disagree on the class (`energy_label_ambiguous`). */}
-          {specQuery.data && <DetailStateNotice detail="energyLabel" state={specQuery.data.details.energyLabel} />}
+          {specQuery.data && (
+            <DetailStateNotice
+              detail="energyLabel"
+              state={specQuery.data.details.energyLabel}
+              hasProviderConnection={specQuery.data.hasProviderConnection}
+            />
+          )}
           <ConfigurationSummaryCard configuration={readModel} />
         </Stack>
       )}

@@ -59,8 +59,12 @@ export function ImagesTab({ spec, isLoading, isManual }: ImagesTabProps) {
   // already found wanting before any car was opened.
   const detailState = spec.details.images
   if (spec.images.length === 0 && (detailState.state === 'notInContract' || detailState.state === 'unavailable')) {
-    return <DetailStateNotice detail="images" state={detailState} />
+    return <DetailStateNotice detail="images" state={detailState} hasProviderConnection={spec.hasProviderConnection} />
   }
+
+  // KAN-1030: without an auto-i-dat connection the page's banner says why no
+  // photo comes; the licence notice below would blame the licence instead.
+  if (!spec.hasProviderConnection && spec.images.length === 0) return null
 
   if (!spec.imagesAvailable && spec.images.length === 0) {
     return (
@@ -95,7 +99,7 @@ export function ImagesTab({ spec, isLoading, isManual }: ImagesTabProps) {
         {t('configurator.images.empty')}
       </Alert>
     ) : (
-      <DetailStateNotice detail="images" state={detailState} />
+      <DetailStateNotice detail="images" state={detailState} hasProviderConnection={spec.hasProviderConnection} />
     )
   }
 
@@ -104,7 +108,7 @@ export function ImagesTab({ spec, isLoading, isManual }: ImagesTabProps) {
   // as OptionsTab keeps its list.
   return (
     <Stack gap="md">
-      {detailState.state !== 'present' && <DetailStateNotice detail="images" state={detailState} />}
+      {detailState.state !== 'present' && <DetailStateNotice detail="images" state={detailState} hasProviderConnection={spec.hasProviderConnection} />}
       <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="md" data-testid="images-tab">
         {[...spec.images]
           .sort((a, b) => a.sequence - b.sequence)

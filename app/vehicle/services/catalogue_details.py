@@ -144,10 +144,10 @@ ENERGY_LABEL_AMBIGUOUS: Final = "energy_label_ambiguous"  # gearboxes disagree o
 TYPE_APPROVAL_REQUIRED: Final = "type_approval_required"
 # KAN-927: «Energieetikette abrufen» asked nothing because the provider knows no key for the variant.
 NO_PROVIDER_KEY: Final = "no_provider_key"
-# KAN-1013 (Anto, 2026-12-05): on `notLoaded` only, never stored — a tyre or
-# energy-label detail with no state row at a Betrieb with no enabled
-# vehicle-data connection: they come with an auto-i-dat connection, and a
-# Typenschein alone brings nothing there. Wins over TYPE_APPROVAL_REQUIRED.
+# KAN-1013, KAN-1030: why «Energieetikette abrufen» asked nothing — the Betrieb
+# has no enabled vehicle-data connection (`EnergyLabelFetch.not_asked_reason`).
+# Never a detail state's note: the specification read says it once, by its
+# page-level `has_provider_connection` (KAN-1030, Anto: one banner).
 PROVIDER_CONNECTION_REQUIRED: Final = "provider_connection_required"
 # Details the provider is asked for by Typenschein, not by FzKey (KAN-918):
 # without one no request can be sent, so nothing is logged and no state is
