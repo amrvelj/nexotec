@@ -143,8 +143,5 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**
   (`services/stock_grid.py`, ADR-179; `tests/inventory/test_kan461_stock_grid.py` fails on a new
   one). «Standort» is the three-column copy of platform's location (`services/location_labels.py`,
-  KAN-739). «Kontrollschild» (default-visible; KAN-1129 PR-4b, ADR-384) is Vehicle's current plate in the
-  caller's group, never stored: each read asks `vehicle.public.current_plates`; a sort or filter by it binds
-  the registry per request to the Betrieb's plates (`stock_grid.read_stock_plates`/`stock_item_columns`). The
-  group stock row shows it, unsorted.
+  KAN-739).
 - Stock numbers are allocated per dealership inside the caller's transaction.
