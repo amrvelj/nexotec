@@ -4,10 +4,10 @@
 // Who: the test Betrieb's Geschäftsführer, who is also its service advisor (`page`).
 // What it checks, on the screen and in German (the slice-1 index, tests/aftersales/
 // test_slice1_acceptance_checks.py, names the checks it covers):
-//   - a no needs a note: the dialog says so and saves nothing until it has one;
+//   - a no needs a note: the dialog says so, stays open, and the order is still «Entwurf»;
 //   - one yes is enough: the order is «Angenommen» (check 4), the declined group reads «Abgelehnt»
 //     and the answer says how, who and when;
-//   - a group that was declined still can be deleted, an accepted one cannot (table 3.2);
+//   - a declined group offers «Gruppe löschen», an accepted one shows it disabled (table 3.2);
 //   - a position added to the accepted group does not change what the customer accepted: it opens
 //     «Ergänzung 1» of that group, which waits for its own answer and says what it costs more than
 //     accepted, while the accepted group keeps its yes (check 5 as slice 2's check 136 replaced it);
@@ -85,6 +85,8 @@ test('Der Kunde antwortet: ja, nein und eine Ergänzung', async ({ page }, testI
     await dialog.getByRole('button', { name: 'Speichern' }).click()
     await expect(dialog.getByText('Eine Ablehnung braucht eine Notiz.')).toBeVisible()
     await expect(dialog).toBeVisible()
+    // Nothing was saved: the order behind the dialog is still a draft.
+    await expect(badges.getByText('Entwurf', { exact: true })).toBeVisible()
   })
 
   await step(page, testInfo, 'Mit der Notiz ist die Antwort gespeichert: der Auftrag ist angenommen, die Wischer sind abgelehnt', async () => {
@@ -101,7 +103,7 @@ test('Der Kunde antwortet: ja, nein und eine Ergänzung', async ({ page }, testI
     const wipers = jobCard(main, WIPERS)
     await expect(wipers.getByText('Abgelehnt', { exact: true })).toBeVisible()
     await expect(wipers.getByText(new RegExp(`^Abgelehnt am Schalter · Claude Geschäftsführer · ${WHEN}$`))).toBeVisible()
-    // Table 3.2: a declined group may be deleted, an accepted one not.
+    // Table 3.2: a declined group may be deleted, an accepted one not - the button says so.
     await expect(wipers.getByRole('button', { name: 'Gruppe löschen' })).toBeEnabled()
     await expect(brakes.getByRole('button', { name: 'Gruppe löschen' })).toBeDisabled()
   })
