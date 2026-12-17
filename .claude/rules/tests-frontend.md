@@ -36,7 +36,8 @@ paths:
   `localeKeyParity.test.ts`.
 - **Layout lane (KAN-986):** shell behaviour that depends on real layout (sticky sidebar headings,
   scrolling into view) is tested in Chromium, not jsdom: `frontend/apps/dms/e2e-layout/*.layout.ts`
-  (Playwright against the Vite dev server, `/v1/*` answered in the page by `e2e-layout/fixtures.ts`),
+  (Playwright against the Vite dev server, `/v1/*` answered in the page by `e2e-layout/fixtures.ts`;
+  a layout test takes `test` from there, whose `page` fails the test on a page error, KAN-1218),
   run by `npm run test:layout --prefix frontend/apps/dms`; `scripts/dev/check` runs it when
   `ui-kit/src/shell/`, `src/layout/` or the lane changes (KAN-986). A new layout test is proved red
   by breaking the layout it guards.

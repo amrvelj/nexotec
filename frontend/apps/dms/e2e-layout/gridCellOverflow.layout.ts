@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 
-import { expect, test, type Page } from '@playwright/test'
-import { serveStaffSession } from './fixtures'
+import { expect, type Page } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
 
 // KAN-1178 (E2E 2026-12-15, KAN-956 F1): on the Vehicles list at 1440 px a
 // VIN showed about 13 of its 17 characters, and plain cells were cut

@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-import { serveStaffSession } from './fixtures'
+import { expect, type Page } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
 
 // KAN-946 (Anto, 2026-12-11, option 1): at 1440 px the breadcrumb on Contact
 // 360 was cut («Stam… / Kon… / Erika E2E-Testpers…») while the space right of
