@@ -395,8 +395,14 @@ def test_every_field_takes_every_condition_its_type_allows(client, users):
                 predicate = f"{spec.api_name}:{op}"
             elif op in ("inTheLastDays", "moreThanDaysAgo"):
                 predicate = f"{spec.api_name}:{op}:7"
+            elif op == "isEmpty":
+                predicate = f"{spec.api_name}:{op}"
+            elif op == "in" and spec.value_type == "text":
+                # KAN-1204 (ADR-377): a text set is a JSON array; a value may hold a comma.
+                predicate = f'{spec.api_name}:{op}:["a", "b, c"]'
             elif op == "between":
-                predicate = f"{spec.api_name}:{op}:1,2"
+                bounds = "2026-01-01,2026-02-01" if spec.value_type in ("date", "datetime") else "1,2"
+                predicate = f"{spec.api_name}:{op}:{bounds}"
             elif spec.value_type == "enum":
                 predicate = f"{spec.api_name}:{op}:{spec.enum_codes[0]}"
             else:

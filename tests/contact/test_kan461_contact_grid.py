@@ -13,6 +13,7 @@ Postgres.
 """
 
 import datetime as dt
+import json
 import uuid
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -41,7 +42,7 @@ from app.contact.services.projections import compute_contact_projections_batch
 from app.contact.services.roles import CUSTOMER_LIFECYCLE_STATUSES
 from app.core.auth import AccessRole
 from app.core.base import utcnow
-from app.core.list_query import OPERATORS_BY_TYPE
+from app.core.list_query import NOT_YET_SERVED, OPERATORS_BY_TYPE
 from app.core.text_collation import is_plain_text_column
 from tests.cross_context.test_grid_exclusion_filters import _headers
 from tests.text_sort_support import text_sort_order
@@ -151,7 +152,7 @@ def test_the_grid_schema_serves_the_registry(client):
     fields = {field["field"]: field for field in response.json()["fields"]}
     assert list(fields) == list(SPECS)
     assert fields["creditLimit"] == {
-        "field": "creditLimit", "type": "money", "operators": list(OPERATORS_BY_TYPE["money"]), "sortable": True,
+        "field": "creditLimit", "type": "money", "operators": [op for op in OPERATORS_BY_TYPE["money"] if ("money", op) not in NOT_YET_SERVED], "sortable": True,
         "labelKey": "contactsList.columns.creditLimit", "defaultVisible": False, "options": None,
     }
     assert fields["language"]["options"] == [
@@ -425,7 +426,15 @@ def _cases(spec, items) -> list[tuple[str, str | None, object]]:
     kind = spec.value_type
     cases = []
     for op in spec.allowed_operators:
-        if kind == "text":
+        if op == "isEmpty":
+            cases.append((op, None, None))
+        elif kind == "text" and op == "in":
+            # KAN-1204 (ADR-377): a set of values, a JSON array; the second differs only in case.
+            first = present[0][0] if isinstance(present[0], list) else present[0]
+            last_value = present[-1][-1] if isinstance(present[-1], list) else present[-1]
+            chosen = [first, last_value.upper()]
+            cases.append((op, json.dumps(chosen), chosen))
+        elif kind == "text":
             word = present[0][0] if isinstance(present[0], list) else present[0]
             last = word.split(" ")[-1]
             needle = (last[1:4] if len(last) > 3 else last) if op == "contains" else word.upper()
@@ -449,9 +458,12 @@ def _cases(spec, items) -> list[tuple[str, str | None, object]]:
             cases.extend([(op, "true", True), (op, "false", False)])
         elif op in ("inTheLastDays", "moreThanDaysAgo"):
             cases.append((op, "30", 30))
-        elif op in ("on", "before", "after"):
+        elif op in ("on", "before", "after", "atLeast", "atMost"):
             day = _as_day(present[2])
             cases.append((op, day.isoformat(), day))
+        elif op == "between":
+            days = sorted({_as_day(v) for v in present})
+            cases.append((op, f"{days[1].isoformat()},{days[-2].isoformat()}", (days[1], days[-2])))
         else:
             cases.append((op, None, None))
     return cases
@@ -460,6 +472,8 @@ def _cases(spec, items) -> list[tuple[str, str | None, object]]:
 def _matches(spec, op, expected, i: int, contact: Contact) -> bool:
     value = _display(spec, i, contact)
     kind = spec.value_type
+    if op == "isEmpty":
+        return value is None or value == ""
     if spec.api_name == "lifecycleStatus":
         # Prospect / active / inactive are the customer role's (KAN-464 Q1).
         is_customer = ContactRole.CUSTOMER.value in _expected(i)["roles"]
@@ -472,6 +486,8 @@ def _matches(spec, op, expected, i: int, contact: Contact) -> bool:
         return holds(expected) if op == "is" else not holds(expected)
     if isinstance(value, list):
         if kind == "text":
+            if op == "in":
+                return any(tag.lower() == v.lower() for tag in value for v in expected)
             if op == "contains":
                 return any(expected.lower() in tag.lower() for tag in value)
             same = any(tag.lower() == expected.lower() for tag in value)
@@ -480,6 +496,8 @@ def _matches(spec, op, expected, i: int, contact: Contact) -> bool:
             return any(code in expected for code in value)
         return (expected in value) if op == "is" else (expected not in value)
     if kind == "text":
+        if op == "in":
+            return value is not None and value.lower() in {v.lower() for v in expected}
         if op == "contains":
             return value is not None and expected.lower() in value.lower()
         same = value is not None and value.lower() == expected.lower()
@@ -513,6 +531,9 @@ def _matches(spec, op, expected, i: int, contact: Contact) -> bool:
         "on": lambda: day == expected,
         "before": lambda: day < expected,
         "after": lambda: day > expected,
+        "atLeast": lambda: day >= expected,
+        "atMost": lambda: day <= expected,
+        "between": lambda: expected[0] <= day <= expected[1],
     }
     return checks[op]()
 

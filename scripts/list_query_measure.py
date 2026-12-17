@@ -28,6 +28,7 @@ What it does, on a throwaway Postgres database (never the dev or test one):
 
 import argparse
 import dataclasses
+import json
 import os
 import random
 import statistics
@@ -122,14 +123,21 @@ def _cases(spec, text_value: str = "a") -> list[tuple[str, dict]]:
     }
     for op in spec.allowed_operators:
         kind = spec.value_type
-        if kind == "enum":
+        if op == "isEmpty":
+            value = None
+        elif kind == "text" and op == "in":
+            # KAN-1204 (ADR-377): a text set is a JSON array.
+            value = json.dumps([text_value, text_value.upper()])
+        elif kind == "enum":
             codes = spec.enum_codes
             value = ",".join(codes[:2]) if op == "in" else codes[0]
         elif kind in ("number", "money"):
             value = "10000,60000" if op == "between" else sample[kind]
         elif kind in ("date", "datetime"):
             value = "30" if op in ("inTheLastDays", "moreThanDaysAgo") else (
-                "2025-06-01" if op in ("on", "before", "after") else None
+                "2025-06-01" if op in ("on", "before", "after", "atLeast", "atMost") else (
+                    "2025-01-01,2025-06-01" if op == "between" else None
+                )
             )
         else:
             value = sample[kind]

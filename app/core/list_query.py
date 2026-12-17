@@ -13,6 +13,13 @@ declaration:
   (`app.core.pagination.paginate_query_sorted`, unchanged);
 - `?filter=field:operator[:value]` (repeatable; predicates are ANDed)
   filters by any registry field (`parse_filters`, `filter_clauses`);
+- ADR-377 (3) (KAN-1204, UIR-01 PR 1): the one filter of a field may be a
+  set of values (`in` — an enum's codes joined by commas, a text field's
+  values as a JSON array, since a text value may hold a comma), both bounds of
+  a number or a date (`between`, inclusive; a date also takes `atLeast` and
+  `atMost`, inclusive days), and «Nur leere» (`isEmpty`, its own condition: no
+  value, or an empty text). A bound drops a record without a value; `notEquals`
+  and `isNot` keep it as before (ADR-102);
 - `GET …/grid-schema` serves the registry (`grid_schema`), and the SPA
   derives its columns, their sortability and its filter fields from it —
   one source of truth (exit criterion 2).
@@ -41,11 +48,12 @@ import dataclasses
 import datetime as dt
 import decimal
 import enum as _enum
+import json
 import re
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, true
+from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, true
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
@@ -57,13 +65,17 @@ from app.core.sorting import SortField, build_page_for_sort, decode_cursor_for_s
 
 ValueType = Literal["text", "enum", "number", "money", "date", "datetime", "boolean"]
 
-_TEXT_OPERATORS = ("contains", "equals", "notEquals")
-_ENUM_OPERATORS = ("is", "isNot", "in")
-_NUMBER_OPERATORS = ("equals", "greaterThan", "lessThan", "atLeast", "atMost", "between")
+# ADR-377 (3): «Nur leere» — a record without a value (a text: or an empty one).
+IS_EMPTY = "isEmpty"
+_TEXT_OPERATORS = ("contains", "equals", "notEquals", "in", IS_EMPTY)
+_ENUM_OPERATORS = ("is", "isNot", "in", IS_EMPTY)
+_NUMBER_OPERATORS = ("equals", "greaterThan", "lessThan", "atLeast", "atMost", "between", IS_EMPTY)
 # U-09 (KAN-474): the relative conditions; KAN-461 (Anto, 2026-11-15): «am»,
-# «vor», «nach» a calendar date beside them.
+# «vor», «nach» a calendar date beside them; ADR-377 (2): «mindestens» and
+# «höchstens» a day, alone or both (`between`), each day included.
 _DATE_OPERATORS = (
     "today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo", "on", "before", "after",
+    "atLeast", "atMost", "between", IS_EMPTY,
 )
 
 OPERATORS_BY_TYPE: dict[str, tuple[str, ...]] = {
@@ -73,11 +85,35 @@ OPERATORS_BY_TYPE: dict[str, tuple[str, ...]] = {
     "money": _NUMBER_OPERATORS,
     "date": _DATE_OPERATORS,
     "datetime": _DATE_OPERATORS,
-    "boolean": ("is",),
+    "boolean": ("is", IS_EMPTY),
 }
 
+# The conditions ADR-377 added that a derived column's `filter_builder` is
+# never asked for: the layer composes them from the builder's own conditions
+# (a text set is `equals` ORed; a date's inclusive bounds are `after` the day
+# before and `before` the day after), so every builder written before them
+# answers them exactly. «Nur leere» cannot be composed: a derived column
+# offers it only by naming it in `operators` and answering it itself.
+_COMPOSED = {
+    ("text", "in"),
+    ("date", "atLeast"), ("date", "atMost"), ("date", "between"),
+    ("datetime", "atLeast"), ("datetime", "atMost"), ("datetime", "between"),
+}
+MAX_SET_VALUES = 50
+
+# Applied, not yet served (KAN-1204, UIR-01 PR 1): the grid schema leaves out the conditions
+# ADR-377 added until the kit's filter editor offers them (UIR-01 PR 3), because the SPA's
+# `grid-filters-are-applied.test.ts` holds every served condition to an offered one. A request
+# that names one is applied all the same; PR 3 empties this set, and the guard then holds the
+# editor to all of them.
+NOT_YET_SERVED: frozenset[tuple[str, str]] = frozenset({
+    ("text", "in"),
+    *((kind, op) for kind in ("date", "datetime") for op in ("atLeast", "atMost", "between")),
+    *((kind, IS_EMPTY) for kind in OPERATORS_BY_TYPE),
+})
+
 # The conditions that carry no value of their own.
-_VALUELESS = frozenset({"today", "thisWeek", "thisMonth", "thisYear"})
+_VALUELESS = frozenset({"today", "thisWeek", "thisMonth", "thisYear", IS_EMPTY})
 _PERIOD_OF = {"today": "day", "thisWeek": "week", "thisMonth": "month", "thisYear": "year"}
 
 # The bounds every N-days condition takes (the contact list's own, KAN-474).
@@ -148,7 +184,24 @@ class ColumnSpec:
 
     @property
     def allowed_operators(self) -> tuple[str, ...]:
-        return self.operators if self.operators is not None else OPERATORS_BY_TYPE[self.value_type]
+        if self.operators is not None:
+            return self.operators
+        return tuple(op for op in OPERATORS_BY_TYPE[self.value_type] if op != IS_EMPTY or self._can_be_empty())
+
+    def _can_be_empty(self) -> bool:
+        """«Nur leere» is offered where a record can lack the value: on a mapped
+        column that is nullable, or a text (an empty one counts). Never on a
+        derived column (its builder does not answer it unless `operators` names
+        it) nor on a worked-out expression."""
+
+        if self.filter_builder is not None or self.column is None:
+            return False
+        columns = getattr(getattr(self.column, "property", None), "columns", None)
+        if not (columns and len(columns) == 1 and isinstance(columns[0], Column)):
+            # A worked-out expression (a CASE, a coalesce, an IS NULL): whether it can be empty is
+            # not known here, and offering a condition that always finds nothing misleads.
+            return False
+        return self.value_type == "text" or bool(columns[0].nullable)
 
     @property
     def enum_codes(self) -> tuple[str, ...]:
@@ -204,7 +257,11 @@ def grid_schema(registry: Registry) -> GridSchemaRead:
                 type=spec.value_type,
                 # KAN-872 PR-3: a column whose figure this request withholds offers neither (the
                 # list refuses both, `_refuse_withheld`), so the grid never offers what it refuses.
-                operators=[] if _withheld(spec) else list(spec.allowed_operators),
+                operators=(
+                    []
+                    if _withheld(spec)
+                    else [op for op in spec.allowed_operators if (spec.value_type, op) not in NOT_YET_SERVED]
+                ),
                 sortable=spec.sortable and not _withheld(spec),
                 label_key=spec.label_key,
                 default_visible=spec.default_visible,
@@ -249,11 +306,15 @@ def _parse_value(spec: ColumnSpec, operator: str, raw: str | None) -> Any:
         raise _refuse("invalid_filter_value", f"'{field}:{operator}' needs a value.", field=field)
     kind = spec.value_type
     if kind == "text":
+        if operator == "in":
+            return _parse_text_set(raw, field)
         if len(raw) > MAX_TEXT_FILTER_LENGTH:
             raise _refuse("invalid_filter_value", f"The value for '{field}' is too long.", field=field)
         return raw
     if kind == "enum":
         codes = raw.split(",") if operator == "in" else [raw]
+        if len(codes) > MAX_SET_VALUES:
+            raise _refuse("invalid_filter_value", f"At most {MAX_SET_VALUES} values for '{field}'.", field=field)
         unknown = [code for code in codes if code not in spec.enum_codes]
         if unknown or not codes:
             raise _refuse(
@@ -277,22 +338,55 @@ def _parse_value(spec: ColumnSpec, operator: str, raw: str | None) -> Any:
             if not _DAYS.fullmatch(raw) or int(raw) > MAX_FILTER_DAYS:
                 raise _refuse("invalid_filter_value", f"A day count 0…{MAX_FILTER_DAYS} for '{field}'.", field=field)
             return int(raw)
-        try:
-            if not _ISO_DATE.fullmatch(raw):
-                raise ValueError(raw)
-            day = dt.date.fromisoformat(raw)
-            # A day the session zone's arithmetic and the UTC bind can take
-            # (9999-12-31 + 1 day, or year 1 in UTC, overflow into a 500).
-            if not MIN_FILTER_YEAR <= day.year <= MAX_FILTER_YEAR:
-                raise ValueError(raw)
-            return day
-        except ValueError:
-            raise _refuse("invalid_filter_value", f"A date YYYY-MM-DD for '{field}'.", field=field, value=raw) from None
+        if operator == "between":
+            parts = raw.split(",")
+            if len(parts) != 2:
+                raise _refuse("invalid_filter_value", f"'between' takes two dates for '{field}'.", field=field)
+            first, last = (_parse_day(part, field) for part in parts)
+            if first > last:
+                raise _refuse("invalid_filter_value", f"'between' needs the earlier day first for '{field}'.", field=field)
+            return (first, last)
+        return _parse_day(raw, field)
     if kind == "boolean":
         if raw not in ("true", "false"):
             raise _refuse("invalid_filter_value", f"'true' or 'false' for '{field}'.", field=field, value=raw)
         return raw == "true"
     raise AssertionError(kind)
+
+
+def _parse_day(raw: str, field: str) -> dt.date:
+    try:
+        if not _ISO_DATE.fullmatch(raw):
+            raise ValueError(raw)
+        day = dt.date.fromisoformat(raw)
+        # A day the session zone's arithmetic and the UTC bind can take
+        # (9999-12-31 + 1 day, or year 1 in UTC, overflow into a 500).
+        if not MIN_FILTER_YEAR <= day.year <= MAX_FILTER_YEAR:
+            raise ValueError(raw)
+        return day
+    except ValueError:
+        raise _refuse("invalid_filter_value", f"A date YYYY-MM-DD for '{field}'.", field=field, value=raw) from None
+
+
+def _parse_text_set(raw: str, field: str) -> list[str]:
+    """A text set is a JSON array of strings: a value may hold a comma
+    («Zürich, Altstetten»), so a comma cannot separate them."""
+
+    try:
+        values = json.loads(raw)
+    except ValueError:
+        values = None
+    if (
+        not isinstance(values, list)
+        or not values
+        or len(values) > MAX_SET_VALUES
+        or not all(isinstance(v, str) and v and len(v) <= MAX_TEXT_FILTER_LENGTH for v in values)
+    ):
+        raise _refuse(
+            "invalid_filter_value",
+            f"'in' takes a JSON array of 1…{MAX_SET_VALUES} non-empty texts for '{field}'.", field=field, value=raw,
+        )
+    return values
 
 
 def _refuse_withheld(spec: ColumnSpec) -> None:
@@ -361,13 +455,45 @@ def _next_period_start(period: str, start: dt.datetime) -> dt.datetime:
     return start_of_day(nxt)
 
 
+def _composed_clause(spec: ColumnSpec, operator: str, value: Any) -> ColumnElement[bool]:
+    """An ADR-377 condition built from a derived column's own conditions
+    (`_COMPOSED`), so its builder answers it exactly."""
+
+    build = spec.filter_builder
+    assert build is not None
+    if operator == "in":
+        return or_(false(), *(build("equals", v) for v in value))
+    first, last = value if operator == "between" else (
+        (value, None) if operator == "atLeast" else (None, value)
+    )
+    clauses = []
+    if first is not None:
+        clauses.append(build("after", first - dt.timedelta(days=1)))
+    if last is not None:
+        clauses.append(build("before", last + dt.timedelta(days=1)))
+    return and_(true(), *clauses)
+
+
+def _is_empty(spec: ColumnSpec) -> ColumnElement[bool]:
+    column = spec.column
+    if spec.value_type == "text":
+        return or_(column.is_(None), column == "")
+    return column.is_(None)
+
+
 def filter_clause(item: Filter) -> ColumnElement[bool]:
     spec, operator, value = item.spec, item.operator, item.value
     if spec.filter_builder is not None:
+        if (spec.value_type, operator) in _COMPOSED:
+            return _composed_clause(spec, operator, value)
         return spec.filter_builder(operator, value)
     column = spec.column
     kind = spec.value_type
+    if operator == IS_EMPTY:
+        return _is_empty(spec)
     if kind == "text":
+        if operator == "in":
+            return func.lower(column).in_([v.lower() for v in value])
         if operator == "contains":
             return column.icontains(value, autoescape=True)
         same = func.lower(column) == value.lower()
@@ -403,6 +529,15 @@ def filter_clause(item: Filter) -> ColumnElement[bool]:
         return _date_bounds(spec, start_of_day_days_ago(value), tomorrow)
     if operator == "moreThanDaysAgo":
         return _date_bounds(spec, None, start_of_day_days_ago(value))
+    if operator in ("atLeast", "atMost", "between"):
+        first, last = value if operator == "between" else (
+            (value, None) if operator == "atLeast" else (None, value)
+        )
+        return _date_bounds(
+            spec,
+            start_of_day(first) if first is not None else None,
+            start_of_day(last + dt.timedelta(days=1)) if last is not None else None,
+        )
     day_start = start_of_day(value)
     next_day = start_of_day(value + dt.timedelta(days=1))
     if operator == "on":
