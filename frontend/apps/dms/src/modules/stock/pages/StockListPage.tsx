@@ -357,7 +357,7 @@ export function StockListPage() {
         id: 'tradeInVin',
         header: t('stockList.columns.tradeInVin'),
         cell: ({ row }) => row.original.tradeInVin ?? '—',
-        meta: { mono: true },
+        meta: { mono: true, fitChars: VIN_LENGTH },
       },
       {
         id: 'tradeInSignedAt',

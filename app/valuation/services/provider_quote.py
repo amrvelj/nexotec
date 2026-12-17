@@ -68,8 +68,17 @@ def _unavailable() -> UnprocessableEntityError:
 
 
 def _not_entitled() -> ConflictError:
+    """The provider declined the valuation request (its own 403)."""
     return ConflictError(
-        "Valuation is not in this business's provider contract.", details={"reason": "not_entitled"}
+        "The provider declined the valuation request.", details={"reason": "not_entitled"}
+    )
+
+
+def _not_granted() -> ConflictError:
+    """KAN-933: the `bewertung` option is not recorded as granted (ADR-113 reads
+    it strictly), so nothing is sent — not the provider's refusal."""
+    return ConflictError(
+        "Valuation is not in this business's provider contract.", details={"reason": "not_granted"}
     )
 
 
@@ -89,7 +98,7 @@ def request_provider_quote(
             "No vehicle-data provider is connected for this business.", details={"reason": "no_provider_connection"}
         )
     if not valuation_granted(db, connection=car.connection):
-        raise _not_entitled()
+        raise _not_granted()
 
     first_registration = data.first_registration or car.first_registration_date
     mileage = data.mileage if data.mileage is not None else car.mileage_km

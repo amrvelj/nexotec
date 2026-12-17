@@ -262,7 +262,7 @@ describe('the suppliers — applying a saved view (KAN-1107)', () => {
 // grid's save goes through `useSavedViews().saveView`, which now returns the id the page applies
 // (`architecture/saved-view-is-applied.test.ts` holds every grid to it).
 describe('the suppliers — saving the current view (KAN-1181)', () => {
-  it('names the just-saved view on the trigger and ticks it in the list', async () => {
+  it('names the just-saved view on the trigger', async () => {
     installFakeBackend([
       { method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) },
       { method: 'PUT', match: /\/v1\/me\/preferences\/views:parts\.suppliers$/, handler: () => ({ payload: {} }) },

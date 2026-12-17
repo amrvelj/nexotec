@@ -234,7 +234,7 @@ def test_without_the_vin_option_a_vin_miss_says_so_and_sends_nothing(db_session,
 
     assert result.outcome == IdentificationOutcome.NONE
     assert result.observed.vin == DEMO_VIN
-    assert result.notes == [IdentificationNote.VIN_DECODE_NOT_ENTITLED]
+    assert result.notes == [IdentificationNote.VIN_DECODE_NOT_GRANTED]
     assert _all_calls(db_session) == calls_before and _vin_calls(db_session) == 0
 
 
@@ -286,7 +286,7 @@ def test_a_vin_lookup_writes_nothing_into_integration(db_session):
 
     result = svc.identify(db_session, tenant_id=tenant_id, actor_id=None, query="WVWZZZ1KZAW000097")
 
-    assert result.notes == [IdentificationNote.VIN_DECODE_NOT_ENTITLED]
+    assert result.notes == [IdentificationNote.VIN_DECODE_NOT_GRANTED]
     assert not db_session.new and not db_session.dirty
     assert db_session.scalar(select(func.count()).select_from(IntegrationEntitlement)) == 0
 
@@ -375,7 +375,8 @@ def test_a_plate_lookup_the_account_is_not_entitled_to_is_never_made(db_session)
 
     result = svc.identify(db_session, tenant_id=tenant_id, actor_id=None, query="BE123456")
 
-    assert result.notes == [IdentificationNote.PLATE_LOOKUP_NOT_ENTITLED]
+    # KAN-933: nothing was sent, so not the provider's 403 (`PLATE_LOOKUP_NOT_ENTITLED`).
+    assert result.notes == [IdentificationNote.PLATE_LOOKUP_NOT_GRANTED]
     assert _plate_calls(db_session, tenant_id) == 0
 
 

@@ -93,7 +93,7 @@ test('the full text of a cut cell is named on hover, on the row link the pointer
 test('a grid wider than its region shows a horizontal scrollbar that takes room', async ({ page }) => {
   await openVehicles(page)
   const scroll = page.locator('.dg-scroll')
-  const measured = await scroll.evaluate((el) => ({
+  const measured = await scroll.evaluate((el: HTMLElement) => ({
     overflows: el.scrollWidth > el.clientWidth,
     // A classic scrollbar takes its height from the box's client area; an overlay one takes none.
     scrollbar: el.offsetHeight - el.clientHeight - parseFloat(getComputedStyle(el).borderTopWidth) - parseFloat(getComputedStyle(el).borderBottomWidth),

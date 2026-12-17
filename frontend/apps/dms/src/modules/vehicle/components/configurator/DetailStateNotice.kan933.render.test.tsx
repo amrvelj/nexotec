@@ -95,3 +95,25 @@ describe('KAN-933: the other features read a provider 403 as its refusal', () =>
     }
   })
 })
+
+// Where nothing was sent (the option is not recorded as granted: ADR-113 reads `vin` and
+// `bewertung` strictly), the screen keeps the contract's words — it never blames the provider for
+// a request it never received (the review of 2026-12-17).
+const NOT_SENT_TEXTS: Record<string, string> = {
+  'valuationCreate.quote.notGranted': 'valuation quote, not sent',
+  'configurator.identify.notes.vin_decode_not_granted': 'VIN identification, not sent',
+  'configurator.identify.notes.plate_lookup_not_granted': 'plate lookup, not sent',
+  'configurator.identify.notes.provider_not_granted': 'vehicle identification, not sent',
+}
+
+describe('KAN-933: a request that was never sent is not read as the provider\'s refusal', () => {
+  it.each(LANGUAGES)('in %s', async (lng) => {
+    await i18n.changeLanguage(lng)
+    for (const [key, where] of Object.entries(NOT_SENT_TEXTS)) {
+      expect(i18n.exists(key), `${key} (${where})`).toBe(true)
+      const text = i18n.t(key)
+      expect(text, `${where}: ${text}`).not.toMatch(REFUSED_WORDS[lng])
+      expect(text, `${where}: ${text}`).toMatch(CONTRACT_WORDS[lng])
+    }
+  })
+})

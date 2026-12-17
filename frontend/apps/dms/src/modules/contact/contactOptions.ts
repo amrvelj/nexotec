@@ -205,13 +205,6 @@ export const UNASSIGNED_ADVISOR = '__unassigned__'
 
 type FieldOption = { value: string; label: string }
 
-/** The Contacts grid's filter fields (KAN-461 PR-2): one per field the served
- * schema gives conditions to (`shared/gridSchema.ts`), in schema order, sent
- * as `filter` predicates. Two fields filter through their own parameters,
- * because their values are no fixed code set the schema can serve: the
- * advisor (a person, or «Nicht zugewiesen» — FR-A-37's queue) and the
- * contact groups (the platform list's codes, KAN-466). They keep their
- * place in the schema's order. */
 /** Two option lists keep their one shared source, whatever the schema's label
  * keys: the languages are named in themselves (KAN-343, `LANGUAGE_OPTIONS`),
  * the cantons by the reference list every screen uses (`CANTON_OPTIONS`). The
@@ -222,6 +215,13 @@ export const CONTACT_OWN_OPTIONS: Readonly<Record<string, FieldOption[]>> = {
   addressCanton: CANTON_OPTIONS,
 }
 
+/** The Contacts grid's filter fields (KAN-461 PR-2): one per field the served
+ * schema gives conditions to (`shared/gridSchema.ts`), in schema order, sent
+ * as `filter` predicates. Two fields filter through their own parameters,
+ * because their values are no fixed code set the schema can serve: the
+ * advisor (a person, or «Nicht zugewiesen» — FR-A-37's queue) and the
+ * contact groups (the platform list's codes, KAN-466). They keep their
+ * place in the schema's order. */
 export function buildContactFilterFields(
   t: Translate,
   schema: GridSchemaRead | undefined,

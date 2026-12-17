@@ -141,6 +141,15 @@ class _ProviderAnswer:
         return self.value is not None
 
 
+# KAN-933: the note a rung writes when its option is recorded as not granted
+# and nothing is sent, by the note it writes for the provider's own 403.
+_NOT_GRANTED_NOTE: dict[IdentificationNote, IdentificationNote] = {
+    IdentificationNote.VIN_DECODE_NOT_ENTITLED: IdentificationNote.VIN_DECODE_NOT_GRANTED,
+    IdentificationNote.PLATE_LOOKUP_NOT_ENTITLED: IdentificationNote.PLATE_LOOKUP_NOT_GRANTED,
+    IdentificationNote.PROVIDER_NOT_ENTITLED: IdentificationNote.PROVIDER_NOT_GRANTED,
+}
+
+
 def _ask_provider(
     db: Session,
     *,
@@ -163,7 +172,8 @@ def _ask_provider(
     connection, provider_code = found
     entitlement = get_entitlement(db, connection=connection, capability_code=_IDENT_ENTITLEMENT)
     if entitlement is not None and not entitlement.granted:
-        return _ProviderAnswer(None, provider_code, [not_entitled_note])
+        # KAN-933: nothing is sent — not the provider's refusal.
+        return _ProviderAnswer(None, provider_code, [_NOT_GRANTED_NOTE[not_entitled_note]])
     try:
         with call_capability(db, connection=connection, capability=label, actor_id=actor_id, purpose=purpose) as adapter:
             value = call(adapter)

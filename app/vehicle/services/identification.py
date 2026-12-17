@@ -11,7 +11,8 @@ of the waterfall, in the order the counter uses it:
    configuration of that car for reuse. A miss asks the identAPI's Vehicle
    Build by `vin` (KAN-549) — only where the connection's probed `vin`
    licence option is granted (ADR-113: not in the test licence, §8);
-   otherwise the note `vin_decode_not_entitled` and no call. A VIN the
+   otherwise the note `vin_decode_not_granted` and no call (a sent query
+   the provider declines is `vin_decode_not_entitled`, KAN-933). A VIN the
    provider does not know falls through to the manual path with the VIN
    kept as observed data.
 2. **Kontrollschild** — the provider first (ADR-114: the counter wants the
@@ -127,7 +128,7 @@ def _identify_vin(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | No
     if not vin_decode_granted(db, connection=connection[0]):
         return IdentificationResult(
             kind=kind, match_method=method, outcome=IdentificationOutcome.NONE, observed=observed,
-            notes=[IdentificationNote.VIN_DECODE_NOT_ENTITLED],
+            notes=[IdentificationNote.VIN_DECODE_NOT_GRANTED],
         )
 
     answer = _ask_provider(

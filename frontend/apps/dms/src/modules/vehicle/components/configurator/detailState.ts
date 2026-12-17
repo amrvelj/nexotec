@@ -3,6 +3,9 @@ import type { CatalogueSpecificationRead } from '../../../../api/types'
 export type CatalogueDetailName = keyof CatalogueSpecificationRead['details']
 export type CatalogueDetailStateRead = CatalogueSpecificationRead['details'][CatalogueDetailName]
 
+/** The note `catalogue_details.py` writes when the probe, not the provider, decided. */
+export const ENTITLEMENT_ABSENT = 'entitlement_absent'
+
 /** KAN-933 (Anto, 2026-12-15, Q2 A): a `notInContract` detail the provider
  * refused with its own 403 (any note but `entitlement_absent`). auto-i's 403
  * is no licence statement (ADR-251), so it reads «Abfrage vom Anbieter
@@ -34,11 +37,8 @@ export function detailStateLabelKey(state: Pick<CatalogueDetailStateRead, 'state
  * present notes). It reads as one translated line — the class name itself
  * never reaches the screen — so the refusal is not mistaken for a clean
  * empty load. */
-/** The note `catalogue_details.py` writes when the probe, not the provider, decided. */
-export const ENTITLEMENT_ABSENT = 'entitlement_absent'
-
 export const DETAIL_NOTE_I18N_KEY: Record<string, string> = {
-  [ENTITLEMENT_ABSENT]: 'configurator.details.notes.entitlementAbsent',
+  entitlement_absent: 'configurator.details.notes.entitlementAbsent',
   variant_unknown_at_provider: 'configurator.details.notes.variantUnknownAtProvider',
   energy_label_ambiguous: 'configurator.details.notes.energyLabelAmbiguous',
   ProviderRequestError: 'configurator.details.notes.providerRequestRefused',

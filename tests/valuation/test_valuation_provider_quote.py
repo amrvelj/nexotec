@@ -243,7 +243,8 @@ def test_without_the_bewertung_option_nothing_is_sent_and_the_capability_says_no
     response = _quote(client, tenant_id, configuration_id)
 
     assert response.status_code == 409, response.text
-    assert response.json()["error"]["details"] == {"reason": "not_entitled"}
+    # KAN-933: nothing was sent, so not the provider's refusal (`not_entitled` is its 403).
+    assert response.json()["error"]["details"] == {"reason": "not_granted"}
     assert _calls(db_session) == 0
     assert db_session.scalar(select(func.count()).select_from(ValuationProviderQuote)) == 0
     # the dialog's button reads the same strict answer

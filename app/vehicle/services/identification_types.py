@@ -73,9 +73,11 @@ class NewPriceSource(str, enum.Enum):
 
 class IdentificationNote(str, enum.Enum):
     """Why the waterfall did what it did — rendered as a hint, never as an
-    error. `VIN_DECODE_NOT_ENTITLED` (KAN-549): the connection's `vin`
-    licence option is not granted, so no VIN query was sent — the advisor
-    is told to identify by plate, Stammnummer or Typenschein."""
+    error. `VIN_DECODE_NOT_GRANTED` (KAN-549, KAN-933): the connection's
+    `vin` licence option is not granted, so no VIN query was sent — the
+    advisor is told to identify by plate, Stammnummer or Typenschein.
+    `VIN_DECODE_NOT_ENTITLED`: a VIN query was sent and the provider declined
+    it (403)."""
 
     VIN_DECODE_NOT_ENTITLED = "vin_decode_not_entitled"
     NO_PROVIDER_CONNECTION = "no_provider_connection"
@@ -87,6 +89,14 @@ class IdentificationNote(str, enum.Enum):
     # provider's refusal of the option, and a failure or timeout, are said.
     PROVIDER_NOT_ENTITLED = "provider_not_entitled"
     PROVIDER_UNAVAILABLE = "provider_unavailable"
+    # KAN-933: a `*_NOT_ENTITLED` note is the provider's own 403 (the request
+    # was sent and declined; «Abfrage vom Anbieter abgelehnt»). When the
+    # licence option is recorded as not granted, nothing is sent: the
+    # `*_NOT_GRANTED` note says so, and keeps the licence's wording. Additive:
+    # the 403's notes keep their names.
+    VIN_DECODE_NOT_GRANTED = "vin_decode_not_granted"
+    PLATE_LOOKUP_NOT_GRANTED = "plate_lookup_not_granted"
+    PROVIDER_NOT_GRANTED = "provider_not_granted"
 
 
 @dataclasses.dataclass(frozen=True)
