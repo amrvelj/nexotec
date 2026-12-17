@@ -1,7 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 import { contact, contactPage } from '../src/test/fixtures'
-import { serveStaffSession } from './fixtures'
+import { serveStaffSession, test } from './fixtures'
 
 // KAN-1158 — what a column toggle costs the grid, in a real browser. Profiled
 // the way React's Profiler sees it: a stand-in for the DevTools hook (React
@@ -201,11 +201,11 @@ for (const language of ['de', 'fr', 'it', 'en']) {
   })
 }
 
-// A defect older than KAN-1158 (as on main before it), filed beside it: the locked «Kontaktnr.»
+// A defect older than KAN-1158 (as on main before it), filed as KAN-1223: the locked «Kontaktnr.»
 // column is on screen before the grid schema makes it sortable, and its heading is measured
 // again only when its label or sort changes — not when the sort indicator first appears. Its
 // heading is cut by the indicator's 18 px less its slack (6 px in German). Expected to fail
-// until that ticket is built; then this `test.fail` goes red and is made a plain test.
+// until KAN-1223 is built; then this `test.fail` goes red and is made a plain test.
 test.fail('the «Kontaktnr.» heading is whole too (de)', async ({ page }) => {
   await openEveryColumn(page, 'de')
   const [, contactNumber] = await columnWidths(page)
