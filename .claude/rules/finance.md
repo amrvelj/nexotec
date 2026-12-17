@@ -19,7 +19,16 @@ Last verified against main@ddd3bda (2026-12-07); /drift-audit re-checks "not bui
   layer) beside the door contract; its own chain `alembic/versions/finance/` (branch root `4b1f0c2e9a17`, label
   `finance`). **One clock:** Finance reads the time only from `app.finance.ledger.clock` (`now()`, `today()` — the
   Swiss day), which tests set with `set_clock`; `test_finance_clock.py` refuses any other reading of the system or
-  database clock under `app/finance`. **The index of checks** `tests/finance_slice1_checks.py` holds section 8's
+  database clock under `app/finance` **and `alembic/versions/finance/`** — names resolved through what each file's
+  imports bind (aliases, `from app.core import base`, relative imports), a bare SQL clock keyword in any string but a
+  docstring (`server_default=sa.text("CURRENT_TIMESTAMP")`), `func.now()` and kin (KAN-1219). **Rulings of KAN-1219
+  (technical, ADR-336 (17) notes):** (a) Finance's migrations are files of Finance: a database-clock default
+  (`server_default=sa.func.now()` / `now()` / `CURRENT_TIMESTAMP`) is how the database's clock would reach a date of
+  the books unseen, so none is written there — a backfill takes a stated literal or a value already in the rows;
+  (b) `TimestampMixin`'s `created_at`/`updated_at` (`app/core/base.py`, `utcnow`) may stay on Finance's tables:
+  they say when a row was written, record-keeping metadata, **never a date of the books** — no booking, document,
+  value, VAT or period date is derived from them, and every such date is its own column set from
+  `app.finance.ledger.clock`. **The index of checks** `tests/finance_slice1_checks.py` holds section 8's
   «Checks» column verbatim per ticket; a pull request that proves a check adds its `PROOFS` (or `SCREENSHOTS`) row,
   and a finished ticket joins `BUILT` (`test_finance_slice1_checks.py`).
 - **ADR-032 — gapless, immutable document numbering per legal entity per document type**,
