@@ -447,9 +447,10 @@ def search_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: u
 def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
     """The current plate («VD 498605», canton included) of each car the caller names, in the
     caller's group's register (`group_id`, from the token): the plate current on the Swiss day,
-    the newest of two; a car without one is absent. Plates are shown wherever a car is (ADR-361,
-    KAN-1129 PR-4b): the workshop's phone for every order, the Stock grid and the group stock row.
-    Plain values; reads only, on the caller's session — neither limited nor audited."""
+    the newest of two; a car without one is absent (ADR-361). Read today by the workshop's phone
+    (for a car in the house with an open order; every order is KAN-1129 PR-4c) and by the Stock
+    grid and the group stock row (KAN-1129 PR-4b, ADR-384). Plain values; reads only, on the
+    caller's session — neither limited nor audited."""
 
     from app.vehicle.services.plate import current_plates as _current_plates
 
