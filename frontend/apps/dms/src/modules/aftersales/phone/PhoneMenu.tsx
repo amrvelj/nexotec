@@ -4,9 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../../auth/AuthContext'
 
+/** The phone's own address for the inbox (KAN-1179): the menu's «Benachrichtigungen» opens it. */
+export const WORKSHOP_NOTIFICATIONS_PATH = '/workshop/notifications'
+
 /**
  * The phone shell's one menu (KAN-814 part 4b): what the desktop keeps in the sidebar's
- * footer that a technician needs on his phone — his notifications and signing out.
+ * footer that a technician needs on his phone — his notifications and signing out. The
+ * notifications open in the phone shell, never the desk inbox (KAN-1179).
  */
 export function PhoneMenu() {
   const { t } = useTranslation()
@@ -20,7 +24,7 @@ export function PhoneMenu() {
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item leftSection={<Bell size={16} aria-hidden />} onClick={() => navigate('/notifications')}>
+        <Menu.Item leftSection={<Bell size={16} aria-hidden />} onClick={() => navigate(WORKSHOP_NOTIFICATIONS_PATH)}>
           {t('workshop.menu.notifications')}
         </Menu.Item>
         <Menu.Item

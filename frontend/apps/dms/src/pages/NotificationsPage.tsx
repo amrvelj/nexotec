@@ -21,8 +21,20 @@ const PAGE_SIZE = 25
  * its subject.
  */
 export function NotificationsPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   useSetBreadcrumb([t('notifications.title')])
+  return <NotificationInbox layout="desk" />
+}
+
+/**
+ * The inbox itself, drawn by the desk page above and by the technician's phone
+ * (KAN-1179: `WorkshopNotificationsPage`, inside the phone shell). `phone` leaves the
+ * heading to the shell and puts each entry's actions under its text, so an entry
+ * fits a phone held upright (390 px) instead of squeezing its body to a word a line.
+ */
+export function NotificationInbox({ layout }: { layout: 'desk' | 'phone' }) {
+  const { t, i18n } = useTranslation()
+  const phone = layout === 'phone'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [params, patchSearchParams] = useSearchParamsPatch()
@@ -66,9 +78,9 @@ export function NotificationsPage() {
   const locale = `${i18n.language}-CH`
 
   return (
-    <Stack gap="lg" p="md" maw={880}>
-      <Group justify="space-between" align="center">
-        <Title order={2}>{t('notifications.title')}</Title>
+    <Stack gap={phone ? 'md' : 'lg'} p={phone ? undefined : 'md'} maw={phone ? undefined : 880}>
+      <Group justify={phone ? 'flex-start' : 'space-between'} align="center">
+        {!phone && <Title order={2}>{t('notifications.title')}</Title>}
         <Button variant="default" onClick={() => markAll.mutate()} loading={markAll.isPending}>
           {t('notifications.markAllRead')}
         </Button>
@@ -120,8 +132,14 @@ export function NotificationsPage() {
                 aria-label={title}
                 style={unread ? { borderLeft: '3px solid var(--purple-6)' } : undefined}
               >
-                <Group justify="space-between" align="flex-start" wrap="nowrap" gap="md">
-                  <UnstyledButton onClick={() => open(notification)} style={{ flex: 1 }}>
+                <Group
+                  justify="space-between"
+                  align="flex-start"
+                  wrap={phone ? 'wrap' : 'nowrap'}
+                  gap={phone ? 'xs' : 'md'}
+                  data-testid="notification-entry"
+                >
+                  <UnstyledButton onClick={() => open(notification)} style={phone ? { flex: '1 1 100%', minWidth: 0 } : { flex: 1 }}>
                     <Group gap="xs" mb={4}>
                       <Text fw={unread ? 700 : 500}>{title}</Text>
                       {unread && (
