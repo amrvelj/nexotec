@@ -1,11 +1,13 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { memo, useEffect, useRef, type ReactNode } from "react";
 import { slate, slate25, white } from "../tokens";
 
 /** The selection column of the DataGrid (KAN-591): its header and body cells and the row's
  * checkbox. Split out of `DataGrid.tsx` along this seam (KAN-617's size ratchet, KAN-1178). */
 export const SELECTION_COLUMN_WIDTH = 40;
 
-export function SelectHeaderCell({
+/** Memoised (KAN-1158): the grid hands it a stable `onChange`, so a grid render
+ * that changes nothing of the selection leaves it alone. */
+export const SelectHeaderCell = memo(function SelectHeaderCell({
   checked,
   indeterminate,
   label,
@@ -42,7 +44,7 @@ export function SelectHeaderCell({
       <input type="checkbox" checked={checked} ref={inputRef} onChange={onChange} aria-label={label} />
     </div>
   );
-}
+});
 
 /** The body's selection cell — laid out like `SelectHeaderCell`: centred,
  * no padding, no ellipsis (KAN-591). The generic `Cell` pads
