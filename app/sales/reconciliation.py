@@ -561,6 +561,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         nullable=True,
     ),
     user_reference_check(
+        # KAN-1176: who requested the contract's invoice; null before KAN-1176.
+        label="sales_contract.invoice_requested_by -> user.id",
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        source_fk_column=SalesContract.invoice_requested_by,
+        nullable=True,
+    ),
+    user_reference_check(
         # The signed-in user who generated it; null for a system render.
         label="sales_document.rendered_by -> user.id",
         source_model=SalesDocument,

@@ -30,20 +30,20 @@
     "vin": "VIN",
     "daysInStock": "Giorni a magazzino",
     "fromTradeIn": "dalla permuta",
-    "enterOdometer": "Inserire il chilometraggio"
+    "enterOdometer": "Inserisci il chilometraggio"
   },
   "commercial": {
     "title": "Commerciale",
     "listPrice": "Prezzo di listino",
     "effectivePrice": "Prezzo effettivo",
-    "enterPrice": "Inserire il prezzo"
+    "enterPrice": "Inserisci il prezzo"
   },
   "identity": {
     "title": "Veicolo",
     "vehicleLabel": "Denominazione",
     "vehicleLabelFollowsConfiguration": "La denominazione segue la configurazione del veicolo.",
     "vehicleNumber": "N. veicolo",
-    "openVehicle": "Aprire la scheda del veicolo"
+    "openVehicle": "Apri la scheda del veicolo"
   },
   "errors": {
     "failedToLoad": "Caricamento non riuscito",
@@ -91,12 +91,12 @@
     "vinNamesMergedVehicle": "Questo VIN appartiene a un veicolo unito a {{vehicleNumber}} nell'anagrafica veicoli. Il veicolo porta il VIN {{vin}}. Corregga il VIN tramite «Modifica configurazione».",
     "vinNamesMergedVehicleNoConfiguration": "Questo VIN appartiene a un veicolo unito a {{vehicleNumber}} nell'anagrafica veicoli. Il veicolo porta il VIN {{vin}}. Assegni al veicolo, tramite «Assegna configurazione», una configurazione con il VIN corretto.",
     "storno": {
-      "button": "Stornare l'acquisto",
-      "title": "Stornare l'acquisto",
+      "button": "Storna l'acquisto",
+      "title": "Storna l'acquisto",
       "body": "L'acquisto di {{stockNumber}} viene annullato: il prezzo di costo viene stornato nel registro veicolo, il veicolo torna nella pipeline con il suo VIN ed è di nuovo fatturabile solo dopo un nuovo acquisto. Una prenotazione rimane.",
       "reasonLabel": "Motivo",
       "reasonRequired": "Indichi un motivo.",
-      "submit": "Stornare l'acquisto",
+      "submit": "Storna l'acquisto",
       "cancel": "Annulla",
       "failed": "Non è stato possibile stornare l'acquisto.",
       "leftStock": "Non possibile: il veicolo ha lasciato lo stock.",
@@ -213,9 +213,9 @@
       "title": "Sito web proprio",
       "listed": "Sul sito",
       "notListed": "Non sul sito",
-      "publish": "Pubblicare sul sito",
-      "unpublish": "Togliere dal sito",
-      "openProfile": "Completare i dati sotto Pubblicazione",
+      "publish": "Pubblica sul sito",
+      "unpublish": "Togli dal sito",
+      "openProfile": "Completa i dati sotto Pubblicazione",
       "hint": "Il sito web della sua azienda, gestito da Nexotec. Nulla viene trasmesso a un mercato online.",
       "failed": "Il sito non ha potuto essere modificato."
     },
@@ -262,11 +262,11 @@
     "edit": "Modifica configurazione",
     "editContract": "Modifica contratto",
     "reservedByContract": "Un contratto riserva questo veicolo. Finché lo riserva, la configurazione resta invariata: può essere modificata solo dopo l'annullamento del contratto.",
-    "reloadDetails": "Ricaricare i dati del catalogo",
+    "reloadDetails": "Ricarica i dati del catalogo",
     "reloadDetailsHint": "Richiede di nuovo ad auto-i-dat opzioni, colori, dati pneumatici, immagini ed etichetta energia e sostituisce i dati salvati di questa azienda.",
     "reloadDetailsError": "I dati del catalogo non sono stati ricaricati.",
     "reloadDetailsDone": "Ricaricato il {{date}}",
-    "energyLabelFetch": "Richiedere l'etichetta energetica",
+    "energyLabelFetch": "Richiedi l'etichetta energetica",
     "energyLabelFetchHint": "Richiede di nuovo ad auto-i-dat solo l'etichetta energetica di questo veicolo. Un nuovo anno viene ripreso, uno salvato resta.",
     "energyLabelFound": "Etichetta energetica {{year}}: classe {{category}}",
     "energyLabelNone": "Nessuna etichetta energetica disponibile per {{year}}.",
@@ -292,8 +292,8 @@
     "reasonRequired": "Indichi un motivo."
   },
   "vinCorrection": {
-    "action": "Correggere il VIN",
-    "title": "Correggere il VIN",
+    "action": "Correggi il VIN",
+    "title": "Correggi il VIN",
     "body": "Il VIN viene modificato sul veicolo in stock {{stockNumber}}, nell'anagrafica veicolo e nella configurazione.",
     "currentVin": "VIN attuale:",
     "newVinLabel": "Nuovo VIN",
@@ -307,17 +307,17 @@
     "chassisNumberUnchanged": "È già il numero di telaio di questo veicolo.",
     "reasonLabel": "Motivo",
     "reasonRequired": "Indichi un motivo.",
-    "submit": "Correggere il VIN",
+    "submit": "Correggi il VIN",
     "cancel": "Annulla",
     "failed": "Non è stato possibile correggere il VIN.",
     "needsPurchase": "Solo dopo l'acquisto — prima il VIN si corregge nella configurazione.",
-    "configuratorHint": "Un VIN modificato viene ripreso dopo il salvataggio con «Correggere il VIN» sul veicolo in stock, nell'anagrafica veicolo e nella configurazione.",
-    "configuratorClearRefused": "Su un veicolo acquistato il VIN si modifica con «Correggere il VIN» e non può essere svuotato.",
-    "configuratorReadOnly": "Solo il manager dell'azienda corregge il VIN di un veicolo acquistato, con «Correggere il VIN».",
+    "configuratorHint": "Un VIN modificato viene ripreso dopo il salvataggio con «Correggi il VIN» sul veicolo in stock, nell'anagrafica veicolo e nella configurazione.",
+    "configuratorClearRefused": "Su un veicolo acquistato il VIN si modifica con «Correggi il VIN» e non può essere svuotato.",
+    "configuratorReadOnly": "Solo il manager dell'azienda corregge il VIN di un veicolo acquistato, con «Correggi il VIN».",
     "notCorrected": "Il VIN non è stato corretto. Le altre modifiche sono salvate."
   },
   "priceCheck": {
-    "title": "Confermare il prezzo",
+    "title": "Conferma il prezzo",
     "confirm": "Salva comunque",
     "back": "Indietro",
     "outsideRange": "{{price}} è fuori dalla fascia abituale da {{floor}} a {{ceiling}}.",
@@ -336,7 +336,7 @@
     }
   },
   "present": {
-    "action": "Presentare",
+    "action": "Presenta",
     "exit": "Termina presentazione",
     "condition": "Stato",
     "colour": "Colore",

@@ -60,8 +60,8 @@
       "cancelled": "L'ordine è già annullato.",
       "ready_for_billing": "Un ordine pronto per la fatturazione non può essere annullato."
     },
-    "recordAnswer": "Registrare la risposta",
-    "plan": "Pianificare"
+    "recordAnswer": "Registra la risposta",
+    "plan": "Pianifica"
   },
   "jobs": {
     "empty": "Ancora nessun gruppo. Crei il primo con «Aggiungi gruppo».",
@@ -117,9 +117,9 @@
     "text": "Denominazione",
     "labourCategory": "Categoria di manodopera",
     "noCategories": "Per questa azienda non è registrata alcuna categoria di manodopera attiva.",
-    "openLabourRates": "Aprire le tariffe orarie",
+    "openLabourRates": "Apri le tariffe orarie",
     "categoriesError": "Non è stato possibile caricare le categorie di manodopera.",
-    "byTime": "Fatturare secondo il tempo timbrato",
+    "byTime": "Fattura secondo il tempo timbrato",
     "quantity": "Quantità",
     "quantityIn": "Quantità ({{unit}})",
     "quantityHint": "Con un prezzo fisso il tempo è un'indicazione per la pianificazione; l'importo è il prezzo fisso.",
@@ -154,7 +154,7 @@
     "package": "Pacchetto",
     "packagesError": "Non è stato possibile caricare l'elenco dei pacchetti.",
     "noPackages": "Nessun pacchetto attivo nel catalogo dei servizi.",
-    "openServiceCatalogue": "Aprire il catalogo dei servizi",
+    "openServiceCatalogue": "Apri il catalogo dei servizi",
     "packagePositions": "Sarà ripreso:",
     "checkNeeded": "Controllo necessario",
     "checkNeededHint": "Una seconda persona controlla questo lavoro prima che il veicolo sia considerato controllato. Chi vi ha timbrato non può controllarlo.",
@@ -189,7 +189,7 @@
     "reasonMissing": "Inserisca un motivo."
   },
   "answer": {
-    "title": "Registrare la risposta",
+    "title": "Registra la risposta",
     "channelLabel": "Risposta ricevuta",
     "channel": {
       "desk": "allo sportello",
@@ -212,7 +212,7 @@
     "hoursMissing": "Indichi se le ore vengono fatturate.",
     "nothingChosen": "Scelga una risposta per almeno un gruppo.",
     "noJobs": "Nessun gruppo può ricevere una risposta.",
-    "save": "Salvare",
+    "save": "Salva",
     "last": "{{result}} {{channel}} · {{who}} · {{when}}",
     "pricedBy": "Prezzo registrato da {{who}}, {{when}}",
     "acceptedBefore": "accettato prima: {{amount}}",
@@ -220,7 +220,7 @@
     "stoppedNotBilled": "Fermato, ore non fatturate",
     "workWithoutAnswerTitle": "Lavoro senza risposta",
     "workWithoutAnswerBody": "Si lavora anche se la risposta manca ancora: {{jobs}}.",
-    "changeAnyway": "Modificare comunque",
+    "changeAnyway": "Modifica comunque",
     "lines": {
       "toggle": "Come risposto: {{result}}, {{when}}",
       "changedSince": "Modificato dopo la risposta"
@@ -261,11 +261,11 @@
     "dropOff": "Accettazione",
     "pickUp": "Ritiro",
     "finish": "Pronto secondo piano",
-    "setDropOff": "Fissare l’accettazione",
-    "changeDropOff": "Modificare l’accettazione",
-    "setPickUp": "Fissare il ritiro",
-    "changePickUp": "Modificare il ritiro",
-    "openPlanner": "Aprire tutto il planner",
+    "setDropOff": "Fissa l’accettazione",
+    "changeDropOff": "Modifica l’accettazione",
+    "setPickUp": "Fissa il ritiro",
+    "changePickUp": "Modifica il ritiro",
+    "openPlanner": "Apri tutto il planner",
     "slotReserved": "Slot nel planner: {{resources}}",
     "slotMissing": "Nessuno slot riservato nel planner",
     "replanBanner_one": "{{count, number}} voce del planner va ripianificata.",
@@ -276,7 +276,7 @@
     "figures_other": "Venduto {{sold}} · pianificato {{planned}} · {{count, number}} persone",
     "figures_many": "Venduto {{sold}} · pianificato {{planned}} · {{count, number}} persone",
     "notBookable": "Il gruppo è rifiutato o fermato e non viene più pianificato.",
-    "book": "Pianificare",
+    "book": "Pianifica",
     "nothingPlanned": "Non ancora pianificato.",
     "columns": {
       "time": "Orario",
@@ -299,12 +299,12 @@
     "keptCount_many": "{{count, number}} sono già iniziate e restano pianificate.",
     "dropOffTitle": "Accettazione",
     "pickUpTitle": "Ritiro",
-    "save": "Salvare",
+    "save": "Salva",
     "timeRequired": "Indichi data e ora.",
     "slotNeedsResource": "Scelga almeno una persona o una postazione per lo slot.",
     "slotResources": "Slot nel planner per",
     "slotNote": "Lo slot nel planner ha la stessa ora e dura quanto l’azienda ha impostato per uno slot.",
-    "bookTitle": "Pianificare: {{job}}",
+    "bookTitle": "Pianifica: {{job}}",
     "detachedTitle": "Gruppi eliminati",
     "detachedNote": "Lavoro di un gruppo eliminato; ciò che era già iniziato resta nel planner."
   },
@@ -345,7 +345,7 @@
     "doneFor": "Terminata per {{by}}, registrata da {{recordedBy}} il {{at}}",
     "open": "Aperta",
     "doneForAction": "Terminata per …",
-    "addTime": "Aggiungere tempo",
+    "addTime": "Aggiungi tempo",
     "added": "aggiunto da {{by}} il {{at}}",
     "doneForDialog": {
       "title": "Terminata per un tecnico",
@@ -354,13 +354,13 @@
       "technicianMissing": "Per chi è terminata la posizione?",
       "reason": "Motivo",
       "reasonMissing": "Perché la posizione viene registrata come terminata per lui?",
-      "submit": "Registrare come terminata",
+      "submit": "Registra come terminata",
       "failed": "Non è stato possibile registrare la posizione come terminata.",
       "clockedNote": "Chi timbra ancora su questa posizione viene fermato; il tecnico viene avvisato.",
       "confirmColleagues": "{{names}} timbra ancora su questa posizione. Registrarla comunque come terminata?"
     },
     "addTimeDialog": {
-      "title": "Aggiungere tempo",
+      "title": "Aggiungi tempo",
       "context": "Posizione «{{position}}»",
       "technician": "Tecnico",
       "technicianMissing": "Per chi viene aggiunto il tempo?",
@@ -370,14 +370,14 @@
       "timeMissing": "Indichi data, inizio e fine.",
       "reason": "Motivo",
       "reasonMissing": "Perché viene aggiunto il tempo?",
-      "submit": "Aggiungere tempo",
+      "submit": "Aggiungi tempo",
       "failed": "Non è stato possibile aggiungere il tempo.",
       "note": "Il tecnico viene avvisato."
     }
   },
   "qualityCheck": {
     "title": "Controllo qualità",
-    "submit": "Salvare il controllo",
+    "submit": "Salva il controllo",
     "passed": "Superato",
     "failed": "Non superato",
     "note": "Osservazione",
@@ -396,8 +396,8 @@
     }
   },
   "handover": {
-    "title": "Consegnare il veicolo",
-    "submit": "Confermare la consegna",
+    "title": "Consegna il veicolo",
+    "submit": "Conferma la consegna",
     "readySince": "Pronto per la fatturazione dal {{when}}",
     "total": "Totale IVA incl.",
     "paymentTerms": "Condizione di pagamento",
@@ -434,7 +434,7 @@
     "date": "Data",
     "time": "Ora",
     "timeMissing": "Indichi quando il veicolo è partito.",
-    "submit": "Salvare",
+    "submit": "Salva",
     "error": "La partenza non ha potuto essere registrata."
   },
   "departure": {
@@ -455,9 +455,9 @@
     }
   },
   "vin": {
-    "enter": "Inserire il VIN",
-    "title": "Inserire il VIN",
-    "submit": "Inserire il VIN",
+    "enter": "Inserisci il VIN",
+    "title": "Inserisci il VIN",
+    "submit": "Inserisci il VIN",
     "field": "VIN",
     "fieldHint": "17 caratteri. Con prima messa in circolazione prima del 1981, anche il numero di telaio.",
     "missing": "Inserisca il VIN.",
@@ -491,9 +491,9 @@
     "correctionReason": "Correzione: {{reason}}",
     "corrected": "Corretto",
     "amountUnknown": "Registrato con una spunta, importo non noto",
-    "correct": "Correggere il pagamento",
-    "correctTitle": "Correggere il pagamento",
-    "correctSubmit": "Registrare la correzione",
+    "correct": "Correggi il pagamento",
+    "correctTitle": "Correggi il pagamento",
+    "correctSubmit": "Registra la correzione",
     "was": "Registrato finora: {{amount}} · {{method}}. Questa voce resta; la correzione si aggiunge come nuova voce.",
     "reason": "Motivo della correzione",
     "reasonMissing": "Indichi il motivo della correzione.",

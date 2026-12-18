@@ -32,7 +32,7 @@
     "connect": "Connetti",
     "setSecret": "Imposta secret",
     "delete": "Elimina connessione",
-    "bindLocation": "Assegnare una sede"
+    "bindLocation": "Assegna una sede"
   },
   "connectModal": {
     "title": "Connetti {{provider}}",
@@ -89,7 +89,7 @@
   "accountIdentifierMissing": "Identificativo mancante",
   "locationWholeBusiness": "Tutta l'azienda",
   "locationModal": {
-    "title": "Assegnare una sede — {{name}}",
+    "title": "Assegna una sede — {{name}}",
     "field": "Sede",
     "fieldHint": "La sede a cui vale questo conto — per esempio il numero di filiale di una sede presso AutoScout24. «Tutta l'azienda» se vale per tutte le sedi.",
     "error": "Non è stato possibile assegnare la sede."
@@ -120,11 +120,11 @@
     "unavailable": "Non ancora disponibili — i messaggi restano «Inviato»",
     "webhookUrl": "URL del webhook",
     "verifyToken": "Token di verifica",
-    "copy": "Copiare",
+    "copy": "Copia",
     "copied": "Copiato",
     "metaSteps": "Nella sua app Meta, sotto WhatsApp › Configurazione, inserisca l'URL del webhook e il token di verifica, si abboni al campo «messages» e imposti qui l'App Secret della sua app (Impostazioni dell'app › Di base).",
     "appSecretHint": "Facoltativo. Serve solo ai rapporti di consegna; WhatsApp invia anche senza.",
-    "title": "Configurare i rapporti di consegna — {{provider}}",
+    "title": "Configura i rapporti di consegna — {{provider}}",
     "done": "Fatto"
   }
 }

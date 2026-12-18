@@ -148,6 +148,7 @@ def test_the_web_service_starts_its_runner_and_stops_it_on_shutdown(monkeypatch)
     calls: list[object] = []
     monkeypatch.setattr(data_export_runner, "start", lambda factory: calls.append(("start", factory)))
     monkeypatch.setattr(data_export_runner, "stop", lambda: calls.append("stop"))
+    monkeypatch.setattr("app.main.freeze_start_up_heap", lambda: 0)  # KAN-1226: not the test process's heap
 
     with TestClient(app):
         assert calls == [("start", SessionLocal)]

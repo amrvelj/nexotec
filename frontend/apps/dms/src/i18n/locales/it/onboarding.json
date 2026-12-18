@@ -1,27 +1,27 @@
 {
-  "title": "Integrare un'azienda",
+  "title": "Integra un'azienda",
   "subtitle": "Gruppo, entità giuridica, moduli e primo responsabile – creati in un solo passo. Nexotec non stabilisce nulla di commerciale: IVA, banca e condizioni le inserisce il responsabile.",
   "steps": {
     "group": "Gruppo",
     "legal": "Entità giuridica",
     "modules": "Moduli",
     "manager": "Primo responsabile",
-    "review": "Verificare"
+    "review": "Verifica"
   },
   "actions": {
     "next": "Avanti",
     "back": "Indietro",
-    "reset": "Ricominciare",
-    "submit": "Integrare l'azienda"
+    "reset": "Ricomincia",
+    "submit": "Integra l'azienda"
   },
   "group": {
     "mode": "Gruppo",
     "new": "Nuovo gruppo (azienda indipendente)",
     "existing": "Gruppo esistente",
     "newName": "Nome del gruppo",
-    "pick": "Scegliere il gruppo",
+    "pick": "Scegli il gruppo",
     "searchPlaceholder": "Digiti un nome per cercare",
-    "change": "Scegliere un altro gruppo"
+    "change": "Scegli un altro gruppo"
   },
   "legal": {
     "seat": "Sede (diventa la prima ubicazione)"
@@ -67,7 +67,7 @@
     "pending": "Stato: in integrazione – l'azienda diventa attiva non appena la configurazione è conclusa.",
     "invited": "L'invito a {{email}} è stato inviato; il responsabile è invitato.",
     "nextSteps": "Il responsabile configura IVA, banca, testi e intervalli di numeri nell'amministrazione.",
-    "another": "Integrare un'altra azienda",
+    "another": "Integra un'altra azienda",
     "invitationFailed": "L'invito a {{email}} non ha potuto essere recapitato. Il responsabile è creato; invii di nuovo l'invito dal ripristino dell'account."
   },
   "errors": {

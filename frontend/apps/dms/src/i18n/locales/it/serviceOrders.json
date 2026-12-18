@@ -74,7 +74,7 @@
     },
     "inHouse": {
       "offer": "{{plate}} è in officina senza VIN: {{label}} (ordine {{orders}}). È questo veicolo?",
-      "use": "Riprendere questo veicolo",
+      "use": "Riprendi questo veicolo",
       "keep": "No, un altro"
     }
   },

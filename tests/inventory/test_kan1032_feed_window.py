@@ -324,6 +324,7 @@ def test_the_worker_loop_runs_the_pass(monkeypatch):
         monkeypatch.setattr(worker, name, lambda: None)
     monkeypatch.setattr(worker, "register_handlers", lambda transport: None)
     monkeypatch.setattr(worker, "register_mail_grant_revokers", lambda factory: None)
+    monkeypatch.setattr(worker, "freeze_start_up_heap", lambda: 0)  # KAN-1226: not the test process's heap
     worker.run(max_iterations=1)
     assert calls == [worker.SessionLocal]
 
@@ -343,6 +344,7 @@ def test_the_worker_loop_survives_a_pass_that_raises(monkeypatch, caplog):
         monkeypatch.setattr(worker, name, lambda: None)
     monkeypatch.setattr(worker, "register_handlers", lambda transport: None)
     monkeypatch.setattr(worker, "register_mail_grant_revokers", lambda factory: None)
+    monkeypatch.setattr(worker, "freeze_start_up_heap", lambda: 0)  # KAN-1226: not the test process's heap
     worker.run(max_iterations=1)
     assert "marketplace feed pass failed" in caplog.text
 

@@ -32,9 +32,12 @@ Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. 
   staff side of the banner read and FR-A-17's refusals below are wired but never fire until it lands
   (preserved `auth.py`/`audit.py`: attended session only).
 - **Logs:** `GET /v1/dealerships/{id}/support-sessions` (the manager, own Betrieb; another is 404)
-  and `GET /v1/platform/support-sessions` (staff; `dealershipId`, `staffUserId`); `sort` over the
-  session's own columns (`startedAt:desc` = newest first, the screens' order); `endedAt` sorts the end the log
-  shows — a timeout not yet closed at its `expires_at`, a running session last (KAN-786). Every start and end is
+  and `GET /v1/platform/support-sessions` (staff; `dealershipId`, `staffUserId`); `sort` over every
+  column (`startedAt:desc` = newest first, the screens' order); `endedAt` sorts the end the log
+  shows — a timeout not yet closed at its `expires_at`, a running session last (KAN-786); `state` sorts running,
+  ended by staff, by the user, timed out, and `staffName`/`targetUserName`/`dealershipName` the names as the cells
+  show them, read at request time in the word order, never copied (KAN-947) — through `app.core.sorting`'s keyset,
+  not yet a list-query registry (no grid schema, no filters: KAN-1231). Every start and end is
   also an audit row on the Betrieb — the staff member or the user as actor, a timeout a system write.
 - **The banner:** `GET /v1/me/support-session` (the session running on the caller — the user it
   supports, or the staff member under `acting_for`), polled on focus and each minute as a

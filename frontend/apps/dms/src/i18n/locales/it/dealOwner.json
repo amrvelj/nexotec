@@ -1,7 +1,7 @@
 {
   "label": "Venditore responsabile",
   "unassigned": "Non assegnato",
-  "takeOver": "Prendere in carico",
+  "takeOver": "Prendi in carico",
   "takeOverDisabled": {
     "closed": "Solo bozze, offerte aperte e contratti in sospeso possono essere presi in carico.",
     "yours": "È già il venditore responsabile.",

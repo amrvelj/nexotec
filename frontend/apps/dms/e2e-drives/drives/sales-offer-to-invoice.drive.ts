@@ -9,7 +9,8 @@
 // offer of Laura Muster. A sale needs a car bought into stock, and each run would use up one, so the
 // drive does not make its own: it runs once per reset of the test Betrieb (KAN-962), and says so when
 // the offer is gone.
-// What it leaves: the contract, confirmed, its invoice asked for; the stock car reserved for it.
+// What it leaves: the contract, confirmed, its invoice asked for (the header says when and by whom); the
+// stock car reserved for it.
 //
 // On a local server the deployment notice with «Ereignisse zustellen» shows only when the dev server
 // is started with VITE_OUTBOX_WORKER_ABSENT=true, as staging's build is (README).
@@ -104,5 +105,12 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
     await expect(request).toBeDisabled()
     await request.hover({ force: true })
     await expect(page.getByRole('tooltip')).toHaveText(/^Die Rechnung wurde bereits am \d{2}\.\d{2}\.\d{4} angefordert\.$/)
+  })
+
+  // KAN-1176: where the contract's state is shown, after a reload too — not only in the tooltip.
+  await step(page, testInfo, 'Nach dem Neuladen sagt der Kopf, wann und von wem die Rechnung angefordert ist', async () => {
+    await page.reload()
+    await expect(contractKey()).toBeVisible()
+    await expect(header.getByText(/^Rechnung angefordert am \d{2}\.\d{2}\.\d{4} von \S.+$/)).toBeVisible()
   })
 })

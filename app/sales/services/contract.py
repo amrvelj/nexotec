@@ -24,6 +24,7 @@ from app.core.sorting import build_page_for_sort
 from app.core.updated_since import updated_since_clause
 from app.db import SessionLocal
 from app.inventory.public import release, reserve_for_contract
+from app.platform.public import get_user_display_labels
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
 from app.sales.models.line_item import SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
@@ -732,6 +733,16 @@ def confirm_contract(
     return contract
 
 
+def _requester_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
+    """The requester's «First Last» through platform's door (KAN-1176), None for a system
+    request or an id naming nobody."""
+
+    if actor_id is None:
+        return None
+    found = get_user_display_labels(db, [actor_id]).get(actor_id)
+    return found.label if found is not None else None
+
+
 def request_invoice(
     db: Session,
     *,
@@ -829,6 +840,9 @@ def request_invoice(
         },
     )
     contract.invoice_requested_at = utcnow()
+    # KAN-1176: who asked, by the name as it stood — shown in the contract's header.
+    contract.invoice_requested_by = actor_id
+    contract.invoice_requested_by_label = _requester_label(db, actor_id)
     contract.updated_by = actor_id
     contract.version += 1
     publish(

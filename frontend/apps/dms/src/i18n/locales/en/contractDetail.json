@@ -71,5 +71,9 @@
   "reopenDisabled": {
     "signed": "A signed contract stays closed after its cancellation. Create a new contract."
   },
-  "lifecycleBusy": "In progress …"
+  "lifecycleBusy": "In progress …",
+  "invoiceRequested": {
+    "badge": "Invoice requested on {{date}}",
+    "badgeBy": "Invoice requested on {{date}} by {{name}}"
+  }
 }

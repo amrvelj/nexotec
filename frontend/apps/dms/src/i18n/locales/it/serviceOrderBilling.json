@@ -30,16 +30,16 @@
     "counted": "Computato",
     "toBill": "Da fatturare",
     "beforeFail": "prima del controllo non superato: {{time}}",
-    "choiceLabel": "Scegliere il tempo da fatturare",
+    "choiceLabel": "Scegli il tempo da fatturare",
     "typedLabel": "Minuti",
-    "take": "Applicare",
-    "reopen": "Riaprire la scelta",
+    "take": "Applica",
+    "reopen": "Riapri la scelta",
     "notChosen": "Non scelto",
     "choices": {
       "counted": "Tempo computato ({{time}})",
       "counted_before_fail": "Computato prima del controllo ({{time}})",
       "offered": "Tempo offerto ({{time}})",
-      "typed": "Inserire un tempo"
+      "typed": "Inserisci un tempo"
     },
     "chosen": {
       "counted": "Computato",
@@ -64,10 +64,10 @@
     "title": "Tetto dei costi e condizioni di pagamento",
     "label": "Condizioni di pagamento",
     "days": "{{days, number}} giorni netto",
-    "save": "Salvare",
+    "save": "Salva",
     "locked": "Blocco del credito: «Al ritiro», non modificabile.",
     "fromRecipient": "Dal destinatario della fattura: {{terms}}",
-    "fromRecipientOption": "Riprendere dal destinatario della fattura",
+    "fromRecipientOption": "Riprendi dal destinatario della fattura",
     "dealershipDefault": "nessuna – vale l'impostazione dell'azienda",
     "codes": {
       "prepayment": "Pagamento anticipato",
@@ -85,7 +85,7 @@
   },
   "confirm": {
     "button": "Pronto per la fatturazione",
-    "title": "Confermare «Pronto per la fatturazione»",
+    "title": "Conferma «Pronto per la fatturazione»",
     "submit": "Pronto per la fatturazione",
     "body": "Viene creato il pacchetto di {{total}}. Dopo, nulla dell'ordine può più essere modificato."
   },
@@ -105,12 +105,12 @@
     "toBill": "Da fatturare: {{time}}"
   },
   "takeBack": {
-    "button": "Annullare «Pronto per la fatturazione»",
-    "title": "Annullare «Pronto per la fatturazione»",
+    "button": "Annulla «Pronto per la fatturazione»",
+    "title": "Annulla «Pronto per la fatturazione»",
     "body": "L'ordine torna accettato e può essere modificato. La versione {{version}} del pacchetto resta e viene segnata come annullata; il prossimo «Pronto per la fatturazione» crea la versione successiva. Una consegna già fatta resta.",
     "reason": "Motivo",
     "reasonMissing": "Perché viene annullato «Pronto per la fatturazione»?",
-    "submit": "Annullare",
+    "submit": "Annulla",
     "failed": "Non è stato possibile annullare «Pronto per la fatturazione»."
   },
   "versions": {

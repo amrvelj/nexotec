@@ -100,7 +100,7 @@ describe('Stock detail — an editable price shows that it is (KAN-923)', () => 
   })
 
   it('says «Preis erfassen» in every language', async () => {
-    const expected = { de: 'Preis erfassen', fr: 'Saisir le prix', it: 'Inserire il prezzo', en: 'Enter price' }
+    const expected = { de: 'Preis erfassen', fr: 'Saisir le prix', it: 'Inserisci il prezzo', en: 'Enter price' }
     for (const [lng, text] of Object.entries(expected)) {
       await i18n.loadLanguages(lng)
       expect(i18n.getFixedT(lng)('stockDetail.commercial.enterPrice')).toBe(text)

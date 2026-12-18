@@ -75,42 +75,42 @@
   "actions": {
     "reissue-invitation": {
       "menu": "Rinvia invito",
-      "title": "Rinviare l'invito a {{name}}",
+      "title": "Rinvia l'invito a {{name}}",
       "confirm": "Invia invito",
       "effect": "Un nuovo invito va a {{email}}; il link precedente non funziona più. {{name}} imposta da sé la nuova password.",
       "done": "È stato inviato un nuovo invito a {{name}}."
     },
     "reset-mfa": {
       "menu": "Reimposta secondo fattore",
-      "title": "Reimpostare il secondo fattore di {{name}}",
+      "title": "Reimposta il secondo fattore di {{name}}",
       "confirm": "Reimposta secondo fattore",
       "effect": "Tutte le app di autenticazione, le passkey e i codici di recupero di {{name}} vengono rimossi e tutte le sessioni terminano. Dove è richiesto un secondo fattore, {{name}} lo configura di nuovo al prossimo accesso.",
       "done": "Il secondo fattore di {{name}} è stato reimpostato."
     },
     "clear-lockout": {
       "menu": "Sblocca account",
-      "title": "Sbloccare l'account di {{name}}",
+      "title": "Sblocca l'account di {{name}}",
       "confirm": "Sblocca",
       "effect": "I tentativi di accesso falliti di {{name}} vengono cancellati e il blocco tolto. La password non cambia.",
       "done": "L'account di {{name}} è stato sbloccato."
     },
     "revoke-sessions": {
       "menu": "Termina tutte le sessioni",
-      "title": "Terminare tutte le sessioni di {{name}}",
+      "title": "Termina tutte le sessioni di {{name}}",
       "confirm": "Termina sessioni",
       "effect": "{{name}} viene disconnesso su tutti i dispositivi e accede di nuovo.",
       "done": "Tutte le sessioni di {{name}} sono state terminate."
     },
     "grant-manager": {
       "menu": "Nomina manager",
-      "title": "Nominare {{name}} manager di {{betrieb}}",
+      "title": "Nomina {{name}} manager di {{betrieb}}",
       "confirm": "Nomina manager",
       "effect": "{{name}} diventa manager di {{betrieb}} e accede di nuovo.",
       "done": "{{name}} è ora manager dell'azienda."
     },
     "change-email": {
       "menu": "Cambia indirizzo e-mail",
-      "title": "Cambiare l'indirizzo e-mail di {{name}}",
+      "title": "Cambia l'indirizzo e-mail di {{name}}",
       "confirm": "Cambia indirizzo",
       "effect": "Da ora {{name}} accede con il nuovo indirizzo. I link di invito e di reimpostazione aperti non funzionano più, {{name}} viene disconnesso ovunque e {{email}} viene informato del cambio. La password non cambia.",
       "done": "L'indirizzo e-mail di {{name}} è stato cambiato."

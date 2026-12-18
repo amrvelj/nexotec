@@ -48,11 +48,13 @@ interface Props {
 /**
  * KAN-221 PR-6 (FR-A-15) — the support-session log: one Betrieb's for its
  * manager, every Betrieb's (or one staff member's) for platform staff. Paged
- * and sorted on the server, newest first by default. The session's own
- * columns sort; the three names (read from other rows when asked, never
- * copied) and the derived state do not — the log's endpoint is not on the
- * shared list-query layer yet (KAN-461), and a sort of the loaded pages alone
- * would misorder the log.
+ * and sorted on the server, newest first by default. Every column sorts there
+ * (KAN-947): the state in the order a session passes it (running, ended by
+ * staff, by the user, timed out) and the three names as the cells show them,
+ * read from their rows when asked, never copied — a sort of the loaded pages
+ * alone would misorder the log. The endpoint sorts through `app.core.sorting`'s
+ * keyset, not yet through a list-query registry (no grid schema, no filters):
+ * the columns name their sort fields here until it moves onto one (KAN-1231).
  */
 export function SupportSessionLogGrid({ gridKey, path, showDealership = false }: Props) {
   const { t, i18n } = useTranslation()
@@ -96,19 +98,19 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
             </Badge>
           )
         },
-        meta: { width: 190 },
+        meta: { width: 190, sortField: 'state' },
       },
       {
         id: 'staff',
         header: t('supportSessions.log.columns.staff'),
         cell: ({ row }) => row.original.staffName,
-        meta: { width: 180 },
+        meta: { width: 180, sortField: 'staffName' },
       },
       {
         id: 'user',
         header: t('supportSessions.log.columns.user'),
         cell: ({ row }) => row.original.targetUserName,
-        meta: { width: 180 },
+        meta: { width: 180, sortField: 'targetUserName' },
       },
       ...(showDealership
         ? [
@@ -116,7 +118,7 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
               id: 'dealership',
               header: t('supportSessions.log.columns.dealership'),
               cell: ({ row }: { row: { original: SupportSessionLogEntry } }) => row.original.dealershipName,
-              meta: { width: 200 },
+              meta: { width: 200, sortField: 'dealershipName' },
             } satisfies GridColumnDef<SupportSessionLogEntry>,
           ]
         : []),

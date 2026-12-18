@@ -89,15 +89,22 @@ describe('SupportSessionLogPage (manager)', () => {
     expect(await screen.findByText(i18n.t('supportSessions.log.forbidden.title'))).toBeInTheDocument()
   })
 
-  it('every session column but the names and the state sorts on the server', async () => {
+  it('every session column sorts on the server, the state and the names included (KAN-947)', async () => {
     const backend = installFakeBackend([
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null }) },
     ])
     renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
-    await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.reason')))
-    await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe('reason:asc'))
+    for (const [column, field] of [
+      ['reason', 'reason'],
+      ['state', 'state'],
+      ['staff', 'staffName'],
+      ['user', 'targetUserName'],
+    ] as const) {
+      await userEvent.click(within(grid).getByText(i18n.t(`supportSessions.log.columns.${column}`)))
+      await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
+    }
   })
 })
 
@@ -134,6 +141,20 @@ describe('PlatformUsersPage (staff)', () => {
     // Below: the log of every Betrieb, naming the Betrieb.
     const log = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     expect(await within(log).findByText('Garage Nord AG')).toBeInTheDocument()
+  })
+
+  it("the platform-wide log sorts by the Betrieb on the server (KAN-947)", async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      ...PLATFORM_ROUTES,
+    ])
+    renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    const log = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(log).findByText('Garage Nord AG')
+    await userEvent.click(within(log).getByText(i18n.t('supportSessions.log.columns.dealership')))
+    await vi.waitFor(() =>
+      expect(backend.callsTo(/\/platform\/support-sessions$/).at(-1)?.params.get('sort')).toBe('dealershipName:asc'),
+    )
   })
 
   it('grants access: a new staff account, invited by e-mail', async () => {

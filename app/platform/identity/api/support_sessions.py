@@ -30,21 +30,27 @@ from app.platform.identity.services import support_sessions
 router = APIRouter(tags=["platform-support-sessions"], route_class=IdempotentRoute)
 _settings = get_settings()
 
-# PR 6: the log screens read newest first and sort by each of the session's
-# own columns. Without `sort` the log keeps the shared oldest-first cursor it
-# shipped with (PR 5). The three names are read from other rows at request time
-# (never copied onto the session) and the state is derived, so they do not sort.
+# PR 6: the log screens read newest first and sort by each column. Without
+# `sort` the log keeps the shared oldest-first cursor it shipped with (PR 5).
 # KAN-786: `endedAt` sorts the end the log shows — a timed-out session the
 # nightly job has not closed yet ends at its `expires_at` (`state_of`), at the
-# request's own `now`.
+# request's own `now`. KAN-947: the worked-out columns sort too — `state` in
+# the order a session passes it (running, ended by staff, by the user, timed
+# out), the three names as the cells show them, read from their rows at request
+# time and never copied onto the session (`services/support_sessions.py`).
 SUPPORT_SESSION_SORT_FIELDS = {
     "startedAt": SupportSession.started_at,
+    "state": support_sessions.STATE_RANK,
+    "staffName": support_sessions.STAFF_NAME,
+    "targetUserName": support_sessions.TARGET_USER_NAME,
+    "dealershipName": support_sessions.DEALERSHIP_NAME,
     "expiresAt": SupportSession.expires_at,
     "endedAt": support_sessions.SHOWN_END,
     "reason": SupportSession.reason,
 }
 _SORT_DESCRIPTION = (
-    "`startedAt:desc` for newest first (the log screens); also `expiresAt`, `endedAt`, `reason`. "
+    "`startedAt:desc` for newest first (the log screens); also `state` (running, ended by staff, by the user, "
+    "timed out), `staffName`, `targetUserName`, `dealershipName`, `expiresAt`, `endedAt`, `reason`. "
     "Without it, oldest first."
 )
 
