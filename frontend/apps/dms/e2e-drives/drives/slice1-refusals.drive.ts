@@ -1,5 +1,5 @@
 // KAN-1010 PR-3d: what is refused - the desk tries what slice 1 does not allow, and each time the
-// screen says why in one sentence (the slice page's section 3 tables), and nothing is saved.
+// screen says why in one sentence (the slice page's section 3 tables).
 //
 // Who: the test Betrieb's Geschäftsführer, who is also its service advisor (`page`).
 // What it checks, on the screen and in German (the slice-1 index, tests/aftersales/
@@ -10,7 +10,7 @@
 //     second time (check 23);
 //   - «Nicht bestanden» needs a note, and a failed check sends the order back to work, marked
 //     «Kontrolle nicht bestanden» (check 34);
-//   - once the work is done but not yet checked, «Rechnungsbereit» names the open check (check 35).
+//   - after the failed check, «Rechnungsbereit» names the open check (check 35).
 // What it leaves: one blocked contact of its own with a car, one car and one order of its own back in work,
 // until the Betrieb's next reset (KAN-962). The block is set on its own contact, never on a seed one.
 
@@ -158,6 +158,8 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await expect(badges.getByText('Kontrolliert', { exact: true })).toHaveCount(0)
     await main.getByRole('tab', { name: 'Verrechnung' }).click()
     await expect(stops.getByText('Die Qualitätskontrolle ist offen.')).toBeVisible()
+    // Check 39 again, where a person would try it: the car is here, the order is not ready for billing.
+    await expect(main.getByRole('button', { name: 'Fahrzeug übergeben' })).toHaveCount(0)
   })
 })
 

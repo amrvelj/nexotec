@@ -205,11 +205,12 @@ DRIVES: dict[int, list[str]] = {
     # (not: still listed after a later pass).
     34: [REFUSALS],
     # «Rechnungsbereit» lists what stops it in words, and a reason goes once resolved: no group accepted and
-    # the car not received, then the open check (not: the other reasons of section 3.7).
+    # the car not received, then the work not done, then the open check after a failed one (not: the other
+    # reasons of section 3.7).
     35: [REFUSALS],
     # With a Kreditsperre the terms read «Bei Abholung», locked; the handover asks for the payment, refuses
     # an amount below the total naming what is missing (KAN-1005 D2 = A), and the car leaves once the
-    # whole total is recorded (not: the terms of a recipient without one).
+    # whole total is recorded.
     38: [HANDOVER_PAYMENT],
     # No handover is offered before «Rechnungsbereit» (not: a second order of the stay holding it back).
     39: [REFUSALS],
