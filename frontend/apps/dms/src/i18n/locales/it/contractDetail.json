@@ -71,5 +71,9 @@
   "reopenDisabled": {
     "signed": "Un contratto firmato resta chiuso dopo l'annullamento. Crei un nuovo contratto."
   },
-  "lifecycleBusy": "In corso …"
+  "lifecycleBusy": "In corso …",
+  "invoiceRequested": {
+    "badge": "Fattura richiesta il {{date}}",
+    "badgeBy": "Fattura richiesta il {{date}} da {{name}}"
+  }
 }

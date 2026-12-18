@@ -12105,6 +12105,10 @@ export interface components {
             invoiceRef: string | null;
             /** Invoicerequestedat */
             invoiceRequestedAt: string | null;
+            /** Invoicerequestedby */
+            invoiceRequestedBy?: string | null;
+            /** Invoicerequestedbylabel */
+            invoiceRequestedByLabel?: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
             /** Islegacy */
@@ -32664,7 +32668,7 @@ export interface operations {
     list_dealership_support_sessions_v1_dealerships__dealership_id__support_sessions_get: {
         parameters: {
             query?: {
-                /** @description `startedAt:desc` for newest first (the log screens); also `expiresAt`, `endedAt`, `reason`. Without it, oldest first. */
+                /** @description `startedAt:desc` for newest first (the log screens); also `state` (running, ended by staff, by the user, timed out), `staffName`, `targetUserName`, `dealershipName`, `expiresAt`, `endedAt`, `reason`. Without it, oldest first. */
                 sort?: string | null;
                 cursor?: string | null;
                 limit?: number;
@@ -38206,7 +38210,7 @@ export interface operations {
             query?: {
                 dealershipId?: string | null;
                 staffUserId?: string | null;
-                /** @description `startedAt:desc` for newest first (the log screens); also `expiresAt`, `endedAt`, `reason`. Without it, oldest first. */
+                /** @description `startedAt:desc` for newest first (the log screens); also `state` (running, ended by staff, by the user, timed out), `staffName`, `targetUserName`, `dealershipName`, `expiresAt`, `endedAt`, `reason`. Without it, oldest first. */
                 sort?: string | null;
                 cursor?: string | null;
                 limit?: number;

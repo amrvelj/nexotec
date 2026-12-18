@@ -5,6 +5,7 @@ import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { Ban, FileSignature } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  Badge,
   DetailHeader,
   SalesStatusBadge,
   SalesTypeBadge,
@@ -446,6 +447,20 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           <>
             <SalesTypeBadge entityType="contract" label={translatedSalesEntityTypeLabel(t, 'contract')} />
             <SalesStatusBadge status={contract.status as never} label={translatedSalesDealStatusLabel(t, contract.status as never)} />
+            {/* KAN-1176: the requested invoice where the contract's state is shown, with the
+                day and who asked (the name as it stood) — not only in the greyed button's tooltip. */}
+            {contract.invoiceRequestedAt && (
+              <Badge tone="informational" dot>
+                {contract.invoiceRequestedByLabel
+                  ? t('contractDetail.invoiceRequested.badgeBy', {
+                      date: formatDate(contract.invoiceRequestedAt, toSwissLocale(i18n.language as SupportedLanguage)),
+                      name: contract.invoiceRequestedByLabel,
+                    })
+                  : t('contractDetail.invoiceRequested.badge', {
+                      date: formatDate(contract.invoiceRequestedAt, toSwissLocale(i18n.language as SupportedLanguage)),
+                    })}
+              </Badge>
+            )}
             {/* KAN-570: beside the car (the title) once the vehicle container,
                 which shows it while the contract is edited, is gone. */}
             {!(isPending && !pricedWithoutInputs) && contract.stockItemId && contract.stockItemLabel && (

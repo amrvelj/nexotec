@@ -151,6 +151,9 @@ class ContractRead(CamelModel):
     delivery_date: dt.date | None
     # KAN-539 — when «Rechnung anfordern» was done; set once, never cleared.
     invoice_requested_at: dt.datetime | None
+    # KAN-1176 — who asked, by the name as it stood; null before KAN-1176 and for a system request.
+    invoice_requested_by: uuid.UUID | None = None
+    invoice_requested_by_label: str | None = None
     is_invoiceable: bool
     # KAN-147 — migrated from the legacy `transaction` table (ADR-050): the
     # old system invoiced it, so it can be neither invoiced nor cancelled.

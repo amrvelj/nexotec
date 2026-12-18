@@ -215,6 +215,39 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0)
   })
 
+  // KAN-1176: the header says the invoice is requested, with the day and who asked —
+  // from the contract read, so after a reload too; not only in the greyed button's tooltip.
+  it('the header says the invoice is requested, when and by whom', async () => {
+    install({
+      ...CONFIRMED,
+      invoiceRequestedAt: '2026-11-03T09:15:00Z',
+      invoiceRequestedBy: 'user-7',
+      invoiceRequestedByLabel: 'Maria Verkauf',
+    } as unknown as SalesContractRead)
+    renderPage()
+
+    expect(
+      await screen.findByText(
+        i18n.t('contractDetail.invoiceRequested.badgeBy', { date: '03.11.2026', name: 'Maria Verkauf' }),
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('a contract requested before the requester was kept shows the day alone', async () => {
+    install({ ...CONFIRMED, invoiceRequestedAt: '2026-11-03T09:15:00Z' } as unknown as SalesContractRead)
+    renderPage()
+
+    expect(await screen.findByText(i18n.t('contractDetail.invoiceRequested.badge', { date: '03.11.2026' }))).toBeInTheDocument()
+  })
+
+  it('a contract whose invoice is not requested says nothing of it', async () => {
+    install(CONFIRMED)
+    renderPage()
+
+    await screen.findByRole('button', { name: i18n.t('contractDetail.actions.requestInvoice') })
+    expect(screen.queryByText(/Rechnung angefordert/)).not.toBeInTheDocument()
+  })
+
   it('a second request refused by the server is said in the UI language with its day', async () => {
     const user = userEvent.setup()
     install(CONFIRMED, () =>
