@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { OverviewCard, Picker, SalesStatusBadge, useOverlay, type PickerRow } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
-import { ContactCreateDialog } from '../../../contact'
+import { ContactCreateDialog, ContactPickerDialog } from '../../../contact'
 import { OfferAccessoriesAndOptions } from '../OfferAccessoriesAndOptions'
 import { PriceBuildUp } from '../PriceBuildUp'
 import { ValuationCreateDialog, ValuationSourceMarker } from '../../../valuation'
@@ -22,7 +22,6 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { isVinRefusal } from '../../../../utils/vin'
 import type {
   ConfigurationRead,
-  ContactPage,
   ContactRead,
   SalesDealOwnerType,
   SalesPricedDealRead,
@@ -115,13 +114,6 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
   const selectedContact = useDealContact(deal.contactId).data ?? null
   const [pickerOpen, setPickerOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [debouncedQuery] = useDebouncedValue(query, 250)
-  const search = useQuery({
-    queryKey: ['contact-search', debouncedQuery],
-    queryFn: () => api.get<ContactPage>(`/contacts?q=${encodeURIComponent(debouncedQuery)}&limit=10`),
-    enabled: pickerOpen && debouncedQuery.length > 0,
-  })
   // KAN-656 — a contact merged into another is refused as the buyer (409
   // `contact_merged`, from a stale search result or a list opened before the
   // merge). The host's banner says why; here the survivor the API names is
@@ -213,27 +205,18 @@ export function DealContactContainer<D extends SalesPricedDealRead>({
         </Stack>
       )}
 
-      <Modal opened={pickerOpen} onClose={() => setPickerOpen(false)} title={t('offerWorkspace.contact.search')}>
-        <Picker
-          rows={(search.data?.items ?? []).map(
-            (c: ContactRead): PickerRow => ({
-              id: c.id,
-              identifier: c.contactNumber,
-              label: c.companyName ?? [c.firstName, c.lastName].filter(Boolean).join(' '),
-            })
-          )}
-          query={query}
-          onQueryChange={setQuery}
-          onSelect={(row) => {
-            choose(row.id)
-            setPickerOpen(false)
-          }}
-          loading={search.isFetching}
-          placeholder={t('offerWorkspace.contact.search')}
-          emptyLabel={t('common.noMatches')}
-          promptLabel={t('common.typeToSearch')}
-        />
-      </Modal>
+      {/* KAN-946: the one contact picker — a hit names its locality, «Keine Treffer» only once a
+          search has answered, and the create path inside. */}
+      <ContactPickerDialog
+        opened={pickerOpen}
+        title={t('offerWorkspace.contact.search')}
+        inputLabel={t('offerWorkspace.contact.search')}
+        onClose={() => setPickerOpen(false)}
+        onChosen={(contact) => {
+          choose(contact.id)
+          setPickerOpen(false)
+        }}
+      />
 
       <ContactCreateDialog
         opened={createOpen}

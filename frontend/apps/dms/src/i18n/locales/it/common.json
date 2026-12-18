@@ -134,6 +134,7 @@
   "notNegative": "Non può essere negativo",
   "noMatches": "Nessun risultato",
   "typeToSearch": "Inserisca un termine di ricerca",
+  "searchFailed": "La ricerca non è riuscita.",
   "mileage": {
     "invalid": "Solo chilometri interi a partire da 0",
     "tooHigh": "Al massimo {{limit}}",

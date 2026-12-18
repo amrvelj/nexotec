@@ -131,6 +131,7 @@
   "notNegative": "Must not be negative",
   "noMatches": "No matches",
   "typeToSearch": "Enter a search term",
+  "searchFailed": "The search failed.",
   "mileage": {
     "invalid": "Whole kilometres from 0 only",
     "tooHigh": "At most {{limit}}",

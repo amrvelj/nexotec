@@ -7,6 +7,8 @@
 // in components/. What the shell or several modules use is in src/shared/.
 // architecture/module-boundaries.test.ts enforces it.
 export { ContactCreateDialog } from './components/ContactCreateDialog'
+// KAN-946 — the one contact picker (§ The picker): the deal's buyer and the workshop order's parties.
+export { ContactPickerDialog } from './components/ContactPickerDialog'
 export { ContactDetailContent } from './components/contact-detail/ContactDetailContent'
 // KAN-927 — the deals grid Contact 360 shows, rendered by the Stock detail for one car.
 export { OffersContractsTab, toContactDealRows } from './components/contact-detail/OffersContractsTab'
