@@ -317,7 +317,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_USER: dms
           POSTGRES_PASSWORD: dms
@@ -554,7 +554,7 @@ jobs:
     timeout-minutes: 60
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_USER: dms
           POSTGRES_PASSWORD: dms
