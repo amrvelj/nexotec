@@ -114,8 +114,8 @@
   "actions": {
     "resendFailed": "Impossibile inviare l'invito.",
     "statusFailed": "Impossibile modificare lo stato.",
-    "handOverFailed": "Non tutto è stato trasferito — {{groups}}. Queste pratiche restano per ora a questa persona; «Trasferire le pratiche aperte» riprova.",
-    "handOverFailedAfterDeactivation": "Disattivato, ma non tutto è stato trasferito — {{groups}}. Queste pratiche restano per ora a questa persona; «Trasferire le pratiche aperte» nel menu di riga riprova.",
+    "handOverFailed": "Non tutto è stato trasferito — {{groups}}. Queste pratiche restano per ora a questa persona; «Trasferisci le pratiche aperte» riprova.",
+    "handOverFailedAfterDeactivation": "Disattivato, ma non tutto è stato trasferito — {{groups}}. Queste pratiche restano per ora a questa persona; «Trasferisci le pratiche aperte» nel menu di riga riprova.",
     "validToCleared": "{{name}} è di nuovo attivo. La fine dell'accesso scaduta ({{date}}) è stata rimossa — se necessario, ne imposti una nuova in «Modifica»."
   },
   "form": {

@@ -280,7 +280,7 @@
     "none": "Nessun ricambio senza ordine",
     "noneHint": "Ciò che una confezione porta oltre le posizioni appare qui.",
     "loadError": "Non è stato possibile caricare la lista.",
-    "note": "«Per un altro ordine» arriva con la scheda «Ricambi» dell'ordine; «Mettere a magazzino» e «Restituire» arrivano con le loro schermate.",
+    "note": "«Per un altro ordine» arriva con la scheda «Ricambi» dell'ordine; «Metti a magazzino» e «Restituisci» arrivano con le loro schermate.",
     "columns": {
       "article": "Articolo",
       "articleName": "Descrizione",

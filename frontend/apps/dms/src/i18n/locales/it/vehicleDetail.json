@@ -31,7 +31,7 @@
     "typeApprovalNumber": "N. omologazione",
     "firstRegistrationDate": "Prima immatricolazione",
     "matchStatus": "Corrispondenza catalogo",
-    "vinHeldInStock": "Questo veicolo è in stock nella sua azienda. Il suo VIN si modifica sul veicolo in stock con «Correggere il VIN», affinché veicolo in stock, anagrafica veicolo e configurazione portino lo stesso VIN.",
+    "vinHeldInStock": "Questo veicolo è in stock nella sua azienda. Il suo VIN si modifica sul veicolo in stock con «Correggi il VIN», affinché veicolo in stock, anagrafica veicolo e configurazione portino lo stesso VIN.",
     "correctVinInStock": "Correggi il VIN sul veicolo in stock {{stockNumber}}",
     "correctVinInStockUnnumbered": "Correggi il VIN sul veicolo in stock"
   },

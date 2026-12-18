@@ -30,9 +30,8 @@ const NOT_AN_INFINITIVE = new Set([
   'Titolare', // the holder
 ])
 
-// Column headers that name what the column holds by an infinitive phrase, not an action: the order
-// date («Ordinare entro», which the search placeholder beside it quotes) and the colleague a
-// leaver's work goes to («Passare a»).
+// Column headers that name what the column holds by an infinitive phrase, not an action: the
+// supplier's order cut-off («Ordinare entro») and the colleague a leaver's work goes to («Passare a»).
 const HEADERS_IN_THE_INFINITIVE = new Set(['Ordinare entro', 'Passare a'])
 
 const INFINITIVE = /^[A-ZÀ-Ý][a-zà-ÿ]*(?:are|ere|ire)(?:[a-z]{0,4})?$/
@@ -70,6 +69,18 @@ describe('Italian short form (KAN-1108)', () => {
       return [...value.matchAll(/\b(?:o|e|oppure|poi)\s+([a-zà-ÿ]+(?:are|ere|ire))\b/g)].some(([, word]) => !NOUNS.has(word))
     })
     expect(mixed.map(([key, value]) => `${key}: ${value}`)).toEqual([])
+  })
+
+  test('a sentence quotes a button or menu item as it reads: «Correggi il VIN», never «Correggere il VIN»', () => {
+    // A quoted label («…») or a menu path's step (› …) starting with an infinitive names a label that
+    // reads otherwise; a quoted question («Chiudere l'azienda?») is a dialog's title and may.
+    const quoted = VALUES.filter(([, value]) =>
+      [...value.matchAll(/(?:«|› )([A-ZÀ-Ý][a-zà-ÿ]*(?:are|ere|ire))\b([^»]*)/g)].some(
+        ([, word, rest]) =>
+          !NOT_AN_INFINITIVE.has(word) && !HEADERS_IN_THE_INFINITIVE.has(`${word}${rest}`) && !rest.trimEnd().endsWith('?'),
+      ),
+    )
+    expect(quoted.map(([key, value]) => `${key}: ${value}`)).toEqual([])
   })
 
   test('a search field says «Cerca …», never the Lei «Cerchi …»', () => {

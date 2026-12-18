@@ -67,11 +67,12 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   and where «suo» could mean someone else, that one is named: «il manager dell'azienda»); buttons, menu items, links, action titles and search
   fields use the **short imperative** (Anto, 2026-12-15, KAN-1108 option A): «Salva», «Annulla», «Modifica l'articolo»,
   «Accedi», «Cerca contatto…» — never the infinitive («Salvare») and never «Cerchi …» on a search field; it reads as
-  a command, not as «tu». A column header names what the column holds (a noun, or «Ordinare entro» for a date);
-  an action's title is short imperative. A select placeholder that asks the user to choose stays a Lei instruction («Scelga …»).
+  a command, not as «tu». A column header names what the column holds (a noun, or an infinitive phrase such as
+  «Ordinare entro», «Passare a»); an action's title is short imperative; a sentence quotes a label as it reads. A select placeholder that asks the user to choose stays a Lei instruction («Scelga …»).
   Never «voi» or «tu» in a sentence, never an infinitive sentence telling the user what to do; a yes/no question
   («Eliminare «…»?») may stay in the infinitive. `i18n/italianShortForm.test.ts` refuses an Italian value starting
-  with an infinitive (a question and the nouns it names aside) and a «Cerchi …».
+  with an infinitive (a question, the nouns and the headers it names aside), a label whose second verb is an infinitive,
+  a quoted label or menu step in the infinitive, and «Cerchi …» on a label.
 - **DE, FR and IT person nouns use the generic masculine** (Anto, KAN-171; the spec's i18n row):
   "Verkaufsberater", "Conseiller de vente" — no slash, pair, parenthesis or point-médian form.
 - Canonical reference data is translated by us; provider option text is stored and rendered **as

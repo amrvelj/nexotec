@@ -311,9 +311,9 @@
     "cancel": "Annulla",
     "failed": "Non è stato possibile correggere il VIN.",
     "needsPurchase": "Solo dopo l'acquisto — prima il VIN si corregge nella configurazione.",
-    "configuratorHint": "Un VIN modificato viene ripreso dopo il salvataggio con «Correggere il VIN» sul veicolo in stock, nell'anagrafica veicolo e nella configurazione.",
-    "configuratorClearRefused": "Su un veicolo acquistato il VIN si modifica con «Correggere il VIN» e non può essere svuotato.",
-    "configuratorReadOnly": "Solo il manager dell'azienda corregge il VIN di un veicolo acquistato, con «Correggere il VIN».",
+    "configuratorHint": "Un VIN modificato viene ripreso dopo il salvataggio con «Correggi il VIN» sul veicolo in stock, nell'anagrafica veicolo e nella configurazione.",
+    "configuratorClearRefused": "Su un veicolo acquistato il VIN si modifica con «Correggi il VIN» e non può essere svuotato.",
+    "configuratorReadOnly": "Solo il manager dell'azienda corregge il VIN di un veicolo acquistato, con «Correggi il VIN».",
     "notCorrected": "Il VIN non è stato corretto. Le altre modifiche sono salvate."
   },
   "priceCheck": {
