@@ -174,11 +174,15 @@ DRIVE = "frontend/apps/dms/e2e-drives/drives/"
 ORDER_AND_ARRIVAL = DRIVE + "slice1-order-and-arrival.drive.ts::Ein Auftrag entsteht, und das Fahrzeug ist da"
 WORKSHOP_DAY = DRIVE + "slice1-workshop-day.drive.ts::Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»"
 CUSTOMER_ANSWERS = DRIVE + "slice1-customer-answers.drive.ts::Der Kunde antwortet: ja, nein und eine Ergänzung"
+REFUSALS = DRIVE + "slice1-refusals.drive.ts::Was abgelehnt wird: der Schalter versucht, was nicht geht"
 HANDOVER_PAYMENT = DRIVE + "slice1-handover-payment.drive.ts::Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab"
 
 DRIVES: dict[int, list[str]] = {
     # A new order shows its number «SA-…» and «Entwurf».
     1: [ORDER_AND_ARRIVAL, WORKSHOP_DAY],
+    # A «Gesperrt» contact gets no order: the dialog names the block's reason and stays (not: a blocked
+    # invoice recipient).
+    2: [REFUSALS],
     # The yes at the desk makes the order «Angenommen» instead of «Entwurf» and says how, who and when;
     # one yes is enough while another group is declined (with its note).
     4: [WORKSHOP_DAY, CUSTOMER_ANSWERS],
@@ -190,22 +194,33 @@ DRIVES: dict[int, list[str]] = {
     14: [WORKSHOP_DAY],
     # «-5» km is refused with the screen's sentence; a whole number is taken (not: a lower one flagged).
     22: [ORDER_AND_ARRIVAL],
+    # A car that is here offers no second «Fahrzeug ist da» (not: a second order joining the stay).
+    23: [REFUSALS],
     # No «CHF» on the technician's phone, from the search to «Fertig» (not: his jobs of today, which
     # needs a booking).
     25: [WORKSHOP_DAY],
     # «Fertig» ends his running clock (not: with a colleague clocked on it).
     28: [WORKSHOP_DAY],
-    # With a Kreditsperre the terms read «Bei Abholung», locked; the handover asks for the payment and the
-    # car leaves only once it is recorded (not: the terms of a recipient without one).
+    # «Nicht bestanden» needs a note; with it the order is back in work, marked «Kontrolle nicht bestanden»
+    # (not: still listed after a later pass).
+    34: [REFUSALS],
+    # «Rechnungsbereit» lists what stops it in words, and a reason goes once resolved: no group accepted and
+    # the car not received, then the open check (not: the other reasons of section 3.7).
+    35: [REFUSALS],
+    # With a Kreditsperre the terms read «Bei Abholung», locked; the handover asks for the payment, refuses
+    # an amount below the total naming what is missing (KAN-1005 D2 = A), and the car leaves once the
+    # whole total is recorded (not: the terms of a recipient without one).
     38: [HANDOVER_PAYMENT],
+    # No handover is offered before «Rechnungsbereit» (not: a second order of the stay holding it back).
+    39: [REFUSALS],
     # A package from the catalogue brings its labour with its time, priced at the category's rate (the
     # seed's «Mechanik»; not: that the rate of that day wins over an older one).
     44: [WORKSHOP_DAY],
     # The desk marks the work done for the technician with a reason, and the position says for whom, who
-    # recorded it and when (not: that he is told, nor a frozen order refusing it).
+    # recorded it and when (not: that he is told, and the refusal while the VIN is missing).
     50: [HANDOVER_PAYMENT],
-    # The handover records the amount, how it was paid, who took it and when; an amount below the total
-    # is refused with what is missing (not: a correction of a wrong entry).
+    # The handover records the amount, how it was paid, who took it and when (not: a correction of a wrong
+    # entry, and that the record cannot be changed, also not in the database).
     52: [HANDOVER_PAYMENT],
     # The package keeps the date of the work, the recipient with the address, the car with VIN and
     # mileage (not: that a later change leaves it as it was).

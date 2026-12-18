@@ -138,6 +138,8 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
     await main.getByRole('tab', { name: 'Verrechnung' }).click()
     // Check 38: a Kreditsperre makes the terms «at pick-up», locked.
     await expect(main.getByText('Kreditsperre: «Bei Abholung», nicht änderbar.')).toBeVisible()
+    await expect(main.getByRole('textbox', { name: 'Zahlungsbedingungen' })).toHaveValue('Bei Abholung')
+    await expect(main.getByRole('textbox', { name: 'Zahlungsbedingungen' })).toBeDisabled()
     await main.getByLabel('Zeit zum Verrechnen wählen').click()
     await page.getByRole('option', { name: 'Offerierte Zeit (1 h 00 min)' }).click()
     await main.getByRole('button', { name: 'Übernehmen' }).click()
@@ -222,7 +224,7 @@ async function choose(page: Page, select: Locator, option: string): Promise<void
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
-/** An amount as a pattern: its dot and its apostrophe read literally. */
+/** A text as a pattern: its dots, brackets and the like read literally. */
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
