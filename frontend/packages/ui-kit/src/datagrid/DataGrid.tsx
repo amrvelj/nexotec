@@ -756,15 +756,18 @@ const HeaderCell = memo(function HeaderCell({
   }, [widthVar]);
   const sortIndex = sortField ? sort.findIndex((s) => s.field === sortField) : -1;
   // Measured when what the heading shows changes — its label (a language
-  // switch), the sort indicator and its ordinal — never on a scroll. A heading
-  // that measures 0 (hidden; every heading in jsdom) keeps the floor.
+  // switch), whether it is sortable at all (the indicator appears: a column on
+  // screen before the grid schema arrives, KAN-1223), the sort indicator and its
+  // ordinal — never on a scroll. A heading that measures 0 (hidden; every
+  // heading in jsdom) keeps the floor.
   const ordinal = sort.length > 1 && sortIndex !== -1 ? sortIndex + 1 : 0;
+  const sortable = sortField !== undefined;
   useLayoutEffect(() => {
     const heading = headingRef.current;
     if (heading && cellRef.current && minVar) {
       writeLength(cellRef.current, minVar, Math.max(minFloor, Math.ceil(heading.scrollWidth + HEADER_PADDING_X)));
     }
-  }, [label, sortIndex, ordinal, minVar, minFloor]);
+  }, [label, sortable, sortIndex, ordinal, minVar, minFloor]);
   const isSorted = sortIndex !== -1;
   const direction = isSorted ? sort[sortIndex].direction : null;
 
