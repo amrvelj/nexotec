@@ -45,11 +45,11 @@ routes it names.
 import dataclasses
 import datetime as dt
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
-from sqlalchemy import bindparam, case, null, select
+from sqlalchemy import Integer, String, bindparam, case, func, literal, null, select, type_coerce
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.core.audit import record_audit_event
 from app.core.auth import AccessRole, Principal
@@ -63,6 +63,7 @@ from app.core.pagination import (
     paginate_query_sorted,
 )
 from app.core.sorting import build_page_for_sort
+from app.core.text_collation import TextSortKey
 from app.core.types import UTCDateTime
 from app.platform.identity.models.support_session import (
     SUPPORT_SESSION_MINUTES,
@@ -115,6 +116,57 @@ SHOWN_END = case(
     (SupportSession.expires_at <= _NOW, SupportSession.expires_at),
     else_=null(),
 ).label("shown_end")
+
+# KAN-947 (FR-UI-01; Anto's U-10: every column on every grid sorts): the log's
+# four columns that are worked out, as SQL on the row, so they sort on the
+# server and the keyset cursor carries the value a row was ordered by.
+#
+# - «Stand» in the order a session passes it: running, then ended by the staff
+#   member, by the user, by timeout (`state_of` — a timeout the nightly job has
+#   not closed yet is a timeout already, at the request's `now`).
+# - «Nexotec-Support», «Benutzer»: the name as the cell shows it («first last»).
+# - «Betrieb»: the trade name, else the legal name, as the cell shows it.
+#
+# The names are read from the rows at request time, never copied onto the
+# session. A bound Label is no mapped attribute, so `SortField` cannot collate
+# it: each name carries the collation itself (ADR-190), for the ORDER BY and the
+# keyset alike.
+STATE_RANK = type_coerce(
+    case(
+        (SupportSession.ended_by == SupportSessionEndedBy.STAFF, literal(1)),
+        (SupportSession.ended_by == SupportSessionEndedBy.USER, literal(2)),
+        (SupportSession.ended_by.is_not(None), literal(3)),
+        (SupportSession.expires_at <= _NOW, literal(3)),
+        else_=literal(0),
+    ),
+    Integer(),
+).label("state_rank")
+
+
+def _person_name(id_column) -> Any:
+    person = aliased(User)
+    return TextSortKey(
+        type_coerce(
+            select(func.concat_ws(" ", person.first_name, person.last_name))
+            .where(person.id == id_column)
+            .correlate_except(person)
+            .scalar_subquery(),
+            String(),
+        )
+    )
+
+
+STAFF_NAME = _person_name(SupportSession.staff_user_id).label("staff_name")
+TARGET_USER_NAME = _person_name(SupportSession.target_user_id).label("target_user_name")
+DEALERSHIP_NAME = TextSortKey(
+    type_coerce(
+        select(func.coalesce(func.nullif(Dealership.trade_name, ""), Dealership.legal_name))
+        .where(Dealership.id == SupportSession.dealership_id)
+        .correlate_except(Dealership)
+        .scalar_subquery(),
+        String(),
+    )
+).label("dealership_name")
 
 
 def state_of(row: SupportSession, now: dt.datetime) -> tuple[dt.datetime | None, SupportSessionEndedBy | None, bool]:
@@ -367,6 +419,10 @@ class _SortedRow:
 
     id: uuid.UUID
     shown_end: dt.datetime | None
+    state_rank: int
+    staff_name: str | None
+    target_user_name: str | None
+    dealership_name: str | None
     started_at: dt.datetime
     expires_at: dt.datetime
     reason: str
@@ -394,17 +450,32 @@ def list_support_sessions(
     if staff_user_id is not None:
         stmt = stmt.where(SupportSession.staff_user_id == staff_user_id)
     if isinstance(params, SortPageParams):
-        # The shown end rides along as a column of its own, so the next
-        # cursor carries the value the rows were ordered by (KAN-786).
+        # The worked-out values ride along as columns of their own, so the
+        # next cursor carries the value the rows were ordered by (KAN-786, KAN-947).
         fetched = db.execute(
-            paginate_query_sorted(stmt.add_columns(SHOWN_END), model=SupportSession, params=params),
+            paginate_query_sorted(
+                stmt.add_columns(SHOWN_END, STATE_RANK, STAFF_NAME, TARGET_USER_NAME, DEALERSHIP_NAME),
+                model=SupportSession,
+                params=params,
+            ),
             {_NOW.key: now},
         ).all()
         positions, next_cursor = build_page_for_sort(
-            [_SortedRow(id=session.id, shown_end=shown_end, **_own_sort_values(session)) for session, shown_end in fetched],
+            [
+                _SortedRow(
+                    id=session.id,
+                    shown_end=shown_end,
+                    state_rank=state_rank,
+                    staff_name=staff_name,
+                    target_user_name=target_user_name,
+                    dealership_name=dealership_name,
+                    **_own_sort_values(session),
+                )
+                for session, shown_end, state_rank, staff_name, target_user_name, dealership_name in fetched
+            ],
             params,
         )
-        rows = [session for session, _ in fetched[: len(positions)]]
+        rows = [fetched_row[0] for fetched_row in fetched[: len(positions)]]
     else:
         rows, next_cursor = build_page(
             list(db.scalars(paginate_query(stmt, model=SupportSession, params=params)).all()), params

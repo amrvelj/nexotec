@@ -234,7 +234,7 @@ def test_ended_at_sorts_the_end_the_log_shows_a_timeout_at_its_expiry(client, sc
 
 def test_an_unknown_sort_field_is_422(client, scene):
     response = client.get(
-        "/v1/platform/support-sessions", params={"sort": "staffName:asc"}, headers=_staff_headers(scene["staff"])
+        "/v1/platform/support-sessions", params={"sort": "staffEmail:asc"}, headers=_staff_headers(scene["staff"])
     )
     assert response.status_code == 422, response.text
 

@@ -89,15 +89,22 @@ describe('SupportSessionLogPage (manager)', () => {
     expect(await screen.findByText(i18n.t('supportSessions.log.forbidden.title'))).toBeInTheDocument()
   })
 
-  it('every session column but the names and the state sorts on the server', async () => {
+  it('every session column sorts on the server, the state and the names included (KAN-947)', async () => {
     const backend = installFakeBackend([
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null }) },
     ])
     renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
-    await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.reason')))
-    await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe('reason:asc'))
+    for (const [column, field] of [
+      ['reason', 'reason'],
+      ['state', 'state'],
+      ['staff', 'staffName'],
+      ['user', 'targetUserName'],
+    ] as const) {
+      await userEvent.click(within(grid).getByText(i18n.t(`supportSessions.log.columns.${column}`)))
+      await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
+    }
   })
 })
 
