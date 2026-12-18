@@ -36,7 +36,9 @@ import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { DOCUMENT_NUMBER_MAX_LENGTH } from '../../../utils/documentNumber'
 import { formatCurrencyChf, formatDateOnly } from '../../../utils/format'
+import { VIN_LENGTH } from '../../../utils/vin'
 import { clockDateTime } from '../phone/workshopTime'
 import { CancelServiceOrderDialog } from '../components/CancelServiceOrderDialog'
 import { OrderStateBadge } from '../components/OrderStateBadge'
@@ -48,6 +50,9 @@ import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 const GRID_KEY = 'serviceOrders.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
+/** KAN-1227: «Fahrzeug · Auftraggeber» starts wide enough for a VIN, the separator and a name of about
+ * ten characters («Laura Muster»). */
+const VEHICLE_AND_PARTY_CHARS = VIN_LENGTH + 13
 
 function parseFiltersParam(raw: string): FilterPredicate[] {
   try {
@@ -135,7 +140,9 @@ export function ServiceOrdersListPage() {
         id: 'orderNumber',
         header: t('serviceOrders.columns.orderNumber'),
         cell: ({ row }) => row.original.orderNumber,
-        meta: { pinned: 'left', mono: true, locked: true },
+        // KAN-1227: sized for the order number, not its heading: the longest number a number range
+        // can issue is whole («SA-2026-00001» took the 120 px floor and read «SA-2026-0…»).
+        meta: { pinned: 'left', mono: true, locked: true, fitChars: DOCUMENT_NUMBER_MAX_LENGTH },
       },
       {
         id: 'vehicleLabel',
@@ -143,7 +150,10 @@ export function ServiceOrdersListPage() {
         // § Composite cells: the vehicle, then the ordering party as the secondary fact. It sorts by
         // the vehicle; the ordering party sorts in its own column.
         cell: ({ row }) => row.original.vehicleLabel,
-        meta: { secondary: (row) => row.contact.label },
+        // KAN-1227: starts wide enough for a VIN (an order's car before its catalogue match is named by
+        // it) and a short name beside it; before, the column took its heading's width and the
+        // ordering party read «Lau…».
+        meta: { secondary: (row) => row.contact.label, fitChars: VEHICLE_AND_PARTY_CHARS },
       },
       {
         id: 'contactLabel',
