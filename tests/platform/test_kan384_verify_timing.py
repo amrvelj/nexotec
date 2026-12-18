@@ -64,13 +64,15 @@ def test_the_web_service_starts_it_without_waiting(monkeypatch):
     monkeypatch.setattr(main, "start_business_profile_photo_runner", lambda _factory: started.append("photos"))
     monkeypatch.setattr(main, "stop_business_profile_photo_runner", lambda: None)
     monkeypatch.setattr(main, "start_verify_timing", lambda: started.append("verify timing"))
+    # KAN-1226: the freeze is the start's last step; never the test process's heap.
+    monkeypatch.setattr(main, "freeze_start_up_heap", lambda: started.append("freeze") or 0)
 
     async def run() -> None:
         async with main.lifespan(main.app):
             assert "verify timing" in started
 
     asyncio.run(run())
-    assert started == ["export", "photos", "verify timing"]
+    assert started == ["export", "photos", "verify timing", "freeze"]
 
 
 def test_the_timing_runs_in_a_daemon_thread(monkeypatch):

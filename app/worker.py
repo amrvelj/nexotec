@@ -33,6 +33,7 @@ from app.contact.public import (
 )
 from app.core.daily_scheduler import run_due_daily_jobs
 from app.core.deployment_environment import require_valid_deployment_environment
+from app.core.heap_freeze import freeze_start_up_heap
 from app.core.observability import (
     configure_logging,
     configure_sentry,
@@ -247,6 +248,8 @@ def run(*, max_iterations: int | None = None) -> None:
     # KAN-215 (ADR-118): the mailbox providers' revokers end a revoked grant
     # at Google / drop its token; platform's consumer runs them, here only.
     register_mail_grant_revokers(SessionLocal)
+    # KAN-1226: start-up is over; its objects stay out of every full collection.
+    freeze_start_up_heap()
 
     iterations = 0
     last_heartbeat = 0.0

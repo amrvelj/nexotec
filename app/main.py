@@ -16,6 +16,7 @@ from app.core.auth import get_jwks
 from app.core.config import get_settings
 from app.core.deployment_environment import require_valid_deployment_environment
 from app.core.errors import NotFoundError, register_error_handlers
+from app.core.heap_freeze import freeze_start_up_heap
 from app.core.nul_guard import NulCharacterGuard
 from app.core.object_store import get_object_store
 from app.core.observability import (
@@ -73,6 +74,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # KAN-384: what one login's argon2id verify costs on the instance a deploy
     # lands on, logged once per start (a daemon thread: the start never waits).
     start_verify_timing()
+    # KAN-1226: the objects start-up built are never walked by a full collection again,
+    # so a request no longer pays a ~460 ms pause for them (`app/core/heap_freeze.py`).
+    freeze_start_up_heap()
     try:
         yield
     finally:
