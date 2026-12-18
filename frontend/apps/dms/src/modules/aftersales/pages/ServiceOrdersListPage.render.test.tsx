@@ -78,6 +78,26 @@ function renderList(route = '/aftersales') {
 }
 
 describe('the workshop order list (KAN-810, D1)', () => {
+  it('KAN-1227: the order number column is sized for its number, «Fahrzeug · Auftraggeber» for a VIN and a name', async () => {
+    install()
+    renderList()
+    await screen.findByText('WA-2026-0407')
+    // jsdom measures no heading, so a column's minimum is the floor DataGrid writes as the fallback of
+    // `var(--…, <floor>px)`: the kit's 120 px, or what `fitChars` asks for in the cell's font.
+    const floor = (name: string) => {
+      const header = screen.getByRole('columnheader', { name })
+      const match = /var\(--[\w-]+,\s*(\d+)px\)/.exec(header.style.minWidth)
+      if (!match) throw new Error(`no minimum on «${name}»: ${header.style.minWidth}`)
+      return Number(match[1])
+    }
+    // 16 characters (the longest number a number range issues) of 14 px mono, plus 28 px of padding:
+    // «SA-2026-00001» (13) is whole, where the heading's 120 px cut it to «SA-2026-0…».
+    expect(floor(i18n.t('serviceOrders.columns.orderNumber'))).toBe(Math.ceil(16 * 14 * 0.61) + 28)
+    expect(floor(i18n.t('serviceOrders.columns.orderNumber'))).toBeGreaterThan(Math.ceil(13 * 14 * 0.61) + 28)
+    // A VIN, « · » and about ten characters of a name in 14 px sans (0.62 em), where «Lau…» stood.
+    expect(floor(i18n.t('serviceOrders.columns.vehicleAndContact'))).toBe(Math.ceil(30 * 14 * 0.62) + 28)
+  })
+
   it('a cancelled order whose car is still here stays listed with «Storniert: Fahrzeug steht noch bei uns» (KAN-817, check 41)', async () => {
     install()
     renderList()

@@ -177,8 +177,7 @@
     "changeTitle": "Change: {{role}}",
     "removeDriver": "Remove driver",
     "contactSearchLabel": "Search contact",
-    "contactSearchPlaceholder": "Name or contact number",
-    "noContactMatches": "No contact found."
+    "contactSearchPlaceholder": "Name or contact number"
   },
   "cancel": {
     "title": "Cancel order",

@@ -193,24 +193,23 @@ for (const language of ['de', 'fr', 'it', 'en']) {
   test(`every heading is whole, its body cells as wide as it (${language})`, async ({ page }) => {
     await openEveryColumn(page, language)
     const columns = await columnWidths(page)
-    // Column 1, «Kontaktnr.», is the known exception the test below pins.
-    const cut = columns.filter((c, i) => i !== 1 && !c.sized && c.width + 0.5 < c.needs)
+    const cut = columns.filter((c) => !c.sized && c.width + 0.5 < c.needs)
     expect(cut).toEqual([])
     const misaligned = columns.filter((c) => c.cellWidth === undefined || Math.abs(c.cellWidth - c.width) > 0.5)
     expect(misaligned).toEqual([])
   })
 }
 
-// A defect older than KAN-1158 (as on main before it), filed as KAN-1223: the locked «Kontaktnr.»
-// column is on screen before the grid schema makes it sortable, and its heading is measured
-// again only when its label or sort changes — not when the sort indicator first appears. Its
-// heading is cut by the indicator's 18 px less its slack (6 px in German). Expected to fail
-// until KAN-1223 is built; then this `test.fail` goes red and is made a plain test.
-test.fail('the «Kontaktnr.» heading is whole too (de)', async ({ page }) => {
-  await openEveryColumn(page, 'de')
-  const [, contactNumber] = await columnWidths(page)
-  expect(contactNumber.width + 0.5).toBeGreaterThanOrEqual(contactNumber.needs)
-})
+// KAN-1223: the locked «Kontaktnr.» column is on screen before the grid schema makes it sortable;
+// its heading is measured again when the sort indicator first appears, so it is whole too, in each
+// language (before, it was cut by the indicator's 18 px less its slack: 6 px in German).
+for (const language of ['de', 'fr', 'it', 'en']) {
+  test(`the «Kontaktnr.» heading is whole too (${language})`, async ({ page }) => {
+    await openEveryColumn(page, language)
+    const [, contactNumber] = await columnWidths(page)
+    expect(contactNumber.width + 0.5).toBeGreaterThanOrEqual(contactNumber.needs)
+  })
+}
 
 test('left-pinned columns stick one after the other, scrolled sideways', async ({ page }) => {
   await openEveryColumn(page, 'de')

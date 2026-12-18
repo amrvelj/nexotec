@@ -31,19 +31,19 @@ interface Row {
 
 const columns: GridColumnDef<Row>[] = [{ id: "id", header: "CODE", cell: ({ row }) => row.original.id }];
 
-function renderGrid(loading: boolean) {
+function renderGrid(loading: boolean, fetchingNextPage = false, rows: Row[] = []) {
   render(
     <MantineProvider theme={testTheme}>
       <DataGrid<Row>
         columns={columns}
-        rows={[]}
+        rows={rows}
         getRowId={(r) => r.id}
         sort={[]}
         onSortChange={() => {}}
         density="default"
         loading={loading}
-        fetchingNextPage={false}
-        hasNextPage={false}
+        fetchingNextPage={fetchingNextPage}
+        hasNextPage={fetchingNextPage}
         onLoadMore={() => {}}
         total={null}
         totalIsEstimate={false}
@@ -73,5 +73,18 @@ describe("DataGrid while the first page loads (KAN-917)", () => {
     expect(screen.queryAllByTestId("datagrid-skeleton-row")).toHaveLength(0);
     expect(screen.getByText(FR_DATA_GRID_LABELS.showing(0))).toBeTruthy();
     expect(screen.getByText("Rien")).toBeTruthy();
+  });
+
+  it("KAN-1213: is marked busy while it fetches the next page, and not once it has", () => {
+    renderGrid(false, true, [{ id: "A-1" }]);
+    const skeletons = screen.getAllByTestId("datagrid-skeleton-row");
+    expect(skeletons).toHaveLength(3);
+    expect((skeletons[0].parentElement as HTMLElement).getAttribute("aria-busy")).toBe("true");
+  });
+
+  it("KAN-1213: a loaded grid is not marked busy", () => {
+    renderGrid(false, false, [{ id: "A-1" }]);
+    const rowgroup = screen.getByText("A-1").closest('[role="rowgroup"]') as HTMLElement;
+    expect(rowgroup.hasAttribute("aria-busy")).toBe(false);
   });
 });

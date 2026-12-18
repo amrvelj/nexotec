@@ -254,6 +254,8 @@ describe("kit components show none of their former English defaults (KAN-422)", 
       />,
     );
     expect(screen.getByText("Chargement du document…")).toBeInTheDocument();
+    // KAN-1213: the loading area is marked busy, the marker the recorded drives wait for.
+    expect(screen.getByText("Chargement du document…").closest('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "Télécharger" })).toBeInTheDocument();
     expect(englishLeft()).toEqual([]);
   });

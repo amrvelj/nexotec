@@ -130,6 +130,9 @@ export function Picker({
 
       <div
         role="listbox"
+        // Busy while the caller's search runs (KAN-1213): announced to a screen reader, and the
+        // marker the recorded drives wait for before a screenshot.
+        aria-busy={loading || undefined}
         style={{
           maxHeight: 280,
           overflowY: "auto",

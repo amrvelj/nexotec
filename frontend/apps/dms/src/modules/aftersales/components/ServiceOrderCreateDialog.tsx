@@ -25,6 +25,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, vehicleLabel } from '../../vehicle'
+import { WholeWords } from './WholeWords'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
 
 interface ServiceOrderCreateDialogProps {
@@ -521,7 +522,9 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
 
         {vehicle !== null && (
           <Stack gap="sm">
-            <Group justify="space-between" wrap="nowrap">
+            {/* KAN-1228: an identifier never breaks inside itself (a VIN, «F-000037» at its hyphen), and
+                when label and link do not fit side by side the link moves below. */}
+            <Group justify="space-between" wrap="wrap" gap="xs">
               <Group gap="xs" wrap="nowrap">
                 <Car size={16} />
                 <Stack gap={0}>
@@ -530,7 +533,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                   </Text>
                   <Group gap={6} wrap="nowrap">
                     <Text size="sm" fw={500} data-testid="head-vehicle">
-                      {vehicle.label}
+                      <WholeWords text={vehicle.label} />
                     </Text>
                     {vehicle.beforeVin && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
                   </Group>

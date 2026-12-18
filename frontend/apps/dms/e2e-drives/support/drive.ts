@@ -113,31 +113,52 @@ function expectNoStrays(page: Page): void {
 }
 
 /** What shows that the screen is still waiting for an answer: a loader, a button that is busy
- * (Mantine marks it `data-loading`) or a skeleton standing in for content. */
-const BUSY = '.mantine-Loader-root, [data-loading], .mantine-Skeleton-root[data-visible]'
+ * (Mantine marks it `data-loading`), a skeleton standing in for content (Mantine's), or a region
+ * marked busy (`aria-busy`, the standard marker: the kit's data grid while its rows load and while it
+ * fetches the next page, the global search while it asks; KAN-1213 - the grid's skeleton rows are
+ * plain divs, which the first three never matched, so a list was photographed mid-load). */
+export const BUSY = '.mantine-Loader-root, [data-loading], .mantine-Skeleton-root[data-visible], [aria-busy="true"]'
 
 /** How long a step's screenshot waits for the screen to settle. A screen still busy after that is
  * photographed as it stands: a spinner that does not end is itself something to look at. */
 const SETTLE_MS = 10_000
 
+/** Waits, within SETTLE_MS, until the screen has settled: no element of BUSY is drawn, and no
+ * element on screen is in the middle of a transition driven by script (KAN-1213). Mantine's
+ * `Transition` (a tooltip, a menu, a dialog opening) first renders its element with an inline
+ * `opacity: 0` beside an inline `transition-property`, and only a frame later sets the opacity it
+ * transitions to: a tooltip a step has just asserted is in the page, but not yet seen, and the
+ * screenshot's `animations: 'disabled'` finishes CSS transitions, not that first frame. A screen
+ * that does not settle in time is photographed as it stands. */
+export async function settle(page: Page, timeout = SETTLE_MS): Promise<void> {
+  await page
+    .waitForFunction(
+      (selector) => {
+        const drawn = (element: Element) => element.getClientRects().length > 0
+        if ([...document.querySelectorAll(selector)].some(drawn)) return false
+        const entering = [...document.querySelectorAll<HTMLElement>('[style*="transition"]')].some(
+          (element) => element.style.transitionProperty !== '' && element.style.opacity !== '' && Number(element.style.opacity) < 1 && drawn(element),
+        )
+        return !entering
+      },
+      BUSY,
+      { timeout },
+    )
+    .catch(() => undefined)
+}
+
 /** A named step of the day: its title is the record's sentence, and it ends with a screenshot
  * attached under that title (criterion 3, the record a person can read). The screenshot waits
- * until no loader, busy button or skeleton is on the screen (KAN-1177: the nightly run reads every
- * screenshot, and one taken while an answer was still on its way showed a spinner where the result
- * belongs), and it finishes the page's transitions, so a button that has just changed shows its
- * new label, not a frame of the change (PR-3a). */
+ * until the screen has settled (`settle`: KAN-1177, the nightly run reads every screenshot, and one
+ * taken while an answer was still on its way showed a spinner where the result belongs; KAN-1213,
+ * the grid's skeleton rows and a tooltip still fading in), and it finishes the page's transitions,
+ * so a button that has just changed shows its new label, not a frame of the change (PR-3a). */
 export async function step(page: Page, testInfo: TestInfo, title: string, body: () => Promise<void>): Promise<void> {
   await test.step(title, async () => {
     await guardContext(page)
     await body()
     expectNoStrays(page)
-    await page
-      .waitForFunction(
-        (selector) => ![...document.querySelectorAll(selector)].some((element) => element.getClientRects().length > 0),
-        BUSY,
-        { timeout: SETTLE_MS },
-      )
-      .catch(() => undefined)
+    await settle(page)
     await testInfo.attach(title, { body: await page.screenshot({ fullPage: false, animations: 'disabled' }), contentType: 'image/png' })
   })
 }

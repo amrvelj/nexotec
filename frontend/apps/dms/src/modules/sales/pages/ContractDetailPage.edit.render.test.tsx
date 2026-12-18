@@ -316,6 +316,31 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.contact.search') })).not.toBeInTheDocument()
   })
 
+  it('KAN-946: the buyer picker is the one contact picker — no «Keine Treffer» before a search, a hit with its locality, the create path inside', async () => {
+    const user = userEvent.setup()
+    const current = PRICED_WITHOUT_INPUTS_NO_BUYER
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/contacts$/,
+        handler: () => ({
+          items: [{ id: 'cust-9', contactNumber: 'K-000009', firstName: 'Ursula', lastName: 'Vogt', companyName: null, address: { addressPostalCode: '8400', addressLocality: 'Winterthur' } }],
+          nextCursor: null,
+        }),
+      },
+      ...baseRoutes(() => current),
+    ])
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.contact.search') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('offerWorkspace.contact.search') })
+    expect(within(dialog).getByText(i18n.t('common.typeToSearch'))).toBeInTheDocument()
+    expect(within(dialog).queryByText(i18n.t('common.noMatches'))).not.toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: i18n.t('contactsList.newContact') })).toBeInTheDocument()
+    await user.type(within(dialog).getByRole('textbox', { name: i18n.t('offerWorkspace.contact.search') }), 'Vogt')
+    expect(await within(dialog).findByRole('option', { name: /Ursula Vogt/ })).toHaveTextContent('8400 Winterthur')
+  })
+
   it('a merged contact is refused as the buyer: the refusal says so and offers the survivor (KAN-656)', async () => {
     const user = userEvent.setup()
     let current = PRICED_WITHOUT_INPUTS_NO_BUYER
