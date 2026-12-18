@@ -66,7 +66,7 @@ def _seed(session_factory, tenant_id: uuid.UUID, count: int, rng: random.Random)
                     expected_delivery=day(),
                     in_stock_at=in_stock_at,
                     configuration_label=maybe(f"{rng.choice(words)} Konfiguration {i}"),
-                    supplier_name=maybe(f"Lieferant {rng.randint(1, 300)}"),
+                    supplier_label=maybe(f"Lieferant {rng.randint(1, 300)}"),
                     supplier_is_vat_registered=maybe(rng.random() < 0.7),
                     purchase_date=day(),
                     purchase_price=maybe(money(3_000, 120_000)),
