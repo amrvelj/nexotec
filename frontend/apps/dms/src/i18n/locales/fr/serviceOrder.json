@@ -177,8 +177,7 @@
     "changeTitle": "Modifier : {{role}}",
     "removeDriver": "Retirer le conducteur",
     "contactSearchLabel": "Chercher un contact",
-    "contactSearchPlaceholder": "Nom ou numéro de contact",
-    "noContactMatches": "Aucun contact trouvé."
+    "contactSearchPlaceholder": "Nom ou numéro de contact"
   },
   "cancel": {
     "title": "Annuler l'ordre",

@@ -524,7 +524,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
           <Stack gap="sm">
             {/* KAN-1228: an identifier never breaks inside itself (a VIN, «F-000037» at its hyphen), and
                 when label and link do not fit side by side the link moves below. */}
-            <Group justify="space-between" wrap="wrap" rowGap={4}>
+            <Group justify="space-between" wrap="wrap" gap="xs">
               <Group gap="xs" wrap="nowrap">
                 <Car size={16} />
                 <Stack gap={0}>

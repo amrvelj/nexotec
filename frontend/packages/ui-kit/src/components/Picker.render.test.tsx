@@ -48,3 +48,17 @@ describe("Picker — the empty state before a search (KAN-920)", () => {
     expect(screen.queryByText("Suchbegriff eingeben")).toBeNull();
   });
 });
+
+describe("Picker — busy while the caller's search runs (KAN-1213)", () => {
+  it("marks its list busy while loading, and not once the rows are in", () => {
+    render(
+      <MantineProvider theme={testTheme}>
+        <Picker rows={[]} query="Mu" loading onQueryChange={() => {}} onSelect={() => {}} emptyLabel="Keine Treffer" />
+      </MantineProvider>,
+    );
+    expect(screen.getByRole("listbox").getAttribute("aria-busy")).toBe("true");
+    cleanup();
+    renderPicker("Mu", [{ id: "c-1", label: "Laura Muster" }]);
+    expect(screen.getByRole("listbox").hasAttribute("aria-busy")).toBe(false);
+  });
+});

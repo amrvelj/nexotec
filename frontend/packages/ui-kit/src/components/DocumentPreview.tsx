@@ -127,7 +127,9 @@ export function DocumentPreview({
             own around the PDF's own content; the browser's native PDF
             viewer inside the iframe owns everything past the toolbar
             above. */}
-        <div style={{ flex: 1, minHeight: 480, boxShadow: shadow.sm, position: "relative" }}>
+        {/* Busy while the document loads (KAN-1213): the standard marker, which the recorded drives
+            wait for before a screenshot. */}
+        <div aria-busy={loading || undefined} style={{ flex: 1, minHeight: 480, boxShadow: shadow.sm, position: "relative" }}>
           {loading && <CenteredMessage>{loadingLabel}</CenteredMessage>}
           {!loading && error && (
             <CenteredMessage>
