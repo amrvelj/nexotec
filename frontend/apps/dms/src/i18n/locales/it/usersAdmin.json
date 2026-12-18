@@ -107,7 +107,7 @@
     "deactivate": "Disattiva",
     "deactivateDisabledAlready": "Già disattivato",
     "selfDisabled": "Non per il proprio account",
-    "handOver": "Trasferire le pratiche aperte",
+    "handOver": "Trasferisci le pratiche aperte",
     "suspendDisabledNotActive": "Solo un utente attivo può essere sospeso",
     "editDisabledDeactivated": "Un utente disattivato non si modifica — prima lo riattivi"
   },
@@ -180,17 +180,17 @@
   "deactivate": {
     "title": "Disattiva {{name}}",
     "intro": "L'accesso termina ora. Tutto ciò che questa persona segue ancora viene trasferito qui sotto — a un collega o nella coda del modulo (le bozze senza responsabile si trovano presso il contatto). Nulla viene eliminato; lo storico conserva l'autore originale.",
-    "reassignTitle": "Passare le pratiche aperte",
+    "reassignTitle": "Passa le pratiche aperte",
     "nothingOpen": "Niente di aperto in nessuno dei {{modules, number}} moduli.",
     "ownershipLoadError": "Impossibile caricare ciò che segue questo utente.",
     "columns": {
       "what": "Cosa",
       "count": "Numero",
-      "transferTo": "Passare a"
+      "transferTo": "Passa a"
     },
     "leaveUnassigned": "Non assegnare (coda del modulo)",
     "choose": "Scegli …",
-    "transferLabel": "Passare: {{what}}",
+    "transferLabel": "Passa: {{what}}",
     "reason": "Motivo",
     "endEmployment": "L'impiego è terminato",
     "confirm": "Disattiva",
@@ -212,9 +212,9 @@
     }
   },
   "handOver": {
-    "title": "Trasferire le pratiche aperte di {{name}}",
+    "title": "Trasferisci le pratiche aperte di {{name}}",
     "intro": "Ciò che questa persona segue ancora viene trasferito a un collega o nella coda del modulo — anche dopo una disattivazione in cui un modulo non ha potuto completare il trasferimento.",
-    "confirm": "Trasferire"
+    "confirm": "Trasferisci"
   },
   "failureReason": {
     "module_failed": "il modulo non ha potuto completare il trasferimento; dettagli nel registro",

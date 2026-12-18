@@ -15,7 +15,7 @@
     "heading": "Casella dell'azienda",
     "none": "Non è ancora collegata nessuna casella dell'azienda.",
     "connectedAs": "{{address}} tramite {{provider}}",
-    "connectTitle": "Collegare la casella dell'azienda",
+    "connectTitle": "Collega la casella dell'azienda",
     "providerLabel": "Fornitore",
     "addressLabel": "Indirizzo della casella",
     "addressPlaceholder": "info@la-sua-azienda.ch",

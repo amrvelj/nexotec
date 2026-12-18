@@ -15,7 +15,7 @@
     "off": "Disattivato",
     "inactive": "Ritirato da Nexotec"
   },
-  "switchLabel": "Usare {{group}}",
+  "switchLabel": "Usa {{group}}",
   "field": {
     "label": "Gruppi di contatti",
     "placeholder": "Scelga un gruppo",

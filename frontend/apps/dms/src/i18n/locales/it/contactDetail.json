@@ -90,9 +90,9 @@
     "removeCustomerRole": {
       "title": "Togliere il ruolo cliente?",
       "body": "Il contatto perde il suo stato e il suo consulente; entrambi appartengono al ruolo cliente. La cronologia registra la modifica.",
-      "confirm": "Togliere il ruolo"
+      "confirm": "Togli il ruolo"
     },
-    "enterAddress": "Inserire l'indirizzo"
+    "enterAddress": "Inserisci l'indirizzo"
   },
   "contactPoints": {
     "phoneNumbers": "Numeri di telefono",
@@ -282,7 +282,7 @@
   },
   "merge": {
     "title": "Unisci contatto duplicato",
-    "intro": "Cerchi il contatto a cui unire <name/>. Quel record resta; questo viene contrassegnato come unito.",
+    "intro": "Cerca il contatto a cui unire <name/>. Quel record resta; questo viene contrassegnato come unito.",
     "searchPlaceholder": "Cerca per nome, e-mail, telefono, numero contatto…",
     "noMatches": "Nessun risultato.",
     "searchFailed": "La ricerca non è riuscita. Riprovi.",

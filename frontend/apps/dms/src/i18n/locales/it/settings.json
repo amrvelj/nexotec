@@ -101,17 +101,17 @@
   "inherited": "Dall'azienda: {{value}}",
   "inheritedMarker": "dall'azienda",
   "stale": "Il valore salvato non è più valido – vale come non impostato",
-  "staleClear": "Rimuovere il valore salvato",
+  "staleClear": "Rimuovi il valore salvato",
   "clear": {
     "dealership": "Non impostato",
-    "location": "Riprendere il valore dell'azienda"
+    "location": "Riprendi il valore dell'azienda"
   },
   "value": {
     "on": "Attivo",
     "off": "Disattivo",
     "withUnit": "{{number}} {{unit}}"
   },
-  "edit": "Modificare",
+  "edit": "Modifica",
   "checklistItem": "Configurazione",
   "text": {
     "name": "Testo",
@@ -126,8 +126,8 @@
     "you": "Lei",
     "unknownUser": "Sconosciuto",
     "current": "Attuale",
-    "more": "Caricare altro",
-    "restore": "Ripristinare «{{value}}»",
+    "more": "Carica altro",
+    "restore": "Ripristina «{{value}}»",
     "restoreError": "Non è stato possibile ripristinare il valore.",
     "loadError": "Non è stato possibile caricare la cronologia.",
     "origin": {

@@ -1,6 +1,6 @@
 {
   "title": "Catalogo",
-  "subtitle": "Sfogliare le varianti — genere di veicolo, marca, modello, allestimento. Dati di catalogo del fornitore, salvati per marca.",
+  "subtitle": "Sfoglia le varianti — genere di veicolo, marca, modello, allestimento. Dati di catalogo del fornitore, salvati per marca.",
   "tabs": {
     "browse": "Sfoglia",
     "mappingGaps": "Lacune di mappatura",
@@ -99,7 +99,7 @@
     "description": "L'avviso qui sopra spiega perché non è stata caricata alcuna variante."
   },
   "needsBrand": {
-    "title": "Scegliere una marca",
+    "title": "Scegli una marca",
     "description": "Scelga genere di veicolo e marca — le varianti della marca provengono dal catalogo del fornitore."
   },
   "notConfigured": {

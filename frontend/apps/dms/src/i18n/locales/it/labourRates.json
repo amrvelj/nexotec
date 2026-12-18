@@ -65,7 +65,7 @@
     "agreementBody": "Non è ancora iniziato e non varrà. Resta nell'elenco, indicato come ritirato.",
     "endFollows": "Dopo questa tariffa è registrata una fine al {{date}}. Senza questa tariffa non terminerebbe più nulla.",
     "keepEnd": "La fine del {{date}} resta",
-    "withdrawEnd": "Ritirare anche la fine",
+    "withdrawEnd": "Ritira anche la fine",
     "chooseEnd": "Scelga cosa succede alla fine."
   },
   "categoryDialog": {

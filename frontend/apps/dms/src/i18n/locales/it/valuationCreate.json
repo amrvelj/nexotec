@@ -28,7 +28,7 @@
   "note": "Nota",
   "noProviderCapability": "La valutazione auto-i-dat non è disponibile per questa azienda — inserisca manualmente il valore di permuta qui sotto.",
   "configurator": {
-    "skip": "Rilevare a mano senza configuratore"
+    "skip": "Rileva a mano senza configuratore"
   },
   "vehicleNotLoaded": "Non è stato possibile caricare il veicolo. Lo inserisca qui lei stesso.",
   "quote": {

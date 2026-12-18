@@ -23,7 +23,7 @@
   "pattern": "Modello",
   "patternHint": "Segnaposto: {year} per l'anno, {location_code} per il codice della sede, esattamente un {counter:N} per il contatore a N cifre. Altrimenti lettere, cifre e - / . _ — al massimo 16 caratteri per numero.",
   "startValue": "Valore iniziale",
-  "yearlyReset": "Ripartire ogni anno dal valore iniziale",
+  "yearlyReset": "Riparti ogni anno dal valore iniziale",
   "reason": "Motivazione (registrata nel protocollo)",
   "frozenStaffNotice": "Questa serie ha già assegnato numeri ed è congelata. Una modifica è un intervento del supporto e viene registrata con la sua motivazione.",
   "example": "Prossimo numero",
@@ -44,7 +44,7 @@
     "parts_write_off": "Ammortamento ricambi"
   },
   "confirm": {
-    "button": "Confermare le serie numeriche",
+    "button": "Conferma le serie numeriche",
     "confirmedAt": "Confermate il {{date}}.",
     "notConfirmed": "Verifichi i modelli e li confermi – è un punto della configurazione. La conferma non blocca nulla.",
     "error": "Non è stato possibile salvare la conferma."

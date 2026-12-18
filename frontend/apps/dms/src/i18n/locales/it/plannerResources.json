@@ -8,34 +8,34 @@
   },
   "samples": {
     "badge": "Modello",
-    "confirm": "Confermare",
-    "confirmNamed": "Confermare: {{name}}",
+    "confirm": "Conferma",
+    "confirmNamed": "Conferma: {{name}}",
     "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti."
   },
   "workplaceTypes": {
     "title": "Tipi di postazione",
-    "add": "Aggiungere un tipo di postazione",
+    "add": "Aggiungi un tipo di postazione",
     "empty": "Ancora nessun tipo di postazione.",
-    "createTitle": "Aggiungere un tipo di postazione",
-    "editTitle": "Modificare il tipo di postazione",
-    "deleteTitle": "Eliminare il tipo di postazione"
+    "createTitle": "Aggiungi un tipo di postazione",
+    "editTitle": "Modifica il tipo di postazione",
+    "deleteTitle": "Elimina il tipo di postazione"
   },
   "technicianTypes": {
     "title": "Tipi di tecnico",
-    "add": "Aggiungere un tipo di tecnico",
+    "add": "Aggiungi un tipo di tecnico",
     "empty": "Ancora nessun tipo di tecnico.",
-    "createTitle": "Aggiungere un tipo di tecnico",
-    "editTitle": "Modificare il tipo di tecnico",
-    "deleteTitle": "Eliminare il tipo di tecnico",
+    "createTitle": "Aggiungi un tipo di tecnico",
+    "editTitle": "Modifica il tipo di tecnico",
+    "deleteTitle": "Elimina il tipo di tecnico",
     "noFactor": "Tempo timbrato"
   },
   "qualifications": {
     "title": "Qualifiche",
-    "add": "Aggiungere una qualifica",
+    "add": "Aggiungi una qualifica",
     "empty": "Ancora nessuna qualifica.",
-    "createTitle": "Aggiungere una qualifica",
-    "editTitle": "Modificare la qualifica",
-    "deleteTitle": "Eliminare la qualifica",
+    "createTitle": "Aggiungi una qualifica",
+    "editTitle": "Modifica la qualifica",
+    "deleteTitle": "Elimina la qualifica",
     "mandatory": "Obbligatoria"
   },
   "entryDialog": {
@@ -78,19 +78,19 @@
   "usedBy_other": "{{count, number}} risorse",
   "usedBy_many": "{{count, number}} risorse",
   "actions": {
-    "edit": "Modificare",
-    "editNamed": "Modificare: {{name}}",
-    "delete": "Eliminare",
-    "deleteNamed": "Eliminare: {{name}}",
+    "edit": "Modifica",
+    "editNamed": "Modifica: {{name}}",
+    "delete": "Elimina",
+    "deleteNamed": "Elimina: {{name}}",
     "deleteInUse": "Una risorsa utilizza questa voce. Modifichi prima la risorsa.",
     "deleteBody": "«{{name}}» sarà eliminato. L'operazione non può essere annullata.",
-    "deactivate": "Disattivare",
-    "deactivateNamed": "Disattivare: {{name}}",
-    "reactivate": "Riattivare",
-    "reactivateNamed": "Riattivare: {{name}}"
+    "deactivate": "Disattiva",
+    "deactivateNamed": "Disattiva: {{name}}",
+    "reactivate": "Riattiva",
+    "reactivateNamed": "Riattiva: {{name}}"
   },
   "deactivate": {
-    "title": "Disattivare la risorsa",
+    "title": "Disattiva la risorsa",
     "body": "«{{name}}» non compare più nella pianificazione. Le sue prenotazioni non ancora trascorse vengono contrassegnate come da ripianificare."
   },
   "kinds": {
@@ -107,22 +107,22 @@
     "subtitle": "Le persone e le postazioni di lavoro che la pianificazione prenota, per sede.",
     "filter": "Sede",
     "allLocations": "Tutte le sedi",
-    "addPerson": "Aggiungere una persona",
-    "addWorkplace": "Aggiungere una postazione",
+    "addPerson": "Aggiungi una persona",
+    "addWorkplace": "Aggiungi una postazione",
     "empty": "Ancora nessuna risorsa. Aggiunga persone e postazioni di lavoro affinché la pianificazione possa prenotarle.",
     "emptyAtLocation": "Questa sede non ha ancora risorse.",
     "locationInactive": "Sede inattiva",
     "tableLabel": "Risorse della sede {{location}}"
   },
   "resourceDialog": {
-    "personCreateTitle": "Aggiungere una persona",
-    "personEditTitle": "Modificare la persona",
-    "workplaceCreateTitle": "Aggiungere una postazione",
-    "workplaceEditTitle": "Modificare la postazione",
+    "personCreateTitle": "Aggiungi una persona",
+    "personEditTitle": "Modifica la persona",
+    "workplaceCreateTitle": "Aggiungi una postazione",
+    "workplaceEditTitle": "Modifica la postazione",
     "person": "Persona",
     "noPerson": "Nessuna persona scelta",
-    "choosePerson": "Scegliere una persona",
-    "searchPerson": "Cercare una persona",
+    "choosePerson": "Scegli una persona",
+    "searchPerson": "Cerca una persona",
     "noCandidates": "Tutte le persone che lavorano in questa azienda sono già risorse.",
     "workplaceName": "Nome della postazione",
     "sortOrder": "Ordine",

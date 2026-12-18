@@ -8,35 +8,35 @@
   "articleGroups": {
     "title": "Gruppi di articoli",
     "note": "Ogni articolo appartiene a un gruppo di articoli. Un nuovo articolo propone il gruppo contrassegnato come «Predefinito». Senza un gruppo di articoli non è possibile inserire articoli.",
-    "add": "Aggiungere un gruppo di articoli",
+    "add": "Aggiungi un gruppo di articoli",
     "empty": "Ancora nessun gruppo di articoli. Inserisca il primo per poter inserire articoli.",
-    "createTitle": "Aggiungere un gruppo di articoli",
-    "editTitle": "Modificare il gruppo di articoli",
-    "deleteTitle": "Eliminare il gruppo di articoli",
+    "createTitle": "Aggiungi un gruppo di articoli",
+    "editTitle": "Modifica il gruppo di articoli",
+    "deleteTitle": "Elimina il gruppo di articoli",
     "noMarkup": "Nessun ricarico",
     "markupValue": "{{percent}} %",
     "withoutAsking": "Senza conferma",
     "pairwise": "A coppie",
     "defaultBadge": "Predefinito",
-    "makeDefault": "Impostare come predefinito",
-    "makeDefaultNamed": "Impostare come predefinito: {{name}}",
+    "makeDefault": "Imposta come predefinito",
+    "makeDefaultNamed": "Imposta come predefinito: {{name}}",
     "makeDefaultError": "Non è stato possibile modificare il gruppo di articoli predefinito."
   },
   "samples": {
     "badge": "Modello",
-    "confirm": "Confermare",
-    "confirmNamed": "Confermare: {{name}}",
+    "confirm": "Conferma",
+    "confirmNamed": "Conferma: {{name}}",
     "note": "Le voci «Modello» provengono dal set iniziale di Nexotec. Le confermi o le adatti.",
     "confirmError": "Non è stato possibile confermare la voce."
   },
   "units": {
     "title": "Unità",
     "note": "Le unità in cui sono tenuti gli articoli.",
-    "add": "Aggiungere un'unità",
+    "add": "Aggiungi un'unità",
     "empty": "Ancora nessuna unità.",
-    "createTitle": "Aggiungere un'unità",
-    "editTitle": "Modificare l'unità",
-    "deleteTitle": "Eliminare l'unità",
+    "createTitle": "Aggiungi un'unità",
+    "editTitle": "Modifica l'unità",
+    "deleteTitle": "Elimina l'unità",
     "decimals": "Con decimali",
     "wholeOnly": "Solo numeri interi"
   },
@@ -45,35 +45,35 @@
     "note": "I motivi proposti per la scelta. Se un elenco è vuoto, il motivo viene digitato.",
     "return": {
       "title": "Motivi di un reso",
-      "add": "Aggiungere un motivo",
+      "add": "Aggiungi un motivo",
       "empty": "Nessun motivo inserito: il motivo viene digitato.",
-      "createTitle": "Aggiungere un motivo di reso",
-      "editTitle": "Modificare il motivo di reso",
-      "deleteTitle": "Eliminare il motivo di reso"
+      "createTitle": "Aggiungi un motivo di reso",
+      "editTitle": "Modifica il motivo di reso",
+      "deleteTitle": "Elimina il motivo di reso"
     },
     "stock_correction": {
       "title": "Motivi di una correzione delle scorte",
-      "add": "Aggiungere un motivo",
+      "add": "Aggiungi un motivo",
       "empty": "Nessun motivo inserito: il motivo viene digitato.",
-      "createTitle": "Aggiungere un motivo di correzione delle scorte",
-      "editTitle": "Modificare il motivo di correzione delle scorte",
-      "deleteTitle": "Eliminare il motivo di correzione delle scorte"
+      "createTitle": "Aggiungi un motivo di correzione delle scorte",
+      "editTitle": "Modifica il motivo di correzione delle scorte",
+      "deleteTitle": "Elimina il motivo di correzione delle scorte"
     },
     "close_rest": {
       "title": "Motivi di chiusura del resto di un ordine d'acquisto",
-      "add": "Aggiungere un motivo",
+      "add": "Aggiungi un motivo",
       "empty": "Nessun motivo inserito: il motivo viene digitato.",
-      "createTitle": "Aggiungere un motivo di chiusura di un resto",
-      "editTitle": "Modificare il motivo di chiusura di un resto",
-      "deleteTitle": "Eliminare il motivo di chiusura di un resto"
+      "createTitle": "Aggiungi un motivo di chiusura di un resto",
+      "editTitle": "Modifica il motivo di chiusura di un resto",
+      "deleteTitle": "Elimina il motivo di chiusura di un resto"
     },
     "write_off": {
       "title": "Motivi di uno scarico per perdita",
-      "add": "Aggiungere un motivo",
+      "add": "Aggiungi un motivo",
       "empty": "Nessun motivo inserito: il motivo viene digitato.",
-      "createTitle": "Aggiungere un motivo di scarico per perdita",
-      "editTitle": "Modificare il motivo di scarico per perdita",
-      "deleteTitle": "Eliminare il motivo di scarico per perdita"
+      "createTitle": "Aggiungi un motivo di scarico per perdita",
+      "editTitle": "Modifica il motivo di scarico per perdita",
+      "deleteTitle": "Elimina il motivo di scarico per perdita"
     }
   },
   "entryDialog": {
@@ -105,10 +105,10 @@
     "actions": "Azioni"
   },
   "actions": {
-    "edit": "Modificare",
-    "editNamed": "Modificare: {{name}}",
-    "delete": "Eliminare",
-    "deleteNamed": "Eliminare: {{name}}",
+    "edit": "Modifica",
+    "editNamed": "Modifica: {{name}}",
+    "delete": "Elimina",
+    "deleteNamed": "Elimina: {{name}}",
     "deleteBody": "«{{name}}» sarà eliminato. L'operazione non può essere annullata."
   },
   "missing": {

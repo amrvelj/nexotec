@@ -161,7 +161,7 @@
   },
   "security": {
     "title": "Sicurezza",
-    "mfaEnforced": "Richiedere un secondo fattore a tutti gli utenti",
+    "mfaEnforced": "Richiedi un secondo fattore a tutti gli utenti",
     "mfaEnforcedHint": "Ogni utente di questa azienda deve accedere, oltre che con la password, con un'app di autenticazione o una passkey. Per il personale Nexotec vale sempre.",
     "idleMinutes": "Disconnessione dopo un'inattività di",
     "idleMinutesHint": "Tra {{min, number}} e {{max, number}} minuti. Lasci vuoto per il valore di Nexotec.",

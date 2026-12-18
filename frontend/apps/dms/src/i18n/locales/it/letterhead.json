@@ -39,9 +39,9 @@
       "register": "Registro di commercio, IDI e IVA"
     },
     "companyFixed": "Sempre stampata: l'entità giuridica presso la sua sede",
-    "show": "Stampare {{column}}",
-    "moveUp": "Spostare {{column}} a sinistra",
-    "moveDown": "Spostare {{column}} a destra"
+    "show": "Stampa {{column}}",
+    "moveUp": "Sposta {{column}} a sinistra",
+    "moveDown": "Sposta {{column}} a destra"
   },
   "options": {
     "title": "Opzioni",
@@ -55,13 +55,13 @@
     "explanation": "Una sede sostituisce solo il blocco dell'indirizzo e il logo. Il piè di pagina indica sempre l'entità giuridica.",
     "addressBlock": "Blocco dell'indirizzo",
     "addressBlockNone": "Nessun blocco dell'indirizzo proprio – viene stampato l'indirizzo dell'azienda.",
-    "addressBlockEdit": "Modificare nella sede",
+    "addressBlockEdit": "Modifica nella sede",
     "logo": "Logo di questa sede",
     "logoNone": "Nessun logo proprio – viene stampato il logo dell'azienda.",
     "logoOwn": "Logo proprio",
-    "choose": "Scegliere un file",
-    "upload": "Caricare",
-    "remove": "Rimuovere",
+    "choose": "Scegli un file",
+    "upload": "Carica",
+    "remove": "Rimuovi",
     "failed": "Non è stato possibile salvare il logo."
   },
   "preview": {

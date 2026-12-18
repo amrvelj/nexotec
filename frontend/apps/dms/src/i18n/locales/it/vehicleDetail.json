@@ -10,7 +10,7 @@
     "recordAccessory": "Registra un accessorio",
     "resync": "Aggiorna dal catalogo",
     "resyncDisabledReason": "Non ancora disponibile",
-    "recordPlate": "Registrare una targa",
+    "recordPlate": "Registra una targa",
     "currentPlate": "Targa"
   },
   "errors": {
@@ -32,8 +32,8 @@
     "firstRegistrationDate": "Prima immatricolazione",
     "matchStatus": "Corrispondenza catalogo",
     "vinHeldInStock": "Questo veicolo è in stock nella sua azienda. Il suo VIN si modifica sul veicolo in stock con «Correggere il VIN», affinché veicolo in stock, anagrafica veicolo e configurazione portino lo stesso VIN.",
-    "correctVinInStock": "Correggere il VIN sul veicolo in stock {{stockNumber}}",
-    "correctVinInStockUnnumbered": "Correggere il VIN sul veicolo in stock"
+    "correctVinInStock": "Correggi il VIN sul veicolo in stock {{stockNumber}}",
+    "correctVinInStockUnnumbered": "Correggi il VIN sul veicolo in stock"
   },
   "parties": {
     "title": "Parti coinvolte",
@@ -66,16 +66,16 @@
     "none": "Nessuna targa registrata",
     "wechselschild": "Targa interscambiabile",
     "number": "Numero",
-    "recordTitle": "Registrare una targa",
-    "recordSubmit": "Registrare",
-    "moveConfirm": "Spostare su questo veicolo",
+    "recordTitle": "Registra una targa",
+    "recordSubmit": "Registra",
+    "moveConfirm": "Sposta su questo veicolo",
     "onOtherVehicleTitle": "Targa su un altro veicolo",
     "onOtherVehicle": "{{plate}} è registrata su {{vehicle}} (VIN {{vin}}) dal {{since}}.",
     "moveQuestion": "Lo spostamento termina l'assegnazione sull'altro veicolo il giorno prima. Resta visibile nel suo storico.",
-    "formWechselschild": "Registrare invece come targa trasferibile",
+    "formWechselschild": "Registra invece come targa trasferibile",
     "saveError": "Non è stato possibile salvare la targa.",
-    "endTitle": "Terminare {{plate}}",
-    "end": "Terminare",
+    "endTitle": "Termina {{plate}}",
+    "end": "Termina",
     "endsOn": "Ultimo giorno su questo veicolo",
     "missing": {
       "canton": "Scelga il cantone.",
@@ -126,7 +126,7 @@
   },
   "mergeDialog": {
     "title": "Unisci veicolo",
-    "intro": "Cerchi l'altra scheda dello stesso veicolo di {{vehicleNumber}} — per VIN, numero veicolo, targa, marca o modello.",
+    "intro": "Cerca l'altra scheda dello stesso veicolo di {{vehicleNumber}} — per VIN, numero veicolo, targa, marca o modello.",
     "searchLabel": "Altra scheda",
     "searchPlaceholder": "VIN, n. veicolo, targa, marca o modello",
     "searchFailed": "La ricerca non è riuscita. Riprovi.",

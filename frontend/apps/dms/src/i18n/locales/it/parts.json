@@ -45,18 +45,18 @@
       "inactive": "Inattivo"
     },
     "actions": {
-      "open": "Aprire",
-      "edit": "Modificare",
-      "successor": "Definire il successore",
-      "alternative": "Aggiungere un'alternativa",
-      "check": "Segnare come verificato",
-      "deactivate": "Disattivare",
-      "activate": "Attivare",
-      "removeSuccessor": "Rimuovere il successore",
-      "removeAlternative": "Rimuovere l'alternativa",
-      "keep": "Mettere a magazzino",
-      "takeOff": "Togliere dal magazzino",
-      "merge": "Unire"
+      "open": "Apri",
+      "edit": "Modifica",
+      "successor": "Definisci il successore",
+      "alternative": "Aggiungi un'alternativa",
+      "check": "Segna come verificato",
+      "deactivate": "Disattiva",
+      "activate": "Attiva",
+      "removeSuccessor": "Rimuovi il successore",
+      "removeAlternative": "Rimuovi l'alternativa",
+      "keep": "Metti a magazzino",
+      "takeOff": "Togli dal magazzino",
+      "merge": "Unisci"
     },
     "emptyState": {
       "title": "Ancora nessun articolo",
@@ -65,7 +65,7 @@
     "emptyFilteredState": {
       "title": "Nessun articolo corrisponde",
       "description": "Nessun articolo corrisponde alla ricerca o ai filtri.",
-      "action": "Reimpostare ricerca e filtri"
+      "action": "Reimposta ricerca e filtri"
     },
     "newArticle": "Nuovo articolo"
   },
@@ -121,14 +121,14 @@
         "gross": "IVA inclusa"
       },
       "since": "dal {{date}}, {{name}}",
-      "confirmList": "Confermare il prezzo di listino",
+      "confirmList": "Conferma il prezzo di listino",
       "confirmError": "Non è stato possibile confermare il prezzo di listino."
     },
-    "reload": "Ricaricare"
+    "reload": "Ricarica"
   },
   "dialog": {
     "newTitle": "Nuovo articolo",
-    "editTitle": "Modificare l'articolo",
+    "editTitle": "Modifica l'articolo",
     "number": "Numero articolo",
     "name": "Descrizione",
     "articleGroup": "Gruppo articoli",
@@ -154,7 +154,7 @@
     "purchaseUnitContent": "Contenuto in unità di magazzino",
     "inHouse": "Interno, non si ordina",
     "error": "Non è stato possibile salvare l'articolo.",
-    "saveAnyway": "Salvare comunque",
+    "saveAnyway": "Salva comunque",
     "choose": "Scelga",
     "required": "Compili questo campo.",
     "salesPrice": "Prezzo di vendita: {{value}}",
@@ -174,46 +174,46 @@
     "locationsLoading": "Le sedi sono ancora in lettura."
   },
   "choose": {
-    "successorTitle": "Scegliere il successore",
-    "alternativeTitle": "Scegliere un'alternativa",
-    "searchLabel": "Cercare articoli",
+    "successorTitle": "Scegli il successore",
+    "alternativeTitle": "Scegli un'alternativa",
+    "searchLabel": "Cerca articoli",
     "placeholder": "Numero, descrizione o ubicazione",
     "noMatches": "Nessun articolo trovato.",
     "searchError": "La ricerca non è riuscita."
   },
   "state": {
     "check": {
-      "title": "Segnare come verificato",
+      "title": "Segna come verificato",
       "text": "{{number}} · {{name}} perde il contrassegno «Nuovo, non verificato»."
     },
     "deactivate": {
-      "title": "Disattivare l'articolo",
+      "title": "Disattiva l'articolo",
       "text": "{{number}} · {{name}} diventa inattivo. Conserva tutti i suoi dati e può essere riattivato."
     },
     "activate": {
-      "title": "Attivare l'articolo",
+      "title": "Attiva l'articolo",
       "text": "{{number}} · {{name}} torna attivo."
     },
     "error": "La modifica non è stata salvata."
   },
   "shelf": {
-    "keepTitle": "Mettere a magazzino",
+    "keepTitle": "Metti a magazzino",
     "keepText": "{{number}} · {{name}} viene gestito a magazzino in questa sede.",
     "keptEverywhere": "L'articolo è a magazzino in ogni sede attiva.",
     "keepError": "Non è stato possibile mettere l'articolo a magazzino.",
     "inHouse": "Un articolo «interno, non si ordina» non viene gestito a magazzino.",
-    "takeOffTitle": "Togliere dal magazzino",
+    "takeOffTitle": "Togli dal magazzino",
     "everywhere": "In tutte le sedi",
     "takeOffText": "{{number}} · {{name}} non viene più gestito a magazzino presso {{location}}; l'ubicazione {{place}}, il minimo, la scorta obiettivo e il fornitore preferito vengono eliminati.",
     "takeOffAllText": "{{number}} · {{name}} non viene più gestito a magazzino in nessuna sede; ubicazioni, minimo, scorta obiettivo e fornitori preferiti vengono eliminati.",
     "withoutStockAfter": "Dopo è un articolo senza gestione di magazzino.",
     "takeOffError": "Non è stato possibile togliere l'articolo dal magazzino.",
-    "close": "Chiudere",
+    "close": "Chiudi",
     "proposalNotListed": "Il fornitore del numero d'articolo non è tra i fornitori e non viene proposto."
   },
   "merge": {
     "chooseTitle": "Unire con quale articolo?",
-    "title": "Unire articoli",
+    "title": "Unisci articoli",
     "stays": "Quale articolo resta?",
     "explain": "L'articolo che resta mantiene i suoi dati e prezzi. Da {{goes}} riprende i numeri dei fornitori, le ubicazioni, le alternative e, se non ne ha uno, il successore. Dove entrambi hanno un numero dello stesso fornitore o un'ubicazione nella stessa sede, resta il suo e quello di {{goes}} viene eliminato, per un'ubicazione con minimo, scorta obiettivo e fornitore preferito. Se {{goes}} è a magazzino, l'articolo che resta diventa un articolo a magazzino. {{goes}} diventa inattivo e non può più essere modificato; il suo numero trova l'articolo che resta. I suoi prezzi non vengono ripresi; restano nello storico dei prezzi.",
     "error": "Non è stato possibile unire gli articoli.",
@@ -229,7 +229,7 @@
       "name": "Fornitore"
     },
     "noneHint": "Il ruolo «Fornitore» si assegna a un contatto aziendale nei contatti.",
-    "searchPlaceholder": "Cerchi fornitore, numero o «ordinare entro» …",
+    "searchPlaceholder": "Cerca fornitore, numero o «ordinare entro» …",
     "allView": "Tutti i fornitori"
   },
   "supplier": {
@@ -238,16 +238,16 @@
     "shopUrl": "Indirizzo del negozio",
     "orderEmail": "E-mail per gli ordini",
     "deliveryTimes": "Tempi di consegna e giri abituali",
-    "orderCutoff": "Ordinare entro",
+    "orderCutoff": "Ordina entro",
     "returnDays": "Termine di reso (giorni)",
     "oldPartsReturnDays": "Termine per i pezzi usati (giorni)",
     "days_one": "{{count, number}} giorno",
     "days_other": "{{count, number}} giorni",
     "days_many": "{{count, number}} giorni",
     "partsTitle": "Ricambi",
-    "edit": "Modificare",
+    "edit": "Modifica",
     "editTitle": "{{name}}: modificare i dati ricambi",
-    "openContact": "Aprire il contatto",
+    "openContact": "Apri il contatto",
     "badge": "Fornitore",
     "notSupplierBadge": "Non più fornitore",
     "notSupplier": "Questo contatto non ha più il ruolo «Fornitore». Ciò che il magazzino ricambi sa di lui resta leggibile e non può essere modificato.",
@@ -261,13 +261,13 @@
     "noArticles": "Nessun articolo ha un numero di questo fornitore.",
     "saveError": "Non è stato possibile salvare i dati ricambi.",
     "noArticlesHint": "Il numero di un fornitore si inserisce nell'articolo.",
-    "open": "Aprire",
+    "open": "Apri",
     "invalid": {
       "shopUrl": "Un indirizzo che inizia con http:// o https://, senza spazi né credenziali.",
       "orderEmail": "Un indirizzo e-mail, p. es. ordini@fornitore.ch.",
       "days": "Giorni interi, da 1 a {{max, number}}."
     },
-    "openInParts": "Aprire in Ricambi",
+    "openInParts": "Apri in Ricambi",
     "sectionLoadError": "Non è stato possibile caricare i dati ricambi del fornitore.",
     "sectionLoadErrorHint": "Riprovi oppure apra il fornitore in Ricambi › Fornitori.",
     "allArticlesView": "Tutti gli articoli"
@@ -275,7 +275,7 @@
   "withoutOrder": {
     "title": "Ricambi senza ordine",
     "subtitle": "Ricambi che non appartengono più a nessun ordine: ciò che una confezione ha portato oltre le posizioni. Qui Lei ammortizza un ricambio.",
-    "searchPlaceholder": "Cerchi articolo, ordinazione, fornitore, ordine o sede",
+    "searchPlaceholder": "Cerca articolo, ordinazione, fornitore, ordine o sede",
     "allView": "Tutti i ricambi",
     "none": "Nessun ricambio senza ordine",
     "noneHint": "Ciò che una confezione porta oltre le posizioni appare qui.",
@@ -299,18 +299,18 @@
     },
     "costUnknown": "Costo sconosciuto",
     "rowMenu": {
-      "writeOff": "Ammortizzare"
+      "writeOff": "Ammortizza"
     },
     "writeOff": {
-      "title": "Ammortizzare",
+      "title": "Ammortizza",
       "intro": "{{article}}: {{quantity}} {{unit}} sulla lista.",
       "quantity": "Quantità",
       "reason": "Motivo",
       "reasonTyped": "Motivo",
       "reasonTypedHint": "L'azienda non ha motivi di ammortamento; inserisca il motivo.",
-      "reasonPick": "Scegliere un motivo",
-      "submit": "Ammortizzare",
-      "cancel": "Annullare",
+      "reasonPick": "Scegli un motivo",
+      "submit": "Ammortizza",
+      "cancel": "Annulla",
       "done": "Ammortizzato con il numero {{number}}.",
       "error": "Non è stato possibile ammortizzare il ricambio.",
       "quantityMissing": "Indichi la quantità.",

@@ -17,7 +17,7 @@
     "mergedTitle": "Contatto unito",
     "mergedInto": "Il contatto scelto è stato unito a {{name}} ({{contactNumber}}).",
     "mergedIntoUnknown": "Il contatto scelto è stato unito a un altro. Cerchi il contatto in cui è stato unito.",
-    "useSurvivor": "Scegliere {{name}}",
+    "useSurvivor": "Scegli {{name}}",
     "change": "Cambia contatto",
     "remove": "Rimuovi contatto"
   },
@@ -60,7 +60,7 @@
     "vinOrChassisNeedsConfiguration": "VIN non valido. Se il veicolo ha un numero di telaio invece del VIN (prima immatricolazione prima del 1981), lo registri tramite «Identificare e valutare».",
     "labelLabel": "Descrizione del veicolo",
     "add": "Aggiungi veicolo permuta",
-    "valueWithConfigurator": "Identificare e valutare",
+    "valueWithConfigurator": "Identifica e valutare",
     "attachError": "Non è stato possibile riprendere la valutazione.",
     "saveError": "Non è stato possibile salvare il veicolo in permuta.",
     "contactMerged": "Il contatto è stato unito a un altro contatto. Scelga il contatto a cui è stato unito, poi registri di nuovo il veicolo in permuta.",

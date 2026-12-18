@@ -1,0 +1,62 @@
+import { describe, expect, it as test } from 'vitest'
+import it from './locales/it'
+
+// KAN-1108 (Anto, 2026-12-15, option A): Italian buttons, menu items, links and search fields
+// use the short imperative — «Salva», «Annulla», «Modifica l'articolo», «Accedi», «Cerca
+// contatto…» — never the infinitive («Salvare», «Modificare l'articolo») and never the Lei
+// form on a search field («Cerchi fornitore…»). Sentences keep «Lei» (KAN-1077); a yes/no
+// question may stay in the infinitive («Eliminare «…»?»).
+//
+// A value cannot say whether it is a button or a sentence, so the guard reads every Italian
+// value: one whose first word is an infinitive is refused unless it asks a question, and the
+// few nouns that end like an infinitive are named below.
+
+type LocaleTree = { [key: string]: string | LocaleTree }
+
+function flatten(tree: LocaleTree, prefix = ''): [string, string][] {
+  return Object.entries(tree).flatMap(([key, value]) => {
+    const path = prefix ? `${prefix}.${key}` : key
+    return typeof value === 'string' ? [[path, value] as [string, string]] : flatten(value, path)
+  })
+}
+
+// Words that end in -are/-ere/-ire and are no infinitive at the start of a label.
+const NOT_AN_INFINITIVE = new Set([
+  'Cellulare', // the mobile phone
+  'Compare', // «appears on …», a hint's third person
+  'Genere', // gender; the kind of vehicle
+  'Software',
+  'Titolare', // the holder
+])
+
+const INFINITIVE = /^[A-ZÀ-Ý][a-zà-ÿ]*(?:are|ere|ire)(?:[a-z]{0,4})?$/
+
+function firstWord(value: string): string {
+  return value.match(/^[A-Za-zÀ-ÿ]+/)?.[0] ?? ''
+}
+
+const VALUES = flatten(it as LocaleTree)
+
+describe('Italian short form (KAN-1108)', () => {
+  test('reads the bundle (else it guards nothing)', () => {
+    expect(VALUES.length).toBeGreaterThan(1000)
+  })
+
+  test('no label starts with an infinitive; a yes/no question may', () => {
+    const infinitive = VALUES.filter(([, value]) => {
+      const word = firstWord(value)
+      return INFINITIVE.test(word) && /(?:are|ere|ire)$/.test(word) && !NOT_AN_INFINITIVE.has(word) && !value.includes('?')
+    })
+    expect(infinitive.map(([key, value]) => `${key}: ${value}`)).toEqual([])
+  })
+
+  test('a search field says «Cerca …», never the Lei «Cerchi …»', () => {
+    const lei = VALUES.filter(([, value]) => value.startsWith('Cerchi '))
+    expect(lei.map(([key, value]) => `${key}: ${value}`)).toEqual([])
+  })
+
+  test('the infinitive still found in a yes/no question', () => {
+    // The allowance above is used: a confirmation asks in the infinitive (KAN-1077).
+    expect(VALUES.some(([, value]) => value.startsWith('Eliminare ') && value.includes('?'))).toBe(true)
+  })
+})

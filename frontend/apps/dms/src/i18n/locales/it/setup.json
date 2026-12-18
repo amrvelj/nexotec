@@ -63,13 +63,13 @@
     "version": "Versione {{version}}"
   },
   "activate": {
-    "button": "Attivare l'azienda",
+    "button": "Attiva l'azienda",
     "incomplete": "Completi prima tutti i punti della lista di controllo.",
-    "title": "Attivare l'azienda",
+    "title": "Attiva l'azienda",
     "intro": "Legga i due documenti e li accetti a nome dell'azienda.",
     "accept": "Ho letto «{{title}}» (versione {{version}}) e lo accetto a nome dell'azienda.",
     "freezeWarning": "Con l'attivazione tutte le serie numeriche si bloccano. In seguito le modifica solo il supporto Nexotec, con una motivazione.",
-    "submit": "Attivare ora",
+    "submit": "Attiva ora",
     "error": "Non è stato possibile attivare l'azienda.",
     "documentsError": "Non è stato possibile caricare i documenti.",
     "missing": {
@@ -87,7 +87,7 @@
     "intro": "C'è una nuova versione delle condizioni d'uso o del contratto di trattamento dei dati. La legga e la accetti a nome dell'azienda.",
     "dueBy": "La accetti entro il {{date}}. In seguito i gerenti accedono solo a questa schermata; i suoi colleghi continuano a lavorare.",
     "held": "Il termine è scaduto. Finché non accetta, è accessibile solo questa schermata.",
-    "submit": "Accettare",
+    "submit": "Accetta",
     "error": "Non è stato possibile salvare l'accettazione.",
     "done": "Grazie – la versione attuale è accettata.",
     "promptTitle": "Nuovi testi legali da accettare",
@@ -112,8 +112,8 @@
       "title": "Titolo"
     },
     "publish": {
-      "button": "Pubblicare una nuova versione",
-      "title": "Pubblicare una nuova versione",
+      "button": "Pubblica una nuova versione",
+      "title": "Pubblica una nuova versione",
       "documentType": "Documento",
       "version": "Versione",
       "versionHint": "Da uno a tre numeri separati da un punto, p. es. 1.0. Sotto 1.0 una versione è una bozza.",
@@ -122,7 +122,7 @@
       "documentTitle": "Titolo",
       "body": "Testo (Markdown)",
       "grace": "Termine per l'accettazione (giorni)",
-      "submit": "Pubblicare",
+      "submit": "Pubblica",
       "error": "Non è stato possibile pubblicare la versione.",
       "missing": {
         "version": "Inserisca una versione.",

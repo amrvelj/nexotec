@@ -64,7 +64,7 @@
   "financing": "Finanziamento",
   "cancelReasonPrompt": "Motivo dell'annullamento:",
   "edit": {
-    "title": "Completare il contratto",
+    "title": "Completa il contratto",
     "hint": "Finché il contratto non è confermato, il contatto, il veicolo, la composizione del prezzo e la permuta possono essere completati o modificati qui. La conferma lo congela.",
     "pricedWithoutInputsNoBuyer": "Questo contratto è stato prezzato prima che i contratti conservassero le basi di prezzo. Il suo prezzo non può più essere modificato. Scelga l'acquirente qui sotto, poi potrà essere confermato così com'è — oppure lo annulli."
   },
