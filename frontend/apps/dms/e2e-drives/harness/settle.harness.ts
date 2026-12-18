@@ -11,7 +11,7 @@ test('Ein Schritt wartet, bis die Skelettzeilen des Rasters der Liste gewichen s
     route.fulfill({
       contentType: 'text/html',
       body: `<div role="table"><div role="rowgroup" aria-busy="true" style="height:40px">
-          <div data-testid="datagrid-skeleton-row" style="height:40px;background:#ddd"></div></div></div>
+          <div data-testid="datagrid-skeleton-row" style="height:40px;background:silver"></div></div></div>
         <script>setTimeout(() => {
           const group = document.querySelector('[role=rowgroup]')
           group.removeAttribute('aria-busy')

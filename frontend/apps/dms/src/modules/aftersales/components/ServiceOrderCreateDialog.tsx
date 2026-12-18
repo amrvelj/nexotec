@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Anchor, Button, Group, Select, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -25,6 +25,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { contactName } from '../../../shared/displayNames'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { ConfiguratorOverlay, HostCommitError, VehicleCreateDialog, vehicleLabel } from '../../vehicle'
+import { WholeWords } from './WholeWords'
 import { ContactChooseDialog, type ChosenContact } from './ContactChooseDialog'
 
 interface ServiceOrderCreateDialogProps {
@@ -69,22 +70,6 @@ interface FoundCar {
 
 function vehicleText(parts: (string | null | undefined)[]): string {
   return parts.filter((part): part is string => Boolean(part)).join(' · ')
-}
-
-/** KAN-1228: a label of `vehicleText`'s parts, shown so that no word of it breaks inside itself —
- * a browser would break a vehicle number («F-000037») or a make («Mercedes-Benz») at its hyphen.
- * Each word is kept whole on one line; a line breaks only between words or at a separator, so a long
- * name still wraps. */
-function WholeParts({ label }: { label: string }) {
-  return label.split(/(\s+)/).map((piece, index) =>
-    piece === '' || /^\s+$/.test(piece) ? (
-      <Fragment key={index}>{piece}</Fragment>
-    ) : (
-      <span key={index} data-whole-word="" style={{ whiteSpace: 'nowrap' }}>
-        {piece}
-      </span>
-    ),
-  )
 }
 
 /** KAN-950: a vehicle record's make and model, as the order names it; null while it is not matched. */
@@ -548,7 +533,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                   </Text>
                   <Group gap={6} wrap="nowrap">
                     <Text size="sm" fw={500} data-testid="head-vehicle">
-                      <WholeParts label={vehicle.label} />
+                      <WholeWords text={vehicle.label} />
                     </Text>
                     {vehicle.beforeVin && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
                   </Group>

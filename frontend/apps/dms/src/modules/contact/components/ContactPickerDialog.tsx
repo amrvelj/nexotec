@@ -27,7 +27,7 @@ interface ContactPickerDialogProps {
 
 /** A row of the picker: the contact number, the name, and the locality of its address, so two
  * «Hans Müller» are told apart (§ The picker: «recognise the row»). */
-export function contactPickerRow(contact: ContactRead): PickerRow {
+function contactPickerRow(contact: ContactRead): PickerRow {
   const address = contact.address
   const locality = address ? [address.addressPostalCode, address.addressLocality].filter(Boolean).join(' ') : ''
   return { id: contact.id, identifier: contact.contactNumber, label: contactName(contact), sublabel: locality || undefined }
