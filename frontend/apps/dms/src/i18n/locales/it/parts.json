@@ -238,7 +238,7 @@
     "shopUrl": "Indirizzo del negozio",
     "orderEmail": "E-mail per gli ordini",
     "deliveryTimes": "Tempi di consegna e giri abituali",
-    "orderCutoff": "Ordina entro",
+    "orderCutoff": "Ordinare entro",
     "returnDays": "Termine di reso (giorni)",
     "oldPartsReturnDays": "Termine per i pezzi usati (giorni)",
     "days_one": "{{count, number}} giorno",

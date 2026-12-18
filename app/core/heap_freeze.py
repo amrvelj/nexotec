@@ -1,4 +1,4 @@
-"""KAN-1226: freeze the heap a process builds at start-up.
+"""KAN-1226 (ADR-387): freeze the heap a process builds at start-up.
 
 Importing the application leaves about 840'000 long-lived objects (the models, the
 routers, the OpenAPI schema, the i18n catalogues). Every full collection of the

@@ -64,10 +64,11 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
 - **One form of address per language** (Anto, 2026-12-09, KAN-1077): German «Sie», French «vous», Italian
   «Lei» — every full sentence or instruction that addresses the user («Ricarichi la pagina», «Scelga …»,
   possessive «suo»; «tu» too is gone; the courtesy forms in lower case inside a sentence — «lei», «le», «suo» —
-  and where «suo» could mean someone else, that one is named: «il manager dell'azienda»); buttons, menu items, links, column headers, action titles and search
+  and where «suo» could mean someone else, that one is named: «il manager dell'azienda»); buttons, menu items, links, action titles and search
   fields use the **short imperative** (Anto, 2026-12-15, KAN-1108 option A): «Salva», «Annulla», «Modifica l'articolo»,
   «Accedi», «Cerca contatto…» — never the infinitive («Salvare») and never «Cerchi …» on a search field; it reads as
-  a command, not as «tu». A select placeholder that asks the user to choose stays a Lei instruction («Scelga …»).
+  a command, not as «tu». A column header names what the column holds (a noun, or «Ordinare entro» for a date);
+  an action's title is short imperative. A select placeholder that asks the user to choose stays a Lei instruction («Scelga …»).
   Never «voi» or «tu» in a sentence, never an infinitive sentence telling the user what to do; a yes/no question
   («Eliminare «…»?») may stay in the infinitive. `i18n/italianShortForm.test.ts` refuses an Italian value starting
   with an infinitive (a question and the nouns it names aside) and a «Cerchi …».

@@ -23,7 +23,7 @@
   "pattern": "Modello",
   "patternHint": "Segnaposto: {year} per l'anno, {location_code} per il codice della sede, esattamente un {counter:N} per il contatore a N cifre. Altrimenti lettere, cifre e - / . _ — al massimo 16 caratteri per numero.",
   "startValue": "Valore iniziale",
-  "yearlyReset": "Riparti ogni anno dal valore iniziale",
+  "yearlyReset": "Ogni anno riparte dal valore iniziale",
   "reason": "Motivazione (registrata nel protocollo)",
   "frozenStaffNotice": "Questa serie ha già assegnato numeri ed è congelata. Una modifica è un intervento del supporto e viene registrata con la sua motivazione.",
   "example": "Prossimo numero",

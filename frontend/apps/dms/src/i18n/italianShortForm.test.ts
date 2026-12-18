@@ -30,6 +30,11 @@ const NOT_AN_INFINITIVE = new Set([
   'Titolare', // the holder
 ])
 
+// Column headers that name what the column holds by an infinitive phrase, not an action: the order
+// date («Ordinare entro», which the search placeholder beside it quotes) and the colleague a
+// leaver's work goes to («Passare a»).
+const HEADERS_IN_THE_INFINITIVE = new Set(['Ordinare entro', 'Passare a'])
+
 const INFINITIVE = /^[A-ZÀ-Ý][a-zà-ÿ]*(?:are|ere|ire)(?:[a-z]{0,4})?$/
 
 function firstWord(value: string): string {
@@ -46,7 +51,13 @@ describe('Italian short form (KAN-1108)', () => {
   test('no label starts with an infinitive; a yes/no question may', () => {
     const infinitive = VALUES.filter(([, value]) => {
       const word = firstWord(value)
-      return INFINITIVE.test(word) && /(?:are|ere|ire)$/.test(word) && !NOT_AN_INFINITIVE.has(word) && !value.includes('?')
+      return (
+        INFINITIVE.test(word) &&
+        /(?:are|ere|ire)$/.test(word) &&
+        !NOT_AN_INFINITIVE.has(word) &&
+        !HEADERS_IN_THE_INFINITIVE.has(value) &&
+        !value.includes('?')
+      )
     })
     expect(infinitive.map(([key, value]) => `${key}: ${value}`)).toEqual([])
   })

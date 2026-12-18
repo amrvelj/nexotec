@@ -36,7 +36,8 @@ Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. 
   column (`startedAt:desc` = newest first, the screens' order); `endedAt` sorts the end the log
   shows — a timeout not yet closed at its `expires_at`, a running session last (KAN-786); `state` sorts running,
   ended by staff, by the user, timed out, and `staffName`/`targetUserName`/`dealershipName` the names as the cells
-  show them, read at request time in the word order, never copied (KAN-947). Every start and end is
+  show them, read at request time in the word order, never copied (KAN-947) — through `app.core.sorting`'s keyset,
+  not yet a list-query registry (no grid schema, no filters: KAN-1231). Every start and end is
   also an audit row on the Betrieb — the staff member or the user as actor, a timeout a system write.
 - **The banner:** `GET /v1/me/support-session` (the session running on the caller — the user it
   supports, or the staff member under `acting_for`), polled on focus and each minute as a

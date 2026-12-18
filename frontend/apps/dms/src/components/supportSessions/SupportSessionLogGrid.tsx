@@ -52,7 +52,9 @@ interface Props {
  * (KAN-947): the state in the order a session passes it (running, ended by
  * staff, by the user, timed out) and the three names as the cells show them,
  * read from their rows when asked, never copied — a sort of the loaded pages
- * alone would misorder the log.
+ * alone would misorder the log. The endpoint sorts through `app.core.sorting`'s
+ * keyset, not yet through a list-query registry (no grid schema, no filters):
+ * the columns name their sort fields here until it moves onto one (KAN-1231).
  */
 export function SupportSessionLogGrid({ gridKey, path, showDealership = false }: Props) {
   const { t, i18n } = useTranslation()

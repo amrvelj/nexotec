@@ -233,6 +233,19 @@ describe('ContractDetailPage › «Rechnung anfordern» with the plate (KAN-523)
     ).toBeInTheDocument()
   })
 
+  it('says the requested invoice in every language', async () => {
+    const expected = {
+      de: 'Rechnung angefordert am 03.11.2026 von Maria Verkauf',
+      fr: 'Facture demandée le 03.11.2026 par Maria Verkauf',
+      it: 'Fattura richiesta il 03.11.2026 da Maria Verkauf',
+      en: 'Invoice requested on 03.11.2026 by Maria Verkauf',
+    }
+    for (const [lng, text] of Object.entries(expected)) {
+      await i18n.loadLanguages(lng)
+      expect(i18n.getFixedT(lng)('contractDetail.invoiceRequested.badgeBy', { date: '03.11.2026', name: 'Maria Verkauf' })).toBe(text)
+    }
+  })
+
   it('a contract requested before the requester was kept shows the day alone', async () => {
     install({ ...CONFIRMED, invoiceRequestedAt: '2026-11-03T09:15:00Z' } as unknown as SalesContractRead)
     renderPage()

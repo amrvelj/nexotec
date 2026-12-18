@@ -77,3 +77,33 @@ def test_no_measurement_script_imports_the_app_before_the_database_is_chosen(scr
         for alias in (node.names if isinstance(node, ast.Import) else [None])
     ]
     assert not [name for name in top_level if name and (name == "app" or name.startswith("app."))]
+
+
+def test_the_stock_seed_builds_rows_the_model_accepts(monkeypatch):
+    """KAN-1226: the Stock script's seed ran only by hand, so a renamed column
+    (`supplier_name` → `supplier_label`, KAN-465) left it dying with a TypeError before
+    any measurement. Its rows are built here against a session that only collects them."""
+
+    import random
+    import uuid
+
+    from app.inventory.models.stock_item import StockItem
+
+    script, _harness = _script("measure_list_query_performance", monkeypatch)
+    added: list = []
+
+    class _Collecting:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def add_all(self, rows):
+            added.extend(rows)
+
+        def commit(self):
+            pass
+
+    script._seed(_Collecting, uuid.uuid4(), 25, random.Random(1226))
+    assert len(added) == 25 and all(isinstance(row, StockItem) for row in added)

@@ -218,8 +218,8 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     # refused (409 `invoice_already_requested`), so Finance never receives
     # two triggers for one sale. Who asked is in the audit log.
     invoice_requested_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
-    # KAN-1176: who asked, shown in the contract's header beside the day. The name as it
-    # stood: the request is a record of its moment, never refreshed (as a version's actor).
+    # KAN-1176 (ADR-386): who asked, shown in the contract's header beside the day. The name as
+    # it stood: the request is a record of its moment, never refreshed (as a version's actor).
     # Null on a contract requested before KAN-1176 (the audit log names who asked there).
     invoice_requested_by: Mapped[uuid.UUID | None] = mapped_column(
         GUID(), nullable=True, comment="Owned by the platform context (User). No DB-level FK."

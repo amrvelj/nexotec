@@ -143,6 +143,20 @@ describe('PlatformUsersPage (staff)', () => {
     expect(await within(log).findByText('Garage Nord AG')).toBeInTheDocument()
   })
 
+  it("the platform-wide log sorts by the Betrieb on the server (KAN-947)", async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      ...PLATFORM_ROUTES,
+    ])
+    renderWithProviders(<PlatformUsersPage />, { route: '/platform/users' })
+    const log = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(log).findByText('Garage Nord AG')
+    await userEvent.click(within(log).getByText(i18n.t('supportSessions.log.columns.dealership')))
+    await vi.waitFor(() =>
+      expect(backend.callsTo(/\/platform\/support-sessions$/).at(-1)?.params.get('sort')).toBe('dealershipName:asc'),
+    )
+  })
+
   it('grants access: a new staff account, invited by e-mail', async () => {
     const backend = installFakeBackend([
       { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },

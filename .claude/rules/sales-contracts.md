@@ -47,7 +47,7 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   on another car is refused, naming it (a plain read, ADR-361), until the user
   confirms the move; the audit row says whether a plate went, never its value. **Once per
   contract** (Anto, KAN-539): `invoice_requested_at` is stamped in the outbox row's transaction, with who asked
-  (`invoice_requested_by` and its name as it stood, never refreshed; reconciled; KAN-1176), and
+  (`invoice_requested_by` and its name as it stood, never refreshed — ADR-386; reconciled; KAN-1176), and
   a second request is refused before any write — contracts requested before the stamp existed too.
 - **ADR-052 — `is_invoiceable` is Stock's fact.** Sales keeps a replica **per stock item**
   (`sales_stock_item_purchase`, from `inventory.stock_item.purchased`) and never queries Stock on
