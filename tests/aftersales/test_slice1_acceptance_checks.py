@@ -174,6 +174,7 @@ DRIVE = "frontend/apps/dms/e2e-drives/drives/"
 ORDER_AND_ARRIVAL = DRIVE + "slice1-order-and-arrival.drive.ts::Ein Auftrag entsteht, und das Fahrzeug ist da"
 WORKSHOP_DAY = DRIVE + "slice1-workshop-day.drive.ts::Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»"
 CUSTOMER_ANSWERS = DRIVE + "slice1-customer-answers.drive.ts::Der Kunde antwortet: ja, nein und eine Ergänzung"
+HANDOVER_PAYMENT = DRIVE + "slice1-handover-payment.drive.ts::Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab"
 
 DRIVES: dict[int, list[str]] = {
     # A new order shows its number «SA-…» and «Entwurf».
@@ -194,9 +195,18 @@ DRIVES: dict[int, list[str]] = {
     25: [WORKSHOP_DAY],
     # «Fertig» ends his running clock (not: with a colleague clocked on it).
     28: [WORKSHOP_DAY],
+    # With a Kreditsperre the terms read «Bei Abholung», locked; the handover asks for the payment and the
+    # car leaves only once it is recorded (not: the terms of a recipient without one).
+    38: [HANDOVER_PAYMENT],
     # A package from the catalogue brings its labour with its time, priced at the category's rate (the
     # seed's «Mechanik»; not: that the rate of that day wins over an older one).
     44: [WORKSHOP_DAY],
+    # The desk marks the work done for the technician with a reason, and the position says for whom, who
+    # recorded it and when (not: that he is told, nor a frozen order refusing it).
+    50: [HANDOVER_PAYMENT],
+    # The handover records the amount, how it was paid, who took it and when; an amount below the total
+    # is refused with what is missing (not: a correction of a wrong entry).
+    52: [HANDOVER_PAYMENT],
     # The package keeps the date of the work, the recipient with the address, the car with VIN and
     # mileage (not: that a later change leaves it as it was).
     54: [WORKSHOP_DAY],
