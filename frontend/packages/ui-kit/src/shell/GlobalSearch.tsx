@@ -320,7 +320,9 @@ function StatusLine({ children }: { children: React.ReactNode }) {
 
 function SkeletonRows() {
   return (
-    <div aria-hidden="true" style={{ display: "flex", flexDirection: "column", gap: spacing.xs, padding: spacing.sm }}>
+    // Marked busy while the search asks (KAN-1213): the standard marker, which the recorded drives
+    // wait for before a screenshot; hidden from a screen reader, which hears the results instead.
+    <div aria-hidden="true" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: spacing.xs, padding: spacing.sm }}>
       {[0, 1, 2].map((i) => (
         <div key={i} style={{ height: 36, borderRadius: radius.sm, background: shimmer }} />
       ))}

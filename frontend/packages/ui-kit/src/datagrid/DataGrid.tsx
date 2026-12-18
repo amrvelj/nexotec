@@ -525,7 +525,9 @@ export function DataGrid<T>({
            * virtualizer's 0 px they hung in an empty band the user read as a blank grid. */}
           <div
             role="rowgroup"
-            aria-busy={loading || undefined}
+            // Busy while it loads or fetches the next page: what a screen reader announces, and the
+            // marker the recorded drives wait for before a screenshot (KAN-1213).
+            aria-busy={loading || fetchingNextPage || undefined}
             style={{ height: loading ? SKELETON_ROWS * rowHeight : virtualizer.getTotalSize(), position: "relative" }}
           >
             {loading
