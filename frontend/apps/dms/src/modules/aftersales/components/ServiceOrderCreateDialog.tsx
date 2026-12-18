@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Alert, Anchor, Button, Group, Select, Stack, Text, TextInput, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -69,6 +69,22 @@ interface FoundCar {
 
 function vehicleText(parts: (string | null | undefined)[]): string {
   return parts.filter((part): part is string => Boolean(part)).join(' · ')
+}
+
+/** KAN-1228: a label of `vehicleText`'s parts, shown so that no word of it breaks inside itself —
+ * a browser would break a vehicle number («F-000037») or a make («Mercedes-Benz») at its hyphen.
+ * Each word is kept whole on one line; a line breaks only between words or at a separator, so a long
+ * name still wraps. */
+function WholeParts({ label }: { label: string }) {
+  return label.split(/(\s+)/).map((piece, index) =>
+    piece === '' || /^\s+$/.test(piece) ? (
+      <Fragment key={index}>{piece}</Fragment>
+    ) : (
+      <span key={index} data-whole-word="" style={{ whiteSpace: 'nowrap' }}>
+        {piece}
+      </span>
+    ),
+  )
 }
 
 /** KAN-950: a vehicle record's make and model, as the order names it; null while it is not matched. */
@@ -521,7 +537,9 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
 
         {vehicle !== null && (
           <Stack gap="sm">
-            <Group justify="space-between" wrap="nowrap">
+            {/* KAN-1228: an identifier never breaks inside itself (a VIN, «F-000037» at its hyphen), and
+                when label and link do not fit side by side the link moves below. */}
+            <Group justify="space-between" wrap="wrap" rowGap={4}>
               <Group gap="xs" wrap="nowrap">
                 <Car size={16} />
                 <Stack gap={0}>
@@ -530,7 +548,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
                   </Text>
                   <Group gap={6} wrap="nowrap">
                     <Text size="sm" fw={500} data-testid="head-vehicle">
-                      {vehicle.label}
+                      <WholeParts label={vehicle.label} />
                     </Text>
                     {vehicle.beforeVin && <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge>}
                   </Group>

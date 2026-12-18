@@ -162,6 +162,29 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     expect(onCreated).not.toHaveBeenCalled()
   })
 
+  it('KAN-1228: the chosen car’s VIN and vehicle number never break inside themselves; the link may move below', async () => {
+    const user = userEvent.setup()
+    install([])
+    renderDialog()
+
+    await searchAndPick(user, 'Croci', /Marta Croci/)
+    await user.click(await screen.findByRole('button', { name: /Skoda Kodiaq/ }))
+
+    const head = screen.getByTestId('head-vehicle')
+    // The label's content is unchanged (vehicleText): name, VIN, vehicle number.
+    expect(head.textContent).toBe('Skoda Kodiaq · TMBJJ7NS0K8000001 · F-000009')
+    // Each word is kept on one line, so «F-000009» cannot break at its hyphen and the VIN stays whole;
+    // the line may break only between words and at the separators.
+    const whole = Array.from(head.querySelectorAll<HTMLElement>('[data-whole-word]'))
+    expect(whole.map((word) => word.textContent)).toEqual(['Skoda', 'Kodiaq', '·', 'TMBJJ7NS0K8000001', '·', 'F-000009'])
+    for (const word of whole) expect(word.style.whiteSpace).toBe('nowrap')
+    // The row beside «Anderes Fahrzeug …» wraps, so the link moves below rather than squeezing the label.
+    const link = screen.getByRole('button', { name: i18n.t('serviceOrders.create.otherVehicle') })
+    const row = link.parentElement as HTMLElement
+    expect(row).toContainElement(head)
+    expect(row.style.getPropertyValue('--group-wrap')).toBe('wrap')
+  })
+
   it('a contact found by name offers its vehicles; the picked one is the order’s car', async () => {
     const user = userEvent.setup()
     const backend = install([{ method: 'POST', match: /^\/service-orders$/, handler: () => order() }])
