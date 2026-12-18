@@ -9,7 +9,8 @@ import it from './locales/it'
 //
 // A value cannot say whether it is a button or a sentence, so the guard reads every Italian
 // value: one whose first word is an infinitive is refused unless it asks a question, and the
-// few nouns that end like an infinitive are named below.
+// few nouns that end like an infinitive are named below. A full sentence telling the user what to
+// do is Lei («Cerchi il contatto … .», «Scelga …»), so it starts with no infinitive either.
 
 type LocaleTree = { [key: string]: string | LocaleTree }
 
@@ -50,8 +51,19 @@ describe('Italian short form (KAN-1108)', () => {
     expect(infinitive.map(([key, value]) => `${key}: ${value}`)).toEqual([])
   })
 
+  test('a second verb follows the first: «Comprimi o espandi», never «Comprimi o espandere»', () => {
+    const NOUNS = new Set([...NOT_AN_INFINITIVE].map((word) => word.toLowerCase()))
+    const mixed = VALUES.filter(([, value]) => {
+      // A label only (no closing full stop): a sentence may use an infinitive («serve a inviare e pianificare»).
+      if (value.includes('?') || /[.!]$/.test(value.trim()) || INFINITIVE.test(firstWord(value))) return false
+      return [...value.matchAll(/\b(?:o|e|oppure|poi)\s+([a-zà-ÿ]+(?:are|ere|ire))\b/g)].some(([, word]) => !NOUNS.has(word))
+    })
+    expect(mixed.map(([key, value]) => `${key}: ${value}`)).toEqual([])
+  })
+
   test('a search field says «Cerca …», never the Lei «Cerchi …»', () => {
-    const lei = VALUES.filter(([, value]) => value.startsWith('Cerchi '))
+    // A label (no closing full stop); an instruction sentence keeps Lei («Cerchi il contatto … .»).
+    const lei = VALUES.filter(([, value]) => value.startsWith('Cerchi ') && !/[.!?]$/.test(value.trim()))
     expect(lei.map(([key, value]) => `${key}: ${value}`)).toEqual([])
   })
 

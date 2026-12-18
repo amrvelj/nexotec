@@ -126,7 +126,7 @@
   },
   "mergeDialog": {
     "title": "Unisci veicolo",
-    "intro": "Cerca l'altra scheda dello stesso veicolo di {{vehicleNumber}} — per VIN, numero veicolo, targa, marca o modello.",
+    "intro": "Cerchi l'altra scheda dello stesso veicolo di {{vehicleNumber}} — per VIN, numero veicolo, targa, marca o modello.",
     "searchLabel": "Altra scheda",
     "searchPlaceholder": "VIN, n. veicolo, targa, marca o modello",
     "searchFailed": "La ricerca non è riuscita. Riprovi.",

@@ -210,7 +210,7 @@
     "reuseModeMismatch": "Questa configurazione è in modalità «{{mode}}» e non può essere usata qui.",
     "variantsTitle": "Di quale variante si tratta?",
     "variantTitle": "Corrispondenza a catalogo",
-    "trimTitle": "Scegli l'allestimento — più varianti corrispondono a questo veicolo.",
+    "trimTitle": "Scelga l'allestimento — più varianti corrispondono a questo veicolo.",
     "car": {
       "stammnummer": "Numero di matricola {{value}}",
       "firstRegistration": "Prima immatricolazione {{value}}"
