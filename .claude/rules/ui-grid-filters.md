@@ -58,7 +58,11 @@ Last verified against main@ddd3bda (2026-12-07). -->
   reflection drops the collation; `pg_get_indexdef` compares it), so its migration is hand-written; a test asks the database for
   the expected order (`tests/text_sort_support.text_sort_order`), never plain `sorted()`.
 - **ADR-056** — grid state (search, filter, sort, tab, scope) lives in the URL, the shareable unit.
-  Layout and density stay out of it: they belong on the user preference record.
+  Layout and density stay out of it: they belong on the user preference record. A grid's filters
+  parameter is read by `src/shared/filtersParam.ts::parseFiltersParam` alone (KAN-1241; malformed →
+  no filters, a non-predicate entry dropped; `architecture/filters-param-has-one-reader.test.ts`);
+  a grid sharing its page's URL with another keeps its own keys (`sessionSort`, `connectionsQ`,
+  `wagenbuchSort`; KAN-1240, KAN-1244, KAN-947).
 - **ADR-058** — views and filters are **one control**, labelled with the current view. A
   user-defined filter is **one predicate** (field, operator, value), never a typed expression.
   Every filter is a chip (FR-UI-06).
