@@ -155,7 +155,7 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
 
     await user.click(await screen.findByRole('button', { name: t('serviceOrder.handover.title') }))
     const dialog = await screen.findByRole('dialog')
-    expect(await within(dialog).findByTestId('handover-last-mileage')).toHaveTextContent("42'180 km")
+    expect(await within(dialog).findByTestId('handover-last-mileage')).toHaveTextContent(t('serviceOrder.handover.lastMileage', { km: "42'180" }))
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '42000')
     expect(within(dialog).getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "42'180 km" }))
   })

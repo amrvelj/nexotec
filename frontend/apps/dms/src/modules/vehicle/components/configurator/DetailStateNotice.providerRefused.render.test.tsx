@@ -7,10 +7,12 @@ import { installFakeBackend } from '../../../../test/fakeBackend'
 import { DetailStateNotice } from './DetailStateNotice'
 import { detailStateLabelKey } from './detailState'
 
-// KAN-933 (Anto, 2026-12-15, Q2 A): a detail, a valuation, a residual table, an identification and a
-// caption refresh the provider refused with its own 403 read «Abfrage vom Anbieter abgelehnt», as the
-// catalogue browse already does (KAN-767): auto-i's public OpenAPI document describes no 403 as
-// «not licensed» (ADR-251). The API reasons are unchanged; only the texts are.
+// KAN-933 (Anto, 2026-12-15, Q2 A): what the provider refused with its own 403 reads «Abfrage vom
+// Anbieter abgelehnt», as the catalogue browse already does (KAN-767): auto-i's public OpenAPI
+// document describes no 403 as «not licensed» (ADR-251). The API reasons are unchanged; only the
+// texts are — and only where a 403 is the one way there: a detail (by its note), the residual
+// table, the caption refresh. The valuation quote and identification's notes are also given with
+// no call (a licence row not granted); they keep their wording until Anto rules (KAN-933).
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -49,11 +51,8 @@ describe('a provider 403 is its refusal, never «not in your contract» (KAN-933
     expect(t('configurator.details.refused.title')).toBe(refused)
     expect(t('configurator.details.state.refused')).toBe(refused)
     for (const key of [
-      'valuationCreate.quote.notInContract', // the valuation's quote (409 not_entitled)
-      'valuationQuote.residualState.not_in_contract', // its residual table
-      'configurator.identify.notes.plate_lookup_not_entitled', // the plate lookup
-      'configurator.identify.notes.provider_not_entitled', // identification's other rungs
-      'apiRefusal.reasons.not_entitled', // the caption refresh (409 not_entitled)
+      'valuationQuote.residualState.not_in_contract', // the residual table: set only on a 403
+      'apiRefusal.reasons.not_entitled', // the caption refresh (409 not_entitled): only on a 403
     ]) {
       expect(t(key), key).toMatch(new RegExp(`^${refused.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
     }
