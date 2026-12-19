@@ -595,6 +595,10 @@ class StayRead(CamelModel):
     departure_mileage: int | None = None
     departure_previous_mileage: int | None = None
     departure_mileage_below_previous: bool = False
+    # KAN-1232: what the handover compares a departure mileage against while the car is here — the
+    # higher of the vehicle's reading and this stay's arrival reading (`departure.last_known_mileage`),
+    # so the dialog and the stored «lower» flag read one value. None once the car has left.
+    handover_previous_mileage: int | None = None
     payment_received: bool | None = None
     # KAN-1005 (ruling 210): every payment entry of the handover, oldest first, corrections included.
     payments: list[StayPaymentRead] = Field(default_factory=list)

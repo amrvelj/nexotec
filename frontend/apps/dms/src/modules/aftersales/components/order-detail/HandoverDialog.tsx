@@ -84,7 +84,10 @@ export function HandoverDialog({
     enabled: opened,
   })
   const pkg = billingQuery.data?.package ?? null
-  const last = order.vehicleMileage ?? null
+  // KAN-1232: the server's own «last reading» for the handover — the higher of the vehicle's reading
+  // and this stay's arrival reading, which reaches the vehicle only by event — so the dialog warns
+  // against the value the departure is flagged against.
+  const last = stay?.handoverPreviousMileage ?? order.vehicleMileage ?? null
   const mileageCheck = useMileageCheck(mileage, setMileage, last)
   const resetMileageCheck = mileageCheck.reset
 

@@ -163,6 +163,8 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
     packageTotal = new RegExp(CHF).exec((await total.textContent()) ?? '')?.[0] ?? ''
     expect(packageTotal, 'the total the dialog shows').toBeTruthy()
     await expect(dialog.getByText(/^Kreditsperre: Zahlung bei Abholung\./)).toBeVisible()
+    // KAN-1232: the last reading is this stay's arrival, also before its event reaches the vehicle.
+    await expect(dialog.getByTestId('handover-last-mileage')).toHaveText(/Letzter Stand: 42['’]180 km/)
     await expect(dialog.getByRole('radio', { name: `${customer} · Auftraggeber` })).toBeChecked()
     await dialog.getByLabel('Schlüssel übergeben').check()
     await dialog.getByLabel('Kilometerstand').fill('42195')
