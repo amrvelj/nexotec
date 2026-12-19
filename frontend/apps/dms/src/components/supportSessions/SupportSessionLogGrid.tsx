@@ -29,7 +29,8 @@ import { sortableFieldsOf } from '../../shared/gridSchema'
 import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
-import { applySupportSessionFilters, buildSupportSessionFilterFields, parseSessionFiltersParam } from './supportSessionOptions'
+import { applySupportSessionFilters, buildSupportSessionFilterFields } from './supportSessionOptions'
+import { parseFiltersParam } from '../../shared/filtersParam'
 
 type State = 'running' | 'staff' | 'user' | 'timeout'
 
@@ -99,7 +100,7 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
   const filterFields = useMemo(() => buildSupportSessionFilterFields(t, gridSchema), [t, gridSchema])
   // KAN-458: a predicate from the URL or a saved view this log does not offer is neither sent nor shown.
   const filtersParam = searchParams.get('sessionFilters')
-  const predicates = useMemo(() => offeredPredicates(parseSessionFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
   const setPredicates = (next: FilterPredicate[]) => patchUrl({ sessionFilters: next.length > 0 ? JSON.stringify(next) : null })
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)

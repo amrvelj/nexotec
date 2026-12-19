@@ -47,6 +47,7 @@ import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderHref } from '../serviceOrderOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'serviceOrders.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -54,15 +55,6 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
  * ten characters («Laura Muster»). */
 const VEHICLE_AND_PARTY_CHARS = VIN_LENGTH + 13
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL opens with no filters rather than failing.
-    return []
-  }
-}
 
 // KAN-812: the chips whose facts this slice has built so far; the server works each out.
 // KAN-866: «Ohne Berater» is the module's unassigned queue (D-A-35) — open orders nobody is responsible for.
@@ -114,7 +106,7 @@ export function ServiceOrdersListPage() {
   const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
     sortableFields.has(s.field),
   )
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   // KAN-812: D1's chips «Heute erwartet» and «Abholung heute» ask the appointment (decision 323).
   const chipParam = searchParams.get('chip')
   const chip = chipParam && (CHIPS as readonly string[]).includes(chipParam) ? (chipParam as Chip) : null

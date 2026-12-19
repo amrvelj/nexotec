@@ -69,6 +69,7 @@ import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'mdm.contacts.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -80,16 +81,6 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 // useGridPreferences/useUiPreferencesContext, not this file's own state —
 // only search/sort/filters are URL-synced below.
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL shouldn't crash the screen — it just
-    // opens with no filters, same as if none had ever been set.
-    return []
-  }
-}
 
 /** KAN-1235: the name column starts wide enough for a double name of about twenty characters
  * («Petra Zahler-429922», 142 px) with the inline « · » and a place of about six («Zürich»,
@@ -147,7 +138,7 @@ export function ContactsListPage() {
   // against a pasted/back-navigated URL); the preference is only the
   // fallback for "what to show when there's no URL state yet at all."
   const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
 
 
   const setSort = (next: SortSpec[]) => {
