@@ -437,3 +437,35 @@ NOT_THIS_TICKET: dict[tuple[str, int], str] = {}
 
 # Tickets whose work is merged: every check they own is proven (or excused above).
 BUILT: frozenset[str] = frozenset({"KAN-963"})  # merged 2026-12-07 (KAN-1078)
+
+# KAN-1010 (criterion 6): check -> the recorded test drives (frontend/apps/dms/e2e-drives/, ADR-367)
+# that show it on the screen on staging, as `path::title` of the drive's test. A drive proves what a
+# person sees, often only a part of a check: the comment says which part. It adds to a check's proofs
+# above and never stands in for them (ADR-011: no test is deleted because a drive covers the same
+# ground), so a check named here has a proof in `PROOFS` too. Slice 1's checks a slice-2 drive shows
+# (53, taking «Rechnungsbereit» back) are named in slice 1's index.
+DRIVE = "frontend/apps/dms/e2e-drives/drives/"
+ARTICLE_TAKE_BACK = DRIVE + "slice2-article-take-back.drive.ts::Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen"
+CUSTOMER_ANSWERS = DRIVE + "slice1-customer-answers.drive.ts::Der Kunde antwortet: ja, nein und eine Ergänzung"
+
+DRIVES: dict[int, tuple[str, ...]] = {
+    # A new article line proposes the article's list price and says so («Vorschlag: Listenpreis»; not:
+    # the price by hand first, purchase price with markup, or no price at all).
+    103: (ARTICLE_TAKE_BACK,),
+    # The list price of a Betrieb that keeps prices net is proposed net (not: a Betrieb keeping them
+    # gross).
+    105: (ARTICLE_TAKE_BACK,),
+    # The technician's phone lists the job's part with its name, our number and the quantity in its
+    # unit (not: its state and place, which come with KAN-1006 and KAN-965).
+    124: (ARTICLE_TAKE_BACK,),
+    # The package made at «Rechnungsbereit» holds the article line with its amount (not: that the
+    # order's and the package's totals are the same).
+    135: (ARTICLE_TAKE_BACK,),
+    # A line added to an accepted job opens «Ergänzung 1», which waits for its own answer while the job
+    # keeps its yes: with labour (slice 1's drive of the customer's answers, which showed check 5 as
+    # this check replaced it) and with an article line (not: a higher price, paying less, or a package).
+    136: (CUSTOMER_ANSWERS, ARTICLE_TAKE_BACK),
+    # No «CHF» on the technician's phone where it lists the job's parts (not: that he cannot read the
+    # order or its article search).
+    152: (ARTICLE_TAKE_BACK,),
+}
