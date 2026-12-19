@@ -24,7 +24,7 @@ from app.vehicle.models.catalogue import ModelVariant
 from app.vehicle.models.provider import MappingGap
 from app.vehicle.schemas.catalogue import CatalogueBrowseMode, CatalogueBrowseOperation, CatalogueBrowseState
 from app.vehicle.services import catalogue_browse
-from app.vehicle.services.catalogue_browse import BrowseSort, VariantFilters
+from app.vehicle.services.catalogue_browse import VariantFilters
 from tests import identapi_fixtures as fix
 from tests import identapi_support as fx
 from tests.identapi_support import FakeAutoi
@@ -54,7 +54,7 @@ def _connected(db_session, monkeypatch, fake: FakeAutoi | None = None):
 def _browse(db_session, s, **over):
     args = {
         "tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND,
-        "model_group_key": None, "filters": VariantFilters(), "sort": [], "page": 1,
+        "model_group_key": None, "filters": VariantFilters(), "sort": None, "page": 1,
     }
     args.update(over)
     return catalogue_browse.browse_variants(db_session, **args)
@@ -341,11 +341,11 @@ def test_kan917_build_mode_facets_offer_only_the_values_of_versions_still_produc
 def test_the_sort_runs_over_the_figures_with_unknowns_last(db_session, monkeypatch):
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _browse_tree()}))
 
-    by_kw = _browse(db_session, s, sort=[BrowseSort("kw", True)])
+    by_kw = _browse(db_session, s, sort="kw:desc")
     assert [v.name for v in by_kw.rows] == ["2.0 TDI Avant quattro", "1.5 TSI", "2.0 TDI Avant", "Basis", "Sport Avant"], (
         "kW descending, ties by model and version, the unknown kW last"
     )
-    by_doors = _browse(db_session, s, sort=[BrowseSort("doors", False), BrowseSort("displacementCcm", True)])
+    by_doors = _browse(db_session, s, sort="doors:asc,displacementCcm:desc")
     assert [v.name for v in by_doors.rows] == ["1.5 TSI", "Basis", "Sport Avant", "2.0 TDI Avant", "2.0 TDI Avant quattro"], (
         "doors ascending, then displacement descending; the three 1968 cm³ versions tie and fall back to model, version"
     )
@@ -565,7 +565,7 @@ def test_a_betrieb_without_a_connection_is_not_configured(db_session, monkeypatc
     contract_less = uuid.uuid4()
     result = catalogue_browse.browse_variants(
         db_session, tenant_id=contract_less, actor_id=None, vehicle_kind=KIND, brand=BRAND, model_group_key=None,
-        filters=VariantFilters(), sort=[], page=1,
+        filters=VariantFilters(), page=1,
     )
     assert result.state is CatalogueBrowseState.NOT_CONFIGURED
     brands = catalogue_browse.list_brands(db_session, tenant_id=contract_less, actor_id=None, vehicle_kind=KIND)
@@ -646,7 +646,7 @@ def test_an_unscoped_query_an_unknown_sort_and_a_bad_cursor_are_422(client, db_s
     s = _connected(db_session, monkeypatch)
     headers = _bearer(s.connection.tenant_id, s.user.id)
     assert client.get("/v1/catalogue/variants", headers=headers).status_code == 422
-    assert client.get(f"/v1/catalogue/variants?brand={BRAND}&sort=ps:desc", headers=headers).status_code == 422
+    assert client.get(f"/v1/catalogue/variants?brand={BRAND}&sort=nonsense:desc", headers=headers).status_code == 422
     assert client.get(f"/v1/catalogue/variants?brand={BRAND}&cursor=abc", headers=headers).status_code == 422
     assert client.get(f"/v1/catalogue/variants?brand={BRAND}&sort=co2Gkm:asc", headers=headers).status_code == 422, (
         "the tree carries no CO₂ (KAN-892)"

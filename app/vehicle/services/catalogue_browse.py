@@ -44,6 +44,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import UnprocessableEntityError
+from app.core.list_query import filter_clauses, parse_filters, parse_list_sort
 from app.core.text_collation import sort_by_text
 from app.integration.public import (
     CatalogueBrandData,
@@ -54,6 +55,7 @@ from app.vehicle.models.catalogue import ModelVariant
 from app.vehicle.models.provider import ProviderCodeMap
 from app.vehicle.schemas.catalogue import CatalogueBrowseMode, CatalogueBrowseOperation, CatalogueBrowseState
 from app.vehicle.services import catalogue_tree
+from app.vehicle.services.catalogue_grid import CodeBinding, catalogue_variant_columns
 from app.vehicle.services.catalogue_sync import find_enabled_vehicle_data_connection, store_seen_variants
 from app.vehicle.services.provider import resolve_provider_code
 
@@ -98,14 +100,14 @@ _NOT_FOR_KIND: dict[str, frozenset[str]] = {"motorcycle": frozenset({"drivetrain
 def _applies(api_field: str, *, vehicle_kind: str) -> bool:
     return api_field not in _NOT_FOR_KIND.get(vehicle_kind, frozenset())
 
-# API field → tree column, for the numeric filters and the sort.
+# API field → tree column, for the numeric filters' `…Min`/`…Max` parameters (KAN-892); the
+# grid sends its filters and sort over the registry since KAN-461 PR-4d (`catalogue_grid`).
 NUMERIC_FIELDS: dict[str, str] = {
     "kw": "kw",
     "displacementCcm": "displacement_ccm",
     "doors": "doors",
     "seats": "seats",
 }
-SORT_FIELDS: dict[str, str] = dict(NUMERIC_FIELDS)
 
 
 @dataclass(frozen=True)
@@ -118,12 +120,6 @@ class VariantFilters:
     # version's production range — not a column of the tree, so not numeric_*.
     year_min: int | None = None
     year_max: int | None = None
-
-
-@dataclass(frozen=True)
-class BrowseSort:
-    api_field: str
-    descending: bool
 
 
 @dataclass(frozen=True)
@@ -377,7 +373,8 @@ def browse_variants(
     model_group_key: str | None,
     filters: VariantFilters,
     model: str | None = None,
-    sort: list[BrowseSort],
+    sort: str | None = None,
+    column_filters: Sequence[str] = (),
     page: int,
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     current_only: bool | None = None,
@@ -385,7 +382,10 @@ def browse_variants(
     """One page (`catalogue_tree.PAGE_SIZE`) of the brand's stored tree,
     filtered and sorted, `total` its count; every variant on it stored once.
     `build` keeps the versions still produced (`_in_production`). A query needs a brand or a model group — refused here, before anything is
-    sent (ADR-112 (4)); a model group alone finds its brand's stored tree."""
+    sent (ADR-112 (4)); a model group alone finds its brand's stored tree.
+    `sort` and `column_filters` are the grid's, over the column registry (KAN-461 PR-4d,
+    `catalogue_grid`; `field:dir[,…]` and `field:op[:value]`): a field, condition or value
+    outside it is the user's 422, before the tree is asked for."""
 
     brand, model_group_key = _check_scope(brand=brand, model_group_key=model_group_key)
     model = _check_model(brand=brand, model=model)
@@ -407,6 +407,11 @@ def browse_variants(
     # The user's input is translated before any provider request: a kind or a
     # value the map does not know is the user's 422, never a provider failure.
     kind_code = _vehicle_kind_code(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind)
+    registry = catalogue_variant_columns(
+        _code_binding(db, provider_code=provider.provider_code, vehicle_kind=vehicle_kind, kind_code=kind_code)
+    )
+    grid_filters = parse_filters(column_filters, registry)
+    order = parse_list_sort(sort, registry, default=())
     query = catalogue_tree.TreeQuery(
         model_group_key=model_group_key,
         model=model,
@@ -428,7 +433,8 @@ def browse_variants(
         numeric_min={NUMERIC_FIELDS[f]: v for f, v in filters.numeric_min.items() if f in NUMERIC_FIELDS},
         numeric_max={NUMERIC_FIELDS[f]: v for f, v in filters.numeric_max.items() if f in NUMERIC_FIELDS},
         text=filters.q,
-        sort=[(SORT_FIELDS[s.api_field], s.descending) for s in sort if s.api_field in SORT_FIELDS],
+        clauses=filter_clauses(grid_filters),
+        order=order,
     )
     tree_brand = brand or catalogue_tree.brand_for_model_group(
         db, provider_code=provider.provider_code, vehicle_kind_code=kind_code, model_group_key=model_group_key or ""
@@ -453,6 +459,32 @@ def browse_variants(
         state=outcome.state, rows=variants, page=page,
         next_page=page + 1 if page * catalogue_tree.PAGE_SIZE < total else None, total=total, tree_prices=prices,
     )
+
+
+def _code_binding(db: Session, *, provider_code: str, vehicle_kind: str, kind_code: str) -> CodeBinding:
+    """The coded columns' code map for this request (KAN-461 PR-4d): a canonical value's raw
+    codes for a filter (`_provider_codes_for`: an unmapped value is the user's 422), and each
+    raw code's canonical one for the sort — none for a field the kind does not have (KAN-899)."""
+
+    def raw_codes_for(api_field: str, value_code: str) -> list[str]:
+        return _provider_codes_for(
+            db, provider_code=provider_code, vehicle_kind=vehicle_kind, kind_code=kind_code,
+            api_field=api_field, value_code=value_code,
+        )
+
+    def canonical_by_raw(api_field: str) -> dict[str, str]:
+        if not _applies(api_field, vehicle_kind=vehicle_kind):
+            return {}
+        rows = db.execute(
+            select(ProviderCodeMap.provider_code, ProviderCodeMap.canonical_value_code).where(
+                ProviderCodeMap.provider == provider_code,
+                ProviderCodeMap.vehicle_kind == kind_code,
+                ProviderCodeMap.code_group == CODED_FIELDS[api_field].list_code,
+            )
+        ).all()
+        return {raw: canonical for raw, canonical in rows}
+
+    return CodeBinding(raw_codes_for=raw_codes_for, canonical_by_raw=canonical_by_raw)
 
 
 def compute_facets(

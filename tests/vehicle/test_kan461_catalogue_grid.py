@@ -1,0 +1,209 @@
+"""KAN-461 PR-4d: the catalogue grid on the list-query layer (ADR-179, FR-UI-01, ADR-060).
+
+Every column the grid shows sorts and filters server-side over the brand's stored tree
+(`catalogue_grid`), through `GET /v1/catalogue/variants?sort=…&filter=…`; the grid reads its
+schema from `GET /v1/catalogue/variants/grid-schema`. The trim and the CO₂ are not in the tree
+and neither sort nor filter, with their reasons. Every column of the tree is read by a grid
+column or excluded with its reason.
+"""
+
+import uuid
+
+import pytest
+from sqlalchemy import inspect
+
+from app.core.list_query import by_name
+from app.vehicle.models.catalogue_tree import CatalogueTreeVersion
+from app.vehicle.services.catalogue_grid import (
+    CATALOGUE_TREE_COLUMNS_READ,
+    CATALOGUE_TREE_EXCLUDED_COLUMNS,
+    catalogue_variant_columns,
+)
+from tests import identapi_fixtures as fix
+from tests.identapi_support import FakeAutoi
+from tests.vehicle.test_catalogue_browse import (
+    BRAND,
+    TREE_PATH,
+    _bearer,
+    _connected,
+    _fresh_adapter_state,  # noqa: F401 - the autouse fixture that resets the adapter after each test
+    _v,
+    _versions_tree,
+)
+
+QUATTRO, TSI, BASIS = "2.0 TDI Avant quattro", "1.5 TSI", "Basis"
+
+
+def _grid_tree() -> dict:
+    """Three versions, each differing in a column the old grid could not sort or filter by."""
+
+    return _versions_tree(
+        ("Prüfling", fix.DEMO_MODEL_GROUP_KEY, [
+            _v("01911001", QUATTRO, fuel="3", ps=204, gears=7, productionFrom="202103", productionTo="000000",
+               typeApprovalNrs=["1AA001"], catalogPrices=[{"modelyear": 2023, "price": 58900}]),
+            _v("01911003", TSI, fuel="1", kw=110, ps=150, gears=6, productionFrom="201905", productionTo="202312",
+               typeApprovalNrs=["2AB111", "2AB112"],
+               catalogPrices=[{"modelyear": 2022, "price": 31000}, {"modelyear": 2023, "price": 33000}]),
+        ]),
+        ("Muster", "104912", [
+            _v("01912001", BASIS, fuel="1", kw=70, ps=90, gears=5, productionFrom="000000", productionTo="000000",
+               typeApprovalNrs=[], catalogPrices=[]),
+        ]),
+    )
+
+
+@pytest.fixture
+def grid(client, db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _grid_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    def get(query: str = ""):
+        return client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=record{query}", headers=headers)
+
+    def names(query: str = "") -> list[str]:
+        answer = get(query)
+        assert answer.status_code == 200, answer.text
+        return [v["variantName"] for v in answer.json()["items"]]
+
+    get.names = names  # type: ignore[attr-defined]
+    get.headers = headers  # type: ignore[attr-defined]
+    get.session = s  # type: ignore[attr-defined]
+    return get
+
+
+def test_every_tree_column_is_read_by_a_grid_column_or_excluded_with_a_reason():
+    columns = {c.key for c in inspect(CatalogueTreeVersion).columns}
+    read = {column for names in CATALOGUE_TREE_COLUMNS_READ.values() for column in names}
+    assert read | set(CATALOGUE_TREE_EXCLUDED_COLUMNS) == columns, "a new tree column is a grid column or excluded"
+    assert not read & set(CATALOGUE_TREE_EXCLUDED_COLUMNS)
+    assert all(reason.strip() for reason in CATALOGUE_TREE_EXCLUDED_COLUMNS.values())
+    assert set(CATALOGUE_TREE_COLUMNS_READ) <= set(by_name(catalogue_variant_columns()))
+
+
+def test_the_served_schema_says_what_sorts_and_filters(client, grid):
+    answer = client.get("/v1/catalogue/variants/grid-schema", headers=grid.headers)
+    assert answer.status_code == 200, answer.text
+    fields = {f["field"]: f for f in answer.json()["fields"]}
+    assert list(fields) == [spec.api_name for spec in catalogue_variant_columns()]
+    for absent in ("trim", "co2Gkm"):
+        assert fields[absent]["sortable"] is False and fields[absent]["operators"] == [], absent
+    assert [name for name, f in fields.items() if not f["sortable"]] == ["trim", "co2Gkm"], (
+        "every other column sorts (FR-UI-01)"
+    )
+    for coded in ("fuelType", "bodyStyle", "drivetrain", "transmission"):
+        assert fields[coded]["operators"] == ["equals"], coded
+    assert fields["typeApprovals"]["operators"] == ["contains"]
+    assert fields["basePrice"]["type"] == "money" and fields["ps"]["type"] == "number"
+    assert [name for name, f in fields.items() if f["defaultVisible"]] == [
+        "variant", "brand", "modelGroup", "fuelType", "bodyStyle", "transmission", "ps", "productionFrom",
+        "productionTo", "doors",
+    ], "the grid's default columns, as before"
+
+
+def _sortable() -> list[str]:
+    return [spec.api_name for spec in catalogue_variant_columns() if spec.sortable]
+
+
+@pytest.mark.parametrize("field", _sortable())
+def test_every_sortable_column_sorts_both_ways(grid, field):
+    ascending, descending = grid.names(f"&sort={field}:asc"), grid.names(f"&sort={field}:desc")
+    assert sorted(ascending) == sorted(descending) == sorted([QUATTRO, TSI, BASIS])
+
+
+def test_the_columns_the_old_grid_could_not_sort_now_sort_by_what_the_cell_shows(grid):
+    assert grid.names("&sort=ps:desc") == [QUATTRO, TSI, BASIS]
+    assert grid.names("&sort=basePrice:desc") == [QUATTRO, TSI, BASIS], (
+        "the tree's latest list price (58'900, then 33'000 of 2023 over 31'000 of 2022); none last"
+    )
+    assert grid.names("&sort=basePrice:asc") == [TSI, QUATTRO, BASIS], "a version without a price stays last"
+    assert grid.names("&sort=productionFrom:asc") == [TSI, BASIS, QUATTRO], (
+        "2019, then Basis' model year 2021 (it has no start of its own), then 2021-03"
+    )
+    assert grid.names("&sort=productionTo:asc") == [TSI, BASIS, QUATTRO], (
+        "2023; still produced has no end: last, then by model (Muster, Prüfling)"
+    )
+    assert grid.names("&sort=fuelType:asc,variant:desc") == [QUATTRO, BASIS, TSI], "diesel before petrol (the codes)"
+    assert grid.names("&sort=variant:asc") == [TSI, QUATTRO, BASIS]
+    assert grid.names("&sort=modelGroup:desc") == [TSI, QUATTRO, BASIS], "Prüfling before Muster, then by version"
+    assert grid.names("&sort=gears:asc") == [BASIS, TSI, QUATTRO]
+
+    rows = {v["variantName"]: v for v in grid("&sort=productionFrom:asc").json()["items"]}
+    assert [rows[n]["modelYearFrom"] for n in (TSI, BASIS, QUATTRO)] == [2019, 2021, 2021], "the cells read as sorted"
+    assert rows[TSI]["modelYearTo"] == 2023 and rows[QUATTRO]["modelYearTo"] is None
+
+
+def test_the_new_column_filters_find_what_the_cells_show(grid):
+    assert grid.names("&filter=basePrice:atLeast:40000") == [QUATTRO]
+    assert grid.names("&filter=basePrice:between:30000.00,35000.00") == [TSI]
+    assert grid.names("&filter=ps:lessThan:100") == [BASIS]
+    assert grid.names("&filter=productionFrom:between:2019,2020") == [TSI]
+    assert grid.names("&filter=productionTo:equals:2023") == [TSI]
+    assert grid.names("&filter=typeApprovals:contains:2ab112") == [TSI], "one number of the list, in any case"
+    assert grid.names("&filter=variant:contains:tdi") == [QUATTRO]
+    assert grid.names("&filter=modelGroup:equals:muster") == [BASIS]
+    assert grid.names("&filter=fuelType:equals:diesel") == [QUATTRO], "a canonical value, through the code map"
+    assert grid.names("&filter=brand:contains:test") == [BASIS, TSI, QUATTRO], "the page's brand, every row"
+    assert grid.names("&filter=brand:contains:other") == []
+    assert grid.names("&filter=gears:atLeast:6&filter=fuelType:equals:petrol") == [TSI], "filters are ANDed"
+
+
+def test_a_column_filter_is_anded_with_the_scope_the_search_and_the_older_parameters(grid):
+    assert grid.names("&filter=fuelType:equals:petrol&q=basis") == [BASIS]
+    assert grid.names("&filter=ps:atLeast:100&kwMin=120") == [QUATTRO]
+    assert grid.names(f"&filter=ps:atLeast:100&modelGroupKey={fix.DEMO_MODEL_GROUP_KEY}&yearMax=2020") == [TSI]
+
+
+def _every_offered_condition() -> list[tuple[str, str, str]]:
+    samples = {"text": "a", "number": "1", "money": "1.00"}
+    text_set = '%5B%22a%22%5D'  # ["a"], a text set is a JSON array (ADR-377)
+    cases = []
+    for spec in catalogue_variant_columns():
+        for operator in spec.allowed_operators:
+            if operator == "isEmpty":
+                cases.append((spec.api_name, operator, ""))
+                continue
+            value = "1,2" if operator == "between" and spec.value_type == "number" else samples[spec.value_type]
+            if operator == "in":
+                value = text_set
+            if operator == "between" and spec.value_type == "money":
+                value = "1.00,2.00"
+            if spec.api_name in ("fuelType", "bodyStyle", "transmission"):
+                value = {"fuelType": "diesel", "bodyStyle": "estate", "transmission": "manual"}[spec.api_name]
+            if spec.api_name == "drivetrain":
+                value = "awd"
+            cases.append((spec.api_name, operator, value))
+    return cases
+
+
+@pytest.mark.parametrize(("field", "operator", "value"), _every_offered_condition())
+def test_every_offered_condition_is_applied(grid, field, operator, value):
+    query = f"&filter={field}:{operator}" + (f":{value}" if value else "")
+    answer = grid(query)
+    assert answer.status_code == 200, answer.text
+
+
+def test_what_the_grid_does_not_offer_is_the_users_422_before_the_tree_is_asked(client, grid):
+    for query, reason in (
+        ("&sort=trim:asc", "field_not_sortable"),
+        ("&sort=co2Gkm:desc", "field_not_sortable"),
+        ("&filter=trim:contains:x", "operator_not_allowed"),
+        ("&filter=fuelType:is:diesel", "operator_not_allowed"),
+        ("&filter=typeApprovals:equals:1AA001", "operator_not_allowed"),
+        ("&filter=nonsense:equals:1", "unknown_field"),
+        ("&filter=ps:atLeast:many", "invalid_filter_value"),
+    ):
+        answer = grid(query)
+        assert answer.status_code == 422, query
+        assert answer.json()["error"]["details"]["reason"] == reason, query
+    assert grid.session.fake.api_requests_to(TREE_PATH) == []
+
+    no_connection = client.get(
+        f"/v1/catalogue/variants?brand={BRAND}&filter=nonsense:equals:1", headers=_bearer(uuid.uuid4())
+    )
+    assert no_connection.status_code == 422, "checked before the Betrieb's provider is looked at"
+
+
+def test_a_coded_value_the_code_map_lacks_is_the_users_422(grid):
+    answer = grid("&filter=fuelType:equals:nonsense")
+    assert answer.status_code == 422
+    assert answer.json()["error"]["details"]["reason"] == "catalogue_filter_value_unknown"

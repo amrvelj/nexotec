@@ -26,7 +26,7 @@ from app.integration.services import resilience
 from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot
 from app.vehicle.schemas.catalogue import CatalogueBrowseMode, CatalogueBrowseState
 from app.vehicle.services import catalogue_browse, catalogue_tree
-from app.vehicle.services.catalogue_browse import BrowseSort, VariantFilters
+from app.vehicle.services.catalogue_browse import VariantFilters
 from tests import identapi_fixtures as fix
 from tests import identapi_support as fx
 from tests.identapi_support import FakeAutoi
@@ -72,7 +72,7 @@ def _many(n: int) -> dict:
 def _page(db_session, s, **over):
     args = {
         "tenant_id": s.connection.tenant_id, "actor_id": s.user.id, "vehicle_kind": KIND, "brand": BRAND,
-        "model_group_key": None, "filters": VariantFilters(), "sort": [], "page": 1,
+        "model_group_key": None, "filters": VariantFilters(), "sort": None, "page": 1,
     }
     args.update(over)
     return catalogue_browse.browse_variants(db_session, **args)
@@ -81,13 +81,13 @@ def _page(db_session, s, **over):
 def test_a_browse_page_asks_at_most_the_tree_and_a_fresh_tree_nothing(db_session, monkeypatch):
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={fix.TREE_PATH: _many(37)}))
 
-    first = _page(db_session, s, sort=[BrowseSort("kw", True)])
+    first = _page(db_session, s, sort="kw:desc")
     assert first.state is CatalogueBrowseState.OK and (first.total, first.next_page) == (37, 2)
     assert len(_catalogue_requests(s.fake)) == 1 and _tree_rows(db_session) == 1, "an absent tree: one request, one row"
 
     _page(db_session, s, page=2)
     _page(db_session, s, filters=VariantFilters(numeric_min={"kw": 80}, q="Version"))
-    _page(db_session, s, model_group_key=fix.DEMO_MODEL_GROUP_KEY, sort=[BrowseSort("doors", False)])
+    _page(db_session, s, model_group_key=fix.DEMO_MODEL_GROUP_KEY, sort="doors:asc")
     assert len(_catalogue_requests(s.fake)) == 1, "a fresh tree: another page, filter, sort or scope sends nothing"
 
     for snapshot in db_session.scalars(select(CatalogueTreeSnapshot)).all():
@@ -137,7 +137,7 @@ def test_the_filtered_variant_list_and_its_distinct_facets_are_never_requested(d
     catalogue_browse.list_brands(db_session, **scope)
     catalogue_browse.list_model_groups(db_session, brand=BRAND, mode=CatalogueBrowseMode.BUILD, **scope)
     _page(db_session, s, filters=VariantFilters(coded={"fuelType": "diesel"}, numeric_max={"doors": 5}, q="Version"))
-    _page(db_session, s, page=2, sort=[BrowseSort("kw", True)])
+    _page(db_session, s, page=2, sort="kw:desc")
     catalogue_browse.compute_facets(db_session, brand=BRAND, model_group_key=fix.DEMO_MODEL_GROUP_KEY, **scope)
 
     paths = [r.path for r in _catalogue_requests(s.fake)]
@@ -185,7 +185,7 @@ def test_an_unscoped_variant_query_is_refused_before_anything_is_sent(db_session
     with pytest.raises(UnprocessableEntityError):
         catalogue_browse.browse_variants(
             db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind=KIND, brand=None,
-            model_group_key=None, filters=VariantFilters(), sort=[], page=1,
+            model_group_key=None, filters=VariantFilters(), page=1,
         )
     assert s.fake.api_requests() == []
 
@@ -194,7 +194,7 @@ def test_a_betrieb_without_a_connection_sends_nothing(db_session, monkeypatch):
     s = _connected(db_session, monkeypatch, FakeAutoi())
     result = catalogue_browse.browse_variants(
         db_session, tenant_id=uuid.uuid4(), actor_id=None, vehicle_kind=KIND, brand=BRAND, model_group_key=None,
-        filters=VariantFilters(), sort=[], page=1,
+        filters=VariantFilters(), page=1,
     )
     assert result.state is CatalogueBrowseState.NOT_CONFIGURED and result.rows == []
     assert s.fake.api_requests() == []
