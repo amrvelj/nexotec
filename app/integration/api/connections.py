@@ -115,8 +115,12 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
 
 @router.get("/integrations/connections", response_model=ConnectionPage)
 def list_connections(
-    tenant_id: uuid.UUID | None = Query(default=None),
-    provider_code: str | None = Query(default=None),
+    # KAN-477: camelCase, like every query parameter; the snake_case names shipped first keep
+    # working (hidden from the schema), the camelCase one wins when both are sent (KAN-1239).
+    tenant_id_param: uuid.UUID | None = Query(default=None, alias="tenantId"),
+    provider_code_param: str | None = Query(default=None, alias="providerCode"),
+    legacy_tenant_id: uuid.UUID | None = Query(default=None, alias="tenant_id", include_in_schema=False),
+    legacy_provider_code: str | None = Query(default=None, alias="provider_code", include_in_schema=False),
     category: str | None = Query(default=None),
     status: ConnectionStatus | None = Query(default=None),
     q: str | None = Query(
@@ -133,6 +137,8 @@ def list_connections(
     # Non-platform_admin: always own tenant, the `tenant_id` query param
     # (if any) is ignored — never let a manager widen their own read by
     # supplying someone else's tenant_id.
+    tenant_id = tenant_id_param if tenant_id_param is not None else legacy_tenant_id
+    provider_code = provider_code_param if provider_code_param is not None else legacy_provider_code
     effective_tenant_id = tenant_id if _is_platform_admin(principal) else principal.tenant_id
     sort_fields = parse_sort(sort, allowed=CONNECTION_SORT_FIELDS) or _DEFAULT_CONNECTION_SORT
     params = SortPageParams(

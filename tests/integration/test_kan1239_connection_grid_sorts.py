@@ -314,3 +314,34 @@ def test_the_search_combines_with_the_sort_paging_and_count(client, db_session, 
     expected = [by_label[label] for label in order]
 
     assert _search(client, " ag ", sort=f"dealershipLabel:{direction}", limit=1) == (expected, 2)
+
+
+# KAN-477: the endpoint was touched (KAN-1239), so its two snake_case filters gain their camelCase
+# names; the snake_case ones shipped first keep working, hidden from the schema.
+@pytest.mark.parametrize(
+    ("camel", "legacy"), [("tenantId", "tenant_id"), ("providerCode", "provider_code")]
+)
+def test_the_tenant_and_provider_filters_answer_to_both_spellings(client, grid, camel, legacy):
+    rows, dealerships = grid["rows"], grid["dealerships"]
+    value = str(dealerships["arni"].id) if camel == "tenantId" else "kan1239_c"
+    expected = [str(rows["arni"].id)] if camel == "tenantId" else [str(rows["beta"].id)]
+    for name in (camel, legacy):
+        response = client.get(URL, params={name: value}, headers=platform_admin_headers())
+        assert response.status_code == 200, response.text
+        assert [item["id"] for item in response.json()["items"]] == expected, name
+
+
+def test_the_camel_case_filter_wins_over_the_legacy_one(client, grid):
+    rows, dealerships = grid["rows"], grid["dealerships"]
+    params = {"tenantId": str(dealerships["arni"].id), "tenant_id": str(dealerships["zurich"].id)}
+    response = client.get(URL, params=params, headers=platform_admin_headers())
+    assert [item["id"] for item in response.json()["items"]] == [str(rows["arni"].id)]
+
+
+def test_only_the_camel_case_names_are_in_the_schema():
+    from app.main import app
+
+    operation = app.openapi()["paths"]["/v1/integrations/connections"]["get"]
+    names = {p["name"] for p in operation["parameters"] if p["in"] == "query"}
+    assert {"tenantId", "providerCode"} <= names
+    assert not {"tenant_id", "provider_code"} & names

@@ -49,6 +49,8 @@ const CONNECTIONS_SORT_PARAM = 'connectionsSort'
  * sync board that stood below it was retired by KAN-497 with the full
  * catalogue download it reported on (KAN-485).
  */
+const SEARCH_MAX_LENGTH = 200
+
 export function IntegrationPlatformView() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -98,7 +100,9 @@ export function IntegrationPlatformView() {
   const sortParam = sortSpecToQueryParam(sort)
   // KAN-1239: the search runs on the server too (`q`: the name, the
   // provider, the Betrieb), so it finds a connection not loaded yet.
-  const searchTerm = debouncedQuery.trim()
+  // The endpoint takes at most 200 characters (`q`'s max_length); a longer paste searches its start
+  // rather than failing the grid with a 422.
+  const searchTerm = debouncedQuery.trim().slice(0, SEARCH_MAX_LENGTH)
 
   const connectionsQuery = useInfiniteQuery({
     queryKey: ['integrations', 'connections', 'platform', { sort: sortParam ?? null, q: searchTerm }],
