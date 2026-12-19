@@ -21,8 +21,8 @@ Create Date: 2026-12-19 12:00:00.000000
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import context, op
 
+from alembic import context, op
 from app.core.types import UTCDateTime
 
 # revision identifiers, used by Alembic.

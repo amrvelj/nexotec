@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -96,13 +96,17 @@ export function IntegrationPlatformView() {
   const gridPrefs = useGridPreferences(CONNECTIONS_GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs, CONNECTIONS_SORT_PARAM)
   const sortParam = sortSpecToQueryParam(sort)
+  // KAN-1239: the search runs on the server too (`q`: the name, the
+  // provider, the Betrieb), so it finds a connection not loaded yet.
+  const searchTerm = debouncedQuery.trim()
 
   const connectionsQuery = useInfiniteQuery({
-    queryKey: ['integrations', 'connections', 'platform', { sort: sortParam ?? null }],
+    queryKey: ['integrations', 'connections', 'platform', { sort: sortParam ?? null, q: searchTerm }],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams()
       params.set('limit', '100')
       if (sortParam) params.set('sort', sortParam)
+      if (searchTerm) params.set('q', searchTerm)
       if (pageParam) params.set('cursor', pageParam)
       return api.get<IntegrationConnectionPage>(`/integrations/connections?${params.toString()}`)
     },
@@ -110,29 +114,9 @@ export function IntegrationPlatformView() {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   })
 
-  // KAN-1239: the search filters the rows in hand, so while a term is typed
-  // the grid loads the remaining pages and the search covers every
-  // connection, not only those loaded. Follow-up: a server-side search
-  // (`?q=`) once the endpoint moves onto the list-query layer (ADR-179).
-  const { hasNextPage, isFetchingNextPage, isError: connectionsFailed, fetchNextPage } = connectionsQuery
-  useEffect(() => {
-    if (debouncedQuery && hasNextPage && !isFetchingNextPage && !connectionsFailed) void fetchNextPage()
-  }, [debouncedQuery, hasNextPage, isFetchingNextPage, connectionsFailed, fetchNextPage])
-
-  const allConnections = useMemo(
+  const rows = useMemo(
     () => connectionsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [connectionsQuery.data]
-  )
-  const rows = useMemo(
-    () =>
-      debouncedQuery
-        ? allConnections.filter(
-            (c) =>
-              c.displayName.toLowerCase().includes(debouncedQuery.toLowerCase()) ||
-              c.providerCode.toLowerCase().includes(debouncedQuery.toLowerCase())
-          )
-        : allConnections,
-    [allConnections, debouncedQuery]
   )
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['integrations'] })
@@ -161,9 +145,9 @@ export function IntegrationPlatformView() {
         header: t('integrationsList.columns.dealership'),
         cell: ({ row }) =>
           row.original.tenantId
-            ? (dealershipNameById.get(row.original.tenantId) ?? row.original.tenantId)
+            ? (row.original.tenantLabel ?? dealershipNameById.get(row.original.tenantId) ?? row.original.tenantId)
             : t('integrationsList.platformScoped'),
-        // Sorted by the connection's copy of its Betrieb's name (KAN-1239).
+        // The connection's copy of its Betrieb's name, as it sorts (KAN-1239).
         meta: { sortField: 'dealershipLabel' },
       },
       {
@@ -251,7 +235,7 @@ export function IntegrationPlatformView() {
             onRetry={() => connectionsQuery.refetch()}
             total={null}
             totalIsEstimate={false}
-            isFiltered={debouncedQuery.length > 0}
+            isFiltered={searchTerm.length > 0}
             labels={dataGridLabels}
             emptyState={{
               icon: <Building2 size={24} />,

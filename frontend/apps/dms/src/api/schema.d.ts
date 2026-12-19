@@ -11100,6 +11100,8 @@ export interface components {
             status: components["schemas"]["ConnectionStatus"];
             /** Tenantid */
             tenantId: string | null;
+            /** Tenantlabel */
+            tenantLabel?: string | null;
             /**
              * Updatedat
              * Format: date-time
@@ -34313,6 +34315,8 @@ export interface operations {
                 provider_code?: string | null;
                 category?: string | null;
                 status?: components["schemas"]["ConnectionStatus"] | null;
+                /** @description Contains (case-insensitive): the connection's name, its provider's code or name, its Betrieb's name. */
+                q?: string | null;
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;

@@ -233,3 +233,84 @@ def test_an_unknown_sort_field_is_still_refused(client, grid):
     response = client.get(URL, params={"sort": "tenantId:asc"}, headers=platform_admin_headers())
     assert response.status_code == 422
     assert "dealershipLabel" in response.json()["error"]["details"]["allowed"]
+
+
+# --- the search runs on the server (KAN-1239 criterion 3) ------------------------------------
+
+
+def _search(client, q: str, *, sort: str | None = None, limit: int = 100) -> tuple[list[str], int]:
+    ids: list[str] = []
+    cursor = None
+    total = None
+    while True:
+        params = {"q": q, "limit": str(limit)}
+        if sort:
+            params["sort"] = sort
+        if cursor:
+            params["cursor"] = cursor
+        response = client.get(URL, params=params, headers=platform_admin_headers())
+        assert response.status_code == 200, response.text
+        body = response.json()
+        total = body["total"] if total is None else total
+        ids.extend(item["id"] for item in body["items"])
+        cursor = body["nextCursor"]
+        if not cursor:
+            return ids, total
+
+
+def test_the_response_carries_the_betrieb_label(client, grid):
+    rows = grid["rows"]
+    items = {item["id"]: item for item in client.get(URL, headers=platform_admin_headers()).json()["items"]}
+    assert items[str(rows["zurich"].id)]["tenantLabel"] == "Zürich Garage AG"
+    assert items[str(rows["platform"].id)]["tenantLabel"] is None
+
+
+def test_the_search_matches_the_name_case_insensitively(client, grid):
+    rows = grid["rows"]
+    assert _search(client, "ÉCHELLE") == ([str(rows["beta"].id)], 1)
+    assert _search(client, "elt") == ([str(rows["zurich"].id)], 1)
+
+
+def test_the_search_matches_the_providers_code_and_name(client, db_session, grid):
+    rows = grid["rows"]
+    ids, total = _search(client, "kan1239_A", sort="createdAt:asc")
+    assert (ids, total) == ([str(rows["arni"].id), str(rows["platform"].id)], 2)
+    provider = db_session.query(IntegrationProvider).filter_by(provider_code="kan1239_c").one()
+    provider.display_name = "Marktplatz Ost"
+    db_session.commit()
+    assert _search(client, "markt") == ([str(rows["beta"].id)], 1)
+
+
+def test_the_search_matches_the_betriebs_label(client, grid):
+    rows = grid["rows"]
+    assert _search(client, "ärni") == ([str(rows["arni"].id)], 1)
+    assert _search(client, "garage ag") == ([str(rows["zurich"].id)], 1)
+
+
+def test_a_blank_search_filters_nothing(client, grid):
+    assert len(_search(client, "   ")[0]) == 4
+    assert len(_search(client, "")[0]) == 4
+
+
+def test_like_wildcards_in_the_search_are_matched_literally(client, db_session, grid):
+    rows = grid["rows"]
+    # `_` would match any character and `%` anything: "kan1239_" names all three providers either way,
+    # so the literal test is on names that differ only there.
+    rows["zurich"].display_name = "100% Delta"
+    rows["arni"].display_name = "alpha_1"
+    db_session.commit()
+    assert _search(client, "%") == ([str(rows["zurich"].id)], 1)
+    assert _search(client, "a_1") == ([str(rows["arni"].id)], 1)
+    assert _search(client, "a%1")[0] == []
+
+
+@pytest.mark.parametrize("direction", ["asc", "desc"])
+def test_the_search_combines_with_the_sort_paging_and_count(client, db_session, grid, direction):
+    rows = grid["rows"]
+    # "ag" is in two Betrieb labels («Zürich Garage AG», «Ärni Auto AG») and in no other column.
+    matching = [rows["zurich"], rows["arni"]]
+    order = text_sort_order(db_session, [r.tenant_label for r in matching], descending=direction == "desc")
+    by_label = {r.tenant_label: str(r.id) for r in matching}
+    expected = [by_label[label] for label in order]
+
+    assert _search(client, " ag ", sort=f"dealershipLabel:{direction}", limit=1) == (expected, 2)

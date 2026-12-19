@@ -13,12 +13,13 @@ import { IntegrationPlatformView } from './IntegrationPlatformView'
 // there: every column's header sends `sort=` to `GET /integrations/connections`
 // and writes it to the URL under the grid's own key (ADR-056); the sort is
 // part of the query key, so a new sort reads from the first page. The search
-// still filters the rows in hand, so while a term is typed the grid loads the
-// remaining pages: a connection not yet loaded is found too.
+// runs on the server too (`q=`), so it finds a connection not loaded yet, and
+// the grid shows what the server answered. The «Betrieb» cell shows the
+// connection's stored copy of its Betrieb's name, the value it sorts by.
 
 // A viewport of five rows: the grid's own prefetch (within ten rows of the
-// end) stays quiet while the first page holds thirty, so only the search
-// can be what reads the second page.
+// end) stays quiet while the first page holds thirty, so the second page is
+// never read behind the test's back.
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
     const size = estimateSize()
@@ -41,7 +42,7 @@ const PROVIDER = {
 
 const connection = (id: string, displayName: string) =>
   ({
-    id, tenantId: 'dealership-1', providerId: 'prov-1', providerCode: 'auto_i_dat', displayName,
+    id, tenantId: 'dealership-1', tenantLabel: 'Garage Muster AG', providerId: 'prov-1', providerCode: 'auto_i_dat', displayName,
     environment: 'sandbox', status: 'connected', enabled: true, config: {}, lastVerifiedAt: null, lastError: null,
     secretSlots: [{ slot: 'client_secret', rotatedAt: null }], version: 1,
   }) as unknown as IntegrationConnectionRead
@@ -50,7 +51,8 @@ const FIRST = connection('conn-1', 'auto-i-dat Garage Nord')
 const FIRST_PAGE = [FIRST, ...Array.from({ length: 29 }, (_, i) => connection(`conn-f${i}`, `Garage ${i}`))]
 const LATER = connection('conn-2', 'Zeta Marktplatz')
 
-/** Two pages: the second is read only when asked for by its cursor. */
+/** Two pages: the second is read only when asked for by its cursor. A
+ * search answers what the server would: here, the one later connection. */
 function install() {
   return installFakeBackend([
     { match: /^\/dealerships/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
@@ -59,7 +61,9 @@ function install() {
       method: 'GET',
       match: LIST,
       handler: (request) =>
-        request.url.searchParams.get('cursor') === 'page-2'
+        request.url.searchParams.get('q')
+          ? { items: [LATER], nextCursor: null, total: 1, totalIsEstimate: false }
+          : request.url.searchParams.get('cursor') === 'page-2'
           ? { items: [LATER], nextCursor: null, total: 2, totalIsEstimate: false }
           : { items: FIRST_PAGE, nextCursor: 'page-2', total: 31, totalIsEstimate: false },
     },
@@ -130,16 +134,29 @@ describe('IntegrationPlatformView — sorted on the server, searched across ever
     expect(header('integrationsList.columns.status').getAttribute('aria-sort')).toBe('descending')
   })
 
-  it('typing a search loads the remaining pages, so a connection not yet loaded is found', async () => {
+  it('typing a search sends q= and shows what the server answered', async () => {
     const backend = install()
-    renderWithProviders(<IntegrationPlatformView />, { route: '/platform/providers' })
+    renderWithProviders(<IntegrationPlatformView />, { route: '/platform/providers?connectionsSort=status:asc' })
     await screen.findByText('auto-i-dat Garage Nord')
-    expect(backend.callsTo(LIST, 'GET').filter((c) => c.params.get('cursor') === 'page-2')).toEqual([])
 
-    await userEvent.type(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder')), 'zeta')
+    await userEvent.type(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder')), ' zeta ')
 
     expect(await screen.findByText('Zeta Marktplatz')).toBeInTheDocument()
-    expect(backend.callsTo(LIST, 'GET').filter((c) => c.params.get('cursor') === 'page-2')).toHaveLength(1)
+    const searched = backend.callsTo(LIST, 'GET').filter((c) => c.params.get('q') !== null)
+    expect(searched.at(-1)?.params.get('q')).toBe('zeta')
+    // With the sort, from the first page; no page is read to filter in the browser.
+    expect(searched.at(-1)?.params.get('sort')).toBe('status:asc')
+    expect(searched.at(-1)?.params.get('cursor')).toBeNull()
+    expect(backend.callsTo(LIST, 'GET').filter((c) => c.params.get('cursor') === 'page-2')).toEqual([])
     expect(screen.queryByText('auto-i-dat Garage Nord')).not.toBeInTheDocument()
+  })
+
+  it('the Betrieb cell shows the stored label the column sorts by', async () => {
+    install()
+    renderWithProviders(<IntegrationPlatformView />, { route: '/platform/providers' })
+    await screen.findByText('auto-i-dat Garage Nord')
+
+    expect(screen.getAllByText('Garage Muster AG').length).toBeGreaterThan(0)
+    expect(screen.queryByText('dealership-1')).not.toBeInTheDocument()
   })
 })

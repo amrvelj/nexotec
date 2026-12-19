@@ -41,8 +41,8 @@ from app.integration.schemas.connection import (
     UsageCounterRead,
     UsageRead,
 )
+from app.integration.services import connection_list, delivery_reports, gateway
 from app.integration.services import connections as connection_service
-from app.integration.services import delivery_reports, gateway
 from app.integration.services import providers as provider_service
 from app.integration.services.account_identifier import account_identifier
 
@@ -89,6 +89,7 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
         provider_code=provider.provider_code,
         scope=connection.scope,
         tenant_id=connection.tenant_id,
+        tenant_label=connection.tenant_label,
         display_name=connection.display_name,
         environment=connection.environment,
         config=connection.config,
@@ -118,6 +119,11 @@ def list_connections(
     provider_code: str | None = Query(default=None),
     category: str | None = Query(default=None),
     status: ConnectionStatus | None = Query(default=None),
+    q: str | None = Query(
+        default=None,
+        max_length=200,
+        description="Contains (case-insensitive): the connection's name, its provider's code or name, its Betrieb's name.",
+    ),
     sort: str | None = Query(default=None),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
@@ -132,8 +138,14 @@ def list_connections(
     params = SortPageParams(
         limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields
     )
-    rows, next_cursor, total, total_is_estimate = connection_service.list_connections(
-        db, tenant_id=effective_tenant_id, provider_code=provider_code, category=category, status=status, params=params
+    rows, next_cursor, total, total_is_estimate = connection_list.list_connections(
+        db,
+        tenant_id=effective_tenant_id,
+        provider_code=provider_code,
+        category=category,
+        status=status,
+        params=params,
+        q=q,
     )
     return ConnectionPage(
         items=[_connection_read(db, r) for r in rows],
