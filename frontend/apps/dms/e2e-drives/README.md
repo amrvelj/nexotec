@@ -92,6 +92,12 @@ reads that folder too.
   looks at each step's screenshot and files what it finds straight into the Backlog (KAN-1177,
   `.claude/skills/staging-nightly/`). A run that uses the Betrieb up leaves it asked for its reset,
   so the next run, the nightly one or the robot after each merge (KAN-1171), finds a fresh one.
+- One drive is a tour, not a working day: `slice1-every-screen` opens every screen of slice 1 once
+  (section 4 of the slice page: D1 to D21, PL1 to PL4, P1 and P2 on a phone-sized window, the
+  administration screens and the sidebar), each step titled with the screen's name, so its record holds
+  one screenshot per screen for a person to look at (KAN-1010 criterion 5, the hand run). The slice-1
+  index names the step of each screen (`SCREENS`) and fails when a screen of section 4 has none. It
+  proves no check; what the look found is on the ticket, each defect a ticket of its own.
 - What each drive covers of slice 1's checks is listed in that slice's index,
   `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
   Slice 2's drives are listed in its index, `tests/aftersales_slice2_checks.py` (`DRIVES`), held by
