@@ -176,6 +176,7 @@ WORKSHOP_DAY = DRIVE + "slice1-workshop-day.drive.ts::Ein Werkstatttag: vom Auft
 CUSTOMER_ANSWERS = DRIVE + "slice1-customer-answers.drive.ts::Der Kunde antwortet: ja, nein und eine Ergänzung"
 REFUSALS = DRIVE + "slice1-refusals.drive.ts::Was abgelehnt wird: der Schalter versucht, was nicht geht"
 HANDOVER_PAYMENT = DRIVE + "slice1-handover-payment.drive.ts::Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab"
+TWO_PEOPLE = DRIVE + "slice1-two-people.drive.ts::Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die Verkäuferin ohne Werkstatt"
 
 DRIVES: dict[int, list[str]] = {
     # A new order shows its number «SA-…» and «Entwurf».
@@ -199,8 +200,13 @@ DRIVES: dict[int, list[str]] = {
     # No «CHF» on the technician's phone, from the search to «Fertig» (not: his jobs of today, which
     # needs a booking).
     25: [WORKSHOP_DAY],
-    # «Fertig» ends his running clock (not: with a colleague clocked on it).
-    28: [WORKSHOP_DAY],
+    # «Fertig» ends his running clock; with a colleague still stamped in, the phone first asks, naming the
+    # colleague, and confirmed it ends both clocks (not: that the colleague is told).
+    28: [WORKSHOP_DAY, TWO_PEOPLE],
+    # Somebody who stamped in on the order is not its checker without a reason: the dialog says so, saving
+    # without one is refused with the screen's sentence, and with one the check reads «Selbstkontrolle»
+    # with its reason (ruling 227; not: that a person who never stamped in checks it plainly).
+    33: [TWO_PEOPLE],
     # «Nicht bestanden» needs a note; with it the order is back in work, marked «Kontrolle nicht bestanden»
     # (not: still listed after a later pass).
     34: [REFUSALS],
@@ -214,6 +220,10 @@ DRIVES: dict[int, list[str]] = {
     38: [HANDOVER_PAYMENT],
     # No handover is offered before «Rechnungsbereit» (not: a second order of the stay holding it back).
     39: [REFUSALS],
+    # A role without workshop orders - the seller - sees no order in «Aufträge», cannot start one, and the
+    # order's own address shows her nothing of it (not: a Betrieb without the module, which the test
+    # Betrieb cannot show - it is one Betrieb with every module; not: the technician's refusals at the desk).
+    42: [TWO_PEOPLE],
     # A package from the catalogue brings its labour with its time, priced at the category's rate (the
     # seed's «Mechanik»; not: that the rate of that day wins over an older one).
     44: [WORKSHOP_DAY],
