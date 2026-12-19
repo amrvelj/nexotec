@@ -28,12 +28,15 @@ from app.platform.organisation.services import location as location_service
 @dataclasses.dataclass(frozen=True)
 class DealershipSummary:
     """A Betrieb as another context reads it: its id, its dealer group (a
-    contact is group-scoped, ADR-014) and the VAT rate its documents and the
-    notional input tax print with (None until the Betrieb sets it)."""
+    contact is group-scoped, ADR-014), the VAT rate its documents and the
+    notional input tax print with (None until the Betrieb sets it), and its
+    legal name — the label another context copies beside the id (rule 2;
+    KAN-1239: a connection's «Betrieb»)."""
 
     id: uuid.UUID
     dealer_group_id: uuid.UUID
     vat_rate: Decimal | None
+    legal_name: str
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,7 +53,9 @@ def get_dealership_or_404(db: Session, dealership_id: uuid.UUID) -> DealershipSu
     """The Betrieb by id, a 404 when there is none."""
 
     row = dealership_service.get_dealership_or_404(db, dealership_id)
-    return DealershipSummary(id=row.id, dealer_group_id=row.dealer_group_id, vat_rate=row.vat_rate)
+    return DealershipSummary(
+        id=row.id, dealer_group_id=row.dealer_group_id, vat_rate=row.vat_rate, legal_name=row.legal_name
+    )
 
 
 def get_dealership_cash_rounding(db: Session, dealership_id: uuid.UUID) -> Decimal:

@@ -307,10 +307,15 @@ def create_connection(
     if existing is not None:
         raise _duplicate_connection(data, provider.provider_code, resolved_tenant_id)
 
+    # KAN-1239: rule 2's copy of the Betrieb's name (`dealership_labels.py`), imported here
+    # for the reason `_bind_location` gives: platform's door must not load with the adapters.
+    from app.integration.services.dealership_labels import tenant_label_columns
+
     connection = IntegrationConnection(
         provider_id=provider.id,
         scope=data.scope,
         tenant_id=resolved_tenant_id,
+        **tenant_label_columns(db, resolved_tenant_id),
         display_name=data.display_name,
         environment=data.environment,
         config=data.config,

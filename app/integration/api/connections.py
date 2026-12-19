@@ -49,8 +49,18 @@ from app.integration.services.account_identifier import account_identifier
 router = APIRouter(tags=["integrations"], route_class=IdempotentRoute)
 settings = get_settings()
 
+# KAN-1239 (U-10: every column sorts on the server): one field per column of
+# the platform's connection grid. «Betrieb» sorts by the connection's copy of
+# its Betrieb's legal name (rule 2, `tenant_label`; a platform-scoped row has
+# none and sorts last), «Anbieter» by the provider's code (byte order, a code),
+# environment and status by their stored value.
 CONNECTION_SORT_FIELDS: dict[str, object] = {
+    "dealershipLabel": IntegrationConnection.tenant_label,
     "displayName": IntegrationConnection.display_name,
+    "providerCode": IntegrationConnection.grid_provider_code,  # type: ignore[attr-defined]
+    "environment": IntegrationConnection.environment,
+    "status": IntegrationConnection.status,
+    "lastVerifiedAt": IntegrationConnection.last_verified_at,
     "updatedAt": IntegrationConnection.updated_at,
     "createdAt": IntegrationConnection.created_at,
 }

@@ -31,7 +31,9 @@ root `app/status_registry.py` — platform never imports it.
 
 `refresh_location_labels` / `oldest_location_label_age_seconds` (KAN-222)
 are the nightly refresh of a connection's copy of its location's name and its
-age gauge, which the worker registers and records like every label refresh.
+age gauge, which the worker registers and records like every label refresh;
+`refresh_dealership_labels` / `oldest_dealership_label_age_seconds`
+(KAN-1239) the same for its copy of its Betrieb's name.
 
 No mapped class leaves through this door (KAN-123): `get_enabled_connection`
 answers a `ConnectionRef` (the connection's id and its Betrieb), which
@@ -146,6 +148,10 @@ from app.integration.services.connection_refs import (
 )
 from app.integration.services.connections import MARKETPLACE_PUBLISH_CAPABILITY
 from app.integration.services.data_export import IntegrationExporter
+from app.integration.services.dealership_labels import (
+    oldest_dealership_label_age_seconds,
+    refresh_dealership_labels,
+)
 from app.integration.services.gateway import (
     ConnectionDisabledError,
     UnknownProviderError,
@@ -246,7 +252,9 @@ __all__ = [
     "latest_deliveries",
     "marketplace_refuses_vehicle_kind",
     "message_delivery_recipient_reference_check",
+    "oldest_dealership_label_age_seconds",
     "oldest_location_label_age_seconds",
+    "refresh_dealership_labels",
     "refresh_location_labels",
     "refuse_unless_allowed",
     "register_mail_grant_revokers",
