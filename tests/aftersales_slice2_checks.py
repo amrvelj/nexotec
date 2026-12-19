@@ -9,11 +9,15 @@ ticket that owns it and the test that proves it, and a check without an owner fa
   proves its share.
 - `PROOFS`: per ticket and check, the tests that prove that ticket's share
   (`path::test_function`). A row is added by the pull request that builds the rule.
+- `DRIVES` (KAN-1010): per check, the recorded test drives that show it on the screen on staging
+  (`frontend/apps/dms/e2e-drives/`), each with what it shows and what not. A drive adds to a
+  check's proofs and never stands in for them.
 - `BUILT`: the tickets whose work is merged. For each of them every check it owns has a proof
   or a sentence in `NOT_THIS_TICKET` why the check has nothing to prove there (a ticket
   without a screen has no check 152).
 
-`tests/architecture/test_aftersales_slice2_checks.py` holds the index to that. AS2-10 (KAN-969)
+`tests/architecture/test_aftersales_slice2_checks.py` holds the index to that, and holds `DRIVES`: a
+named drive must be there, and a check a drive shows must have a proof in `PROOFS`. AS2-10 (KAN-969)
 closes it: «the index complete». Checks of slice 1 that slice 2's tickets touch (5, 6, 50 to
 54) are slice 1's and not in this index.
 

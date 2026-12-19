@@ -42,8 +42,9 @@ const CHF = String.raw`CHF [\d'’]+\.\d{2}`
 
 test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({ page, phone }, testInfo) => {
   const vin = runVin(Date.now())
-  // An article of the run's own: its number and name carry the run's digits.
-  const runId = vin.slice(-6)
+  // An article of the run's own: its number and name carry the run's eleven digits (records.ts), so
+  // a second run before the reset never meets the first one's article.
+  const runId = vin.slice(-11)
   const articleNumber = `WB-${runId}`
   const articleName = `Wischerblatt-Set ${runId}`
   const main = page.getByRole('main')
@@ -138,11 +139,12 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await phone.getByRole('button', { name: new RegExp(`${orderNumber} ${PACKAGE}`) }).click()
     await expect(phone.getByRole('heading', { name: PACKAGE })).toBeVisible()
     await expect(phone.getByText(`${vin} · ${orderNumber}`)).toBeVisible()
-    // Check 124: the part of the job, our number and the quantity in its unit.
-    await expect(phone.getByText('Teile', { exact: true })).toBeVisible()
-    await expect(phone.getByText(articleName, { exact: true })).toBeVisible()
-    await expect(phone.getByText(articleNumber, { exact: true })).toBeVisible()
-    await expect(phone.getByText('2 Stück', { exact: true })).toBeVisible()
+    // Check 124: the «Teile» card lists the part of the job, our number and the quantity in its unit.
+    const parts = phone.getByTestId('workshop-parts')
+    await expect(parts.getByText('Teile', { exact: true })).toBeVisible()
+    await expect(parts.getByText(articleName, { exact: true })).toBeVisible()
+    await expect(parts.getByText(articleNumber, { exact: true })).toBeVisible()
+    await expect(parts.getByText('2 Stück', { exact: true })).toBeVisible()
     // Check 152: no price on the technician's phone.
     await expect(phone.getByText(/CHF/)).toHaveCount(0)
   })
