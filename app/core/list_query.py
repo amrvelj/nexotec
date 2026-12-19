@@ -31,7 +31,10 @@ the request withholds, KAN-872), never a silent ignore.
 
 **Scope is the caller's, and mandatory** (rule 7): `run_list_query` takes
 the entity's scope predicates as a required, non-empty argument and this
-module never names a tenant or a group column. Relative and absolute dates
+module never names a tenant or a group column. The one list that spans
+every Betrieb — read by Nexotec platform staff only — names that scope
+instead of passing none: `platform_staff_scope(principal)` (KAN-1231), which
+refuses a principal without `platform_admin`; never an ambient relaxation. Relative and absolute dates
 resolve on the server in the session time zone (`app.core.relative_dates`).
 
 **Cursor** (KAN-182 kept): `app.core.sorting` mints and decodes the keyset
@@ -50,13 +53,15 @@ import decimal
 import enum as _enum
 import json
 import re
+import uuid
 from collections.abc import Callable, Sequence
 from typing import Any, Literal
 
 from sqlalchemy import Column, ColumnElement, Select, and_, false, func, or_, true
 from sqlalchemy.orm import Session
 
-from app.core.errors import UnprocessableEntityError
+from app.core.auth import AccessRole, Principal
+from app.core.errors import ForbiddenError, UnprocessableEntityError
 from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
 from app.core.private_figures import PrivateFigure
 from app.core.relative_dates import start_of_current_period, start_of_day, start_of_day_days_ago, today_in_session_zone
@@ -640,22 +645,55 @@ def parse_list_query(
     )
 
 
+_STAFF_SCOPE_TOKEN = object()
+
+
+@dataclasses.dataclass(frozen=True)
+class PlatformStaffScope:
+    """KAN-1231: the scope of a list that spans every Betrieb, read by Nexotec
+    platform staff only (the platform-wide support-session log, FR-A-15). It
+    adds no predicate, so it is never made from a request's data: only
+    `platform_staff_scope` makes one, from a principal holding `platform_admin`.
+    A tenant-scoped list passes its predicates, as before."""
+
+    staff_user_id: uuid.UUID
+    _token: object = dataclasses.field(repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._token is not _STAFF_SCOPE_TOKEN:
+            raise ValueError("a platform staff scope is made by platform_staff_scope(principal)")
+
+
+def platform_staff_scope(principal: Principal) -> PlatformStaffScope:
+    """Every Betrieb's rows, for a principal holding `platform_admin`; anyone
+    else is refused (403) — the route's own gate stays the first one."""
+
+    if AccessRole.PLATFORM_ADMIN not in principal.roles:
+        raise ForbiddenError("Only platform staff read a list across every business.")
+    return PlatformStaffScope(staff_user_id=principal.user_id, _token=_STAFF_SCOPE_TOKEN)
+
+
 def run_list_query(
     db: Session,
     stmt: Select,
     *,
     model: type,
-    scope: Sequence[ColumnElement[bool]],
+    scope: Sequence[ColumnElement[bool]] | PlatformStaffScope,
     query: ListQuery,
     count_threshold: int,
 ) -> tuple[list[Any], str | None, int, bool]:
     """The page, the next cursor, the capped count and whether it is an
     estimate. `scope` is the entity's own tenant (or group) predicates — a
-    required, non-empty argument: no list runs unscoped."""
+    required, non-empty argument: no list runs unscoped — or, for a list
+    that spans every Betrieb, the named `PlatformStaffScope` (KAN-1231)."""
 
-    if not scope:
+    if isinstance(scope, PlatformStaffScope):
+        predicates: Sequence[ColumnElement[bool]] = ()
+    elif not scope:
         raise ValueError("a list query runs inside its scope (rule 7)")
-    stmt = stmt.where(*scope, *filter_clauses(query.filters))
+    else:
+        predicates = scope
+    stmt = stmt.where(*predicates, *filter_clauses(query.filters))
     total, is_estimate = count_capped(db, stmt, threshold=count_threshold)
     params = SortPageParams(
         limit=query.limit, cursor=decode_cursor_for_sort(query.cursor, query.sort_fields), sort_fields=query.sort_fields

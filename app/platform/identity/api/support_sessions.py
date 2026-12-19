@@ -3,19 +3,20 @@ log (PR 5) — the Betrieb's own for its manager, every Betrieb's for platform
 staff. The record only — the token that acts for the user is PR 3
 (`services/support_sessions.py`)."""
 
+import datetime as dt
 import uuid
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.core.auth import AccessRole, Principal, get_current_principal, require_access_role
+from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ForbiddenError
 from app.core.idempotent_route import IdempotentRoute
 from app.core.impersonation import refuse_under_impersonation
-from app.core.pagination import PageParams, SortPageParams, decode_cursor
+from app.core.list_query import GridSchemaRead, ListQuery, Registry, parse_list_query, platform_staff_scope
 from app.core.permissions import require_read
-from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.core.tenancy import require_tenant_match
 from app.db import get_db
 from app.platform.identity.models.support_session import SupportSession
@@ -25,41 +26,42 @@ from app.platform.identity.schemas.support_session import (
     SupportSessionRead,
     SupportSessionStart,
 )
-from app.platform.identity.services import support_sessions
+from app.platform.identity.services import support_session_grid, support_sessions
 
 router = APIRouter(tags=["platform-support-sessions"], route_class=IdempotentRoute)
 _settings = get_settings()
 
-# PR 6: the log screens read newest first and sort by each column. Without
-# `sort` the log keeps the shared oldest-first cursor it shipped with (PR 5).
-# KAN-786: `endedAt` sorts the end the log shows — a timed-out session the
-# nightly job has not closed yet ends at its `expires_at` (`state_of`), at the
-# request's own `now`. KAN-947: the worked-out columns sort too — `state` in
-# the order a session passes it (running, ended by staff, by the user, timed
-# out), the three names as the cells show them, read from their rows at request
-# time and never copied onto the session (`services/support_sessions.py`).
-SUPPORT_SESSION_SORT_FIELDS = {
-    "startedAt": SupportSession.started_at,
-    "state": support_sessions.STATE_RANK,
-    "staffName": support_sessions.STAFF_NAME,
-    "targetUserName": support_sessions.TARGET_USER_NAME,
-    "dealershipName": support_sessions.DEALERSHIP_NAME,
-    "expiresAt": SupportSession.expires_at,
-    "endedAt": support_sessions.SHOWN_END,
-    "reason": SupportSession.reason,
-}
+# PR 6: the log screens read newest first and sort by each column; KAN-947: the worked-out ones
+# too. KAN-1231: both logs are on the list-query layer (`services/support_session_grid.py`) — `sort`
+# and `filter` over the registry each `…/grid-schema` serves; without `sort`, oldest first.
 _SORT_DESCRIPTION = (
-    "`startedAt:desc` for newest first (the log screens); also `state` (running, ended by staff, by the user, "
-    "timed out), `staffName`, `targetUserName`, `dealershipName`, `expiresAt`, `endedAt`, `reason`. "
-    "Without it, oldest first."
+    "Any grid-schema field that sorts, e.g. `startedAt:desc` for newest first (the log screens); `state` sorts "
+    "running, ended by staff, by the user, timed out. Without it, oldest first."
+)
+_FILTER_DESCRIPTION = (
+    "Repeatable, ANDed: `field:operator[:value]` over the fields of the log's `…/grid-schema` (KAN-1231); "
+    "anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, "
+    "invalid_filter_value)."
+)
+_SCHEMA_DESCRIPTION = (
+    "KAN-1231: the support-session log's column registry — every field, its type, the conditions `filter` takes "
+    "on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The "
+    "SPA derives its sortable headers and filter fields from it."
 )
 
 
-def _log_params(limit: int, sort: str | None, cursor: str | None) -> PageParams | SortPageParams:
-    sort_fields: list[SortField] = parse_sort(sort, allowed=SUPPORT_SESSION_SORT_FIELDS)
-    if not sort_fields:
-        return PageParams(limit=limit, cursor=decode_cursor(cursor) if cursor else None)
-    return SortPageParams(limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields)
+def _log_query(
+    *, platform_wide: bool, filters: list[str] | None, sort: str | None, limit: int, cursor: str | None
+) -> tuple[ListQuery, Registry, dt.datetime]:
+    """The request's registry, bound to its `now`, and its query — every 4xx before a row is read."""
+
+    now = utcnow()
+    registry = support_session_grid.support_session_columns(now=now, platform_wide=platform_wide)
+    query = parse_list_query(
+        registry, filters=filters, sort=sort, default_sort=support_session_grid.DEFAULT_SUPPORT_SESSION_SORT,
+        limit=limit, cursor=cursor,
+    )
+    return query, registry, now
 
 
 def require_staff_support_session(principal: Principal = Depends(get_current_principal)) -> Principal:
@@ -118,6 +120,19 @@ def end_support_session(
 
 
 @router.get(
+    "/dealerships/{dealership_id}/support-sessions/grid-schema",
+    response_model=GridSchemaRead,
+    description=_SCHEMA_DESCRIPTION + " The Betrieb's own log: no «Betrieb» column (its one Betrieb is the path's).",
+)
+def get_dealership_support_session_grid_schema(
+    dealership_id: uuid.UUID,
+    principal: Principal = Depends(require_read("support_session_log")),
+):
+    require_tenant_match(dealership_id, principal)
+    return support_session_grid.dealership_support_session_grid_schema()
+
+
+@router.get(
     "/dealerships/{dealership_id}/support-sessions",
     response_model=SupportSessionLogPage,
     description=(
@@ -129,6 +144,7 @@ def end_support_session(
 )
 def list_dealership_support_sessions(
     dealership_id: uuid.UUID,
+    filter: list[str] | None = Query(default=None, description=_FILTER_DESCRIPTION),
     sort: str | None = Query(default=None, description=_SORT_DESCRIPTION),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=_settings.pagination_default_limit, ge=1, le=_settings.pagination_max_limit),
@@ -136,10 +152,24 @@ def list_dealership_support_sessions(
     db: Session = Depends(get_db),
 ):
     require_tenant_match(dealership_id, principal)
-    items, next_cursor = support_sessions.list_support_sessions(
-        db, params=_log_params(limit, sort, cursor), dealership_id=dealership_id
+    query, registry, now = _log_query(platform_wide=False, filters=filter, sort=sort, limit=limit, cursor=cursor)
+    items, next_cursor, total, total_is_estimate = support_sessions.list_support_sessions(
+        db, query=query, registry=registry, scope=[SupportSession.dealership_id == dealership_id], now=now
     )
-    return SupportSessionLogPage(items=items, next_cursor=next_cursor)
+    return SupportSessionLogPage(
+        items=items, next_cursor=next_cursor, total=total, total_is_estimate=total_is_estimate
+    )
+
+
+@router.get(
+    "/platform/support-sessions/grid-schema",
+    response_model=GridSchemaRead,
+    description=_SCHEMA_DESCRIPTION + " The platform-wide log, for platform staff only.",
+)
+def get_platform_support_session_grid_schema(
+    principal: Principal = Depends(require_access_role()),  # platform_admin only
+):
+    return support_session_grid.platform_support_session_grid_schema()
 
 
 @router.get(
@@ -153,16 +183,22 @@ def list_dealership_support_sessions(
 def list_platform_support_sessions(
     dealership_id: uuid.UUID | None = Query(default=None, alias="dealershipId"),
     staff_user_id: uuid.UUID | None = Query(default=None, alias="staffUserId"),
+    filter: list[str] | None = Query(default=None, description=_FILTER_DESCRIPTION),
     sort: str | None = Query(default=None, description=_SORT_DESCRIPTION),
     cursor: str | None = Query(default=None),
     limit: int = Query(default=_settings.pagination_default_limit, ge=1, le=_settings.pagination_max_limit),
     principal: Principal = Depends(require_access_role()),  # platform_admin only
     db: Session = Depends(get_db),
 ):
-    items, next_cursor = support_sessions.list_support_sessions(
-        db, params=_log_params(limit, sort, cursor), dealership_id=dealership_id, staff_user_id=staff_user_id
+    query, registry, now = _log_query(platform_wide=True, filters=filter, sort=sort, limit=limit, cursor=cursor)
+    # KAN-1231: every Betrieb's sessions, under the named staff scope — never an unscoped list.
+    items, next_cursor, total, total_is_estimate = support_sessions.list_support_sessions(
+        db, query=query, registry=registry, scope=platform_staff_scope(principal), now=now,
+        dealership_id=dealership_id, staff_user_id=staff_user_id,
     )
-    return SupportSessionLogPage(items=items, next_cursor=next_cursor)
+    return SupportSessionLogPage(
+        items=items, next_cursor=next_cursor, total=total, total_is_estimate=total_is_estimate
+    )
 
 
 @router.get(

@@ -19,7 +19,7 @@ import enum
 import uuid
 
 from sqlalchemy import ForeignKey, Index, Text, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, query_expression
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin
 from app.core.enum_type import StoredEnum
@@ -63,3 +63,13 @@ class SupportSession(PrimaryKeyMixin, TimestampMixin, Base):
     ended_by: Mapped[SupportSessionEndedBy | None] = mapped_column(
         StoredEnum(SupportSessionEndedBy, length=16), nullable=True
     )
+
+    # KAN-1231: the log's worked-out values a sorted page loads into each row
+    # (`with_expression`, `services/support_session_grid.py`), so the next
+    # cursor carries the value the row was ordered by. No column of the table;
+    # NULL when not loaded.
+    grid_state_rank: Mapped[int | None] = query_expression()
+    grid_shown_end: Mapped[dt.datetime | None] = query_expression()
+    grid_staff_name: Mapped[str | None] = query_expression()
+    grid_target_user_name: Mapped[str | None] = query_expression()
+    grid_dealership_name: Mapped[str | None] = query_expression()

@@ -20,8 +20,9 @@
 
 - **The log** (PR 5; the PRD's matrix row «Support-session log»: the manager
   for their own Betrieb, `platform_admin` across all, written by nobody) —
-  `list_support_sessions`: every session, running or over, oldest first by the
-  shared cursor, each with the staff member's and the user's name read at the
+  `list_support_sessions`: every session, running or over, oldest first without
+  a sort, filtered and sorted over the log's column registry (KAN-1231,
+  `support_session_grid.py`), each with the staff member's and the user's name read at the
   time of the request (the same context's `user` rows, never copied). Every
   start and end is also an entry in the Betrieb's own audit log (the rows
   above), which needs nothing more.
@@ -42,29 +43,21 @@ FR-A-17 exclusions (PR 4) are `app/core/impersonation.py`'s dependency on the
 routes it names.
 """
 
-import dataclasses
 import datetime as dt
 import uuid
-from typing import Any, Literal
+from collections.abc import Sequence
+from typing import Literal
 
-from sqlalchemy import Integer, String, bindparam, case, func, literal, null, select, type_coerce
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session, aliased
+from sqlalchemy.orm import Session, with_expression
 
 from app.core.audit import record_audit_event
 from app.core.auth import AccessRole, Principal
 from app.core.base import utcnow
+from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
-from app.core.pagination import (
-    PageParams,
-    SortPageParams,
-    build_page,
-    paginate_query,
-    paginate_query_sorted,
-)
-from app.core.sorting import build_page_for_sort
-from app.core.text_collation import TextSortKey
-from app.core.types import UTCDateTime
+from app.core.list_query import ListQuery, PlatformStaffScope, Registry, run_list_query
 from app.platform.identity.models.support_session import (
     SUPPORT_SESSION_MINUTES,
     SupportSession,
@@ -77,7 +70,7 @@ from app.platform.identity.schemas.support_session import (
     SupportSessionLogEntry,
     SupportSessionRead,
 )
-from app.platform.identity.services import notifications
+from app.platform.identity.services import notifications, support_session_grid
 from app.platform.identity.services.notification_catalogue import NotificationEventCode
 from app.platform.identity.services.notifications import NotificationSubject
 from app.platform.identity.services.security_alerts import SECURITY_LINK
@@ -100,73 +93,6 @@ def _violated(exc: IntegrityError) -> str | None:
         if OPEN_CONSTRAINT in str(exc.orig) or "support_session.staff_user_id" in str(exc.orig)
         else None
     )
-
-
-# The end the log shows (`state_of`), as SQL: `ended_at`, else `expires_at`
-# once it has passed, else none (still running). `now` is bound per request
-# (`list_support_sessions`), so the order and the next page's cursor are read
-# at the same instant (KAN-786). Each page binds its own `now`: a session that
-# times out between two pages moves from the running tail (nulls last) to its
-# expiry, so one walk may miss it — descending, or in either direction once
-# the walk has reached the tail — but never shows it twice; the next walk is
-# exact. Inherent to sorting on a derived end.
-_NOW = bindparam("support_session_now", type_=UTCDateTime())
-SHOWN_END = case(
-    (SupportSession.ended_at.is_not(None), SupportSession.ended_at),
-    (SupportSession.expires_at <= _NOW, SupportSession.expires_at),
-    else_=null(),
-).label("shown_end")
-
-# KAN-947 (FR-UI-01; Anto's U-10: every column on every grid sorts): the log's
-# four columns that are worked out, as SQL on the row, so they sort on the
-# server and the keyset cursor carries the value a row was ordered by.
-#
-# - «Stand» in the order a session passes it: running, then ended by the staff
-#   member, by the user, by timeout (`state_of` — a timeout the nightly job has
-#   not closed yet is a timeout already, at the request's `now`).
-# - «Nexotec-Support», «Benutzer»: the name as the cell shows it («first last»).
-# - «Betrieb»: the trade name, else the legal name, as the cell shows it.
-#
-# The names are read from the rows at request time, never copied onto the
-# session. A bound Label is no mapped attribute, so `SortField` cannot collate
-# it: each name carries the collation itself (ADR-190), for the ORDER BY and the
-# keyset alike.
-STATE_RANK = type_coerce(
-    case(
-        (SupportSession.ended_by == SupportSessionEndedBy.STAFF, literal(1)),
-        (SupportSession.ended_by == SupportSessionEndedBy.USER, literal(2)),
-        (SupportSession.ended_by.is_not(None), literal(3)),
-        (SupportSession.expires_at <= _NOW, literal(3)),
-        else_=literal(0),
-    ),
-    Integer(),
-).label("state_rank")
-
-
-def _person_name(id_column) -> Any:
-    person = aliased(User)
-    return TextSortKey(
-        type_coerce(
-            select(func.concat_ws(" ", person.first_name, person.last_name))
-            .where(person.id == id_column)
-            .correlate_except(person)
-            .scalar_subquery(),
-            String(),
-        )
-    )
-
-
-STAFF_NAME = _person_name(SupportSession.staff_user_id).label("staff_name")
-TARGET_USER_NAME = _person_name(SupportSession.target_user_id).label("target_user_name")
-DEALERSHIP_NAME = TextSortKey(
-    type_coerce(
-        select(func.coalesce(func.nullif(Dealership.trade_name, ""), Dealership.legal_name))
-        .where(Dealership.id == SupportSession.dealership_id)
-        .correlate_except(Dealership)
-        .scalar_subquery(),
-        String(),
-    )
-).label("dealership_name")
 
 
 def state_of(row: SupportSession, now: dt.datetime) -> tuple[dt.datetime | None, SupportSessionEndedBy | None, bool]:
@@ -412,74 +338,40 @@ def running_session_for(db: Session, principal: Principal) -> MySupportSessionRe
     )
 
 
-@dataclasses.dataclass(frozen=True)
-class _SortedRow:
-    """One fetched row as `build_page_for_sort` reads it: each sort field's
-    value under its column's key, and the row id."""
-
-    id: uuid.UUID
-    shown_end: dt.datetime | None
-    state_rank: int
-    staff_name: str | None
-    target_user_name: str | None
-    dealership_name: str | None
-    started_at: dt.datetime
-    expires_at: dt.datetime
-    reason: str
-
-
-def _own_sort_values(session: SupportSession) -> dict:
-    return {"started_at": session.started_at, "expires_at": session.expires_at, "reason": session.reason}
-
-
 def list_support_sessions(
     db: Session,
     *,
-    params: PageParams | SortPageParams,
+    query: ListQuery,
+    registry: Registry,
+    scope: Sequence[ColumnElement[bool]] | PlatformStaffScope,
+    now: dt.datetime,
     dealership_id: uuid.UUID | None = None,
     staff_user_id: uuid.UUID | None = None,
-) -> tuple[list[SupportSessionLogEntry], str | None]:
-    """The support-session log (FR-A-15, PR 5): one Betrieb's sessions, or —
-    with no `dealership_id`, for platform staff — every Betrieb's. The caller
-    has authorised the scope; this reads what it is given."""
+) -> tuple[list[SupportSessionLogEntry], str | None, int, bool]:
+    """The support-session log (FR-A-15, PR 5): one Betrieb's sessions (`scope` its predicate), or
+    every Betrieb's for platform staff (`platform_staff_scope`), narrowed by `dealership_id` and
+    `staff_user_id`; filtered and sorted over `registry`, bound to the request's `now`
+    (`support_session_grid.support_session_columns`, KAN-1231). The caller has authorised the
+    scope; this reads what it is given."""
 
-    now = utcnow()
     stmt = select(SupportSession)
     if dealership_id is not None:
         stmt = stmt.where(SupportSession.dealership_id == dealership_id)
     if staff_user_id is not None:
         stmt = stmt.where(SupportSession.staff_user_id == staff_user_id)
-    if isinstance(params, SortPageParams):
-        # The worked-out values ride along as columns of their own, so the
-        # next cursor carries the value the rows were ordered by (KAN-786, KAN-947).
-        fetched = db.execute(
-            paginate_query_sorted(
-                stmt.add_columns(SHOWN_END, STATE_RANK, STAFF_NAME, TARGET_USER_NAME, DEALERSHIP_NAME),
-                model=SupportSession,
-                params=params,
-            ),
-            {_NOW.key: now},
-        ).all()
-        positions, next_cursor = build_page_for_sort(
-            [
-                _SortedRow(
-                    id=session.id,
-                    shown_end=shown_end,
-                    state_rank=state_rank,
-                    staff_name=staff_name,
-                    target_user_name=target_user_name,
-                    dealership_name=dealership_name,
-                    **_own_sort_values(session),
-                )
-                for session, shown_end, state_rank, staff_name, target_user_name, dealership_name in fetched
-            ],
-            params,
+    # The worked-out values a sort reads ride along in each row, so the next cursor carries the
+    # value the rows were ordered by (KAN-786, KAN-947).
+    stmt = stmt.options(
+        *(
+            with_expression(support_session_grid.LOADED_EXPRESSIONS[field.column.key], field.column)
+            for field in query.sort_fields
+            if field.column.key in support_session_grid.LOADED_EXPRESSIONS
         )
-        rows = [fetched_row[0] for fetched_row in fetched[: len(positions)]]
-    else:
-        rows, next_cursor = build_page(
-            list(db.scalars(paginate_query(stmt, model=SupportSession, params=params)).all()), params
-        )
+    )
+    rows, next_cursor, total, total_is_estimate = run_list_query(
+        db, stmt, model=SupportSession, scope=scope, query=query,
+        count_threshold=get_settings().count_exact_threshold,
+    )
     user_ids = {row.staff_user_id for row in rows} | {row.target_user_id for row in rows}
     names = {
         user.id: f"{user.first_name} {user.last_name}".strip()
@@ -501,4 +393,4 @@ def list_support_sessions(
         )
         for row in rows
     ]
-    return entries, next_cursor
+    return entries, next_cursor, total, total_is_estimate
