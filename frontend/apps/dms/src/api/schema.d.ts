@@ -3558,6 +3558,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dealerships/{dealership_id}/support-sessions/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Dealership Support Session Grid Schema
+         * @description KAN-1231: the support-session log's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its sortable headers and filter fields from it. The Betrieb's own log: no «Betrieb» column (its one Betrieb is the path's).
+         */
+        get: operations["get_dealership_support_session_grid_schema_v1_dealerships__dealership_id__support_sessions_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dealerships/{dealership_id}/users": {
         parameters: {
             query?: never;
@@ -5866,6 +5886,26 @@ export interface paths {
          * @description KAN-221: a platform staff member starts a 60-minute support session for an active user, with a mandatory reason. Refused for a platform_admin (422 `support_target_platform_admin`), oneself (`support_target_self`), a user who is not active (`support_target_not_active`), and while the staff member's previous session still runs (409 `support_session_already_open`). The token that acts for the user is not built yet: the session is recorded and audited, and grants nothing.
          */
         post: operations["start_support_session_v1_platform_support_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/platform/support-sessions/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Platform Support Session Grid Schema
+         * @description KAN-1231: the support-session log's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its sortable headers and filter fields from it. The platform-wide log, for platform staff only.
+         */
+        get: operations["get_platform_support_session_grid_schema_v1_platform_support_sessions_grid_schema_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -21120,6 +21160,10 @@ export interface components {
             items: components["schemas"]["SupportSessionLogEntry"][];
             /** Nextcursor */
             nextCursor: string | null;
+            /** Total */
+            total: number;
+            /** Totalisestimate */
+            totalIsEstimate: boolean;
         };
         /** SupportSessionRead */
         SupportSessionRead: {
@@ -32670,7 +32714,9 @@ export interface operations {
     list_dealership_support_sessions_v1_dealerships__dealership_id__support_sessions_get: {
         parameters: {
             query?: {
-                /** @description `startedAt:desc` for newest first (the log screens); also `state` (running, ended by staff, by the user, timed out), `staffName`, `targetUserName`, `dealershipName`, `expiresAt`, `endedAt`, `reason`. Without it, oldest first. */
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of the log's `…/grid-schema` (KAN-1231); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts, e.g. `startedAt:desc` for newest first (the log screens); `state` sorts running, ended by staff, by the user, timed out. Without it, oldest first. */
                 sort?: string | null;
                 cursor?: string | null;
                 limit?: number;
@@ -32694,6 +32740,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupportSessionLogPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_dealership_support_session_grid_schema_v1_dealerships__dealership_id__support_sessions_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dealership_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */
@@ -38212,7 +38293,9 @@ export interface operations {
             query?: {
                 dealershipId?: string | null;
                 staffUserId?: string | null;
-                /** @description `startedAt:desc` for newest first (the log screens); also `state` (running, ended by staff, by the user, timed out), `staffName`, `targetUserName`, `dealershipName`, `expiresAt`, `endedAt`, `reason`. Without it, oldest first. */
+                /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of the log's `…/grid-schema` (KAN-1231); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
+                filter?: string[] | null;
+                /** @description Any grid-schema field that sorts, e.g. `startedAt:desc` for newest first (the log screens); `state` sorts running, ended by staff, by the user, timed out. Without it, oldest first. */
                 sort?: string | null;
                 cursor?: string | null;
                 limit?: number;
@@ -38273,6 +38356,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SupportSessionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_platform_support_session_grid_schema_v1_platform_support_sessions_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */

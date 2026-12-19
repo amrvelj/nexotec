@@ -40,6 +40,7 @@
     "counted": "angerechnet {{time}}",
     "clocked": "gestempelt {{time}}",
     "alsoHere": "Auch an dieser Position: {{names}}",
+    "checkBadge": "Prüfung nötig",
     "start": "Start",
     "stop": "Stopp · {{time}}",
     "done": "Fertig",

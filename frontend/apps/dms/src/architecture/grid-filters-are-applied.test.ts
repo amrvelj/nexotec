@@ -8,11 +8,24 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
-import { applyContactFilters, buildContactFilterFields } from '../modules/contact/contactOptions'
+import {
+  applyContactFilters,
+  buildContactDealFilterFields,
+  buildContactExternalIdFilterFields,
+  buildContactHistoryFilterFields,
+  buildContactFilterFields,
+  buildContactVehicleFilterFields,
+  filterContactDeals,
+  filterContactExternalIds,
+  filterContactHistory,
+  filterContactVehicles,
+} from '../modules/contact/contactOptions'
+import type { ContactDealRow } from '../modules/contact/components/contact-detail/OffersContractsTab'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields } from '../modules/aftersales/serviceOrderOptions'
 import { applyValuationFilters, buildValuationFilterFields } from '../modules/valuation/valuationOptions'
 import { applySalesDealFilters, buildSalesDealFilterFields } from '../modules/sales/salesOptions'
 import { applyUserFilters, buildUserFilterFields } from '../userOptions'
+import { applySupportSessionFilters, buildSupportSessionFilterFields } from '../components/supportSessions/supportSessionOptions'
 import {
   applyArticleFilters,
   buildArticleFilterFields,
@@ -21,7 +34,7 @@ import {
   filterPartsWithoutOrder,
   filterSuppliers,
 } from '../modules/parts/partsOptions'
-import type { PartsSupplierRead, PartWithoutOrderRead } from '../api/types'
+import type { AuditEventRead, ContactExternalIdRead, ContactVehicleRead, PartsSupplierRead, PartWithoutOrderRead } from '../api/types'
 import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
@@ -50,7 +63,8 @@ import gridSchemas from '../api/gridSchemas.json'
 //    the grid cannot send is neither sent nor shown). A new filterable grid
 //    fails here until it is added.
 // 4. Browser filters (KAN-1070, ADR-338): a short list read whole filters
-//    where it sorts, in the browser. Its filter function is run the same
+//    where it sorts, in the browser; a date only by «ab» / «bis» a day
+//    (KAN-1106). Its filter function is run the same
 //    way: every offered field × condition must narrow a sample of rows to a
 //    non-empty part of them — a condition it ignores keeps them all, one it
 //    cannot apply throws.
@@ -75,6 +89,11 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/parts/pages/SuppliersListPage.tsx': 'filterSuppliers',
   'modules/parts/pages/WithoutOrderListPage.tsx': 'filterPartsWithoutOrder',
   'pages/UsersListPage.tsx': 'applyUserFilters',
+  'components/supportSessions/SupportSessionLogGrid.tsx': 'applySupportSessionFilters',
+  'modules/contact/components/contact-detail/VehiclesTab.tsx': 'filterContactVehicles',
+  'modules/contact/components/contact-detail/OffersContractsTab.tsx': 'filterContactDeals',
+  'modules/contact/components/contact-detail/ExternalIdsTab.tsx': 'filterContactExternalIds',
+  'modules/contact/components/contact-detail/HistoryTab.tsx': 'filterContactHistory',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -89,12 +108,18 @@ const MAPPERS: Record<string, { module: string; endpoint: string }> = {
   applySalesDealFilters: { module: 'modules/sales/salesOptions.ts', endpoint: '/v1/sales/deals' },
   applyArticleFilters: { module: 'modules/parts/partsOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/parts/articles' },
   applyUserFilters: { module: 'userOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/users' },
+  // KAN-1231: one mapper feeds both logs; the Betrieb's endpoint here, the platform-wide one in its behaviour case.
+  applySupportSessionFilters: { module: 'components/supportSessions/supportSessionOptions.ts', endpoint: '/v1/dealerships/{dealership_id}/support-sessions' },
 }
 
 /** Browser filter → the module that defines it (no endpoint: the rows are filtered where they are sorted). */
 const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterSuppliers: { module: 'modules/parts/partsOptions.ts' },
   filterPartsWithoutOrder: { module: 'modules/parts/partsOptions.ts' },
+  filterContactVehicles: { module: 'modules/contact/contactOptions.ts' },
+  filterContactDeals: { module: 'modules/contact/contactOptions.ts' },
+  filterContactExternalIds: { module: 'modules/contact/contactOptions.ts' },
+  filterContactHistory: { module: 'modules/contact/contactOptions.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -105,7 +130,11 @@ function unappliedInBrowser<T>(fields: FilterFieldDef[], filter: (rows: T[], pre
     for (const condition of conditionsForField(field)) {
       const predicate = samplePredicate(field, condition)
       const sample = predicate.value
-      const other = typeof sample === 'number' ? (condition === 'atMost' || condition === 'lessThan' ? 1 : 100) : 'other'
+      // A date bound (KAN-1106) drops a day on its far side: before «ab», after «bis».
+      const other =
+        typeof sample === 'number'
+          ? condition === 'atMost' || condition === 'lessThan' ? 1 : 100
+          : field.type === 'date' ? (condition === 'onOrBefore' ? '2026-03-13' : '2026-03-11') : 'other'
       const rows = [rowWith(field.id, sample), rowWith(field.id, other), rowWith(field.id, null)]
       let kept: T[]
       try {
@@ -140,7 +169,7 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
     case 'number':
       return condition === 'between' ? { ...base, value: 5, valueTo: 9 } : { ...base, value: 5 }
     case 'date':
-      return ['on', 'before', 'after'].includes(condition) ? { ...base, value: '2026-03-12' } : { ...base, days: 7 }
+      return ['on', 'before', 'after', 'onOrAfter', 'onOrBefore'].includes(condition) ? { ...base, value: '2026-03-12' } : { ...base, days: 7 }
     case 'boolean':
       return { ...base, value: true }
     case 'text':
@@ -468,6 +497,38 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ])
   })
 
+  it('Support sessions: every field and condition of both served grid schemas is offered and sent (KAN-1231)', () => {
+    for (const endpoint of ['/v1/dealerships/{dealership_id}/support-sessions', '/v1/platform/support-sessions']) {
+      const schema = (gridSchemas as Record<string, GridSchemaRead>)[endpoint]
+      const fields = buildSupportSessionFilterFields(t, schema)
+      expect(fields.map((f) => f.id), endpoint).toEqual(schema.fields.map((f) => f.field))
+      for (const field of schema.fields) {
+        const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
+        expect([...offered].sort(), `${endpoint} ${field.field}`).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      }
+      const apply: Mapper = (params, predicates) => applySupportSessionFilters(params, predicates, fields)
+      expect(unmapped(fields, apply, queryParamsOf(endpoint)), endpoint).toEqual([])
+    }
+    // The Betrieb's own log has no «Betrieb» column; the platform-wide one has.
+    const own = (gridSchemas as Record<string, GridSchemaRead>)['/v1/dealerships/{dealership_id}/support-sessions']
+    const everyBetrieb = (gridSchemas as Record<string, GridSchemaRead>)['/v1/platform/support-sessions']
+    expect(own.fields.map((f) => f.field)).not.toContain('dealershipName')
+    expect(everyBetrieb.fields.map((f) => f.field)).toContain('dealershipName')
+    const fields = buildSupportSessionFilterFields(t, everyBetrieb)
+    expect(fields.find((f) => f.id === 'state')!.options!.map((o) => o.value)).toEqual(['running', 'staff', 'user', 'timeout'])
+    const params = new URLSearchParams()
+    applySupportSessionFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'state', type: 'select', condition: 'isNot', value: 'running' },
+        { id: 'b', fieldId: 'staffName', type: 'text', condition: 'contains', value: 'Petra' },
+        { id: 'c', fieldId: 'endedAt', type: 'date', condition: 'inTheLastDays', days: 7 },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual(['state:isNot:running', 'staffName:contains:Petra', 'endedAt:inTheLastDays:7'])
+  })
+
   it('Valuations: every field and condition of the served grid schema is offered and sent (KAN-461 PR-4a)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/valuations']
     const fields = buildValuationFilterFields(t, schema)
@@ -618,6 +679,62 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterPartsWithoutOrder(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  // KAN-1106: Contact 360's three collection grids, each read whole; every column filters, a date by «ab» / «bis».
+  it('Contact 360 «Fahrzeuge»: every offered field and condition is applied in the browser (KAN-1106)', () => {
+    const fields = buildContactVehicleFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['vin', 'vehicle', 'role', 'effectiveFrom', 'effectiveTo', 'otherParties'])
+    const vehicle = { id: 'v', vin: null, vehicleNumber: null, make: null, model: null, modelYear: null, trim: null }
+    const empty = { id: 'p', role: 'owner', effectiveFrom: '2026-01-01', effectiveTo: null, vehicle, otherParties: [], stockItem: null } as unknown as ContactVehicleRead
+    const rowWith = (fieldId: string, value: unknown): ContactVehicleRead => {
+      const text = value === null ? null : String(value)
+      if (fieldId === 'vin') return { ...empty, vehicle: { ...vehicle, vin: text } }
+      if (fieldId === 'vehicle') return { ...empty, vehicle: { ...vehicle, vehicleNumber: text } }
+      if (fieldId === 'otherParties') {
+        return { ...empty, otherParties: text === null ? [] : [{ contactId: 'o', role: 'keeper', displayName: text }] } as ContactVehicleRead
+      }
+      return { ...empty, [fieldId]: value } as ContactVehicleRead
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterContactVehicles(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
+  it('Contact 360 «Offerten & Verträge»: every offered field and condition is applied in the browser (KAN-1106)', () => {
+    const fields = buildContactDealFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['number', 'entityType', 'contactLabel', 'vehicleLabel', 'grossPrice', 'status', 'margin', 'updatedAt'])
+    // A pending contract reads «Offen», as an open offer does (ADR-375).
+    expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['draft', 'open', 'confirmed', 'invoiced', 'cancelled'])
+    const empty = {
+      id: 'd', entityType: 'offer', number: '', status: 'open', contactLabel: null, vehicleLabel: null, grossPrice: null, margin: null,
+      updatedAt: '2026-01-01T00:00:00Z', href: '/', offerId: 'd', contractId: null, ownerUserId: null, ownerLabel: null,
+    } as unknown as ContactDealRow
+    const rowWith = (fieldId: string, value: unknown) => ({ ...empty, [fieldId]: value }) as ContactDealRow
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterContactDeals(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+    const pending = { ...empty, status: 'pending' } as ContactDealRow
+    const open = [{ id: 's', fieldId: 'status', type: 'select' as const, condition: 'is', value: 'open' }]
+    expect(filterContactDeals([pending], open, fields, 'de-CH')).toEqual([pending])
+  })
+
+  it('Contact 360 «Externe IDs»: every offered field and condition is applied in the browser (KAN-1106)', () => {
+    const fields = buildContactExternalIdFilterFields(t)
+    expect(fields.map((f) => f.id)).toEqual(['systemName', 'externalId', 'createdAt'])
+    const empty = { id: 'x', contactId: 'c', systemName: '', externalId: '', createdAt: '2026-01-01T00:00:00Z' } as unknown as ContactExternalIdRead
+    const rowWith = (fieldId: string, value: unknown) => ({ ...empty, [fieldId]: value }) as ContactExternalIdRead
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterContactExternalIds(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
+  it('Contact 360 «Verlauf»: every offered field and condition is applied in the browser (KAN-1106)', () => {
+    const fields = buildContactHistoryFilterFields(t, [{ value: 'user-1', label: 'Beat Meier' }])
+    expect(fields.map((f) => f.id)).toEqual(['action', 'actor', 'createdAt'])
+    const empty = {
+      id: 'e', entityType: 'contact', entityId: 'c', action: 'update', actorId: null, before: null, after: null, createdAt: '2026-01-01T00:00:00Z',
+    } as unknown as AuditEventRead
+    const rowWith = (fieldId: string, value: unknown) => ({ ...empty, [fieldId === 'actor' ? 'actorId' : fieldId]: value }) as AuditEventRead
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterContactHistory(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+    // An instant is compared by its Zurich day: 23:30 UTC on the 11th is the 12th in Zurich.
+    const lateEvening = { ...empty, createdAt: '2026-03-11T23:30:00Z' } as AuditEventRead
+    const fromTwelfth = [{ id: 'd', fieldId: 'createdAt', type: 'date' as const, condition: 'onOrAfter', value: '2026-03-12' }]
+    expect(filterContactHistory([lateEvening], fromTwelfth, fields, 'de-CH')).toEqual([lateEvening])
+  })
+
   it('every covered grid renders a filter control and calls its mapper (KAN-1070: T14 and T15 «Artikel»)', () => {
     const found = Object.entries(COVERED_GRIDS).flatMap(([fileName, mapper]) => {
       const text = readFileSync(join(SRC_ROOT, fileName), 'utf8')
@@ -633,8 +750,8 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
   it('every covered grid names a mapper whose behaviour this file runs above', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
-    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder']
+    const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

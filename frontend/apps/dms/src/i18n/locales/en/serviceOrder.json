@@ -91,7 +91,8 @@
     "edit": "Edit position",
     "delete": "Delete position",
     "deleteBody": "Delete “{{text}}”?",
-    "confirmDelete": "Delete"
+    "confirmDelete": "Delete",
+    "checkBadge": "Check needed"
   },
   "totals": {
     "title": "Order total per payer",

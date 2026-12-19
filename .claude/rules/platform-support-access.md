@@ -32,12 +32,16 @@ Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. 
   staff side of the banner read and FR-A-17's refusals below are wired but never fire until it lands
   (preserved `auth.py`/`audit.py`: attended session only).
 - **Logs:** `GET /v1/dealerships/{id}/support-sessions` (the manager, own Betrieb; another is 404)
-  and `GET /v1/platform/support-sessions` (staff; `dealershipId`, `staffUserId`); `sort` over every
+  and `GET /v1/platform/support-sessions` (staff; `dealershipId`, `staffUserId`), each on the list-query
+  layer (KAN-1231): `SUPPORT_SESSION_COLUMNS` in `identity/services/support_session_grid.py` (the Betrieb's
+  log without `dealershipName`: sorting or filtering by it there is 422), a `…/grid-schema` beside each
+  list, `filter=` through `parse_list_query`, «Stand» and «Beendet» bound to the request's `now`; the
+  platform-wide log runs under the named `PlatformStaffScope` (ADR-388), never an empty scope; `sort` over every
   column (`startedAt:desc` = newest first, the screens' order); `endedAt` sorts the end the log
   shows — a timeout not yet closed at its `expires_at`, a running session last (KAN-786); `state` sorts running,
   ended by staff, by the user, timed out, and `staffName`/`targetUserName`/`dealershipName` the names as the cells
-  show them, read at request time in the word order, never copied (KAN-947) — through `app.core.sorting`'s keyset,
-  not yet a list-query registry (no grid schema, no filters: KAN-1231). Every start and end is
+  show them (the platform log only for `dealershipName`), read at request time in the word order, never copied
+  (KAN-947). Every start and end is
   also an audit row on the Betrieb — the staff member or the user as actor, a timeout a system write.
 - **The banner:** `GET /v1/me/support-session` (the session running on the caller — the user it
   supports, or the staff member under `acting_for`), polled on focus and each minute as a

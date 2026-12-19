@@ -91,7 +91,8 @@
     "edit": "Modifica la posizione",
     "delete": "Elimina la posizione",
     "deleteBody": "Eliminare «{{text}}»?",
-    "confirmDelete": "Elimina"
+    "confirmDelete": "Elimina",
+    "checkBadge": "Controllo necessario"
   },
   "totals": {
     "title": "Totale dell'ordine per pagatore",

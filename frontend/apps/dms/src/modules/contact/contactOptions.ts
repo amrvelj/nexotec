@@ -1,9 +1,15 @@
-import type { FilterFieldDef, FilterPredicate } from '@nexotec/ui-kit'
+import { filterRowsInBrowser, type BrowserFilterValue, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import { LANGUAGE_OPTIONS } from '../../i18n/languageEndonyms'
 import { CANTON_OPTIONS } from '../../shared/cantons'
+import { wallClockIn } from '../../utils/format'
 import { filterFieldsFromGridSchema, listQueryFilter } from '../../shared/gridSchema'
+import { vehicleLabel } from './components/contact-detail/vehicleLabel'
+import type { ContactDealRow } from './components/contact-detail/OffersContractsTab'
 import type {
   ConsentScope,
+  AuditEventRead,
+  ContactExternalIdRead,
+  ContactVehicleRead,
   ContactRole,
   ContactRead,
   ConsentSource,
@@ -277,4 +283,233 @@ export function applyContactFilters(params: URLSearchParams, predicates: FilterP
       if (filter !== null) params.append('filter', filter)
     }
   }
+}
+
+// --- Contact 360's collection tabs (KAN-1106) --------------------------------
+// «Fahrzeuge», «Offerten & Verträge» and «Externe IDs» read their rows whole (each a contact's own
+// short list), so they filter where they sort, in the browser (ADR-338, ADR-158): one field per
+// column, keyed by the column id, with only the conditions the kit's `filterRowsInBrowser` applies:
+// a date «ab» / «bis» a day (inclusive, the day its cell shows). Each filter function is registered
+// in `BROWSER_FILTERS` of `architecture/grid-filters-are-applied.test.ts`.
+
+const TEXT_CONDITIONS = ['contains', 'equals', 'notEquals']
+const SELECT_CONDITIONS = ['is', 'isNot']
+const AMOUNT_CONDITIONS = ['equals', 'atLeast', 'atMost']
+const DAY_BOUNDS = ['onOrAfter', 'onOrBefore']
+
+/** The calendar day a date cell shows (`YYYY-MM-DD`): a date-only value is its own day, an instant
+ * the day it falls on in Europe/Zurich — what the kit's day bounds compare. */
+function calendarDay(value: string | null | undefined): string | null {
+  if (!value) return null
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : wallClockIn(value, 'Europe/Zurich').date
+}
+const VEHICLE_PARTY_ROLES = ['owner', 'keeper', 'driver'] as const
+
+/** The keys of `offered` a row is read by; any other field reads as no value. */
+function offeredValues<T>(fields: FilterFieldDef[], read: Record<string, (row: T) => BrowserFilterValue>) {
+  const offered = new Set(fields.map((field) => field.id))
+  return (row: T, fieldId: string): BrowserFilterValue => (offered.has(fieldId) && read[fieldId] ? read[fieldId](row) : undefined)
+}
+
+/** «Fahrzeuge»'s filter fields: one per column, in the columns' order. */
+export function buildContactVehicleFilterFields(t: Translate): FilterFieldDef[] {
+  const text = (id: string, key: string): FilterFieldDef => ({ id, label: t(`contactDetail.vehicles.columns.${key}`), type: 'text', conditions: TEXT_CONDITIONS })
+  return [
+    text('vin', 'vin'),
+    text('vehicle', 'vehicle'),
+    {
+      id: 'role',
+      label: t('contactDetail.vehicles.columns.role'),
+      type: 'select',
+      options: VEHICLE_PARTY_ROLES.map((role) => ({ value: role, label: translatedVehiclePartyRoleLabel(t, role) })),
+      conditions: SELECT_CONDITIONS,
+    },
+    { id: 'effectiveFrom', label: t('contactDetail.vehicles.columns.since'), type: 'date', conditions: DAY_BOUNDS },
+    { id: 'effectiveTo', label: t('contactDetail.vehicles.columns.until'), type: 'date', conditions: DAY_BOUNDS },
+    text('otherParties', 'otherParties'),
+  ]
+}
+
+/** «Fahrzeuge» filtered in the browser. The vehicle is read as its cell names it; the other parties
+ * as their names, one after the other (a name is what is looked for there). */
+export function filterContactVehicles(
+  rows: readonly ContactVehicleRead[],
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  locale?: string,
+): ContactVehicleRead[] {
+  const valueOf = offeredValues<ContactVehicleRead>(fields, {
+    vin: (row) => row.vehicle.vin,
+    vehicle: (row) => vehicleLabel(row.vehicle, ''),
+    role: (row) => row.role,
+    effectiveFrom: (row) => calendarDay(row.effectiveFrom),
+    effectiveTo: (row) => calendarDay(row.effectiveTo),
+    otherParties: (row) => (row.otherParties ?? []).map((party) => party.displayName).join(' · '),
+  })
+  return filterRowsInBrowser(rows, predicates, valueOf, locale)
+}
+
+/** The deal's status as its cell reads it: a pending contract says «Offen», as an open offer does. */
+export function contactDealStatusValue(status: ContactDealRow['status']): string {
+  return status === 'pending' ? 'open' : status
+}
+
+const CONTACT_DEAL_STATUSES = ['draft', 'open', 'confirmed', 'invoiced', 'cancelled'] as const
+
+/** «Offerten & Verträge»'s filter fields: one per column. */
+export function buildContactDealFilterFields(t: Translate): FilterFieldDef[] {
+  const text = (id: string, key: string): FilterFieldDef => ({ id, label: t(`salesList.columns.${key}`), type: 'text', conditions: TEXT_CONDITIONS })
+  const amount = (id: string, key: string): FilterFieldDef => ({
+    id,
+    label: t(`salesList.columns.${key}`),
+    type: 'number',
+    numberFormat: 'chf',
+    conditions: AMOUNT_CONDITIONS,
+  })
+  return [
+    text('number', 'number'),
+    {
+      id: 'entityType',
+      label: t('salesList.columns.type'),
+      type: 'select',
+      options: (['offer', 'contract'] as const).map((value) => ({ value, label: t(`salesEnums.entityType.${value}`) })),
+      conditions: SELECT_CONDITIONS,
+    },
+    text('contactLabel', 'contact'),
+    text('vehicleLabel', 'vehicle'),
+    amount('grossPrice', 'grossPrice'),
+    {
+      id: 'status',
+      label: t('salesList.columns.status'),
+      type: 'select',
+      options: CONTACT_DEAL_STATUSES.map((value) => ({ value, label: t(`salesEnums.dealStatus.${value}`) })),
+      conditions: SELECT_CONDITIONS,
+    },
+    amount('margin', 'margin'),
+    { id: 'updatedAt', label: t('salesList.columns.changed'), type: 'date', conditions: DAY_BOUNDS },
+  ]
+}
+
+const amountOf = (value: string | number | null | undefined): number | undefined =>
+  value === null || value === undefined || value === '' ? undefined : Number(value)
+
+/** «Offerten & Verträge» filtered in the browser. */
+export function filterContactDeals(
+  rows: readonly ContactDealRow[],
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  locale?: string,
+): ContactDealRow[] {
+  const valueOf = offeredValues<ContactDealRow>(fields, {
+    number: (row) => row.number,
+    entityType: (row) => row.entityType,
+    contactLabel: (row) => row.contactLabel,
+    vehicleLabel: (row) => row.vehicleLabel,
+    grossPrice: (row) => amountOf(row.grossPrice),
+    status: (row) => contactDealStatusValue(row.status),
+    margin: (row) => amountOf(row.margin),
+    updatedAt: (row) => calendarDay(row.updatedAt),
+  })
+  return filterRowsInBrowser(rows, predicates, valueOf, locale)
+}
+
+/** «Externe IDs»'s filter fields: the system, the ID and «Verknüpft». */
+export function buildContactExternalIdFilterFields(t: Translate): FilterFieldDef[] {
+  return [
+    { id: 'systemName', label: t('contactDetail.externalIds.columns.system'), type: 'text', conditions: TEXT_CONDITIONS },
+    { id: 'externalId', label: t('contactDetail.externalIds.columns.externalId'), type: 'text', conditions: TEXT_CONDITIONS },
+    { id: 'createdAt', label: t('contactDetail.externalIds.columns.linked'), type: 'date', conditions: DAY_BOUNDS },
+  ]
+}
+
+/** «Externe IDs» filtered in the browser. */
+export function filterContactExternalIds(
+  rows: readonly ContactExternalIdRead[],
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  locale?: string,
+): ContactExternalIdRead[] {
+  const valueOf = offeredValues<ContactExternalIdRead>(fields, {
+    systemName: (row) => row.systemName,
+    externalId: (row) => row.externalId,
+    createdAt: (row) => calendarDay(row.createdAt),
+  })
+  return filterRowsInBrowser(rows, predicates, valueOf, locale)
+}
+
+// --- «Verlauf» (KAN-1106; Anto, 2026-12-15, option A) ---------------------------------------------
+// The timeline keeps its cards; one control above it filters them by kind of change, by who and by
+// day (inclusive bounds), in the browser: the tab reads the contact's whole audit log.
+
+/** KAN-336 — every audit action the contact service writes (`record_audit_event` with entity_type
+ * "contact", app/contact/services/contact.py) has its own headline; any other reads as
+ * `otherAction`, never as the raw verb. */
+export const CONTACT_HISTORY_ACTIONS = [
+  'create',
+  'update',
+  'merge',
+  // KAN-383: written on a contact merged earlier into one that is now merged itself.
+  'merge_survivor_repointed',
+  'phone_add',
+  'phone_update',
+  'phone_remove',
+  'email_add',
+  'email_update',
+  'email_remove',
+  'address_add',
+  'address_update',
+  'address_remove',
+  'external_id_add',
+  'external_id_update',
+  'external_id_remove',
+  'vehicle_party_add',
+  'vehicle_party_update',
+  'vehicle_party_remove',
+  'credit_block_changed',
+  'block_changed',
+] as const
+const KNOWN_HISTORY_ACTIONS: ReadonlySet<string> = new Set(CONTACT_HISTORY_ACTIONS)
+/** The filter value of an action without a headline of its own («Änderung erfasst»). */
+export const OTHER_HISTORY_ACTION = '__other__'
+/** The filter value of an entry no user wrote («System»). */
+export const SYSTEM_HISTORY_ACTOR = '__system__'
+
+/** An event's headline: its action's own, or «Änderung erfasst». */
+export function contactHistoryActionLabel(t: Translate, action: string): string {
+  return KNOWN_HISTORY_ACTIONS.has(action) ? t(`contactDetail.history.actions.${action}`) : t('contactDetail.history.otherAction')
+}
+
+/** «Verlauf»'s filter fields: the kind of change (every headline the tab can show), who (the
+ * people on this contact's timeline, as its cards name them — `actorOptions`) and the day. */
+export function buildContactHistoryFilterFields(t: Translate, actorOptions: FieldOption[]): FilterFieldDef[] {
+  return [
+    {
+      id: 'action',
+      label: t('contactDetail.history.filterFields.action'),
+      type: 'select',
+      options: [
+        ...CONTACT_HISTORY_ACTIONS.map((value) => ({ value, label: contactHistoryActionLabel(t, value) })),
+        { value: OTHER_HISTORY_ACTION, label: t('contactDetail.history.otherAction') },
+      ],
+      conditions: SELECT_CONDITIONS,
+    },
+    { id: 'actor', label: t('contactDetail.history.filterFields.actor'), type: 'select', options: actorOptions, conditions: SELECT_CONDITIONS },
+    { id: 'createdAt', label: t('contactDetail.history.filterFields.createdAt'), type: 'date', conditions: DAY_BOUNDS },
+  ]
+}
+
+/** «Verlauf» filtered in the browser: an action without a headline as «Änderung erfasst», an entry
+ * without an author as «System». */
+export function filterContactHistory(
+  rows: readonly AuditEventRead[],
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  locale?: string,
+): AuditEventRead[] {
+  const valueOf = offeredValues<AuditEventRead>(fields, {
+    action: (row) => (KNOWN_HISTORY_ACTIONS.has(row.action) ? row.action : OTHER_HISTORY_ACTION),
+    actor: (row) => row.actorId ?? SYSTEM_HISTORY_ACTOR,
+    createdAt: (row) => calendarDay(row.createdAt),
+  })
+  return filterRowsInBrowser(rows, predicates, valueOf, locale)
 }

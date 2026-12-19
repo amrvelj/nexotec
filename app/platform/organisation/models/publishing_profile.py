@@ -118,9 +118,9 @@ class PublishingProfile(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     # --- Listing defaults ----------------------------------------------------
     warranty_text: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
     mfk_statement: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
-    # Gross CHF incl. MwSt (ADR-057: one price).
+    # Gross CHF incl. MWST (ADR-057: one price).
     delivery_fee_chf: Mapped[Decimal | None] = mapped_column(DECIMAL(10, 2), nullable=True)
-    # The wording next to a listed price («inkl. MwSt»). One wording: every
+    # The wording next to a listed price («inkl. MWST»). One wording: every
     # vehicle is regelbesteuert (ADR-057 supersedes ADR-033's margin display).
     price_display_wording: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
     standard_equipment_blurb: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)

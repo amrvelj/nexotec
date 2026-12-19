@@ -352,10 +352,6 @@
       "kind": "notARefusal",
       "why": "/readyz's 503 body for the infrastructure probe (the driver's text); no screen reads it."
     },
-    "app/platform/identity/api/support_sessions.py::<module>::SupportSession.reason": {
-      "kind": "notARefusal",
-      "why": "A sort column of the support-session log (`sort=reason`), not a value."
-    },
     "app/platform/identity/services/connected_account.py::revoke::reason.value": {
       "kind": "notARefusal",
       "why": "The ConnectedAccountRevokeReason code in the auth event and the audit row of a revocation, never a refusal body."
@@ -405,10 +401,6 @@
     "app/platform/identity/services/recovery.py::_record::reason": {
       "kind": "notARefusal",
       "why": "The recovery request's free-text reason (body.reason) in the auth event and audit row, never a refusal body."
-    },
-    "app/platform/identity/services/support_sessions.py::_own_sort_values::session.reason": {
-      "kind": "notARefusal",
-      "why": "The support session's free-text reason as a sort key of the log, not a refusal."
     },
     "app/platform/identity/services/support_sessions.py::start_support_session::reason": {
       "kind": "notARefusal",

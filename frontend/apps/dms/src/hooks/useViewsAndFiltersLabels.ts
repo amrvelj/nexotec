@@ -27,6 +27,8 @@ function perCondition<T>(make: (condition: FilterCondition) => T): Record<Filter
     on: make('on'),
     before: make('before'),
     after: make('after'),
+    onOrAfter: make('onOrAfter'),
+    onOrBefore: make('onOrBefore'),
   }
 }
 

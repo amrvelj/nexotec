@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, Info, ShieldAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
-import { PhoneShell, semantic } from '@nexotec/ui-kit'
+import { Badge, PhoneShell, semantic } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type {
   ClockRead,
@@ -346,7 +346,11 @@ function PositionCard({
   return (
     <Card withBorder padding="md" data-testid="workshop-position" style={myClock ? { borderColor: semantic.success.border } : undefined}>
       <Stack gap={6}>
-        <Text fw={600}>{position.text}</Text>
+        <Group gap={6} wrap="wrap">
+          <Text fw={600}>{position.text}</Text>
+          {/* KAN-1175: «Prüfung nötig» as the desk and the catalogue show it — the work waits for its check. */}
+          {position.checkNeeded && <Badge tone="purple">{t('workshop.job.checkBadge')}</Badge>}
+        </Group>
         <Text size="sm" c="dimmed">
           {times.join(' · ')}
         </Text>

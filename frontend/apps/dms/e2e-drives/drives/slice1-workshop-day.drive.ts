@@ -13,8 +13,8 @@
 //     who and when (check 4);
 //   - the phone finds the order of a car in the house, shows no «CHF» from the search to «Fertig»
 //     (check 25), and «Fertig» ends the running clock (check 28);
-//   - the work needs its check («Prüfung nötig» in the package), the check is saved as passed with
-//     its name;
+//   - the work needs its check («Prüfung nötig» in the package, shown on the order's position and on
+//     the phone, KAN-1175), the check is saved as passed with its name;
 //   - «Rechnungsbereit» waits for the time to bill and says so; once set, the package shows the
 //     order's total (check 14) and keeps the date, the invoice recipient with the address and the
 //     car with its VIN and mileage (check 54).
@@ -87,6 +87,8 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(dialog).toBeHidden()
     const row = main.getByRole('row', { name: new RegExp(LABOUR) })
     await expect(row.getByText('nach Zeit · Mechanik')).toBeVisible()
+    // KAN-1175: the package's «Prüfung nötig» shows on the position's row, as in the catalogue.
+    await expect(row.getByText('Prüfung nötig', { exact: true })).toBeVisible()
     await expect(row.getByText(/^Preis erfasst von Claude Geschäftsführer, \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeVisible()
     // Art, Bezeichnung, Menge, Preis netto: an hour at the category's rate (check 44).
     await expect(row.getByRole('cell').nth(2)).toHaveText('1 h')
@@ -133,6 +135,8 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(phone.getByRole('heading', { name: PACKAGE })).toBeVisible()
     await expect(phone.getByText(`${vin} · ${orderNumber}`)).toBeVisible()
     await expect(phone.getByText(LABOUR)).toBeVisible()
+    // KAN-1175: the technician sees that the work waits for its check.
+    await expect(phone.getByTestId('workshop-position').getByText('Prüfung nötig', { exact: true })).toBeVisible()
     await expectNoPrice(phone)
   })
 

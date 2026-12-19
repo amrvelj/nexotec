@@ -118,7 +118,7 @@
       },
       "entered": {
         "net": "netto",
-        "gross": "inkl. MwSt."
+        "gross": "inkl. MWST"
       },
       "since": "seit {{date}}, {{name}}",
       "confirmList": "Listenpreis bestätigen",
@@ -145,7 +145,7 @@
     "purchasePrice": "Einkaufspreis (netto)",
     "listPrice": "Listenpreis ({{entered}})",
     "manualPrice": "Preis von Hand ({{entered}})",
-    "basisNotSet": "Ob Artikelpreise netto oder inkl. MwSt. erfasst werden, ist noch nicht festgelegt (Verwaltung › Werkstatt › Teile).",
+    "basisNotSet": "Ob Artikelpreise netto oder inkl. MWST erfasst werden, ist noch nicht festgelegt (Verwaltung › Werkstatt › Teile).",
     "shelf": "Lager",
     "minimum": "Minimum",
     "target": "Sollbestand",

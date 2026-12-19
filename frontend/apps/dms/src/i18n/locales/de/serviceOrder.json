@@ -91,7 +91,8 @@
     "edit": "Position bearbeiten",
     "delete": "Position löschen",
     "deleteBody": "«{{text}}» löschen?",
-    "confirmDelete": "Löschen"
+    "confirmDelete": "Löschen",
+    "checkBadge": "Prüfung nötig"
   },
   "totals": {
     "title": "Auftragstotal je Zahler",
