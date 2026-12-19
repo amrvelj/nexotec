@@ -232,6 +232,18 @@ class _Departure:
     record: dict[str, Any]
 
 
+def last_known_mileage(db: Session, stay: ServiceStay) -> int | None:
+    """The car's last known reading at its handover: the higher of the vehicle's own reading and this
+    stay's arrival reading (KAN-1232). The arrival's reading reaches `vehicle` only through the
+    `aftersales.service_stay…` event, delivered by the worker; until then the vehicle's reading is the
+    one before this visit, and a departure below the arrival went unflagged. The arrival reading is
+    aftersales' own data, so no read is added. KAN-862: a car before its VIN has no record yet, so
+    only its arrival reading counts."""
+    vehicle_reading = current_mileage(db, stay.vehicle_id) if stay.vehicle_id is not None else None
+    readings = [r for r in (vehicle_reading, stay.arrival_mileage) if r is not None]
+    return max(readings) if readings else None
+
+
 def _depart(db: Session, *, stay: ServiceStay, held: list[ServiceOrder], actor_id: uuid.UUID,
             departure: _Departure) -> None:
     """The one writer of a stay's end: the departure, the history of every order the stay held,
@@ -385,8 +397,7 @@ def hand_over(
         _refuse_below_total(db, held=held, amount=data.payment.amount)
         taker_label = _payment_taker_label(db, tenant_id=tenant_id, user_id=actor_id)
     contact_id, name = _taker(db, group_id=group_id, order=order, kind=data.taken_by, name=data.taken_by_name)
-    # KAN-862: a car before its VIN has no record and no mileage of its own yet.
-    previous = current_mileage(db, stay.vehicle_id) if stay.vehicle_id is not None else None
+    previous = last_known_mileage(db, stay)
     record = {
         "kind": DepartureKind.HANDOVER.value,
         "departedAt": at.isoformat(),

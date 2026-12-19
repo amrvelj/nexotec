@@ -29,7 +29,7 @@
     "offered": "Offert",
     "counted": "Imputé",
     "toBill": "À facturer",
-    "beforeFail": "avant le contrôle non réussi : {{time}}",
+    "beforeFail": "avant le contrôle non réussi : <duration>{{time}}</duration>",
     "choiceLabel": "Choisir le temps à facturer",
     "typedLabel": "Minutes",
     "take": "Reprendre",

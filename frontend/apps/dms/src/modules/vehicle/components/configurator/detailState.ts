@@ -3,9 +3,23 @@ import type { CatalogueSpecificationRead } from '../../../../api/types'
 export type CatalogueDetailName = keyof CatalogueSpecificationRead['details']
 export type CatalogueDetailStateRead = CatalogueSpecificationRead['details'][CatalogueDetailName]
 
-/** The key under `configurator.details.state` for a state value. */
-export function detailStateLabelKey(state: CatalogueDetailStateRead['state']): string {
-  return `configurator.details.state.${state}`
+/** KAN-933 (Anto, 2026-12-15, Q2 A): the note `_load_one` writes on a
+ * `notInContract` detail the provider itself refused with a 403. auto-i's
+ * public OpenAPI document describes no 403 as «not licensed» (ADR-251), so it
+ * reads «Abfrage vom Anbieter abgelehnt», as the catalogue browse does
+ * (KAN-767) — never «Nicht in Ihrem Vertrag», which stays for a state the
+ * licence option's recorded row decided (`entitlement_absent`). */
+export const PROVIDER_REFUSED = 'ProviderNotEntitledError'
+
+/** Whether a detail's state is the provider's own refusal (KAN-933). */
+export function isProviderRefused(state: Pick<CatalogueDetailStateRead, 'state' | 'note'>): boolean {
+  return state.state === 'notInContract' && state.note === PROVIDER_REFUSED
+}
+
+/** The key under `configurator.details.state` for a state, naming a provider's
+ * refusal apart from «not in your contract» (KAN-933). */
+export function detailStateLabelKey(state: Pick<CatalogueDetailStateRead, 'state' | 'note'>): string {
+  return `configurator.details.state.${isProviderRefused(state) ? 'refused' : state.state}`
 }
 
 /** KAN-211 (ADR-123): the notes the backend writes on a detail state

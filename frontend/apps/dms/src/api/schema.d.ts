@@ -20621,6 +20621,8 @@ export interface components {
              * @default false
              */
             handoverNeedsPayment?: boolean;
+            /** Handoverpreviousmileage */
+            handoverPreviousMileage?: number | null;
             /** Handovertotal */
             handoverTotal?: string | null;
             /**

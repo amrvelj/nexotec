@@ -320,3 +320,46 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(screen.getByTestId('billing-payment-terms')).toBeDisabled()
   })
 })
+
+// KAN-1234: after a failed check the «Angerechnet» cell carries a note; it widened the column and
+// the durations beside it broke into «1 h 30» / «min». A duration is one value: it never wraps; the
+// note wraps between its words, in the body font, with its own duration kept whole.
+describe('«Zeit zum Verrechnen» keeps every duration on one line (KAN-1234)', () => {
+  it('renders the offered, counted, before-fail and chosen times as unbreakable durations, the note outside the mono font', async () => {
+    renderTab(
+      billing({
+        times: [
+          {
+            positionId: 'pos-1', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, text: 'Bremsen', done: true, timeUnit: 'hours',
+            offeredMinutes: '90.00', countedMinutes: '37.00', countedBeforeFailMinutes: '0.00',
+            proposalCountedMinutes: '45.00', proposalCountedBeforeFailMinutes: '0.00', chosen: null,
+          },
+          {
+            positionId: 'pos-2', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, text: 'Räder', done: true, timeUnit: 'hours',
+            offeredMinutes: '60.00', countedMinutes: '65.00', countedBeforeFailMinutes: '5.00',
+            proposalCountedMinutes: '75.00', proposalCountedBeforeFailMinutes: '15.00',
+            chosen: { choice: 'offered', minutes: '60.00' },
+          },
+        ] as BillingRead['times'],
+      }),
+    )
+    const row = await screen.findByTestId('billing-time-pos-1')
+    const durationOf = (scope: HTMLElement, text: string) => {
+      const el = within(scope).getByText(text, { selector: 'span' })
+      expect(el).toHaveStyle({ whiteSpace: 'nowrap' })
+      return el
+    }
+    durationOf(row, formatBillMinutes(t, '90.00'))
+    durationOf(row, formatBillMinutes(t, '37.00'))
+
+    const note = within(row).getByTestId('billing-time-before-fail-pos-1')
+    expect(note).toHaveTextContent(t('serviceOrderBilling.time.beforeFail', { time: formatBillMinutes(t, '0.00') }).replace(/<\/?duration>/g, ''))
+    expect(note.getAttribute('style') ?? '').not.toContain('white-space')
+    durationOf(note, formatBillMinutes(t, '0.00'))
+    // The cell itself no longer sets the mono font, so the note reads in the body font.
+    expect(note.closest('td')?.getAttribute('style') ?? '').not.toContain('font-family')
+
+    const chosen = screen.getByTestId('billing-time-chosen-pos-2')
+    durationOf(chosen, formatBillMinutes(t, '60.00'))
+  })
+})

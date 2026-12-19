@@ -292,6 +292,10 @@
       "title": "Nicht in Ihrem Vertrag",
       "body": "auto-i-dat liefert diese Daten für Ihren Zugang nicht: die Option ist nicht lizenziert. Sobald eine Verbindungsprüfung die Option als lizenziert feststellt, werden sie beim nächsten Öffnen geladen."
     },
+    "refused": {
+      "title": "Abfrage vom Anbieter abgelehnt",
+      "body": "auto-i-dat hat die Abfrage dieser Daten abgelehnt. «Neu laden» fragt erneut."
+    },
     "unavailable": {
       "title": "Vom Anbieter derzeit nicht verfügbar",
       "body": "auto-i-dat hat diese Daten nicht geliefert. Beim nächsten Öffnen des Fahrzeugs werden sie erneut abgefragt."
@@ -317,6 +321,7 @@
     "state": {
       "present": "Geladen",
       "notInContract": "Nicht in Ihrem Vertrag",
+      "refused": "Abfrage vom Anbieter abgelehnt",
       "unavailable": "Nicht verfügbar",
       "notLoaded": "Noch nicht geladen"
     },

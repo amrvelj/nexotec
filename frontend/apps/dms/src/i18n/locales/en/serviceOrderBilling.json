@@ -29,7 +29,7 @@
     "offered": "Offered",
     "counted": "Counted",
     "toBill": "To bill",
-    "beforeFail": "before the failed check: {{time}}",
+    "beforeFail": "before the failed check: <duration>{{time}}</duration>",
     "choiceLabel": "Choose the time to bill",
     "typedLabel": "Minutes",
     "take": "Apply",

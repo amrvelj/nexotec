@@ -36,7 +36,7 @@ function outcomeOf(
     }
     return { text: t('stockDetail.configuration.energyLabelNotAsked'), found: false }
   }
-  if (detail.state !== 'present') return { text: t(detailStateLabelKey(detail.state)), found: false }
+  if (detail.state !== 'present') return { text: t(detailStateLabelKey(detail)), found: false }
   // This year's class wins over a note about another year (gearboxes disagreeing on an older year).
   if (answer.category) {
     return {

@@ -146,6 +146,20 @@ describe('D12 «Fahrzeug übergeben» (KAN-817)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it("the last reading is this stay's arrival when the vehicle has none yet (KAN-1232)", async () => {
+    // Received at 42'180 km; the arrival reaches the vehicle only by event, so `vehicleMileage` is
+    // still empty. The server hands the handover's own last reading on the stay.
+    install(ready({ vehicleMileage: null, stay: { ...STAY, arrivalMileage: 42180, handoverPreviousMileage: 42180 } }))
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: t('serviceOrder.handover.title') }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByTestId('handover-last-mileage')).toHaveTextContent(t('serviceOrder.handover.lastMileage', { km: "42'180" }))
+    await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.handover.mileage')) }), '42000')
+    expect(within(dialog).getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "42'180 km" }))
+  })
+
   it('a minus sign is refused at the field, never stripped, and nothing is sent (KAN-950)', async () => {
     const backend = install(ready(), [{ method: 'POST', match: /\/handover$/, handler: () => ready() }])
     const user = userEvent.setup()

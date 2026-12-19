@@ -44,6 +44,68 @@ def _collected(ref: weakref.ref, seconds: float = 2.0) -> bool:
         time.sleep(0.05)
 
 
+def _holders(obj: object, depth: int = 12) -> list[str]:
+    """KAN-1233: when a finished test's engine stays reachable, name what holds it — every chain of
+    referrers from the engine up to a module, a class, an `lru_cache` (FastAPI classifies dependency
+    callables through them, KAN-1140) or a live frame, `depth` steps at most — so a failure in the
+    full parallel lane says which earlier test's leftover it is instead of only that one exists.
+    A function or a closure cell on the way is named by its module and qualified name."""
+
+    import functools
+    import inspect
+    import types
+
+    here = inspect.currentframe()
+    chains: list[str] = []
+    seen: set[int] = {id(here), id(chains)}
+
+    def label(o: object) -> str:
+        if isinstance(o, types.ModuleType):
+            return f"module {o.__name__}"
+        if isinstance(o, types.FrameType):
+            return f"frame {o.f_code.co_qualname} ({o.f_code.co_filename}:{o.f_lineno})"
+        if isinstance(o, (types.FunctionType, types.MethodType)):
+            return f"function {getattr(o, '__module__', '?')}.{getattr(o, '__qualname__', '?')}"
+        if isinstance(o, functools._lru_cache_wrapper):  # type: ignore[attr-defined]
+            wrapped = getattr(o, "__wrapped__", None)
+            return f"lru_cache of {getattr(wrapped, '__module__', '?')}.{getattr(wrapped, '__qualname__', '?')}"
+        if isinstance(o, type):
+            return f"class {o.__module__}.{o.__qualname__}"
+        if type(o).__name__ == "cell":
+            return "closure cell"
+        if isinstance(o, dict):
+            return f"dict({len(o)})"
+        if isinstance(o, (list, tuple, set)):
+            return f"{type(o).__name__}({len(o)})"
+        return f"{type(o).__module__}.{type(o).__qualname__}"
+
+    def is_root(o: object) -> bool:
+        return isinstance(o, (types.ModuleType, types.FrameType, type, functools._lru_cache_wrapper))  # type: ignore[attr-defined]
+
+    def walk(o: object, path: list[str], level: int) -> None:
+        if len(chains) >= 12:
+            return
+        found = gc.get_referrers(o)
+        seen.update((id(found), id(path)))
+        # The walk's own lists, its frames and iterators are no holders.
+        referrers = [
+            r for r in found
+            if id(r) not in seen and type(r).__name__ not in ("list_iterator", "cell_iterator")
+            and not (isinstance(r, types.FrameType) and r.f_code in (walk.__code__, _holders.__code__))
+        ]
+        if level == depth or is_root(o) or not referrers:
+            chains.append(" <- ".join(path))
+            return
+        for referrer in referrers:
+            seen.add(id(referrer))
+            walk(referrer, [*path, label(referrer)], level + 1)
+
+    gc.collect()
+    walk(obj, [label(obj)], 0)
+    # A chain that ends in a module, class, cache or frame names a holder; list those first.
+    return sorted(chains, key=lambda chain: not any(word in chain.rsplit(" <- ", 1)[-1] for word in ("module", "class", "lru_cache", "frame")))
+
+
 def _engine_with_schema(postgres_schema):
     engine = _make_engine()
     if postgres_schema is None:  # the SQLite fast lane: a fresh in-memory database
@@ -60,10 +122,14 @@ def test_a_finished_clients_engine_is_collectable(_postgres_schema):
     release_engine(engine)
     seen = weakref.ref(engine)
     del engine, test_client, answer
-    assert _collected(seen), (
-        "a finished test's engine is still reachable: something keeps the client fixture's session "
-        "factory alive (a per-test override closure in FastAPI's classification caches?)"
-    )
+    if not _collected(seen):
+        kept = seen()
+        chains = _holders(kept) if kept is not None else []
+        del kept
+        raise AssertionError(
+            "a finished test's engine is still reachable: something keeps the client fixture's session "
+            "factory alive. What holds it (KAN-1233):\n  " + "\n  ".join(chains or ["(collected while naming it)"])
+        )
 
 
 def test_an_orm_flush_leaves_no_dialect_behind(_postgres_schema):
