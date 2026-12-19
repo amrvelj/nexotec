@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,6 +24,7 @@ import { useGridPreferences } from '../hooks/useGridPreferences'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { useSavedViews } from '../hooks/useSavedViews'
 import { useSortInUrl } from '../hooks/useSortInUrl'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
 import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
@@ -40,6 +41,8 @@ import { useDataGridLabels } from '../hooks/useDataGridLabels'
 const CONNECTIONS_GRID_KEY = 'integrations.platform.connections'
 /** KAN-1239: the grid's sort in the URL (ADR-056), under a key of its own. */
 const CONNECTIONS_SORT_PARAM = 'connectionsSort'
+/** KAN-1244: the grid's search in the URL too (ADR-056), under a key of its own. */
+const CONNECTIONS_SEARCH_PARAM = 'connectionsQ'
 
 /**
  * WP-6 PR-7 — platform view: every connection across every tenant
@@ -90,8 +93,16 @@ export function IntegrationPlatformView() {
   const [usageFor, setUsageFor] = useState<IntegrationConnectionRead | null>(null)
   const [rotatingFor, setRotatingFor] = useState<IntegrationConnectionRead | null>(null)
 
-  const [query, setQuery] = useState('')
+  // KAN-1244: the search is read from the URL on load and written back as the
+  // user types (debounced, replacing the history entry), so a reload or a
+  // shared link keeps it (ADR-056).
+  const [searchParams, patchUrl] = useSearchParamsPatch()
+  const [query, setQuery] = useState(() => searchParams.get(CONNECTIONS_SEARCH_PARAM) ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
+  useEffect(() => {
+    patchUrl({ [CONNECTIONS_SEARCH_PARAM]: debouncedQuery || null })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedQuery])
   // KAN-1239: the list is paged by the server, so it is sorted there too
   // (every column, U-10) — never in the browser (ADR-158 is for lists read
   // whole). No sort sends none: the endpoint's default (last changed first).

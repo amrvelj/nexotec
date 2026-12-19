@@ -123,6 +123,7 @@
     "result": "Ergebnis",
     "recordButton": "Buchung erfassen",
     "empty": "Keine Buchungen erfasst",
+    "emptyDescription": "Kosten und Erlöse dieses Fahrzeugs erscheinen hier, sobald sie gebucht sind.",
     "dialogTitle": "Buchung erfassen",
     "submit": "Erfassen",
     "fields": {

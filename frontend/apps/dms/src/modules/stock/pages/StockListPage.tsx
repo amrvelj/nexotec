@@ -54,6 +54,7 @@ import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'inventory.stock.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -90,7 +91,7 @@ export function StockListPage() {
   // not offer is neither sent nor shown as an active filter.
   const filterFields = useMemo(() => buildStockFilterFields(t, gridSchema), [t, gridSchema])
   const storedFilters = useMemo(
-    () => (searchParams.get('filters') ? safeParseFilters(searchParams.get('filters')!) : []),
+    () => parseFiltersParam(searchParams.get('filters')),
     [searchParams]
   )
   const predicates = offeredPredicates(storedFilters, filterFields)
@@ -646,13 +647,4 @@ export function StockListPage() {
       )}
     </Stack>
   )
-}
-
-function safeParseFilters(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    return []
-  }
 }

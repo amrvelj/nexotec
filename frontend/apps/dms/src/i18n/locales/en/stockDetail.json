@@ -123,6 +123,7 @@
     "result": "Result",
     "recordButton": "Record entry",
     "empty": "No entries recorded",
+    "emptyDescription": "This vehicle's costs and revenues appear here once they are booked.",
     "dialogTitle": "Record entry",
     "submit": "Record",
     "fields": {

@@ -34,8 +34,9 @@ import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { columnRegistryOf } from '../../../utils/columnRegistry'
 import { buildSupplierRowMenu } from '../components/supplierRowMenu'
-import { buildSupplierFilterFields, contactHref, filterSuppliers, parseFiltersParam, supplierHref } from '../partsOptions'
+import { buildSupplierFilterFields, contactHref, filterSuppliers, supplierHref } from '../partsOptions'
 import { isRefused } from '../../../shared/refusal'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'parts.suppliers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]

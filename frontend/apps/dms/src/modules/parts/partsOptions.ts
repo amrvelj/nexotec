@@ -170,15 +170,3 @@ export function filterSuppliers(
     offered.has(fieldId) ? (row[fieldId as keyof PartsSupplierRead] as BrowserFilterValue) : undefined
   return filterRowsInBrowser(rows, predicates, valueOf, locale)
 }
-
-/** A grid's filters as its URL carries them (ADR-056): the predicates as JSON. A hand-edited or
- * truncated URL opens with no filters rather than failing. */
-export function parseFiltersParam(raw: string | null): FilterPredicate[] {
-  if (!raw) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    return []
-  }
-}

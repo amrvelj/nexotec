@@ -24,14 +24,3 @@ export function applySupportSessionFilters(params: URLSearchParams, predicates: 
     if (filter !== null) params.append('filter', filter)
   }
 }
-
-/** Filters from the URL (`sessionFilters`, a JSON list of predicates); none when it is not one. */
-export function parseSessionFiltersParam(raw: string | null): FilterPredicate[] {
-  if (!raw) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    return []
-  }
-}

@@ -51,6 +51,7 @@ import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gr
 import { ARTICLE_CHIPS, type ArticleChip, applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 import { isRefused } from '../../../shared/refusal'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'parts.articles'
 
@@ -69,15 +70,6 @@ function chipCountText(count: PartsArticleChipCount | undefined): string {
 }
 const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL opens with no filters rather than failing.
-    return []
-  }
-}
 
 /**
  * T2 — the articles (KAN-963; slice 2, section 3.1). Server-side search (decision 141), chips,
@@ -125,7 +117,7 @@ export function ArticlesListPage() {
   const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
     sortableFields.has(s.field),
   )
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   const chipParam = searchParams.get('chip')
   const chip = chipParam && (ARTICLE_CHIPS as readonly string[]).includes(chipParam) ? (chipParam as ArticleChip) : null
 
