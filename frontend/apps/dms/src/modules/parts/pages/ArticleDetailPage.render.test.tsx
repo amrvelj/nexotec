@@ -106,8 +106,8 @@ describe('the article (KAN-963, T3)', () => {
     )
     renderPage('/parts/articles/article-1?tab=prices')
     expect(await screen.findByText('CHF 8.20')).toBeTruthy()
-    expect(screen.getByText('CHF 19.99 · inkl. MwSt.')).toBeTruthy()
-    expect(screen.getByText('CHF 0.43 · inkl. MwSt.')).toBeTruthy()
+    expect(screen.getByText('CHF 19.99 · inkl. MWST')).toBeTruthy()
+    expect(screen.getByText('CHF 0.43 · inkl. MWST')).toBeTruthy()
     expect(screen.queryByText(/19\.9900|8\.2000/)).toBeNull()
   })
 

@@ -336,7 +336,7 @@ describe('the article dialog (KAN-963, T4)', () => {
     install()
     renderDialog(article())
     // As the T4 design draws it: the amount, the price it comes from and that price's date.
-    expect(await screen.findByText('Verkaufspreis: CHF 14.90 inkl. MwSt., Listenpreis vom 01.12.2026.')).toBeTruthy()
+    expect(await screen.findByText('Verkaufspreis: CHF 14.90 inkl. MWST, Listenpreis vom 01.12.2026.')).toBeTruthy()
     await user.type(field(t('parts.dialog.manualPrice', { entered: t('parts.article.prices.entered.gross') })), '20')
     expect(screen.getByText(t('parts.dialog.salesPriceAfterSave'))).toBeTruthy()
   })

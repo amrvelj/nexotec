@@ -236,7 +236,7 @@ describe('LabourRatesPage (KAN-806)', () => {
     const dialog = await screen.findByRole('dialog', { name: i18n.t('labourRates.rateDialog.title', { name: 'Mechanik' }) })
     await userEvent.type(
       within(dialog).getByRole('textbox', {
-        name: (n) => n.startsWith(i18n.t('labourRates.rateDialog.amount', { entered: 'inkl. MwSt.' })),
+        name: (n) => n.startsWith(i18n.t('labourRates.rateDialog.amount', { entered: 'inkl. MWST' })),
       }),
       '162',
     )

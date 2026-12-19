@@ -5,9 +5,9 @@
   "readOnly": "Sie können die Stundenansätze ansehen; ändern kann sie der Geschäftsführer.",
   "settings": {
     "title": "Einstellungen",
-    "enteredNotSet": "Legen Sie zuerst fest, ob der Betrieb Stundenansätze netto oder inkl. MwSt. erfasst. Ohne diese Angabe kann kein Ansatz erfasst werden.",
+    "enteredNotSet": "Legen Sie zuerst fest, ob der Betrieb Stundenansätze netto oder inkl. MWST erfasst. Ohne diese Angabe kann kein Ansatz erfasst werden.",
     "perHourNote": "Ein Ansatz gilt immer pro Stunde. Arbeitswerte sind nur eine Art, die Zeit anzuzeigen; der Betrag ist Stunden mal Stundenansatz.",
-    "enteredAtLocationsOnly": "Für den Betrieb ist nicht festgelegt, ob Stundenansätze netto oder inkl. MwSt. erfasst werden; nur einzelne Standorte haben einen eigenen Wert. Ansätze lassen sich nur an diesen Standorten erfassen, Vereinbarungen erst mit dem Wert des Betriebs."
+    "enteredAtLocationsOnly": "Für den Betrieb ist nicht festgelegt, ob Stundenansätze netto oder inkl. MWST erfasst werden; nur einzelne Standorte haben einen eigenen Wert. Ansätze lassen sich nur an diesen Standorten erfassen, Vereinbarungen erst mit dem Wert des Betriebs."
   },
   "categories": {
     "title": "Arbeitskategorien",
@@ -49,7 +49,7 @@
   },
   "entered": {
     "net": "netto",
-    "gross": "inkl. MwSt."
+    "gross": "inkl. MWST"
   },
   "status": {
     "in_force": "Gilt",

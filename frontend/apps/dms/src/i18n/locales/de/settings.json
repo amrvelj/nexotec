@@ -5,7 +5,7 @@
         "label": "Stundenansätze erfasst",
         "options": {
           "net": "netto",
-          "gross": "inkl. MwSt."
+          "gross": "inkl. MWST"
         }
       },
       "time_unit": {
@@ -37,7 +37,7 @@
         "label": "Artikelpreise erfasst",
         "options": {
           "net": "netto",
-          "gross": "inkl. MwSt."
+          "gross": "inkl. MWST"
         }
       },
       "order_shelf_name": {
