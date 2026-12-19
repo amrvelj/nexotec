@@ -35,7 +35,7 @@ import {
   filterSuppliers,
 } from '../modules/parts/partsOptions'
 import type { AuditEventRead, ContactExternalIdRead, ContactVehicleRead, PartsSupplierRead, PartWithoutOrderRead } from '../api/types'
-import { applyCatalogueFilters, buildCatalogueFilterFields, CATALOGUE_FILTER_SCOPE, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
+import { applyCatalogueFilters, buildCatalogueFilterFields, catalogueFilterScope, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
@@ -591,17 +591,33 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ])
   })
 
-  it('Catalogue: every offered field and condition is sent, and the URL scope matches what is offered', () => {
+  it('Catalogue: every offered field and condition is sent, and the URL scope matches what is offered (KAN-461 PR-4d)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/catalogue/variants']
     const facets = {
       coded: Object.fromEntries(Object.keys(FACET_LIST_CODE).map((f) => [f, [{ valueCode: 'x', count: 1 }]])),
-      numeric: Object.fromEntries(
-        CATALOGUE_FILTER_SCOPE.filter((f) => f.type === 'number').map((f) => [f.id, { min: 0, max: 10 }]),
-      ),
     } as unknown as CatalogueFacetsRead
-    const fields = buildCatalogueFilterFields(t, facets, (_l, v) => v)
-    expect(unmapped(fields, applyCatalogueFilters, queryParamsOf(MAPPERS.applyCatalogueFilters.endpoint))).toEqual([])
+    const fields = buildCatalogueFilterFields(t, schema, facets, (_l, v) => v)
+    const apply: Mapper = (params, predicates) => applyCatalogueFilters(params, predicates, fields)
+    expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyCatalogueFilters.endpoint))).toEqual([])
     const scope = (list: FilterFieldDef[]) => list.map((f) => [f.id, f.type, conditionsForField(f)])
-    expect(scope(fields)).toEqual(scope(CATALOGUE_FILTER_SCOPE))
+    expect(scope(fields)).toEqual(scope(catalogueFilterScope(schema)))
+    // Every served field with a condition is offered, never with a condition the endpoint does not apply:
+    // a coded value is sent as `equals`, the production year as `yearMin`/`yearMax`.
+    for (const field of schema.fields.filter((f) => f.operators.length > 0)) {
+      const offered = fields.find((f) => f.id === field.field)
+      expect(offered, field.field).toBeDefined()
+      const served = field.field in FACET_LIST_CODE ? ['is'] : field.operators
+      for (const condition of conditionsForField(offered!)) expect(served, `${field.field}:${condition}`).toContain(condition)
+    }
+    expect(fields.map((f) => f.id)).not.toContain('trim')
+    const params = new URLSearchParams()
+    apply(params, [
+      { id: 'a', fieldId: 'fuelType', type: 'select', condition: 'is', value: 'diesel' },
+      { id: 'b', fieldId: 'basePrice', type: 'number', condition: 'between', value: 30000, valueTo: 40000 },
+      { id: 'c', fieldId: 'year', type: 'number', condition: 'atLeast', value: 2019 },
+    ])
+    expect(params.getAll('filter')).toEqual(['fuelType:equals:diesel', 'basePrice:between:30000.00,40000.00'])
+    expect(params.get('yearMin')).toBe('2019')
   })
 
   it('reads the endpoints\' declared query parameters from schema.d.ts', () => {
@@ -618,8 +634,9 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // KAN-476: the exclusions «ist nicht» is sent as.
     expect(queryParamsOf('/v1/contacts')).toContain('advisorUserIdNot')
     expect(queryParamsOf('/v1/contacts')).toContain('updated_more_than_days_ago')
-    // KAN-548: the catalogue filters on the identAPI's filterable fields — kW, never PS or an exclusion.
-    expect(queryParamsOf('/v1/catalogue/variants')).toContain('kwMin')
+    // KAN-461 PR-4d: the catalogue's column filters are the layer's `filter`; the year range stays.
+    expect(queryParamsOf('/v1/catalogue/variants')).toContain('filter')
+    expect(queryParamsOf('/v1/catalogue/variants')).toContain('yearMin')
     expect(queryParamsOf('/v1/catalogue/variants')).not.toContain('psMin')
     expect(queryParamsOf('/v1/catalogue/variants')).not.toContain('fuelTypeNot')
   })

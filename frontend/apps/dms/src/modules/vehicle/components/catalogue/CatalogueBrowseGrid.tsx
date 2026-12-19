@@ -31,8 +31,8 @@ import { api } from '../../../../api/client'
 import {
   applyCatalogueFilters,
   buildCatalogueFilterFields,
-  CATALOGUE_FILTER_SCOPE,
   CATALOGUE_LABEL_LISTS,
+  catalogueFilterScope,
   readLegacyCataloguePredicates,
 } from '../../catalogueOptions'
 import { fetchAllReferenceValues, LABEL_FIELD, resolveLanguage } from '../../../../hooks/useReferenceValueOptions'
@@ -45,22 +45,19 @@ import type {
   CatalogueModelGroupPage,
   CatalogueVariantPage,
   CatalogueVariantRead,
+  GridSchemaRead,
   ReferenceValueRead,
 } from '../../../../api/types'
 import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { sortableFieldsOf } from '../../../../shared/gridSchema'
 
 const GRID_KEY = 'mdm.catalogue.variants'
 // The server's default order (model, then version — KAN-892); a column sorts server-side.
 const DEFAULT_SORT: SortSpec[] = []
 const DEFAULT_VEHICLE_KIND = 'passenger_car'
-/** The fields the stored brand tree sorts on (KAN-892). A stored sort on another
- * field — the old default `variantName`, a user's `ps`, `basePrice` or `co2Gkm`
- * (the tree carries no CO₂) — is narrowed away like an unoffered predicate
- * (ADR-102), never sent as a 422. */
-const SORTABLE_FIELDS = new Set(['kw', 'displacementCcm', 'doors', 'seats'])
 // Answers are kept for the session's work on a brand: no refetch on window
 // focus and none while fresh. The server reads the shared catalogue cache
 // (KAN-892), asking the provider only for an absent or stale brand tree.
@@ -147,8 +144,8 @@ export interface CatalogueBrowseGridProps {
  * control asks the same function whether a view was narrowed (KAN-475) — the
  * facet-based builder fields are not the scope, and would mark a fully
  * applied view as changed while the facets load. */
-function narrowCataloguePredicates(stored: FilterPredicate[]): FilterPredicate[] {
-  return offeredPredicates(readLegacyCataloguePredicates(stored), CATALOGUE_FILTER_SCOPE)
+function narrowCataloguePredicates(stored: FilterPredicate[], schema: GridSchemaRead | undefined): FilterPredicate[] {
+  return offeredPredicates(readLegacyCataloguePredicates(stored), catalogueFilterScope(schema))
 }
 
 // KAN-767: the catalogue query a `notInContract` answer refused, in the UI language.
@@ -174,6 +171,9 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
 // The «Alle» chip's value: no generation key is this (keys are digits or `m-…`).
 const ALL_GENERATIONS = '*'
 
+/** The tree's figures that became columns with the registry (KAN-461 PR-4d, ADR-060). */
+const SPEC_FIGURES = ['gears', 'cylinders', 'totalKw', 'totalPs', 'weightEmptyKg', 'weightTotalKg'] as const
+
 export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGridProps) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -196,10 +196,22 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   // only a choice that differs from the mode's default (`current=1|0`).
   const currentParam = searchParams.get('current')
   const currentOnly = currentParam === '1' ? true : currentParam === '0' ? false : mode === 'build'
-  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) => SORTABLE_FIELDS.has(s.field))
+  // KAN-461 PR-4d: the served registry says which columns sort, the filter fields and the
+  // default columns (`GET /v1/catalogue/variants/grid-schema`). The page waits for it, so a
+  // link's sort or filter is neither dropped nor sent unchecked meanwhile.
+  const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
+    queryKey: ['grid-schema', 'catalogue-variants'],
+    queryFn: () => api.get<GridSchemaRead>('/catalogue/variants/grid-schema'),
+    staleTime: Infinity,
+  })
+  const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
+  // A stored sort on a field the registry does not sort (the trim, the CO₂ — not in the
+  // stored tree) is narrowed away like an unoffered predicate (ADR-102), never sent as a 422.
+  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) => sortableFields.has(s.field))
   // KAN-458: a predicate from the URL or a saved view that this grid does
   // not offer is neither sent nor shown as an active filter.
-  const predicates = narrowCataloguePredicates(searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : [])
+  const narrowPredicates = useCallback((stored: FilterPredicate[]) => narrowCataloguePredicates(stored, gridSchema), [gridSchema])
+  const predicates = narrowPredicates(searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : [])
 
 
   const setSort = (next: SortSpec[]) => {
@@ -298,6 +310,11 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     ...PROVIDER_QUERY,
   })
 
+  const filterFields = useMemo(
+    () => buildCatalogueFilterFields(t, gridSchema, facetsQuery.data, labelFor),
+    [t, gridSchema, facetsQuery.data, labelFor],
+  )
+
   const sortParam = sortSpecToQueryParam(sort)
   const variantsQuery = useInfiniteQuery({
     queryKey: ['catalogue-variants', vehicleKind, brand, scopeModel, modelGroupKey, mode, currentOnly, debouncedQuery, sortParam, predicates],
@@ -305,14 +322,14 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       // KAN-917, KAN-932: the toggle narrows the page too — on, only versions still produced.
       // KAN-981: a model scopes the page to every generation of it, a chip to one.
       const params = scopeParams({ mode, currentOnly: currentOnlyParam, model: scopeModel, q: debouncedQuery, sort: sortParam })
-      applyCatalogueFilters(params, predicates)
+      applyCatalogueFilters(params, predicates, filterFields)
       // `cursor` is the provider page number: the page the user moved the grid to.
       if (pageParam) params.set('cursor', pageParam)
       return api.get<CatalogueVariantPage>(`/catalogue/variants?${params.toString()}`)
     },
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
-    enabled: scoped,
+    enabled: scoped && gridSchema !== undefined,
     ...PROVIDER_QUERY,
   })
 
@@ -359,10 +376,6 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const total = firstPage?.total ?? null
   const totalIsEstimate = firstPage?.totalIsEstimate ?? false
 
-  const filterFields = useMemo(
-    () => buildCatalogueFilterFields(t, facetsQuery.data, labelFor),
-    [t, facetsQuery.data, labelFor],
-  )
 
   const columns: GridColumnDef<CatalogueVariantRead>[] = useMemo(
     () => [
@@ -420,14 +433,14 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         id: 'kw',
         header: t('catalogueBrowse.columns.kw'),
         cell: ({ row }) => (row.original.spec.kw != null ? formatNumber(row.original.spec.kw) : '—'),
-        meta: { sortField: 'kw', align: 'right', defaultVisible: false },
+        meta: { align: 'right', defaultVisible: false },
       },
       {
         id: 'displacementCcm',
         header: t('catalogueBrowse.columns.displacementCcm'),
         cell: ({ row }) =>
           row.original.spec.displacementCcm != null ? formatNumber(row.original.spec.displacementCcm) : '—',
-        meta: { sortField: 'displacementCcm', align: 'right', defaultVisible: false },
+        meta: { align: 'right', defaultVisible: false },
       },
       {
         id: 'basePrice',
@@ -461,34 +474,52 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
         header: t('catalogueBrowse.columns.doors'),
         cell: ({ row }) => row.original.spec.doors ?? '—',
         // KAN-917: shown by default with body and gearbox — what tells two versions differing in doors alone apart.
-        meta: { sortField: 'doors', align: 'right' },
+        meta: { align: 'right' },
       },
       {
         id: 'seats',
         header: t('catalogueBrowse.columns.seats'),
         cell: ({ row }) => row.original.spec.seats ?? '—',
-        meta: { sortField: 'seats', align: 'right', defaultVisible: false },
+        meta: { align: 'right', defaultVisible: false },
       },
       {
         id: 'co2Gkm',
         header: t('catalogueBrowse.columns.co2Gkm'),
         cell: ({ row }) => row.original.spec.co2Gkm ?? '—',
-        // Not sortable since KAN-892: the brand tree carries no CO₂; a car's value shows once it is opened.
+        // Neither sorts nor filters (KAN-892): the brand tree carries no CO₂; a car's value shows once it is opened.
         meta: { align: 'right', defaultVisible: false },
       },
+      // ADR-060 (KAN-461 PR-4d): every other figure the stored tree holds, one click away.
+      ...SPEC_FIGURES.map(
+        (field): GridColumnDef<CatalogueVariantRead> => ({
+          id: field,
+          header: t(`catalogueBrowse.columns.${field}`),
+          cell: ({ row }) => (row.original.spec[field] != null ? formatNumber(row.original.spec[field]) : '—'),
+          meta: { align: 'right', defaultVisible: false },
+        }),
+      ),
     ],
     [t, labelFor],
   )
 
+  // The registry's default columns (the variant stays, locked); the cells are this grid's own.
+  const servedColumns: GridColumnDef<CatalogueVariantRead>[] = useMemo(() => {
+    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
+    return columns.map((c) => {
+      const field = served.get(String(c.id))
+      return { ...c, meta: { ...c.meta, defaultVisible: Boolean(c.meta?.locked) || (field?.defaultVisible ?? c.meta?.defaultVisible ?? true) } }
+    })
+  }, [columns, gridSchema])
+
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      columns.map((c) => ({
+      servedColumns.map((c) => ({
         id: String(c.id),
         label: typeof c.header === 'string' ? c.header : String(c.id),
         defaultVisible: c.meta?.defaultVisible ?? true,
         locked: c.meta?.locked,
       })),
-    [columns],
+    [servedColumns],
   )
   // A user with no saved layout sees the documented default subset, the
   // rest one click away (ADR-060): DataGrid without a layout would render
@@ -663,7 +694,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
                   onDeleteView={savedViews.deleteView}
                   onSetDefaultView={savedViews.setDefaultView}
                   fields={filterFields}
-                  narrowPredicates={narrowCataloguePredicates}
+                  narrowPredicates={narrowPredicates}
                   predicates={predicates}
                   onPredicatesChange={(next) => {
                     setPredicates(next)
@@ -706,20 +737,21 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       >
         <div onWheelCapture={armNextPage} onScrollCapture={armNextPage} onKeyDownCapture={armNextPage} onTouchMoveCapture={armNextPage}>
         <DataGrid<CatalogueVariantRead>
-          columns={columns}
+          columns={servedColumns}
           rows={browseAvailable ? rows : []}
           getRowId={(row) => row.id}
           sort={sort}
           onSortChange={setSort}
+          sortableFields={sortableFields}
           density={density}
           onRowActivate={onSelectVariant}
-          loading={scoped && variantsQuery.isLoading}
+          loading={scoped && !schemaFailed && (variantsQuery.isLoading || gridSchema === undefined)}
           refetching={variantsQuery.isRefetching && !variantsQuery.isLoading}
           fetchingNextPage={variantsQuery.isFetchingNextPage}
           hasNextPage={scrolledSinceLastPage && Boolean(variantsQuery.hasNextPage)}
           onLoadMore={loadNextPage}
-          error={variantsQuery.isError ? t('catalogueBrowse.loadError') : null}
-          onRetry={() => variantsQuery.refetch()}
+          error={variantsQuery.isError || (scoped && schemaFailed) ? t('catalogueBrowse.loadError') : null}
+          onRetry={() => (schemaFailed ? void refetchSchema() : void variantsQuery.refetch())}
           total={total}
           totalIsEstimate={totalIsEstimate}
           isFiltered={isFiltered}
