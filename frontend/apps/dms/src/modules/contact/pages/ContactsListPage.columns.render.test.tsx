@@ -359,9 +359,9 @@ describe('ContactsListPage — the name column (KAN-1235)', () => {
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
     const header = await screen.findByRole('columnheader', { name: new RegExp(columnHeader('name'), 'i') })
     // jsdom measures no heading: the column's minimum is the floor in `var(--…, <floor>px)` —
-    // the kit's 120 px before, now 28 characters of 14 px sans (0.62 em) plus 28 px padding.
+    // the kit's 120 px before, now 22 characters of 14 px sans (0.62 em) plus 28 px padding.
     const match = /var\(--[\w-]+,\s*(\d+)px\)/.exec(header.style.minWidth)
     expect(match).not.toBeNull()
-    expect(Number(match![1])).toBe(Math.ceil(28 * 14 * 0.62) + 28)
+    expect(Number(match![1])).toBe(Math.ceil(22 * 14 * 0.62) + 28)
   })
 })

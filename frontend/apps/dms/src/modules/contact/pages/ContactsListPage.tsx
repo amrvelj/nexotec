@@ -92,9 +92,10 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
 }
 
 /** KAN-1235: the name column starts wide enough for a double name of about twenty characters
- * («Petra Zahler-429922»), the inline « · » and a place of about six («Zürich»). A user's own
- * width still wins. */
-const NAME_AND_PLACE_CHARS = 28
+ * («Petra Zahler-429922», 142 px) with the inline « · » and a place of about six («Zürich»,
+ * 43 px): 22 characters of the kit's estimate, 219 px, measured in Chromium
+ * (`e2e-layout/contactNameColumn.layout.ts`). A user's own width still wins. */
+const NAME_AND_PLACE_CHARS = 22
 
 export function ContactsListPage() {
   const { t, i18n } = useTranslation()
