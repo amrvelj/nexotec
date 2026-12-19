@@ -9,6 +9,7 @@ import { api } from '../../api/client'
 import type { LinkStartRead, MailboxRead, MailProviderCode, OwnMailboxRead } from '../../api/types'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../utils/apiRefusal'
+import { useMayAdministerBetrieb } from '../../auth/administrationAccess'
 import { MAIL_PROVIDERS, mailNavigation, OWN_MAILBOX_KEY } from '../mail/mailLink'
 
 const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', error: 'red', disconnected: 'gray' }
@@ -23,6 +24,9 @@ const STATUS_COLOR: Record<MailboxRead['status'], string> = { active: 'green', e
  */
 export function AccountMailboxPage() {
   const { t } = useTranslation()
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   useSetBreadcrumb([t('account.title'), t('account.tabs.mailbox')])
   const queryClient = useQueryClient()
   const idempotency = useIdempotencyKey()
@@ -154,9 +158,11 @@ export function AccountMailboxPage() {
                   <Anchor component={Link} to="/account/mailbox" fz="sm">
                     {t('mail.links.ownScreen')}
                   </Anchor>
-                  <Anchor component={Link} to="/administration/mail" fz="sm">
-                    {t('mail.links.businessScreen')}
-                  </Anchor>
+                  {mayAdminister && (
+                    <Anchor component={Link} to="/administration/mail" fz="sm">
+                      {t('mail.links.businessScreen')}
+                    </Anchor>
+                  )}
                 </Group>
               </Stack>
             </Alert>

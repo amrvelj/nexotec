@@ -16,6 +16,7 @@ import type {
   WorkplaceTypeList,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useMayAdministerBetrieb } from '../../../auth/administrationAccess'
 import { formatLongDateOnly } from '../../../utils/format'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { BlockResourceDialog } from '../components/BlockResourceDialog'
@@ -66,6 +67,9 @@ export function PlannerDayPage() {
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const canWrite = useCanWrite('planner')
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const [opened, setOpened] = useState<BookingRead | null>(null)
@@ -304,11 +308,13 @@ export function PlannerDayPage() {
           <Stack gap="xs">
             <Text size="sm">{t(setupKey)}</Text>
             <Text size="sm">{t('planner.setup.where')}</Text>
-            <Group>
-              <Button size="xs" variant="light" leftSection={<CalendarCog size={14} />} component={Link} to="/administration/workshop/planner-resources">
-                {t('planner.setup.open')}
-              </Button>
-            </Group>
+            {mayAdminister && (
+              <Group>
+                <Button size="xs" variant="light" leftSection={<CalendarCog size={14} />} component={Link} to="/administration/workshop/planner-resources">
+                  {t('planner.setup.open')}
+                </Button>
+              </Group>
+            )}
           </Stack>
         </Alert>
       )}
@@ -316,11 +322,13 @@ export function PlannerDayPage() {
         <Alert color="yellow" icon={<SlidersHorizontal size={16} />}>
           <Stack gap="xs">
             <Text size="sm">{t('planner.gridNotSet')}</Text>
-            <Group>
-              <Button size="xs" variant="light" component={Link} to="/administration/settings/planning">
-                {t('planner.openSettings')}
-              </Button>
-            </Group>
+            {mayAdminister && (
+              <Group>
+                <Button size="xs" variant="light" component={Link} to="/administration/settings/planning">
+                  {t('planner.openSettings')}
+                </Button>
+              </Group>
+            )}
           </Stack>
         </Alert>
       )}

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend } from '../test/fakeBackend'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend } from '../test/fakeBackend'
 import { StatusPage } from './StatusPage'
 
 // KAN-223 — Dealer Administration › Status («Alles grün», D-A-38): every
@@ -65,8 +65,12 @@ const DEGRADED = {
   ],
 }
 
-function install(body: unknown) {
-  return installFakeBackend([{ method: 'GET', match: /^\/dealerships\/[^/]+\/status$/, handler: () => body }])
+function install(body: unknown, { betriebsAdmin = true }: { betriebsAdmin?: boolean } = {}) {
+  return installFakeBackend([
+    // The default session holds no Betriebs-Admin flag; the item buttons into Verwaltung are its (KAN-987).
+    ...(betriebsAdmin ? [BETRIEBS_ADMIN_SESSION] : []),
+    { method: 'GET', match: /^\/dealerships\/[^/]+\/status$/, handler: () => body },
+  ])
 }
 
 afterEach(async () => {
@@ -106,6 +110,35 @@ describe('StatusPage (KAN-223)', () => {
     expect(
       within(ranges).getByText(t('statusPage.items.numberRange.nearlyExhausted', { documentType: 'Offerte', percent: 93 })),
     ).toBeInTheDocument()
+  })
+
+  // KAN-987 (Anto, 2026-12-15, option B): every role reads the status page, but a button into
+  // Verwaltung is rendered only for the Betriebs-Admin; the item keeps its text and state.
+  it('without the Betriebs-Admin flag each item keeps its text and state, and no button leads into Verwaltung', async () => {
+    install(DEGRADED, { betriebsAdmin: false })
+    renderWithProviders(<StatusPage />, { route: '/status' })
+    expect(await screen.findByText(t('statusPage.overall.blocked'))).toBeInTheDocument()
+
+    const integrations = screen.getByRole('table', { name: t('statusPage.sources.integration') })
+    const row = within(integrations).getByRole('row', {
+      name: (n) => n.includes(t('statusPage.items.integration.error', { provider: 'AutoScout24', connection: 'Inserate' })),
+    })
+    expect(within(row).getByText(t('statusPage.states.blocked'))).toBeInTheDocument()
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(t('statusPage.items.numberRange.nearlyExhausted', { documentType: 'Offerte', percent: 93 })),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('statusPage.open') })).not.toBeInTheDocument()
+  })
+
+  it('without the flag a link outside Verwaltung still shows', async () => {
+    const elsewhere = {
+      ...DEGRADED,
+      items: [item({ state: 'warning', messageKey: 'statusPage.items.numberRange.nearlyExhausted', params: { documentType: 'offer', percent: 93 }, link: '/sales' })],
+    }
+    install(elsewhere, { betriebsAdmin: false })
+    renderWithProviders(<StatusPage />, { route: '/status' })
+    expect(await screen.findByRole('link', { name: t('statusPage.open') })).toHaveAttribute('href', '/sales')
   })
 
   it("shows Nexotec's incident in the UI language, with nothing for the dealer to open", async () => {

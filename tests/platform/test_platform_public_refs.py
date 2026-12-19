@@ -196,7 +196,9 @@ def test_the_dealership_and_location_reads_hand_out_frozen_values(db_session):
     db_session.flush()
 
     summary = public.get_dealership_or_404(db_session, dealership.id)
-    assert summary == public.DealershipSummary(id=dealership.id, dealer_group_id=group.id, vat_rate=Decimal("8.10"))
+    assert summary == public.DealershipSummary(
+        id=dealership.id, dealer_group_id=group.id, vat_rate=Decimal("8.10"), legal_name=dealership.legal_name
+    )
     assert _is_frozen_value(summary)
     with pytest.raises(dataclasses.FrozenInstanceError):
         summary.vat_rate = Decimal(0)  # type: ignore[misc]

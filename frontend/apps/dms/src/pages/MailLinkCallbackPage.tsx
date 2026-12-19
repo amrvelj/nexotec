@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { LinkOutcomeRead } from '../api/types'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { useMayAdministerBetrieb } from '../auth/administrationAccess'
 import { callbackBody, mailNavigation } from './mail/mailLink'
 
 /**
@@ -19,6 +20,9 @@ import { callbackBody, mailNavigation } from './mail/mailLink'
  */
 export function MailLinkCallbackPage() {
   const { t } = useTranslation()
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -63,9 +67,11 @@ export function MailLinkCallbackPage() {
           <Anchor component={Link} to="/account/mailbox">
             {t('mail.links.ownScreen')}
           </Anchor>
-          <Anchor component={Link} to="/administration/mail">
-            {t('mail.links.businessScreen')}
-          </Anchor>
+          {mayAdminister && (
+            <Anchor component={Link} to="/administration/mail">
+              {t('mail.links.businessScreen')}
+            </Anchor>
+          )}
         </Group>
       </Stack>
     )

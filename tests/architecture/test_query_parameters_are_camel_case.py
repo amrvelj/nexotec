@@ -43,8 +43,6 @@ LEGACY_SNAKE_CASE = frozenset(
         ("condition_not", "GET /v1/inventory/stock-items"),
         ("lifecycle_status", "GET /v1/inventory/stock-items"),
         ("lifecycle_status_not", "GET /v1/inventory/stock-items"),
-        ("provider_code", "GET /v1/integrations/connections"),
-        ("tenant_id", "GET /v1/integrations/connections"),
         ("vehicle_number", "GET /v1/vehicle-mdm/lookup"),
         ("include_closed", "GET /v1/vehicle-mdm/{vehicle_id}/party-roles"),
     }

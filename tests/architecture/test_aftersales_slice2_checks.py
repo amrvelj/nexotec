@@ -492,3 +492,110 @@ def test_a_test_the_source_defines_but_pytest_does_not_collect_fails_the_index()
     found = uncollected(proofs, tests_of=tests_of, collected={"tests/parts/test_a.py": frozenset({"test_one"})}, broken=[])
 
     assert found == ["check 1 (KAN-1): pytest does not collect tests/parts/test_a.py::test_two"]
+
+
+# --- KAN-1010 (criterion 6): the drives that show a check on the screen ----------------------------
+
+# The title of a drive: `test('…', …)` in a drive file, comments taken out first.
+_DRIVE_TITLE = re.compile(r"""(?<![.\w$])test\(\s*'((?:[^'\\]|\\.)*)'""")
+
+
+def drive_titles(path: str, *, root: Path = _REPO_ROOT) -> frozenset[str] | None:
+    """The titles of a drive file's tests, or None when there is no such file."""
+
+    file = root / path
+    if not file.is_file():
+        return None
+    return frozenset(_DRIVE_TITLE.findall(_FRONTEND_COMMENT.sub("", file.read_text(encoding="utf-8"))))
+
+
+def drive_problems(
+    *,
+    drives: dict[int, tuple[str, ...]],
+    proofs: dict[tuple[str, int], tuple[str, ...]],
+    titles_of: dict[str, frozenset[str] | None],
+    first: int = index.FIRST_CHECK,
+    last: int = index.LAST_CHECK,
+) -> list[str]:
+    """Everything wrong with the drives of the index: a check outside the slice, a check without a
+    drive, a drive that is not there (a file, or a title the file does not hold), a drive named twice
+    for one check, and a check a drive would stand in for — one without a proof in `PROOFS`."""
+
+    found: list[str] = []
+    proven = {check for (_, check), tests in proofs.items() if tests}
+    for check, named in sorted(drives.items()):
+        if not first <= check <= last:
+            found.append(f"drive row {check} is no check of the slice ({first} to {last})")
+        if not named:
+            found.append(f"check {check} names no drive")
+        if len(set(named)) != len(named):
+            found.append(f"check {check} names a drive twice")
+        for drive in named:
+            path, _, title = drive.partition("::")
+            titles = titles_of.get(path)
+            if not path.startswith("frontend/apps/dms/e2e-drives/drives/") or not path.endswith(".drive.ts"):
+                found.append(f"check {check}: {path} is no drive file")
+            elif titles is None:
+                found.append(f"check {check}: {path} is not there")
+            elif title not in titles:
+                found.append(f"check {check}: {path} holds no drive {title!r}")
+        if check not in proven:
+            found.append(f"check {check} has a drive but no test: a drive never stands in for its tests")
+    return found
+
+
+def test_the_drives_of_slice_2_are_there_and_add_to_the_tests():
+    paths = {drive.partition("::")[0] for named in index.DRIVES.values() for drive in named}
+    found = drive_problems(
+        drives=index.DRIVES, proofs=index.PROOFS, titles_of={path: drive_titles(path) for path in paths}
+    )
+
+    assert not found, "The drives of slice 2 (tests/aftersales_slice2_checks.py, DRIVES):\n" + "\n".join(found)
+
+
+_DRIVE_FILE = "frontend/apps/dms/e2e-drives/drives/slice2-a.drive.ts"
+
+
+@pytest.mark.parametrize(
+    ("drives", "said"),
+    [
+        ({1: (f"{_DRIVE_FILE}::Ein Tag",)}, []),
+        ({4: (f"{_DRIVE_FILE}::Ein Tag",)}, ["drive row 4 is no check of the slice (1 to 3)", "check 4 has a drive but no test: a drive never stands in for its tests"]),
+        ({1: ()}, ["check 1 names no drive"]),
+        ({1: (f"{_DRIVE_FILE}::Ein Tag", f"{_DRIVE_FILE}::Ein Tag")}, ["check 1 names a drive twice"]),
+        ({1: (f"{_DRIVE_FILE}::Ein anderer Tag",)}, [f"check 1: {_DRIVE_FILE} holds no drive 'Ein anderer Tag'"]),
+        (
+            {1: ("frontend/apps/dms/e2e-drives/drives/slice2-gone.drive.ts::Ein Tag",)},
+            ["check 1: frontend/apps/dms/e2e-drives/drives/slice2-gone.drive.ts is not there"],
+        ),
+        ({1: ("tests/parts/test_a.py::test_one",)}, ["check 1: tests/parts/test_a.py is no drive file"]),
+        ({2: (f"{_DRIVE_FILE}::Ein Tag",)}, ["check 2 has a drive but no test: a drive never stands in for its tests"]),
+    ],
+)
+def test_the_drive_rules_refuse(drives, said):
+    assert (
+        drive_problems(
+            drives=drives,
+            proofs={("KAN-1", 1): ("tests/parts/test_a.py::test_one",), ("KAN-1", 2): ()},
+            titles_of={_DRIVE_FILE: frozenset({"Ein Tag"}), "frontend/apps/dms/e2e-drives/drives/slice2-gone.drive.ts": None},
+            first=1,
+            last=3,
+        )
+        == said
+    )
+
+
+def test_the_drive_reader_finds_titles_and_leaves_out_comments(tmp_path):
+    drive = tmp_path / "frontend" / "apps" / "dms" / "e2e-drives" / "drives" / "slice2-a.drive.ts"
+    drive.parent.mkdir(parents=True)
+    drive.write_text(
+        "// test('a title in a comment', async () => {})\n"
+        "test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({ page }) => {\n"
+        "  expect(/x/.test('a regex probe')).toBe(false)\n})\n",
+        encoding="utf-8",
+    )
+
+    assert drive_titles("frontend/apps/dms/e2e-drives/drives/slice2-a.drive.ts", root=tmp_path) == frozenset(
+        {"Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen"}
+    )
+    assert drive_titles("frontend/apps/dms/e2e-drives/drives/slice2-b.drive.ts", root=tmp_path) is None

@@ -93,6 +93,22 @@ export const ALL_ENTITLEMENTS = ['sales', 'aftersales', 'parts', 'finance', 'rep
 // that may not shadows /auth/me.
 export const ALL_GATED_CAPABILITIES: string[] = [...GATED_CAPABILITIES]
 
+/** KAN-987: the default session, holding the active Betrieb's Betriebs-Admin flag — the session for
+ * whom Verwaltung and every link into it are shown. A test passes it among its own routes, which
+ * shadow the default `/auth/me`. */
+export const BETRIEBS_ADMIN_SESSION: FakeRoute = {
+  method: 'GET',
+  match: /\/auth\/me$/,
+  handler: () => ({
+    user: DEFAULT_USER,
+    activeDealership: DEFAULT_DEALERSHIP,
+    memberships: [DEFAULT_DEALERSHIP],
+    entitlements: ALL_ENTITLEMENTS,
+    writableCapabilities: ALL_GATED_CAPABILITIES,
+    isActiveDealershipManager: true,
+  }),
+}
+
 // `gridSchemas.json` is keyed by the list endpoint a schema describes; its
 // `…/grid-schema` sits beside a list that is not a collection — the Vehicles
 // grid lists `/v1/vehicle-mdm/search`'s rows and serves its schema at

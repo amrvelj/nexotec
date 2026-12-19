@@ -63,18 +63,20 @@ const BLOCK = booking('b-3', {
   reference: null, job: null, vehicle: null, note: 'Wartung', version: 1,
 })
 
-function install(options: { resources?: unknown[]; bookings?: unknown[]; grid?: number | null; extra?: FakeRoute[] } = {}) {
+function install(options: { resources?: unknown[]; bookings?: unknown[]; grid?: number | null; extra?: FakeRoute[]; betriebsAdmin?: boolean } = {}) {
   return installFakeBackend([
     ...(options.extra ?? []),
     {
       method: 'GET',
       match: /\/auth\/me$/,
       handler: () => ({
-        user: { id: 'user-1', firstName: 'Anna', lastName: 'Chef', email: 'anna@example.ch' },
+        user: { id: 'user-1', firstName: 'Anna', lastName: 'Chef', email: 'anna@example.ch', accessRoles: ['aftersales'] },
         activeDealership: { id: 'dealership-1', legalName: 'Garage Muster AG', status: 'active' },
         memberships: [{ id: 'dealership-1', legalName: 'Garage Muster AG' }],
         entitlements: ALL_ENTITLEMENTS,
         writableCapabilities: ALL_GATED_CAPABILITIES,
+        // Anna is the Betrieb's Betriebs-Admin unless a test says otherwise (KAN-987).
+        isActiveDealershipManager: options.betriebsAdmin ?? true,
       }),
     },
     { match: new RegExp(`${BASE}/locations$`), handler: () => ({ items: [{ id: 'loc-1', name: 'Hauptsitz', isActive: true }] }) },
@@ -426,6 +428,28 @@ describe('PlannerDayPage (KAN-809)', () => {
     expect(await screen.findByText(i18n.t('planner.gridNotSet'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: i18n.t('planner.openSettings') })).toHaveAttribute('href', '/administration/settings/planning')
     expect(screen.queryByRole('group', { name: /Hauptsitz/ })).not.toBeInTheDocument()
+  })
+
+  // KAN-987 (Anto, 2026-12-15, option B): without the Betriebs-Admin flag the two links into
+  // Verwaltung are not rendered — the texts that say what is missing stay.
+  it('without the Betriebs-Admin flag the texts stay and neither link into Verwaltung is rendered', async () => {
+    install({ resources: [], bookings: [], grid: null, betriebsAdmin: false })
+    render()
+
+    expect(await screen.findByText(i18n.t('planner.setup.nothing'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('planner.gridNotSet'))).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('planner.setup.where'))).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: i18n.t('planner.setup.open') })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: i18n.t('planner.openSettings') })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href^="/administration"]')).toBeNull()
+  })
+
+  it('the Betriebs-Admin gets both links into Verwaltung', async () => {
+    install({ resources: [], bookings: [], grid: null })
+    render()
+
+    expect(await screen.findByRole('link', { name: i18n.t('planner.setup.open') })).toHaveAttribute('href', '/administration/workshop/planner-resources')
+    expect(screen.getByRole('link', { name: i18n.t('planner.openSettings') })).toHaveAttribute('href', '/administration/settings/planning')
   })
 
   // KAN-950: «Ressource blockieren» was disabled without a word (E2E 2026-12-03).

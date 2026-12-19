@@ -28,6 +28,7 @@ _JOBS_BEFORE_THE_MOVE = [
     "inventory.location_labels",
     "inventory.supplier_labels",
     "integration.location_labels",
+    "integration.dealership_labels",  # KAN-1239
     "planning.person_labels",
     "planning.location_labels",
     "aftersales.order_labels",

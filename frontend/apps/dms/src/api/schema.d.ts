@@ -11121,6 +11121,8 @@ export interface components {
             status: components["schemas"]["ConnectionStatus"];
             /** Tenantid */
             tenantId: string | null;
+            /** Tenantlabel */
+            tenantLabel?: string | null;
             /**
              * Updatedat
              * Format: date-time
@@ -34365,10 +34367,12 @@ export interface operations {
     list_connections_v1_integrations_connections_get: {
         parameters: {
             query?: {
-                tenant_id?: string | null;
-                provider_code?: string | null;
+                tenantId?: string | null;
+                providerCode?: string | null;
                 category?: string | null;
                 status?: components["schemas"]["ConnectionStatus"] | null;
+                /** @description Contains (case-insensitive): the connection's name, its provider's code or name, its Betrieb's name. */
+                q?: string | null;
                 sort?: string | null;
                 limit?: number;
                 cursor?: string | null;

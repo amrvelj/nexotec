@@ -51,6 +51,7 @@ from app.daily_job_registry import register_daily_jobs
 from app.db import SessionLocal
 from app.export_registry import register_exporters
 from app.integration.public import (
+    oldest_dealership_label_age_seconds,
     oldest_location_label_age_seconds,
     register_mail_grant_revokers,
 )
@@ -155,6 +156,8 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
     record_label_age_seconds("inventory.supplier", supplier_label_age)
     location_label_age = oldest_location_label_age_seconds(db)
     record_label_age_seconds("integration.location", location_label_age)
+    dealership_label_age = oldest_dealership_label_age_seconds(db)
+    record_label_age_seconds("integration.dealership", dealership_label_age)
     planning_person_label_age = oldest_person_label_age_seconds(db)
     record_label_age_seconds("planning.person", planning_person_label_age)
     planning_location_label_age = oldest_planning_location_label_age_seconds(db)
@@ -183,6 +186,7 @@ def _heartbeat(db, transport: InProcessTransport) -> None:
             "salesContactLabelAgeSeconds": contact_label_age,
             "configurationLabelAgeSeconds": configuration_label_age,
             "connectionLocationLabelAgeSeconds": location_label_age,
+            "connectionDealershipLabelAgeSeconds": dealership_label_age,
             "planningPersonLabelAgeSeconds": planning_person_label_age,
             "planningLocationLabelAgeSeconds": planning_location_label_age,
             "workshopOrderLabelAgeSeconds": order_label_age,

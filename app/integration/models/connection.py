@@ -16,13 +16,15 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Index, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Index, String, Text, select, type_coerce
+from sqlalchemy.orm import Mapped, column_property, mapped_column
+from sqlalchemy.types import TypeDecorator
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin, VersionedMixin
 from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
+from app.integration.models.provider import IntegrationProvider
 
 
 class ConnectionScope(str, enum.Enum):
@@ -77,6 +79,14 @@ class IntegrationConnection(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Bas
     # No TenantScopedMixin: that mixin forces NOT NULL, which a
     # platform-scoped connection must not have (see the check constraint).
     tenant_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
+    # KAN-1239: rule 2's three-column pattern for the Betrieb, so the platform
+    # grid's «Betrieb» column sorts on the server: the platform context's
+    # dealership legal name, copied when the connection is created and
+    # refreshed by the nightly `integration.dealership_labels` job (read
+    # through `app.platform.public`). NULL on a platform-scoped connection,
+    # and on one whose Betrieb was not found when it was copied.
+    tenant_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    tenant_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     display_name: Mapped[str] = mapped_column(String(200), nullable=False)
     environment: Mapped[ConnectionEnvironment] = mapped_column(
         StoredEnum(ConnectionEnvironment, length=16), nullable=False
@@ -116,3 +126,27 @@ class IntegrationConnection(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Bas
     # answers that challenge (an echo), every report is checked by the App
     # Secret's signature. NULL on every other provider.
     webhook_verify_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class ProviderCodeSortKey(TypeDecorator[str]):
+    """A provider code is an identifier (`auto_i_dat`), so its sort keeps byte
+    order rather than the word collation (ADR-190; `is_plain_text_column` is
+    False for a TypeDecorator)."""
+
+    impl = String
+    cache_ok = True
+
+
+# KAN-1239: the platform grid's «Anbieter» column shows the provider's code,
+# which lives on `integration_provider` (this context's own table). Worked out
+# on read, never stored on the connection; deferred, so no other read loads it.
+IntegrationConnection.grid_provider_code = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        select(IntegrationProvider.provider_code)
+        .where(IntegrationProvider.id == IntegrationConnection.provider_id)
+        .correlate_except(IntegrationProvider)
+        .scalar_subquery(),
+        ProviderCodeSortKey(),
+    ).label("grid_provider_code"),
+    deferred=True,
+)

@@ -7,6 +7,7 @@ import { OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { WebsiteListingRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
 
 /**
  * KAN-225 (D-A-26) — the car on the Betrieb's own website, the first
@@ -18,6 +19,9 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
  */
 export function WebsiteListingCard({ stockItemId, canPublish }: { stockItemId: string; canPublish: boolean }) {
   const { t } = useTranslation()
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const key = ['stock-item', stockItemId, 'website-listing'] as const
@@ -56,7 +60,7 @@ export function WebsiteListingCard({ stockItemId, canPublish }: { stockItemId: s
             ))}
           </List>
         )}
-        {!data.isListed && profileItems.length > 0 && (
+        {mayAdminister && !data.isListed && profileItems.length > 0 && (
           <Anchor component={Link} to="/administration/publishing" fz="sm">
             {t('stockDetail.publishing.website.openProfile')}
           </Anchor>

@@ -17,8 +17,6 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
-from app.core.pagination import SortPageParams, count_capped, paginate_query_sorted
-from app.core.sorting import build_page_for_sort
 from app.integration.adapters.messaging_base import MESSAGING_PROVIDER_CODES, META_WHATSAPP, new_verify_token
 from app.integration.models.call_log import IntegrationCallLog
 from app.integration.models.connection import (
@@ -196,34 +194,6 @@ def get_enabled_connection(
     )
 
 
-def list_connections(
-    db: Session,
-    *,
-    tenant_id: uuid.UUID | None,
-    provider_code: str | None,
-    category: str | None,
-    status: ConnectionStatus | None,
-    params: SortPageParams,
-) -> tuple[list[IntegrationConnection], str | None, int, bool]:
-    stmt = select(IntegrationConnection)
-    if tenant_id is not None:
-        stmt = stmt.where(IntegrationConnection.tenant_id == tenant_id)
-    if provider_code is not None or category is not None:
-        stmt = stmt.join(IntegrationProvider, IntegrationProvider.id == IntegrationConnection.provider_id)
-        if provider_code is not None:
-            stmt = stmt.where(IntegrationProvider.provider_code == provider_code)
-        if category is not None:
-            stmt = stmt.where(IntegrationProvider.category == category)
-    if status is not None:
-        stmt = stmt.where(IntegrationConnection.status == status)
-
-    total, total_is_estimate = count_capped(db, stmt, threshold=get_settings().count_exact_threshold)
-    stmt = paginate_query_sorted(stmt, model=IntegrationConnection, params=params)
-    rows = list(db.scalars(stmt).all())
-    items, next_cursor = build_page_for_sort(rows, params)
-    return items, next_cursor, total, total_is_estimate
-
-
 _UNIQUE_CONNECTION_CONSTRAINT = "uq_integration_connection_tenant_provider_env"
 
 
@@ -307,10 +277,15 @@ def create_connection(
     if existing is not None:
         raise _duplicate_connection(data, provider.provider_code, resolved_tenant_id)
 
+    # KAN-1239: rule 2's copy of the Betrieb's name (`dealership_labels.py`), imported here
+    # for the reason `_bind_location` gives: platform's door must not load with the adapters.
+    from app.integration.services.dealership_labels import tenant_label_columns
+
     connection = IntegrationConnection(
         provider_id=provider.id,
         scope=data.scope,
         tenant_id=resolved_tenant_id,
+        **tenant_label_columns(db, resolved_tenant_id),
         display_name=data.display_name,
         environment=data.environment,
         config=data.config,
