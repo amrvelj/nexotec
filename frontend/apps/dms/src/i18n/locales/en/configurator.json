@@ -229,11 +229,11 @@
     "notes": {
       "vin_decode_not_entitled": "VIN lookup not in the contract – identify the vehicle by plate, Stammnummer or Typenschein.",
       "no_provider_connection": "No vehicle-data provider is connected — browse the catalogue or configure manually.",
-      "plate_lookup_not_entitled": "Plate lookup is not enabled on this account.",
+      "plate_lookup_not_entitled": "Query refused by the provider: auto-i-dat refused the plate lookup.",
       "plate_lookup_failed": "The provider's plate lookup failed. Please try again later.",
       "plate_cache_hit": "From an earlier lookup (not billed again).",
       "plate_not_found": "No vehicle is registered under this plate.",
-      "provider_not_entitled": "Vehicle identification is not enabled for this account — search the catalogue or configure manually.",
+      "provider_not_entitled": "Query refused by the provider: auto-i-dat refused the vehicle lookup — search the catalogue or configure manually.",
       "provider_unavailable": "The vehicle-data provider is unavailable. Known vehicles are still found; please try again later."
     }
   },
@@ -292,6 +292,10 @@
       "title": "Not in your contract",
       "body": "auto-i-dat does not deliver this data for your account: the option is not licensed. Once a connection test finds the option licensed, it is loaded on the next open."
     },
+    "refused": {
+      "title": "Query refused by the provider",
+      "body": "auto-i-dat refused the query for this data; “Reload” asks again."
+    },
     "unavailable": {
       "title": "Currently unavailable from the provider",
       "body": "auto-i-dat did not deliver this data. It is asked for again the next time the car is opened."
@@ -317,6 +321,7 @@
     "state": {
       "present": "Loaded",
       "notInContract": "Not in your contract",
+      "refused": "Query refused by the provider",
       "unavailable": "Unavailable",
       "notLoaded": "Not loaded yet"
     },

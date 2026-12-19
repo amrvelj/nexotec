@@ -229,11 +229,11 @@
     "notes": {
       "vin_decode_not_entitled": "VIN-Abfrage nicht im Vertrag – Fahrzeug über Kontrollschild, Stammnummer oder Typenschein identifizieren.",
       "no_provider_connection": "Kein Fahrzeugdaten-Anbieter verbunden — im Katalog suchen oder manuell konfigurieren.",
-      "plate_lookup_not_entitled": "Die Kontrollschild-Abfrage ist in diesem Konto nicht freigeschaltet.",
+      "plate_lookup_not_entitled": "Abfrage vom Anbieter abgelehnt: auto-i-dat hat die Kontrollschild-Abfrage abgelehnt.",
       "plate_lookup_failed": "Die Kontrollschild-Abfrage beim Anbieter ist fehlgeschlagen. Bitte später erneut versuchen.",
       "plate_cache_hit": "Aus einer früheren Abfrage (nicht erneut verrechnet).",
       "plate_not_found": "Zu diesem Kontrollschild ist kein Fahrzeug registriert.",
-      "provider_not_entitled": "Die Fahrzeugabfrage ist in diesem Konto nicht freigeschaltet — im Katalog suchen oder manuell konfigurieren.",
+      "provider_not_entitled": "Abfrage vom Anbieter abgelehnt: auto-i-dat hat die Fahrzeugabfrage abgelehnt — im Katalog suchen oder manuell konfigurieren.",
       "provider_unavailable": "Der Fahrzeugdaten-Anbieter ist nicht erreichbar. Bekannte Fahrzeuge werden weiterhin gefunden; bitte später erneut versuchen."
     }
   },
@@ -292,6 +292,10 @@
       "title": "Nicht in Ihrem Vertrag",
       "body": "auto-i-dat liefert diese Daten für Ihren Zugang nicht: die Option ist nicht lizenziert. Sobald eine Verbindungsprüfung die Option als lizenziert feststellt, werden sie beim nächsten Öffnen geladen."
     },
+    "refused": {
+      "title": "Abfrage vom Anbieter abgelehnt",
+      "body": "auto-i-dat hat die Abfrage dieser Daten abgelehnt. «Neu laden» fragt erneut."
+    },
     "unavailable": {
       "title": "Vom Anbieter derzeit nicht verfügbar",
       "body": "auto-i-dat hat diese Daten nicht geliefert. Beim nächsten Öffnen des Fahrzeugs werden sie erneut abgefragt."
@@ -317,6 +321,7 @@
     "state": {
       "present": "Geladen",
       "notInContract": "Nicht in Ihrem Vertrag",
+      "refused": "Abfrage vom Anbieter abgelehnt",
       "unavailable": "Nicht verfügbar",
       "notLoaded": "Noch nicht geladen"
     },

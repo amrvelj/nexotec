@@ -5,6 +5,7 @@ import {
   DETAIL_NOTE_I18N_KEY,
   TYPE_APPROVAL_REQUIRED,
   hasNoteToShow,
+  isProviderRefused,
   type CatalogueDetailName,
   type CatalogueDetailStateRead,
 } from './detailState'
@@ -66,15 +67,17 @@ export function DetailStateNotice({ detail, state, hasProviderConnection }: Deta
 
   const icon = state.state === 'notInContract' ? <Plug size={16} /> : state.state === 'unavailable' ? <Unplug size={16} /> : <Info size={16} />
   const color = state.state === 'notInContract' ? 'yellow' : state.state === 'unavailable' ? 'orange' : 'gray'
+  // KAN-933: the provider's own 403 is its refusal, not a licence claim.
+  const texts = isProviderRefused(state) ? 'refused' : state.state
   return (
     <Alert
       color={color}
       icon={icon}
-      title={t(`configurator.details.${state.state}.title`)}
+      title={t(`configurator.details.${texts}.title`)}
       data-testid={`detail-state-${detail}`}
       data-state={state.state}
     >
-      <Text size="sm">{t(`configurator.details.${state.state}.body`)}</Text>
+      <Text size="sm">{t(`configurator.details.${texts}.body`)}</Text>
       {noteKey && (
         <Text size="xs" c="dimmed" mt={4}>
           {t(noteKey)}
