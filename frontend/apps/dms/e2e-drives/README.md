@@ -94,6 +94,10 @@ reads that folder too.
   so the next run, the nightly one or the robot after each merge (KAN-1171), finds a fresh one.
 - What each drive covers of slice 1's checks is listed in that slice's index,
   `tests/aftersales/test_slice1_acceptance_checks.py` (`DRIVES`), which fails when a named drive is gone.
+  Slice 2's drives are listed in its index, `tests/aftersales_slice2_checks.py` (`DRIVES`), held by
+  `tests/architecture/test_aftersales_slice2_checks.py`: a named drive must be there, and a check a drive
+  shows must also have a test in `PROOFS`. A slice-2 ticket writes its drive and names it there (KAN-1010,
+  criterion 6); the drives of tickets merged before the robot existed are written by KAN-1010 (PR-5).
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on
   Postgres (ADR-011). No test is deleted because a drive covers the same ground.
 - No drive calls the identAPI of auto-i-dat; the test Betrieb holds no connection to it.
