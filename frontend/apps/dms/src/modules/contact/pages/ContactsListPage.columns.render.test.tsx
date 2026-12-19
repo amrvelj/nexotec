@@ -352,3 +352,16 @@ describe('ContactsListPage — bulk Export (D-25)', () => {
     expect(columns[0].value(rows[0])).toBe('K-1001')
   })
 })
+
+describe('ContactsListPage — the name column (KAN-1235)', () => {
+  it('starts wide enough for a double name and its place, not at the heading floor', async () => {
+    route([contact({ id: 'c1', firstName: 'Petra', lastName: 'Zahler-429922' })])
+    renderWithProviders(<ContactsListPage />, { route: '/contacts' })
+    const header = await screen.findByRole('columnheader', { name: new RegExp(columnHeader('name'), 'i') })
+    // jsdom measures no heading: the column's minimum is the floor in `var(--…, <floor>px)` —
+    // the kit's 120 px before, now 28 characters of 14 px sans (0.62 em) plus 28 px padding.
+    const match = /var\(--[\w-]+,\s*(\d+)px\)/.exec(header.style.minWidth)
+    expect(match).not.toBeNull()
+    expect(Number(match![1])).toBe(Math.ceil(28 * 14 * 0.62) + 28)
+  })
+})
