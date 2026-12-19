@@ -30,6 +30,8 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
     on: 'le',
     before: 'avant le',
     after: 'après le',
+    onOrAfter: 'à partir du',
+    onOrBefore: 'jusqu’au',
   },
   predicateText: {
     contains: ({ field, value }) => `${field} : contient ${value}`,
@@ -51,6 +53,8 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
     on: ({ field, value }) => `${field} : le ${value}`,
     before: ({ field, value }) => `${field} : avant le ${value}`,
     after: ({ field, value }) => `${field} : après le ${value}`,
+    onOrAfter: ({ field, value }) => `${field} : à partir du ${value}`,
+    onOrBefore: ({ field, value }) => `${field} : jusqu’au ${value}`,
   },
   booleanTrue: (field) => `${field} : oui`,
   booleanFalse: (field) => `${field} : non`,

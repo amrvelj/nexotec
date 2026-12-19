@@ -1,14 +1,18 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack } from '@mantine/core'
 import { Handshake } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   DataGrid,
+  offeredPredicates,
   SalesStatusBadge,
   SalesTypeBadge,
+  sortRowsInBrowser,
+  ViewsAndFilters,
   type GridColumnDef,
   type SalesDealStatus,
+  type SortSpec,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate, formatCurrencyChf } from '../../../../utils/format'
@@ -26,6 +30,9 @@ import {
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import type { SalesContractRead, SalesOfferRead } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { buildContactDealFilterFields, filterContactDeals } from '../../contactOptions'
+import { useBrowserTabGrid } from './useBrowserTabGrid'
 
 /**
  * KAN-45 / FR-06 tab 3 — "the Sales overview grid embedded and filtered by
@@ -111,21 +118,71 @@ export function toContactDealRows(
   return rows.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))
 }
 
-export function OffersContractsTab({
-  offers,
-  contracts,
-  loading,
-  error,
-  locale,
-  onNewOffer,
-  newOfferDisabled,
-  newOfferDisabledReason,
-  onNewContract,
-  newContractDisabled,
-  newContractDisabledReason,
-  emptyStateText,
-  onDealsChanged,
-}: {
+/** The deal grid's columns, each sorting in the browser by what its cell shows (KAN-1106). */
+function useDealColumns(locale: string): GridColumnDef<ContactDealRow>[] {
+  const { t } = useTranslation()
+  return useMemo(
+    () => [
+      {
+        id: 'number',
+        header: t('salesList.columns.number'),
+        cell: ({ row }) => row.original.number,
+        meta: { mono: true, sortField: 'number', sortValue: (row) => row.number },
+      },
+      {
+        id: 'entityType',
+        header: t('salesList.columns.type'),
+        cell: ({ row }) => <SalesTypeBadge entityType={row.original.entityType} label={translatedSalesEntityTypeLabel(t, row.original.entityType)} />,
+        meta: { sortField: 'entityType', sortValue: (row) => translatedSalesEntityTypeLabel(t, row.entityType) },
+      },
+      {
+        id: 'contactLabel',
+        header: t('salesList.columns.contact'),
+        cell: ({ row }) => row.original.contactLabel ?? '—',
+        meta: { sortField: 'contactLabel', sortValue: (row) => row.contactLabel },
+      },
+      {
+        id: 'vehicleLabel',
+        header: t('salesList.columns.vehicle'),
+        cell: ({ row }) => row.original.vehicleLabel ?? '—',
+        meta: { sortField: 'vehicleLabel', sortValue: (row) => row.vehicleLabel },
+      },
+      {
+        id: 'grossPrice',
+        header: t('salesList.columns.grossPrice'),
+        cell: ({ row }) =>
+          row.original.grossPrice != null ? formatCurrencyChf(Number(row.original.grossPrice)) : '—',
+        meta: { align: 'right', sortField: 'grossPrice', sortValue: (row) => (row.grossPrice == null ? null : Number(row.grossPrice)) },
+      },
+      {
+        id: 'status',
+        header: t('salesList.columns.status'),
+        cell: ({ row }) => (
+          <SalesStatusBadge
+            status={row.original.status}
+            label={translatedSalesDealStatusLabel(t, row.original.status)}
+          />
+        ),
+        meta: { sortField: 'status', sortValue: (row) => translatedSalesDealStatusLabel(t, row.status) },
+      },
+      {
+        id: 'margin',
+        header: t('salesList.columns.margin'),
+        cell: ({ row }) => (row.original.margin != null ? formatCurrencyChf(Number(row.original.margin)) : '—'),
+        meta: { align: 'right', sortField: 'margin', sortValue: (row) => (row.margin == null ? null : Number(row.margin)) },
+      },
+      {
+        id: 'updatedAt',
+        header: t('salesList.columns.changed'),
+        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
+        meta: { align: 'right', sortField: 'updatedAt', sortValue: (row) => row.updatedAt },
+      },
+    ],
+    [t, locale],
+  )
+}
+
+export interface OffersContractsTabProps {
   offers: SalesOfferRead[]
   contracts: SalesContractRead[]
   loading: boolean
@@ -147,12 +204,88 @@ export function OffersContractsTab({
   emptyStateText?: { title: string; description: string }
   /** KAN-953 — a row action changed a deal («Übernehmen»): the host reads its lists again. */
   onDealsChanged?: () => void
+  /** KAN-1106 — Contact 360's tab: every column sorts, every column but «Geändert» filters, in the
+   * browser (ADR-338, ADR-158), filters and sort in the URL as `dealsFilters` and `dealsSort`, saved
+   * views in the one control (ADR-058). Off, the grid is as it was: Stock's detail (KAN-927). */
+  viewsAndFilters?: boolean
+}
+
+const NOT_SORTABLE: ReadonlySet<string> = new Set()
+
+export function OffersContractsTab(props: OffersContractsTabProps) {
+  const rows = useMemo(() => toContactDealRows(props.offers, props.contracts), [props.offers, props.contracts])
+  if (props.viewsAndFilters) return <FilterableDealsGrid {...props} rows={rows} />
+  return <DealsGrid {...props} rows={rows} sort={[]} onSortChange={() => {}} sortableFields={NOT_SORTABLE} isFiltered={false} />
+}
+
+/** The tab with its views and filters (KAN-1106); `filterContactDeals` is registered in
+ * `architecture/grid-filters-are-applied.test.ts`. */
+function FilterableDealsGrid({ rows, locale, ...props }: OffersContractsTabProps & { rows: ContactDealRow[] }) {
+  const { t } = useTranslation()
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const filterFields = useMemo(() => buildContactDealFilterFields(t), [t])
+  const grid = useBrowserTabGrid(
+    { gridKey: 'contact.deals', filtersParam: 'dealsFilters', sortParam: 'dealsSort' },
+    filterFields,
+    t('contactDetail.offersContracts.allView'),
+  )
+  const { sort, predicates } = grid
+  const columns = useDealColumns(locale)
+  const shown = useMemo(
+    () => sortRowsInBrowser(filterContactDeals(rows, predicates, filterFields, locale), sort, columns, locale),
+    [rows, predicates, filterFields, sort, columns, locale],
+  )
+  return (
+    <DealsGrid
+      {...props}
+      locale={locale}
+      rows={shown}
+      sort={sort}
+      onSortChange={grid.setSort}
+      isFiltered={predicates.length > 0}
+      toolbar={
+        <Group>
+          <ViewsAndFilters
+            labels={viewsAndFiltersLabels}
+            {...grid.control}
+            fields={filterFields}
+            narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+          />
+        </Group>
+      }
+    />
+  )
+}
+
+function DealsGrid({
+  loading,
+  error,
+  locale,
+  onNewOffer,
+  newOfferDisabled,
+  newOfferDisabledReason,
+  onNewContract,
+  newContractDisabled,
+  newContractDisabledReason,
+  emptyStateText,
+  onDealsChanged,
+  rows,
+  sort,
+  onSortChange,
+  sortableFields,
+  isFiltered,
+  toolbar,
+}: Omit<OffersContractsTabProps, 'viewsAndFilters' | 'offers' | 'contracts'> & {
+  rows: ContactDealRow[]
+  sort: SortSpec[]
+  onSortChange: (next: SortSpec[]) => void
+  sortableFields?: ReadonlySet<string>
+  isFiltered: boolean
+  toolbar?: ReactNode
 }) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
   const { density } = useUiPreferencesContext()
-
-  const rows = useMemo(() => toContactDealRows(offers, contracts), [offers, contracts])
 
   // KAN-953 (ADR-061): the Sales list's row menu, its one definition.
   const navigate = useNavigate()
@@ -188,61 +321,7 @@ export function OffersContractsTab({
       onReopenContract: (contractId) => void contractLifecycle.reopen(contractId),
     })
 
-  const columns: GridColumnDef<ContactDealRow>[] = useMemo(
-    () => [
-      {
-        id: 'number',
-        header: t('salesList.columns.number'),
-        cell: ({ row }) => row.original.number,
-        meta: { mono: true },
-      },
-      {
-        id: 'entityType',
-        header: t('salesList.columns.type'),
-        cell: ({ row }) => <SalesTypeBadge entityType={row.original.entityType} label={translatedSalesEntityTypeLabel(t, row.original.entityType)} />,
-      },
-      {
-        id: 'contactLabel',
-        header: t('salesList.columns.contact'),
-        cell: ({ row }) => row.original.contactLabel ?? '—',
-      },
-      {
-        id: 'vehicleLabel',
-        header: t('salesList.columns.vehicle'),
-        cell: ({ row }) => row.original.vehicleLabel ?? '—',
-      },
-      {
-        id: 'grossPrice',
-        header: t('salesList.columns.grossPrice'),
-        cell: ({ row }) =>
-          row.original.grossPrice != null ? formatCurrencyChf(Number(row.original.grossPrice)) : '—',
-        meta: { align: 'right' },
-      },
-      {
-        id: 'status',
-        header: t('salesList.columns.status'),
-        cell: ({ row }) => (
-          <SalesStatusBadge
-            status={row.original.status}
-            label={translatedSalesDealStatusLabel(t, row.original.status)}
-          />
-        ),
-      },
-      {
-        id: 'margin',
-        header: t('salesList.columns.margin'),
-        cell: ({ row }) => (row.original.margin != null ? formatCurrencyChf(Number(row.original.margin)) : '—'),
-        meta: { align: 'right' },
-      },
-      {
-        id: 'updatedAt',
-        header: t('salesList.columns.changed'),
-        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
-        meta: { align: 'right' },
-      },
-    ],
-    [t, locale],
-  )
+  const columns = useDealColumns(locale)
 
   return (
     <Stack gap="sm">
@@ -268,14 +347,16 @@ export function OffersContractsTab({
       )}
       {offerLifecycle.dialog}
       {offerCancel.dialog}
+      {toolbar}
       <DataGrid<ContactDealRow>
         columns={columns}
         rows={rows}
         getRowId={(row) => row.id}
         rowHref={(row) => row.href}
         linkComponent={Link}
-        sort={[]}
-        onSortChange={() => {}}
+        sort={sort}
+        onSortChange={onSortChange}
+        sortableFields={sortableFields}
         density={density}
         loading={loading}
         fetchingNextPage={false}
@@ -284,7 +365,7 @@ export function OffersContractsTab({
         error={error}
         total={rows.length}
         totalIsEstimate={false}
-        isFiltered={false}
+        isFiltered={isFiltered}
         labels={dataGridLabels}
         rowActions={rowActions}
         emptyState={{

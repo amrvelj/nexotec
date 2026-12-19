@@ -155,7 +155,8 @@
     "save": "Salva",
     "cancel": "Annulla",
     "systemLabel": "Sistema",
-    "externalIdLabel": "ID esterno"
+    "externalIdLabel": "ID esterno",
+    "allView": "Tutti gli ID esterni"
   },
   "vehicles": {
     "columns": {
@@ -181,13 +182,15 @@
     "upcoming": "dal {{date}}",
     "plannedNeverStarted": "Previsto, mai iniziato",
     "endEntry": "Termina voce",
-    "endEntryError": "Impossibile terminare la voce."
+    "endEntryError": "Impossibile terminare la voce.",
+    "allView": "Tutti i veicoli"
   },
   "offersContracts": {
     "emptyState": {
       "title": "Nessuna offerta o contratto",
       "description": "Questo contatto non ha ancora offerte o contratti presso questa azienda."
-    }
+    },
+    "allView": "Tutte le offerte e contratti"
   },
   "history": {
     "emptyState": {
@@ -264,6 +267,12 @@
       "creditBlockReasonCarried": "Motivo del blocco creditizio ripreso",
       "blockedCarried": "Blocco ripreso",
       "blockedReasonCarried": "Motivo del blocco ripreso"
+    },
+    "allView": "Tutte le voci",
+    "filterFields": {
+      "action": "Tipo di modifica",
+      "actor": "Registrato da",
+      "createdAt": "Data"
     }
   },
   "linkVehicle": {

@@ -2,13 +2,26 @@ import { useMemo, useState } from 'react'
 import { Link2, Plus, Trash2 } from 'lucide-react'
 import { Group, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { DataGrid, InlineEditField, purple, semantic, white, type GridColumnDef } from '@nexotec/ui-kit'
+import {
+  DataGrid,
+  InlineEditField,
+  offeredPredicates,
+  purple,
+  semantic,
+  sortRowsInBrowser,
+  ViewsAndFilters,
+  white,
+  type GridColumnDef,
+} from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
 import type { ContactExternalIdRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { buildContactExternalIdFilterFields, filterContactExternalIds } from '../../contactOptions'
+import { useBrowserTabGrid } from './useBrowserTabGrid'
 
 interface ExternalIdsTabProps {
   externalIds: ContactExternalIdRead[]
@@ -23,6 +36,9 @@ interface ExternalIdsTabProps {
   locale: string
 }
 
+/** KAN-1106: the contact's links, read whole, sorted on every column and filtered on the system
+ * and the ID in the browser (ADR-338, ADR-158); filters and sort in the URL as `externalIdsFilters`
+ * and `externalIdsSort`, saved views in the one control (ADR-058). */
 export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate, onUpdate, onDelete, locale }: ExternalIdsTabProps) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -35,6 +51,13 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
   const [addError, setAddError] = useState<string | null>(null)
   const [addSaving, setAddSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const filterFields = useMemo(() => buildContactExternalIdFilterFields(t), [t])
+  const grid = useBrowserTabGrid(
+    { gridKey: 'contact.externalIds', filtersParam: 'externalIdsFilters', sortParam: 'externalIdsSort' },
+    filterFields,
+    t('contactDetail.externalIds.allView'),
+  )
 
   const startAdd = () => {
     setDraftSystem('')
@@ -76,6 +99,7 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
           ) : (
             row.original.systemName
           ),
+        meta: { sortField: 'systemName', sortValue: (row) => row.systemName },
       },
       {
         id: 'externalId',
@@ -86,16 +110,21 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
           ) : (
             row.original.externalId
           ),
-        meta: { mono: true },
+        meta: { mono: true, sortField: 'externalId', sortValue: (row) => row.externalId },
       },
       {
         id: 'createdAt',
         header: t('contactDetail.externalIds.columns.linked'),
         cell: ({ row }) => formatDate(row.original.createdAt, locale),
-        meta: { align: 'right' },
+        meta: { align: 'right', sortField: 'createdAt', sortValue: (row) => row.createdAt },
       },
     ],
     [canWrite, onUpdate, describeError, t, locale]
+  )
+  const { sort, predicates } = grid
+  const rows = useMemo(
+    () => sortRowsInBrowser(filterContactExternalIds(externalIds, predicates, filterFields, locale), sort, columns, locale),
+    [externalIds, predicates, filterFields, sort, columns, locale],
   )
 
   return (
@@ -109,21 +138,29 @@ export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate
           {t('contactDetail.externalIds.maintainedBy')}
         </Text>
       )}
+      <Group>
+        <ViewsAndFilters
+          labels={viewsAndFiltersLabels}
+          {...grid.control}
+          fields={filterFields}
+          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+        />
+      </Group>
       <DataGrid<ContactExternalIdRead>
         columns={columns}
-        rows={externalIds}
+        rows={rows}
         getRowId={(row) => row.id}
-        sort={[]}
-        onSortChange={() => {}}
+        sort={sort}
+        onSortChange={grid.setSort}
         density={density}
         loading={loading}
         fetchingNextPage={false}
         hasNextPage={false}
         onLoadMore={() => {}}
         error={error}
-        total={externalIds.length}
+        total={rows.length}
         totalIsEstimate={false}
-        isFiltered={false}
+        isFiltered={predicates.length > 0}
         labels={dataGridLabels}
         emptyState={{
           icon: <Link2 size={24} />,

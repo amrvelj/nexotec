@@ -3,14 +3,16 @@ import { Link } from 'react-router-dom'
 import { Alert, Button, Group } from '@mantine/core'
 import { CalendarX, Car, FileText, Plus, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DataGrid, type GridColumnDef } from '@nexotec/ui-kit'
+import { Badge, DataGrid, offeredPredicates, sortRowsInBrowser, ViewsAndFilters, type GridColumnDef } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
 import { VIN_LENGTH } from '../../../../utils/vin'
-import { translatedVehiclePartyRoleLabel } from '../../contactOptions'
+import { buildContactVehicleFilterFields, filterContactVehicles, translatedVehiclePartyRoleLabel } from '../../contactOptions'
 import type { ContactVehicleRead } from '../../../../api/types'
 import { vehicleLabel } from './vehicleLabel'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useBrowserTabGrid } from './useBrowserTabGrid'
 import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../shared/partyPeriod'
 
 // FR-06 Vehicles tab: "use the same data grid component as the overview
@@ -18,6 +20,9 @@ import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../
 // pagination endpoint here), so this is a single fully-loaded page —
 // hasNextPage is always false rather than wiring infinite scroll for a
 // handful of rows.
+// KAN-1106: read whole (include_closed), so every column sorts and every column but the two dates
+// filters in the browser (ADR-338, ADR-158); filters and sort in the URL as `vehiclesFilters` and
+// `vehiclesSort`, saved views in the one control (ADR-058).
 export function VehiclesTab({
   vehicles,
   loading,
@@ -47,6 +52,13 @@ export function VehiclesTab({
   const { density } = useUiPreferencesContext()
   const [endingId, setEndingId] = useState<string | null>(null)
   const [endError, setEndError] = useState<string | null>(null)
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const filterFields = useMemo(() => buildContactVehicleFilterFields(t), [t])
+  const grid = useBrowserTabGrid(
+    { gridKey: 'contact.vehicles', filtersParam: 'vehiclesFilters', sortParam: 'vehiclesSort' },
+    filterFields,
+    t('contactDetail.vehicles.allView'),
+  )
 
   const endEntry = async (row: ContactVehicleRead) => {
     if (!onEndEntry || endingId) return
@@ -64,7 +76,7 @@ export function VehiclesTab({
   const hasVehicleMergeCopy = vehicles.some((row) => row.mergedIntoVehicleId)
   const columns: GridColumnDef<ContactVehicleRead>[] = useMemo(
     () => [
-      { id: 'vin', header: t('contactDetail.vehicles.columns.vin'), cell: ({ row }) => row.original.vehicle.vin ?? '—', meta: { mono: true, fitChars: VIN_LENGTH } },
+      { id: 'vin', header: t('contactDetail.vehicles.columns.vin'), cell: ({ row }) => row.original.vehicle.vin ?? '—', meta: { mono: true, fitChars: VIN_LENGTH, sortField: 'vin', sortValue: (row) => row.vehicle.vin ?? '' } },
       {
         id: 'vehicle',
         header: t('contactDetail.vehicles.columns.vehicle'),
@@ -102,7 +114,7 @@ export function VehiclesTab({
           )
         },
         // KAN-347: fixed like the role column beside it, so the label and its two icons are never clipped.
-        meta: { width: 260 },
+        meta: { width: 260, sortField: 'vehicle', sortValue: (row) => vehicleLabel(row.vehicle, '') },
       },
       {
         id: 'role',
@@ -163,19 +175,19 @@ export function VehiclesTab({
         },
         // Wide enough for the longest role beside the merge badge (FR «Fusionné», DE «Zusammengeführt»);
         // KAN-680: wider while a vehicle-merge copy is on the page, whose mark names a VIN.
-        meta: { width: hasVehicleMergeCopy ? 460 : 240 },
+        meta: { width: hasVehicleMergeCopy ? 460 : 240, sortField: 'role', sortValue: (row) => translatedVehiclePartyRoleLabel(t, row.role) },
       },
       {
         id: 'effectiveFrom',
         header: t('contactDetail.vehicles.columns.since'),
         cell: ({ row }) => formatDate(row.original.effectiveFrom, locale),
-        meta: { align: 'right' },
+        meta: { align: 'right', sortField: 'effectiveFrom', sortValue: (row) => row.effectiveFrom },
       },
       {
         id: 'effectiveTo',
         header: t('contactDetail.vehicles.columns.until'),
         cell: ({ row }) => (row.original.effectiveTo ? formatDate(row.original.effectiveTo, locale) : '—'),
-        meta: { align: 'right' },
+        meta: { align: 'right', sortField: 'effectiveTo', sortValue: (row) => row.effectiveTo },
       },
       {
         // KAN-49 / FR-19 — the OTHER parties on this same car (owner=
@@ -208,10 +220,19 @@ export function VehiclesTab({
           )
         },
         // KAN-644: wide enough for a name with its «ab <date>».
-        meta: { width: 420 },
+        meta: {
+          width: 420,
+          sortField: 'otherParties',
+          sortValue: (row) => (row.otherParties ?? []).map((party) => party.displayName).join(' · '),
+        },
       },
     ],
     [t, locale, hasVehicleMergeCopy]
+  )
+  const { sort, predicates } = grid
+  const rows = useMemo(
+    () => sortRowsInBrowser(filterContactVehicles(vehicles, predicates, filterFields, locale), sort, columns, locale),
+    [vehicles, predicates, filterFields, sort, columns, locale],
   )
 
   return (
@@ -221,14 +242,20 @@ export function VehiclesTab({
           {endError}
         </Alert>
       )}
-      <Group justify="flex-end" mb="xs">
+      <Group justify="space-between" mb="xs">
+        <ViewsAndFilters
+          labels={viewsAndFiltersLabels}
+          {...grid.control}
+          fields={filterFields}
+          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+        />
         <Button size="xs" variant="default" leftSection={<Plus size={14} />} onClick={onAdd}>
           {t('contactDetail.vehicles.addAction')}
         </Button>
       </Group>
       <DataGrid<ContactVehicleRead>
         columns={columns}
-        rows={vehicles}
+        rows={rows}
         getRowId={(row) => row.id}
         rowActions={
           canEndEntry && onEndEntry
@@ -247,17 +274,17 @@ export function VehiclesTab({
                   : {}
             : undefined
         }
-        sort={[]}
-        onSortChange={() => {}}
+        sort={sort}
+        onSortChange={grid.setSort}
         density={density}
         loading={loading}
         fetchingNextPage={false}
         hasNextPage={false}
         onLoadMore={() => {}}
         error={error}
-        total={vehicles.length}
+        total={rows.length}
         totalIsEstimate={false}
-        isFiltered={false}
+        isFiltered={predicates.length > 0}
         labels={dataGridLabels}
         emptyState={{
           icon: <Car size={24} />,
