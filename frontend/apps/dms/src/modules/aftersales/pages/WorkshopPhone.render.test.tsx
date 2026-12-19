@@ -491,6 +491,8 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     const [checked, plain] = await screen.findAllByTestId('workshop-position')
     expect(within(checked).getByText(t('workshop.job.checkBadge'))).toBeInTheDocument()
     expect(within(plain).queryByText(t('workshop.job.checkBadge'))).toBeNull()
+    // KAN-1175: the phone says it in the catalogue's words.
+    expect(t('workshop.job.checkBadge')).toBe(t('serviceCatalogue.checkBadge'))
   })
 })
 

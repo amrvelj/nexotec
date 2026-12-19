@@ -20,8 +20,8 @@ import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../
 // pagination endpoint here), so this is a single fully-loaded page —
 // hasNextPage is always false rather than wiring infinite scroll for a
 // handful of rows.
-// KAN-1106: read whole (include_closed), so every column sorts and every column but the two dates
-// filters in the browser (ADR-338, ADR-158); filters and sort in the URL as `vehiclesFilters` and
+// KAN-1106: read whole (include_closed), so every column sorts and filters in the browser (the two
+// dates «ab» / «bis» a day, ADR-389) (ADR-338, ADR-158); filters and sort in the URL as `vehiclesFilters` and
 // `vehiclesSort`, saved views in the one control (ADR-058).
 export function VehiclesTab({
   vehicles,

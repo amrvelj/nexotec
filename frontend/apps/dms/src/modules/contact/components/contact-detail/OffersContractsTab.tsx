@@ -204,8 +204,8 @@ export interface OffersContractsTabProps {
   emptyStateText?: { title: string; description: string }
   /** KAN-953 — a row action changed a deal («Übernehmen»): the host reads its lists again. */
   onDealsChanged?: () => void
-  /** KAN-1106 — Contact 360's tab: every column sorts, every column but «Geändert» filters, in the
-   * browser (ADR-338, ADR-158), filters and sort in the URL as `dealsFilters` and `dealsSort`, saved
+  /** KAN-1106 — Contact 360's tab: every column sorts and filters («Geändert» «ab» / «bis» a
+   * day, ADR-389) in the browser (ADR-338, ADR-158), filters and sort in the URL as `dealsFilters` and `dealsSort`, saved
    * views in the one control (ADR-058). Off, the grid is as it was: Stock's detail (KAN-927). */
   viewsAndFilters?: boolean
 }

@@ -154,16 +154,18 @@ describe('LocationsListPage — every column sorts in the browser (KAN-947)', ()
 
   it('puts an empty value last in either direction and reads the sort from the URL', async () => {
     const user = userEvent.setup()
-    install([location({ ...CHUR, code: null }), AARAU, BERN])
+    // Aarau has no Kürzel: it would sort first ascending and last descending if empty were
+    // not kept last, so both directions prove it.
+    install([CHUR, location({ ...AARAU, code: null }), BERN])
     renderWithProviders(<LocationsListPage />, { route: '/administration/locations?sort=code:desc' })
     const table = await screen.findByRole('table')
     await within(table).findByText('Aarau')
 
     expect(header(table, 'Kürzel')).toHaveAttribute('aria-sort', 'descending')
-    expect(namesShown(table)).toEqual(['Bern', 'Aarau', 'Chur'])
+    expect(namesShown(table)).toEqual(['Chur', 'Bern', 'Aarau'])
     await user.click(header(table, 'Kürzel'))
     await user.click(header(table, 'Kürzel'))
     expect(header(table, 'Kürzel')).toHaveAttribute('aria-sort', 'ascending')
-    expect(namesShown(table)).toEqual(['Aarau', 'Bern', 'Chur'])
+    expect(namesShown(table)).toEqual(['Bern', 'Chur', 'Aarau'])
   })
 })

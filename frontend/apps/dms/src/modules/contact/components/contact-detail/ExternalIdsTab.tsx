@@ -36,8 +36,8 @@ interface ExternalIdsTabProps {
   locale: string
 }
 
-/** KAN-1106: the contact's links, read whole, sorted on every column and filtered on the system
- * and the ID in the browser (ADR-338, ADR-158); filters and sort in the URL as `externalIdsFilters`
+/** KAN-1106: the contact's links, read whole, sorted and filtered on every column in the browser
+ * («Verknüpft» «ab» / «bis» a day, ADR-389) (ADR-338, ADR-158); filters and sort in the URL as `externalIdsFilters`
  * and `externalIdsSort`, saved views in the one control (ADR-058). */
 export function ExternalIdsTab({ externalIds, loading, error, canWrite, onCreate, onUpdate, onDelete, locale }: ExternalIdsTabProps) {
   const { t } = useTranslation()
