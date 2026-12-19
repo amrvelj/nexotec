@@ -109,9 +109,8 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
   })
 
   await step(phone, testInfo, 'Der Techniker meldet die Arbeit fertig: das Handy fragt zuerst und nennt den Kollegen, der noch stempelt', async () => {
-    // His window shows what it read last; he opens the job afresh, as after a pause.
-    await phone.reload()
-    await expect(phone.getByRole('heading', { name: PACKAGE })).toBeVisible()
+    // His window still shows the job as he opened it, before the colleague stamped in: the server
+    // names the colleague in its answer to «Fertig», not what the phone read.
     await phone.getByRole('button', { name: 'Fertig' }).click()
     const asked = phone.getByRole('dialog', { name: 'Noch eingestempelt' })
     await expect(asked.getByText('Noch eingestempelt: Claude Geschäftsführer. Trotzdem als fertig melden? Die Uhr wird dabei gestoppt.')).toBeVisible()
@@ -135,7 +134,7 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     await expect(page.getByRole('button', { name: /^Stopp/ })).toHaveCount(0)
   })
 
-  await step(page, testInfo, 'Am Schalter will er das Fahrzeug kontrollieren: er hat selbst daran gearbeitet, das sagt der Dialog', async () => {
+  await step(page, testInfo, 'Am Schalter: beide Uhren haben ein Ende; er will kontrollieren, hat aber selbst daran gearbeitet, das sagt der Dialog', async () => {
     await page.goto(orderPath)
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
     await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
@@ -181,8 +180,11 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     await expect(colleague.getByRole('button', { name: 'Neuer Auftrag' })).toHaveCount(0)
   })
 
-  await step(colleague, testInfo, 'Öffnet sie die Adresse des Auftrags, sieht sie nichts davon', async () => {
+  await step(colleague, testInfo, 'Öffnet sie die Adresse des Auftrags, sagt der Bildschirm, dass ihre Rolle das nicht erlaubt, und zeigt nichts davon', async () => {
     await colleague.goto(orderPath)
+    // The answer has arrived before the absences are read (the page shows a loader until then).
+    await expect(colleague.getByText('Der Auftrag konnte nicht geladen werden.')).toBeVisible()
+    await expect(colleague.getByText('Ihre Rolle erlaubt diese Aktion nicht.')).toBeVisible()
     await expect(colleague.getByText(orderNumber)).toHaveCount(0)
     await expect(colleague.getByText(`${vin} · Laura Muster`)).toHaveCount(0)
     await expect(colleague.getByText(LABOUR)).toHaveCount(0)
