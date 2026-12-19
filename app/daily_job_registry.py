@@ -34,6 +34,7 @@ from app.integration.daily_jobs import (
     run_daily_mail_link_state_purge,
 )
 from app.integration.public import (
+    refresh_dealership_labels,
     refresh_location_labels,
 )
 from app.inventory.daily_jobs import run_daily_merged_record_repair, run_daily_reservation_sweep
@@ -129,6 +130,11 @@ def _refresh_location_labels(db: Session) -> None:
     logger.info("integration.location_labels: %d connection(s) relabelled", changed)
 
 
+def _refresh_dealership_labels(db: Session) -> None:
+    changed = refresh_dealership_labels(db)
+    logger.info("integration.dealership_labels: %d connection(s) relabelled", changed)
+
+
 def _refresh_planning_person_labels(db: Session) -> None:
     report = refresh_person_labels(db)
     logger.info(
@@ -192,6 +198,10 @@ def register_daily_jobs() -> None:
        connection's copy of the name of the location it is bound to
        (FR-A-21), through app.platform.public, so a renamed site shows on
        the integration cards within a day.
+    7a. ``integration.dealership_labels`` — KAN-1239: the same for a
+       connection's copy of its Betrieb's legal name, through
+       app.platform.public, so a renamed Betrieb sorts under its new name in
+       the platform's connection grid within a day.
     7b. ``planning.person_labels`` — KAN-808 PR-1b (ADR-221): the same for
        a person resource's copy of its user's name, through
        app.platform.public, so a renamed colleague shows in the planner
@@ -329,6 +339,7 @@ def register_daily_jobs() -> None:
     register_daily_job("inventory.location_labels", _refresh_stock_location_labels)
     register_daily_job("inventory.supplier_labels", _refresh_supplier_labels)
     register_daily_job("integration.location_labels", _refresh_location_labels)
+    register_daily_job("integration.dealership_labels", _refresh_dealership_labels)
     register_daily_job("planning.person_labels", _refresh_planning_person_labels)
     register_daily_job("planning.location_labels", _refresh_planning_location_labels)
     register_daily_job("aftersales.order_labels", run_daily_order_labels)

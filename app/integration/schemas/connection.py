@@ -84,6 +84,10 @@ class ConnectionRead(CamelModel):
     provider_code: str
     scope: ConnectionScope
     tenant_id: uuid.UUID | None
+    # KAN-1239: rule 2's copy of the Betrieb's legal name beside `tenant_id`
+    # (refreshed nightly) — what the platform grid's «Betrieb» cell shows and
+    # sorts by. Null on a platform-scoped connection or an unknown Betrieb.
+    tenant_label: str | None = None
     display_name: str
     environment: ConnectionEnvironment
     config: dict

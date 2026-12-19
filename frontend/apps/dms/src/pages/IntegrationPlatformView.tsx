@@ -10,8 +10,8 @@ import {
   DataGrid,
   OverviewShellRegion,
   ViewsAndFilters,
+  sortSpecToQueryParam,
   type GridColumnDef,
-  type SortSpec,
 } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import { buildConnectionRowMenu } from '../components/connectionRowMenu'
@@ -20,8 +20,10 @@ import { ConnectionTestModal, useConnectionTest } from '../components/Connection
 import { DeleteConnectionModal } from '../components/DeleteConnectionModal'
 import { RotateSecretModal } from '../components/RotateSecretModal'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
+import { useGridPreferences } from '../hooks/useGridPreferences'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { useSavedViews } from '../hooks/useSavedViews'
+import { useSortInUrl } from '../hooks/useSortInUrl'
 import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
@@ -36,6 +38,8 @@ import { useActionBarLabels } from '../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 
 const CONNECTIONS_GRID_KEY = 'integrations.platform.connections'
+/** KAN-1239: the grid's sort in the URL (ADR-056), under a key of its own. */
+const CONNECTIONS_SORT_PARAM = 'connectionsSort'
 
 /**
  * WP-6 PR-7 — platform view: every connection across every tenant
@@ -45,6 +49,8 @@ const CONNECTIONS_GRID_KEY = 'integrations.platform.connections'
  * sync board that stood below it was retired by KAN-497 with the full
  * catalogue download it reported on (KAN-485).
  */
+const SEARCH_MAX_LENGTH = 200
+
 export function IntegrationPlatformView() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -86,13 +92,25 @@ export function IntegrationPlatformView() {
 
   const [query, setQuery] = useState('')
   const [debouncedQuery] = useDebouncedValue(query, 250)
-  const [sort, setSort] = useState<SortSpec[]>([])
+  // KAN-1239: the list is paged by the server, so it is sorted there too
+  // (every column, U-10) — never in the browser (ADR-158 is for lists read
+  // whole). No sort sends none: the endpoint's default (last changed first).
+  const gridPrefs = useGridPreferences(CONNECTIONS_GRID_KEY, { sort: [] })
+  const [sort, setSort] = useSortInUrl(gridPrefs, CONNECTIONS_SORT_PARAM)
+  const sortParam = sortSpecToQueryParam(sort)
+  // KAN-1239: the search runs on the server too (`q`: the name, the
+  // provider, the Betrieb), so it finds a connection not loaded yet.
+  // The endpoint takes at most 200 characters (`q`'s max_length); a longer paste searches its start
+  // rather than failing the grid with a 422.
+  const searchTerm = debouncedQuery.trim().slice(0, SEARCH_MAX_LENGTH)
 
   const connectionsQuery = useInfiniteQuery({
-    queryKey: ['integrations', 'connections', 'platform'],
+    queryKey: ['integrations', 'connections', 'platform', { sort: sortParam ?? null, q: searchTerm }],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams()
       params.set('limit', '100')
+      if (sortParam) params.set('sort', sortParam)
+      if (searchTerm) params.set('q', searchTerm)
       if (pageParam) params.set('cursor', pageParam)
       return api.get<IntegrationConnectionPage>(`/integrations/connections?${params.toString()}`)
     },
@@ -100,20 +118,9 @@ export function IntegrationPlatformView() {
     getNextPageParam: (lastPage) => lastPage.nextCursor,
   })
 
-  const allConnections = useMemo(
+  const rows = useMemo(
     () => connectionsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [connectionsQuery.data]
-  )
-  const rows = useMemo(
-    () =>
-      debouncedQuery
-        ? allConnections.filter(
-            (c) =>
-              c.displayName.toLowerCase().includes(debouncedQuery.toLowerCase()) ||
-              c.providerCode.toLowerCase().includes(debouncedQuery.toLowerCase())
-          )
-        : allConnections,
-    [allConnections, debouncedQuery]
   )
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['integrations'] })
@@ -142,22 +149,40 @@ export function IntegrationPlatformView() {
         header: t('integrationsList.columns.dealership'),
         cell: ({ row }) =>
           row.original.tenantId
-            ? (dealershipNameById.get(row.original.tenantId) ?? row.original.tenantId)
+            ? (row.original.tenantLabel ?? dealershipNameById.get(row.original.tenantId) ?? row.original.tenantId)
             : t('integrationsList.platformScoped'),
+        // The connection's copy of its Betrieb's name, as it sorts (KAN-1239).
+        meta: { sortField: 'dealershipLabel' },
       },
-      { id: 'displayName', header: t('integrationsList.columns.displayName'), cell: ({ row }) => row.original.displayName },
-      { id: 'providerCode', header: t('integrationsList.columns.provider'), cell: ({ row }) => row.original.providerCode },
+      {
+        id: 'displayName',
+        header: t('integrationsList.columns.displayName'),
+        cell: ({ row }) => row.original.displayName,
+        meta: { sortField: 'displayName' },
+      },
+      {
+        id: 'providerCode',
+        header: t('integrationsList.columns.provider'),
+        cell: ({ row }) => row.original.providerCode,
+        meta: { sortField: 'providerCode' },
+      },
       {
         id: 'environment',
         header: t('integrationsList.columns.environment'),
         cell: ({ row }) => t(`integrationEnums.environment.${row.original.environment}`, row.original.environment),
+        meta: { sortField: 'environment' },
       },
-      { id: 'status', header: t('integrationsList.columns.status'), cell: ({ row }) => <ConnectionStatusBadge status={row.original.status} label={translatedConnectionStatusLabel(t, row.original.status)} /> },
+      {
+        id: 'status',
+        header: t('integrationsList.columns.status'),
+        cell: ({ row }) => <ConnectionStatusBadge status={row.original.status} label={translatedConnectionStatusLabel(t, row.original.status)} />,
+        meta: { sortField: 'status' },
+      },
       {
         id: 'lastVerifiedAt',
         header: t('integrationsList.columns.lastVerified'),
         cell: ({ row }) => (row.original.lastVerifiedAt ? formatDate(row.original.lastVerifiedAt, locale) : '—'),
-        meta: { align: 'right' },
+        meta: { align: 'right', sortField: 'lastVerifiedAt' },
       },
     ],
     [t, locale, dealershipNameById]
@@ -214,7 +239,7 @@ export function IntegrationPlatformView() {
             onRetry={() => connectionsQuery.refetch()}
             total={null}
             totalIsEstimate={false}
-            isFiltered={debouncedQuery.length > 0}
+            isFiltered={searchTerm.length > 0}
             labels={dataGridLabels}
             emptyState={{
               icon: <Building2 size={24} />,

@@ -4,7 +4,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend, status, unansweredFakeRequests } from '../../../../test/fakeBackend'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, unansweredFakeRequests } from '../../../../test/fakeBackend'
 import type { EquipmentRead } from '../../../../api/types'
 import { PublishingTab } from './PublishingTab'
 
@@ -786,9 +786,10 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
   })
   const t = (key: string) => i18n.t(`stockDetail.publishing.suggestion.${key}`)
 
-  const backendFor = (suggestion: () => unknown, bemerkungen: string | null = null) => {
+  const backendFor = (suggestion: () => unknown, bemerkungen: string | null = null, betriebsAdmin = false) => {
     let current = { ...row(1), bemerkungen }
     return installFakeBackend([
+      ...(betriebsAdmin ? [BETRIEBS_ADMIN_SESSION] : []),
       { match: /^\/inventory\/stock-items\/st-1\/equipment$/, handler: () => EQUIPMENT },
       { match: /^\/inventory\/stock-items\/st-1\/media$/, handler: () => [] },
       { method: 'GET', match: /^\/inventory\/stock-items\/st-1\/publishing\/autoscout24$/, handler: () => current },
@@ -898,8 +899,10 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
 
   it('without an AI provider it says so in the UI language and links the integrations', async () => {
     const user = userEvent.setup()
-    const backend = backendFor(() =>
-      status(409, { error: { code: 'conflict', message: 'No AI provider is connected.', details: { reason: 'ai_not_connected' } } }),
+    const backend = backendFor(
+      () => status(409, { error: { code: 'conflict', message: 'No AI provider is connected.', details: { reason: 'ai_not_connected' } } }),
+      null,
+      true,
     )
     renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
 
@@ -909,6 +912,22 @@ describe('PublishingTab — «Text vorschlagen» (KAN-227)', () => {
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.ai_not_connected'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('connect') })).toHaveAttribute('href', '/administration/integrations')
     expect(backend.callsTo(/\/publishing\/autoscout24$/, 'PATCH')).toHaveLength(0)
+  })
+
+  // KAN-987 (Anto, 2026-12-15, option B): «Integrationen» is Verwaltung's — without the Betriebs-Admin
+  // flag the refusal is said and no link is rendered.
+  it('without an AI provider and without the Betriebs-Admin flag it says so, with no link into Verwaltung', async () => {
+    const user = userEvent.setup()
+    backendFor(() =>
+      status(409, { error: { code: 'conflict', message: 'No AI provider is connected.', details: { reason: 'ai_not_connected' } } }),
+    )
+    renderWithProviders(<PublishingTab stockItemId="st-1" locale="de-CH" />)
+
+    await user.click(await screen.findByRole('button', { name: t('open') }))
+    await user.click(await screen.findByRole('button', { name: t('generate') }))
+
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.ai_not_connected'))).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('connect') })).not.toBeInTheDocument()
   })
 })
 

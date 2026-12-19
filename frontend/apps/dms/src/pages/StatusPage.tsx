@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, useSetBreadcrumb, type BadgeTone } from '@nexotec/ui-kit'
 import type { StatusItemRead, StatusState } from '../api/types'
 import { useAuth } from '../auth/AuthContext'
+import { useMayAdministerBetrieb } from '../auth/administrationAccess'
 import { useStatusPage } from '../hooks/useStatusPage'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
@@ -42,11 +43,19 @@ function useItemText() {
  * of the Betrieb (Anto, 2026-11-14, Q2 A); the shell's indicator, on the
  * account card, is the Betriebs-Admin's.
  */
+/** A link into Verwaltung (KAN-987): shown only to whom Verwaltung is shown. */
+function isAdministrationPath(link: string): boolean {
+  return link === '/administration' || link.startsWith('/administration/')
+}
+
 export function StatusPage() {
   const { t, i18n } = useTranslation()
   // KAN-910 (D-A-46): the status page is not part of Verwaltung — «Status» alone.
   useSetBreadcrumb([t('statusPage.title')])
   const { activeDealership } = useAuth()
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   const status = useStatusPage(activeDealership?.id ?? '', true)
   const itemText = useItemText()
   // An incident carries all four languages (the API refuses one without);
@@ -124,7 +133,7 @@ export function StatusPage() {
                           </Badge>
                         </Table.Td>
                         <Table.Td w={110}>
-                          {item.link && item.state !== 'ok' && (
+                          {item.link && item.state !== 'ok' && (mayAdminister || !isAdministrationPath(item.link)) && (
                             <Button component={Link} to={item.link} size="xs" variant="subtle">
                               {t('statusPage.open')}
                             </Button>

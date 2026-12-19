@@ -41,16 +41,26 @@ from app.integration.schemas.connection import (
     UsageCounterRead,
     UsageRead,
 )
+from app.integration.services import connection_list, delivery_reports, gateway
 from app.integration.services import connections as connection_service
-from app.integration.services import delivery_reports, gateway
 from app.integration.services import providers as provider_service
 from app.integration.services.account_identifier import account_identifier
 
 router = APIRouter(tags=["integrations"], route_class=IdempotentRoute)
 settings = get_settings()
 
+# KAN-1239 (U-10: every column sorts on the server): one field per column of
+# the platform's connection grid. «Betrieb» sorts by the connection's copy of
+# its Betrieb's legal name (rule 2, `tenant_label`; a platform-scoped row has
+# none and sorts last), «Anbieter» by the provider's code (byte order, a code),
+# environment and status by their stored value.
 CONNECTION_SORT_FIELDS: dict[str, object] = {
+    "dealershipLabel": IntegrationConnection.tenant_label,
     "displayName": IntegrationConnection.display_name,
+    "providerCode": IntegrationConnection.grid_provider_code,  # type: ignore[attr-defined]
+    "environment": IntegrationConnection.environment,
+    "status": IntegrationConnection.status,
+    "lastVerifiedAt": IntegrationConnection.last_verified_at,
     "updatedAt": IntegrationConnection.updated_at,
     "createdAt": IntegrationConnection.created_at,
 }
@@ -79,6 +89,7 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
         provider_code=provider.provider_code,
         scope=connection.scope,
         tenant_id=connection.tenant_id,
+        tenant_label=connection.tenant_label,
         display_name=connection.display_name,
         environment=connection.environment,
         config=connection.config,
@@ -104,10 +115,19 @@ def _connection_read(db: Session, connection: IntegrationConnection) -> Connecti
 
 @router.get("/integrations/connections", response_model=ConnectionPage)
 def list_connections(
-    tenant_id: uuid.UUID | None = Query(default=None),
-    provider_code: str | None = Query(default=None),
+    # KAN-477: camelCase, like every query parameter; the snake_case names shipped first keep
+    # working (hidden from the schema), the camelCase one wins when both are sent (KAN-1239).
+    tenant_id_param: uuid.UUID | None = Query(default=None, alias="tenantId"),
+    provider_code_param: str | None = Query(default=None, alias="providerCode"),
+    legacy_tenant_id: uuid.UUID | None = Query(default=None, alias="tenant_id", include_in_schema=False),
+    legacy_provider_code: str | None = Query(default=None, alias="provider_code", include_in_schema=False),
     category: str | None = Query(default=None),
     status: ConnectionStatus | None = Query(default=None),
+    q: str | None = Query(
+        default=None,
+        max_length=200,
+        description="Contains (case-insensitive): the connection's name, its provider's code or name, its Betrieb's name.",
+    ),
     sort: str | None = Query(default=None),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
@@ -117,13 +137,21 @@ def list_connections(
     # Non-platform_admin: always own tenant, the `tenant_id` query param
     # (if any) is ignored — never let a manager widen their own read by
     # supplying someone else's tenant_id.
+    tenant_id = tenant_id_param if tenant_id_param is not None else legacy_tenant_id
+    provider_code = provider_code_param if provider_code_param is not None else legacy_provider_code
     effective_tenant_id = tenant_id if _is_platform_admin(principal) else principal.tenant_id
     sort_fields = parse_sort(sort, allowed=CONNECTION_SORT_FIELDS) or _DEFAULT_CONNECTION_SORT
     params = SortPageParams(
         limit=limit, cursor=decode_cursor_for_sort(cursor, sort_fields), sort_fields=sort_fields
     )
-    rows, next_cursor, total, total_is_estimate = connection_service.list_connections(
-        db, tenant_id=effective_tenant_id, provider_code=provider_code, category=category, status=status, params=params
+    rows, next_cursor, total, total_is_estimate = connection_list.list_connections(
+        db,
+        tenant_id=effective_tenant_id,
+        provider_code=provider_code,
+        category=category,
+        status=status,
+        params=params,
+        q=q,
     )
     return ConnectionPage(
         items=[_connection_read(db, r) for r in rows],

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
 import i18n from '../../i18n'
 import { renderWithProviders } from '../../test/renderWithProviders'
-import { installFakeBackend, status, type FakeRoute } from '../../test/fakeBackend'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend, status, type FakeRoute } from '../../test/fakeBackend'
 import { AccountMailboxPage } from '../account/AccountMailboxPage'
 import { MailAdministrationPage } from '../MailAdministrationPage'
 import { MailLinkCallbackPage } from '../MailLinkCallbackPage'
@@ -133,6 +133,7 @@ describe('Administration › Mails an Kontakte (KAN-215)', () => {
 describe('My account › Mein Postfach (KAN-215)', () => {
   it('says why nothing can be sent and links both connection screens', async () => {
     const backend = installFakeBackend([
+      BETRIEBS_ADMIN_SESSION,
       {
         method: 'GET',
         match: /^\/integrations\/mail\/own-mailbox$/,
@@ -148,6 +149,22 @@ describe('My account › Mein Postfach (KAN-215)', () => {
     await user.click(screen.getByRole('button', { name: i18n.t('mail.own.connect', { provider: 'Google Workspace' }) }))
     expect(screen.getByText(i18n.t('mail.business.providerNotConfigured'))).toBeInTheDocument()
     expect(backend.callsTo(/\/own-mailbox\/links$/, 'POST')).toHaveLength(0)
+  })
+
+  // KAN-987 (Anto, 2026-12-15, option B): the Betrieb's mailbox screen is Verwaltung's — without the
+  // Betriebs-Admin flag its link is not rendered; the reason and the own screen stay.
+  it('without the Betriebs-Admin flag the reason stays and only the own screen is linked', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/integrations\/mail\/own-mailbox$/,
+        handler: () => ({ mailbox: null, sender: null, senderRefusal: 'no_mailbox_connected', providers: PROVIDERS }),
+      },
+    ])
+    renderWithProviders(<AccountMailboxPage />, { route: '/account/mailbox' })
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.no_mailbox_connected'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: i18n.t('mail.links.ownScreen') })).toHaveAttribute('href', '/account/mailbox')
+    expect(screen.queryByRole('link', { name: i18n.t('mail.links.businessScreen') })).not.toBeInTheDocument()
   })
 
   it('an own mailbox in error is said as such, never as «no mailbox connected»', async () => {
@@ -240,6 +257,22 @@ describe('The provider callback (KAN-215)', () => {
     ])
     renderWithProviders(routes, { route: '/mail-link/callback?state=abc&code=xyz' })
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.not_an_administrator'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: i18n.t('mail.links.ownScreen') })).toHaveAttribute('href', '/account/mailbox')
+    // KAN-987: the default session holds no Betriebs-Admin flag — no way into Verwaltung.
+    expect(screen.queryByRole('link', { name: i18n.t('mail.links.businessScreen') })).not.toBeInTheDocument()
+  })
+
+  it('a refusal offers the Betriebs-Admin the business mailbox screen too (KAN-987)', async () => {
+    installFakeBackend([
+      BETRIEBS_ADMIN_SESSION,
+      {
+        method: 'POST',
+        match: /^\/integrations\/mail\/link-callback$/,
+        handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'mailbox_already_connected' } } }),
+      },
+    ])
+    renderWithProviders(routes, { route: '/mail-link/callback?state=abc&code=xyz' })
+    expect(await screen.findByRole('link', { name: i18n.t('mail.links.businessScreen') })).toHaveAttribute('href', '/administration/mail')
     expect(screen.getByRole('link', { name: i18n.t('mail.links.ownScreen') })).toHaveAttribute('href', '/account/mailbox')
   })
 })

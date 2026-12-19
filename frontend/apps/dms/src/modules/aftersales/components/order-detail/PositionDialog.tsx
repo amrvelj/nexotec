@@ -20,6 +20,7 @@ import type {
   ServicePackageRead,
 } from '../../../../api/types'
 import { useAuth } from '../../../../auth/AuthContext'
+import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDateOnly, formatNumber } from '../../../../utils/format'
@@ -93,6 +94,9 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
   const dealershipId = activeDealership?.id ?? ''
   const idempotency = useIdempotencyKey()
   const hint = useFieldHint()
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   const checkNeededHintId = useId()
   const editing = Boolean(position)
   // KAN-891 (Anto, Q3 option A): «Prüfung nötig» on a position holding a failed check open is not
@@ -435,10 +439,15 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
           {packages.isSuccess && packageOptions.length === 0 && (
             // KAN-950: the message names where to fix it, as the planner does («Planer-Ressourcen»).
             <Text size="xs" c="dimmed">
-              {t('serviceOrder.positionDialog.noPackages')}{' '}
-              <Anchor component={Link} to="/administration/workshop/service-catalogue" size="xs">
-                {t('serviceOrder.positionDialog.openServiceCatalogue')}
-              </Anchor>
+              {t('serviceOrder.positionDialog.noPackages')}
+              {mayAdminister && (
+                <>
+                  {' '}
+                  <Anchor component={Link} to="/administration/workshop/service-catalogue" size="xs">
+                    {t('serviceOrder.positionDialog.openServiceCatalogue')}
+                  </Anchor>
+                </>
+              )}
             </Text>
           )}
           {chosenPackage && (
@@ -501,10 +510,15 @@ export function PositionDialog({ opened, order, jobId, position, onClose, onSave
           {categories.isSuccess && categoryOptions.length === 0 && (
             // KAN-950: labour categories are kept under «Stundenansätze».
             <Text size="xs" c="dimmed">
-              {t('serviceOrder.positionDialog.noCategories')}{' '}
-              <Anchor component={Link} to="/administration/workshop/labour-rates" size="xs">
-                {t('serviceOrder.positionDialog.openLabourRates')}
-              </Anchor>
+              {t('serviceOrder.positionDialog.noCategories')}
+              {mayAdminister && (
+                <>
+                  {' '}
+                  <Anchor component={Link} to="/administration/workshop/labour-rates" size="xs">
+                    {t('serviceOrder.positionDialog.openLabourRates')}
+                  </Anchor>
+                </>
+              )}
             </Text>
           )}
           <Checkbox
