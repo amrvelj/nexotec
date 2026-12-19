@@ -10,6 +10,7 @@ import type { ListingTextSuggestionRead } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
 
 function refusalReason(err: unknown): string | undefined {
   if (!(err instanceof ApiError)) return undefined
@@ -51,6 +52,9 @@ export function ListingTextSuggestion({
 }) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
+  // KAN-987 (Anto, 2026-12-15, option B): a link into Verwaltung is not rendered for a session
+  // without the Betriebs-Admin flag; the text around it stays.
+  const mayAdminister = useMayAdministerBetrieb()
   const uiLanguage: SupportedLanguage = (SUPPORTED_LANGUAGES as readonly string[]).includes(i18n.language)
     ? (i18n.language as SupportedLanguage)
     : 'de'
@@ -140,7 +144,7 @@ export function ListingTextSuggestion({
             <Alert color="red" variant="light" role="alert">
               <Stack gap={4}>
                 <Text size="sm">{error.text}</Text>
-                {(error.reason === 'ai_not_connected' || error.reason === 'ai_provider_not_configured') && (
+                {mayAdminister && (error.reason === 'ai_not_connected' || error.reason === 'ai_provider_not_configured') && (
                   <Anchor component={Link} to="/administration/integrations" fz="sm">
                     {t('stockDetail.publishing.suggestion.connect')}
                   </Anchor>

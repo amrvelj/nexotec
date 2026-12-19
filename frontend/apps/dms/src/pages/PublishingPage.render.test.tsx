@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../test/fakeBackend'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend, type FakeRoute } from '../test/fakeBackend'
 import { PublishingPage } from './PublishingPage'
 import { WebsiteListingCard } from '../modules/stock/components/stock-detail/WebsiteListingCard'
 
@@ -181,6 +181,7 @@ describe('PublishingPage — an upload without a file (KAN-868)', () => {
 describe('WebsiteListingCard (KAN-225)', () => {
   it('lists what the publishing profile lacks and links to the Publishing screen', async () => {
     installFakeBackend([
+      BETRIEBS_ADMIN_SESSION,
       {
         method: 'GET',
         match: /\/inventory\/stock-items\/si-1\/website-listing$/,
@@ -202,6 +203,32 @@ describe('WebsiteListingCard (KAN-225)', () => {
     expect(screen.queryByText(/Kein Effektivpreis/)).not.toBeInTheDocument() // the tab's banner names it
     expect(screen.getByText('Das Impressum in der Korrespondenzsprache des Betriebs')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Angaben unter Veröffentlichung ergänzen' })).toHaveAttribute('href', '/administration/publishing')
+    expect(screen.getByRole('button', { name: 'Auf die Website stellen' })).toBeDisabled()
+  })
+
+  it('without the Betriebs-Admin flag lists what the profile lacks, with no link into Verwaltung (KAN-987)', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /\/inventory\/stock-items\/si-1\/website-listing$/,
+        handler: () => ({
+          stockItemId: 'si-1',
+          isListed: false,
+          listedAt: null,
+          unlistedAt: null,
+          version: 1,
+          blockingConditions: [
+            { field: 'Preis', message: 'Kein Effektivpreis hinterlegt.', code: null },
+            { field: 'publishingProfile', message: '', code: 'impressum_missing' },
+          ],
+        }),
+      },
+    ])
+    renderWithProviders(<WebsiteListingCard stockItemId="si-1" canPublish />)
+    expect(await screen.findByText('Nicht auf der Website')).toBeInTheDocument()
+    expect(screen.queryByText(/Kein Effektivpreis/)).not.toBeInTheDocument() // the tab's banner names it
+    expect(screen.getByText('Das Impressum in der Korrespondenzsprache des Betriebs')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Angaben unter Veröffentlichung ergänzen' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Auf die Website stellen' })).toBeDisabled()
   })
 

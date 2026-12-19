@@ -19,6 +19,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   Verwaltung: `/status`, the account menu's second entry, every user's (`/administration/status`
   redirects). Until KAN-914 PR-1 an `inventory` user, a Standardtexte delegate and a `finance` user keep a
   right at the API with no menu to it — not released to dealers before then (KAN-910 criterion 41).
-- **Links into Verwaltung from screens every user reaches** (the status page, the planner, a stock item, the own
-  mailbox) lead a user without the flag to that refusal page: what they should see instead is open with Anto
-  (KAN-987) — never decide it in code.
+- **A link into Verwaltung from a screen outside it is rendered only for `useMayAdministerBetrieb`** (KAN-987;
+  Anto, 2026-12-15, option B: hide it). The text around it stays. Places: the status page's item buttons
+  (a link under `/administration`), the planner (two), the stock item's website card and listing-text suggestion,
+  the own mailbox and the mail-link callback, the workshop order's position dialog (two) and the configurator's
+  notice (KAN-1030). A new such link follows the same rule, with a render test for each kind of user
+  (`BETRIEBS_ADMIN_SESSION` in `test/fakeBackend.ts` is the admin's session; the default session holds no flag).

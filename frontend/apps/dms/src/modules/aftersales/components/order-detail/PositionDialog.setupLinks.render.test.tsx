@@ -4,7 +4,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../../test/fakeBackend'
+import { BETRIEBS_ADMIN_SESSION, installFakeBackend } from '../../../../test/fakeBackend'
 import { PositionDialog } from './PositionDialog'
 import { JOB_ID, ORDER_ID, order, proposal } from '../../test/serviceOrderFixtures'
 
@@ -15,8 +15,10 @@ import { JOB_ID, ORDER_ID, order, proposal } from '../../test/serviceOrderFixtur
 
 const t = (key: string) => i18n.t(key)
 
-function install() {
+function install({ betriebsAdmin = true }: { betriebsAdmin?: boolean } = {}) {
   installFakeBackend([
+    // The links lead into Verwaltung: shown to the Betriebs-Admin only (KAN-987).
+    ...(betriebsAdmin ? [BETRIEBS_ADMIN_SESSION] : []),
     { method: 'GET', match: /^\/dealerships\/dealership-1\/labour-rate-categories$/, handler: () => ({ today: '2026-11-26', items: [] }) },
     { method: 'GET', match: /^\/dealerships\/dealership-1$/, handler: () => ({ id: 'dealership-1', vatRate: '8.10' }) },
     { method: 'GET', match: /\/labour-rate-proposal$/, handler: () => proposal() },
@@ -52,5 +54,19 @@ describe('the position dialog names where its missing master data is kept (KAN-9
       'href',
       '/administration/workshop/service-catalogue',
     )
+  })
+
+  // KAN-987 (Anto, 2026-12-15, option B): without the Betriebs-Admin flag the sentence stays, the link into
+  // Verwaltung is not rendered.
+  it('without the Betriebs-Admin flag: the sentences stay, neither link is rendered', async () => {
+    const user = userEvent.setup()
+    install({ betriebsAdmin: false })
+    renderDialog()
+    expect(await screen.findByText(t('serviceOrder.positionDialog.noCategories'), { exact: false })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('serviceOrder.positionDialog.openLabourRates') })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('radio', { name: t('serviceOrder.positionDialog.kinds.package') }))
+    expect(await screen.findByText(t('serviceOrder.positionDialog.noPackages'), { exact: false })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t('serviceOrder.positionDialog.openServiceCatalogue') })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href^="/administration"]')).toBeNull()
   })
 })
