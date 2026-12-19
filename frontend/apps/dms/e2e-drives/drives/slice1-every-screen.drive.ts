@@ -32,7 +32,6 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
   const secondVin = runVin(now + 1)
   const main = page.getByRole('main')
   let orderNumber = ''
-  let orderPath = ''
 
   await step(page, testInfo, 'X7 Der Serviceberater meldet sich an: «Aufträge» und «Planer» in der Seitenleiste', async () => {
     await signIn(page, 'manager')
@@ -66,7 +65,6 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const number = main.getByText(/^SA-\d{4}-\d{5}$/)
     await expect(number).toBeVisible()
     orderNumber = (await number.textContent())?.trim() ?? ''
-    orderPath = new URL(page.url()).pathname
     await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
     const group = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
     await group.getByLabel('Bezeichnung').fill(PACKAGE)
@@ -242,18 +240,20 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     // The list stays open for a second pick; a person clicks back into the form to close it.
     await dialog.getByLabel('Zeit').click()
     await expect(page.getByRole('option', { name: 'Hebebühne 1' })).toBeHidden()
-    await expect(dialog.getByRole('button', { name: /^(Speichern|Trotzdem speichern)$/ })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Speichern', exact: true })).toBeVisible()
   })
 
   await step(page, testInfo, 'D16 Nicht erschienen?', async () => {
     const dialog = page.getByRole('dialog', { name: 'Annahme' })
-    // The test Betrieb's hours may close the slot (a weekend): the dialog then asks once more.
-    const save = dialog.getByRole('button', { name: 'Speichern' })
-    await save.click()
+    await dialog.getByRole('button', { name: 'Speichern', exact: true }).click()
+    // The planner may answer with a warning (a block on «Hebebühne 1» at that hour): the dialog then
+    // stays and asks once more, «Trotzdem speichern». Otherwise it closes and the tab shows the slot.
     const anyway = dialog.getByRole('button', { name: 'Trotzdem speichern' })
-    await expect(dialog.or(anyway)).toBeVisible()
+    const slot = main.getByText('Slot im Planer: Hebebühne 1')
+    await expect(anyway.or(slot)).toBeVisible()
     if (await anyway.isVisible()) await anyway.click()
     await expect(dialog).toBeHidden()
+    await expect(slot).toBeVisible()
     await moreActions(page).click()
     await page.getByRole('menuitem', { name: 'Nicht erschienen' }).click()
     await expect(page.getByRole('dialog', { name: 'Nicht erschienen?' })).toBeVisible()
@@ -326,11 +326,16 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await expect(main.getByText('Planer', { exact: true }).first()).toBeVisible()
   })
 
-  await step(page, testInfo, `D1 Zurück in der Liste: ${orderNumber || 'der erste Auftrag'} rechnungsbereit, der zweite storniert`, async () => {
+  await step(page, testInfo, 'Verwaltung: Einstellungen des Auftrags', async () => {
+    await page.goto('/administration/settings/aftersales')
+    await expect(page.getByRole('heading', { name: 'Werkstatt' })).toBeVisible()
+  })
+
+  await step(page, testInfo, 'D1 Zurück in der Liste: der erste Auftrag rechnungsbereit, der zweite storniert', async () => {
     await page.goto('/aftersales')
     await expect(page.getByRole('heading', { name: 'Werkstattaufträge' })).toBeVisible()
-    await expect(main.getByText(vin).first()).toBeVisible()
-    expect(orderPath).toMatch(/^\/aftersales\/orders\//)
+    await expect(main.getByRole('row', { name: new RegExp(orderNumber) }).getByText('Rechnungsbereit')).toBeVisible()
+    await expect(main.getByRole('row', { name: new RegExp(secondVin) }).getByText('Storniert')).toBeVisible()
   })
 })
 

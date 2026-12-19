@@ -293,7 +293,7 @@ SCREENS: dict[str, list[str]] = {
     "Labour rates": ["Verwaltung: Stundenansätze"],
     "Service catalogue (S1)": ["Verwaltung: Servicekatalog"],
     "Planner resources (S7)": ["Verwaltung: Planer-Ressourcen"],
-    "Settings of the planner and of the order": ["Verwaltung: Einstellungen des Planers"],
+    "Settings of the planner and of the order": ["Verwaltung: Einstellungen des Planers", "Verwaltung: Einstellungen des Auftrags"],
     # Changed.
     "X7 sidebar «Aufträge» and «Planer»": ["X7 Der Serviceberater meldet sich an: «Aufträge» und «Planer» in der Seitenleiste"],
 }
@@ -360,15 +360,22 @@ def _steps_in(path: str) -> frozenset[str]:
     """The titles of a drive file's steps: `step(<page>, testInfo, '…', …)`."""
 
     source = (ROOT / path).read_text(encoding="utf-8")
-    return frozenset(re.findall(r"\bstep\(\s*\w+,\s*testInfo,\s*'((?:[^'\\]|\\.)*)'", source))
+    titles = re.findall(r"\bstep\(\s*\w+,\s*testInfo,\s*'((?:[^'\\]|\\.)*)'", source)
+    # A title written any other way (a template or a double-quoted string) would escape the tests below.
+    assert len(titles) == len(re.findall(r"\bstep\(\s*\w+,\s*testInfo,", source)), f"{path}: a step's title is not a plain '…' string"
+    return frozenset(titles)
 
 
 # Section 4 of the slice page (version 0.9), as the screens it lists: at the desk, the planner, the
-# phone, the administration and the sidebar. A screen added there is added here and to the tour.
+# phone, the sidebar - each by its name there - and the four administration screens, which the page
+# names but does not number (by the first word of their key in SCREENS). A screen added there is added
+# here and to the tour.
 SECTION_4 = {
     "D1", "D2", "D3", "D8", "D10", "D11", "D12", "D13", "D14", "D16", "D21",
     "PL1", "PL2", "PL3", "PL4", "P1", "P2", "X7",
+    "Labour", "Service", "Planner", "Settings",
 }
+NUMBERED = {screen for screen in SECTION_4 if any(character.isdigit() for character in screen)}
 
 
 def test_the_tour_is_a_drive():
@@ -390,7 +397,7 @@ def test_a_step_of_the_tour_begins_with_the_screen_it_shows():
     """The record's sentence names its screen: a step of the tour starts with the screen's name on the
     slice page, or «Verwaltung:» for the administration screens that page names but does not number."""
 
-    prefixes = tuple(f"{screen} " for screen in SECTION_4) + ("Verwaltung: ",)
+    prefixes = tuple(f"{screen} " for screen in NUMBERED) + ("Verwaltung: ",)
     unnamed = sorted(title for title in _steps_in(TOUR) if not title.startswith(prefixes))
     assert not unnamed, f"A step of the tour does not name its screen: {unnamed}"
 
