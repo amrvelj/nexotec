@@ -246,6 +246,59 @@ DRIVES: dict[int, list[str]] = {
 }
 
 
+# KAN-1010 criterion 5: every screen of slice 1 looked at once, on staging, in German - as the advisor
+# on a desktop window and as the technician on a phone-sized one. The slice page lists its screens in
+# section 4 (version 0.9); the tour drive opens each of them and leaves one screenshot per screen in
+# the record, and what the look at those screenshots found is on the ticket (each defect a ticket of
+# its own). Here each screen names the step titles of the tour that show it (a step title starts with
+# the screen's name), so a screen the tour no longer opens fails below. A tour, not a proof: what a
+# screen must do stays with the checks above.
+TOUR = DRIVE + "slice1-every-screen.drive.ts"
+TOUR_TITLE = "Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Telefon"
+SCREENS: dict[str, list[str]] = {
+    # At the desk.
+    "D1 order list with its chips": ["D1 Die Auftragsliste mit ihren Schnellfiltern"],
+    "D2 new order": ["D2 Neuer Auftrag: Kontakt gewählt, das Fahrzeug mit seiner VIN erfasst"],
+    "D3 positions": ["D3 Positionen: der neue Auftrag im Entwurf"],
+    "D3 overview": ["D3 Übersicht"],
+    "PL3 the planning tab of D3": ["PL3 Die Planung am Auftrag", "PL3 Die Annahme festlegen: gestern früh, mit einem Slot im Planer"],
+    "D3 reception": ["D3 Annahme"],
+    "D3 work and time": ["D3 Arbeit & Zeit"],
+    "D3 billing": ["D3 Verrechnung"],
+    "D3 history": ["D3 Verlauf"],
+    "D8 record answer": ["D8 Antwort erfassen"],
+    "D10 quality check": ["D10 Qualitätskontrolle"],
+    "D11 «Rechnungsbereit»": ["D11 «Rechnungsbereit» bestätigen"],
+    "D12 handover, a cancelled order whose car is in the house, «Fahrzeug geht: festhalten»": [
+        "D12 Fahrzeug übergeben",
+        "D12 Ein stornierter Auftrag, dessen Fahrzeug noch bei uns steht",
+        "D12 «Fahrzeug geht: festhalten»",
+    ],
+    "D13 position": ["D13 Position: ein Paket aus dem Servicekatalog"],
+    "D14 «Fahrzeug ist da»": ["D14 Fahrzeug ist da"],
+    "D16 no-show and cancel": [
+        "D16 Nicht erschienen und stornieren: das Menü eines zweiten Auftrags",
+        "D16 Nicht erschienen?",
+        "D16 Auftrag stornieren",
+    ],
+    "D21 correct a clock": ["D21 Eine Stempelung korrigieren"],
+    # Planning.
+    "PL1 planner": ["PL1 Der Planer: ein Tag, eine Zeile je Person und Arbeitsplatz"],
+    "PL2 booking": ["PL2 Einplanen: die Gruppe im Planer buchen"],
+    "PL4 block a resource": ["PL4 Eine Ressource blockieren"],
+    # On the phone.
+    "P1 start": ["P1 Der Techniker am Telefon: sein Start mit den Fahrzeugen im Haus"],
+    "P2 job": ["P2 Die Gruppe am Telefon, noch nicht begonnen", "P2 Die Uhr läuft", "P2 Fertig gemeldet"],
+    # Dealer Administration.
+    "Labour rates": ["Verwaltung: Stundenansätze"],
+    "Service catalogue (S1)": ["Verwaltung: Servicekatalog"],
+    "Planner resources (S7)": ["Verwaltung: Planer-Ressourcen"],
+    "Settings of the planner and of the order": ["Verwaltung: Einstellungen des Planers"],
+    # Changed.
+    "X7 sidebar «Aufträge» and «Planer»": ["X7 Der Serviceberater meldet sich an: «Aufträge» und «Planer» in der Seitenleiste"],
+}
+
+
 @cache
 def _tests_in(path: str) -> frozenset[str]:
     if path.endswith(".tsx"):
@@ -300,6 +353,46 @@ def test_every_named_drive_exists():
             if title not in titles:
                 missing.append(f"check {number}: {drive_id}")
     assert not missing, "A drive the slice's checks name is gone:\n" + "\n".join(missing)
+
+
+@cache
+def _steps_in(path: str) -> frozenset[str]:
+    """The titles of a drive file's steps: `step(<page>, testInfo, '…', …)`."""
+
+    source = (ROOT / path).read_text(encoding="utf-8")
+    return frozenset(re.findall(r"\bstep\(\s*\w+,\s*testInfo,\s*'((?:[^'\\]|\\.)*)'", source))
+
+
+# Section 4 of the slice page (version 0.9), as the screens it lists: at the desk, the planner, the
+# phone, the administration and the sidebar. A screen added there is added here and to the tour.
+SECTION_4 = {
+    "D1", "D2", "D3", "D8", "D10", "D11", "D12", "D13", "D14", "D16", "D21",
+    "PL1", "PL2", "PL3", "PL4", "P1", "P2", "X7",
+}
+
+
+def test_the_tour_is_a_drive():
+    assert TOUR_TITLE in _drives_in(TOUR)
+
+
+def test_every_screen_of_section_4_is_on_the_tour():
+    """KAN-1010 criterion 5: a screen the tour no longer opens cannot drop out of the record silently."""
+
+    named = {name.split(" ")[0] for name in SCREENS}
+    assert SECTION_4 <= named, f"A screen of section 4 has no step of the tour: {sorted(SECTION_4 - named)}"
+    steps = _steps_in(TOUR)
+    missing = [f"{screen}: «{title}»" for screen, titles in SCREENS.items() for title in titles if title not in steps]
+    assert not missing, "A screen names a step the tour no longer has:\n" + "\n".join(missing)
+    assert all(SCREENS[screen] for screen in SCREENS)
+
+
+def test_a_step_of_the_tour_begins_with_the_screen_it_shows():
+    """The record's sentence names its screen: a step of the tour starts with the screen's name on the
+    slice page, or «Verwaltung:» for the administration screens that page names but does not number."""
+
+    prefixes = tuple(f"{screen} " for screen in SECTION_4) + ("Verwaltung: ",)
+    unnamed = sorted(title for title in _steps_in(TOUR) if not title.startswith(prefixes))
+    assert not unnamed, f"A step of the tour does not name its screen: {unnamed}"
 
 
 def test_a_drive_adds_to_the_tests_of_a_check_and_never_stands_for_them():
