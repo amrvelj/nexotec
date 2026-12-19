@@ -57,9 +57,11 @@ export type RelativeDateCondition = "today" | "thisWeek" | "thisMonth" | "thisYe
  * KAN-461 (Anto, 2026-11-15): «am», «vor», «nach» a calendar day, beside the
  * relative ones — offered only by a field that lists them (a grid on the
  * list-query layer), never by default. Their value is an ISO date
- * (`YYYY-MM-DD`), a calendar day in the session's zone.
+ * (`YYYY-MM-DD`), a calendar day in the session's zone. KAN-1106: «ab» and
+ * «bis» (`onOrAfter` / `onOrBefore`) are the inclusive bounds a grid that
+ * filters in the browser applies (`filterRowsInBrowser`).
  */
-export type AbsoluteDateCondition = "on" | "before" | "after";
+export type AbsoluteDateCondition = "on" | "before" | "after" | "onOrAfter" | "onOrBefore";
 export type DateCondition = RelativeDateCondition | AbsoluteDateCondition;
 
 export type ConditionForType<T extends FilterFieldType> = T extends "text"
@@ -110,7 +112,7 @@ export const ALL_CONDITIONS_BY_TYPE: Record<FilterFieldType, FilterCondition[]> 
   select: ["is", "isNot"],
   number: ["equals", "greaterThan", "lessThan", "atLeast", "atMost", "between"],
   boolean: ["is"],
-  date: ["today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo", "on", "before", "after"],
+  date: ["today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo", "on", "before", "after", "onOrAfter", "onOrBefore"],
 };
 
 /** What a saved filter's text is built from: the field's label, the
@@ -154,9 +156,11 @@ export function conditionsForField(field: FilterFieldDef): FilterCondition[] {
   return narrowed.length > 0 ? narrowed : CONDITIONS_BY_TYPE[field.type];
 }
 
-/** The three date conditions that name a calendar day (KAN-461). */
+/** The date conditions that name a calendar day (KAN-461; the two inclusive bounds, KAN-1106). */
 export function takesCalendarDay(condition: FilterCondition | string): boolean {
-  return condition === "on" || condition === "before" || condition === "after";
+  return (
+    condition === "on" || condition === "before" || condition === "after" || condition === "onOrAfter" || condition === "onOrBefore"
+  );
 }
 
 /** A calendar day as the endpoints take it: `YYYY-MM-DD`, a real date. */
@@ -380,8 +384,16 @@ function browserMatch(
       }
       break;
     }
-    case "date":
-      break;
+    case "date": {
+      // KAN-1106: only the two inclusive bounds, by calendar day; a row without a date fails both.
+      if (predicate.condition !== "onOrAfter" && predicate.condition !== "onOrBefore") break;
+      // The grid hands the day its cell shows (`YYYY-MM-DD`, Europe/Zurich): the kit formats no date.
+      if (empty) return false;
+      if (!isValidIsoDay(raw)) throw new Error(`filterRowsInBrowser compares calendar days: ${predicate.fieldId} gave ${String(raw)}`);
+      const bound = String(predicate.value ?? "");
+      if (!isValidIsoDay(bound)) return false;
+      return predicate.condition === "onOrAfter" ? raw >= bound : raw <= bound;
+    }
   }
   throw new Error(`filterRowsInBrowser cannot apply ${predicate.type}:${predicate.condition}`);
 }
@@ -393,8 +405,11 @@ function browserMatch(
  * compared as the browser sort compares it (case and accents ignored, `contains` ignores case);
  * a number compares as a number. A row without a value fails every condition except the
  * exclusions («ist nicht», «ist ungleich»), which keep it — as the list endpoints do (ADR-102).
- * A date condition is not applied in the browser: a field that offers one throws, never filters
- * quietly wrong.
+ * A date is compared as a calendar day, and only under the two inclusive bounds «ab» / «bis»
+ * (`onOrAfter` / `onOrBefore`, KAN-1106): `valueOf` returns the day the row's date cell shows
+ * (`YYYY-MM-DD`, in Europe/Zurich — the grid's formatter decides it, never the kit), and any other
+ * value throws; a row without a date fails both. Any other date condition is not applied in the browser: a field that
+ * offers one throws, never filters quietly wrong.
  */
 export function filterRowsInBrowser<T>(
   rows: readonly T[],

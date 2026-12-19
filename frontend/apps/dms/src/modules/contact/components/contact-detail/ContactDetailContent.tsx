@@ -592,6 +592,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
       )}
       {activeTab === 'offersContracts' && (
         <OffersContractsTab
+          viewsAndFilters
           offers={offersQuery.data?.items ?? []}
           contracts={contractsQuery.data?.items ?? []}
           loading={offersQuery.isLoading || contractsQuery.isLoading}

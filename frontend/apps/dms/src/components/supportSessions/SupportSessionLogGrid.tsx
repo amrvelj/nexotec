@@ -1,25 +1,34 @@
 import { useMemo, useState } from 'react'
-import { Alert } from '@mantine/core'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { Alert, Group, Stack } from '@mantine/core'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Headset, ShieldCheck } from 'lucide-react'
 import {
   Badge,
   DataGrid,
   defaultColumnLayout,
+  offeredPredicates,
   sortSpecToQueryParam,
+  ViewsAndFilters,
   type BadgeTone,
+  type FilterPredicate,
   type GridColumnDef,
+  type SavedView,
   type SortSpec,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../api/client'
-import type { SupportSessionLogEntry, SupportSessionLogPage } from '../../api/types'
+import type { GridSchemaRead, SupportSessionLogEntry, SupportSessionLogPage } from '../../api/types'
 import { useDataGridLabels } from '../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../hooks/useGridPreferences'
+import { useSavedViews } from '../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../hooks/UiPreferencesContext'
+import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
+import { sortableFieldsOf } from '../../shared/gridSchema'
+import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
+import { applySupportSessionFilters, buildSupportSessionFilterFields, parseSessionFiltersParam } from './supportSessionOptions'
 
 type State = 'running' | 'staff' | 'user' | 'timeout'
 
@@ -52,31 +61,68 @@ interface Props {
  * (KAN-947): the state in the order a session passes it (running, ended by
  * staff, by the user, timed out) and the three names as the cells show them,
  * read from their rows when asked, never copied — a sort of the loaded pages
- * alone would misorder the log. The endpoint sorts through `app.core.sorting`'s
- * keyset, not yet through a list-query registry (no grid schema, no filters):
- * the columns name their sort fields here until it moves onto one (KAN-1231).
+ * alone would misorder the log. KAN-1231: both logs are on the list-query
+ * layer — which headers sort and which fields filter are the served schema's
+ * (`…/support-sessions/grid-schema`), never named here; a column keeps its id
+ * (saved layouts name it) and says its schema field as `sortField`. The filters
+ * are in the URL (`sessionFilters`, ADR-056).
  */
 export function SupportSessionLogGrid({ gridKey, path, showDealership = false }: Props) {
   const { t, i18n } = useTranslation()
   const labels = useDataGridLabels()
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { density } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(gridKey, { sort: NEWEST_FIRST })
-  const [sort, setSort] = useState<SortSpec[]>(NEWEST_FIRST)
+  const savedViews = useSavedViews(gridKey)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
+  const [searchParams, patchUrl] = useSearchParamsPatch()
+  const [basePath, baseQuery = ''] = path.split('?')
+
+  // The served registry: which headers sort, which fields filter. The log waits for it, so a
+  // filter from a link is neither dropped nor sent unchecked meanwhile.
+  const { data: gridSchema, error: schemaError, refetch: refetchSchema } = useQuery({
+    queryKey: ['grid-schema', 'support-sessions', basePath],
+    queryFn: () => api.get<GridSchemaRead>(`${basePath}/grid-schema`),
+    staleTime: Infinity,
+    retry: false,
+  })
+  const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
+  const [chosenSort, setSort] = useState<SortSpec[]>(NEWEST_FIRST)
+  const sort = chosenSort.filter((s) => sortableFields.has(s.field))
   const sortParam = sortSpecToQueryParam(sort) ?? 'startedAt:desc'
-  const separator = path.includes('?') ? '&' : '?'
+  const filterFields = useMemo(() => buildSupportSessionFilterFields(t, gridSchema), [t, gridSchema])
+  // KAN-458: a predicate from the URL or a saved view this log does not offer is neither sent nor shown.
+  const filtersParam = searchParams.get('sessionFilters')
+  const predicates = useMemo(() => offeredPredicates(parseSessionFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchUrl({ sessionFilters: next.length > 0 ? JSON.stringify(next) : null })
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('supportSessions.log.allView')
+
   const log = useInfiniteQuery({
-    queryKey: ['support-sessions', path, sortParam],
-    queryFn: ({ pageParam }) =>
-      api.get<SupportSessionLogPage>(
-        `${path}${separator}sort=${encodeURIComponent(sortParam)}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
-      ),
+    queryKey: ['support-sessions', path, sortParam, predicates],
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams(baseQuery)
+      params.set('sort', sortParam)
+      applySupportSessionFilters(params, predicates, filterFields)
+      if (pageParam) params.set('cursor', pageParam)
+      return api.get<SupportSessionLogPage>(`${basePath}?${params.toString()}`)
+    },
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor ?? null,
+    enabled: gridSchema !== undefined,
     retry: false,
   })
   const rows = useMemo(() => log.data?.pages.flatMap((page) => page.items) ?? [], [log.data])
-  const forbidden = log.error instanceof ApiError && log.error.status === 403
+  // The schema is behind the same permission as the log: either refusal is the screen's.
+  const forbidden =
+    (log.error instanceof ApiError && log.error.status === 403) || (schemaError instanceof ApiError && schemaError.status === 403)
+  const schemaFailed = schemaError !== null && !forbidden
 
   const columns: GridColumnDef<SupportSessionLogEntry>[] = useMemo(() => {
     const stamp = (value: string | null | undefined) => (value ? formatDateTime(value, locale) : '—')
@@ -142,7 +188,16 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
       },
     ]
   }, [t, locale, showDealership])
-  const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
+  // A header sorts when the served registry sorts its field.
+  const servedColumns = useMemo(
+    () =>
+      columns.map((c) => ({
+        ...c,
+        meta: { ...c.meta, sortField: c.meta?.sortField && sortableFields.has(c.meta.sortField) ? c.meta.sortField : undefined },
+      })),
+    [columns, sortableFields],
+  )
+  const columnRegistry = useMemo(() => columnRegistryOf(servedColumns), [servedColumns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
 
   if (forbidden) {
@@ -153,27 +208,50 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
     )
   }
   return (
-    <>
-      {log.error && !forbidden && (
-        <Alert color="red" role="alert" mb="sm">
-          {t('supportSessions.log.loadError')}
-        </Alert>
-      )}
+    <Stack gap="xs" h="100%">
+      <Group gap="xs">
+        <ViewsAndFilters
+          labels={viewsAndFiltersLabels}
+          currentViewName={currentViewName}
+          views={savedViews.views}
+          onApplyView={applyView}
+          onSaveCurrentAsView={(name) =>
+            setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
+          }
+          onDeleteView={savedViews.deleteView}
+          onSetDefaultView={savedViews.setDefaultView}
+          fields={filterFields}
+          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+          predicates={predicates}
+          onPredicatesChange={(next) => {
+            setPredicates(next)
+            setAppliedViewId(null)
+          }}
+          onResetFilters={() => {
+            setPredicates([])
+            setAppliedViewId(null)
+          }}
+        />
+      </Group>
+      <div style={{ flex: 1, minHeight: 0 }}>
       <DataGrid<SupportSessionLogEntry>
         ariaLabel={t('supportSessions.log.ariaLabel')}
-        columns={columns}
+        columns={servedColumns}
         rows={rows}
         getRowId={(row) => row.id}
         sort={sort}
         onSortChange={(next) => setSort(next.length > 0 ? next : NEWEST_FIRST)}
         density={density}
-        loading={log.isLoading}
+        // A failed schema read is said, never an endless skeleton.
+        loading={!schemaFailed && (log.isLoading || gridSchema === undefined)}
         fetchingNextPage={log.isFetchingNextPage}
         hasNextPage={Boolean(log.hasNextPage)}
         onLoadMore={() => void log.fetchNextPage()}
-        total={log.hasNextPage ? null : rows.length}
-        totalIsEstimate={false}
-        isFiltered={false}
+        error={(log.isError || schemaFailed) && !forbidden ? t('supportSessions.log.loadError') : null}
+        onRetry={() => (schemaFailed ? void refetchSchema() : void log.refetch())}
+        total={log.data?.pages[0]?.total ?? null}
+        totalIsEstimate={log.data?.pages[0]?.totalIsEstimate ?? false}
+        isFiltered={predicates.length > 0}
         labels={labels}
         emptyState={{
           icon: <Headset size={24} />,
@@ -183,6 +261,7 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
         columnLayout={columnLayout}
         onColumnLayoutChange={gridPrefs.setColumnLayout}
       />
-    </>
+      </div>
+    </Stack>
   )
 }

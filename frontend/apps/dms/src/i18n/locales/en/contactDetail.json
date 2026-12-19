@@ -155,7 +155,8 @@
     "save": "Save",
     "cancel": "Cancel",
     "systemLabel": "System",
-    "externalIdLabel": "External ID"
+    "externalIdLabel": "External ID",
+    "allView": "All external IDs"
   },
   "vehicles": {
     "columns": {
@@ -181,13 +182,15 @@
     "upcoming": "from {{date}}",
     "plannedNeverStarted": "Planned, never started",
     "endEntry": "End entry",
-    "endEntryError": "The entry could not be ended."
+    "endEntryError": "The entry could not be ended.",
+    "allView": "All vehicles"
   },
   "offersContracts": {
     "emptyState": {
       "title": "No offers or contracts yet",
       "description": "This contact has no offers or contracts at this business yet."
-    }
+    },
+    "allView": "All offers & contracts"
   },
   "history": {
     "emptyState": {
@@ -264,6 +267,12 @@
       "creditBlockReasonCarried": "Reason of the credit block taken over",
       "blockedCarried": "Block taken over",
       "blockedReasonCarried": "Reason of the block taken over"
+    },
+    "allView": "All entries",
+    "filterFields": {
+      "action": "Kind of change",
+      "actor": "Recorded by",
+      "createdAt": "Date"
     }
   },
   "linkVehicle": {

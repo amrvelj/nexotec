@@ -60,7 +60,47 @@ describe("filterRowsInBrowser (KAN-1070)", () => {
     expect(names([p("account", "text", "contains", "k"), p("days", "number", "atLeast", 20)])).toEqual(["Müller AG"]);
   });
 
-  it("refuses a date condition instead of filtering quietly wrong", () => {
-    expect(() => names([{ id: "d", fieldId: "name", type: "date", condition: "today" }])).toThrow(/cannot apply date:today/);
+  it("refuses any other date condition instead of filtering quietly wrong", () => {
+    for (const condition of ["today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo", "on", "before", "after"]) {
+      expect(() => names([{ id: "d", fieldId: "name", type: "date", condition, value: "2026-03-12", days: 7 }])).toThrow(
+        new RegExp(`cannot apply date:${condition}`),
+      );
+    }
+  });
+});
+
+// KAN-1106: «ab» / «bis» a calendar day, inclusive. The grid hands the day its cell shows.
+describe("filterRowsInBrowser — date bounds (KAN-1106)", () => {
+  interface Dated {
+    id: string;
+    day: string | null;
+  }
+  const DATED: Dated[] = [
+    { id: "march-11", day: "2026-03-11" },
+    { id: "march-12", day: "2026-03-12" },
+    { id: "july-02", day: "2026-07-02" },
+    { id: "none", day: null },
+    { id: "empty", day: "" },
+  ];
+  const ids = (predicate: FilterPredicate, rows: Dated[] = DATED) =>
+    filterRowsInBrowser(rows, [predicate], (row, fieldId) => row[fieldId as keyof Dated], "de-CH").map((row) => row.id);
+  const bound = (condition: string, value: string): FilterPredicate => ({ id: condition, fieldId: "day", type: "date", condition, value });
+
+  it("onOrAfter keeps the bound's own day and later", () => {
+    expect(ids(bound("onOrAfter", "2026-03-12"))).toEqual(["march-12", "july-02"]);
+  });
+
+  it("onOrBefore keeps the bound's own day and earlier", () => {
+    expect(ids(bound("onOrBefore", "2026-03-12"))).toEqual(["march-11", "march-12"]);
+  });
+
+  it("a row without a date, or a bound that is no day, matches neither", () => {
+    expect(ids(bound("onOrAfter", "2000-01-01"))).toEqual(["march-11", "march-12", "july-02"]);
+    expect(ids(bound("onOrBefore", "2100-01-01"))).toEqual(["march-11", "march-12", "july-02"]);
+    expect(ids(bound("onOrAfter", "12.03.2026"))).toEqual([]);
+  });
+
+  it("refuses a value that is no calendar day (an instant), never comparing it quietly wrong", () => {
+    expect(() => ids(bound("onOrAfter", "2026-03-12"), [{ id: "instant", day: "2026-03-11T23:30:00Z" }])).toThrow(/compares calendar days/);
   });
 });

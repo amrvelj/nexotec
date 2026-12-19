@@ -91,6 +91,10 @@ from app.platform.identity.services.notification_catalogue import NotificationEv
 from app.platform.identity.services.notifications import NotificationSubject, UnknownNotificationEvent, notify
 from app.platform.identity.services.on_demand_delivery import OnDemandDelivery, on_demand_delivery
 from app.platform.identity.services.reconciliation_targets import user_is_deactivated, user_reference_check
+from app.platform.identity.services.support_session_grid import (
+    dealership_support_session_grid_schema,
+    platform_support_session_grid_schema,
+)
 from app.platform.identity.services.user_grid import user_grid_schema
 from app.platform.identity.services.user_labour_category import labour_categories_of_user
 from app.platform.identity.services.user_location import get_primary_location_id
@@ -386,6 +390,7 @@ __all__ = [
     "dealership_group_of",
     "dealership_outside_group",
     "dealership_reference_check",
+    "dealership_support_session_grid_schema",
     "delivery_of",
     "document_link_reference_check",
     "enable_group_read",
@@ -428,6 +433,7 @@ __all__ = [
     "notify",
     "oldest_agreement_contact_label_age_seconds",
     "on_demand_delivery",
+    "platform_support_session_grid_schema",
     "publishing_profile_missing_items",
     "publishing_profile_ready",
     "read_location_channel_image",

@@ -52,6 +52,9 @@ class SupportSessionLogEntry(SupportSessionRead):
 class SupportSessionLogPage(CamelModel):
     items: list[SupportSessionLogEntry]
     next_cursor: str | None
+    # KAN-1231: the list-query layer's capped count, as every list on it gives.
+    total: int
+    total_is_estimate: bool
 
 
 class SupportSessionBanner(CamelModel):

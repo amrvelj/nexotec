@@ -86,7 +86,9 @@
       "between": "entre",
       "on": "le",
       "before": "avant le",
-      "after": "après le"
+      "after": "après le",
+      "onOrAfter": "à partir du",
+      "onOrBefore": "jusqu'au"
     },
     "predicateText": {
       "contains": "{{field}} : contient {{value}}",
@@ -111,7 +113,9 @@
       "between": "{{field}} : entre {{value}}",
       "on": "{{field}} : le {{value}}",
       "before": "{{field}} : avant le {{value}}",
-      "after": "{{field}} : après le {{value}}"
+      "after": "{{field}} : après le {{value}}",
+      "onOrAfter": "{{field}} : à partir du {{value}}",
+      "onOrBefore": "{{field}} : jusqu'au {{value}}"
     },
     "booleanTrue": "{{field}} : oui",
     "booleanFalse": "{{field}} : non",

@@ -57,7 +57,7 @@
     "title": "Paket zur Verrechnung"
   },
   "costCeiling": {
-    "label": "Kostendach (CHF inkl. MwSt.)",
+    "label": "Kostendach (CHF inkl. MWST)",
     "hint": "Leer: kein Kostendach. Ein höheres Total ist nur ein Hinweis."
   },
   "terms": {

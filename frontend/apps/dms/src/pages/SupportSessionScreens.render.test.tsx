@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
+import gridSchemas from '../api/gridSchemas.json'
 import { PlatformUsersPage } from './PlatformUsersPage'
 import { SupportSessionLogPage } from './SupportSessionLogPage'
 
@@ -23,6 +24,18 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 afterEach(() => cleanup())
+
+// KAN-1231: each log's served grid schema, as the backend serves it.
+const BETRIEB_SCHEMA: FakeRoute = {
+  method: 'GET',
+  match: /\/dealerships\/[^/]+\/support-sessions\/grid-schema$/,
+  handler: () => gridSchemas['/v1/dealerships/{dealership_id}/support-sessions'],
+}
+const PLATFORM_SCHEMA: FakeRoute = {
+  method: 'GET',
+  match: /\/platform\/support-sessions\/grid-schema$/,
+  handler: () => gridSchemas['/v1/platform/support-sessions'],
+}
 
 function entry(overrides: Record<string, unknown> = {}) {
   return {
@@ -63,12 +76,15 @@ function staff(overrides: Record<string, unknown> = {}) {
 describe('SupportSessionLogPage (manager)', () => {
   it("reads the active Betrieb's log newest first and says how each session ended", async () => {
     const backend = installFakeBackend([
+      BETRIEB_SCHEMA,
       {
         method: 'GET',
         match: /\/dealerships\/[^/]+\/support-sessions$/,
         handler: () => ({
           items: [entry({ id: 'ss-2', active: true, endedAt: null, endedBy: null }), entry()],
           nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
         }),
       },
     ])
@@ -83,6 +99,7 @@ describe('SupportSessionLogPage (manager)', () => {
 
   it('says a refusal for a user who does not manage the Betrieb', async () => {
     installFakeBackend([
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions\/grid-schema$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
       { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => status(403, { error: { code: 'forbidden', message: 'no' } }) },
     ])
     renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
@@ -91,7 +108,8 @@ describe('SupportSessionLogPage (manager)', () => {
 
   it('every session column sorts on the server, the state and the names included (KAN-947)', async () => {
     const backend = installFakeBackend([
-      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null }) },
+      BETRIEB_SCHEMA,
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
     ])
     renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
@@ -106,13 +124,59 @@ describe('SupportSessionLogPage (manager)', () => {
       await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
     }
   })
+
+  it('takes its filter fields from the served schema and sends a filter as field:condition:value (KAN-1231)', async () => {
+    const backend = installFakeBackend([
+      BETRIEB_SCHEMA,
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
+    ])
+    const filters = JSON.stringify([{ id: 'p1', fieldId: 'state', type: 'select', condition: 'is', value: 'running' }])
+    renderWithProviders(<SupportSessionLogPage />, { route: `/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(grid).findByText('Petra Support')
+    // The log waited for the schema, so the filter from the link went out with the first page.
+    const calls = backend.callsTo(/\/dealerships\/[^/]+\/support-sessions$/)
+    expect(calls.every((call) => call.params.getAll('filter').join() === 'state:is:running')).toBe(true)
+    expect(backend.callsTo(/\/support-sessions\/grid-schema$/)).toHaveLength(1)
+  })
+
+  it('a field the Betrieb\'s schema does not serve is neither sent nor shown (ADR-102)', async () => {
+    const backend = installFakeBackend([
+      BETRIEB_SCHEMA,
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
+    ])
+    const filters = JSON.stringify([{ id: 'p1', fieldId: 'dealershipName', type: 'text', condition: 'contains', value: 'Nord' }])
+    renderWithProviders(<SupportSessionLogPage />, { route: `/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(grid).findByText('Petra Support')
+    expect(backend.callsTo(/\/dealerships\/[^/]+\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual([])
+  })
+
+  it('a header the schema does not sort sends no sort (KAN-1231)', async () => {
+    const schema = gridSchemas['/v1/dealerships/{dealership_id}/support-sessions']
+    const backend = installFakeBackend([
+      {
+        ...BETRIEB_SCHEMA,
+        handler: () => ({ fields: schema.fields.map((f) => (f.field === 'reason' ? { ...f, sortable: false } : f)) }),
+      },
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
+    ])
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions' })
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(grid).findByText('Petra Support')
+    await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.reason')))
+    await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.state')))
+    await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe('state:asc'))
+    expect(backend.callsTo(/\/support-sessions$/).some((call) => call.params.get('sort')?.startsWith('reason'))).toBe(false)
+  })
 })
 
 const PLATFORM_ROUTES: FakeRoute[] = [
+  PLATFORM_SCHEMA,
   {
     method: 'GET',
     match: /\/platform\/support-sessions$/,
-    handler: () => ({ items: [entry()], nextCursor: null }),
+    handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }),
   },
 ]
 
@@ -155,6 +219,19 @@ describe('PlatformUsersPage (staff)', () => {
     await vi.waitFor(() =>
       expect(backend.callsTo(/\/platform\/support-sessions$/).at(-1)?.params.get('sort')).toBe('dealershipName:asc'),
     )
+  })
+
+  it('the platform-wide log filters by the Betrieb, from its own schema (KAN-1231)', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /\/platform\/staff$/, handler: () => ({ items: [staff()], nextCursor: null }) },
+      ...PLATFORM_ROUTES,
+    ])
+    const filters = JSON.stringify([{ id: 'p1', fieldId: 'dealershipName', type: 'text', condition: 'contains', value: 'Nord' }])
+    renderWithProviders(<PlatformUsersPage />, { route: `/platform/users?sessionFilters=${encodeURIComponent(filters)}` })
+    const log = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(log).findByText('Garage Nord AG')
+    expect(backend.callsTo(/\/platform\/support-sessions\/grid-schema$/)).toHaveLength(1)
+    expect(backend.callsTo(/\/platform\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual(['dealershipName:contains:Nord'])
   })
 
   it('grants access: a new staff account, invited by e-mail', async () => {

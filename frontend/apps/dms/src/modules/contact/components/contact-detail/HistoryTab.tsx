@@ -1,45 +1,27 @@
-import { Loader, Stack, Text } from '@mantine/core'
+import { useMemo } from 'react'
+import { Group, Loader, Stack, Text } from '@mantine/core'
 import { History } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { slate } from '@nexotec/ui-kit'
+import { offeredPredicates, slate, ViewsAndFilters } from '@nexotec/ui-kit'
 import { useAuth } from '../../../../auth/AuthContext'
 import { formatCurrencyChf, formatDateOnly, formatDateTime, formatNumber } from '../../../../utils/format'
 import type { AuditEventRead } from '../../../../api/types'
 import { languageEndonym } from '../../../../i18n/languageEndonyms'
+import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import {
+  buildContactHistoryFilterFields,
+  contactHistoryActionLabel,
+  filterContactHistory,
+  SYSTEM_HISTORY_ACTOR,
+} from '../../contactOptions'
+import { useBrowserTabGrid } from './useBrowserTabGrid'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
-// KAN-336 — every audit action the contact service writes (`record_audit_event`
-// with entity_type "contact", app/contact/services/contact.py) has its own
-// headline key; any other action reads as the generic `otherAction`, never as
-// the raw verb.
-const KNOWN_ACTIONS = new Set([
-  'create',
-  'update',
-  'merge',
-  // KAN-383: written on a contact merged earlier into one that is now merged itself.
-  'merge_survivor_repointed',
-  'phone_add',
-  'phone_update',
-  'phone_remove',
-  'email_add',
-  'email_update',
-  'email_remove',
-  'address_add',
-  'address_update',
-  'address_remove',
-  'external_id_add',
-  'external_id_update',
-  'external_id_remove',
-  'vehicle_party_add',
-  'vehicle_party_update',
-  'vehicle_party_remove',
-  'credit_block_changed',
-  'block_changed',
-])
-
+// KAN-336 — each audit action's headline: `contactHistoryActionLabel` (contactOptions.ts, beside
+// the filter that offers them).
 function actionLabel(action: string, t: Translate): string {
-  return KNOWN_ACTIONS.has(action) ? t(`contactDetail.history.actions.${action}`) : t('contactDetail.history.otherAction')
+  return contactHistoryActionLabel(t, action)
 }
 
 // KAN-336 — contact-level events snapshot snake_case model attributes
@@ -399,6 +381,38 @@ export function HistoryTab({
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  // KAN-1106 (Anto, 2026-12-15, option A): the cards stay; one control filters them by kind of
+  // change, by who and by day, in the browser (the tab reads the whole audit log, ADR-338), the
+  // filters in the URL as `historyFilters` (ADR-056), saved views in the one control (ADR-058).
+  // «Who» offers the people on this timeline, named as its cards name them.
+  const actorOptions = useMemo(() => {
+    const options = new Map<string, string>()
+    for (const event of events) {
+      const value = event.actorId ?? SYSTEM_HISTORY_ACTOR
+      if (options.has(value)) continue
+      const label = event.actorId === null || event.actorId === undefined
+        ? t('contactDetail.history.system')
+        : event.actorId === user?.id
+          ? t('contactDetail.history.you')
+          : (idLabels[event.actorId] ?? t('contactDetail.history.unknownUser'))
+      options.set(value, label)
+    }
+    return [...options].map(([value, label]) => ({ value, label }))
+  }, [events, idLabels, user?.id, t])
+  const filterFields = useMemo(() => buildContactHistoryFilterFields(t, actorOptions), [t, actorOptions])
+  // The timeline has no sort of its own (newest first): `historySort` stays empty.
+  const grid = useBrowserTabGrid(
+    { gridKey: 'contact.history', filtersParam: 'historyFilters', sortParam: 'historySort' },
+    filterFields,
+    t('contactDetail.history.allView'),
+  )
+  const { predicates } = grid
+  // Newest first — audit-log doesn't guarantee order server-side.
+  const shown = useMemo(
+    () => filterContactHistory(events, predicates, filterFields, locale).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [events, predicates, filterFields, locale],
+  )
 
   if (loading) return <Loader size="sm" />
   if (error) {
@@ -422,12 +436,22 @@ export function HistoryTab({
     )
   }
 
-  // Newest first — audit-log doesn't guarantee order server-side.
-  const sorted = [...events].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-
   return (
     <div>
-      {sorted.map((event) => (
+      <Group mb="sm">
+        <ViewsAndFilters
+          labels={viewsAndFiltersLabels}
+          {...grid.control}
+          fields={filterFields}
+          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
+        />
+      </Group>
+      {shown.length === 0 && (
+        <Text size="sm" c="dimmed" py="md">
+          {t('common.noMatches')}
+        </Text>
+      )}
+      {shown.map((event) => (
         <HistoryEvent key={event.id} event={event} isYou={event.actorId === user?.id} locale={locale} idLabels={idLabels} countryLabels={countryLabels} contactGroupLabel={contactGroupLabel} />
       ))}
     </div>

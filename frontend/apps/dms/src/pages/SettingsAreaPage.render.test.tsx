@@ -119,7 +119,7 @@ beforeAll(() => {
   add('areas.testarea', 'Werkstatt (Test)')
   add('units.minutes', 'Minuten')
   add('keys.testarea.wait_minutes.label', 'Wartezeit')
-  add('keys.testarea.typed_with_vat.label', 'Preise inkl. MwSt. erfasst')
+  add('keys.testarea.typed_with_vat.label', 'Preise inkl. MWST erfasst')
   add('keys.testarea.time_unit.label', 'Zeiteinheit')
   add('keys.testarea.time_unit.options.hours', 'Stunden')
   add('keys.testarea.time_unit.options.work_units', 'Arbeitswerte')
@@ -168,7 +168,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(notSet.style.border).not.toBe('') // the kit Badge's outline
     expect(notSet.style.fontStyle).not.toBe('italic')
     expect(unit.getByText('Ohne Wert gilt: Stunden')).toBeInTheDocument()
-    const vat = await rowOf('Preise inkl. MwSt. erfasst')
+    const vat = await rowOf('Preise inkl. MWST erfasst')
     expect(vat.getByText('Ohne Wert wird abgelehnt, was diese Einstellung braucht.')).toBeInTheDocument()
     // Never «off» or zero for a switch that is not set.
     expect(vat.queryByText('Aus')).toBeNull()
@@ -188,7 +188,7 @@ describe('SettingsAreaPage (KAN-805)', () => {
     expect(nord.getByText('30 Minuten')).toBeInTheDocument()
     expect(nord.queryByText('vom Betrieb')).toBeNull()
     for (const column of ['Hauptsitz', 'Nord'] as const) {
-      const vat = await cellOf('Preise inkl. MwSt. erfasst', column)
+      const vat = await cellOf('Preise inkl. MWST erfasst', column)
       expect(vat.getByText('Nicht angegeben')).toBeInTheDocument()
       expect(vat.getByText('vom Betrieb')).toBeInTheDocument()
     }

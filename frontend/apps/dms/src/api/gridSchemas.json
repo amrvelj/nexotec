@@ -1217,6 +1217,136 @@
       }
     ]
   },
+  "/v1/dealerships/{dealership_id}/support-sessions": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "startedAt",
+        "labelKey": "supportSessions.log.columns.startedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": true,
+        "field": "state",
+        "labelKey": "supportSessions.log.columns.state",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "supportSessions.log.state.running",
+            "value": "running"
+          },
+          {
+            "labelKey": "supportSessions.log.state.staff",
+            "value": "staff"
+          },
+          {
+            "labelKey": "supportSessions.log.state.user",
+            "value": "user"
+          },
+          {
+            "labelKey": "supportSessions.log.state.timeout",
+            "value": "timeout"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "staffName",
+        "labelKey": "supportSessions.log.columns.staff",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "targetUserName",
+        "labelKey": "supportSessions.log.columns.user",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "reason",
+        "labelKey": "supportSessions.log.columns.reason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "expiresAt",
+        "labelKey": "supportSessions.log.columns.expiresAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": true,
+        "field": "endedAt",
+        "labelKey": "supportSessions.log.columns.endedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      }
+    ]
+  },
   "/v1/dealerships/{dealership_id}/users": {
     "fields": [
       {
@@ -2392,6 +2522,149 @@
         "defaultVisible": false,
         "field": "createdAt",
         "labelKey": "stockList.columns.createdAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      }
+    ]
+  },
+  "/v1/platform/support-sessions": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "startedAt",
+        "labelKey": "supportSessions.log.columns.startedAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": true,
+        "field": "state",
+        "labelKey": "supportSessions.log.columns.state",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "supportSessions.log.state.running",
+            "value": "running"
+          },
+          {
+            "labelKey": "supportSessions.log.state.staff",
+            "value": "staff"
+          },
+          {
+            "labelKey": "supportSessions.log.state.user",
+            "value": "user"
+          },
+          {
+            "labelKey": "supportSessions.log.state.timeout",
+            "value": "timeout"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "staffName",
+        "labelKey": "supportSessions.log.columns.staff",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "targetUserName",
+        "labelKey": "supportSessions.log.columns.user",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "dealershipName",
+        "labelKey": "supportSessions.log.columns.dealership",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "reason",
+        "labelKey": "supportSessions.log.columns.reason",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "expiresAt",
+        "labelKey": "supportSessions.log.columns.expiresAt",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "datetime"
+      },
+      {
+        "defaultVisible": true,
+        "field": "endedAt",
+        "labelKey": "supportSessions.log.columns.endedAt",
         "operators": [
           "today",
           "thisWeek",
