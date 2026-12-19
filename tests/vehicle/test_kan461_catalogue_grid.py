@@ -7,13 +7,19 @@ and neither sort nor filter, with their reasons. Every column of the tree is rea
 column or excluded with its reason.
 """
 
+import importlib.util
+import os
+import pathlib
 import uuid
+from decimal import Decimal
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import inspect
 
 from app.core.list_query import by_name
-from app.vehicle.models.catalogue_tree import CatalogueTreeVersion
+from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot, CatalogueTreeVersion
+from app.vehicle.services import catalogue_tree
 from app.vehicle.services.catalogue_grid import (
     CATALOGUE_TREE_COLUMNS_READ,
     CATALOGUE_TREE_EXCLUDED_COLUMNS,
@@ -32,6 +38,8 @@ from tests.vehicle.test_catalogue_browse import (
 )
 
 QUATTRO, TSI, BASIS = "2.0 TDI Avant quattro", "1.5 TSI", "Basis"
+_VERSIONS = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "vehicle"
+_postgres_only = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
 
 def _grid_tree() -> dict:
@@ -207,3 +215,175 @@ def test_a_coded_value_the_code_map_lacks_is_the_users_422(grid):
     answer = grid("&filter=fuelType:equals:nonsense")
     assert answer.status_code == 422
     assert answer.json()["error"]["details"]["reason"] == "catalogue_filter_value_unknown"
+
+
+def _load_price_migration():
+    (path,) = sorted(_VERSIONS.glob("5b8e2d4a7c91_*.py"))
+    spec = importlib.util.spec_from_file_location("kan461_tree_latest_list_price", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@_postgres_only
+def test_the_migration_backfills_the_latest_list_price_as_the_store_reads_it(db_session, engine):
+    snapshot = CatalogueTreeSnapshot(
+        provider_code="auto_i_dat", vehicle_kind_code="01", brand_key="t461", brand="Testmarke", version_count=0,
+    )
+    db_session.add(snapshot)
+    db_session.flush()
+    histories = {
+        "two years": [{"year": 2022, "price": 31000}, {"year": 2023, "price": 33000}],
+        "latest is zero": [{"year": 2023, "price": 58900}, {"year": 2024, "price": 0}],
+        "two in one year": [{"year": 2024, "price": 40000}, {"year": 2024, "price": 41000}],
+        "none": [],
+        "not whole": [{"year": 2025.5, "price": 50000}, {"year": "2026", "price": 52000}, {"year": 2021, "price": 20000}],
+    }
+    for n, (name, history) in enumerate(histories.items()):
+        db_session.add(CatalogueTreeVersion(
+            snapshot_id=snapshot.id, fz_key=f"k{n}", model="M", version=name, catalogue_prices=history,
+            type_approval_numbers=[], latest_list_price=None,
+        ))
+    db_session.commit()
+
+    with engine.begin() as conn:
+        conn.execute(sa.text(_load_price_migration()._BACKFILL))
+
+    with engine.connect() as conn:
+        stored = dict(conn.execute(sa.text("SELECT version, latest_list_price FROM vehicle_catalogue_tree_version")).all())
+    assert stored == {
+        "two years": 33000, "latest is zero": 58900, "two in one year": 41000, "none": None, "not whole": 20000,
+    }
+    assert stored == {name: catalogue_tree._latest(history) for name, history in histories.items()}, (
+        "the backfill and the store read a history the same way"
+    )
+
+
+# --- every column, sorted and filtered over more than one page (exit criterion 5 b) --------------
+
+_FIGURES = {  # API field -> the tree version's key
+    "ps": "ps", "kw": "kw", "displacementCcm": "displacement", "doors": "doors", "seats": "seats", "gears": "gears",
+    "cylinders": "cylinders", "totalKw": "totalKw", "totalPs": "totalPs", "weightEmptyKg": "emptyWeight",
+    "weightTotalKg": "totalWeight",
+}
+
+
+def _wide_tree() -> dict:
+    """31 versions over two models — more than one page (25) — every figure varying, some missing."""
+
+    import random
+
+    rng = random.Random(461)
+    models: dict[str, list[dict]] = {"Muster": [], "Pruefling": []}
+    for n in range(31):
+        figures = {key: (None if rng.random() < 0.15 else rng.randint(1, 400)) for key in _FIGURES.values()}
+        year = rng.randint(1995, 2025)
+        ended = rng.random() < 0.5
+        priced = rng.random() < 0.8
+        models["Muster" if n % 2 else "Pruefling"].append(_v(
+            f"0191{n:04d}", f"version {rng.randint(100, 999)} {n:02d}",
+            fuel=rng.choice(["1", "3"]), body=rng.choice(["1", "5"]), gearbox=rng.choice(["1", "5"]),
+            drive=rng.choice(["1", "2", "5"]),
+            productionFrom=f"{year}{rng.randint(1, 12):02d}",
+            productionTo=f"{year + rng.randint(0, 6)}{rng.randint(1, 12):02d}" if ended else "000000",
+            typeApprovalNrs=[] if rng.random() < 0.2 else [f"{rng.randint(1, 9)}X{rng.randint(100, 999)}"],
+            catalogPrices=[{"modelyear": year, "price": rng.randint(10_000, 90_000)}] if priced else [],
+            **figures,
+        ))
+    return _versions_tree(*((name, key, versions) for (name, versions), key in zip(models.items(), ("104912", "104913"), strict=True)))
+
+
+def _cell(row: dict, field: str):
+    """What the cell of `field` shows for an API row, as a comparable value (None: no value)."""
+
+    if field in _FIGURES:
+        return row["spec"][field]
+    return {
+        "variant": lambda: row["variantName"].lower(),
+        "brand": lambda: row["brandDisplayName"].lower(),
+        "modelGroup": lambda: row["modelGroupName"].lower(),
+        "fuelType": lambda: row["fuelType"], "bodyStyle": lambda: row["bodyStyle"],
+        "drivetrain": lambda: row["drivetrain"], "transmission": lambda: row["transmission"],
+        "basePrice": lambda: Decimal(row["currentPrice"]["amount"]) if row["currentPrice"] else None,
+        "productionFrom": lambda: row["modelYearFrom"],
+        "productionTo": lambda: row["modelYearTo"],
+        "typeApprovals": lambda: ", ".join(row["typeApprovalNumbers"]).lower() or None,
+    }[field]()
+
+
+@pytest.fixture
+def wide(client, db_session, monkeypatch):
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _wide_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    def rows(query: str = "") -> list[dict]:
+        found: list[dict] = []
+        cursor: str | None = "1"
+        while cursor is not None:
+            answer = client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=record{query}&cursor={cursor}", headers=headers)
+            assert answer.status_code == 200, answer.text
+            found += answer.json()["items"]
+            cursor = answer.json()["nextCursor"]
+        return found
+
+    assert len(rows()) == 31
+    return rows
+
+
+@pytest.mark.parametrize("field", _sortable())
+def test_every_column_sorts_both_ways_across_pages_values_less_last(wide, field):
+    for direction in ("asc", "desc"):
+        values = [_cell(row, field) for row in wide(f"&sort={field}:{direction}")]
+        known = [v for v in values if v is not None]
+        assert len(values) == 31, (field, direction)
+        assert values == known + [None] * (len(values) - len(known)), f"{field}:{direction}: values-less rows last"
+        assert known == sorted(known, reverse=direction == "desc"), f"{field}:{direction}"
+
+
+def _number_cases() -> list[tuple[str, str]]:
+    return [
+        (spec.api_name, operator)
+        for spec in catalogue_variant_columns()
+        if spec.value_type in ("number", "money")
+        for operator in spec.allowed_operators
+        if operator != "isEmpty"
+    ]
+
+
+@pytest.mark.parametrize(("field", "operator"), _number_cases())
+def test_every_number_condition_keeps_exactly_the_rows_whose_cell_matches(wide, field, operator):
+    everything = wide()
+    known = sorted({_cell(row, field) for row in everything} - {None})
+    low, high = known[len(known) // 3], known[2 * len(known) // 3]
+    money = field == "basePrice"
+    text = (lambda v: f"{v:.2f}") if money else str
+    value = f"{text(low)},{text(high)}" if operator == "between" else text(high)
+    keep = {
+        "equals": lambda v: v == high, "greaterThan": lambda v: v > high, "lessThan": lambda v: v < high,
+        "atLeast": lambda v: v >= high, "atMost": lambda v: v <= high, "between": lambda v: low <= v <= high,
+    }[operator]
+    expected = sorted(row["id"] for row in everything if _cell(row, field) is not None and keep(_cell(row, field)))
+    found = sorted(row["id"] for row in wide(f"&filter={field}:{operator}:{value}"))
+    assert found == expected and (operator != "equals" or expected), (field, operator, value)
+
+
+@pytest.mark.parametrize("field", ["variant", "modelGroup", "typeApprovals"])
+def test_the_text_conditions_keep_exactly_the_rows_whose_cell_matches(wide, field):
+    everything = wide()
+    sample = next(_cell(row, field) for row in everything if _cell(row, field))
+    part = sample.split(", ")[0][1:4]
+    spec = by_name(catalogue_variant_columns())[field]
+    for operator, value, keep in (
+        ("contains", part, lambda v: v is not None and part in v),
+        ("equals", sample, lambda v: v == sample),
+        ("notEquals", sample, lambda v: v != sample),
+    ):
+        if operator not in spec.allowed_operators:
+            continue
+        expected = sorted(row["id"] for row in everything if keep(_cell(row, field)))
+        found = sorted(row["id"] for row in wide(f"&filter={field}:{operator}:{value}"))
+        assert found == expected and expected, (field, operator, value)
+    if field == "typeApprovals":
+        assert wide('&filter=typeApprovals:contains:%5B') == [], "the list's punctuation is never matched"
+        assert wide('&filter=typeApprovals:contains:%22') == []

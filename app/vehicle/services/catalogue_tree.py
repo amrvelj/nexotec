@@ -427,6 +427,7 @@ def _version_row(snapshot_id: uuid.UUID, version: CatalogueTreeVersionData) -> d
         "weight_total_kg": version.weight_total_kg,
         "type_approval_numbers": list(version.type_approval_numbers),
         "catalogue_prices": [{"year": p.year, "price": p.price} for p in version.catalogue_prices],
+        "latest_list_price": _latest([{"year": p.year, "price": p.price} for p in version.catalogue_prices]),
     }
 
 
@@ -742,15 +743,26 @@ def latest_price(row: CatalogueTreeVersion) -> tuple[Decimal, int] | None:
     no net/gross flag, and a stored year is never rewritten; the price with
     its flag is stored when the car is opened (ADR-123)."""
 
+    latest = _latest_entry(row.catalogue_prices or [])
+    return (Decimal(latest[1]), latest[0]) if latest else None
+
+
+def _latest_entry(history: list) -> tuple[int, int] | None:
+    """(year, price) of the latest model year's positive whole price in a price history, the
+    highest price of that year first — `latest_price`'s rules, which `latest_list_price` keeps
+    on the row (KAN-461 PR-4d) and the column's migration backfilled the same way."""
+
     prices = [
-        (int(p["year"]), int(p["price"]))
-        for p in (row.catalogue_prices or [])
-        if isinstance(p, dict) and isinstance(p.get("year"), int) and isinstance(p.get("price"), int) and p["price"] > 0
+        (p["year"], p["price"])
+        for p in history
+        if isinstance(p, dict) and type(p.get("year")) is int and type(p.get("price")) is int and p["price"] > 0
     ]
-    if not prices:
-        return None
-    year, price = max(prices)
-    return Decimal(price), year
+    return max(prices) if prices else None
+
+
+def _latest(history: list) -> int | None:
+    latest = _latest_entry(history)
+    return latest[1] if latest else None
 
 
 def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) -> VariantMasterData:

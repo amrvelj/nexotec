@@ -3,7 +3,7 @@ timed for every registry column sorted both ways and every condition it serves, 
 budget (2026-11-15): **p95 ≤ 250 ms server-side per list request** (the page with its count).
 
 The catalogue's page is not a tenant's list (`list_query_measure.py` times those through their
-endpoint): it is one brand's stored tree, shared by every Betrieb (KAN-892). What grows with the
+endpoint): it is one brand's stored tree, shared by every business (KAN-892). What grows with the
 data is the tree read — the filtered, sorted page and its count (`catalogue_tree.variant_page`),
 timed here with the registry bound to the seeded code map as a request binds it. The rest of a
 request is independent of the tree's size: the 25 rows the page stores (`store_seen_variants`,
@@ -73,6 +73,7 @@ def _seed_tree(session_factory, brand: str, count: int, rng: random.Random) -> u
                 "weight_empty_kg": rng.randint(1000, 2400), "weight_total_kg": rng.randint(1500, 3000),
                 "type_approval_numbers": [f"{rng.randint(1, 9)}{rng.choice('ABCDEFG')}{rng.randint(100, 999)}"],
                 "catalogue_prices": prices,
+                "latest_list_price": max((p["year"], p["price"]) for p in prices)[1] if prices else None,
             })
             if len(rows) >= 5000:
                 db.execute(insert(CatalogueTreeVersion), rows)

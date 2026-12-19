@@ -35,7 +35,13 @@ import {
   filterSuppliers,
 } from '../modules/parts/partsOptions'
 import type { AuditEventRead, ContactExternalIdRead, ContactVehicleRead, PartsSupplierRead, PartWithoutOrderRead } from '../api/types'
-import { applyCatalogueFilters, buildCatalogueFilterFields, catalogueFilterScope, FACET_LIST_CODE } from '../modules/vehicle/catalogueOptions'
+import {
+  applyCatalogueFilters,
+  buildCatalogueFilterFields,
+  CATALOGUE_UNOFFERED_NUMBER_CONDITIONS,
+  catalogueFilterScope,
+  FACET_LIST_CODE,
+} from '../modules/vehicle/catalogueOptions'
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
@@ -601,13 +607,16 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyCatalogueFilters.endpoint))).toEqual([])
     const scope = (list: FilterFieldDef[]) => list.map((f) => [f.id, f.type, conditionsForField(f)])
     expect(scope(fields)).toEqual(scope(catalogueFilterScope(schema)))
-    // Every served field with a condition is offered, never with a condition the endpoint does not apply:
-    // a coded value is sent as `equals`, the production year as `yearMin`/`yearMax`.
+    // Every served field with a condition is offered with exactly the served conditions, but for two named
+    // differences: a coded value is offered as «ist» and sent as `equals`, and a number leaves out
+    // «grösser/kleiner als» (a saved one means «mindestens»/«höchstens», KAN-458).
     for (const field of schema.fields.filter((f) => f.operators.length > 0)) {
       const offered = fields.find((f) => f.id === field.field)
       expect(offered, field.field).toBeDefined()
-      const served = field.field in FACET_LIST_CODE ? ['is'] : field.operators
-      for (const condition of conditionsForField(offered!)) expect(served, `${field.field}:${condition}`).toContain(condition)
+      const expected = field.field in FACET_LIST_CODE
+        ? ['is']
+        : field.operators.filter((op) => !(field.type === 'number' || field.type === 'money') || !CATALOGUE_UNOFFERED_NUMBER_CONDITIONS.includes(op))
+      expect([...conditionsForField(offered!)].sort(), field.field).toEqual([...expected].sort())
     }
     expect(fields.map((f) => f.id)).not.toContain('trim')
     const params = new URLSearchParams()

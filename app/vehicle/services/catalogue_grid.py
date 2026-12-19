@@ -11,7 +11,9 @@ values for the same FzKey, so cell and sort agree — except where the car was i
 opened earlier and the stored value was filled from that answer. The list price is the one case
 that differs on purpose: the cell shows a stored price (with its net/gross flag) once the car
 has been opened, the tree's latest list price before; the column sorts and filters by the tree's
-(Anto, 2026-12-01: the tree's price is shown, never stored).
+(Anto, 2026-12-01: the tree's price is shown, never stored as the variant's), which the tree row
+keeps beside its price history (`latest_list_price`) — read out of the JSON for every row, it
+was 0.5-2.4 s at ten times a large brand.
 
 **The coded columns** (fuel, body, drive, gearbox) hold the provider's raw codes in the tree.
 A filter names a canonical value code and keeps a row holding any raw code the provider's code
@@ -22,7 +24,7 @@ the Betrieb's provider and the asked vehicle kind, so the registry is bound per 
 
 Three columns the grid shows hold nothing the tree carries: the brand is the drill-down's scope
 (one brand per page, so sorting or filtering by it changes nothing — it is offered all the
-same, read from the tree's snapshot), and the trim and CO₂ are not in the tree at all (KAN-892,
+same, its condition asked of the stored trees once), and the trim and CO₂ are not in the tree at all (KAN-892,
 KAN-917): they show «—» until a car is opened, so they neither sort nor filter, each with its
 reason (FR-UI-01).
 
@@ -37,9 +39,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import BigInteger, ColumnElement, Integer, Text, case, cast, func, null, select
-from sqlalchemy.ext.compiler import compiles
-from sqlalchemy.sql.functions import FunctionElement
+from sqlalchemy import ColumnElement, Integer, Text, case, cast, func, null, select
 
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
 from app.core.text_collation import TextSortKey
@@ -67,39 +67,6 @@ class CodeBinding:
     canonical_by_raw: Callable[[str], dict[str, str]]  # api field -> {raw code: canonical code}
 
 
-class TreeLatestListPrice(FunctionElement[int]):
-    """The latest model year's list price a tree row carries (`catalogue_prices`), as
-    `catalogue_tree.latest_price` reads it: entries with a whole year and a positive whole
-    price, the highest year first (then the highest price). NULL when none."""
-
-    type = BigInteger()
-    inherit_cache = True
-    name = "tree_latest_list_price"
-
-
-@compiles(TreeLatestListPrice, "postgresql")
-def _latest_price_pg(element: TreeLatestListPrice, compiler: Any, **kw: Any) -> str:
-    column = compiler.process(next(iter(element.clauses)), **kw)
-    return (
-        "(SELECT (e->>'price')::bigint FROM json_array_elements(" + column + ") AS e "
-        "WHERE json_typeof(e) = 'object' AND (e->>'year') ~ '^[0-9]{1,9}$' AND (e->>'price') ~ '^[0-9]{1,15}$' "
-        # Postgres does not promise the order of AND: the cast waits for the pattern.
-        "AND CASE WHEN (e->>'price') ~ '^[0-9]{1,15}$' THEN (e->>'price')::bigint END > 0 "
-        "ORDER BY (e->>'year')::int DESC, (e->>'price')::bigint DESC LIMIT 1)"
-    )
-
-
-@compiles(TreeLatestListPrice, "sqlite")
-def _latest_price_sqlite(element: TreeLatestListPrice, compiler: Any, **kw: Any) -> str:
-    column = compiler.process(next(iter(element.clauses)), **kw)
-    return (
-        "(SELECT json_extract(e.value, '$.price') FROM json_each(" + column + ") AS e "
-        "WHERE json_type(e.value, '$.year') = 'integer' AND json_type(e.value, '$.price') = 'integer' "
-        "AND json_extract(e.value, '$.price') > 0 "
-        "ORDER BY json_extract(e.value, '$.year') DESC, json_extract(e.value, '$.price') DESC LIMIT 1)"
-    )
-
-
 def _year(value: Any) -> ColumnElement[int]:
     return func.nullif(value, 0, type_=Integer)
 
@@ -109,8 +76,28 @@ def _year(value: Any) -> ColumnElement[int]:
 PRODUCTION_FROM = func.coalesce(_year(T.production_from) // 100, _year(T.model_production_year_from), type_=Integer)
 PRODUCTION_TO = _year(T.production_to) // 100
 BRAND = select(CatalogueTreeSnapshot.brand).where(CatalogueTreeSnapshot.id == T.snapshot_id).scalar_subquery()
-TYPE_APPROVALS = cast(T.type_approval_numbers, Text)
-LIST_PRICE = TreeLatestListPrice(T.catalogue_prices)
+# The Typenschein numbers as the cell reads them, «1AA001, 2AB111»: the stored JSON list without
+# its brackets and quotes, so «enthält» never matches the punctuation; an empty list is no value
+# (NULL), last in both directions like every column without one.
+TYPE_APPROVALS = func.nullif(
+    func.replace(func.replace(func.replace(cast(T.type_approval_numbers, Text), '"', ""), "[", ""), "]", ""),
+    "",
+    type_=Text,
+)
+
+
+def _brand_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    """The brand is the tree's (one per page): the condition is asked of the stored trees once
+    (an uncorrelated subquery), never of every row's — the per-row read was 250 ms at ten times
+    a large brand."""
+
+    brand = CatalogueTreeSnapshot.brand
+    if operator == "contains":
+        matching = brand.icontains(value, autoescape=True)
+    else:
+        matching = func.lower(brand) == value.lower()
+    trees = select(CatalogueTreeSnapshot.id).where(matching)
+    return T.snapshot_id.not_in(trees) if operator == "notEquals" else T.snapshot_id.in_(trees)
 
 
 def _refused(name: str) -> Callable[[str, Any], ColumnElement[bool]]:
@@ -153,8 +140,10 @@ def catalogue_variant_columns(binding: CodeBinding | None = None) -> Registry:
     return (
         ColumnSpec("variant", T.version, "text", _L + "variant", default_visible=True),
         ColumnSpec(
-            "brand", BRAND, "text", _L + "brand", default_visible=True,
-            sort_column=TextSortKey(BRAND).label("grid_brand"),
+            "brand", None, "text", _L + "brand", default_visible=True,
+            operators=("contains", "equals", "notEquals", "in"),
+            operators_reason="the brand of the page's tree: «Nur leere» never applies (a tree has its brand)",
+            sort_column=TextSortKey(BRAND).label("grid_brand"), filter_builder=_brand_filter,
         ),
         ColumnSpec("modelGroup", T.model, "text", _L + "modelGroup", default_visible=True),
         _absent("trim", "trim", "the brand tree carries no trim; a car shows its own once opened (KAN-917)"),
@@ -165,7 +154,7 @@ def catalogue_variant_columns(binding: CodeBinding | None = None) -> Registry:
         ColumnSpec("ps", T.ps, "number", _L + "ps", default_visible=True),
         ColumnSpec("kw", T.kw, "number", _L + "kw"),
         ColumnSpec("displacementCcm", T.displacement_ccm, "number", _L + "displacementCcm"),
-        ColumnSpec("basePrice", LIST_PRICE, "money", _L + "basePrice", sort_column=LIST_PRICE.label("grid_base_price")),
+        ColumnSpec("basePrice", T.latest_list_price, "money", _L + "basePrice"),
         ColumnSpec(
             "productionFrom", PRODUCTION_FROM, "number", _L + "productionFrom", default_visible=True,
             sort_column=PRODUCTION_FROM.label("grid_production_from"),
@@ -204,7 +193,7 @@ CATALOGUE_TREE_COLUMNS_READ: dict[str, tuple[str, ...]] = {
     "ps": ("ps",),
     "kw": ("kw",),
     "displacementCcm": ("displacement_ccm",),
-    "basePrice": ("catalogue_prices",),
+    "basePrice": ("latest_list_price",),
     "productionFrom": ("production_from", "model_production_year_from"),
     "productionTo": ("production_to",),
     "typeApprovals": ("type_approval_numbers",),
@@ -232,6 +221,7 @@ CATALOGUE_TREE_EXCLUDED_COLUMNS: dict[str, str] = {
     "version_fr": "the French form of the version's name the provider delivers beside it; shown as delivered",
     "model_group_key": "the generation's key — the drill-down's generation chips, the page's scope",
     "model_production_year_to": "the generation's last year: «Nur aktuelle Modelle» and the year filter read it",
+    "catalogue_prices": "the list price per model year; the price column shows and sorts by the latest (`latest_list_price`)",
 }
 
 def catalogue_variant_grid_schema() -> GridSchemaRead:

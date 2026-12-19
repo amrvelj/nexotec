@@ -472,17 +472,26 @@ def _code_binding(db: Session, *, provider_code: str, vehicle_kind: str, kind_co
             api_field=api_field, value_code=value_code,
         )
 
+    # The four coded columns' maps in one query, read once per request.
+    maps: dict[str, dict[str, str]] = {}
+
     def canonical_by_raw(api_field: str) -> dict[str, str]:
         if not _applies(api_field, vehicle_kind=vehicle_kind):
             return {}
-        rows = db.execute(
-            select(ProviderCodeMap.provider_code, ProviderCodeMap.canonical_value_code).where(
-                ProviderCodeMap.provider == provider_code,
-                ProviderCodeMap.vehicle_kind == kind_code,
-                ProviderCodeMap.code_group == CODED_FIELDS[api_field].list_code,
-            )
-        ).all()
-        return {raw: canonical for raw, canonical in rows}
+        if not maps:
+            groups = {coded.list_code: field for field, coded in CODED_FIELDS.items()}
+            maps.update({field: {} for field in CODED_FIELDS})
+            rows = db.execute(
+                select(ProviderCodeMap.code_group, ProviderCodeMap.provider_code, ProviderCodeMap.canonical_value_code)
+                .where(
+                    ProviderCodeMap.provider == provider_code,
+                    ProviderCodeMap.vehicle_kind == kind_code,
+                    ProviderCodeMap.code_group.in_(groups),
+                )
+            ).all()
+            for group, raw, canonical in rows:
+                maps[groups[group]][raw] = canonical
+        return maps[api_field]
 
     return CodeBinding(raw_codes_for=raw_codes_for, canonical_by_raw=canonical_by_raw)
 

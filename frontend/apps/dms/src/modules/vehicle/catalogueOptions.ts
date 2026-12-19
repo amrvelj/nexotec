@@ -41,6 +41,12 @@ const YEAR_FIELD = 'year'
 const CODED_CONDITIONS = ['is']
 const NUMERIC_CONDITIONS = ['equals', 'atLeast', 'atMost', 'between']
 
+/** The served number conditions the catalogue does not offer: «grösser/kleiner als» (see above). */
+export const CATALOGUE_UNOFFERED_NUMBER_CONDITIONS = ['greaterThan', 'lessThan']
+
+/** The production years are years: «2019», never «2'019» (KAN-981, `ui-grid-filters.md`). */
+const YEAR_COLUMNS = new Set(['productionFrom', 'productionTo'])
+
 /** The served schema's filter fields the catalogue offers as they are: every field with a
  * condition, but the coded ones (offered from the facets, below) — the trim and CO₂ offer
  * none (KAN-892). */
@@ -48,7 +54,11 @@ function servedFields(t: (k: string) => string, schema: GridSchemaRead | undefin
   if (!schema) return []
   return filterFieldsFromGridSchema(schema, t)
     .filter((f) => !(f.id in FACET_LIST_CODE) && (f.conditions?.length ?? 0) > 0)
-    .map((f) => (f.type === 'number' ? { ...f, conditions: (f.conditions ?? []).filter((c) => NUMERIC_CONDITIONS.includes(c)), numberFormat: f.numberFormat ?? 'grouped' } : f))
+    .map((f) => {
+      if (f.type !== 'number') return f
+      const numberFormat = f.numberFormat ?? (YEAR_COLUMNS.has(f.id) ? 'ungrouped' : 'grouped')
+      return { ...f, conditions: (f.conditions ?? []).filter((c) => !CATALOGUE_UNOFFERED_NUMBER_CONDITIONS.includes(c)), numberFormat }
+    })
 }
 
 function yearField(t: (k: string) => string): FilterFieldDef {
