@@ -123,6 +123,7 @@
     "result": "Risultato",
     "recordButton": "Registra movimento",
     "empty": "Nessun movimento registrato",
+    "emptyDescription": "I costi e i ricavi di questo veicolo appaiono qui non appena sono registrati.",
     "dialogTitle": "Registra movimento",
     "submit": "Registra",
     "fields": {

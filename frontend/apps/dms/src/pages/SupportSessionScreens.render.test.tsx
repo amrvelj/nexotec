@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLocation } from 'react-router-dom'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
@@ -23,7 +24,15 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  window.localStorage.clear()
+})
+
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="location-search">{location.search}</div>
+}
 
 // KAN-1231: each log's served grid schema, as the backend serves it.
 const BETRIEB_SCHEMA: FakeRoute = {
@@ -123,6 +132,44 @@ describe('SupportSessionLogPage (manager)', () => {
       await userEvent.click(within(grid).getByText(i18n.t(`supportSessions.log.columns.${column}`)))
       await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
     }
+  })
+
+  it('a header click writes the sort to the URL under its own key (KAN-1240)', async () => {
+    const backend = installFakeBackend([
+      BETRIEB_SCHEMA,
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
+    ])
+    renderWithProviders(
+      <>
+        <LocationProbe />
+        <SupportSessionLogPage />
+      </>,
+      { route: '/administration/support-sessions' },
+    )
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(grid).findByText('Petra Support')
+    await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.staff')))
+    await vi.waitFor(() => expect(screen.getByTestId('location-search').textContent).toContain('sessionSort=staffName%3Aasc'))
+    expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe('staffName:asc')
+    // Never the page's own `sort` key.
+    expect(new URLSearchParams(screen.getByTestId('location-search').textContent ?? '').get('sort')).toBeNull()
+  })
+
+  it('a link with the sort key opens sorted (KAN-1240)', async () => {
+    const backend = installFakeBackend([
+      BETRIEB_SCHEMA,
+      { method: 'GET', match: /\/dealerships\/[^/]+\/support-sessions$/, handler: () => ({ items: [entry()], nextCursor: null, total: 1, totalIsEstimate: false }) },
+    ])
+    renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions?sessionSort=state:desc' })
+    const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
+    await within(grid).findByText('Petra Support')
+    const calls = backend.callsTo(/\/support-sessions$/)
+    expect(calls.length).toBeGreaterThan(0)
+    expect(calls.every((call) => call.params.get('sort') === 'state:desc')).toBe(true)
+    const stateHeader = within(grid)
+      .getAllByRole('columnheader')
+      .find((h) => h.textContent === i18n.t('supportSessions.log.columns.state'))
+    expect(stateHeader?.getAttribute('aria-sort')).toBe('descending')
   })
 
   it('takes its filter fields from the served schema and sends a filter as field:condition:value (KAN-1231)', async () => {

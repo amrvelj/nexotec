@@ -16,7 +16,19 @@ import datetime as dt
 import enum
 import uuid
 
-from sqlalchemy import JSON, Boolean, CheckConstraint, ForeignKey, Index, String, Text, select, type_coerce
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    case,
+    select,
+    type_coerce,
+)
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 from sqlalchemy.types import TypeDecorator
 
@@ -148,5 +160,48 @@ IntegrationConnection.grid_provider_code = column_property(  # type: ignore[attr
         .scalar_subquery(),
         ProviderCodeSortKey(),
     ).label("grid_provider_code"),
+    deferred=True,
+)
+
+
+# KAN-1243: «Status» and «Umgebung» sort by a rank, as the other grids sort a
+# status (Valuations, Sales, Users), never by the stored English code. Status:
+# the connections that need attention first when ascending — failing, expired,
+# not set up — then the ones switched off on purpose, the healthy ones last.
+# Environment: production before sandbox (the live connection first; a label
+# would order differently in each UI language). Worked out on read, deferred.
+CONNECTION_STATUS_RANK: dict[ConnectionStatus, int] = {
+    ConnectionStatus.ERROR: 1,
+    ConnectionStatus.EXPIRED: 2,
+    ConnectionStatus.NOT_CONFIGURED: 3,
+    ConnectionStatus.DISABLED: 4,
+    ConnectionStatus.CONNECTED: 5,
+}
+CONNECTION_ENVIRONMENT_RANK: dict[ConnectionEnvironment, int] = {
+    ConnectionEnvironment.PRODUCTION: 1,
+    ConnectionEnvironment.SANDBOX: 2,
+}
+
+IntegrationConnection.grid_status_rank = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            *((IntegrationConnection.status == status, rank) for status, rank in CONNECTION_STATUS_RANK.items()),
+            else_=len(CONNECTION_STATUS_RANK) + 1,
+        ),
+        Integer(),
+    ).label("grid_status_rank"),
+    deferred=True,
+)
+IntegrationConnection.grid_environment_rank = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            *(
+                (IntegrationConnection.environment == environment, rank)
+                for environment, rank in CONNECTION_ENVIRONMENT_RANK.items()
+            ),
+            else_=len(CONNECTION_ENVIRONMENT_RANK) + 1,
+        ),
+        Integer(),
+    ).label("grid_environment_rank"),
     deferred=True,
 )

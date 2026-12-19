@@ -37,7 +37,8 @@ import { formatCurrencyChf, formatDateTime } from '../../../utils/format'
 import { isRefused } from '../../../shared/refusal'
 import { buildWithoutOrderRowMenu } from '../components/withoutOrderRowMenu'
 import { WriteOffDialog } from '../components/WriteOffDialog'
-import { buildWithoutOrderFilterFields, filterPartsWithoutOrder, formatUnitPrice, parseFiltersParam, plainQuantity } from '../partsOptions'
+import { buildWithoutOrderFilterFields, filterPartsWithoutOrder, formatUnitPrice, plainQuantity } from '../partsOptions'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'parts.withoutOrder'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'since', direction: 'asc' }]

@@ -4,6 +4,7 @@ import { useGridPreferences } from '../../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../../hooks/useSortInUrl'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../../shared/filtersParam'
 
 /** A tab's own names: its saved views' and layout's key, and its two URL parameters — the tabs
  * share the detail page's URL, so each carries its filters and sort under its own (ADR-056). */
@@ -16,16 +17,6 @@ export interface TabGridKeys {
 // A tab opens in the order its host reads the rows in.
 const NO_SORT: SortSpec[] = []
 
-/** The predicates as the URL carries them (JSON); a hand-edited or cut URL opens with none. */
-function parseFiltersParam(raw: string | null): FilterPredicate[] {
-  if (!raw) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    return []
-  }
-}
 
 /**
  * KAN-1106 — the state of a Contact 360 collection tab read whole (ADR-338): the sort in the URL

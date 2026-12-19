@@ -53,6 +53,7 @@ import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { sortableFieldsOf } from '../../../../shared/gridSchema'
+import { parseFiltersParam } from '../../../../shared/filtersParam'
 
 const GRID_KEY = 'mdm.catalogue.variants'
 // The server's default order (model, then version — KAN-892); a column sorts server-side.
@@ -63,14 +64,6 @@ const DEFAULT_VEHICLE_KIND = 'passenger_car'
 // (KAN-892), asking the provider only for an absent or stale brand tree.
 const PROVIDER_QUERY = { staleTime: 5 * 60 * 1000, refetchOnWindowFocus: false } as const
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    return []
-  }
-}
 
 /** Every faceted reference list, fetched once and merged into a
  * `(listCode, valueCode) -> label` lookup in the current UI language.
@@ -211,7 +204,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   // KAN-458: a predicate from the URL or a saved view that this grid does
   // not offer is neither sent nor shown as an active filter.
   const narrowPredicates = useCallback((stored: FilterPredicate[]) => narrowCataloguePredicates(stored, gridSchema), [gridSchema])
-  const predicates = narrowPredicates(searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : [])
+  const predicates = narrowPredicates(parseFiltersParam(searchParams.get('filters')))
 
 
   const setSort = (next: SortSpec[]) => {

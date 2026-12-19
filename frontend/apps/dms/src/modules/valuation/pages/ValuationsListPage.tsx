@@ -50,6 +50,7 @@ import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { VIN_LENGTH } from '../../../utils/vin'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'valuations.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -61,15 +62,6 @@ function vehicleLabel(row: ValuationRead): string {
   return [row.vehicleMake, row.vehicleModel, row.vehicleTrim].filter(Boolean).join(' ') || row.vehicleVin || '—'
 }
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL opens with no filters rather than failing.
-    return []
-  }
-}
 
 /**
  * The valuations list. KAN-461 PR-4a: on the list-query layer (ADR-179) — every
@@ -116,7 +108,7 @@ export function ValuationsListPage() {
     sortableFields.has(s.field),
   )
   const chip = (searchParams.get('chip') as Chip | null) ?? 'all'
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
 
   const updateUrl = patchSearchParams
 

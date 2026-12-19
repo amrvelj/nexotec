@@ -20,6 +20,7 @@ import { api, ApiError } from '../../api/client'
 import type { GridSchemaRead, SupportSessionLogEntry, SupportSessionLogPage } from '../../api/types'
 import { useDataGridLabels } from '../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../hooks/useGridPreferences'
+import { useSortInUrl } from '../../hooks/useSortInUrl'
 import { useSavedViews } from '../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
@@ -28,7 +29,8 @@ import { sortableFieldsOf } from '../../shared/gridSchema'
 import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
 import { columnRegistryOf } from '../../utils/columnRegistry'
 import { formatDateTime } from '../../utils/format'
-import { applySupportSessionFilters, buildSupportSessionFilterFields, parseSessionFiltersParam } from './supportSessionOptions'
+import { applySupportSessionFilters, buildSupportSessionFilterFields } from './supportSessionOptions'
+import { parseFiltersParam } from '../../shared/filtersParam'
 
 type State = 'running' | 'staff' | 'user' | 'timeout'
 
@@ -45,6 +47,9 @@ function stateOf(entry: SupportSessionLogEntry): State {
 
 // The log reads newest first (PR 5's endpoint pages oldest first without a sort).
 const NEWEST_FIRST: SortSpec[] = [{ field: 'startedAt', direction: 'desc' }]
+/** KAN-1240: the log's sort in the URL (ADR-056), under a key of its own — the platform
+ * Users page shows the log in a tab beside its own grid, whose sort is `sort`. */
+const SESSION_SORT_PARAM = 'sessionSort'
 
 interface Props {
   gridKey: string
@@ -65,7 +70,8 @@ interface Props {
  * layer — which headers sort and which fields filter are the served schema's
  * (`…/support-sessions/grid-schema`), never named here; a column keeps its id
  * (saved layouts name it) and says its schema field as `sortField`. The filters
- * are in the URL (`sessionFilters`, ADR-056).
+ * are in the URL (`sessionFilters`, ADR-056), and so is the sort (`sessionSort`, KAN-1240),
+ * with the user's saved grid preference as the fallback.
  */
 export function SupportSessionLogGrid({ gridKey, path, showDealership = false }: Props) {
   const { t, i18n } = useTranslation()
@@ -88,13 +94,13 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
     retry: false,
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
-  const [chosenSort, setSort] = useState<SortSpec[]>(NEWEST_FIRST)
+  const [chosenSort, setSort] = useSortInUrl(gridPrefs, SESSION_SORT_PARAM)
   const sort = chosenSort.filter((s) => sortableFields.has(s.field))
   const sortParam = sortSpecToQueryParam(sort) ?? 'startedAt:desc'
   const filterFields = useMemo(() => buildSupportSessionFilterFields(t, gridSchema), [t, gridSchema])
   // KAN-458: a predicate from the URL or a saved view this log does not offer is neither sent nor shown.
   const filtersParam = searchParams.get('sessionFilters')
-  const predicates = useMemo(() => offeredPredicates(parseSessionFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
   const setPredicates = (next: FilterPredicate[]) => patchUrl({ sessionFilters: next.length > 0 ? JSON.stringify(next) : null })
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)

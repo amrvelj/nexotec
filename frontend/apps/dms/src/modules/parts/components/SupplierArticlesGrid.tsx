@@ -32,9 +32,10 @@ import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { applyArticleFilters, articleHref, buildArticleFilterFields, parseFiltersParam } from '../partsOptions'
+import { applyArticleFilters, articleHref, buildArticleFilterFields } from '../partsOptions'
 import { articleChangesOnItsPage, articleColumnRegistry, useArticleColumns } from './articleColumns'
 import { buildArticleRowMenu } from './articleRowMenu'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'parts.supplier.articles'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]

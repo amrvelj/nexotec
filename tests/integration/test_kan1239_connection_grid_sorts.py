@@ -17,6 +17,8 @@ import pytest
 
 from app.core.base import utcnow
 from app.integration.models.connection import (
+    CONNECTION_ENVIRONMENT_RANK,
+    CONNECTION_STATUS_RANK,
     ConnectionEnvironment,
     ConnectionScope,
     ConnectionStatus,
@@ -211,8 +213,9 @@ def test_the_name_column_sorts_under_the_collation(client, db_session, grid, dir
     ("field", "key"),
     [
         ("providerCode", lambda r: r._provider_code),
-        ("environment", lambda r: r.environment.value),
-        ("status", lambda r: r.status.value),
+        # KAN-1243: by rank, not by the stored code (`test_kan1243_connection_rank_sorts.py`).
+        ("environment", lambda r: CONNECTION_ENVIRONMENT_RANK[r.environment]),
+        ("status", lambda r: CONNECTION_STATUS_RANK[r.status]),
         ("lastVerifiedAt", lambda r: r.last_verified_at),
     ],
 )

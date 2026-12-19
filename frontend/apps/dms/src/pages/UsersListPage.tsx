@@ -56,17 +56,9 @@ import { useActionBarLabels } from '../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { sortableFieldsOf } from '../shared/gridSchema'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../shared/filtersParam'
 
 const GRID_KEY = 'administration.users.list'
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL opens with no filters rather than failing.
-    return []
-  }
-}
 
 const DEFAULT_SORT: SortSpec[] = [
   { field: 'lastName', direction: 'asc' },
@@ -123,7 +115,7 @@ export function UsersListPage() {
     sortableFields.has(s.field),
   )
   const sortParam = sortSpecToQueryParam(sort)
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
 
   const updateUrl = patchSearchParams
 

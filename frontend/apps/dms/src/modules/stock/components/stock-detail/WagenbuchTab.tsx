@@ -1,7 +1,12 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { Button } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { radius, semantic, slate, spacing } from '@nexotec/ui-kit'
+import { BookOpen } from 'lucide-react'
+import { DataGrid, radius, semantic, slate, sortRowsInBrowser, spacing, type GridColumnDef, type SortSpec } from '@nexotec/ui-kit'
+import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useGridPreferences } from '../../../../hooks/useGridPreferences'
+import { useSortInUrl } from '../../../../hooks/useSortInUrl'
+import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatCurrencyChf, formatDate, formatSignedCurrencyChf } from '../../../../utils/format'
 import { translatedLedgerCategoryLabel } from '../../stockOptions'
 import { RecordCostDialog } from './RecordCostDialog'
@@ -29,17 +34,81 @@ function effectOnResult(entry: LedgerEntryRead): number {
   return entry.direction === 'revenue' ? amount : -amount
 }
 
+/** KAN-947: the Wagenbuch's sort in the URL (ADR-056), under a key of its own — the stock
+ * detail's other tabs share the page's URL. */
+const WAGENBUCH_SORT_PARAM = 'wagenbuchSort'
+// No sort keeps the order the server reads the entries in.
+const NO_SORT: SortSpec[] = []
+
 /**
  * § FR-I-15a — the Wagenbuch (ADR-029, entity-private, never group-
- * readable). A plain hand-built list, not the full DataGrid: an embedded,
- * entity-scoped, unpaginated few-row history is the same shape as
- * ContactDetail's own HistoryTab, which uses the identical pattern
- * rather than the top-level overview grid machinery.
+ * readable). KAN-947: read whole, so every column sorts in the browser
+ * (ADR-158, the kit's `sortRowsInBrowser`), the sort in the URL as
+ * `wagenbuchSort` with the user's grid preference as the fallback; a column
+ * sorts by what its cell shows — the date, the category's label in the UI
+ * language, the signed effect on the result (a withheld amount last), the
+ * source's label. Empty values come last in either direction.
  */
 export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = null, canRecordCost = true }: WagenbuchTabProps) {
   const { t } = useTranslation()
   const [dialogOpen, setDialogOpen] = useState(false)
   const closedReasonId = useId()
+  const dataGridLabels = useDataGridLabels()
+  const { density } = useUiPreferencesContext()
+  const gridPrefs = useGridPreferences('stock.wagenbuch', { sort: NO_SORT })
+  const [sort, setSort] = useSortInUrl(gridPrefs, WAGENBUCH_SORT_PARAM)
+
+  const columns: GridColumnDef<LedgerEntryRead>[] = useMemo(
+    () => [
+      {
+        id: 'occurredAt',
+        header: t('stockDetail.wagenbuch.columns.occurredAt'),
+        cell: ({ row }) => formatDate(row.original.occurredAt, locale),
+        meta: { width: 130, sortField: 'occurredAt', sortValue: (row) => row.occurredAt },
+      },
+      {
+        id: 'category',
+        header: t('stockDetail.wagenbuch.columns.category'),
+        cell: ({ row }) => translatedLedgerCategoryLabel(t, row.original.category),
+        meta: { width: 220, sortField: 'category', sortValue: (row) => translatedLedgerCategoryLabel(t, row.category) },
+      },
+      {
+        id: 'amount',
+        header: t('stockDetail.wagenbuch.columns.amount'),
+        cell: ({ row }) => {
+          const entry = row.original
+          return (
+            <span style={{ color: entry.amount != null && effectOnResult(entry) > 0 ? semantic.success.text : slate[9] }}>
+              {/* KAN-949: one sign, spaced as the result's negative amount: «+ CHF 24'500.00»,
+                  «− CHF 480.00» (KAN-146: never «−-CHF …»). */}
+              {entry.amount == null ? '—' : formatSignedCurrencyChf(effectOnResult(entry))}
+            </span>
+          )
+        },
+        meta: {
+          align: 'right',
+          width: 160,
+          sortField: 'amount',
+          // A withheld amount (KAN-872) sorts last, as an empty value.
+          sortValue: (row) => (row.amount == null ? null : effectOnResult(row)),
+        },
+      },
+      {
+        id: 'source',
+        header: t('stockDetail.wagenbuch.columns.source'),
+        cell: ({ row }) => (
+          <span style={{ color: slate[5] }}>{row.original.isAuto ? t('stockDetail.wagenbuch.auto') : t('stockDetail.wagenbuch.manual')}</span>
+        ),
+        meta: {
+          width: 160,
+          sortField: 'source',
+          sortValue: (row) => (row.isAuto ? t('stockDetail.wagenbuch.auto') : t('stockDetail.wagenbuch.manual')),
+        },
+      },
+    ],
+    [t, locale],
+  )
+  const rows = useMemo(() => sortRowsInBrowser(entries, sort, columns, locale), [entries, sort, columns, locale])
 
   const total = entries.reduce((sum, e) => sum + effectOnResult(e), 0)
   // KAN-872 PR-3: a role reading Bestand «ohne Preise» gets the entries without their amounts
@@ -81,44 +150,29 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
         </div>
       )}
 
-      {entries.length === 0 ? (
-        <span style={{ color: slate[5], fontSize: 14 }}>{t('stockDetail.wagenbuch.empty')}</span>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
-            <thead>
-              <tr style={{ borderBottom: `1px solid ${slate[2]}`, textAlign: 'left', color: slate[5] }}>
-                <th style={{ padding: spacing.sm }}>{t('stockDetail.wagenbuch.columns.occurredAt')}</th>
-                <th style={{ padding: spacing.sm }}>{t('stockDetail.wagenbuch.columns.category')}</th>
-                <th style={{ padding: spacing.sm, textAlign: 'right' }}>{t('stockDetail.wagenbuch.columns.amount')}</th>
-                <th style={{ padding: spacing.sm }}>{t('stockDetail.wagenbuch.columns.source')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {entries.map((entry) => (
-                <tr key={entry.id} style={{ borderBottom: `1px solid ${slate[1]}` }}>
-                  <td style={{ padding: spacing.sm }}>{formatDate(entry.occurredAt, locale)}</td>
-                  <td style={{ padding: spacing.sm }}>{translatedLedgerCategoryLabel(t, entry.category)}</td>
-                  <td
-                    style={{
-                      padding: spacing.sm,
-                      textAlign: 'right',
-                      color: effectOnResult(entry) > 0 ? semantic.success.text : slate[9],
-                    }}
-                  >
-                    {/* KAN-949: one sign, spaced as the result's negative amount: «+ CHF 24'500.00»,
-                        «− CHF 480.00» (KAN-146: never «−-CHF …»). */}
-                    {entry.amount == null ? '—' : formatSignedCurrencyChf(effectOnResult(entry))}
-                  </td>
-                  <td style={{ padding: spacing.sm, color: slate[5] }}>
-                    {entry.isAuto ? t('stockDetail.wagenbuch.auto') : t('stockDetail.wagenbuch.manual')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataGrid<LedgerEntryRead>
+        ariaLabel={t('stockDetail.tabs.wagenbuch')}
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        sort={sort}
+        onSortChange={setSort}
+        density={density}
+        loading={false}
+        fetchingNextPage={false}
+        hasNextPage={false}
+        onLoadMore={() => {}}
+        error={null}
+        total={rows.length}
+        totalIsEstimate={false}
+        isFiltered={false}
+        labels={dataGridLabels}
+        emptyState={{
+          icon: <BookOpen size={24} />,
+          title: t('stockDetail.wagenbuch.empty'),
+          description: t('stockDetail.wagenbuch.emptyDescription'),
+        }}
+      />
 
       <RecordCostDialog opened={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={onRecordCost} />
     </div>

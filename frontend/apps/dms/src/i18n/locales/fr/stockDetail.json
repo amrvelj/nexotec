@@ -123,6 +123,7 @@
     "result": "Résultat",
     "recordButton": "Saisir une écriture",
     "empty": "Aucune écriture saisie",
+    "emptyDescription": "Les coûts et les recettes de ce véhicule apparaissent ici dès qu'ils sont comptabilisés.",
     "dialogTitle": "Saisir une écriture",
     "submit": "Saisir",
     "fields": {

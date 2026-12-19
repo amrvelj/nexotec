@@ -51,21 +51,13 @@ import {
 } from '../vehicleListOptions'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'mdm.vehicles.list'
 // The endpoint's own order without a sort (`DEFAULT_VEHICLE_SORT`): vehicle
 // numbers are allocated in creation order.
 const DEFAULT_SORT: SortSpec[] = [{ field: 'vehicleNumber', direction: 'asc' }]
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL opens with no filters, never a crash.
-    return []
-  }
-}
 
 /**
  * FR-V-06/FR-V-16: ONE search box on the vehicle list, and that one box
@@ -127,7 +119,7 @@ export function VehiclesListPage() {
     gridPrefs.setSort(next) // persists as the future default too (U-01/U-09)
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
   }
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   const setPredicates = (next: FilterPredicate[]) => {
     updateUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
   }

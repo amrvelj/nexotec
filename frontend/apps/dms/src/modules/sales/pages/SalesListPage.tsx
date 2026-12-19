@@ -48,21 +48,13 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'sales.deals.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 type DealTypeFilter = 'all' | 'offer' | 'contract'
 
-function parseFiltersParam(raw: string): FilterPredicate[] {
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as FilterPredicate[]) : []
-  } catch {
-    // A hand-edited or truncated URL opens with no filters rather than failing.
-    return []
-  }
-}
 
 /**
  * «Offerten & Verträge». KAN-461 PR-4c: on the list-query layer (ADR-179) — every column
@@ -98,7 +90,7 @@ export function SalesListPage() {
   const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
     sortableFields.has(s.field),
   )
-  const urlPredicates = searchParams.get('filters') ? parseFiltersParam(searchParams.get('filters')!) : []
+  const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   // § ADR-056 — search/sort/type-filter are the shareable-URL slice; the
   // reference prototype's own "Alle/Offerten/Verträge" chips are a single
   // equality predicate, not a general filter expression, so they live

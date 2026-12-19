@@ -151,6 +151,39 @@ describe('IntegrationPlatformView — sorted on the server, searched across ever
     expect(screen.queryByText('auto-i-dat Garage Nord')).not.toBeInTheDocument()
   })
 
+  it('typing a search writes it to the URL under its own key (KAN-1244)', async () => {
+    install()
+    renderWithProviders(
+      <>
+        <LocationProbe />
+        <IntegrationPlatformView />
+      </>,
+      { route: '/platform/providers?connectionsSort=status:asc' },
+    )
+    await screen.findByText('auto-i-dat Garage Nord')
+
+    await userEvent.type(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder')), 'zeta')
+
+    await waitFor(() => expect(screen.getByTestId('location-search').textContent).toContain('connectionsQ=zeta'))
+    // The sort's key is kept beside it.
+    expect(screen.getByTestId('location-search').textContent).toContain('connectionsSort=status%3Aasc')
+
+    await userEvent.clear(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder')))
+    await waitFor(() => expect(screen.getByTestId('location-search').textContent).not.toContain('connectionsQ'))
+  })
+
+  it('a link with the search key opens searched and sends q= with the first page (KAN-1244)', async () => {
+    const backend = install()
+    renderWithProviders(<IntegrationPlatformView />, { route: '/platform/providers?connectionsQ=zeta' })
+
+    expect(await screen.findByText('Zeta Marktplatz')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder'))).toHaveValue('zeta')
+    // The very first read already carries the search: no unsearched page is read first.
+    expect(backend.callsTo(LIST, 'GET')[0]?.params.get('q')).toBe('zeta')
+    expect(backend.callsTo(LIST, 'GET').every((c) => c.params.get('q') === 'zeta')).toBe(true)
+    expect(screen.queryByText('auto-i-dat Garage Nord')).not.toBeInTheDocument()
+  })
+
   it('the Betrieb cell shows the stored label the column sorts by', async () => {
     install()
     renderWithProviders(<IntegrationPlatformView />, { route: '/platform/providers' })
