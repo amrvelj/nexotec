@@ -25,6 +25,7 @@ paths:
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/architecture/grid-filters*"
   - "app/aftersales/services/order_grid.py"
+  - "app/vehicle/services/catalogue_grid.py"
 ---
 <!-- Maintainer note. ADR-056, ADR-058, ADR-102, ADR-179. Split out of ui-grid.md by KAN-743
 (2026-11-17): what a grid with filters, views or URL state needs; every grid's rules stay there.
@@ -82,7 +83,11 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - A number filter's saved text is formatted by its `FilterFieldDef.numberFormat` (`grouped`, `chf`,
   `ungrouped` for a year), never guessed from the label; a `chf` field's value is entered through
   `ChfInput` and stored as a plain number.
-- **The catalogue grid sorts only on the four figures it filters on** (kW, displacement, doors, seats;
-  `SORT_FIELDS = NUMERIC_FIELDS`, KAN-892); `ps` and the list price show but neither filter nor
-  sort, CO₂ is not in the stored tree; a stored sort on another field is narrowed away like an
-  unoffered predicate, never sent.
+- **The catalogue grid is on the layer too** (KAN-461 PR-4d, `vehicle/services/catalogue_grid.py`): its registry is
+  over the brand's stored tree (`CatalogueTreeVersion`), served at `/v1/catalogue/variants/grid-schema`; every column
+  sorts and filters but the trim and the CO₂, which the tree does not carry (KAN-892, KAN-917). The coded columns are
+  bound per request to the Betrieb's code map: a facet value goes out as `field:equals:<canonical code>`, unmapped is
+  422, and they sort by the canonical code. The list price sorts and filters by the tree's latest one (the cell shows a
+  stored price once the car was opened). Its numbers offer the four inclusive conditions only, so a view saved with
+  «grösser als» keeps meaning «mindestens» (KAN-458); the production year stays `yearMin`/`yearMax`. A stored sort on a
+  column that does not sort is narrowed away like an unoffered predicate, never sent.
