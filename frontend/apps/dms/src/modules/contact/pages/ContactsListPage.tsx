@@ -91,6 +91,12 @@ function parseFiltersParam(raw: string): FilterPredicate[] {
   }
 }
 
+/** KAN-1235: the name column starts wide enough for a double name of about twenty characters
+ * («Petra Zahler-429922», 142 px) with the inline « · » and a place of about six («Zürich»,
+ * 43 px): 22 characters of the kit's estimate, 219 px, measured in Chromium
+ * (`e2e-layout/contactNameColumn.layout.ts`). A user's own width still wins. */
+const NAME_AND_PLACE_CHARS = 22
+
 export function ContactsListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
@@ -239,6 +245,9 @@ export function ContactsListPage() {
         // mechanism DataGrid already implements.
         meta: {
           locked: true,
+          // KAN-1235: sized for a name and its place, not for its heading «Name»: with the kit's
+          // 120 px floor «Petra Zahler-429922» read «Petra Zahler-…» and its locality never showed.
+          fitChars: NAME_AND_PLACE_CHARS,
           secondary: (row) => row.address?.addressLocality ?? null,
           exportValue: (row) => contactName(row),
         },

@@ -29,7 +29,7 @@
     "offered": "Offerto",
     "counted": "Computato",
     "toBill": "Da fatturare",
-    "beforeFail": "prima del controllo non superato: {{time}}",
+    "beforeFail": "prima del controllo non superato: <duration>{{time}}</duration>",
     "choiceLabel": "Scegli il tempo da fatturare",
     "typedLabel": "Minuti",
     "take": "Applica",

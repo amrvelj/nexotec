@@ -292,6 +292,10 @@
       "title": "Not in your contract",
       "body": "auto-i-dat does not deliver this data for your account: the option is not licensed. Once a connection test finds the option licensed, it is loaded on the next open."
     },
+    "refused": {
+      "title": "Query refused by the provider",
+      "body": "auto-i-dat refused the query for this data; “Reload” asks again."
+    },
     "unavailable": {
       "title": "Currently unavailable from the provider",
       "body": "auto-i-dat did not deliver this data. It is asked for again the next time the car is opened."
@@ -317,6 +321,7 @@
     "state": {
       "present": "Loaded",
       "notInContract": "Not in your contract",
+      "refused": "Query refused by the provider",
       "unavailable": "Unavailable",
       "notLoaded": "Not loaded yet"
     },

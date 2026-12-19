@@ -292,6 +292,10 @@
       "title": "Non nel suo contratto",
       "body": "auto-i-dat non fornisce questi dati per il suo accesso: l'opzione non è in licenza. Non appena un test della connessione rileva l'opzione come in licenza, vengono caricati alla prossima apertura."
     },
+    "refused": {
+      "title": "Richiesta rifiutata dal fornitore",
+      "body": "auto-i-dat ha rifiutato la richiesta di questi dati. «Ricarica» la ripete."
+    },
     "unavailable": {
       "title": "Al momento non disponibile presso il fornitore",
       "body": "auto-i-dat non ha fornito questi dati. Alla prossima apertura del veicolo verranno richiesti di nuovo."
@@ -317,6 +321,7 @@
     "state": {
       "present": "Caricato",
       "notInContract": "Non nel suo contratto",
+      "refused": "Richiesta rifiutata dal fornitore",
       "unavailable": "Non disponibile",
       "notLoaded": "Non ancora caricato"
     },

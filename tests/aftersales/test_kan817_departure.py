@@ -472,3 +472,35 @@ def test_reconciliation_names_a_stay_whose_taker_was_merged(client, db_session, 
         lifecycle_status=ContactLifecycleStatus.MERGED, updated_at=_dt.datetime(2026, 1, 1, tzinfo=_dt.UTC)))
     db_session.commit()
     assert [row for row, _ in find_rows_in_state(db_session, check)] == [uuid.UUID(after["stay"]["id"])]
+
+
+def test_kan1232_a_handover_below_this_stays_arrival_is_flagged_before_any_event_arrives(
+    client, db_session, betrieb, tech
+):
+    """KAN-1232: the arrival's reading reaches the vehicle only by event, delivered by the worker (none
+    on staging). Until then the handover compared against the vehicle's earlier reading — or none —
+    and a departure below this stay's own arrival went unflagged. The last known reading is the higher
+    of the vehicle's and the arrival's; the read hands the dialog that same value."""
+
+    order = _arrive(client, betrieb, _open_order(client, db_session, betrieb), mileage=42_180)
+    order = _work_done_and_ready(client, betrieb, tech, order["id"])
+    # No `aftersales.service_stay…` event delivered: the vehicle has no reading of this visit.
+    assert current_mileage(db_session, uuid.UUID(order["vehicleId"])) is None
+    assert order["stay"]["handoverPreviousMileage"] == 42_180
+
+    after = _ok(_hand_over(client, betrieb, order, mileage=42_000), 201)
+    assert after["stay"]["departureMileage"] == 42_000
+    assert after["stay"]["departurePreviousMileage"] == 42_180
+    assert after["stay"]["departureMileageBelowPrevious"] is True
+    assert _stay(db_session, after).departure_record["previousMileage"] == 42_180
+    assert after["stay"]["handoverPreviousMileage"] is None
+
+
+def test_kan1232_the_vehicles_later_reading_still_wins_over_the_arrival(client, db_session, betrieb, tech):
+    order = _arrive(client, betrieb, _open_order(client, db_session, betrieb), mileage=42_180)
+    record_odometer_reading(db_session, vehicle_id=uuid.UUID(order["vehicleId"]), value=50_000,
+                            reading_date=dt.datetime.now(dt.UTC).date(), source=OdometerSource.SERVICE_VISIT,
+                            recording_tenant_id=betrieb.id)
+    db_session.commit()
+    order = _work_done_and_ready(client, betrieb, tech, order["id"])
+    assert order["stay"]["handoverPreviousMileage"] == 50_000

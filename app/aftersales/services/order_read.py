@@ -356,6 +356,7 @@ def _stay_read(db: Session, *, order: ServiceOrder, group_id: uuid.UUID, stays: 
         key_handed_over=stay.key_handed_over,
         departure_mileage=stay.departure_mileage,
         departure_previous_mileage=stay.departure_previous_mileage,
+        handover_previous_mileage=departure.last_known_mileage(db, stay) if stay.departed_at is None else None,
         departure_mileage_below_previous=(
             stay.departure_mileage is not None
             and stay.departure_previous_mileage is not None

@@ -29,7 +29,7 @@
     "offered": "Offeriert",
     "counted": "Angerechnet",
     "toBill": "Zu verrechnen",
-    "beforeFail": "vor der nicht bestandenen Kontrolle: {{time}}",
+    "beforeFail": "vor der nicht bestandenen Kontrolle: <duration>{{time}}</duration>",
     "choiceLabel": "Zeit zum Verrechnen wählen",
     "typedLabel": "Minuten",
     "take": "Übernehmen",

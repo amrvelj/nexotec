@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Alert, Button, Group, List, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core'
 import { CircleAlert, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import { Badge, ChfInput, FormDialog, slate, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type {
@@ -68,6 +68,15 @@ function termsText(t: (key: string, options?: Record<string, unknown>) => string
   return t('serviceOrderBilling.terms.days', { days: days ?? '—' })
 }
 
+/**
+ * One duration as the workshop reads it («1 h 00 min»): one value, so it never breaks across
+ * lines, whatever a neighbouring cell's note does to the column widths (KAN-1234). The note
+ * around it wraps between its words, in the body font.
+ */
+function Duration({ children }: { children?: ReactNode }) {
+  return <span style={{ fontFamily: typography.mono.family, whiteSpace: 'nowrap' }}>{children}</span>
+}
+
 /** One labour position by time: the choice of its time to bill (table 3.3), or the choice made. */
 function TimeRow({
   time,
@@ -111,12 +120,18 @@ function TimeRow({
           {jobTitleOf(t, time)}
         </Text>
       </Table.Td>
-      <Table.Td style={{ fontFamily: typography.mono.family }}>{formatBillMinutes(t, time.offeredMinutes)}</Table.Td>
-      <Table.Td style={{ fontFamily: typography.mono.family }}>
-        {formatBillMinutes(t, time.countedMinutes)}
+      <Table.Td>
+        <Duration>{formatBillMinutes(t, time.offeredMinutes)}</Duration>
+      </Table.Td>
+      <Table.Td>
+        <Duration>{formatBillMinutes(t, time.countedMinutes)}</Duration>
         {time.countedBeforeFailMinutes != null && (
-          <Text size="xs" c="dimmed">
-            {t('serviceOrderBilling.time.beforeFail', { time: formatBillMinutes(t, time.countedBeforeFailMinutes) })}
+          <Text size="xs" c="dimmed" data-testid={`billing-time-before-fail-${time.positionId}`}>
+            <Trans
+              i18nKey="serviceOrderBilling.time.beforeFail"
+              values={{ time: formatBillMinutes(t, time.countedBeforeFailMinutes) }}
+              components={{ duration: <Duration /> }}
+            />
           </Text>
         )}
       </Table.Td>
@@ -124,8 +139,8 @@ function TimeRow({
         {time.chosen ? (
           <Group gap="xs" wrap="nowrap">
             <Badge tone="success">{t(`serviceOrderBilling.time.chosen.${time.chosen.choice}`)}</Badge>
-            <Text size="sm" fw={600} style={{ fontFamily: typography.mono.family }} data-testid={`billing-time-chosen-${time.positionId}`}>
-              {formatBillMinutes(t, time.chosen.minutes)}
+            <Text size="sm" fw={600} data-testid={`billing-time-chosen-${time.positionId}`}>
+              <Duration>{formatBillMinutes(t, time.chosen.minutes)}</Duration>
             </Text>
             {editable && (
               <Button size="xs" variant="subtle" onClick={onReopen} loading={busy}>
