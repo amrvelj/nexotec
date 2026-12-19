@@ -109,3 +109,21 @@ def test_the_response_still_carries_the_stored_codes(client, connections):
     assert item["status"] == "error"
     assert item["environment"] == "sandbox"
     assert "gridStatusRank" not in item and "gridEnvironmentRank" not in item
+
+
+def test_the_environment_sorts_by_its_rank_not_by_its_code():
+    """`production` < `sandbox` holds alphabetically too, so the order tests above cannot tell a rank
+    from the code: the sort field itself is the rank expression (ADR-392)."""
+
+    from app.integration.api.connections import CONNECTION_SORT_FIELDS
+    from app.integration.models.connection import (
+        CONNECTION_ENVIRONMENT_RANK,
+        IntegrationConnection,
+    )
+
+    assert CONNECTION_SORT_FIELDS["environment"] is IntegrationConnection.grid_environment_rank  # type: ignore[attr-defined]
+    assert CONNECTION_SORT_FIELDS["status"] is IntegrationConnection.grid_status_rank  # type: ignore[attr-defined]
+    assert sorted(CONNECTION_ENVIRONMENT_RANK, key=CONNECTION_ENVIRONMENT_RANK.__getitem__) == [
+        ConnectionEnvironment.PRODUCTION,
+        ConnectionEnvironment.SANDBOX,
+    ]

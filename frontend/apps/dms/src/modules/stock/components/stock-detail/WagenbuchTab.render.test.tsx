@@ -104,7 +104,7 @@ function header(key: string) {
 // KAN-947: the Wagenbuch is read whole, so every column sorts in the browser (ADR-158); the sort
 // is in the URL under its own key (ADR-056), and a column sorts by what its cell shows.
 const PURCHASE: LedgerEntryRead = { ...ENTRY, id: 'l-buy', category: 'einstandspreis', amount: '24500.00', occurredAt: '2026-11-10T08:00:00Z', isAuto: true }
-const SALE: LedgerEntryRead = { ...ENTRY, id: 'l-sale', category: 'verkaufspreis', direction: 'revenue', amount: '27900.00', occurredAt: '2026-12-10T08:00:00Z', isAuto: true }
+const SALE: LedgerEntryRead = { ...ENTRY, id: 'l-sale', category: 'verkaufserloes', direction: 'revenue', amount: '27900.00', occurredAt: '2026-12-10T08:00:00Z', isAuto: true }
 const REPAIR: LedgerEntryRead = { ...ENTRY, id: 'l-rep', category: 'reparatur', amount: '1200.00', occurredAt: '2026-11-20T08:00:00Z' }
 const LEDGER = [ENTRY, PURCHASE, SALE, REPAIR]
 const firstCells = () => bodyRows().map((row) => within(row).getAllByRole('cell')[0]?.textContent ?? '')

@@ -165,8 +165,13 @@ export function WagenbuchTab({ entries, locale, onRecordCost, leftStockDate = nu
         error={null}
         total={rows.length}
         totalIsEstimate={false}
+        isFiltered={false}
         labels={dataGridLabels}
-        emptyState={{ icon: <BookOpen size={24} />, title: t('stockDetail.wagenbuch.empty') }}
+        emptyState={{
+          icon: <BookOpen size={24} />,
+          title: t('stockDetail.wagenbuch.empty'),
+          description: t('stockDetail.wagenbuch.emptyDescription'),
+        }}
       />
 
       <RecordCostDialog opened={dialogOpen} onClose={() => setDialogOpen(false)} onSubmit={onRecordCost} />
