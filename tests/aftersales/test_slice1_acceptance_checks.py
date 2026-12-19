@@ -177,6 +177,8 @@ CUSTOMER_ANSWERS = DRIVE + "slice1-customer-answers.drive.ts::Der Kunde antworte
 REFUSALS = DRIVE + "slice1-refusals.drive.ts::Was abgelehnt wird: der Schalter versucht, was nicht geht"
 HANDOVER_PAYMENT = DRIVE + "slice1-handover-payment.drive.ts::Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab"
 TWO_PEOPLE = DRIVE + "slice1-two-people.drive.ts::Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die Verkäuferin ohne Werkstatt"
+# Slice 2's drive of AS2-02 (KAN-964), which built check 53; the slice-2 index names its other checks.
+ARTICLE_TAKE_BACK = DRIVE + "slice2-article-take-back.drive.ts::Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen"
 
 DRIVES: dict[int, list[str]] = {
     # A new order shows its number «SA-…» and «Entwurf».
@@ -234,6 +236,10 @@ DRIVES: dict[int, list[str]] = {
     # The handover records the amount, how it was paid, who took it and when (not: a correction of a wrong
     # entry, and that the record cannot be changed, also not in the database).
     52: [HANDOVER_PAYMENT],
+    # «Rechnungsbereit zurücknehmen» needs a reason; with it the order is «Angenommen» again and version 1
+    # stays, marked «Zurückgenommen» with who, when and why; the next «Rechnungsbereit» makes version 2
+    # and both stay visible (not: after the car left, the technician refused, or once invoiced).
+    53: [ARTICLE_TAKE_BACK],
     # The package keeps the date of the work, the recipient with the address, the car with VIN and
     # mileage (not: that a later change leaves it as it was).
     54: [WORKSHOP_DAY],
