@@ -7,7 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
-import { installFakeBackend, status } from '../../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../../test/fakeBackend'
+import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { DetailsTab } from './DetailsTab'
 import { WagenbuchTab } from './WagenbuchTab'
@@ -302,6 +303,35 @@ describe('«Einkauf stornieren» on a trade-in (KAN-572)', () => {
   })
 })
 
+// The kit's DataGrid virtualises its rows; jsdom has no layout, so every row is drawn.
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
+
+function renderWagenbuch(entries: LedgerEntryRead[]) {
+  installFakeBackend([
+    {
+      method: 'GET',
+      match: /\/auth\/me$/,
+      handler: () => ({
+        user: { id: 'u-1', firstName: 'Mia', lastName: 'Muster', email: 'mia@example.ch', accessRoles: ['sales'], isDealerManager: false },
+        activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
+        memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
+        entitlements: ALL_ENTITLEMENTS,
+        writableCapabilities: [],
+      }),
+    },
+  ])
+  renderWithProviders(<WagenbuchTab entries={entries} locale="de-CH" onRecordCost={vi.fn()} />)
+}
+
 // KAN-146 — the storno's counter-entry carries the negated Einstandspreis.
 // The Wagenbuch put its own «−» before every cost, so it read «−-CHF 24'500.00».
 describe('Wagenbuch — a counter-entry reads as one signed amount (KAN-146)', () => {
@@ -310,11 +340,8 @@ describe('Wagenbuch — a counter-entry reads as one signed amount (KAN-146)', (
       id, stockItemId: 's1', category: 'einstandspreis', direction: 'cost', amount,
       occurredAt: NOW, sourceRef: `purchase:${id}`, isAuto: true, createdAt: NOW,
     })
-    render(
-      <MantineProvider theme={testTheme} env="test">
-        <WagenbuchTab entries={[entry('e2', '-24500.00'), entry('e1', '24500.00')]} locale="de-CH" onRecordCost={vi.fn()} />
-      </MantineProvider>,
-    )
+    // KAN-947: the Wagenbuch is a kit DataGrid now, with its sort in the URL and the user's grid preference.
+    renderWagenbuch([entry('e2', '-24500.00'), entry('e1', '24500.00')])
 
     const cells = screen.getAllByRole('cell').map((c) => c.textContent ?? '')
     expect(cells).toContain("+ CHF 24'500.00")
@@ -332,11 +359,8 @@ describe('Wagenbuch — a row and the result write a negative amount alike (KAN-
       id: 'e1', stockItemId: 's1', category: 'einstandspreis', direction: 'cost', amount: '21000.00',
       occurredAt: NOW, sourceRef: 'purchase:e1', isAuto: true, createdAt: NOW,
     }
-    render(
-      <MantineProvider theme={testTheme} env="test">
-        <WagenbuchTab entries={[cost]} locale="de-CH" onRecordCost={vi.fn()} />
-      </MantineProvider>,
-    )
+    // KAN-947: the Wagenbuch is a kit DataGrid now, with its sort in the URL and the user's grid preference.
+    renderWagenbuch([cost])
 
     const row = screen.getAllByRole('cell').map((c) => c.textContent ?? '')
     expect(row).toContain("− CHF 21'000.00")
