@@ -40,6 +40,7 @@
     "counted": "imputé {{time}}",
     "clocked": "pointé {{time}}",
     "alsoHere": "Aussi sur cette position : {{names}}",
+    "checkBadge": "Contrôle requis",
     "start": "Démarrer",
     "stop": "Arrêter · {{time}}",
     "done": "Terminé",

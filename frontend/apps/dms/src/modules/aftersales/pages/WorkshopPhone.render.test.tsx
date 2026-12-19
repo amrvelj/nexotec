@@ -33,7 +33,7 @@ function renderAt(route: string) {
 }
 
 function expectNoPrice() {
-  expect(document.body.textContent ?? '').not.toMatch(/CHF|Fr\.\s|MwSt/)
+  expect(document.body.textContent ?? '').not.toMatch(/CHF|Fr\.\s|MWST|MwSt/)
 }
 
 afterEach(() => {
@@ -470,6 +470,27 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     renderAt(`/workshop/jobs/${JOB_A}`)
     expect(await screen.findByTestId('workshop-job-subline')).toBeInTheDocument()
     expect(screen.queryByTestId('workshop-check-failed')).toBeNull()
+  })
+
+  it('KAN-1175: a position with «Prüfung nötig» says so on its card; one without does not', async () => {
+    installFakeBackend([
+      me,
+      {
+        method: 'GET',
+        match: JOB_PATH,
+        handler: () =>
+          job({
+            positions: [
+              position({ checkNeeded: true }),
+              position({ id: 'pos-other', text: 'Innenraumfilter ersetzen', sortIndex: 2, checkNeeded: false }),
+            ],
+          }),
+      },
+    ])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    const [checked, plain] = await screen.findAllByTestId('workshop-position')
+    expect(within(checked).getByText(t('workshop.job.checkBadge'))).toBeInTheDocument()
+    expect(within(plain).queryByText(t('workshop.job.checkBadge'))).toBeNull()
   })
 })
 

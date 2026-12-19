@@ -250,7 +250,15 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
                   </Group>
                 </Table.Td>
                 <Table.Td>
-                  <Text size="sm">{position.text}</Text>
+                  <Group gap={6} wrap="wrap">
+                    <Text size="sm">{position.text}</Text>
+                    {/* KAN-1175: «Prüfung nötig» on the row, as the catalogue shows it (ServicePackagesPage). */}
+                    {position.checkNeeded && (
+                      <Badge tone="purple">
+                        {t('serviceOrder.positions.checkBadge')}
+                      </Badge>
+                    )}
+                  </Group>
                   {position.kind !== 'text' && (
                     <Text size="xs" c="dimmed">
                       {[
