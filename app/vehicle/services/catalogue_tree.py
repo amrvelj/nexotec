@@ -755,7 +755,9 @@ def _latest_entry(history: list) -> tuple[int, int] | None:
     prices = [
         (p["year"], p["price"])
         for p in history
-        if isinstance(p, dict) and type(p.get("year")) is int and type(p.get("price")) is int and p["price"] > 0
+        if isinstance(p, dict) and type(p.get("year")) is int and type(p.get("price")) is int
+        # The bounds the backfill's patterns read (9 and 15 digits, 5b8e2d4a7c91): one rule for both.
+        and 0 <= p["year"] < 10**9 and 0 < p["price"] < 10**15
     ]
     return max(prices) if prices else None
 

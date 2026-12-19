@@ -1,6 +1,7 @@
 """KAN-461 PR-4d, exit criterion 4 for the catalogue grid: a page of the brand's stored tree
 timed for every registry column sorted both ways and every condition it serves, against Anto's
-budget (2026-11-15): **p95 ≤ 250 ms server-side per list request** (the page with its count).
+budget (2026-11-15): **p95 ≤ 250 ms server-side per list request** (the page with its count),
+on the first page and on the last (the page number is an offset, KAN-900).
 
 The catalogue's page is not a tenant's list (`list_query_measure.py` times those through their
 endpoint): it is one brand's stored tree, shared by every business (KAN-892). What grows with the
@@ -131,29 +132,33 @@ def _measure(args, url: str) -> int:
         registry = catalogue_variant_columns(binding)
         for spec in registry:
             for label, filters, sort in _cases(spec):
-                def run(filters: list[str] = filters, sort: str | None = sort) -> None:
+                def run(page: int, filters: list[str] = filters, sort: str | None = sort) -> int:
                     query = catalogue_tree.TreeQuery(
                         clauses=filter_clauses(parse_filters(filters, registry)),
                         order=parse_list_sort(sort, registry, default=()),
                     )
-                    catalogue_tree.variant_page(db, snapshot_id=measured, query=query, page=1)
+                    return catalogue_tree.variant_page(db, snapshot_id=measured, query=query, page=page)[1]
 
-                for _ in range(args.warmup):
-                    run()
-                timings = []
-                for _ in range(args.runs):
-                    t0 = time.perf_counter()
-                    run()
-                    timings.append((time.perf_counter() - t0) * 1000)
-                timings.sort()
-                p95 = timings[max(0, round(0.95 * len(timings)) - 1)]
-                results.append((label, statistics.median(timings), p95, timings[-1]))
+                # The first page and the last: the page number is an offset (KAN-900), so the
+                # last page sorts the whole match before it skips to its rows.
+                last = max(1, -(-run(1) // catalogue_tree.PAGE_SIZE))
+                for page, where in ((1, "page 1"), (last, f"last page {last}")):
+                    for _ in range(args.warmup):
+                        run(page)
+                    timings = []
+                    for _ in range(args.runs):
+                        t0 = time.perf_counter()
+                        run(page)
+                        timings.append((time.perf_counter() - t0) * 1000)
+                    timings.sort()
+                    p95 = timings[max(0, round(0.95 * len(timings)) - 1)]
+                    results.append((f"{label}, {where}", statistics.median(timings), p95, timings[-1]))
 
     results.sort(key=lambda r: r[2], reverse=True)
     print(f"\n{len(results)} cases, {args.runs} timed runs each — slowest p95 first (ms):")
-    print(f"{'case':58} {'p50':>7} {'p95':>7} {'max':>7}")
+    print(f"{'case':72} {'p50':>7} {'p95':>7} {'max':>7}")
     for label, p50, p95, worst in results[:15]:
-        print(f"{label:58} {p50:7.1f} {p95:7.1f} {worst:7.1f}")
+        print(f"{label:72} {p50:7.1f} {p95:7.1f} {worst:7.1f}")
     all_p95 = [r[2] for r in results]
     print(f"\nAcross all cases: median p95 {statistics.median(all_p95):.1f} ms, worst p95 {max(all_p95):.1f} ms "
           f"(budget {BUDGET_MS:.0f} ms)")

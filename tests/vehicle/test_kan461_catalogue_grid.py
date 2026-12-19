@@ -27,6 +27,7 @@ from app.vehicle.services.catalogue_grid import (
 )
 from tests import identapi_fixtures as fix
 from tests.identapi_support import FakeAutoi
+from tests.text_sort_support import text_sort_order
 from tests.vehicle.test_catalogue_browse import (
     BRAND,
     TREE_PATH,
@@ -300,9 +301,9 @@ def _cell(row: dict, field: str):
     if field in _FIGURES:
         return row["spec"][field]
     return {
-        "variant": lambda: row["variantName"].lower(),
-        "brand": lambda: row["brandDisplayName"].lower(),
-        "modelGroup": lambda: row["modelGroupName"].lower(),
+        "variant": lambda: row["variantName"],
+        "brand": lambda: row["brandDisplayName"],
+        "modelGroup": lambda: row["modelGroupName"],
         "fuelType": lambda: row["fuelType"], "bodyStyle": lambda: row["bodyStyle"],
         "drivetrain": lambda: row["drivetrain"], "transmission": lambda: row["transmission"],
         "basePrice": lambda: Decimal(row["currentPrice"]["amount"]) if row["currentPrice"] else None,
@@ -331,14 +332,23 @@ def wide(client, db_session, monkeypatch):
     return rows
 
 
+# The word columns sort under the collation (ADR-190): the database says their order.
+_WORD_COLUMNS = {"variant", "brand", "modelGroup"}
+
+
 @pytest.mark.parametrize("field", _sortable())
-def test_every_column_sorts_both_ways_across_pages_values_less_last(wide, field):
+def test_every_column_sorts_both_ways_across_pages_values_less_last(wide, db_session, field):
     for direction in ("asc", "desc"):
         values = [_cell(row, field) for row in wide(f"&sort={field}:{direction}")]
         known = [v for v in values if v is not None]
         assert len(values) == 31, (field, direction)
         assert values == known + [None] * (len(values) - len(known)), f"{field}:{direction}: values-less rows last"
-        assert known == sorted(known, reverse=direction == "desc"), f"{field}:{direction}"
+        expected = (
+            text_sort_order(db_session, known, descending=direction == "desc")
+            if field in _WORD_COLUMNS
+            else sorted(known, reverse=direction == "desc")
+        )
+        assert known == expected, f"{field}:{direction}"
 
 
 def _number_cases() -> list[tuple[str, str]]:
@@ -375,9 +385,9 @@ def test_the_text_conditions_keep_exactly_the_rows_whose_cell_matches(wide, fiel
     part = sample.split(", ")[0][1:4]
     spec = by_name(catalogue_variant_columns())[field]
     for operator, value, keep in (
-        ("contains", part, lambda v: v is not None and part in v),
-        ("equals", sample, lambda v: v == sample),
-        ("notEquals", sample, lambda v: v != sample),
+        ("contains", part, lambda v: v is not None and part.lower() in v.lower()),
+        ("equals", sample, lambda v: v is not None and v.lower() == sample.lower()),
+        ("notEquals", sample, lambda v: v is None or v.lower() != sample.lower()),
     ):
         if operator not in spec.allowed_operators:
             continue
