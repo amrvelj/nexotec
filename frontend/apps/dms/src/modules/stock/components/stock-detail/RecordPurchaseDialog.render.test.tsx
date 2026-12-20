@@ -526,7 +526,7 @@ describe('RecordPurchaseDialog — the price says whether it is with or without 
   })
 
   it('sends the number as typed with the tick on: the net price is the purchase price', async () => {
-    const onSubmit = vi.fn(async () => {})
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
     await pickSupplier()
     const tick = screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })

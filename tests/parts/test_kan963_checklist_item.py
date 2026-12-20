@@ -84,13 +84,16 @@ def test_another_betriebs_group_completes_nothing(client, db_session):
     assert _item(db_session, theirs).complete is True
 
 
-def test_the_checklist_endpoint_names_the_item_and_activation_waits_for_it(client, db_session):
+def test_the_checklist_endpoint_names_the_item_and_activation_does_not_wait_for_it(client, db_session):
+    """KAN-1267 (ADR-380 (10)): the article group is a reminder — open on the checklist with its
+    link, never holding activation back."""
+
     dealership_id = s.pending_dealership(client, db_session, modules=(ModuleCode.AFTERSALES,))
     boss = s.manager(client, db_session, dealership_id)
     headers = s.headers_for(boss, dealership_id)
     s.complete_checklist(db_session, dealership_id, boss)
 
-    # `complete_checklist` adds a group; without it the item alone holds the Betrieb back.
+    # `complete_checklist` adds a group; without it the item is the one open.
     group = lists.list_entries(db_session, lists.ARTICLE_GROUPS, dealership_id=dealership_id)[0]
     lists.delete_entry(
         db_session, lists.ARTICLE_GROUPS, dealership_id=dealership_id, entry_id=group.id,
@@ -103,20 +106,9 @@ def test_the_checklist_endpoint_names_the_item_and_activation_waits_for_it(clien
     named = next(item for item in body["items"] if item["code"] == ITEM)
     assert named["link"] == "/administration/workshop/article-groups"
     assert named["blocks"] is None
+    assert named["requiredForActivation"] is False
 
-    # Everything else is done and both documents are accepted: the item alone refuses.
     s.accept_both(client, dealership_id, s.publish_both(db_session), headers)
-    refused = _activate(client, dealership_id, headers)
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["error"]["details"] == {"reason": "setup_checklist_incomplete", "missing": [ITEM]}
-    db_session.expire_all()
-    assert db_session.get(Dealership, dealership_id).status == DealershipStatus.PENDING_ONBOARDING
-
-    # The manager adds a group on the tab's own route; the Betrieb activates.
-    added = client.post(
-        f"/v1/dealerships/{dealership_id}/parts/article-groups", json={"name": "Bremsen"}, headers=headers
-    )
-    assert added.status_code == 201, added.text
     activated = _activate(client, dealership_id, headers)
     assert activated.status_code == 200, activated.text
     assert activated.json()["status"] == "active"

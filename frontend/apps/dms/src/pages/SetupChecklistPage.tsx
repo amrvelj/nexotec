@@ -22,6 +22,13 @@ export const setupChecklistKey = (dealershipId: string) => ['setup-checklist', d
  * completes it; then activation with the ToS / DPA acceptance and the
  * number-range freeze warning. After activation the same list shows which
  * prerequisite is broken, since only its own action is blocked then.
+ *
+ * KAN-1267 (ADR-380 (10); Anto, 2026-12-10, «Only what a document needs»):
+ * activation waits only for the items marked `requiredForActivation` (VAT,
+ * bank account, number ranges, a labour rate). Every other open item is a
+ * reminder: «Kann warten» while the Betrieb is set up, listed with its link
+ * above «Betrieb aktivieren» and, once active, under the notice; each says
+ * what it blocks after activation, or that it blocks nothing.
  */
 export function SetupChecklistPage() {
   const { t, i18n } = useTranslation()
@@ -38,6 +45,7 @@ export function SetupChecklistPage() {
   })
   const data = checklist.data
   const pending = data?.status === 'pending_onboarding'
+  const reminders = (data?.items ?? []).filter((item) => !item.complete && !item.requiredForActivation)
 
   return (
     <Stack gap="md">
@@ -58,6 +66,7 @@ export function SetupChecklistPage() {
           <Alert color={pending ? 'yellow' : 'green'} variant="light">
             {pending ? t('setup.pendingNotice') : t('setup.activeNotice')}
           </Alert>
+          {!pending && <OpenReminders items={reminders} />}
           <Paper withBorder radius="md">
             <Table striped aria-label={t('setup.itemsTitle')}>
               <Table.Tbody>
@@ -69,13 +78,21 @@ export function SetupChecklistPage() {
                         {checklistItemDescription(t, item.code)}
                       </Text>
                       <Text fz="xs" c="dimmed">
-                        {pending ? t('setup.blocks.activation') : item.blocks ? t(`setup.blocks.${item.blocks}`) : null}
+                        {pending && item.requiredForActivation
+                          ? t('setup.blocks.activation')
+                          : item.blocks
+                            ? t(`setup.blocks.${item.blocks}`)
+                            : t('setup.blocks.nothing')}
                       </Text>
                     </Table.Td>
                     <Table.Td w={120}>
                       {item.complete ? (
                         <Badge tone="success" dot>
                           {t('setup.complete')}
+                        </Badge>
+                      ) : pending && !item.requiredForActivation ? (
+                        <Badge tone="informational" dot>
+                          {t('setup.canWait')}
                         </Badge>
                       ) : (
                         <Badge tone="warning" dot>
@@ -117,13 +134,14 @@ export function SetupChecklistPage() {
                     {t('setup.legal.notFinal')}
                   </Alert>
                 )}
+                <OpenReminders items={reminders} />
                 <Group justify="flex-end">
-                  {!data.complete && (
+                  {!data.readyForActivation && (
                     <Text fz="sm" c="dimmed">
                       {t('setup.activate.incomplete')}
                     </Text>
                   )}
-                  <Button disabled={!data.complete || !data.legalDocumentsFinal} onClick={() => setActivating(true)}>
+                  <Button disabled={!data.readyForActivation || !data.legalDocumentsFinal} onClick={() => setActivating(true)}>
                     {t('setup.activate.button')}
                   </Button>
                 </Group>
@@ -139,6 +157,29 @@ export function SetupChecklistPage() {
         </>
       )}
     </Stack>
+  )
+}
+
+/** KAN-1267: the open reminders, each with the link that completes it. */
+function OpenReminders({ items }: { items: SetupChecklistRead['items'] }) {
+  const { t } = useTranslation()
+  if (items.length === 0) return null
+  return (
+    <Alert color="blue" variant="light" title={t('setup.reminders.title')}>
+      <Stack gap={4}>
+        <Text fz="sm">{t('setup.reminders.intro')}</Text>
+        {items.map((item) => (
+          <Group key={item.code} gap="xs" wrap="nowrap">
+            <Text fz="sm" fw={600}>
+              {checklistItemTitle(t, item.code)}
+            </Text>
+            <Button component={Link} to={item.link} size="compact-xs" variant="subtle">
+              {t('setup.open')}
+            </Button>
+          </Group>
+        ))}
+      </Stack>
+    </Alert>
   )
 }
 

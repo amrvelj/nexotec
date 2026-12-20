@@ -20,23 +20,33 @@ class SetupChecklistItemRead(CamelModel):
     )
     complete: bool
     blocks: str | None = Field(
-        description="What an incomplete item refuses once the Betrieb is active; null = it blocks activation only, "
-        "and once active the daily job only notifies the managers."
+        description="What an incomplete item refuses once the Betrieb is active; null = nothing, and once active "
+        "the daily job only notifies the managers."
     )
     link: str = Field(description="The SPA path that completes the item.")
+    required_for_activation: bool = Field(
+        description=(
+            "KAN-1267 (ADR-380 (10)): true for what a document needs — vat_and_rounding, bank_account, "
+            "number_ranges, labour_rates — which activation waits for; false for a reminder («Kann warten»), "
+            "which never holds activation back."
+        )
+    )
 
 
 class SetupChecklistRead(CamelModel):
     dealership_id: uuid.UUID
     status: DealershipStatus
-    complete: bool
+    complete: bool = Field(description="Every item complete, reminders included.")
+    ready_for_activation: bool = Field(
+        description="Every item activation waits for is complete; reminders may be open (KAN-1267)."
+    )
     items: list[SetupChecklistItemRead]
     # The legal step of activation: the current versions still to accept.
     legal_acceptance: LegalAcceptanceDue
     legal_documents_final: bool = Field(
         description="False in production while a current version is a draft: activation is refused."
     )
-    may_activate: bool = Field(description="Every item complete, both documents accepted, and the texts final enough.")
+    may_activate: bool = Field(description="Every item activation waits for complete, both documents accepted, and the texts final enough.")
     number_ranges_confirmed_at: dt.datetime | None
     version: int = Field(description="The dealership's version — If-Match for the activation.")
 

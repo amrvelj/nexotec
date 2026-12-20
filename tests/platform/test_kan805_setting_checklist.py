@@ -200,13 +200,18 @@ def test_a_contributed_item_code_never_has_a_dot():
         )
 
 
-def test_a_pending_betrieb_needs_the_item_for_activation(client, db_session, declared):
+def test_a_pending_betrieb_shows_the_item_open_as_a_reminder(client, db_session, declared):
+    """KAN-1267 (ADR-380 (10)): a settings-store item is a reminder — open on the checklist,
+    never holding activation back."""
+
     dealership_id = s.pending_dealership(client, db_session, modules=(ModuleCode.AFTERSALES,))
     boss = s.manager(client, db_session, dealership_id)
     s.complete_checklist(db_session, dealership_id, boss)
     dealership = db_session.get(Dealership, dealership_id)
     checklist = setup_checklist.derive(db_session, dealership)
     assert [item.code for item in checklist.missing] == [KEY]
+    assert [item.code for item in checklist.open_reminders] == [KEY]
+    assert checklist.ready_for_activation is True
     _set(db_session, dealership_id, Decimal(15))
     assert setup_checklist.derive(db_session, dealership).complete is True
 

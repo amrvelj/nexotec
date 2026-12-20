@@ -20152,7 +20152,7 @@ export interface components {
         SetupChecklistItemRead: {
             /**
              * Blocks
-             * @description What an incomplete item refuses once the Betrieb is active; null = it blocks activation only, and once active the daily job only notifies the managers.
+             * @description What an incomplete item refuses once the Betrieb is active; null = nothing, and once active the daily job only notifies the managers.
              */
             blocks: string | null;
             /**
@@ -20167,10 +20167,18 @@ export interface components {
              * @description The SPA path that completes the item.
              */
             link: string;
+            /**
+             * Requiredforactivation
+             * @description KAN-1267 (ADR-380 (10)): true for what a document needs — vat_and_rounding, bank_account, number_ranges, labour_rates — which activation waits for; false for a reminder («Kann warten»), which never holds activation back.
+             */
+            requiredForActivation: boolean;
         };
         /** SetupChecklistRead */
         SetupChecklistRead: {
-            /** Complete */
+            /**
+             * Complete
+             * @description Every item complete, reminders included.
+             */
             complete: boolean;
             /**
              * Dealershipid
@@ -20187,11 +20195,16 @@ export interface components {
             legalDocumentsFinal: boolean;
             /**
              * Mayactivate
-             * @description Every item complete, both documents accepted, and the texts final enough.
+             * @description Every item activation waits for complete, both documents accepted, and the texts final enough.
              */
             mayActivate: boolean;
             /** Numberrangesconfirmedat */
             numberRangesConfirmedAt: string | null;
+            /**
+             * Readyforactivation
+             * @description Every item activation waits for is complete; reminders may be open (KAN-1267).
+             */
+            readyForActivation: boolean;
             status: components["schemas"]["DealershipStatus"];
             /**
              * Version

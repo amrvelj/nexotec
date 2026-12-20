@@ -5,7 +5,8 @@ Activation is the manager's explicit step from `pending_onboarding` to
 `active` — never an automatic flip, and never a PATCH of `status` (KAN-712
 refuses that with `use_activation_procedure`). It needs:
 
-- every applicable checklist item complete (`services/setup_checklist.py`) —
+- every checklist item activation waits for complete (`services/setup_checklist.py`;
+  KAN-1267: only what a document needs, reminders may stay open) —
   no exception, not even for a Betrieb going live mid-month (Q4 A);
 - the current ToS and DPA accepted for the Betrieb
   (`services/legal_documents.py`);
@@ -73,7 +74,8 @@ def activate(db: Session, *, dealership: Dealership, actor_id: uuid.UUID) -> Dea
     Refused with 409 and a stable `details.reason`:
 
     - `dealership_not_pending` — the Betrieb is not `pending_onboarding`;
-    - `setup_checklist_incomplete` — `details.missing` lists the item codes;
+    - `setup_checklist_incomplete` — `details.missing` lists the codes of the items
+      activation waits for (KAN-1267: a reminder never refuses it);
     - `legal_documents_unavailable` — no current ToS or DPA is published;
     - `legal_documents_not_final` — production, and a current version is a draft;
     - `legal_acceptance_missing` — `details.documents` lists the types not accepted.
@@ -86,12 +88,12 @@ def activate(db: Session, *, dealership: Dealership, actor_id: uuid.UUID) -> Dea
             details={"reason": "dealership_not_pending", "currentStatus": dealership.status.value},
         )
     checklist = setup_checklist.derive(db, dealership)
-    if not checklist.complete:
+    if not checklist.ready_for_activation:
         raise ConflictError(
             "The setup checklist is not complete.",
             details={
                 "reason": "setup_checklist_incomplete",
-                "missing": [item.code for item in checklist.missing],
+                "missing": [item.code for item in checklist.missing_for_activation],
             },
         )
     versions = legal_documents.current_versions(db)
