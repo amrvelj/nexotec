@@ -14,7 +14,7 @@ from app.core.permissions import ModuleCode
 from app.core.setup_checklist import checklist_contributions
 from app.parts.services import master_data as lists
 from app.platform.administration.services import setup_checklist
-from app.platform.organisation.models.dealership import Dealership, DealershipStatus
+from app.platform.organisation.models.dealership import Dealership
 from tests import setup_checklist_support as s
 
 ITEM = "parts_article_groups"
