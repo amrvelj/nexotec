@@ -5,6 +5,11 @@
   "retry": "Retry",
   "loadingMore": "Loading…",
   "rowActionsLabel": "Row actions",
+  "rowMenuLink": {
+    "openInNewTab": "Open in new tab",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied"
+  },
   "selectAllLabel": "Select all",
   "selectRowLabel": "Select row: {{label}}",
   "moreActions": "More actions",

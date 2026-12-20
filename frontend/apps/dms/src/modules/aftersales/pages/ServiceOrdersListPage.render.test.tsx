@@ -251,6 +251,32 @@ describe('the workshop order list (KAN-810, D1)', () => {
     expect(await screen.findByText('order page order-1')).toBeInTheDocument()
   })
 
+  it('a row menu ends its navigate group in «In neuem Tab öffnen» and «Link kopieren» (FR-UI-05, KAN-947)', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    install()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await screen.findByRole('menu')
+    const names = screen.getAllByRole('menuitem').map((item) => item.textContent)
+    expect(names.slice(0, 3)).toEqual([
+      i18n.t('serviceOrder.actions.open'),
+      i18n.t('common.rowMenuLink.openInNewTab'),
+      i18n.t('common.rowMenuLink.copyLink'),
+    ])
+    await user.click(screen.getByRole('menuitem', { name: i18n.t('common.rowMenuLink.openInNewTab') }))
+    expect(open).toHaveBeenCalledWith('/aftersales/orders/order-1', '_blank', 'noopener')
+    open.mockRestore()
+
+    await user.click(menuButton)
+    await user.click(await screen.findByRole('menuitem', { name: i18n.t('common.rowMenuLink.copyLink') }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/aftersales/orders/order-1`)
+    expect(await screen.findByRole('menuitem', { name: i18n.t('common.rowMenuLink.linkCopied') })).toBeInTheDocument()
+  })
+
   it('a cancelled order’s «Auftrag stornieren» is disabled with its reason', async () => {
     const user = userEvent.setup()
     install()

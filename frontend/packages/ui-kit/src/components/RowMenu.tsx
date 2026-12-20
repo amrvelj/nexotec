@@ -1,6 +1,6 @@
-import { forwardRef, Fragment, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, Fragment, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Menu } from "@mantine/core";
-import { MoreHorizontal } from "lucide-react";
+import { Check, ExternalLink, Link as LinkIcon, MoreHorizontal } from "lucide-react";
 import { radius, semantic, slate } from "../tokens";
 import { EDIT_SHORTCUT_ATTRIBUTE, EDIT_SHORTCUT_EVENT } from "../shell/shortcuts";
 
@@ -34,9 +34,25 @@ export interface RowMenuGroups {
   destructive?: RowMenuAction[];
 }
 
+/** The texts of the two link items, in the UI language (the kit ships none, KAN-422). */
+export interface RowMenuLinkLabels {
+  openInNewTab: string;
+  copyLink: string;
+  /** Shown in place of `copyLink` once the link is on the clipboard, before the menu closes. */
+  linkCopied: string;
+}
+
+/** § FR-UI-05 (KAN-947) — the row's own URL. Given, the navigate group ends in «In neuem Tab
+ * öffnen» and «Link kopieren», after the caller's own navigate items («Öffnen»). */
+export interface RowMenuLink {
+  href: string;
+  labels: RowMenuLinkLabels;
+}
+
 export interface RowMenuProps {
   groups: RowMenuGroups;
   ariaLabel: string;
+  link?: RowMenuLink;
   /** Defaults to the grid's own `⋯` icon-button trigger. A detail screen's
    * overflow (§ ADR-061: "one primary, one alternative, and an overflow
    * carrying the entity's full row menu") passes its own trigger here —
@@ -47,10 +63,58 @@ export interface RowMenuProps {
 
 const GROUP_ORDER: (keyof RowMenuGroups)[] = ["navigate", "edit", "createFrom", "exportPrint", "destructive"];
 
-export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
-  const sections = GROUP_ORDER.map((key) => ({ key, actions: groups[key] ?? [], destructive: key === "destructive" })).filter(
-    (section) => section.actions.length > 0
-  );
+/** How long «Link kopiert» stays on screen before the menu closes. */
+const COPIED_FEEDBACK_MS = 1200;
+
+type MenuEntry = RowMenuAction & { key: string; keepOpen?: boolean };
+
+export function RowMenu({ groups, ariaLabel, trigger, link }: RowMenuProps) {
+  const [opened, setOpened] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
+  const onOpenedChange = (next: boolean) => {
+    setOpened(next);
+    if (!next) {
+      clearTimeout(closeTimer.current);
+      setCopied(false);
+    }
+  };
+  const copyLink = (href: string) => {
+    const absolute = new URL(href, window.location.href).href;
+    const close = () => onOpenedChange(false);
+    // The clipboard needs a secure context; without one there is nothing to confirm.
+    if (!navigator.clipboard) return close();
+    navigator.clipboard.writeText(absolute).then(
+      () => {
+        setCopied(true);
+        closeTimer.current = setTimeout(close, COPIED_FEEDBACK_MS);
+      },
+      close
+    );
+  };
+
+  const linkEntries: MenuEntry[] = link
+    ? [
+        {
+          key: "__openInNewTab",
+          label: link.labels.openInNewTab,
+          icon: <ExternalLink size={16} />,
+          onClick: () => void window.open(link.href, "_blank", "noopener"),
+        },
+        {
+          key: "__copyLink",
+          label: copied ? link.labels.linkCopied : link.labels.copyLink,
+          icon: copied ? <Check size={16} /> : <LinkIcon size={16} />,
+          onClick: () => copyLink(link.href),
+          keepOpen: true,
+        },
+      ]
+    : [];
+  const sections = GROUP_ORDER.map((key) => {
+    const own: MenuEntry[] = (groups[key] ?? []).map((action) => ({ ...action, key: action.label }));
+    return { key, actions: key === "navigate" ? [...own, ...linkEntries] : own, destructive: key === "destructive" };
+  }).filter((section) => section.actions.length > 0);
 
   // § Keyboard, `E` (KAN-946): «edit the focused row / record» is this menu's action marked
   // `shortcut: "edit"`, when enabled — the shell asks the focused row's menu, else the record header's.
@@ -70,7 +134,7 @@ export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
   return (
     <>
       {hasEdit && <span ref={editRef} hidden {...{ [EDIT_SHORTCUT_ATTRIBUTE]: "" }} />}
-      <Menu shadow="md" width={220} position="bottom-end" withinPortal>
+      <Menu shadow="md" width={220} position="bottom-end" withinPortal opened={opened} onChange={onOpenedChange}>
       <Menu.Target>{trigger ?? <DefaultTrigger ariaLabel={ariaLabel} />}</Menu.Target>
       {/* React events bubble through the portal: an item's click, Enter or
           Space must not also reach a row that activates on them (KAN-252). */}
@@ -85,8 +149,9 @@ export function RowMenu({ groups, ariaLabel, trigger }: RowMenuProps) {
             {index > 0 && <Menu.Divider />}
             {section.actions.map((action) => (
               <Menu.Item
-                key={action.label}
+                key={action.key}
                 leftSection={action.icon}
+                closeMenuOnClick={action.keepOpen ? false : undefined}
                 disabled={action.disabled}
                 onClick={action.disabled ? undefined : action.onClick}
                 color={section.destructive ? "red" : undefined}

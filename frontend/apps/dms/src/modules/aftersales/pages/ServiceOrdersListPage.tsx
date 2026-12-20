@@ -31,6 +31,7 @@ import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
@@ -82,6 +83,7 @@ export function ServiceOrdersListPage() {
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('service_orders')
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
@@ -449,6 +451,7 @@ export function ServiceOrdersListPage() {
               </Button>
             ),
           }}
+          rowMenuLinkLabels={rowMenuLinkLabels}
           rowActions={(row) =>
             buildServiceOrderRowMenu(t, row, {
               onOpen: () => navigate(serviceOrderHref(row.id)),
