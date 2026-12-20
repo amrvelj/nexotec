@@ -492,9 +492,9 @@ export function DetailsTab({
               <KeyValueRow
                 label={t(
                   item.supplierIsVatRegistered === true
-                    ? 'stockDetail.purchase.fields.purchasePriceNet'
+                    ? 'stockDetail.purchase.fields.purchasePriceFromVatSupplier'
                     : item.supplierIsVatRegistered === false
-                      ? 'stockDetail.purchase.fields.purchasePricePaid'
+                      ? 'stockDetail.purchase.fields.purchasePriceFromOtherSeller'
                       : 'stockDetail.purchase.fields.purchasePrice',
                 )}
               >

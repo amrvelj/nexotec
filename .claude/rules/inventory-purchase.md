@@ -33,6 +33,11 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   stored with `supplier_label` (three-column pattern; nightly `inventory.supplier_labels`, merge consumer
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
+- **The price is stored as typed** (ADR-380 (3), KAN-1261): from a supplier who charges VAT it is typed without VAT
+  («Einkaufspreis ohne MWST» while «Lieferant ist MWST-pflichtig» is ticked, «Einkaufspreis (bezahlt)» otherwise; keys
+  `purchasePriceFromVatSupplier` / `…FromOtherSeller`, one stored `purchasePrice`), so the cost basis is net; Stock
+  stores no VAT. A dealer under margin taxation is VAT-registered and prefills the tick (ADR-380 (7);
+  `tests/cross_context/test_kan1261_purchase_price_basis.py`).
 - **«Einkauf stornieren» reverses it** (`stock_acquisition`, If-Match, a required reason), in one
   transaction: one negated counter-entry per purchase entry not yet reversed — its `einstandspreis`, its
   «Nebenkosten» `landed_cost` line (KAN-920), a hand-booked `einstandspreis` from before — each keyed

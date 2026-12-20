@@ -396,7 +396,7 @@ export function RecordPurchaseDialog({
           </Stack>
           <ChfInput
             label={t(
-              supplierIsVatRegistered ? 'stockDetail.purchase.fields.purchasePriceNet' : 'stockDetail.purchase.fields.purchasePricePaid',
+              supplierIsVatRegistered ? 'stockDetail.purchase.fields.purchasePriceFromVatSupplier' : 'stockDetail.purchase.fields.purchasePriceFromOtherSeller',
             )}
             value={purchasePrice}
             onChange={(v) => setPurchasePrice(asAmount(v))}

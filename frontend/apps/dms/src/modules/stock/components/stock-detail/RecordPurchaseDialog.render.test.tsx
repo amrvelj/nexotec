@@ -65,7 +65,7 @@ describe('RecordPurchaseDialog — a refusal in the UI language (KAN-437)', () =
 
     const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '18000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '18000' } })
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('apiRefusal.forbidden'))
@@ -84,7 +84,7 @@ describe('RecordPurchaseDialog — a pipeline item is bought with its VIN (KAN-4
   const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
   const fillPurchase = async () => {
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
   }
   const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
 
@@ -195,7 +195,7 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
     renderWithProviders(<RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
     fireEvent.change(field('stockDetail.purchase.fields.vin'), { target: { value: typed } })
     fireEvent.click(submitButton())
 
@@ -208,7 +208,7 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    const price = field('stockDetail.purchase.fields.purchasePricePaid') as HTMLInputElement
+    const price = field('stockDetail.purchase.fields.purchasePriceFromOtherSeller') as HTMLInputElement
     fireEvent.change(price, { target: { value: typed } })
     fireEvent.blur(price)
     fireEvent.click(submitButton())
@@ -224,7 +224,7 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
     fireEvent.change(field('stockDetail.purchase.fields.additionalCosts'), { target: { value: '650' } })
     fireEvent.click(submitButton())
 
@@ -237,7 +237,7 @@ describe('RecordPurchaseDialog — the VIN and the price are checked at the fiel
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
     fireEvent.change(field('stockDetail.purchase.fields.additionalCosts'), { target: { value: '-50' } })
     fireEvent.click(submitButton())
 
@@ -258,7 +258,7 @@ describe('RecordPurchaseDialog — an implausible price asks for confirmation (K
     renderWithProviders(<RecordPurchaseDialog opened listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '5490055900' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '5490055900' } })
     fireEvent.click(submitButton())
 
     const question = await screen.findByTestId('price-check')
@@ -280,7 +280,7 @@ describe('RecordPurchaseDialog — an implausible price asks for confirmation (K
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '120' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '120' } })
     fireEvent.click(submitButton())
 
     expect((await screen.findByTestId('price-check')).textContent).toBe(
@@ -293,7 +293,7 @@ describe('RecordPurchaseDialog — an implausible price asks for confirmation (K
     renderWithProviders(<RecordPurchaseDialog opened listPrice="25000.00" onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '9000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '9000' } })
     fireEvent.click(submitButton())
 
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
@@ -352,7 +352,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
 
     expect(screen.queryByRole('textbox', { name: (n) => n === i18n.t('stockDetail.purchase.fields.supplierName') })).toBeNull()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
     // KAN-847: without a supplier the submit says so and sends nothing.
     fireEvent.click(submitButton())
     expect(await screen.findByText(i18n.t('stockDetail.purchase.missing.supplier'))).toBeInTheDocument()
@@ -395,7 +395,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
     await pickSupplier(customerOnly)
     expect(screen.getByText(i18n.t('stockDetail.purchase.supplier.roleWillBeAdded'))).toBeInTheDocument()
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
     fireEvent.click(submitButton())
 
     await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
@@ -425,7 +425,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
 
     await pickSupplier(customerOnly)
-    fireEvent.change(field('stockDetail.purchase.fields.purchasePricePaid'), { target: { value: '8000' } })
+    fireEvent.change(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), { target: { value: '8000' } })
     fireEvent.click(submitButton())
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t('apiRefusal.staleVersion'))
     expect(onSubmit).not.toHaveBeenCalled()
@@ -514,15 +514,15 @@ describe('RecordPurchaseDialog — the price says whether it is with or without 
     renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
     const tick = screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })
 
-    expect(priceLabelled('purchasePricePaid')).toBeInTheDocument()
-    expect(priceLabelled('purchasePriceNet')).toBeNull()
+    expect(priceLabelled('purchasePriceFromOtherSeller')).toBeInTheDocument()
+    expect(priceLabelled('purchasePriceFromVatSupplier')).toBeNull()
 
     fireEvent.click(tick)
-    expect(priceLabelled('purchasePriceNet')).toBeInTheDocument()
-    expect(priceLabelled('purchasePricePaid')).toBeNull()
+    expect(priceLabelled('purchasePriceFromVatSupplier')).toBeInTheDocument()
+    expect(priceLabelled('purchasePriceFromOtherSeller')).toBeNull()
 
     fireEvent.click(tick)
-    expect(priceLabelled('purchasePricePaid')).toBeInTheDocument()
+    expect(priceLabelled('purchasePriceFromOtherSeller')).toBeInTheDocument()
   })
 
   it('sends the number as typed with the tick on: the net price is the purchase price', async () => {
@@ -531,7 +531,7 @@ describe('RecordPurchaseDialog — the price says whether it is with or without 
     await pickSupplier()
     const tick = screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })
     if (!(tick as HTMLInputElement).checked) fireEvent.click(tick)
-    fireEvent.change(priceLabelled('purchasePriceNet')!, { target: { value: '18500' } })
+    fireEvent.change(priceLabelled('purchasePriceFromVatSupplier')!, { target: { value: '18500' } })
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())
