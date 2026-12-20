@@ -86,12 +86,20 @@ def _checklist_read(db: Session, dealership: Dealership, *, language: str | None
         status=dealership.status,
         complete=checklist.complete,
         items=[
-            SetupChecklistItemRead(code=item.code, complete=item.complete, blocks=item.blocks, link=item.link)
+            SetupChecklistItemRead(
+                code=item.code,
+                complete=item.complete,
+                blocks=item.blocks,
+                link=item.link,
+                required_for_activation=item.required_for_activation,
+                refuses_its_use=item.refuses_its_use,
+            )
             for item in checklist.items
         ],
         legal_acceptance=acceptance_due(state, language),
         legal_documents_final=final,
-        may_activate=checklist.complete and state.complete_set and not state.is_due and final,
+        ready_for_activation=checklist.ready_for_activation,
+        may_activate=checklist.ready_for_activation and state.complete_set and not state.is_due and final,
         number_ranges_confirmed_at=confirmation.confirmed_at if confirmation else None,
         version=dealership.version,
     )

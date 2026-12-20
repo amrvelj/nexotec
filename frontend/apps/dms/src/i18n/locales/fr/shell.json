@@ -115,5 +115,21 @@
       "ctrlEnter": "Ctrl+Entrée",
       "space": "Espace"
     }
+  },
+  "newMenu": {
+    "button": "Nouveau",
+    "label": "Créer",
+    "groups": {
+      "sales": "Vente",
+      "vehiclesAndContacts": "Véhicules et contacts",
+      "work": "Travail"
+    },
+    "choices": {
+      "offer": "Offre",
+      "valuation": "Évaluer une reprise",
+      "stockVehicle": "Véhicule en stock",
+      "contact": "Contact",
+      "serviceOrder": "Ordre d'atelier"
+    }
   }
 }

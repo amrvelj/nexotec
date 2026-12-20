@@ -38,13 +38,18 @@ class ChecklistContribution:
     applies_to_modules: frozenset[str]
     # The action an incomplete item refuses after activation — one of
     # platform's `BlockedAction` values (`marketplace_publishing`), or None
-    # when the item blocks activation only.
+    # when it names none (a contributed item never holds activation back:
+    # KAN-1267, ADR-380 (10) — it is a reminder).
     blocks: str | None
     # The SPA path that fixes it (`/administration/publishing`).
     link: str
     # Whether the item is complete for the Betrieb, read from the owner's data
     # on the caller's session. Must not write.
     is_complete: Callable[[Session, uuid.UUID], bool]
+    # KAN-1267: True when, though `blocks` names no action, the owner's own work refuses
+    # without the item (Parts creates no article without a group) — the checklist then
+    # says so instead of «blocks nothing».
+    refuses_its_use: bool = False
 
 
 _contributions: dict[str, ChecklistContribution] = {}

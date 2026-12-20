@@ -50,9 +50,13 @@ platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administratio
   `platform.dealership.onboarded` row — 409 `uid_already_onboarded`; texts, template and MFA-on
   come from the platform defaults. Screen: `/platform/onboarding` (five steps).
   `POST /v1/dealerships` is deprecated in OpenAPI.
-- **Activation gate (D-A-21) — built (KAN-214):** `pending_onboarding` until every applicable
-  item of the derived checklist (`administration/services/setup_checklist.py`, no stored ticks) is
-  done and the manager accepted the current ToS and DPA (D-A-34); `POST /v1/dealerships/{id}/activation`
+- **Activation gate (D-A-21) — built (KAN-214):** `pending_onboarding` until every item of the
+  derived checklist (`administration/services/setup_checklist.py`, no stored ticks) that activation
+  waits for is done — only what a document needs: `vat_and_rounding`, `bank_account`, `number_ranges`,
+  `labour_rates` (with Aftersales; ADR-380 (10), KAN-1267, `requiredForActivation`) — and the manager
+  accepted the current ToS and DPA (D-A-34). Every other item (logo, opening hours, users, article
+  groups, the settings-store items) is a reminder: «Kann warten» on the checklist, listed with its link
+  above «Betrieb aktivieren» and after activation; `POST /v1/dealerships/{id}/activation`
   freezes the ranges, sets `active` + `activated_at` and publishes `platform.dealership.activated`.
   Until then `session_guard` 404s every non-administration route. After activation a missing item
   blocks at most its own action (`platform.public.require_setup_item_for`) — an item may block
@@ -119,7 +123,3 @@ dead-lettered (→ Integrationen) or whose images Google refused (→ Veröffent
 degradation (`status_item_state`, under a per-Betrieb advisory lock): a warning the source really
 announced is exempt, the move to blocked never; an unavailable source keeps its rows, its own
 blocked item announced once (ADR-180).
-- **Ruled, not built (ADR-380 (10); Anto, 2026-12-10, «Only what a document needs»; changes D-A-21):**
-  activation waits only for `vat_and_rounding`, `bank_account`, `number_ranges`, `labour_rates` and the
-  ToS/DPA; every other item becomes a reminder («Kann warten») that blocks only its own action (KAN-1267).
-  Until it ships, the activation gate above holds.

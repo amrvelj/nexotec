@@ -33,6 +33,11 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   stored with `supplier_label` (three-column pattern; nightly `inventory.supplier_labels`, merge consumer
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
+- **The price is stored as typed** (ADR-380 (3), KAN-1261): from a supplier who charges VAT it is typed without VAT
+  («Einkaufspreis ohne MWST» while «Lieferant ist MWST-pflichtig» is ticked, «Einkaufspreis (bezahlt)» otherwise; keys
+  `purchasePriceFromVatSupplier` / `…FromOtherSeller`, one stored `purchasePrice`), so the cost basis is net; Stock
+  stores no VAT. A dealer under margin taxation is VAT-registered and prefills the tick (ADR-380 (7);
+  `tests/cross_context/test_kan1261_purchase_price_basis.py`).
 - **«Einkauf stornieren» reverses it** (`stock_acquisition`, If-Match, a required reason), in one
   transaction: one negated counter-entry per purchase entry not yet reversed — its `einstandspreis`, its
   «Nebenkosten» `landed_cost` line (KAN-920), a hand-booked `einstandspreis` from before — each keyed
@@ -77,8 +82,7 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   the number (Anto, 2026-11-14, `inventory-vin-correction.md`). Stock counts an ISO VIN
   once per Betrieb (`uq_stock_item_tenant_id_iso_vin_in_stock`) and a chassis-number car once by its
   record (`uq_stock_item_tenant_id_chassis_vehicle_in_stock`): two makes may share a number.
-- **Ruled, not built (ADR-380 (3), (4), (5), (7); Anto, 2026-12-10):** the purchase starts on the car's
-  own page, never from a search page, and the take-in never continues into it (KAN-1263); from a supplier
-  who charges VAT the price is typed without VAT, so the cost basis is net (KAN-1261); a dealer under margin
-  taxation counts as «MWST-pflichtig»; a private seller stays a plain contact without the supplier role
-  (KAN-1262) — until then `supplier_role_missing` above holds.
+- **Ruled, not built (ADR-380 (4), (5); Anto, 2026-12-10):** the purchase starts on the car's
+  own page, never from a search page, and the take-in never continues into it (KAN-1263); a private seller
+  stays a plain contact without the supplier role (KAN-1262) — until then `supplier_role_missing` above holds.
+  (ADR-380 (3) and (7), the price as typed, are built: above, KAN-1261.)

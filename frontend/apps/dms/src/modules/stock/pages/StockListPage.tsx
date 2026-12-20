@@ -486,7 +486,7 @@ export function StockListPage() {
         <Title order={2}>{t('stockList.title')}</Title>
         <Group gap="sm">
           <ScopeSwitchMenu scope={scope} onScopeChange={setScope} />
-          {canAddVehicle && <AddToPipelineButton />}
+          {canAddVehicle && <AddToPipelineButton answersCreateRequest />}
         </Group>
       </Group>
 

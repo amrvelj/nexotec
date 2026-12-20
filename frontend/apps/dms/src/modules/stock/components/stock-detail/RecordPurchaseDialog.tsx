@@ -100,6 +100,12 @@ interface RecordPurchaseDialogProps {
  * the server's rule); the user may change it, and the server audits the
  * override.
  *
+ * KAN-1261 (ADR-380 (3); Anto, 2026-12-10): from a supplier who charges VAT
+ * the price is typed without VAT, so the field reads «Einkaufspreis ohne MWST»
+ * while «Lieferant ist MWST-pflichtig» is ticked and «Einkaufspreis (bezahlt)»
+ * otherwise; the label follows the tick at once. The number is sent as typed:
+ * it is the Einstandspreis and the margin's cost basis (ADR-254).
+ *
  * KAN-920: the VIN and the price are checked here, with a message at the
  * field, as the server checks them (422): a VIN is 17 characters
  * (`normalisedVin`), or the chassis number of a pre-1981 car, which is bought
@@ -389,7 +395,9 @@ export function RecordPurchaseDialog({
             )}
           </Stack>
           <ChfInput
-            label={t('stockDetail.purchase.fields.purchasePrice')}
+            label={t(
+              supplierIsVatRegistered ? 'stockDetail.purchase.fields.purchasePriceFromVatSupplier' : 'stockDetail.purchase.fields.purchasePriceFromOtherSeller',
+            )}
             value={purchasePrice}
             onChange={(v) => setPurchasePrice(asAmount(v))}
             error={missing.error('purchasePrice')}

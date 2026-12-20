@@ -19083,7 +19083,7 @@ export interface components {
             /**
              * Purchaseprice
              * Format: decimal
-             * @description The Einstandspreis, gross CHF. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
+             * @description The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; ADR-380 (3), KAN-1261), else the price paid. It is the margin's cost basis as it stands. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
              */
             purchasePrice: string;
             /**
@@ -20154,7 +20154,7 @@ export interface components {
         SetupChecklistItemRead: {
             /**
              * Blocks
-             * @description What an incomplete item refuses once the Betrieb is active; null = it blocks activation only, and once active the daily job only notifies the managers.
+             * @description What an incomplete item refuses once the Betrieb is active; null = nothing, and once active the daily job only notifies the managers.
              */
             blocks: string | null;
             /**
@@ -20169,10 +20169,24 @@ export interface components {
              * @description The SPA path that completes the item.
              */
             link: string;
+            /**
+             * Refusesitsuse
+             * @description KAN-1267: a setting whose «not set» makes its own area refuse the work that reads it (the planner's grid and slot, P7), though `blocks` names no action — the checklist says so instead of «blocks nothing».
+             * @default false
+             */
+            refusesItsUse?: boolean;
+            /**
+             * Requiredforactivation
+             * @description KAN-1267 (ADR-380 (10)): true for what a document needs — vat_and_rounding, bank_account, number_ranges, labour_rates — which activation waits for; false for a reminder («Kann warten»), which never holds activation back.
+             */
+            requiredForActivation: boolean;
         };
         /** SetupChecklistRead */
         SetupChecklistRead: {
-            /** Complete */
+            /**
+             * Complete
+             * @description Every item complete, reminders included.
+             */
             complete: boolean;
             /**
              * Dealershipid
@@ -20189,11 +20203,16 @@ export interface components {
             legalDocumentsFinal: boolean;
             /**
              * Mayactivate
-             * @description Every item complete, both documents accepted, and the texts final enough.
+             * @description Every item activation waits for complete, both documents accepted, and the texts final enough.
              */
             mayActivate: boolean;
             /** Numberrangesconfirmedat */
             numberRangesConfirmedAt: string | null;
+            /**
+             * Readyforactivation
+             * @description Every item activation waits for is complete; reminders may be open (KAN-1267).
+             */
+            readyForActivation: boolean;
             status: components["schemas"]["DealershipStatus"];
             /**
              * Version

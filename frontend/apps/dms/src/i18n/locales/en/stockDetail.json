@@ -63,6 +63,8 @@
       "supplierName": "Supplier",
       "supplierIsVatRegistered": "Supplier is VAT-registered",
       "purchasePrice": "Purchase price",
+      "purchasePriceFromVatSupplier": "Purchase price excl. VAT",
+      "purchasePriceFromOtherSeller": "Purchase price (paid)",
       "purchaseDate": "Purchase date",
       "purchaseInvoiceRef": "Invoice reference",
       "vin": "VIN",

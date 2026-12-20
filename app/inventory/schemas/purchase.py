@@ -27,7 +27,11 @@ class RecordPurchaseRequest(CamelModel):
         )
     )
     purchase_price: DecimalStr = Field(
-        description="The Einstandspreis, gross CHF. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`)."
+        description=(
+            "The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; "
+            "ADR-380 (3), KAN-1261), else the price paid. It is the margin's cost basis as it stands. KAN-920: above "
+            "zero (422 `price_not_positive`, `field: purchasePrice`)."
+        )
     )
     purchase_date: dt.date
     purchase_invoice_ref: str | None = None

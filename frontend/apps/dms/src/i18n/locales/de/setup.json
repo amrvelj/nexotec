@@ -50,7 +50,9 @@
     "activation": "Sperrt die Aktivierung",
     "invoice_issue": "Fehlt er nach der Aktivierung, sind Rechnungen gesperrt",
     "numbered_document": "Fehlt er nach der Aktivierung, sind nummerierte Dokumente gesperrt",
-    "marketplace_publishing": "Fehlt er nach der Aktivierung, ist die Veröffentlichung auf Marktplätzen gesperrt"
+    "marketplace_publishing": "Fehlt er nach der Aktivierung, ist die Veröffentlichung auf Marktplätzen gesperrt",
+    "nothing": "Sperrt nichts",
+    "ownUse": "Fehlt er nach der Aktivierung, verweigert sein Bereich die Arbeit, die ihn braucht"
   },
   "legal": {
     "title": "Nutzungsbedingungen und Auftragsverarbeitung",
@@ -64,7 +66,7 @@
   },
   "activate": {
     "button": "Betrieb aktivieren",
-    "incomplete": "Erledigen Sie zuerst alle Punkte der Checkliste.",
+    "incomplete": "Erledigen Sie zuerst die Punkte, auf die die Aktivierung wartet.",
     "title": "Betrieb aktivieren",
     "intro": "Lesen Sie die beiden Dokumente und akzeptieren Sie sie im Namen des Betriebs.",
     "accept": "Ich habe «{{title}}» (Version {{version}}) gelesen und akzeptiere sie im Namen des Betriebs.",
@@ -134,5 +136,10 @@
   },
   "settingItem": {
     "description": "Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts gilt dort, erfüllt diesen Punkt aber nicht."
+  },
+  "canWait": "Kann warten",
+  "reminders": {
+    "title": "Kann warten",
+    "intro": "Diese Punkte halten die Aktivierung nicht auf. Erledigen Sie sie, wenn Sie dazu kommen:"
   }
 }

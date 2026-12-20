@@ -22,6 +22,9 @@ const LINKS: Record<string, string> = {
   users: '/administration/users',
 }
 
+// KAN-1267 (ADR-380 (10)): activation waits only for what a document needs.
+const REQUIRED = ['vat_and_rounding', 'bank_account', 'number_ranges', 'labour_rates']
+
 const summary = (documentType: 'tos' | 'dpa') => ({
   id: `doc-${documentType}`,
   documentType,
@@ -36,7 +39,14 @@ const checklist = (overrides: Record<string, unknown> = {}, open: string[] = [])
   dealershipId: 'dealership-1',
   status: 'pending_onboarding',
   complete: open.length === 0,
-  items: ITEMS.map((code) => ({ code, complete: !open.includes(code), blocks: null, link: LINKS[code] })),
+  readyForActivation: !open.some((code) => REQUIRED.includes(code)),
+  items: ITEMS.map((code) => ({
+    code,
+    complete: !open.includes(code),
+    blocks: null,
+    link: LINKS[code],
+    requiredForActivation: REQUIRED.includes(code),
+  })),
   legalAcceptance: { documents: [summary('dpa'), summary('tos')], dueBy: '2026-12-14', held: false },
   legalDocumentsFinal: true,
   mayActivate: false,
@@ -155,7 +165,15 @@ describe('SetupChecklistPage (KAN-214)', () => {
       checklist(
         {
           status: 'active',
-          items: [{ code: 'location_opening_hours', complete: false, blocks: 'marketplace_publishing', link: '/administration/locations' }],
+          items: [
+            {
+              code: 'location_opening_hours',
+              complete: false,
+              blocks: 'marketplace_publishing',
+              link: '/administration/locations',
+              requiredForActivation: false,
+            },
+          ],
           legalAcceptance: { documents: [], dueBy: null, held: false },
         },
         ['location_opening_hours'],
@@ -172,7 +190,9 @@ describe('SetupChecklistPage (KAN-214)', () => {
     install(
       checklist(
         {
-          items: [{ code: 'testarea.wait_minutes', complete: false, blocks: null, link: '/administration/settings/testarea' }],
+          items: [
+            { code: 'testarea.wait_minutes', complete: false, blocks: null, link: '/administration/settings/testarea', requiredForActivation: false },
+          ],
         },
         ['testarea.wait_minutes'],
       ),
@@ -184,10 +204,87 @@ describe('SetupChecklistPage (KAN-214)', () => {
     expect(
       within(row).getByText('Die Einstellung hat einen Wert für den Betrieb. Ein Wert eines Standorts gilt dort, erfüllt diesen Punkt aber nicht.'),
     ).toBeInTheDocument()
-    expect(within(row).getByText(i18n.t('setup.missing'))).toBeInTheDocument()
+    // KAN-1267: a setting item is a reminder — it can wait, and says it blocks nothing.
+    expect(within(row).getByText(i18n.t('setup.canWait'))).toBeInTheDocument()
+    expect(within(row).getByText(i18n.t('setup.blocks.nothing'))).toBeInTheDocument()
     expect(within(row).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute(
       'href',
       '/administration/settings/testarea',
     )
+  })
+})
+
+// KAN-1267 (ADR-380 (10); Anto, 2026-12-10, «Only what a document needs»): logo, opening hours
+// and the rest are reminders — «Kann warten», listed with their links, never holding activation back.
+describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
+  it('offers «Betrieb aktivieren» with logo and opening hours open, each marked «Kann warten» and listed', async () => {
+    install(checklist({}, ['branding', 'location_opening_hours']))
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+
+    const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
+    for (const code of ['branding', 'location_opening_hours']) {
+      const row = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t(`setup.items.${code}.title`)) })
+      expect(within(row).getByText(i18n.t('setup.canWait'))).toBeInTheDocument()
+      expect(within(row).queryByText(i18n.t('setup.blocks.activation'))).not.toBeInTheDocument()
+    }
+    const vat = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.vat_and_rounding.title')) })
+    expect(within(vat).getByText(i18n.t('setup.blocks.activation'))).toBeInTheDocument()
+
+    const reminders = screen.getByRole('region', { name: i18n.t('setup.reminders.title') })
+    expect(within(reminders).getByText(i18n.t('setup.items.branding.title'))).toBeInTheDocument()
+    expect(within(reminders).getByText(i18n.t('setup.items.location_opening_hours.title'))).toBeInTheDocument()
+    expect(within(reminders).getAllByRole('link', { name: i18n.t('setup.open') }).map((a) => a.getAttribute('href'))).toEqual([
+      '/administration/branding',
+      '/administration/locations',
+    ])
+    expect(screen.getByRole('button', { name: i18n.t('setup.activate.button') })).toBeEnabled()
+    expect(screen.queryByText(i18n.t('setup.activate.incomplete'))).not.toBeInTheDocument()
+  })
+
+  it('holds activation back while an item a document needs is open, whatever can wait', async () => {
+    install(checklist({}, ['branding', 'bank_account']))
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+
+    const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
+    const bank = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.bank_account.title')) })
+    expect(within(bank).getByText(i18n.t('setup.missing'))).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: i18n.t('setup.activate.button') })).toBeDisabled()
+    expect(screen.getByText(i18n.t('setup.activate.incomplete'))).toBeInTheDocument()
+  })
+
+  it('says that a setting its area refuses to work without blocks that work, never «Sperrt nichts»', async () => {
+    i18n.addResource('de', 'translation', 'settings.keys.planning.grid_minutes.label', 'Planungsraster')
+    install(
+      checklist(
+        {
+          items: [
+            {
+              code: 'planning.grid_minutes',
+              complete: false,
+              blocks: null,
+              link: '/administration/settings/planning',
+              requiredForActivation: false,
+              refusesItsUse: true,
+            },
+          ],
+        },
+        ['planning.grid_minutes'],
+      ),
+    )
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
+    const row = within(table).getByRole('row', { name: (n) => n.startsWith('Planungsraster') })
+    expect(within(row).getByText(i18n.t('setup.blocks.ownUse'))).toBeInTheDocument()
+    expect(within(row).queryByText(i18n.t('setup.blocks.nothing'))).not.toBeInTheDocument()
+  })
+
+  it('an active Betrieb lists its open reminders with their links', async () => {
+    install(checklist({ status: 'active', legalAcceptance: { documents: [], dueBy: null, held: false } }, ['branding']))
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+
+    const reminders = await screen.findByRole('region', { name: i18n.t('setup.reminders.title') })
+    expect(within(reminders).getByText(i18n.t('setup.items.branding.title'))).toBeInTheDocument()
+    expect(within(reminders).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/branding')
+    expect(screen.getByText(i18n.t('setup.activeNotice'))).toBeInTheDocument()
   })
 })

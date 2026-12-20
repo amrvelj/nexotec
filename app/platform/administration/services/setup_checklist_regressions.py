@@ -8,6 +8,10 @@ Betrieb gets one `administration.checklist_item_regressed` notification —
 one per regression, not one per night. An item complete again closes its
 open row (`resolved_at`); breaking it again later is a new regression.
 
+Since KAN-1267 (ADR-380 (10)) a Betrieb may be activated with reminders open
+(logo, opening hours, …): the first night tells each one once, the same way —
+the notice reads «Ein Punkt der Einrichtung ist offen», true for a reminder too.
+
 The action the item blocks is refused meanwhile by the module that runs it
 (`platform.public.require_setup_item_for`), whether or not the job has run:
 the job only tells the managers. Raised by platform itself, so `notify`

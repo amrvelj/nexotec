@@ -334,7 +334,7 @@ export function ValuationsListPage() {
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('valuationsList.title')}</Title>
-        <NewValuationButton />
+        <NewValuationButton answersCreateRequest />
       </Group>
 
       {actionError && (

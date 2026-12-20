@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { ConfiguratorOverlay } from '../../vehicle'
+import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 
 /**
  * C-F (KAN-10, FR-C-14) — "From the Valuation list, New valuation": the
@@ -9,7 +10,7 @@ import { ConfiguratorOverlay } from '../../vehicle'
  * only**. The captured configuration then travels to `/valuations/new`,
  * whose dialog opens prefilled with it.
  */
-export function NewValuationButton() {
+export function NewValuationButton({ answersCreateRequest = false }: { answersCreateRequest?: boolean } = {}) {
   const { t } = useTranslation()
   const overlay = useOverlay()
   const navigate = useNavigate()
@@ -28,6 +29,10 @@ export function NewValuationButton() {
         />
       ),
     })
+
+  // KAN-1259: «+ Neu» › «Eintausch bewerten» opens this same flow on the list.
+  // The list renders this button twice (header, empty state); the header's answers.
+  useOpenOnCreateRequest(open, answersCreateRequest)
 
   return <PrimaryActionButton onClick={open}>{t('valuationsList.newValuation')}</PrimaryActionButton>
 }

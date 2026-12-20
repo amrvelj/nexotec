@@ -50,7 +50,9 @@
     "activation": "Blocca l'attivazione",
     "invoice_issue": "Se manca dopo l'attivazione, le fatture sono bloccate",
     "numbered_document": "Se manca dopo l'attivazione, i documenti numerati sono bloccati",
-    "marketplace_publishing": "Se manca dopo l'attivazione, la pubblicazione sui portali è bloccata"
+    "marketplace_publishing": "Se manca dopo l'attivazione, la pubblicazione sui portali è bloccata",
+    "nothing": "Non blocca nulla",
+    "ownUse": "Se manca dopo l'attivazione, il suo ambito rifiuta il lavoro che ne ha bisogno"
   },
   "legal": {
     "title": "Condizioni d'uso e trattamento dei dati",
@@ -64,7 +66,7 @@
   },
   "activate": {
     "button": "Attiva l'azienda",
-    "incomplete": "Completi prima tutti i punti della lista di controllo.",
+    "incomplete": "Completi prima i punti che l'attivazione attende.",
     "title": "Attiva l'azienda",
     "intro": "Legga i due documenti e li accetti a nome dell'azienda.",
     "accept": "Ho letto «{{title}}» (versione {{version}}) e lo accetto a nome dell'azienda.",
@@ -134,5 +136,10 @@
   },
   "settingItem": {
     "description": "L'impostazione ha un valore per l'azienda. Il valore di una sede vale per quella sede, ma non completa questo punto."
+  },
+  "canWait": "Può attendere",
+  "reminders": {
+    "title": "Può attendere",
+    "intro": "Questi punti non trattengono l'attivazione. Li completi quando può:"
   }
 }
