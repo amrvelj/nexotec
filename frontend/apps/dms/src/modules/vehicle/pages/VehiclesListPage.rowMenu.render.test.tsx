@@ -118,6 +118,9 @@ describe('Vehicles list — the row menu is Vehicle 360\'s (KAN-503)', () => {
       .map((entry) => entry.textContent ?? '')
     const expected = [
       i18n.t('vehiclesList.rowActions.open'),
+      // FR-UI-05 (KAN-947): the navigate group ends in the row's two link items.
+      i18n.t('common.rowMenuLink.openInNewTab'),
+      i18n.t('common.rowMenuLink.copyLink'),
       label('allocate'),
       label('recordOdometer'),
       label('recordAccessory'),

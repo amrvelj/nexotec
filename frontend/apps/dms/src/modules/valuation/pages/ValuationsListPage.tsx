@@ -48,6 +48,7 @@ import { formatPlate } from '../../../shared/plate'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { VIN_LENGTH } from '../../../utils/vin'
 import { parseFiltersParam } from '../../../shared/filtersParam'
@@ -74,6 +75,7 @@ function vehicleLabel(row: ValuationRead): string {
 export function ValuationsListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('shell.nav.valuations')])
   const navigate = useNavigate()
@@ -416,6 +418,7 @@ export function ValuationsListPage() {
           sortableFields={sortableFields}
           density={density}
           rowHref={rowHref}
+          rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
           // A failed schema read is said, never an endless skeleton (as the workshop orders, KAN-848).
           loading={!schemaFailed && (isLoading || gridSchema === undefined)}
@@ -462,11 +465,17 @@ export function ValuationsListPage() {
               onMarkUsed: () => void markUsed(row),
               onRevertUse: canRevertUse ? () => setRevertUseOf(row) : undefined,
               onAttachContact: canWriteValuations ? () => setAttachContactOf(row) : undefined,
+              // ADR-061: the detail's «Kontakt öffnen» and «Fahrzeug öffnen» too; from a list they navigate.
+              onOpenContact: row.contactId ? () => navigate(`/contacts/${row.contactId}`) : undefined,
+              onOpenVehicle: row.vehicleId ? () => navigate(`/vehicles/${row.vehicleId}`) : undefined,
               createOffer: canWriteOffers
                 ? { onClick: () => void createOffer.run(row), salesEntitled }
                 : undefined,
             })
-            return { navigate: [{ label: t('valuationsList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: () => navigate(rowHref(row)) }], ...menu.overflow }
+            // KAN-947: «Öffnen» leads the overflow's own navigate group — spread after it, the
+            // overflow's (always present) `navigate` dropped «Öffnen» from the menu.
+            const open = { label: t('valuationsList.rowActions.open'), icon: <ExternalLink size={16} />, onClick: () => navigate(rowHref(row)) }
+            return { ...menu.overflow, navigate: [open, ...(menu.overflow.navigate ?? [])] }
           }}
         />
       </OverviewShellRegion>

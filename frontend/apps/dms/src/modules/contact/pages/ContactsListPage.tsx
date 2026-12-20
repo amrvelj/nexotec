@@ -68,6 +68,7 @@ import type { ContactPage, ContactRead, GridSchemaRead, SalesContractRead, Sales
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
@@ -91,6 +92,7 @@ const NAME_AND_PLACE_CHARS = 22
 export function ContactsListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   // KAN-464 Q3: whether the row menu offers the customer role's actions.
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
@@ -770,6 +772,7 @@ export function ContactsListPage() {
           sortableFields={sortableFields}
           density={density}
           rowHref={(row) => `/contacts/${row.id}`}
+          rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
           loading={!schemaFailed && (isLoading || gridSchema === undefined)}
           refetching={isRefetching && !isLoading}

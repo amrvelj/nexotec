@@ -46,6 +46,7 @@ import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
@@ -70,6 +71,7 @@ export function SalesListPage() {
   const canCreateOffer = useCanWrite('sales_offers')
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('shell.nav.sales')])
   const navigate = useNavigate()
@@ -492,6 +494,7 @@ export function SalesListPage() {
           onSortChange={setSort}
           density={density}
           rowHref={rowHref}
+          rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
           selection={{
             selectedIds,

@@ -30,6 +30,7 @@ import {
 import { useCanWrite } from '../../../../auth/useCanWrite'
 import type { SalesContractRead, SalesOfferRead } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../../hooks/useRowMenuLinkLabels'
 import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
 import { buildContactDealFilterFields, filterContactDeals } from '../../contactOptions'
 import { useBrowserTabGrid } from './useBrowserTabGrid'
@@ -285,6 +286,7 @@ function DealsGrid({
 }) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const { density } = useUiPreferencesContext()
 
   // KAN-953 (ADR-061): the Sales list's row menu, its one definition.
@@ -353,6 +355,7 @@ function DealsGrid({
         rows={rows}
         getRowId={(row) => row.id}
         rowHref={(row) => row.href}
+        rowMenuLinkLabels={rowMenuLinkLabels}
         linkComponent={Link}
         sort={sort}
         onSortChange={onSortChange}

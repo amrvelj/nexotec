@@ -11,6 +11,7 @@ import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fake
 import { SupplierDetailPage } from './SupplierDetailPage'
 import gridSchemas from '../../../api/gridSchemas.json'
 import { DEALERSHIP, GRID_SCHEMA_PATH, summary } from '../test/articleFixtures'
+import { expectRowMenuLinks } from '../../../test/rowMenuLink'
 
 // KAN-963 (T15): a supplier — what Parts keeps about him (ruling 204: the role parts and the manager
 // change it, the others read), his articles, and the contact a click away.
@@ -306,5 +307,16 @@ describe('the supplier’s articles — applying a saved view (KAN-1107)', () =>
 
     await applySavedView(userEvent.setup(), t('parts.supplier.allArticlesView'), 'Seine Lagerartikel')
     await expectViewInUrl('name:desc', [predicate], { sort: 'articlesSort', filters: 'articlesFilters' })
+  })
+})
+
+describe('the supplier — his articles\' row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen», «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the article', async () => {
+    const user = userEvent.setup()
+    install(supplier())
+    renderPage('/parts/suppliers/contact-9?tab=articles')
+    await screen.findByText('Bremsbeläge vorne')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await expectRowMenuLinks(user, menuButton, [t('parts.articles.actions.open')], '/parts/articles/article-1')
   })
 })

@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import type { ValuationRead } from '../../../api/types'
 import { ValuationsListPage } from './ValuationsListPage'
+import { expectRowMenuLinks } from '../../../test/rowMenuLink'
 
 // KAN-928 (ADR-061: the row menu is the single definition) — the valuations
 // grid's row menu carries the detail's «Kontakt zuordnen» and runs the same
@@ -100,5 +101,16 @@ describe('ValuationsListPage — «Kontakt zuordnen» in the row menu (KAN-928)'
     await openRowMenu(user)
     await screen.findByRole('menuitem', { name: new RegExp(i18n.t('valuationDetail.actions.markUsed')) })
     expect(screen.queryByRole('menuitem', attachItem())).toBeNull()
+  })
+})
+
+describe('ValuationsListPage — the row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen» and the detail\'s «Kontakt öffnen», «Fahrzeug öffnen», then «In neuem Tab öffnen» and «Link kopieren»', async () => {
+    const user = userEvent.setup()
+    install({ contactId: 'c-9', contactLabel: 'Anna Keller', vehicleId: 'v-1' } as Partial<ValuationRead>)
+    renderPage()
+    const [menuButton] = await screen.findAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    const navigate = ['valuationsList.rowActions.open', 'valuationDetail.actions.openContact', 'valuationDetail.actions.openVehicle']
+    await expectRowMenuLinks(user, menuButton, navigate.map((key) => i18n.t(key)), '/valuations/val-1')
   })
 })

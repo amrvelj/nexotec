@@ -9,6 +9,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { SuppliersListPage } from './SuppliersListPage'
+import { expectRowMenuLinks } from '../../../test/rowMenuLink'
 import { DEALERSHIP } from '../test/articleFixtures'
 
 // KAN-963 (T14): the suppliers — the group's company contacts with the role «supplier» (ruling 199),
@@ -277,5 +278,20 @@ describe('the suppliers — saving the current view (KAN-1181)', () => {
 
     await waitFor(() => expect(screen.queryByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeNull())
     expect(screen.getByRole('button', { name: /Meine Lieferanten/ })).toBeTruthy()
+  })
+})
+
+describe('the suppliers — the row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen», «Kontakt öffnen», then «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the supplier', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) }])
+    renderList()
+    await screen.findByText('Teile Muster AG')
+    await expectRowMenuLinks(
+      user,
+      screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }),
+      [t('parts.supplier.open'), t('parts.supplier.openContact')],
+      '/parts/suppliers/contact-9',
+    )
   })
 })

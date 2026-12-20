@@ -70,7 +70,13 @@ describe('StockDetailPage — the deals grid row menu and paging (KAN-953)', () 
     await user.click(trigger)
 
     const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
-    expect(items).toEqual([i18n.t('salesList.rowActions.open'), i18n.t('dealOwner.takeOver')])
+    expect(items).toEqual([
+      i18n.t('salesList.rowActions.open'),
+      // FR-UI-05 (KAN-947): the navigate group ends in the row's two link items.
+      i18n.t('common.rowMenuLink.openInNewTab'),
+      i18n.t('common.rowMenuLink.copyLink'),
+      i18n.t('dealOwner.takeOver'),
+    ])
   })
 
   it('reads every page of contracts with the cursor', async () => {

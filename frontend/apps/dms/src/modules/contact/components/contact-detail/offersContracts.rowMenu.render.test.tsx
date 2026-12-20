@@ -58,7 +58,7 @@ function renderDetail() {
 }
 
 describe('Contact 360 — the deals grid row menu and paging (KAN-953)', () => {
-  it('an offer row carries the Sales list menu: «Öffnen», «Übernehmen», «Vertrag erstellen», «Offerte stornieren», in that order', async () => {
+  it('an offer row carries the Sales list menu: «Öffnen», «In neuem Tab öffnen», «Link kopieren», «Übernehmen», «Vertrag erstellen», «Offerte stornieren», in that order', async () => {
     const user = userEvent.setup()
     install([[offer('o1')]])
     renderDetail()
@@ -69,6 +69,9 @@ describe('Contact 360 — the deals grid row menu and paging (KAN-953)', () => {
     const items = (await screen.findAllByRole('menuitem')).map((item) => item.textContent)
     expect(items).toEqual([
       i18n.t('salesList.rowActions.open'),
+      // FR-UI-05 (KAN-947): the navigate group ends in the row's two link items.
+      i18n.t('common.rowMenuLink.openInNewTab'),
+      i18n.t('common.rowMenuLink.copyLink'),
       i18n.t('dealOwner.takeOver'),
       i18n.t('offerDetail.actions.createContract'),
       i18n.t('offerDetail.actions.cancel'), // KAN-944

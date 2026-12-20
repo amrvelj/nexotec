@@ -24,6 +24,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
@@ -59,6 +60,7 @@ export function SuppliersListPage() {
   const dealershipId = activeDealership?.id ?? ''
   const canWrite = useCanWrite('parts_articles')
   const labels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
@@ -235,6 +237,7 @@ export function SuppliersListPage() {
         onSortChange={setSort}
         density={density}
         rowHref={(row) => supplierHref(row.contactId)}
+        rowMenuLinkLabels={rowMenuLinkLabels}
         linkComponent={Link}
         rowActions={(row) =>
           buildSupplierRowMenu(t, row, {

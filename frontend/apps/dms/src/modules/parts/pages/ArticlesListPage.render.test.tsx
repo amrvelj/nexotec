@@ -10,6 +10,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import { ArticlesListPage } from './ArticlesListPage'
+import { expectRowMenuLinks } from '../../../test/rowMenuLink'
 import { ARTICLES_PATH, DEALERSHIP, GRID_SCHEMA_PATH, summary } from '../test/articleFixtures'
 
 // KAN-963 (T2): the articles — search, chips, filters and sort sent to the server, every row
@@ -235,5 +236,16 @@ describe('the articles list — applying a saved view (KAN-1107)', () => {
 
     await applySavedView(userEvent.setup(), i18n.t('parts.articles.allView'), 'Meine Lagerartikel')
     await expectViewInUrl('name:desc', [predicate])
+  })
+})
+
+describe('the articles list — the row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen», «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the article', async () => {
+    const user = userEvent.setup()
+    install()
+    renderList()
+    await screen.findByText('OL-5W30-LL')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await expectRowMenuLinks(user, menuButton, [i18n.t('parts.articles.actions.open')], '/parts/articles/article-1')
   })
 })

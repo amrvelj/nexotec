@@ -6,6 +6,8 @@ import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend } from '../test/fakeBackend'
 import { location } from '../test/fixtures'
 import { LocationsListPage } from './LocationsListPage'
+import i18n from '../i18n'
+import { expectRowMenuLinks } from '../test/rowMenuLink'
 
 // KAN-947 (Anto, 2026-10-26: every column of every grid sorts; ADR-158): the
 // Betrieb's sites are read whole, so every column of Verwaltung › Standorte
@@ -167,5 +169,20 @@ describe('LocationsListPage — every column sorts in the browser (KAN-947)', ()
     await user.click(header(table, 'Kürzel'))
     expect(header(table, 'Kürzel')).toHaveAttribute('aria-sort', 'ascending')
     expect(namesShown(table)).toEqual(['Bern', 'Chur', 'Aarau'])
+  })
+})
+
+describe('LocationsListPage — the row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen», «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the site', async () => {
+    const user = userEvent.setup()
+    install([CHUR])
+    renderWithProviders(<LocationsListPage />)
+    await screen.findByText('Chur')
+    await expectRowMenuLinks(
+      user,
+      screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }),
+      [i18n.t('locations.actions.open')],
+      `/administration/locations/${CHUR.id}`,
+    )
   })
 })
