@@ -4,6 +4,7 @@
   "searchPlaceholder": "Numero d'ordine, veicolo, VIN, committente …",
   "allView": "Tutti gli ordini",
   "loadError": "Non è stato possibile caricare gli ordini.",
+  "forbidden": "Il suo ruolo non ha accesso agli ordini d’officina.",
   "columns": {
     "orderNumber": "Ordine",
     "vehicleAndContact": "Veicolo · committente",

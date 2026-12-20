@@ -39,6 +39,7 @@
     "typed": "erfasster Preis"
   },
   "loadError": "Der Auftrag konnte nicht geladen werden.",
+  "breadcrumbFallback": "Auftrag",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
   "reload": "Neu laden",
   "tabs": {

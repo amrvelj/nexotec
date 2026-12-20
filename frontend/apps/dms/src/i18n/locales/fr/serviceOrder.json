@@ -39,6 +39,7 @@
     "typed": "prix saisi"
   },
   "loadError": "L'ordre n'a pas pu être chargé.",
+  "breadcrumbFallback": "Ordre",
   "saveError": "La modification n'a pas pu être enregistrée.",
   "reload": "Recharger",
   "tabs": {

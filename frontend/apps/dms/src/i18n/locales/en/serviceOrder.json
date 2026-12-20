@@ -39,6 +39,7 @@
     "typed": "typed price"
   },
   "loadError": "The order could not be loaded.",
+  "breadcrumbFallback": "Order",
   "saveError": "The change could not be saved.",
   "reload": "Reload",
   "tabs": {

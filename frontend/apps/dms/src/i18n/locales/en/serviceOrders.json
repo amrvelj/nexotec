@@ -4,6 +4,7 @@
   "searchPlaceholder": "Order number, vehicle, VIN, ordering party …",
   "allView": "All orders",
   "loadError": "The orders could not be loaded.",
+  "forbidden": "Your role has no access to workshop orders.",
   "columns": {
     "orderNumber": "Order",
     "vehicleAndContact": "Vehicle · ordering party",

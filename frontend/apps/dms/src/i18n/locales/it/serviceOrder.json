@@ -39,6 +39,7 @@
     "typed": "prezzo inserito"
   },
   "loadError": "Non è stato possibile caricare l'ordine.",
+  "breadcrumbFallback": "Ordine",
   "saveError": "Non è stato possibile salvare la modifica.",
   "reload": "Ricarica",
   "tabs": {
