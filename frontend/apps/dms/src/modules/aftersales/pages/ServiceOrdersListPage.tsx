@@ -63,7 +63,9 @@ const badgeChars = (text: string) => text.length + 2
 
 // KAN-812: the chips whose facts this slice has built so far; the server works each out.
 // KAN-866: «Ohne Berater» is the module's unassigned queue (D-A-35) — open orders nobody is responsible for.
-const CHIPS = ['arriving_today', 'pick_up_today', 'unassigned'] as const
+// KAN-1248: the five chips of the slice page's section 4 in its order — arriving today, pick-up today,
+// in the workshop (the car is in the house), waiting for answer, ready for billing — then «Ohne Berater».
+const CHIPS = ['arriving_today', 'pick_up_today', 'in_workshop', 'waiting_for_answer', 'ready_for_billing', 'unassigned'] as const
 type Chip = (typeof CHIPS)[number]
 
 /**

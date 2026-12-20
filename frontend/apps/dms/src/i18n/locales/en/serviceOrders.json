@@ -83,6 +83,9 @@
     "all": "All",
     "arriving_today": "Arriving today",
     "pick_up_today": "Pick-up today",
+    "in_workshop": "In the workshop",
+    "waiting_for_answer": "Waiting for answer",
+    "ready_for_billing": "Ready for billing",
     "unassigned": "No advisor"
   },
   "qualityCheck": {

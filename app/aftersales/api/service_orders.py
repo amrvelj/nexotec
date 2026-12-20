@@ -162,7 +162,7 @@ def get_service_order_grid_schema(principal: Principal = Depends(require_read(_R
 @router.get("/service-orders", response_model=ServiceOrderPage)
 def list_service_orders(
     chip: str | None = Query(
-        default=None, description="waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned"
+        default=None, description="in_workshop|waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned"
     ),
     filter: list[str] | None = Query(
         default=None,
