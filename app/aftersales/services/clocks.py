@@ -494,7 +494,9 @@ def mark_done(
         after |= {"doneFor": str(done_by), "reason": done_for.reason}
     record_order_change(
         db, order, action="service_order_position_done", actor_id=actor_id,
-        before={"positionId": str(position.id), "state": PositionState.OPEN.value},
+        # KAN-1252: the text stands on both sides — it names the position, it did not change.
+        before={"positionId": str(position.id), "jobId": str(job.id), "text": position.text,
+                "state": PositionState.OPEN.value},
         after=after, reason=done_for.reason if done_for is not None else None,
     )
     _publish_done(db, order=order, job=job, position=position, ended=running)
@@ -556,6 +558,9 @@ def reopen(db: Session, *, order: ServiceOrder, position_id: uuid.UUID, actor_id
         raise ConflictError("This position is not done.", details={"reason": "service_order_position_not_done"})
     before = {
         "positionId": str(position.id),
+        "jobId": str(job.id),
+        # KAN-1252: the text names the position on both sides; «open again» does not change it.
+        "text": position.text,
         "state": PositionState.DONE.value,
         "doneAt": position.done_at.isoformat() if position.done_at else None,
         "doneBy": str(position.done_by) if position.done_by else None,

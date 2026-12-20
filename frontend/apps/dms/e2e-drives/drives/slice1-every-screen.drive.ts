@@ -206,6 +206,10 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await expect(handover).toBeHidden()
     await main.getByRole('tab', { name: 'Verlauf' }).click()
     await expect(main.getByRole('tab', { name: 'Verlauf' })).toHaveAttribute('aria-selected', 'true')
+    // KAN-1252: «Position erledigt» names the position; nobody changed its description.
+    const done = main.getByTestId('history-entry').filter({ hasText: 'Position erledigt:' })
+    await expect(done.first()).toBeVisible()
+    await expect(done.getByText('Bezeichnung', { exact: true })).toHaveCount(0)
   })
 
   await step(page, testInfo, 'D16 Nicht erschienen und stornieren: das Menü eines zweiten Auftrags', async () => {
