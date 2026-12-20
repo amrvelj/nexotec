@@ -282,6 +282,9 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         "/administration/workshop/labour-rates",
         lambda db, dealership: has_rate_ready(db, dealership_id=dealership.id),
         required_for_activation=True,
+        # Without a rate Aftersales refuses a rate-priced position (409
+        # `service_order_labour_rate_missing`): no BlockedAction, but not «nothing».
+        refuses_its_use=True,
     ),
 )
 
@@ -334,6 +337,7 @@ def _definitions() -> tuple[_ItemDefinition, ...]:
             blocks=contribution.blocks,
             link=contribution.link,
             is_complete=_contributed_rule(contribution),
+            refuses_its_use=contribution.refuses_its_use,
         )
         for contribution in checklist_contributions()
         if contribution.code not in own

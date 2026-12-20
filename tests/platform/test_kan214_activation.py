@@ -164,6 +164,10 @@ def test_with_only_what_a_document_needs_every_other_item_open_activates(client,
     assert by_code["planning.grid_minutes"]["refusesItsUse"] is True
     assert by_code["planning.slot_minutes"]["refusesItsUse"] is True
     assert (by_code["branding"]["refusesItsUse"], by_code["branding"]["blocks"]) == (False, None)
+    # Without a labour rate Aftersales refuses a rate-priced position; without an article group
+    # Parts creates no article: neither «blocks nothing».
+    assert by_code["labour_rates"]["refusesItsUse"] is True
+    assert by_code["parts_article_groups"]["refusesItsUse"] is True
 
     # The first night after activation each open reminder is told once, as a reminder; the
     # next night tells nothing again.

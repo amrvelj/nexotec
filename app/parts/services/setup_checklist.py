@@ -4,8 +4,10 @@
 group (section 3.1), so a Betrieb holding Aftersales with no article group cannot enter its
 first article. The checklist is platform's and platform never calls up (ADR-131): the item
 is described here as a `ChecklistContribution` and registered by `app/checklist_registry.py`.
-It blocks the activation only — no action after it: a Betrieb whose last group is deleted
-loses nothing but the ability to add an article, which the article dialog says itself.
+It is a reminder (KAN-1267, ADR-380 (10)): it never holds activation back and names no
+blocked action; a Betrieb without a group loses the ability to add an article, which the
+article dialog says itself — so the item is marked `refuses_its_use` and the checklist says
+the work that needs it is refused, never «blocks nothing».
 
 The item's code has no dot (a code with a dot is a setting's key); the SPA titles it from
 `setup.items.parts_article_groups`.
@@ -36,4 +38,5 @@ def article_groups_checklist_item() -> ChecklistContribution:
         blocks=None,
         link=ARTICLE_GROUPS_LINK,
         is_complete=_has_an_article_group,
+        refuses_its_use=True,
     )
