@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Wrench } from 'lucide-react'
+import { ShieldCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ActionBar,
@@ -24,7 +24,7 @@ import {
   ViewsAndFilters,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
-import { api } from '../../../api/client'
+import { ApiError, api } from '../../../api/client'
 import type { GridSchemaRead, ServiceOrderPage, ServiceOrderSummary } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
@@ -96,7 +96,7 @@ export function ServiceOrdersListPage() {
 
   // The served registry: which headers sort, which columns show by default. Fetched once; the
   // list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
-  const { data: gridSchema, isError: schemaFailed, refetch: refetchSchema } = useQuery({
+  const { data: gridSchema, isError: schemaFailed, error: schemaError, refetch: refetchSchema } = useQuery({
     queryKey: ['grid-schema', 'service-orders'],
     queryFn: () => api.get<GridSchemaRead>('/service-orders/grid-schema'),
     staleTime: Infinity,
@@ -291,7 +291,7 @@ export function ServiceOrdersListPage() {
   )
 
   const sortParam = sortSpecToQueryParam(sort)
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } = useInfiniteQuery({
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, error: listError, refetch, isRefetching } = useInfiniteQuery({
     queryKey: ['service-orders', GRID_KEY, debouncedQuery, sortParam, predicates, chip],
     queryFn: async ({ pageParam }: { pageParam: string | null }) => {
       const params = new URLSearchParams()
@@ -324,6 +324,18 @@ export function ServiceOrdersListPage() {
   const newOrderButton = canWrite ? (
     <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('serviceOrders.newOrder')}</PrimaryActionButton>
   ) : undefined
+
+  // KAN-1238: a role without workshop orders is told so in one sentence, with no retry — the
+  // entry shows by the Betrieb's modules, never by role (`navEntitlements.ts`); the API's 403 decides.
+  const forbidden = [schemaError, listError].some((error) => error instanceof ApiError && error.status === 403)
+  if (forbidden) {
+    return (
+      <Stack gap="md">
+        <Title order={2}>{t('serviceOrders.title')}</Title>
+        <Alert color="yellow" icon={<ShieldCheck size={16} />} title={t('serviceOrders.forbidden')} data-testid="service-orders-forbidden" />
+      </Stack>
+    )
+  }
 
   return (
     <Stack gap="md">

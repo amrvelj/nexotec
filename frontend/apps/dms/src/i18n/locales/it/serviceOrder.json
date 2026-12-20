@@ -39,6 +39,7 @@
     "typed": "prezzo inserito"
   },
   "loadError": "Non è stato possibile caricare l'ordine.",
+  "breadcrumbFallback": "Ordine",
   "saveError": "Non è stato possibile salvare la modifica.",
   "reload": "Ricarica",
   "tabs": {
@@ -65,6 +66,7 @@
   },
   "jobs": {
     "empty": "Ancora nessun gruppo. Crei il primo con «Aggiungi gruppo».",
+    "emptyFrozen": "Questo ordine non ha alcun gruppo.",
     "addPosition": "Posizione",
     "rename": "Rinomina",
     "delete": "Elimina il gruppo",

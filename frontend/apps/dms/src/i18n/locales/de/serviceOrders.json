@@ -4,6 +4,7 @@
   "searchPlaceholder": "Auftragsnummer, Fahrzeug, VIN, Auftraggeber …",
   "allView": "Alle Aufträge",
   "loadError": "Die Aufträge konnten nicht geladen werden.",
+  "forbidden": "Ihre Rolle hat keinen Zugriff auf Werkstattaufträge.",
   "columns": {
     "orderNumber": "Auftrag",
     "vehicleAndContact": "Fahrzeug · Auftraggeber",

@@ -39,6 +39,7 @@
     "typed": "erfasster Preis"
   },
   "loadError": "Der Auftrag konnte nicht geladen werden.",
+  "breadcrumbFallback": "Auftrag",
   "saveError": "Die Änderung konnte nicht gespeichert werden.",
   "reload": "Neu laden",
   "tabs": {
@@ -65,6 +66,7 @@
   },
   "jobs": {
     "empty": "Noch keine Gruppe. Legen Sie mit «Gruppe hinzufügen» die erste an.",
+    "emptyFrozen": "Dieser Auftrag hat keine Gruppe.",
     "addPosition": "Position",
     "rename": "Umbenennen",
     "delete": "Gruppe löschen",
