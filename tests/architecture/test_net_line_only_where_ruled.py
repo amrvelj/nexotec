@@ -41,7 +41,10 @@ hit. An attribute assigned in code (`self.net_price = …`) is not quoted and
 still counts.
 
 Not seen (stated, not hidden): a net amount under a name without the word
-(`base`, `subtotal`, `ex_vat`), a translation key in the locale JSON, a
+(`base`, `subtotal`, `ex_vat`), a translation key in the locale JSON or as a
+quoted dotted dict key in code (`{"priceBuildUp.netPrice": "Nettopreis"}`, as
+`app/sales/i18n.py`'s printed vocabulary is written — blanked with the keys
+above, KAN-1271), a
 figure built in a template, and `app/api` (the composition root's routers,
 which mount contexts' schemas and declare none of their own). `test_no_vat_treatment_field.py` stays as it is: there
 is no `vatTreatment` in any context, these two included.
@@ -221,7 +224,8 @@ def test_a_translation_key_before_a_ternary_colon_is_no_declaration(tmp_path):
 
 
 def test_a_real_net_field_still_fails_beside_the_key_rule(tmp_path):
-    """KAN-1271: blanking keys hides no declaration — a typed field, an attribute and a JSON key still count."""
+    """KAN-1271: blanking dotted keys leaves every other declaration seen — a typed field, an
+    attribute and an undotted JSON key still count, and a stock module's file is inventory's."""
 
     stock = tmp_path / "frontend" / "apps" / "dms" / "src" / "modules" / "stock" / "x.tsx"
     stock.parent.mkdir(parents=True)
@@ -237,3 +241,15 @@ def test_a_real_net_field_still_fails_beside_the_key_rule(tmp_path):
         "self.net_price = 1",
         'payload = {"netAmount": 1, "label": "a.b.c"}',
     ]
+    # Such a file in the real SPA is judged as inventory's, which may present no net line.
+    real = _SPA_SRC / "modules" / "stock" / "components" / "stock-detail" / "x.tsx"
+    assert _owner(real) == "inventory" and "inventory" not in NET_LINE_CONTEXTS
+
+
+def test_a_quoted_dotted_dict_key_is_not_seen(tmp_path):
+    """KAN-1271's accepted cost, pinned so it stays a decision: a dotted key with `:` after it is
+    a translation key's shape, so it is blanked — even where it names a net word."""
+
+    source = tmp_path / "x.py"
+    source.write_text('LABELS = {"priceBuildUp.netPrice": "Nettopreis"}\n', encoding="utf-8")
+    assert _net_declarations(source, root=tmp_path) == []
