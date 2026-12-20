@@ -190,7 +190,7 @@ export function OfferDetailContent({ offerId: id, embedded = false }: OfferDetai
   // While a draft, the workspace below sets the breadcrumb; once the offer leaves draft in place
   // (KAN-944: a draft cancelled from its overflow), this page's own is set again.
   const workspaceShown = !embedded && offerQuery.data?.status === 'draft'
-  useSetBreadcrumb(embedded || workspaceShown ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? id])
+  useSetBreadcrumb(embedded || workspaceShown ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, offerQuery.data?.offerNumber ?? t('offerDetail.breadcrumbFallback')])
 
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {

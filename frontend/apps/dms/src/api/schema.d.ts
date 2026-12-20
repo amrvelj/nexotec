@@ -7606,7 +7606,7 @@ export interface paths {
          * Search Workshop Jobs
          * @description The search (criterion 1): the jobs of the cars in the house — a running stay, an open
          *     order — whose order number or current plate contains `q` (spaces and case ignored; fewer
-         *     than two letters answer nothing). Only the plates that match are read out, audited.
+         *     than two letters answer nothing). Each card found carries its car's current plate (ADR-361).
          */
         get: operations["search_workshop_jobs_v1_technician_jobs_get"];
         put?: never;
@@ -7627,7 +7627,8 @@ export interface paths {
         /**
          * Get Workshop Job
          * @description P2: a job of the Betrieb without prices — its positions, who works on them, his clocks;
-         *     the car's plate while it is in the house and the order open (audited, not counted).
+         *     the car's current plate in the caller's group's register, whether the car is in the house or
+         *     not and whatever the order's state (ADR-361).
          */
         get: operations["get_workshop_job_v1_technician_jobs__job_id__get"];
         put?: never;
@@ -7721,7 +7722,8 @@ export interface paths {
          * Get My Day
          * @description P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
          *     for his planner person, clocked by him today, or where his clock runs — earliest planned
-         *     first. A car in the house shows its plate.
+         *     first. Every card shows its car's current plate in the caller's group's register, the car in
+         *     the house or not (ADR-361).
          */
         get: operations["get_my_day_v1_technician_today_get"];
         put?: never;
@@ -23335,8 +23337,8 @@ export interface components {
         };
         /**
          * WorkshopJobCardRead
-         * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
-         *     only while the car is in the house and the order open.
+         * @description A card of P1 or of the search: the job, its order and car, his plan of today. The car's
+         *     current plate in the caller's group's register, in the house or not (ADR-361).
          */
         WorkshopJobCardRead: {
             answerState: components["schemas"]["JobAnswerState"];
@@ -40567,7 +40569,7 @@ export interface operations {
     list_service_orders_v1_service_orders_get: {
         parameters: {
             query?: {
-                /** @description waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned */
+                /** @description in_workshop|waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned */
                 chip?: string | null;
                 /** @description KAN-848: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/service-orders/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
                 filter?: string[] | null;

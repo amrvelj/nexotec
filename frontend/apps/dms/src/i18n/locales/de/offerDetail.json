@@ -1,5 +1,6 @@
 {
   "untitled": "Neue Offerte",
+  "breadcrumbFallback": "Offerte",
   "errors": {
     "failedToLoad": "Offerte konnte nicht geladen werden.",
     "somethingWentWrong": "Etwas ist schiefgelaufen.",

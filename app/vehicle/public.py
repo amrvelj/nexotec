@@ -449,7 +449,7 @@ def current_plates(db: Session, *, group_id: uuid.UUID, vehicle_ids: Iterable[uu
     """The current plate («VD 498605», canton included) of each car the caller names, in the
     caller's group's register (`group_id`, from the token): the plate current on the Swiss day,
     the newest of two; a car without one is absent (ADR-361). Read today by the workshop's phone
-    (for a car in the house with an open order; every order is KAN-1129 PR-4c) and by the Stock
+    (every order's car, in the house or not; KAN-1129 PR-4c) and by the Stock
     grid and the group stock row (KAN-1129 PR-4b, ADR-384). Plain values; reads only, on the
     caller's session — neither limited nor audited."""
 

@@ -83,6 +83,9 @@
     "all": "Alle",
     "arriving_today": "Heute erwartet",
     "pick_up_today": "Abholung heute",
+    "in_workshop": "In der Werkstatt",
+    "waiting_for_answer": "Wartet auf Antwort",
+    "ready_for_billing": "Rechnungsbereit",
     "unassigned": "Ohne Berater"
   },
   "qualityCheck": {

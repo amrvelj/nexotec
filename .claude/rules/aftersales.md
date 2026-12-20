@@ -109,3 +109,5 @@ Last verified against main@ddd3bda (2026-12-07). -->
   sister Betrieb by `ServiceCatalogueCopier` through `app.core.configuration_copy` (its own session,
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
+- **Ruled, not built (ADR-380 (9)):** the order is one page instead of `ServiceOrderDetailPage`'s tabs,
+  with a progress line and the due step as main action in the bottom bar (KAN-1266).

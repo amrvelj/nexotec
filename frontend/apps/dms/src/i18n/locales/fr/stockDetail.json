@@ -1,6 +1,7 @@
 {
   "header": {
-    "stockFallback": "Véhicule en stock"
+    "stockFallback": "Véhicule en stock",
+    "currentPlate": "Plaque"
   },
   "leftStock": {
     "badge": "A quitté le stock le {{date}}"

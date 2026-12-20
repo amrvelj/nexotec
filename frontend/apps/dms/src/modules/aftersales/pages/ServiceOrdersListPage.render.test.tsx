@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useParams } from 'react-router-dom'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -147,11 +147,45 @@ describe('the workshop order list (KAN-810, D1)', () => {
     expect(screen.getByText(i18n.t('serviceOrder.state.cancelled'))).toBeInTheDocument()
     expect(screen.getAllByText('26.11.2026').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Aarau').length).toBe(2)
-    // A chip comes with the ticket that builds its fact (Anto, 2026-11-26): KAN-812 brings
-    // «Heute erwartet» and «Abholung heute»; «Rechnungsbereit» is not built yet.
+    // A chip comes with the ticket that builds its fact (Anto, 2026-11-26): KAN-812 brought
+    // «Heute erwartet» and «Abholung heute»; KAN-1248 the rest of the slice page's section 4.
     expect(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.arriving_today') })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.pick_up_today') })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Rechnungsbereit/ })).not.toBeInTheDocument()
+  })
+
+  it('KAN-1248: offers the five chips of the slice page in its order, then «Ohne Berater»', async () => {
+    install()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+    const chips = within(screen.getByTestId('order-chips')).getAllByRole('button').map((button) => button.textContent)
+    expect(chips).toEqual(
+      ['all', 'arriving_today', 'pick_up_today', 'in_workshop', 'waiting_for_answer', 'ready_for_billing', 'unassigned'].map((name) =>
+        i18n.t(`serviceOrders.chips.${name}`),
+      ),
+    )
+    expect(chips.slice(3, 6)).toEqual(['In der Werkstatt', 'Wartet auf Antwort', 'Rechnungsbereit'])
+  })
+
+  it.each(['in_workshop', 'waiting_for_answer', 'ready_for_billing'])('KAN-1248: the chip %s asks the server, and lives in the URL', async (name) => {
+    const backend = install()
+    const user = userEvent.setup()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+
+    await user.click(screen.getByRole('button', { name: i18n.t(`serviceOrders.chips.${name}`) }))
+
+    await waitFor(() =>
+      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes(`chip=${name}`))).toBe(true),
+    )
+    expect(screen.getByRole('button', { name: i18n.t(`serviceOrders.chips.${name}`) })).toHaveAttribute('data-variant', 'filled')
+  })
+
+  it.each(['de', 'fr', 'it', 'en'])('KAN-1248: «%s» names every chip', async (lng) => {
+    await i18n.loadLanguages(lng)
+    for (const name of ['in_workshop', 'waiting_for_answer', 'ready_for_billing']) {
+      const key = `serviceOrders.chips.${name}`
+      expect(i18n.exists(key, { lng }), `${lng}:${key}`).toBe(true)
+    }
   })
 
   it('sends the search and the state filter to the server', async () => {
@@ -249,6 +283,32 @@ describe('the workshop order list (KAN-810, D1)', () => {
     await user.click(menuButton)
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(i18n.t('serviceOrder.actions.open')) }))
     expect(await screen.findByText('order page order-1')).toBeInTheDocument()
+  })
+
+  it('a row menu ends its navigate group in «In neuem Tab öffnen» and «Link kopieren» (FR-UI-05, KAN-947)', async () => {
+    const user = userEvent.setup()
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    install()
+    renderList()
+    await screen.findByText('WA-2026-0406')
+    const [menuButton] = screen.getAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await user.click(menuButton)
+    await screen.findByRole('menu')
+    const names = screen.getAllByRole('menuitem').map((item) => item.textContent)
+    expect(names.slice(0, 3)).toEqual([
+      i18n.t('serviceOrder.actions.open'),
+      i18n.t('common.rowMenuLink.openInNewTab'),
+      i18n.t('common.rowMenuLink.copyLink'),
+    ])
+    await user.click(screen.getByRole('menuitem', { name: i18n.t('common.rowMenuLink.openInNewTab') }))
+    expect(open).toHaveBeenCalledWith('/aftersales/orders/order-1', '_blank', 'noopener')
+    open.mockRestore()
+
+    await user.click(menuButton)
+    await user.click(await screen.findByRole('menuitem', { name: i18n.t('common.rowMenuLink.copyLink') }))
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/aftersales/orders/order-1`)
+    expect(await screen.findByRole('menuitem', { name: i18n.t('common.rowMenuLink.linkCopied') })).toBeInTheDocument()
   })
 
   it('a cancelled order’s «Auftrag stornieren» is disabled with its reason', async () => {

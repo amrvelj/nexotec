@@ -67,3 +67,6 @@ Last verified against main@ddd3bda (2026-12-07). -->
   read before such a merge is a 409, never an overwrite (`test_kan843_merge_carries_blocks.py`).
 - **`vatStatusConfirmed`**: `vatRegistered = false` is also the default, so a second checkbox says
   someone checked it; every row started unconfirmed; the purchase booking's supplier VAT prefill reads it (KAN-465).
+- **Ruled, not built (ADR-380 (4); Anto, 2026-12-10):** a private seller in a normal purchase stays a
+  plain contact; Inventory gives the supplier role to a business only (KAN-1262). Never propose the
+  supplier role for a private seller.

@@ -40,3 +40,7 @@ paths:
   caller's group, never stored — each read asks `vehicle.public.current_plates`; a sort or filter by it binds the
   registry per request to the Betrieb's plates (`stock_grid.read_stock_plates`, `stock_item_columns`). The group
   stock row shows it, unsorted like the Betrieb.
+- **Ruled, not built (ADR-380 (6), (8), (12)):** one car page for every car, bought or not, open points
+  at the top with their steps (KAN-1265); an ordered car not yet bought may take a sale price and be
+  published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264); the Stock list's
+  key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).

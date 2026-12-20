@@ -1,6 +1,7 @@
 {
   "header": {
-    "stockFallback": "Veicolo in magazzino"
+    "stockFallback": "Veicolo in magazzino",
+    "currentPlate": "Targa"
   },
   "leftStock": {
     "badge": "Uscito dallo stock il {{date}}"

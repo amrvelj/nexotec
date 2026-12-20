@@ -4,7 +4,7 @@ P1, «Meine Arbeiten»: his running clock, and his jobs of today — the jobs of
 work bookings of today that hold his planner person (read from Aftersales' own
 projection `service_order_booking`, never from planning), the jobs he has clocked
 on today, and the job his clock runs on. Each job is a card: the order, the car
-(make and model; its plate when the car is in the house), the job, his planned
+(make and model; its current plate), the job, his planned
 times and workplace of today, whether the customer accepted it, whether his clock
 runs on it, the labour positions open and done. No price anywhere (decision 7).
 
@@ -12,9 +12,10 @@ The search (criterion 1: «any job of a car in the house found by plate or order
 number») reads the jobs of the cars in the house — a running stay at the Betrieb
 with an open order — whose order number or current plate contains the query.
 
-**Plates** (KAN-814 part 4): a car in the house shows its current plate, read through
-`vehicle.public.current_plates` in the caller's group's register — a plain read,
-neither limited nor audited (KAN-1129, superseding ADR-085).
+**Plates** (KAN-814 part 4; KAN-1129 PR-4c, ADR-361 superseding ADR-085): every order's car
+shows its current plate, in the house or not, read through `vehicle.public.current_plates`
+in the caller's group's register (never another group's) — a plain read, neither limited
+nor audited. The search alone stays with the cars in the house.
 A car before its VIN (KAN-862, ADR-242) has no record and no register entry: its plate is the
 one its configuration holds — the workshop's own data, by which the search finds it too.
 
@@ -124,20 +125,16 @@ def _with_plates(
     tenant_id: uuid.UUID,
     group_id: uuid.UUID,
 ) -> dict[uuid.UUID, str]:
-    """Plates of the cars in the house among `cards`."""
+    """The current plate of every card's car, in the house or not (ADR-361), in the caller's
+    group's register."""
 
-    here = [card for card in cards if card.car_here and card.order.state in OPEN_STATES]
-    in_house = [card.order.vehicle_id for card in here if card.order.vehicle_id is not None]
-    plates = (
-        current_plates(db, group_id=group_id, vehicle_ids=in_house)
-        if in_house
-        else {}
-    )
+    vehicle_ids = [card.order.vehicle_id for card in cards if card.order.vehicle_id is not None]
+    plates = current_plates(db, group_id=group_id, vehicle_ids=vehicle_ids) if vehicle_ids else {}
     before_vin = configuration_plates(
         db, tenant_id=tenant_id,
-        configuration_ids=[card.order.vehicle_configuration_id for card in here if card.order.vehicle_id is None],
+        configuration_ids=[card.order.vehicle_configuration_id for card in cards if card.order.vehicle_id is None],
     )
-    for card in here:
+    for card in cards:
         card.plate = _plate_of(card.order, plates, before_vin)
     return plates
 

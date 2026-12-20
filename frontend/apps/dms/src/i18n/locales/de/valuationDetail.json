@@ -1,5 +1,6 @@
 {
   "untitled": "Ohne Fahrzeugangabe",
+  "breadcrumbFallback": "Bewertung",
   "errors": {
     "failedToLoad": "Bewertung konnte nicht geladen werden.",
     "somethingWentWrong": "Etwas ist schiefgelaufen.",

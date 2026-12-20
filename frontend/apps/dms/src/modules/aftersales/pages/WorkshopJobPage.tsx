@@ -38,8 +38,8 @@ type ColleaguesAsked = { position: WorkshopPositionRead; names: string }
  * clocks of today on the job with «Korrigieren» (check 30). A refusal says why in one sentence.
  *
  * A clock is clocked per labour position (part 1), so the design's one Start/Stop per job is
- * one per position here. The plate heads the screen while the car is in the house; the
- * notifications of «done», «corrected» and «job stopped» open this screen.
+ * one per position here. The car's current plate heads the screen, the car in the house or not
+ * (ADR-361, KAN-1129 PR-4c; a car not here also says so); the notifications of «done», «corrected» and «job stopped» open this screen.
  * KAN-888: while the order's failed check is open, «Kontrolle nicht bestanden» with the note in full,
  * who and when — the notice of the fail opens this screen and carries only the note's start.
  */
@@ -68,7 +68,8 @@ export function WorkshopJobPage() {
     setError(null)
     void queryClient.invalidateQueries({ queryKey: workshopKeys.all })
   }
-  // An action's answer carries the job without its plate (part 4a): keep the shown plate.
+  // An action's answer carries the job without its plate (part 4a); the job's read carries it
+  // whether or not the car is here (ADR-361), so the shown plate is kept.
   const show = (next: WorkshopJobRead) => {
     queryClient.setQueryData<WorkshopJobRead>(workshopKeys.job(jobId), (shown) => ({ ...next, plate: shown?.plate ?? next.plate }))
     void queryClient.invalidateQueries({ queryKey: workshopKeys.today })

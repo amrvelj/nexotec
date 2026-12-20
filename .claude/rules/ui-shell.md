@@ -120,3 +120,6 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   take it as `documentTitle` (the kit ships no string) and title the tab with the breadcrumb's last
   segment — so a page's breadcrumb names it as its heading does; the sign-in screens (`AuthScreen`)
   and the legal pages call `useDocumentTitle`. `index.html` says «Nexotec» until the app paints.
+- **Ruled, not built (ADR-380 (1)):** «+ Neu» in the top bar opens grouped choices — Verkauf (Offerte,
+  Eintausch bewerten), Fahrzeuge und Kunden (Lagerfahrzeug, Kontakt), Arbeit (Aufgabe, Werkstattauftrag) —
+  each the same create flow as its list's button (KAN-1259).

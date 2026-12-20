@@ -1,6 +1,7 @@
 {
   "header": {
-    "stockFallback": "Stock item"
+    "stockFallback": "Stock item",
+    "currentPlate": "Plate"
   },
   "leftStock": {
     "badge": "Left stock on {{date}}"

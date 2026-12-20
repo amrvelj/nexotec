@@ -83,6 +83,9 @@
     "all": "Tous",
     "arriving_today": "Attendus aujourd’hui",
     "pick_up_today": "Retrait aujourd’hui",
+    "in_workshop": "À l’atelier",
+    "waiting_for_answer": "En attente de réponse",
+    "ready_for_billing": "Prêt à facturer",
     "unassigned": "Sans conseiller"
   },
   "qualityCheck": {
