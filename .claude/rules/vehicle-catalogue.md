@@ -91,8 +91,10 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
   is the user's 422 **before the gateway** — no breaker charge, no call-log row.
 - Filters on the tree's raw codes: a canonical code via `ProviderCodeMap` (unmapped = 422; an unknown
-  facet code is a gap, not offered); `kw`, `displacementCcm`, `doors`, `seats` (inclusive bounds); free
-  text over model and version. No CO₂, size class or euro norm (the tree has none); no «is not».
+  facet code is a gap, not offered); free text over model and version. Since KAN-461 PR-4d every grid column
+  sorts and filters over the tree through the list-query layer (`catalogue_grid.py`, `sort` and `filter=`;
+  `ui-grid-filters.md`); the older `…Min`/`…Max` and coded parameters still apply, ANDed. No CO₂, size class
+  or euro norm (the tree has none); no «is not» on a coded field.
 - **States, never errors** (Anto): no connection → `notConfigured`, a 403 or `ident_basis` not
   granted → `notInContract`, failure or timeout with nothing stored → `unavailable` — each a 200 with
   `state`. A `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767; a refused

@@ -137,7 +137,7 @@ describe('CatalogueBrowsePage — FR-C-01', () => {
     })
     await screen.findByRole('columnheader', { name: variantHeader() })
     await waitFor(() => expect(ctx.variantRequests().length).toBeGreaterThan(0))
-    expect(ctx.variantRequests().at(-1)?.get('fuelType')).toBe('petrol')
+    expect(ctx.variantRequests().at(-1)?.getAll('filter')).toEqual(['fuelType:equals:petrol'])
   })
 
   it('mode → production-year: build is the default and narrows the model groups and the page; record drops it (PRD NurNeue)', async () => {

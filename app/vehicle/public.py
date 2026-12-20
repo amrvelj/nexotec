@@ -27,6 +27,7 @@ from app.vehicle.models.spec_block import (
 )
 from app.vehicle.services.catalogue import CatalogueVariantPick
 from app.vehicle.services.catalogue import variants_across_brands as _catalogue_variants_across_brands
+from app.vehicle.services.catalogue_grid import catalogue_variant_grid_schema
 from app.vehicle.services.configuration_vin_arrival import ConfigurationVinAssigned
 from app.vehicle.services.configuration_vin_arrival import (
     assign_vin_to_record_configuration as _assign_vin_to_record_configuration,
@@ -710,6 +711,7 @@ __all__ = [
     "apply_backfilled_holding",
     "assign_vin_to_record_configuration",
     "backfill_from_stock_purchase",
+    "catalogue_variant_grid_schema",
     "check_plate_handover",
     "configuration_exists",
     "configuration_has_record",
