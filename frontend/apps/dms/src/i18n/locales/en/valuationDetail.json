@@ -1,5 +1,6 @@
 {
   "untitled": "No vehicle given",
+  "breadcrumbFallback": "Valuation",
   "errors": {
     "failedToLoad": "The valuation could not be loaded.",
     "somethingWentWrong": "Something went wrong.",

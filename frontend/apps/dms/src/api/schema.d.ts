@@ -40550,7 +40550,7 @@ export interface operations {
     list_service_orders_v1_service_orders_get: {
         parameters: {
             query?: {
-                /** @description waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned */
+                /** @description in_workshop|waiting_for_answer|ready_for_billing|arriving_today|pick_up_today|unassigned */
                 chip?: string | null;
                 /** @description KAN-848: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/service-orders/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). */
                 filter?: string[] | null;

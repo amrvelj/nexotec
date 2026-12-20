@@ -18,7 +18,7 @@
 // (a block in the planner, a rate) is opened and closed, never saved.
 
 import type { Locator, Page } from '@playwright/test'
-import { expect, signIn, step, test } from '../support/drive'
+import { expect, nativeFieldParts, signIn, step, test } from '../support/drive'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -163,7 +163,13 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
 
   await step(page, testInfo, 'D21 Eine Stempelung korrigieren', async () => {
     await main.getByRole('button', { name: 'Korrigieren', exact: true }).first().click()
-    await expect(page.getByRole('dialog', { name: 'Stempelung korrigieren' })).toBeVisible()
+    const dialog = page.getByRole('dialog', { name: 'Stempelung korrigieren' })
+    await expect(dialog).toBeVisible()
+    // KAN-1255: the native date and time fields are drawn as in a Swiss German browser - day,
+    // month, year, and 24 hours without AM/PM - not «12/20/2026» and «01:50 AM».
+    const [year, month, day] = (await dialog.getByLabel('Datum Beginn').inputValue()).split('-').map(Number)
+    expect(await nativeFieldParts(page, 'Datum Beginn')).toEqual([day, month, year])
+    expect(await nativeFieldParts(page, 'Beginn')).toHaveLength(2)
   })
 
   await step(page, testInfo, 'D10 Qualitätskontrolle', async () => {

@@ -152,7 +152,10 @@ def answerable_order_ids(db: Session, order_ids: list[uuid.UUID]) -> set[uuid.UU
 # flag at a booking); «in the workshop» is worked out from the stay (KAN-813's ticket keeps it).
 # KAN-866: «unassigned» is the module's unassigned queue (D-A-35): open orders nobody is
 # responsible for — a leaver's handed to nobody, or an order from before the advisor existed.
-CHIPS = ("waiting_for_answer", "ready_for_billing", "arriving_today", "pick_up_today", "unassigned")
+# KAN-1248: «in the workshop» is every order whose car is in the house now — its stay arrived
+# and has not departed — whatever the order's state (a cancelled order whose car is still here
+# included: the car is in the house).
+CHIPS = ("in_workshop", "waiting_for_answer", "ready_for_billing", "arriving_today", "pick_up_today", "unassigned")
 
 
 def _today_bounds() -> tuple[dt.datetime, dt.datetime]:
@@ -183,7 +186,15 @@ def list_orders(
     `order_grid.SERVICE_ORDER_COLUMNS`, scoped to the Betrieb."""
 
     stmt: Select = select(ServiceOrder)
-    if chip == "waiting_for_answer":
+    if chip == "in_workshop":
+        stmt = stmt.where(
+            exists().where(
+                ServiceOrderStay.service_order_id == ServiceOrder.id,
+                ServiceOrderStay.stay_id == ServiceStay.id,
+                ServiceStay.departed_at.is_(None),
+            )
+        )
+    elif chip == "waiting_for_answer":
         stmt = stmt.where(ServiceOrder.state.in_(OPEN_STATES), _waiting_for_answer(ServiceOrder.id))
     elif chip == "ready_for_billing":
         stmt = stmt.where(ServiceOrder.state == ServiceOrderState.READY_FOR_BILLING)

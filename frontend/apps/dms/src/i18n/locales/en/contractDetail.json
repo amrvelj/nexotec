@@ -1,5 +1,6 @@
 {
   "untitled": "New contract",
+  "breadcrumbFallback": "Contract",
   "errors": {
     "failedToLoad": "The contract could not be loaded.",
     "somethingWentWrong": "Something went wrong.",

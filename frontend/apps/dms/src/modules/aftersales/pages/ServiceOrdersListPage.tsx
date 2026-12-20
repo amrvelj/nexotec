@@ -55,11 +55,18 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
 /** KAN-1227: «Fahrzeug · Auftraggeber» starts wide enough for a VIN, the separator and a name of about
  * ten characters («Laura Muster»). */
 const VEHICLE_AND_PARTY_CHARS = VIN_LENGTH + 13
+/** KAN-1246: a column holding one badge starts wide enough for the badge's text in the UI language,
+ * plus its pill (padding and border, about two characters). A badge never wraps, so a column sized by
+ * its shorter heading («Kontrolle») cut «Kontrolle nicht bestanden» to «Kontrolle nicht b». The badge
+ * font (11 px) is smaller than the cell font `fitChars` counts in, so this leaves room to spare. */
+const badgeChars = (text: string) => text.length + 2
 
 
 // KAN-812: the chips whose facts this slice has built so far; the server works each out.
 // KAN-866: «Ohne Berater» is the module's unassigned queue (D-A-35) — open orders nobody is responsible for.
-const CHIPS = ['arriving_today', 'pick_up_today', 'unassigned'] as const
+// KAN-1248: the five chips of the slice page's section 4 in its order — arriving today, pick-up today,
+// in the workshop (the car is in the house), waiting for answer, ready for billing — then «Ohne Berater».
+const CHIPS = ['arriving_today', 'pick_up_today', 'in_workshop', 'waiting_for_answer', 'ready_for_billing', 'unassigned'] as const
 type Chip = (typeof CHIPS)[number]
 
 /**
@@ -183,6 +190,7 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.qualityCheckFailed'),
         cell: ({ row }) =>
           row.original.qualityCheckFailed ? <Badge tone="destructive">{t('serviceOrders.qualityCheck.failed')}</Badge> : null,
+        meta: { fitChars: badgeChars(t('serviceOrders.qualityCheck.failed')) },
       },
       {
         // KAN-862 (ADR-242): «VIN fehlt» — the order names no vehicle record yet; a default column and a filter.
@@ -190,6 +198,7 @@ export function ServiceOrdersListPage() {
         header: t('serviceOrders.columns.vinMissing'),
         cell: ({ row }) =>
           row.original.vinMissing ? <Badge tone="warning">{t('serviceOrders.vinMissing.badge')}</Badge> : null,
+        meta: { fitChars: badgeChars(t('serviceOrders.vinMissing.badge')) },
       },
       {
         id: 'orderDate',

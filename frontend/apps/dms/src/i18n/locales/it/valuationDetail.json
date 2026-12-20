@@ -1,5 +1,6 @@
 {
   "untitled": "Nessun veicolo indicato",
+  "breadcrumbFallback": "Valutazione",
   "errors": {
     "failedToLoad": "Impossibile caricare la valutazione.",
     "somethingWentWrong": "Qualcosa è andato storto.",
