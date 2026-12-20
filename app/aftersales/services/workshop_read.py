@@ -37,7 +37,7 @@ from app.aftersales.schemas.workshop import (
 )
 from app.aftersales.services import clock_corrections, clocks, order_money, workshop_status
 from app.aftersales.services.car_before_vin import configuration_plates
-from app.aftersales.services.service_order import OPEN_STATES, get_order_or_404
+from app.aftersales.services.service_order import get_order_or_404
 from app.core.base import utcnow
 from app.core.errors import NotFoundError
 from app.platform.public import get_group_display_labels
@@ -91,7 +91,8 @@ def job_read(
     with_plate: bool = False,
 ) -> WorkshopJobRead:
     """P2. `with_plate` (only `GET /technician/jobs/{id}`; KAN-814 part 4a) adds the car's current
-    plate while the car is in the house and the order open (a plain read, KAN-1129); the answers of start, stop and «done» carry none, the phone keeps it."""
+    plate in the caller's group's register, in the house or not and whatever the order's state (a
+    plain read; KAN-1129 PR-4c, ADR-361); the answers of start, stop and «done» carry none, the phone keeps it."""
 
     job = get_job_or_404(db, tenant_id=tenant_id, job_id=job_id)
     order = get_order_or_404(db, tenant_id=tenant_id, order_id=job.service_order_id)
@@ -121,7 +122,7 @@ def job_read(
     my_running = clocks.running_clock_of(db, tenant_id=tenant_id, user_id=user_id)
     car_here = any(stay.departed_at is None for stay in workshop_status.stays_of(db, order.id))
     plate = None
-    if with_plate and car_here and order.state in OPEN_STATES:
+    if with_plate:
         if order.vehicle_id is not None:
             plate = current_plates(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(
                 order.vehicle_id

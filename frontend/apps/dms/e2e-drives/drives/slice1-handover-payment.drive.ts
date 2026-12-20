@@ -158,7 +158,7 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   await step(page, testInfo, 'Sie holt das Fahrzeug ab: ohne Betrag geht die Übergabe nicht', async () => {
     await main.getByRole('button', { name: 'Fahrzeug übergeben' }).click()
     const dialog = page.getByRole('dialog', { name: 'Fahrzeug übergeben' })
-    const total = dialog.getByText(new RegExp(`^Total inkl\\. MWST ${CHF} · Zahlungskondition Bei Abholung$`))
+    const total = dialog.getByText(new RegExp(`^Total inkl\\. MWST ${CHF} · Zahlungsbedingungen Bei Abholung$`))
     await expect(total).toBeVisible()
     packageTotal = new RegExp(CHF).exec((await total.textContent()) ?? '')?.[0] ?? ''
     expect(packageTotal, 'the total the dialog shows').toBeTruthy()

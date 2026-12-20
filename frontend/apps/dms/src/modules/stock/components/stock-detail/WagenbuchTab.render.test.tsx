@@ -149,6 +149,25 @@ describe('WagenbuchTab — every column sorts in the browser (KAN-947)', () => {
     expect(new Set(labels).size).toBe(4)
   })
 
+  // KAN-1249: the German labels above sort in the same order as their codes, so that test alone
+  // would pass a sort by code. In English they do not: by code the order would be Reconditioning
+  // (aufbereitung), Acquisition cost (einstandspreis), Repair, Sale proceeds.
+  it('the category sorts by the label, not by the code (English labels)', async () => {
+    const before = i18n.language
+    await i18n.changeLanguage('en')
+    try {
+      renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:asc')
+      const labels = bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent ?? '')
+      expect(labels).toEqual(['Acquisition cost', 'Reconditioning', 'Repair', 'Sale proceeds'])
+      cleanup()
+      renderTab(LEDGER, '/stock/st-1?wagenbuchSort=category:desc')
+      const descending = bodyRows().map((row) => within(row).getAllByRole('cell')[1]?.textContent ?? '')
+      expect(descending).toEqual(['Sale proceeds', 'Repair', 'Reconditioning', 'Acquisition cost'])
+    } finally {
+      await i18n.changeLanguage(before)
+    }
+  })
+
   it('the source sorts by its label, automatic and manual entries together', () => {
     renderTab(LEDGER, '/stock/st-1?wagenbuchSort=source:desc')
     const sources = bodyRows().map((row) => within(row).getAllByRole('cell')[3]?.textContent ?? '')

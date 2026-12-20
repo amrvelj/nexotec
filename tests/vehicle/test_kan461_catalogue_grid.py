@@ -156,9 +156,9 @@ def test_the_new_column_filters_find_what_the_cells_show(grid):
     assert grid.names("&filter=gears:atLeast:6&filter=fuelType:equals:petrol") == [TSI], "filters are ANDed"
 
 
-def test_a_column_filter_is_anded_with_the_scope_the_search_and_the_older_parameters(grid):
+def test_a_column_filter_is_anded_with_the_scope_and_the_search(grid):
     assert grid.names("&filter=fuelType:equals:petrol&q=basis") == [BASIS]
-    assert grid.names("&filter=ps:atLeast:100&kwMin=120") == [QUATTRO]
+    assert grid.names("&filter=ps:atLeast:100&filter=kw:atLeast:120") == [QUATTRO]
     assert grid.names(f"&filter=ps:atLeast:100&modelGroupKey={fix.DEMO_MODEL_GROUP_KEY}&yearMax=2020") == [TSI]
 
 
@@ -240,6 +240,11 @@ def test_the_migration_backfills_the_latest_list_price_as_the_store_reads_it(db_
         "two in one year": [{"year": 2024, "price": 40000}, {"year": 2024, "price": 41000}],
         "none": [],
         "not whole": [{"year": 2025.5, "price": 50000}, {"year": "2026", "price": 52000}, {"year": 2021, "price": 20000}],
+        # KAN-1250: the bounds the store and the backfill share (`_latest_entry`, 5b8e2d4a7c91) —
+        # a year from 0 below 10^9, a price from 1 below 10^15. Without them the store would read
+        # 15000 and 10^15 here, the backfill None and 27000.
+        "negative year": [{"year": -1, "price": 15000}],
+        "price of 10^15": [{"year": 2024, "price": 10**15}, {"year": 2023, "price": 27000}],
     }
     for n, (name, history) in enumerate(histories.items()):
         db_session.add(CatalogueTreeVersion(
@@ -255,6 +260,7 @@ def test_the_migration_backfills_the_latest_list_price_as_the_store_reads_it(db_
         stored = dict(conn.execute(sa.text("SELECT version, latest_list_price FROM vehicle_catalogue_tree_version")).all())
     assert stored == {
         "two years": 33000, "latest is zero": 58900, "two in one year": 41000, "none": None, "not whole": 20000,
+        "negative year": None, "price of 10^15": 27000,
     }
     assert stored == {name: catalogue_tree._latest(history) for name, history in histories.items()}, (
         "the backfill and the store read a history the same way"

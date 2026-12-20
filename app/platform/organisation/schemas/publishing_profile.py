@@ -3,7 +3,7 @@
 Localised texts travel as `{"de": "…", "fr": …}`: only the four languages,
 an empty or blank text drops its language (so an override row inherits it
 again), and a PATCH replaces the whole map of a field it names. Every money
-figure is gross CHF incl. MwSt (ADR-057).
+figure is gross CHF incl. MWST (ADR-057).
 """
 
 import datetime as dt

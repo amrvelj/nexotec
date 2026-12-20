@@ -3,7 +3,7 @@ import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-tabl
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
 import { purple, radius, semantic, slate, slate25, spacing, white } from "../tokens";
-import { RowMenu, type RowMenuGroups } from "../components/RowMenu";
+import { RowMenu, type RowMenuGroups, type RowMenuLinkLabels } from "../components/RowMenu";
 import { formatNumber } from "../format/swissNumber";
 import { cycleSort } from "./sorting";
 import { GridCellContext } from "./cellContainment";
@@ -141,6 +141,10 @@ export interface DataGridProps<T> {
    * `RowMenu` is what actually renders them, so the grid and a detail
    * screen's overflow render from the identical definition. */
   rowActions?: (row: T) => RowMenuGroups;
+  /** § FR-UI-05 (KAN-947) — given with `rowHref` and `rowActions`, every row menu's navigate group
+   * ends in «In neuem Tab öffnen» and «Link kopieren» for the row's `rowHref`. A grid adopts
+   * them by passing the labels (`useRowMenuLinkLabels`). */
+  rowMenuLinkLabels?: RowMenuLinkLabels;
   /** Activate a row by click or Enter — distinct from `rowHref`
    * (navigates) and `selection` (bulk). For a grid whose rows are *picked*
    * rather than opened: the configurator's "Find the car" browse (C-C).
@@ -201,6 +205,7 @@ export function DataGrid<T>({
   emptyState,
   emptyFilteredState,
   rowActions,
+  rowMenuLinkLabels,
   onRowActivate,
   selection,
   columnLayout,
@@ -585,7 +590,11 @@ export function DataGrid<T>({
                         return (
                           <Cell key={cell.id} ownClick={isActions} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} minWidth={unsizedMinWidth(cell.column.id)}>
                             {isActions && rowActions ? (
-                              <RowMenu groups={rowActions(row.original)} ariaLabel={L.rowActionsLabel} />
+                              <RowMenu
+                                groups={rowActions(row.original)}
+                                ariaLabel={L.rowActionsLabel}
+                                link={href && rowMenuLinkLabels ? { href, labels: rowMenuLinkLabels } : undefined}
+                              />
                             ) : density !== "comfortable" && meta?.secondary ? (
                               // § Composite cells (UI/UX Specification, revised
                               // 2026-08-16; FR-UI-03): at `compact` and

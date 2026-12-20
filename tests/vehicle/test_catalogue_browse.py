@@ -270,21 +270,25 @@ def test_a_page_is_ours_25_rows_with_the_count(db_session, monkeypatch):
 def test_each_filter_reads_the_stored_codes_and_figures(db_session, monkeypatch):
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _browse_tree()}))
 
-    def names(**filters) -> list[str]:
-        return sorted(v.name for v in _browse(db_session, s, filters=VariantFilters(**filters)).rows)
+    def names(*column_filters: str, **filters) -> list[str]:
+        """KAN-1250: a column filter is the grid's `filter=` (`field:op:value`) — the per-field
+        parameters are retired; free text stays a filter of its own."""
 
-    assert names(coded={"fuelType": "diesel"}) == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"], (
+        browsed = _browse(db_session, s, filters=VariantFilters(**filters), column_filters=column_filters)
+        return sorted(v.name for v in browsed.rows)
+
+    assert names("fuelType:equals:diesel") == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"], (
         "diesel maps from two auto-i codes for a passenger car (3, 4): both match"
     )
-    assert names(coded={"transmission": "automatic"}) == ["1.5 TSI", "2.0 TDI Avant quattro", "Sport Avant"]
-    assert names(coded={"fuelType": "petrol", "transmission": "manual"}) == ["Basis"]
-    assert names(numeric_min={"kw": Decimal(110)}) == ["1.5 TSI", "2.0 TDI Avant", "2.0 TDI Avant quattro"], (
+    assert names("transmission:equals:automatic") == ["1.5 TSI", "2.0 TDI Avant quattro", "Sport Avant"]
+    assert names("fuelType:equals:petrol", "transmission:equals:manual") == ["Basis"]
+    assert names("kw:atLeast:110") == ["1.5 TSI", "2.0 TDI Avant", "2.0 TDI Avant quattro"], (
         "a 0 kW is unknown (NULL), never below a bound"
     )
-    assert names(numeric_max={"kw": Decimal(110)}) == ["1.5 TSI", "2.0 TDI Avant", "Basis"]
-    assert names(numeric_max={"doors": Decimal(3)}) == ["1.5 TSI", "Basis"]
-    assert names(numeric_min={"displacementCcm": Decimal(1500)}) == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"]
-    assert names(numeric_min={"seats": Decimal(5)}, numeric_max={"seats": Decimal(5)}) == [
+    assert names("kw:atMost:110") == ["1.5 TSI", "2.0 TDI Avant", "Basis"]
+    assert names("doors:atMost:3") == ["1.5 TSI", "Basis"]
+    assert names("displacementCcm:atLeast:1500") == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"]
+    assert names("seats:atLeast:5", "seats:atMost:5") == [
         "1.5 TSI", "2.0 TDI Avant", "2.0 TDI Avant quattro", "Basis", "Sport Avant",
     ]
     assert names(q="avant") == ["2.0 TDI Avant", "2.0 TDI Avant quattro", "Sport Avant"], "free text over the version"
@@ -362,7 +366,7 @@ def test_a_filter_value_the_provider_map_does_not_know_is_422_before_anything_is
     s = _connected(db_session, monkeypatch)
     for _ in range(5):
         with pytest.raises(UnprocessableEntityError) as refused:
-            _browse(db_session, s, filters=VariantFilters(coded={"fuelType": "nonsense"}))
+            _browse(db_session, s, column_filters=["fuelType:equals:nonsense"])
         assert refused.value.details == {"reason": "catalogue_filter_value_unknown", "invalid": {"fuelType": "nonsense"}}
     for _ in range(5):
         with pytest.raises(UnprocessableEntityError):
@@ -471,7 +475,7 @@ def test_a_motorcycles_drive_is_no_drivetrain_facet_and_files_no_drivetrain_gap(
 
     headers = _bearer(s.connection.tenant_id, s.user.id)
     filtered = client.get(
-        "/v1/catalogue/variants", params={"vehicleKind": "motorcycle", "brand": BRAND, "drivetrain": "awd"}, headers=headers
+        "/v1/catalogue/variants", params={"vehicleKind": "motorcycle", "brand": BRAND, "filter": "drivetrain:equals:awd"}, headers=headers
     )
     assert filtered.status_code == 422, filtered.text
     assert filtered.json()["error"]["details"]["reason"] == "catalogue_filter_value_unknown"
@@ -555,7 +559,7 @@ def test_an_outage_with_a_stale_tree_serves_the_old_tree(db_session, monkeypatch
     db_session.commit()
     s.fake.raise_on_api = httpx.ReadTimeout("slow")
 
-    stale = _browse(db_session, s, filters=VariantFilters(coded={"fuelType": "diesel"}))
+    stale = _browse(db_session, s, column_filters=["fuelType:equals:diesel"])
 
     assert stale.state is CatalogueBrowseState.OK and stale.total == 3, "the old tree serves, filtered as ever"
 
@@ -592,7 +596,7 @@ def test_endpoints_return_the_brands_the_grid_the_facets_and_the_model_groups(cl
         "productionYearFrom": 2021, "productionYearTo": None,
     }
 
-    variants = client.get(f"/v1/catalogue/variants?brand={BRAND}&sort=kw:desc&kwMin=100&fuelType=diesel", headers=headers)
+    variants = client.get(f"/v1/catalogue/variants?brand={BRAND}&sort=kw:desc&filter=kw:atLeast:100&filter=fuelType:equals:diesel", headers=headers)
     assert variants.status_code == 200, variants.text
     body = variants.json()
     assert body["state"] == "ok" and body["browseAvailable"] is True and body["total"] == 2 and body["nextCursor"] is None

@@ -399,7 +399,7 @@
     "submit": "Übergabe bestätigen",
     "readySince": "Rechnungsbereit seit {{when}}",
     "total": "Total inkl. MWST",
-    "paymentTerms": "Zahlungskondition",
+    "paymentTerms": "Zahlungsbedingungen",
     "alsoLeaving": "Mit dem Fahrzeug gehen auch: {{orders}}",
     "totalAllOrders": "Zu bezahlen für alle Aufträge ({{orders}}):",
     "takenBy": "Abgeholt von",

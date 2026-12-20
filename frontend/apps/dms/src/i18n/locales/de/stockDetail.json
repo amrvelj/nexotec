@@ -1,6 +1,7 @@
 {
   "header": {
-    "stockFallback": "Lagerfahrzeug"
+    "stockFallback": "Lagerfahrzeug",
+    "currentPlate": "Kontrollschild"
   },
   "leftStock": {
     "badge": "Bestand verlassen am {{date}}"

@@ -5,8 +5,8 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend } from '../../../test/fakeBackend'
-import type { ServiceOrderRead } from '../../../api/types'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
+import type { BillingRead, ServiceOrderRead, StayRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
 
@@ -16,8 +16,10 @@ import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 
-function install(current: ServiceOrderRead) {
+function install(current: ServiceOrderRead, billing?: BillingRead | (() => unknown), extra: FakeRoute[] = []) {
   return installFakeBackend([
+    ...extra,
+    ...(billing ? [{ method: 'GET' as const, match: new RegExp(`^/service-orders/${ORDER_ID}/billing$`), handler: typeof billing === 'function' ? billing : () => billing }] : []),
     {
       method: 'GET',
       match: /\/auth\/me$/,
@@ -39,12 +41,14 @@ function install(current: ServiceOrderRead) {
   ])
 }
 
-function renderPage() {
+// KAN-1173: the header's «Rechnungsbereit» tests run under StrictMode too, as the dev build does
+// (`main.tsx`): its double mount must not drop the press.
+function renderPage(strictMode = false) {
   renderWithProviders(
     <Routes>
       <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
     </Routes>,
-    { route: `/aftersales/orders/${ORDER_ID}` },
+    { route: `/aftersales/orders/${ORDER_ID}`, strictMode },
   )
 }
 
@@ -77,7 +81,8 @@ describe('KAN-950: the order page leads with the step the order is at', () => {
   })
 
   it('a group without a position can take an answer (check 150): «Antwort erfassen» leads, enabled', async () => {
-    install(order({ jobs: order().jobs.map((job) => ({ ...job, positions: [] })) }))
+    // KAN-1173: «Antwort erfassen» leads while a group waits for the answer.
+    install(order({ waitingForAnswer: true, jobs: order().jobs.map((job) => ({ ...job, positions: [] })) }))
     renderPage()
 
     await screen.findByText('WA-2026-0406')
@@ -85,8 +90,8 @@ describe('KAN-950: the order page leads with the step the order is at', () => {
     expect(answer).toBeEnabled()
   })
 
-  it('an order with a position leads with «Antwort erfassen», enabled', async () => {
-    install(order())
+  it('an order with a position waiting for the answer leads with «Antwort erfassen», enabled', async () => {
+    install(order({ waitingForAnswer: true }))
     renderPage()
 
     await screen.findByText('WA-2026-0406')
@@ -120,5 +125,129 @@ describe('KAN-1136: the overflow does not open D8 on a dead end', () => {
     await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
     expect(await screen.findByRole('menuitem', { name: recordAnswer })).toBeEnabled()
     expect(screen.queryByText(t('serviceOrder.answer.noJobs'))).not.toBeInTheDocument()
+  })
+})
+
+// KAN-1173 (Anto, 2026-12-19, option A): the filled button is the step that is due — the earliest
+// open step of the road; the step that loses stays where it is.
+describe('KAN-1173: the filled button is the step that is due', () => {
+  const HERE: StayRead = {
+    id: 'stay-1', arrivedAt: '2026-11-27T07:30:00Z', arrivedBy: 'user-1', arrivedByLabel: 'Sandra Keller', arrivalChannel: 'desk',
+    arrivalMileage: 63100, previousMileage: 63000, mileageBelowPrevious: false, keyTag: null, parkingPlace: null, remark: null,
+    departedAt: null, orders: [{ id: ORDER_ID, orderNumber: 'WA-2026-0406', state: 'accepted' }],
+  }
+  const BILLING: BillingRead = {
+    orderId: ORDER_ID, version: 1, readyForBilling: false, stops: [], warnings: [], times: [], stepMinutes: 15,
+    totals: { net: '434.85', vatLines: [{ rate: '8.10', net: '434.85', vat: '35.22' }], vat: '35.22', total: '470.07', rounding: '-0.02', roundedTotal: '470.05' },
+    costCeiling: null,
+    paymentTerms: { code: null, days: 30, source: 'dealership_default', locked: false, contactCode: null, orderCode: null },
+    package: null,
+    packageVersions: [],
+  }
+  const primaryNamed = async (name: string) => {
+    await screen.findByText('WA-2026-0406')
+    return screen.getAllByRole('button', { name }).find(isPrimary)
+  }
+  const filled = () => screen.getAllByRole('button').filter(isPrimary)
+
+  it('every answer in, the car not here: «Fahrzeug ist da» leads, «Antwort erfassen» is the alternative', async () => {
+    install(order({ waitingForAnswer: false, stay: null }))
+    renderPage()
+
+    expect(await primaryNamed(t('serviceOrder.arrival.title'))).toBeEnabled()
+    expect(filled()).toHaveLength(1)
+    const answer = screen.getAllByRole('button', { name: t('serviceOrder.actions.recordAnswer') })
+    expect(answer.some((b) => b.getAttribute('data-variant') === 'default')).toBe(true)
+  })
+
+  it('an answer still open wins over a due check: «Antwort erfassen» leads (step 11)', async () => {
+    install(order({ waitingForAnswer: true, stay: HERE, qualityCheckRefusal: null }))
+    renderPage()
+
+    expect(await primaryNamed(t('serviceOrder.actions.recordAnswer'))).toBeEnabled()
+    expect(filled()).toHaveLength(1)
+  })
+
+  it('the car is here and a check is due: «Qualitätskontrolle» leads and opens D10', async () => {
+    const user = userEvent.setup()
+    install(order({ stay: HERE, qualityCheckRefusal: null }))
+    renderPage()
+
+    const check = await primaryNamed(t('serviceOrder.qualityCheck.title'))
+    expect(check).toBeEnabled()
+    await user.click(check as HTMLElement)
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+  })
+
+  it('the check passed: «Rechnungsbereit» leads, opens «Verrechnung» and asks to confirm (step 13)', async () => {
+    const user = userEvent.setup()
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), BILLING)
+    renderPage(true)
+
+    const ready = await primaryNamed(t('serviceOrderBilling.confirm.button'))
+    expect(ready).toBeEnabled()
+    await user.click(ready as HTMLElement)
+    expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
+    expect(await screen.findByText(t('serviceOrderBilling.confirm.title'))).toBeInTheDocument()
+  })
+
+  it('the ask runs once: back on «Verrechnung» later, no dialog opens by itself', async () => {
+    const user = userEvent.setup()
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), BILLING)
+    renderPage(true)
+
+    await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
+    await user.click(await screen.findByRole('button', { name: t('common.cancel') }))
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.positions')) }))
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.billing')) }))
+    expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
+    expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
+  })
+
+  it('with a stop open the header\'s «Rechnungsbereit» is sent at once, as the tab\'s button is (KAN-847)', async () => {
+    const user = userEvent.setup()
+    const backend = install(
+      order({ stay: HERE, qualityCheckRefusal: 'service_order_check_not_needed' }),
+      { ...BILLING, stops: [{ reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: [] }] },
+      [
+        {
+          method: 'POST',
+          match: /\/ready-for-billing$/,
+          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } }),
+        },
+      ],
+    )
+    renderPage(true)
+
+    await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
+    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/ready-for-billing$/, 'POST')).toHaveLength(1)
+    expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
+  })
+
+  it('leaving «Verrechnung» before it has loaded ends the ask: the next visit presses nothing', async () => {
+    const user = userEvent.setup()
+    let answer: (value: BillingRead) => void = () => {}
+    const first = new Promise<BillingRead>((resolve) => {
+      answer = resolve
+    })
+    // Every billing read waits for `answer` — StrictMode reads it twice — so the user leaves first.
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), () => first)
+    renderPage(true)
+
+    await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.positions')) }))
+    answer(BILLING)
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.billing')) }))
+    expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
+    expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
+  })
+
+  it('ready for billing: «Fahrzeug übergeben» leads, with no alternative beside it', async () => {
+    install(order({ state: 'ready_for_billing', stay: HERE, workshopStatus: 'ready_for_pickup' }))
+    renderPage()
+
+    expect(await primaryNamed(t('serviceOrder.handover.title'))).toBeEnabled()
+    expect(screen.queryAllByRole('button', { name: t('serviceOrder.arrival.title') })).toHaveLength(0)
   })
 })

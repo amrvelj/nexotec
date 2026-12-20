@@ -119,3 +119,7 @@ dead-lettered (→ Integrationen) or whose images Google refused (→ Veröffent
 degradation (`status_item_state`, under a per-Betrieb advisory lock): a warning the source really
 announced is exempt, the move to blocked never; an unavailable source keeps its rows, its own
 blocked item announced once (ADR-180).
+- **Ruled, not built (ADR-380 (10); Anto, 2026-12-10, «Only what a document needs»; changes D-A-21):**
+  activation waits only for `vat_and_rounding`, `bank_account`, `number_ranges`, `labour_rates` and the
+  ToS/DPA; every other item becomes a reminder («Kann warten») that blocks only its own action (KAN-1267).
+  Until it ships, the activation gate above holds.
