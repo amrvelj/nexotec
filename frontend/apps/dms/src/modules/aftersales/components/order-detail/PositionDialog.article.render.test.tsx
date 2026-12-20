@@ -287,7 +287,8 @@ describe('check 152 on D17 (KAN-964 PR-5)', () => {
       </Routes>,
       { route: `/aftersales/orders/${ORDER_ID}?tab=parts` },
     )
-    expect((await screen.findAllByText(t('serviceOrder.loadError'))).length).toBeGreaterThan(0)
+    // KAN-1238: a 403 is titled with the role's sentence, not a failed load.
+    expect((await screen.findAllByText(t('serviceOrders.forbidden'))).length).toBeGreaterThan(0)
     expect(screen.queryByText(/CHF/)).toBeNull()
     expect(screen.queryByTestId('parts-table')).toBeNull()
   })
