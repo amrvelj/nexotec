@@ -100,21 +100,11 @@ _NOT_FOR_KIND: dict[str, frozenset[str]] = {"motorcycle": frozenset({"drivetrain
 def _applies(api_field: str, *, vehicle_kind: str) -> bool:
     return api_field not in _NOT_FOR_KIND.get(vehicle_kind, frozenset())
 
-# API field → tree column, for the numeric filters' `…Min`/`…Max` parameters (KAN-892); the
-# grid sends its filters and sort over the registry since KAN-461 PR-4d (`catalogue_grid`).
-NUMERIC_FIELDS: dict[str, str] = {
-    "kw": "kw",
-    "displacementCcm": "displacement_ccm",
-    "doors": "doors",
-    "seats": "seats",
-}
-
-
 @dataclass(frozen=True)
 class VariantFilters:
-    coded: dict[str, str] = field(default_factory=dict)  # apiField -> canonical value_code
-    numeric_min: dict[str, Decimal] = field(default_factory=dict)  # apiField -> lower bound (inclusive)
-    numeric_max: dict[str, Decimal] = field(default_factory=dict)  # apiField -> upper bound (inclusive)
+    """What a browse applies beside the grid's column filters (`column_filters`, KAN-461 PR-4d):
+    the per-field filters went with KAN-1250, so every column filters one way only."""
+
     q: str | None = None  # free text over the model and the version name
     # KAN-981: produced in some year of the range (inclusive), over the
     # version's production range — not a column of the tree, so not numeric_*.
@@ -418,20 +408,6 @@ def browse_variants(
         year_min=filters.year_min,
         year_max=filters.year_max,
         in_production=_in_production(mode, current_only),
-        coded={
-            CODED_FIELDS[api_field].tree_column: _provider_codes_for(
-                db,
-                provider_code=provider.provider_code,
-                vehicle_kind=vehicle_kind,
-                kind_code=kind_code,
-                api_field=api_field,
-                value_code=value_code,
-            )
-            for api_field, value_code in filters.coded.items()
-            if api_field in CODED_FIELDS
-        },
-        numeric_min={NUMERIC_FIELDS[f]: v for f, v in filters.numeric_min.items() if f in NUMERIC_FIELDS},
-        numeric_max={NUMERIC_FIELDS[f]: v for f, v in filters.numeric_max.items() if f in NUMERIC_FIELDS},
         text=filters.q,
         clauses=filter_clauses(grid_filters),
         order=order,

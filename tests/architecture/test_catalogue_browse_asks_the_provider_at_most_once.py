@@ -86,7 +86,7 @@ def test_a_browse_page_asks_at_most_the_tree_and_a_fresh_tree_nothing(db_session
     assert len(_catalogue_requests(s.fake)) == 1 and _tree_rows(db_session) == 1, "an absent tree: one request, one row"
 
     _page(db_session, s, page=2)
-    _page(db_session, s, filters=VariantFilters(numeric_min={"kw": 80}, q="Version"))
+    _page(db_session, s, filters=VariantFilters(q="Version"), column_filters=["kw:atLeast:80"])
     _page(db_session, s, model_group_key=fix.DEMO_MODEL_GROUP_KEY, sort="doors:asc")
     assert len(_catalogue_requests(s.fake)) == 1, "a fresh tree: another page, filter, sort or scope sends nothing"
 
@@ -136,7 +136,9 @@ def test_the_filtered_variant_list_and_its_distinct_facets_are_never_requested(d
 
     catalogue_browse.list_brands(db_session, **scope)
     catalogue_browse.list_model_groups(db_session, brand=BRAND, mode=CatalogueBrowseMode.BUILD, **scope)
-    _page(db_session, s, filters=VariantFilters(coded={"fuelType": "diesel"}, numeric_max={"doors": 5}, q="Version"))
+    _page(
+        db_session, s, filters=VariantFilters(q="Version"), column_filters=["fuelType:equals:diesel", "doors:atMost:5"]
+    )
     _page(db_session, s, page=2, sort="kw:desc")
     catalogue_browse.compute_facets(db_session, brand=BRAND, model_group_key=fix.DEMO_MODEL_GROUP_KEY, **scope)
 

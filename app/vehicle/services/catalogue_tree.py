@@ -541,26 +541,19 @@ def model_groups(db: Session, *, snapshot_id: uuid.UUID, in_production: bool) ->
 # Our page size, a constant: the tree is stored, so a page is ours to cut.
 PAGE_SIZE: Final = 25
 
-# Columns a browse filters, sorts and facets on — raw codes and figures as delivered.
+# The coded columns a browse facets on — raw codes as delivered (a filter or sort on any column
+# goes through the grid's registry, `catalogue_grid`, KAN-461 PR-4d).
 CODED_COLUMNS: Final = {
     "fuel_code": CatalogueTreeVersion.fuel_code,
     "body_code": CatalogueTreeVersion.body_code,
     "drive_code": CatalogueTreeVersion.drive_code,
     "gearbox_code": CatalogueTreeVersion.gearbox_code,
 }
-NUMERIC_COLUMNS: Final = {
-    "kw": CatalogueTreeVersion.kw,
-    "displacement_ccm": CatalogueTreeVersion.displacement_ccm,
-    "doors": CatalogueTreeVersion.doors,
-    "seats": CatalogueTreeVersion.seats,
-}
 
 
 @dataclass(frozen=True)
 class TreeQuery:
-    """A variants query over one stored tree, in its own columns: `coded`
-    keeps a row whose code is any of the raw codes given; `numeric_min` /
-    `numeric_max` are inclusive bounds; `text` is words, each of which must
+    """A variants query over one stored tree, in its own columns: `text` is words, each of which must
     match the model or the version name, in either (KAN-917);
     `in_production` keeps the versions without a
     production end, their generation's included (`build`, PRD `NurNeue`,
@@ -575,9 +568,6 @@ class TreeQuery:
     year_min: int | None = None
     year_max: int | None = None
     in_production: bool = False
-    coded: dict[str, list[str]] = field(default_factory=dict)
-    numeric_min: dict[str, Decimal] = field(default_factory=dict)
-    numeric_max: dict[str, Decimal] = field(default_factory=dict)
     text: str | None = None
     # KAN-461 PR-4d: the grid's column filters and sort, over the registry
     # (`catalogue_grid`, the list-query layer) — clauses ANDed with the above,
@@ -651,12 +641,6 @@ def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[Colum
         conditions.append(CatalogueTreeVersion.model == query.model)
     conditions.extend(_produced_in(query.year_min, query.year_max))
     conditions.extend(query.clauses)
-    for column, codes in query.coded.items():
-        conditions.append(CODED_COLUMNS[column].in_(codes))
-    for column, lower in query.numeric_min.items():
-        conditions.append(NUMERIC_COLUMNS[column] >= lower)
-    for column, upper in query.numeric_max.items():
-        conditions.append(NUMERIC_COLUMNS[column] <= upper)
     if query.in_production:
         conditions.append(_still_produced())
     for word in (query.text or "").split():
