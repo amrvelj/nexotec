@@ -73,3 +73,6 @@ Last verified against main@943eb9a (2026-12-05). -->
   group is a setup-checklist item, `parts_article_groups` — a `ChecklistContribution` handed out by
   `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7's item keeps linking
   to `/administration/settings/parts`, the same rows.
+- **Ruled, not built (ADR-380 (11); Anto, 2026-12-12):** P7, the price basis of parts, is preset
+  «inkl. MwSt.» — the one exception to «Nexotec ships no figure» — and leaves the activation gate
+  (KAN-1268). Whether either side can be typed at each single price is open with Anto.
