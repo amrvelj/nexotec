@@ -15,8 +15,14 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  * 2. «Fahrzeug ist da» before the car was received — the order has no stay yet. A car that came
  *    and left (an order taken back from «Rechnungsbereit» after the handover, KAN-964) was
  *    received: the server's review counts any stay (`_car_not_received`), so the road goes on;
- * 3. «Qualitätskontrolle» when a check is due (the server's `qualityCheckRefusal` is none);
- * 4. «Rechnungsbereit» — never held back by a stop (KAN-847): the server says what holds it;
+ * 3. «Qualitätskontrolle» when a check is due (the server's `qualityCheckRefusal` is none) — and,
+ *    KAN-1258 (Anto, option A), while the work still runs (`service_order_check_work_not_done`)
+ *    and a position counted for the check has «Prüfung nötig» (`checkWaitsForWork`): the
+ *    check is the next step, so it leads, disabled by the page with the refusal's reason. The
+ *    refusal alone does not decide — a text-only order reads work_not_done too;
+ * 4. «Rechnungsbereit» — never held back by a stop (KAN-847): the server says what holds it; it
+ *    leads once the check is not due (passed, not needed), and while the work runs with no
+ *    position needing the check;
  * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817).
  *
  * A cancelled order keeps «Antwort erfassen», disabled with the frozen reason. The step that
@@ -30,7 +36,21 @@ export function dueStep(order: ServiceOrderRead): DueStep {
   if (order.waitingForAnswer) return 'answer'
   if (!order.stay) return 'arrival'
   if ((order.qualityCheckRefusal ?? null) === null) return 'qualityCheck'
+  if (checkWaitsForWork(order)) return 'qualityCheck'
   return 'readyForBilling'
+}
+
+/**
+ * KAN-1258: the work still runs (the server's `service_order_check_work_not_done`) and a position
+ * needs the check once it is done — the order page shows «Qualitätskontrolle» disabled with that
+ * reason. The positions counted are the server's counted labour (`workshop_status.counted_labour_of`):
+ * those of a group accepted and not stopped; «Prüfung nötig» sits on labour only.
+ */
+export function checkWaitsForWork(order: ServiceOrderRead): boolean {
+  if (order.qualityCheckRefusal !== 'service_order_check_work_not_done') return false
+  return order.jobs.some(
+    (job) => job.answerState === 'accepted' && !job.stopped && job.positions.some((position) => position.checkNeeded),
+  )
 }
 
 /** The car is here: its stay is running (check 23). */

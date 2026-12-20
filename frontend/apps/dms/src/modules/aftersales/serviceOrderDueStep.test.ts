@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StayRead } from '../../api/types'
-import { order } from './test/serviceOrderFixtures'
+import { LABOUR_BY_TIME, order } from './test/serviceOrderFixtures'
 import { dueStep } from './serviceOrderDueStep'
 
 // KAN-1173 (Anto, 2026-12-19, option A): the earliest open step of the road is the filled button.
@@ -45,6 +45,38 @@ describe('dueStep (KAN-1173)', () => {
       expect(dueStep(order({ stay: HERE, qualityCheckRefusal: refusal }))).toBe('readyForBilling')
     },
   )
+
+  // KAN-1258 (Anto, option A): while the work runs and a position needs the check, «Qualitätskontrolle»
+  // leads (disabled by the page); a text-only order or one with no check needed reads work_not_done too.
+  describe('the work still runs (KAN-1258)', () => {
+    const withCheck = (checkNeeded: boolean) =>
+      order().jobs.map((job) => ({ ...job, positions: job.positions.map((p) => (p.id === LABOUR_BY_TIME.id ? { ...p, checkNeeded } : p)) }))
+
+    it('a position needs the check: «Qualitätskontrolle»', () => {
+      expect(dueStep(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_work_not_done', jobs: withCheck(true) }))).toBe(
+        'qualityCheck',
+      )
+    })
+
+    it('no position needs the check: «Rechnungsbereit»', () => {
+      expect(dueStep(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_work_not_done', jobs: withCheck(false) }))).toBe(
+        'readyForBilling',
+      )
+    })
+
+    it('the check is on a stopped group only: «Rechnungsbereit» (its labour no longer counts)', () => {
+      const jobs = withCheck(true).map((job) => ({ ...job, stopped: true }))
+      expect(
+        dueStep(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_work_not_done', jobs, hasAnswerableJob: true })),
+      ).toBe('readyForBilling')
+    })
+
+    it('a passed check that holds is not due again, a position needing it or not', () => {
+      expect(dueStep(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds', jobs: withCheck(true) }))).toBe(
+        'readyForBilling',
+      )
+    })
+  })
 
   it('ready for billing: «Fahrzeug übergeben» (step 13 onwards)', () => {
     expect(dueStep(order({ state: 'ready_for_billing', stay: HERE }))).toBe('handover')

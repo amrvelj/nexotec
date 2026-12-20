@@ -40,6 +40,7 @@ import { buildArticleRowMenu } from '../components/articleRowMenu'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
@@ -97,6 +98,7 @@ export function ArticlesListPage() {
   const dealershipId = activeDealership?.id ?? ''
   const base = `/dealerships/${dealershipId}/parts/articles`
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
@@ -301,6 +303,7 @@ export function ArticlesListPage() {
           sortableFields={sortableFields}
           density={density}
           rowHref={(row) => articleHref(row.id)}
+          rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
           // The row menu: what can be done to an article; its actions join with the dialogs.
           rowActions={(row) =>

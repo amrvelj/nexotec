@@ -53,6 +53,7 @@ import type { GridSchemaRead, StockItemPage, StockItemRead } from '../../../api/
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
@@ -62,6 +63,7 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 export function StockListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('stockList.title')])
   const navigate = useNavigate()
@@ -555,6 +557,7 @@ export function StockListPage() {
           sortableFields={sortableFields}
           density={density}
           rowHref={(row) => `/stock/${row.id}`}
+          rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
           // KAN-461: the list waits for the schema; until then it is loading,
           // never «no cars». KAN-859: a failed schema read is the list's load

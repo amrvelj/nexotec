@@ -358,7 +358,8 @@ function buildGlobalSearch(
             id: s.id,
             identifier: s.stockNumber,
             label: s.vehicleLabel,
-            sublabel: s.vin ?? undefined,
+            // KAN-1270: the plate beside the VIN (ADR-361).
+            sublabel: [s.plate, s.vin].filter(Boolean).join(' · ') || undefined,
             href: `/stock/${s.id}`,
           })),
         })
@@ -451,6 +452,8 @@ function buildVehicleGroup(
         id: v.id,
         identifier: v.vin,
         label: v.vehicleNumber,
+        // KAN-1270: an ordinary result names its current plate too (KAN-1168's list column).
+        sublabel: v.plate ?? undefined,
         href: `/vehicles/${v.id}`,
       })),
     },

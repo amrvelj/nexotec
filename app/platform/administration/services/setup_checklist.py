@@ -108,9 +108,11 @@ class _ItemDefinition:
     # KAN-1267 (ADR-380 (10)): activation waits only for what a document needs;
     # every other item is a reminder («Kann warten»).
     required_for_activation: bool = False
-    # A setting whose «not set» refuses what reads it (WhenNotSet.REFUSES): it names no
-    # BlockedAction, yet its own area refuses work without it — the planner's grid and slot,
-    # P7 (KAN-1267: the checklist never says such an item «blocks nothing»).
+    # An item whose absence its own area refuses work without, though it names no
+    # BlockedAction (KAN-1267: the checklist never says such an item «blocks nothing»).
+    # Any kind (KAN-1271): a setting whose «not set» refuses what reads it
+    # (WhenNotSet.REFUSES — the planner's grid and slot, P7), a platform item
+    # (labour_rates) or a contributed one (Parts' parts_article_groups).
     refuses_its_use: bool = False
 
 
@@ -123,7 +125,8 @@ class ChecklistItem:
     link: str
     # True: activation waits for it; False: a reminder (KAN-1267).
     required_for_activation: bool = False
-    # True: a setting its own area refuses to work without, though it names no action.
+    # True: an item (a setting, a platform item or a contributed one) its own area refuses
+    # to work without, though it names no action.
     refuses_its_use: bool = False
 
 

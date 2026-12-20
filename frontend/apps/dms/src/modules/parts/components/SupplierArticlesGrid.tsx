@@ -25,6 +25,7 @@ import { useCanWrite } from '../../../auth/useCanWrite'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSortInUrl } from '../../../hooks/useSortInUrl'
@@ -58,6 +59,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
   const canWrite = useCanWrite('parts_articles')
   const shelfModule = entitlements.includes('parts')
   const labels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
@@ -165,6 +167,7 @@ export function SupplierArticlesGrid({ contactId }: { contactId: string }) {
         sortableFields={sortableFields}
         density={density}
         rowHref={(row) => articleHref(row.id)}
+        rowMenuLinkLabels={rowMenuLinkLabels}
         linkComponent={Link}
         rowActions={(row) =>
           buildArticleRowMenu(t, row, {

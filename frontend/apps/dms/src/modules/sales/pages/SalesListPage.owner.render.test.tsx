@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { SalesListPage } from './SalesListPage'
+import i18n from '../../../i18n'
+import { expectRowMenuLinks } from '../../../test/rowMenuLink'
 
 // KAN-200 — the responsible seller is a column (ADR-060: a stored field is
 // on screen) and the unassigned queue FR-A-37 names is a chip: deals whose
@@ -74,5 +76,15 @@ describe('SalesListPage — the responsible seller and the unassigned queue (KAN
       const calls = backend.callsTo(/^\/sales\/deals$/).filter((c) => c.params.get('limit') === '50')
       expect(calls[calls.length - 1].params.get('unassigned')).toBeNull()
     })
+  })
+})
+
+describe('SalesListPage — the row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen», «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the deal', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([deal({})]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales' })
+    await screen.findByText('Ursula Vogt')
+    await expectRowMenuLinks(user, screen.getByRole('button', { name: i18n.t('common.rowActionsLabel') }), [i18n.t('salesList.rowActions.open')], '/sales/contracts/c-1')
   })
 })

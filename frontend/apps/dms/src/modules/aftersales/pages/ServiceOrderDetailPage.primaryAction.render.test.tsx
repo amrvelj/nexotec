@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { BillingRead, ServiceOrderRead, StayRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
-import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
+import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
 
 // KAN-950 (E2E 2026-12-03): «Antwort erfassen» was the primary action on an order with nothing to
 // answer. An open order with no group that can take an answer (none, or every one stopped) leads
@@ -241,6 +241,31 @@ describe('KAN-1173: the filled button is the step that is due', () => {
     await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.billing')) }))
     expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
     expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
+  })
+
+  // KAN-1258 (Anto, option A): while the work runs, a position needing the check puts
+  // «Qualitätskontrolle» in front, disabled with the reason; with none, «Rechnungsbereit» leads.
+  const withCheck = (checkNeeded: boolean) =>
+    order().jobs.map((job) => ({ ...job, positions: job.positions.map((p) => (p.id === LABOUR_BY_TIME.id ? { ...p, checkNeeded } : p)) }))
+
+  it('the work still runs and a position needs the check: «Qualitätskontrolle» leads, disabled with the reason', async () => {
+    const user = userEvent.setup()
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_work_not_done', jobs: withCheck(true) }))
+    renderPage()
+
+    const check = await primaryNamed(t('serviceOrder.qualityCheck.title'))
+    expect(check).toBeDisabled()
+    expect(filled()).toHaveLength(1)
+    await user.hover((check as HTMLElement).parentElement as HTMLElement)
+    expect(await screen.findByText(t('serviceOrder.qualityCheck.refusal.service_order_check_work_not_done'))).toBeInTheDocument()
+  })
+
+  it('the work still runs and no position needs the check: «Rechnungsbereit» leads, enabled', async () => {
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_work_not_done', jobs: withCheck(false) }), BILLING)
+    renderPage()
+
+    expect(await primaryNamed(t('serviceOrderBilling.confirm.button'))).toBeEnabled()
+    expect(filled()).toHaveLength(1)
   })
 
   it('ready for billing: «Fahrzeug übergeben» leads, with no alternative beside it', async () => {

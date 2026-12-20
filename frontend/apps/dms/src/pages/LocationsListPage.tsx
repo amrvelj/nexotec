@@ -24,6 +24,7 @@ import { addressLine, holidayCalendarsKey, labelIn, locationsKey } from '../comp
 import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
 import { useColumnPanelLabels } from '../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../hooks/useGridPreferences'
 import { useSortInUrl } from '../hooks/useSortInUrl'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
@@ -56,6 +57,7 @@ export function LocationsListPage() {
   const canWrite = useCanWrite('locations')
   const { density } = useUiPreferencesContext()
   const labels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs)
@@ -217,6 +219,7 @@ export function LocationsListPage() {
         onSortChange={setSort}
         density={density}
         rowHref={(row) => `/administration/locations/${row.id}`}
+        rowMenuLinkLabels={rowMenuLinkLabels}
         linkComponent={Link}
         loading={locations.isLoading}
         fetchingNextPage={false}

@@ -38,6 +38,8 @@ const SEARCH: Record<string, VehicleSearchResult> = {
     filtered: EMPTY_PAGE,
   },
   WVW: { resolved: null, pickerCandidates: [], filtered: { items: [PAIR], nextCursor: null, total: 1, totalIsEstimate: false } },
+  // KAN-1270: an ordinary result carries the car's current plate in the caller's group's register (KAN-1168).
+  ZAR: { resolved: null, pickerCandidates: [], filtered: { items: [{ ...TARGET, plate: 'ZH 12345' }], nextCursor: null, total: 1, totalIsEstimate: false } },
   // KAN-1129: a hit always names its current plate; there is no plate-read limit.
   [TARGET.vin]: { resolved: { ...TARGET, currentPlate: 'ZH 12345' }, pickerCandidates: [], filtered: EMPTY_PAGE },
 }
@@ -72,6 +74,13 @@ describe('LinkVehicleModal — a full identifier finds its vehicle (KAN-82)', ()
   it('a full VIN offers the vehicle with its current plate (KAN-1129)', async () => {
     renderModal()
     await type(TARGET.vin)
+
+    expect(await screen.findByRole('button', { name: 'F-000001 — ZAR94000007123456 — ZH 12345' })).toBeInTheDocument()
+  })
+
+  it('KAN-1270: an ordinary search result shows the car with its current plate', async () => {
+    renderModal()
+    await type('ZAR')
 
     expect(await screen.findByRole('button', { name: 'F-000001 — ZAR94000007123456 — ZH 12345' })).toBeInTheDocument()
   })

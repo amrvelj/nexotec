@@ -51,6 +51,7 @@ import {
 } from '../vehicleListOptions'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'mdm.vehicles.list'
@@ -78,6 +79,7 @@ export function VehiclesListPage() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
   const actionBarLabels = useActionBarLabels()
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
@@ -423,6 +425,7 @@ export function VehiclesListPage() {
         onColumnLayoutChange={gridPrefs.setColumnLayout}
         density={density}
         rowHref={(row) => `/vehicles/${row.id}`}
+        rowMenuLinkLabels={rowMenuLinkLabels}
         rowActions={(row) => {
           // KAN-503 / ADR-061 — the SAME builder Vehicle 360's header uses,
           // so the list and the detail cannot drift apart (FR-V-16: the

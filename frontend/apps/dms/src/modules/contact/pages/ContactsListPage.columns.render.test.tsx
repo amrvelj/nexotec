@@ -7,6 +7,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { contact, contactPage } from '../../../test/fixtures'
 import { ContactsListPage } from './ContactsListPage'
+import { expectRowMenuLinks } from '../../../test/rowMenuLink'
 
 // jsdom has no layout, so TanStack Virtual windows down to zero rows and
 // the other page render tests only assert on headers. Mock it to "render
@@ -363,5 +364,15 @@ describe('ContactsListPage — the name column (KAN-1235)', () => {
     const match = /var\(--[\w-]+,\s*(\d+)px\)/.exec(header.style.minWidth)
     expect(match).not.toBeNull()
     expect(Number(match![1])).toBe(Math.ceil(22 * 14 * 0.62) + 28)
+  })
+})
+
+describe('ContactsListPage — the row menu (FR-UI-05, KAN-947)', () => {
+  it('holds «Öffnen», «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the contact', async () => {
+    const user = userEvent.setup()
+    route()
+    renderWithProviders(<ContactsListPage />)
+    const [menuButton] = await screen.findAllByRole('button', { name: i18n.t('common.rowActionsLabel') })
+    await expectRowMenuLinks(user, menuButton, [i18n.t('contactsList.rowActions.open')], '/contacts/c1')
   })
 })

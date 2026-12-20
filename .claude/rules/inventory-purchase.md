@@ -17,6 +17,9 @@ paths:
   - "app/inventory/services/supplier_*.py"
   - "tests/inventory/test_kan465_*.py"
   - "tests/inventory/test_kan920_purchase_price_and_landed_cost.py"
+  - "app/inventory/services/pricing.py"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab.tsx"
+  - "tests/cross_context/test_kan1261_purchase_price_basis.py"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-05; ADR-052, ADR-103; Anto's rulings on KAN-146 and KAN-572.
 Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
