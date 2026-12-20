@@ -231,8 +231,8 @@ describe('KAN-1173: the filled button is the step that is due', () => {
     const first = new Promise<BillingRead>((resolve) => {
       answer = resolve
     })
-    let reads = 0
-    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), () => (reads++ === 0 ? first : BILLING))
+    // Every billing read waits for `answer` — StrictMode reads it twice — so the user leaves first.
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), () => first)
     renderPage(true)
 
     await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
