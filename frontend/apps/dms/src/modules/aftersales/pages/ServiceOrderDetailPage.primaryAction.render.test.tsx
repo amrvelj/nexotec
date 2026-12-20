@@ -5,7 +5,7 @@ import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { BillingRead, ServiceOrderRead, StayRead } from '../../../api/types'
 import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
@@ -16,9 +16,10 @@ import { HISTORY, ORDER_ID, order } from '../test/serviceOrderFixtures'
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 
-function install(current: ServiceOrderRead, billing?: BillingRead) {
+function install(current: ServiceOrderRead, billing?: BillingRead | (() => unknown), extra: FakeRoute[] = []) {
   return installFakeBackend([
-    ...(billing ? [{ method: 'GET' as const, match: new RegExp(`^/service-orders/${ORDER_ID}/billing$`), handler: () => billing }] : []),
+    ...extra,
+    ...(billing ? [{ method: 'GET' as const, match: new RegExp(`^/service-orders/${ORDER_ID}/billing$`), handler: typeof billing === 'function' ? billing : () => billing }] : []),
     {
       method: 'GET',
       match: /\/auth\/me$/,
@@ -196,6 +197,45 @@ describe('KAN-1173: the filled button is the step that is due', () => {
     await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
     await user.click(await screen.findByRole('button', { name: t('common.cancel') }))
     await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.positions')) }))
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.billing')) }))
+    expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
+    expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
+  })
+
+  it('with a stop open the header\'s «Rechnungsbereit» is sent at once, as the tab\'s button is (KAN-847)', async () => {
+    const user = userEvent.setup()
+    const backend = install(
+      order({ stay: HERE, qualityCheckRefusal: 'service_order_check_not_needed' }),
+      { ...BILLING, stops: [{ reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: [] }] },
+      [
+        {
+          method: 'POST',
+          match: /\/ready-for-billing$/,
+          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_not_ready_for_billing', stops: [] } } }),
+        },
+      ],
+    )
+    renderPage()
+
+    await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
+    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    expect(backend.callsTo(/\/ready-for-billing$/, 'POST')).toHaveLength(1)
+    expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()
+  })
+
+  it('leaving «Verrechnung» before it has loaded ends the ask: the next visit presses nothing', async () => {
+    const user = userEvent.setup()
+    let answer: (value: BillingRead) => void = () => {}
+    const first = new Promise<BillingRead>((resolve) => {
+      answer = resolve
+    })
+    let reads = 0
+    install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), () => (reads++ === 0 ? first : BILLING))
+    renderPage()
+
+    await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
+    await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.positions')) }))
+    answer(BILLING)
     await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.billing')) }))
     expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
     expect(screen.queryByText(t('serviceOrderBilling.confirm.title'))).not.toBeInTheDocument()

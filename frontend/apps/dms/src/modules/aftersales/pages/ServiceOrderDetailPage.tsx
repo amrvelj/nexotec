@@ -148,8 +148,11 @@ export function ServiceOrderDetailPage() {
     // A booking made or released from the order is the planner page's too.
     void queryClient.invalidateQueries({ queryKey: ['planner'] })
   }
-  const showTab = (next: Tab) =>
+  const showTab = (next: Tab) => {
+    // KAN-1173: an ask for «Rechnungsbereit» not yet run ends when the user leaves «Verrechnung».
+    if (next !== 'billing') setReadyAsked(false)
     patchSearchParams({ tab: next === 'positions' ? null : next })
+  }
   const reload = () => void orderQuery.refetch()
 
   if (orderQuery.isLoading) return <Loader />
@@ -172,11 +175,6 @@ export function ServiceOrderDetailPage() {
     onCancel: canWrite ? () => setCancelOpen(true) : undefined,
   })
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : undefined
-  // KAN-950: «Antwort erfassen» leads only while a group can take an answer (D8 lists the groups
-  // not stopped; a group without a position can, check 150). An open order without one leads
-  // with «Gruppe hinzufügen» — the dialog the positions tab opens.
-  // KAN-1136: the server's `hasAnswerableJob`, the one the row menu reads too.
-  const noJobYet = !frozen && !order.hasAnswerableJob
   // Check 23: a car that is here is not received a second time — disabled with its reason.
   const carHere = carIsHere(order)
   const arrivalReason = frozenReason ?? (carHere ? t('serviceOrder.arrival.alreadyHere') : undefined)

@@ -331,6 +331,10 @@ export function BillingTab({
   const [ceiling, setCeiling] = useState<number | ''>('')
   const [terms, setTerms] = useState<string>('')
   const confirmButton = useRef<HTMLButtonElement>(null)
+  // KAN-1173: the ask ends with the tab too — never pressed by itself on a later visit.
+  const endAsk = useRef(onReadyAskHandled)
+  endAsk.current = onReadyAskHandled
+  useEffect(() => () => endAsk.current?.(), [])
 
   const load = useCallback(async () => {
     try {
@@ -362,12 +366,13 @@ export function BillingTab({
   const pressConfirm = (read: BillingRead) => (read.stops.length > 0 ? void confirm() : setConfirmOpen(true))
 
   // KAN-1173: the header's «Rechnungsbereit» — run once per ask, when the button is there.
-  // An order already ready for billing has no button to run: the ask simply ends.
-  const askedReady = readyAsked && billing !== null
+  // An order already ready for billing has no button to run, and a billing that could not be read
+  // none either: the ask simply ends.
+  const askedReady = readyAsked && (billing !== null || loadError !== null)
   useEffect(() => {
-    if (!askedReady || !billing) return
+    if (!askedReady) return
     onReadyAskHandled?.()
-    if (!canWrite || billing.readyForBilling) return
+    if (!billing || loadError !== null || !canWrite || billing.readyForBilling) return
     confirmButton.current?.scrollIntoView?.({ block: 'center' })
     confirmButton.current?.focus()
     pressConfirm(billing)

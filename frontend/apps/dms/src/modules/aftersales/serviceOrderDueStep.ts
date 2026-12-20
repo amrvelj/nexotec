@@ -9,8 +9,12 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  * earliest open step of the road wins:
  *
  * 1. «Antwort erfassen» while any group waits for the customer's answer (`waitingForAnswer`);
- *    an open order without a group that can take one leads with «Gruppe hinzufügen» (KAN-950);
- * 2. «Fahrzeug ist da» before the car is here;
+ *    an open order without a group that can take one leads with «Gruppe hinzufügen» — the server's
+ *    `hasAnswerableJob`, which the row menu reads too (KAN-950, KAN-1136; D8 lists the groups not
+ *    stopped, and a group without a position can take an answer, check 150);
+ * 2. «Fahrzeug ist da» before the car was received — the order has no stay yet. A car that came
+ *    and left (an order taken back from «Rechnungsbereit» after the handover, KAN-964) was
+ *    received: the server's review counts any stay (`_car_not_received`), so the road goes on;
  * 3. «Qualitätskontrolle» when a check is due (the server's `qualityCheckRefusal` is none);
  * 4. «Rechnungsbereit» — never held back by a stop (KAN-847): the server says what holds it;
  * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817).
@@ -24,7 +28,7 @@ export function dueStep(order: ServiceOrderRead): DueStep {
   if (order.state === 'cancelled') return 'answer'
   if (!order.hasAnswerableJob) return 'addJob'
   if (order.waitingForAnswer) return 'answer'
-  if (!carIsHere(order)) return 'arrival'
+  if (!order.stay) return 'arrival'
   if ((order.qualityCheckRefusal ?? null) === null) return 'qualityCheck'
   return 'readyForBilling'
 }

@@ -29,8 +29,10 @@ describe('dueStep (KAN-1173)', () => {
     expect(dueStep(order({ waitingForAnswer: false, stay: null }))).toBe('arrival')
   })
 
-  it('a stay that ended is no car here: «Fahrzeug ist da»', () => {
-    expect(dueStep(order({ waitingForAnswer: false, stay: LEFT }))).toBe('arrival')
+  it('a car that came and left was received: no second arrival, the road goes on (KAN-964 take-back)', () => {
+    expect(dueStep(order({ waitingForAnswer: false, stay: LEFT, qualityCheckRefusal: 'service_order_check_passed_holds' }))).toBe(
+      'readyForBilling',
+    )
   })
 
   it('the car is here and a check is due (no refusal): «Qualitätskontrolle»', () => {
