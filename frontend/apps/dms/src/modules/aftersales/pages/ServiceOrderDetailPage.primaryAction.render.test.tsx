@@ -41,12 +41,14 @@ function install(current: ServiceOrderRead, billing?: BillingRead | (() => unkno
   ])
 }
 
-function renderPage() {
+// KAN-1173: the header's «Rechnungsbereit» tests run under StrictMode too, as the dev build does
+// (`main.tsx`): its double mount must not drop the press.
+function renderPage(strictMode = false) {
   renderWithProviders(
     <Routes>
       <Route path="/aftersales/orders/:id" element={<ServiceOrderDetailPage />} />
     </Routes>,
-    { route: `/aftersales/orders/${ORDER_ID}` },
+    { route: `/aftersales/orders/${ORDER_ID}`, strictMode },
   )
 }
 
@@ -180,7 +182,7 @@ describe('KAN-1173: the filled button is the step that is due', () => {
   it('the check passed: «Rechnungsbereit» leads, opens «Verrechnung» and asks to confirm (step 13)', async () => {
     const user = userEvent.setup()
     install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), BILLING)
-    renderPage()
+    renderPage(true)
 
     const ready = await primaryNamed(t('serviceOrderBilling.confirm.button'))
     expect(ready).toBeEnabled()
@@ -192,7 +194,7 @@ describe('KAN-1173: the filled button is the step that is due', () => {
   it('the ask runs once: back on «Verrechnung» later, no dialog opens by itself', async () => {
     const user = userEvent.setup()
     install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), BILLING)
-    renderPage()
+    renderPage(true)
 
     await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
     await user.click(await screen.findByRole('button', { name: t('common.cancel') }))
@@ -215,7 +217,7 @@ describe('KAN-1173: the filled button is the step that is due', () => {
         },
       ],
     )
-    renderPage()
+    renderPage(true)
 
     await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
     expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
@@ -231,7 +233,7 @@ describe('KAN-1173: the filled button is the step that is due', () => {
     })
     let reads = 0
     install(order({ stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' }), () => (reads++ === 0 ? first : BILLING))
-    renderPage()
+    renderPage(true)
 
     await user.click((await primaryNamed(t('serviceOrderBilling.confirm.button'))) as HTMLElement)
     await user.click(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.positions')) }))

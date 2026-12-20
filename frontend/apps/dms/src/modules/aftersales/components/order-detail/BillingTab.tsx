@@ -331,10 +331,6 @@ export function BillingTab({
   const [ceiling, setCeiling] = useState<number | ''>('')
   const [terms, setTerms] = useState<string>('')
   const confirmButton = useRef<HTMLButtonElement>(null)
-  // KAN-1173: the ask ends with the tab too — never pressed by itself on a later visit.
-  const endAsk = useRef(onReadyAskHandled)
-  endAsk.current = onReadyAskHandled
-  useEffect(() => () => endAsk.current?.(), [])
 
   const load = useCallback(async () => {
     try {

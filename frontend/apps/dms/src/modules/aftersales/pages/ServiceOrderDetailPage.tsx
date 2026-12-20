@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Loader, Stack, Text } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -114,6 +114,12 @@ export function ServiceOrderDetailPage() {
   // KAN-1173: the header's «Rechnungsbereit» asks the tab «Verrechnung» to run its button; the tab
   // ends the ask once it ran it, so a later visit to the tab runs nothing.
   const [readyAsked, setReadyAsked] = useState(false)
+  // An ask not yet run ends once the URL's tab is not «Verrechnung» (a tab click, back or forward),
+  // so a later visit presses nothing by itself. Keyed on the URL, not on the tab's unmount, which
+  // StrictMode's double mount would run too.
+  useEffect(() => {
+    if (tab !== 'billing') setReadyAsked(false)
+  }, [tab])
   const [releaseNotice, setReleaseNotice] = useState<{ released: number; kept: number } | null>(null)
   const dialog = searchParams.get('dialog')
   const setDialog = (name: 'answer' | 'arrival' | 'no-show' | 'handover' | 'car-leaves' | null) =>
@@ -148,11 +154,8 @@ export function ServiceOrderDetailPage() {
     // A booking made or released from the order is the planner page's too.
     void queryClient.invalidateQueries({ queryKey: ['planner'] })
   }
-  const showTab = (next: Tab) => {
-    // KAN-1173: an ask for «Rechnungsbereit» not yet run ends when the user leaves «Verrechnung».
-    if (next !== 'billing') setReadyAsked(false)
+  const showTab = (next: Tab) =>
     patchSearchParams({ tab: next === 'positions' ? null : next })
-  }
   const reload = () => void orderQuery.refetch()
 
   if (orderQuery.isLoading) return <Loader />
