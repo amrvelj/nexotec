@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Ban, CalendarCheck, Car, CarFront, KeyRound, Plus, ReceiptText, ShieldCheck, UserCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailHeader, DetailTabs, useSetBreadcrumb, type DetailHeaderAction } from '@nexotec/ui-kit'
-import { api } from '../../../api/client'
+import { ApiError, api } from '../../../api/client'
 import type { ServiceOrderJobCreate, ServiceOrderJobRead, ServiceOrderRead, StayPaymentRead } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
@@ -144,7 +144,9 @@ export function ServiceOrderDetailPage() {
   })
   const order = orderQuery.data
 
-  useSetBreadcrumb([{ label: t('shell.nav.orders'), href: '/aftersales' }, order?.orderNumber ?? id])
+  // KAN-1251: never the route's id — a neutral word until the order is loaded (loading, refused,
+  // not found), then its number.
+  useSetBreadcrumb([{ label: t('shell.nav.orders'), href: '/aftersales' }, order?.orderNumber ?? t('serviceOrder.breadcrumbFallback')])
 
   const setOrder = (updated: ServiceOrderRead) => {
     const before = queryClient.getQueryData<ServiceOrderRead>(['service-order', id])
@@ -161,7 +163,8 @@ export function ServiceOrderDetailPage() {
   if (orderQuery.isLoading) return <Loader />
   if (orderQuery.isError || !order) {
     return (
-      <Alert color="red" title={t('serviceOrder.loadError')}>
+      // KAN-1238: a refused role reads the list's sentence as the title; the reason stays below.
+      <Alert color="red" title={orderQuery.error instanceof ApiError && orderQuery.error.status === 403 ? t('serviceOrders.forbidden') : t('serviceOrder.loadError')}>
         {apiRefusalText(t, orderQuery.error, 'serviceOrder.loadError')}
       </Alert>
     )

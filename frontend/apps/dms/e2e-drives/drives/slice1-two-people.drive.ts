@@ -170,11 +170,12 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
   await step(colleague, testInfo, 'Die Verkäuferin meldet sich an und öffnet «Aufträge»: sie sieht keinen Auftrag und kann keinen anlegen', async () => {
     await signIn(colleague, 'seller')
     // The entry is shown by the Betrieb's modules, not by her role (navEntitlements.ts: hiding is
-    // presentation, never a permission); the list's API refuses her role (check 42). What the list
-    // says then is KAN-1238's: today the sentence of a failed load, not that her role has no access.
+    // presentation, never a permission); the list's API refuses her role (check 42), and the list
+    // says that her role has no access, not that a load failed (KAN-1238).
     await colleague.getByRole('navigation').getByText('Aufträge').click()
     await expect(colleague.getByRole('heading', { name: 'Werkstattaufträge' })).toBeVisible()
-    await expect(colleague.getByText('Die Aufträge konnten nicht geladen werden.')).toBeVisible()
+    await expect(colleague.getByText('Ihre Rolle hat keinen Zugriff auf Werkstattaufträge.')).toBeVisible()
+    await expect(colleague.getByText('Die Aufträge konnten nicht geladen werden.')).toHaveCount(0)
     await expect(colleague.getByText(orderNumber)).toHaveCount(0)
     await expect(colleague.getByText(/^SA-\d{4}-\d{5}$/)).toHaveCount(0)
     await expect(colleague.getByRole('button', { name: 'Neuer Auftrag' })).toHaveCount(0)
@@ -183,8 +184,13 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
   await step(colleague, testInfo, 'Öffnet sie die Adresse des Auftrags, sagt der Bildschirm, dass ihre Rolle das nicht erlaubt, und zeigt nichts davon', async () => {
     await colleague.goto(orderPath)
     // The answer has arrived before the absences are read (the page shows a loader until then).
-    await expect(colleague.getByText('Der Auftrag konnte nicht geladen werden.')).toBeVisible()
+    // KAN-1238: the title reads as the list's sentence; the reason stays below.
+    await expect(colleague.getByText('Ihre Rolle hat keinen Zugriff auf Werkstattaufträge.')).toBeVisible()
     await expect(colleague.getByText('Ihre Rolle erlaubt diese Aktion nicht.')).toBeVisible()
+    // KAN-1251: the breadcrumb names «Auftrag», never the order's id.
+    const orderId = orderPath.split('/').at(-1) ?? ''
+    await expect(colleague.locator('[data-breadcrumb-segment] [aria-current="page"]')).toHaveText('Auftrag')
+    await expect(colleague.getByText(orderId)).toHaveCount(0)
     await expect(colleague.getByText(orderNumber)).toHaveCount(0)
     await expect(colleague.getByText(`${vin} · Laura Muster`)).toHaveCount(0)
     await expect(colleague.getByText(LABOUR)).toHaveCount(0)

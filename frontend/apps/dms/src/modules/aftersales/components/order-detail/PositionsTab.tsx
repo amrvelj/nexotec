@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { ActionIcon, Button, Group, Paper, Stack, Table, Text, Tooltip } from '@mantine/core'
-import { CircleStop, FileText, History, Pencil, Plus, Tag, Trash2, Wrench } from 'lucide-react'
+import { CircleStop, History, Pencil, Plus, Tag, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, RowMenu, type BadgeTone, type RowMenuGroups } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
@@ -22,6 +22,7 @@ import { RemovedJobs } from './RemovedJobs'
 import { OrderTotalsCard } from './OrderTotalsCard'
 import { PositionDialog } from './PositionDialog'
 import { formatBillMinutes } from './billingTime'
+import { PositionKindIcon } from './PositionKindIcon'
 
 const ANSWER_TONE: Record<JobAnswerState, BadgeTone> = {
   draft: 'slate',
@@ -245,7 +246,7 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
               <Table.Tr key={position.id} data-testid={`position-${position.id}`}>
                 <Table.Td>
                   <Group gap={6} wrap="nowrap">
-                    {position.kind === 'text' ? <FileText size={14} /> : <Wrench size={14} />}
+                    <PositionKindIcon kind={position.kind} />
                     <Text size="sm">{t(`serviceOrder.kind.${position.kind}`)}</Text>
                   </Group>
                 </Table.Td>
@@ -322,8 +323,9 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         </Group>
       )}
       {order.jobs.length === 0 && (
-        <Text size="sm" c="dimmed">
-          {t('serviceOrder.jobs.empty')}
+        <Text size="sm" c="dimmed" data-testid="jobs-empty">
+          {/* KAN-1247: a frozen order cannot take a group, so it is not invited to add one. */}
+          {t(frozen ? 'serviceOrder.jobs.emptyFrozen' : 'serviceOrder.jobs.empty')}
         </Text>
       )}
       {order.jobs.map(jobCard)}

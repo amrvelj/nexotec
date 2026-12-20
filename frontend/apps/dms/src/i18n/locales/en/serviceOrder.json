@@ -39,6 +39,7 @@
     "typed": "typed price"
   },
   "loadError": "The order could not be loaded.",
+  "breadcrumbFallback": "Order",
   "saveError": "The change could not be saved.",
   "reload": "Reload",
   "tabs": {
@@ -65,6 +66,7 @@
   },
   "jobs": {
     "empty": "No group yet. Create the first one with “Add group”.",
+    "emptyFrozen": "This order has no group.",
     "addPosition": "Position",
     "rename": "Rename",
     "delete": "Delete group",

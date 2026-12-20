@@ -112,7 +112,9 @@ function billingLines(t: Translate, entry: ServiceOrderHistoryEntryRead): string
   return lines
 }
 
-/** A position's own state is said by the action («Position erledigt»), never as an order state. */
+/** A position's own state is said by the action («Position erledigt»), never as an order state; and
+ * nothing else of the position changes with it (KAN-1252): its text names it in the headline only,
+ * even on an entry written before the text stood on both sides. */
 const POSITION_STATE_ACTIONS = new Set(['service_order_position_done', 'service_order_position_reopened'])
 
 /** KAN-814: a clock's correction — the person, the old and the new times, and its reason (kept in
@@ -219,8 +221,8 @@ function Entry({ entry, locale }: { entry: ServiceOrderHistoryEntryRead; locale:
   const headline = named ? t('serviceOrder.history.withSubject', { action, subject: named }) : action
   const actor = entry.actorId ? (entry.actorLabel ?? t('serviceOrder.history.unknownUser')) : t('serviceOrder.history.system')
   const changes =
-    entry.before && entry.after
-      ? SHOWN_FIELDS.filter((field) => !(field === 'state' && POSITION_STATE_ACTIONS.has(entry.action))).filter((field) => JSON.stringify(entry.before?.[field] ?? null) !== JSON.stringify(entry.after?.[field] ?? null) ||
+    entry.before && entry.after && !POSITION_STATE_ACTIONS.has(entry.action)
+      ? SHOWN_FIELDS.filter((field) => JSON.stringify(entry.before?.[field] ?? null) !== JSON.stringify(entry.after?.[field] ?? null) ||
           (field === 'time' && entry.before?.timeUnit !== entry.after?.timeUnit) ||
           (field === 'unitPrice' && entry.before?.priceEntered !== entry.after?.priceEntered))
       : []
