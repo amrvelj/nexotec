@@ -243,3 +243,34 @@ async function setValue(field: ReturnType<Page['getByLabel']>, value: string, ti
     timeout === undefined ? undefined : { timeout },
   )
 }
+
+/** KAN-1255: the parts a native date or time field is drawn with, in the order the browser draws
+ * them - read from Chromium's accessibility tree, where each part of `<input type="date">` or
+ * `type="time"` is a spin button with its value (the parts sit in the browser's own closed shadow
+ * tree, which no script reaches). `label` is the field's accessible name. A Swiss German field
+ * gives `[20, 12, 2026]` for 20.12.2026 and `[1, 50]` for 01:50; a US one `[12, 20, 2026]` and
+ * `[1, 50, 1]`, the last being AM/PM. */
+export async function nativeFieldParts(page: Page, label: string): Promise<number[]> {
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as {
+      nodes: { nodeId: string; role?: { value?: string }; name?: { value?: string }; value?: { value?: unknown }; childIds?: string[] }[]
+    }
+    const byId = new Map(nodes.map((node) => [node.nodeId, node]))
+    const fields = nodes.filter((node) => node.name?.value === label && node.role?.value !== 'StaticText' && node.role?.value !== 'LabelText')
+    for (const field of fields) {
+      const parts: number[] = []
+      const walk = (id: string) => {
+        const node = byId.get(id)
+        if (!node) return
+        if (node.role?.value === 'spinbutton') parts.push(Number(node.value?.value))
+        for (const child of node.childIds ?? []) walk(child)
+      }
+      for (const child of field.childIds ?? []) walk(child)
+      if (parts.length > 0) return parts
+    }
+    throw new Error(`no native date or time field named «${label}» is on the page`)
+  } finally {
+    await cdp.detach()
+  }
+}
