@@ -31,7 +31,15 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   puts it first on every screen as a link — drawn as the dashboard icon alone, the label its
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
   segments: `ui-detail.md`. Account chrome lives only in the sidebar footer; the top bar carries
-  the breadcrumb and search only.
+  the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
+  and nothing else (ADR-380 (1), KAN-1259).
+- **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
+  Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
+  Arbeit (Werkstattauftrag; «Aufgabe» joins when a task module exists). A choice is left out without its
+  write row (`useCanWrite`) or its module, a group without a choice too, the button when none is left.
+  Each opens its list's own flow: a create route, or the list with `CREATE_REQUEST_STATE`, which the list's
+  button answers once (`shared/createRequest.ts::useOpenOnCreateRequest`; on Stock the header's only).
+  «N» stays the screen's own primary action (KAN-946).
 - **Collapsible sidebar groups** (KAN-910 PR-1, ADR-265; D-A-42 … D-A-46): only «Verwaltung» and
   «Nexotec» collapse (`NavGroupConfig` with `collapsible: true`, `id`, `icon`, `open`, `onOpenChange`; the
   word `collapsed` stays the narrow sidebar's). The app owns the state (`layout/useNavGroupsOpen.ts`):
@@ -48,7 +56,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
-  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb and search only.
+  description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search and «+ Neu».
 - **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
   each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
   `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For

@@ -115,5 +115,21 @@
       "ctrlEnter": "Ctrl+Invio",
       "space": "Spazio"
     }
+  },
+  "newMenu": {
+    "button": "Nuovo",
+    "label": "Crea",
+    "groups": {
+      "sales": "Vendita",
+      "vehiclesAndContacts": "Veicoli e contatti",
+      "work": "Lavoro"
+    },
+    "choices": {
+      "offer": "Offerta",
+      "valuation": "Valutare una permuta",
+      "stockVehicle": "Veicolo in stock",
+      "contact": "Contatto",
+      "serviceOrder": "Ordine d'officina"
+    }
   }
 }

@@ -116,3 +116,25 @@ describe("Topbar — the breadcrumb may take the space right of the search (KAN-
     expect(columns).toMatch(/^minmax\(calc\(.*\), auto\) auto minmax\(0(px)?, 1fr\)$/);
   });
 });
+
+// KAN-1259 (ADR-380 (1)): the app's actions — the DMS's «+ Neu» — sit at the bar's right end.
+describe("Topbar actions (KAN-1259)", () => {
+  it("draws the app's actions in the right column, and an empty column without them", () => {
+    const { container, rerender } = render(
+      <MantineProvider theme={testTheme}>
+        <Topbar breadcrumb={["Start"]} actions={<button type="button">Neu</button>} />
+      </MantineProvider>,
+    );
+    const slot = container.querySelector<HTMLElement>("[data-topbar-actions]")!;
+    expect(slot.lastElementChild).toBe(screen.getByRole("button", { name: "Neu" }));
+    expect(slot.style.justifyContent).toBe("flex-end");
+    expect(container.querySelector("header")!.lastElementChild).toBe(slot);
+
+    rerender(
+      <MantineProvider theme={testTheme}>
+        <Topbar breadcrumb={["Start"]} />
+      </MantineProvider>,
+    );
+    expect(container.querySelector("[data-topbar-actions]")!.childElementCount).toBe(0);
+  });
+});

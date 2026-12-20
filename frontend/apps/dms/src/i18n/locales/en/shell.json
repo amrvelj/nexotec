@@ -115,5 +115,21 @@
       "ctrlEnter": "Ctrl+Enter",
       "space": "Space"
     }
+  },
+  "newMenu": {
+    "button": "New",
+    "label": "Create new",
+    "groups": {
+      "sales": "Sales",
+      "vehiclesAndContacts": "Vehicles and contacts",
+      "work": "Work"
+    },
+    "choices": {
+      "offer": "Offer",
+      "valuation": "Value a trade-in",
+      "stockVehicle": "Stock vehicle",
+      "contact": "Contact",
+      "serviceOrder": "Workshop order"
+    }
   }
 }

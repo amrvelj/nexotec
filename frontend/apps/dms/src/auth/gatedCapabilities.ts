@@ -13,6 +13,8 @@ export const GATED_CAPABILITIES = [
   'contact_customer_role',
   'contact_send_dialog',
   'contact_vehicle_links',
+  // KAN-1259: «+ Neu» offers «Kontakt» only to a role that writes contacts.
+  'contacts',
   'data_export',
   'dealership_settings',
   'document_templates',

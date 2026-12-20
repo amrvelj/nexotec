@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { ConfiguratorOverlay } from '../../vehicle'
+import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 
 /**
  * C-F (KAN-10, FR-C-14) — "From the Valuation list, New valuation": the
@@ -28,6 +29,9 @@ export function NewValuationButton() {
         />
       ),
     })
+
+  // KAN-1259: «+ Neu» › «Eintausch bewerten» opens this same flow on the list.
+  useOpenOnCreateRequest(open)
 
   return <PrimaryActionButton onClick={open}>{t('valuationsList.newValuation')}</PrimaryActionButton>
 }

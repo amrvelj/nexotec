@@ -115,5 +115,21 @@
       "ctrlEnter": "Strg+Enter",
       "space": "Leertaste"
     }
+  },
+  "newMenu": {
+    "button": "Neu",
+    "label": "Neu erfassen",
+    "groups": {
+      "sales": "Verkauf",
+      "vehiclesAndContacts": "Fahrzeuge und Kontakte",
+      "work": "Arbeit"
+    },
+    "choices": {
+      "offer": "Offerte",
+      "valuation": "Eintausch bewerten",
+      "stockVehicle": "Lagerfahrzeug",
+      "contact": "Kontakt",
+      "serviceOrder": "Werkstattauftrag"
+    }
   }
 }

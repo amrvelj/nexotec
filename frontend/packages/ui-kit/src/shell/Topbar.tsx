@@ -45,16 +45,20 @@ export interface TopbarProps {
   /** Omit only where no cross-entity search exists yet — every real module
    * wires this (§ FR-UI-08). */
   search?: GlobalSearchProps;
+  /** KAN-1259 (ADR-380 (1)): the app's actions at the bar's right end — the
+   * DMS's «+ Neu». The kit draws only the slot; the app brings the control
+   * and every string in it. */
+  actions?: ReactNode;
 }
 
 /**
  * § Topbar. Fixed 60px: breadcrumb left, global search centred while the
- * breadcrumb fits (KAN-946: a longer one takes the space right of it), nothing
- * else — account chrome (language, sign out) lives in the sidebar's
+ * breadcrumb fits (KAN-946: a longer one takes the space right of it), the
+ * app's `actions` at the right end (KAN-1259: «+ Neu»), nothing else — account chrome (language, sign out) lives in the sidebar's
  * account cluster, the only place it appears in the product (revised
  * 2026-08-16).
  */
-export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search }: TopbarProps) {
+export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search, actions }: TopbarProps) {
   return (
     <header
       style={{
@@ -84,7 +88,9 @@ export function Topbar({ breadcrumb, breadcrumbRoot, linkComponent, search }: To
         <Breadcrumb segments={withRoot(breadcrumb, breadcrumbRoot)} linkComponent={linkComponent ?? DefaultLink} />
       </div>
       <div style={{ width: SEARCH_WIDTH, maxWidth: "100%" }}>{search && <GlobalSearch {...search} />}</div>
-      <div />
+      <div data-topbar-actions style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", minWidth: 0 }}>
+        {actions}
+      </div>
     </header>
   );
 }
