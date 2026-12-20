@@ -177,7 +177,7 @@ Each line ends in the `.claude/rules/` file that holds the detail.
 - **Tenant** (ADR-014): group → dealership → location; the **dealership** is the tenant, **Betrieb** in the UI, `dealership` in table and code (D-A-10); contacts are group-scoped (`group_id`), stock and contact history dealership-owned but readable group-wide; cost, margin, commission, discount, trade-in purchase price and valuations stay private to the legal entity; all writes require switching the active dealership — `platform-users.md`.
 - **One administration surface (A-RULE-0):** every setting a dealership owns is configured in Dealer Administration; no module ships its own settings screen — `platform-admin.md`.
 - **Vehicle identity:** a licence plate is never an identifier — `vehicle-mdm.md`.
-- **VAT** (ADR-057; ADR-212/287 limit it to vehicle sales; `aftersales`/`parts`/`finance` hold net): one price, gross CHF incl. MwSt; no net line or VAT breakdown on screen; **there is no `vatTreatment`** — no field, enum, column, badge or switch, anywhere (`test_no_vat_treatment_field.py`) — `sales-pricing.md`.
+- **VAT** (ADR-057; ADR-212/287 limit it to vehicle sales; `aftersales`/`parts`/`finance` hold net): one price, gross CHF incl. MWST; no net line or VAT breakdown on screen; **there is no `vatTreatment`** — no field, enum, column, badge or switch, anywhere (`test_no_vat_treatment_field.py`) — `sales-pricing.md`.
 - **i18n:** DE, FR, IT, EN are all first class, reference data included; no user-visible string is hardcoded; the contact's correspondence language is not the user's UI language — `ui-i18n.md`.
 
 ## Reference material outside the repository

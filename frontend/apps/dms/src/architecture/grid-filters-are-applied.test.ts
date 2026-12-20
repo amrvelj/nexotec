@@ -648,6 +648,13 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(queryParamsOf('/v1/catalogue/variants')).toContain('yearMin')
     expect(queryParamsOf('/v1/catalogue/variants')).not.toContain('psMin')
     expect(queryParamsOf('/v1/catalogue/variants')).not.toContain('fuelTypeNot')
+    // KAN-1250: the per-field parameters are retired; `filter` is the one way to filter a column.
+    for (const retired of [
+      'fuelType', 'bodyStyle', 'drivetrain', 'transmission', 'kwMin', 'kwMax', 'displacementCcmMin',
+      'displacementCcmMax', 'doorsMin', 'doorsMax', 'seatsMin', 'seatsMax',
+    ]) {
+      expect(queryParamsOf('/v1/catalogue/variants'), retired).not.toContain(retired)
+    }
   })
 
   it('no mapper drops a predicate with continue', () => {
