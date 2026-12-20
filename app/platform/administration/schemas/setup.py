@@ -31,6 +31,13 @@ class SetupChecklistItemRead(CamelModel):
             "which never holds activation back."
         )
     )
+    refuses_its_use: bool = Field(
+        default=False,
+        description=(
+            "KAN-1267: a setting whose «not set» makes its own area refuse the work that reads it (the planner's "
+            "grid and slot, P7), though `blocks` names no action — the checklist says so instead of «blocks nothing»."
+        ),
+    )
 
 
 class SetupChecklistRead(CamelModel):

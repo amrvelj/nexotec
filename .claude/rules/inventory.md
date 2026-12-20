@@ -99,7 +99,7 @@ inventory-screens.md. Last verified against main@ddd3bda (2026-12-07). -->
   KAN-1261): from a supplier who charges VAT it is typed without VAT («Einkaufspreis ohne MWST» while
   «Lieferant ist MWST-pflichtig» is ticked, «Einkaufspreis (bezahlt)» otherwise), so the cost basis is net;
   Stock stores no VAT of its own. A dealer under margin taxation is VAT-registered and prefills the tick
-  (ADR-380 (7); `test_kan1261_purchase_price_basis.py`).
+  (ADR-380 (7); `tests/cross_context/test_kan1261_purchase_price_basis.py`).
 - **Prices** (Anto, 2026-12-03, KAN-920): the server refuses only a price at or below zero (422
   `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
   purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are

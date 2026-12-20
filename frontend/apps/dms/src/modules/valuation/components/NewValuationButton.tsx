@@ -10,7 +10,7 @@ import { useOpenOnCreateRequest } from '../../../shared/createRequest'
  * only**. The captured configuration then travels to `/valuations/new`,
  * whose dialog opens prefilled with it.
  */
-export function NewValuationButton() {
+export function NewValuationButton({ answersCreateRequest = false }: { answersCreateRequest?: boolean } = {}) {
   const { t } = useTranslation()
   const overlay = useOverlay()
   const navigate = useNavigate()
@@ -31,7 +31,8 @@ export function NewValuationButton() {
     })
 
   // KAN-1259: «+ Neu» › «Eintausch bewerten» opens this same flow on the list.
-  useOpenOnCreateRequest(open)
+  // The list renders this button twice (header, empty state); the header's answers.
+  useOpenOnCreateRequest(open, answersCreateRequest)
 
   return <PrimaryActionButton onClick={open}>{t('valuationsList.newValuation')}</PrimaryActionButton>
 }

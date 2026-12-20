@@ -24,7 +24,13 @@ export function useOpenOnCreateRequest(open: () => void, enabled: boolean = true
   const handled = useRef(false)
   const requested = isCreateRequest(location.state)
   useEffect(() => {
-    if (!enabled || !requested || handled.current) return
+    // A request answered and dropped re-arms the hook: «+ Neu» picked again on the same list opens
+    // the flow again.
+    if (!requested) {
+      handled.current = false
+      return
+    }
+    if (!enabled || handled.current) return
     handled.current = true
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
     open()

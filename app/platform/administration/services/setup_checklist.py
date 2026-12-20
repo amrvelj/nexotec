@@ -75,7 +75,7 @@ from app.platform.organisation.models.number_range import NumberRangeConfirmatio
 from app.platform.organisation.services import setting_store
 from app.platform.organisation.services.entitlement import list_active_modules
 from app.platform.organisation.services.labour_rates import has_rate_ready
-from app.platform.organisation.services.setting_declarations import declared_settings
+from app.platform.organisation.services.setting_declarations import WhenNotSet, declared_settings
 
 
 class BlockedAction(str, enum.Enum):
@@ -108,6 +108,10 @@ class _ItemDefinition:
     # KAN-1267 (ADR-380 (10)): activation waits only for what a document needs;
     # every other item is a reminder («Kann warten»).
     required_for_activation: bool = False
+    # A setting whose «not set» refuses what reads it (WhenNotSet.REFUSES): it names no
+    # BlockedAction, yet its own area refuses work without it — the planner's grid and slot,
+    # P7 (KAN-1267: the checklist never says such an item «blocks nothing»).
+    refuses_its_use: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -119,6 +123,8 @@ class ChecklistItem:
     link: str
     # True: activation waits for it; False: a reminder (KAN-1267).
     required_for_activation: bool = False
+    # True: a setting its own area refuses to work without, though it names no action.
+    refuses_its_use: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -310,6 +316,7 @@ def _setting_items() -> tuple[_ItemDefinition, ...]:
                 blocks=declaration.checklist_blocks,
                 link=f"/administration/settings/{declaration.area}",
                 is_complete=_setting_rule(declaration.key),
+                refuses_its_use=declaration.when_not_set == WhenNotSet.REFUSES,
             )
         )
     return tuple(items)
@@ -349,6 +356,7 @@ def derive(db: Session, dealership: Dealership) -> SetupChecklist:
             blocks=definition.blocks,
             link=definition.link,
             required_for_activation=definition.required_for_activation,
+            refuses_its_use=definition.refuses_its_use,
         )
         for definition in _definitions()
         if _applies(definition, modules)

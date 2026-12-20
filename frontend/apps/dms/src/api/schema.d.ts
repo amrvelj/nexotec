@@ -20168,6 +20168,12 @@ export interface components {
              */
             link: string;
             /**
+             * Refusesitsuse
+             * @description KAN-1267: a setting whose «not set» makes its own area refuse the work that reads it (the planner's grid and slot, P7), though `blocks` names no action — the checklist says so instead of «blocks nothing».
+             * @default false
+             */
+            refusesItsUse?: boolean;
+            /**
              * Requiredforactivation
              * @description KAN-1267 (ADR-380 (10)): true for what a document needs — vat_and_rounding, bank_account, number_ranges, labour_rates — which activation waits for; false for a reminder («Kann warten»), which never holds activation back.
              */

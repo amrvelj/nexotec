@@ -92,6 +92,7 @@ def _checklist_read(db: Session, dealership: Dealership, *, language: str | None
                 blocks=item.blocks,
                 link=item.link,
                 required_for_activation=item.required_for_activation,
+                refuses_its_use=item.refuses_its_use,
             )
             for item in checklist.items
         ],

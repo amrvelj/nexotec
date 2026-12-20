@@ -1,4 +1,5 @@
-"""KAN-1261 — the purchase price is the margin's cost basis exactly as typed.
+"""KAN-1261 — the purchase price is the margin's cost basis exactly as typed (Stock books it, Sales
+works out the margin's cost basis from Stock's figures: a flow across two contexts).
 
 ADR-380 (3) (Anto, 2026-12-10): from a supplier who charges VAT, the price is typed
 without VAT, so the Einstandspreis — the Wagenbuch's `einstandspreis` line and the
@@ -27,6 +28,7 @@ from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.pricing import get_stock_item_pricing
 from app.inventory.services.purchase import record_purchase
 from app.inventory.services.stock_item import create_stock_item
+from app.sales.services.pricing import _cost_basis_from_snapshot
 from tests.inventory.test_inventory_purchase import _make_dealership
 from tests.stock_support import supplier_contact
 
@@ -57,10 +59,11 @@ def _book(db_session, item: StockItem, contact_id: uuid.UUID, *, vat_registered:
     )
 
 
-def _cost_basis(pricing: dict) -> Decimal:
-    """ADR-254 (1): the margin's cost basis, as Sales' build-up takes it."""
+def _cost_basis(pricing: dict) -> Decimal | None:
+    """ADR-254 (1): the margin's cost basis as Sales computes it from the figures Stock hands
+    the offer (`get_stock_item_pricing`, frozen as the snapshot) — Sales' own function."""
 
-    return pricing["purchasePrice"] + pricing["landedCostTotal"] - (pricing["notionalInputTaxAmount"] or Decimal(0))
+    return _cost_basis_from_snapshot(pricing)
 
 
 def _einstandspreis_lines(db_session, item_id: uuid.UUID) -> list[Decimal]:

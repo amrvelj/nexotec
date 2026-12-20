@@ -51,7 +51,8 @@
     "invoice_issue": "If it goes missing after activation, invoices are blocked",
     "numbered_document": "If it goes missing after activation, numbered documents are blocked",
     "marketplace_publishing": "If it goes missing after activation, marketplace publishing is blocked",
-    "nothing": "Blocks nothing"
+    "nothing": "Blocks nothing",
+    "ownUse": "If it is missing after activation, its area refuses the work that needs it"
   },
   "legal": {
     "title": "Terms of Service and data processing",
@@ -65,7 +66,7 @@
   },
   "activate": {
     "button": "Activate business",
-    "incomplete": "First complete VAT, the bank account, the number ranges and – with the workshop – a labour rate.",
+    "incomplete": "First complete the items activation waits for.",
     "title": "Activate business",
     "intro": "Read both documents and accept them on behalf of the business.",
     "accept": "I have read “{{title}}” (version {{version}}) and accept it on behalf of the business.",

@@ -51,7 +51,8 @@
     "invoice_issue": "Fehlt er nach der Aktivierung, sind Rechnungen gesperrt",
     "numbered_document": "Fehlt er nach der Aktivierung, sind nummerierte Dokumente gesperrt",
     "marketplace_publishing": "Fehlt er nach der Aktivierung, ist die Veröffentlichung auf Marktplätzen gesperrt",
-    "nothing": "Sperrt nichts"
+    "nothing": "Sperrt nichts",
+    "ownUse": "Fehlt er nach der Aktivierung, verweigert sein Bereich die Arbeit, die ihn braucht"
   },
   "legal": {
     "title": "Nutzungsbedingungen und Auftragsverarbeitung",
@@ -65,7 +66,7 @@
   },
   "activate": {
     "button": "Betrieb aktivieren",
-    "incomplete": "Erledigen Sie zuerst MWST, Bankkonto, Nummernkreise und – mit Werkstatt – einen Stundenansatz.",
+    "incomplete": "Erledigen Sie zuerst die Punkte, auf die die Aktivierung wartet.",
     "title": "Betrieb aktivieren",
     "intro": "Lesen Sie die beiden Dokumente und akzeptieren Sie sie im Namen des Betriebs.",
     "accept": "Ich habe «{{title}}» (Version {{version}}) gelesen und akzeptiere sie im Namen des Betriebs.",

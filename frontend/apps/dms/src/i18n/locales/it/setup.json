@@ -51,7 +51,8 @@
     "invoice_issue": "Se manca dopo l'attivazione, le fatture sono bloccate",
     "numbered_document": "Se manca dopo l'attivazione, i documenti numerati sono bloccati",
     "marketplace_publishing": "Se manca dopo l'attivazione, la pubblicazione sui portali è bloccata",
-    "nothing": "Non blocca nulla"
+    "nothing": "Non blocca nulla",
+    "ownUse": "Se manca dopo l'attivazione, il suo ambito rifiuta il lavoro che ne ha bisogno"
   },
   "legal": {
     "title": "Condizioni d'uso e trattamento dei dati",
@@ -65,7 +66,7 @@
   },
   "activate": {
     "button": "Attiva l'azienda",
-    "incomplete": "Completi prima IVA, conto bancario, serie di numeri e – con l'officina – una tariffa oraria.",
+    "incomplete": "Completi prima i punti che l'attivazione attende.",
     "title": "Attiva l'azienda",
     "intro": "Legga i due documenti e li accetti a nome dell'azienda.",
     "accept": "Ho letto «{{title}}» (versione {{version}}) e lo accetto a nome dell'azienda.",

@@ -230,7 +230,7 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
     const vat = within(table).getByRole('row', { name: (n) => n.startsWith(i18n.t('setup.items.vat_and_rounding.title')) })
     expect(within(vat).getByText(i18n.t('setup.blocks.activation'))).toBeInTheDocument()
 
-    const reminders = screen.getByRole('alert', { name: i18n.t('setup.reminders.title') })
+    const reminders = screen.getByRole('region', { name: i18n.t('setup.reminders.title') })
     expect(within(reminders).getByText(i18n.t('setup.items.branding.title'))).toBeInTheDocument()
     expect(within(reminders).getByText(i18n.t('setup.items.location_opening_hours.title'))).toBeInTheDocument()
     expect(within(reminders).getAllByRole('link', { name: i18n.t('setup.open') }).map((a) => a.getAttribute('href'))).toEqual([
@@ -252,11 +252,37 @@ describe('SetupChecklistPage — reminders that can wait (KAN-1267)', () => {
     expect(screen.getByText(i18n.t('setup.activate.incomplete'))).toBeInTheDocument()
   })
 
+  it('says that a setting its area refuses to work without blocks that work, never «Sperrt nichts»', async () => {
+    i18n.addResource('de', 'translation', 'settings.keys.planning.grid_minutes.label', 'Planungsraster')
+    install(
+      checklist(
+        {
+          items: [
+            {
+              code: 'planning.grid_minutes',
+              complete: false,
+              blocks: null,
+              link: '/administration/settings/planning',
+              requiredForActivation: false,
+              refusesItsUse: true,
+            },
+          ],
+        },
+        ['planning.grid_minutes'],
+      ),
+    )
+    renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
+    const table = await screen.findByRole('table', { name: i18n.t('setup.itemsTitle') })
+    const row = within(table).getByRole('row', { name: (n) => n.startsWith('Planungsraster') })
+    expect(within(row).getByText(i18n.t('setup.blocks.ownUse'))).toBeInTheDocument()
+    expect(within(row).queryByText(i18n.t('setup.blocks.nothing'))).not.toBeInTheDocument()
+  })
+
   it('an active Betrieb lists its open reminders with their links', async () => {
     install(checklist({ status: 'active', legalAcceptance: { documents: [], dueBy: null, held: false } }, ['branding']))
     renderWithProviders(<SetupChecklistPage />, { route: '/administration/setup' })
 
-    const reminders = await screen.findByRole('alert', { name: i18n.t('setup.reminders.title') })
+    const reminders = await screen.findByRole('region', { name: i18n.t('setup.reminders.title') })
     expect(within(reminders).getByText(i18n.t('setup.items.branding.title'))).toBeInTheDocument()
     expect(within(reminders).getByRole('link', { name: i18n.t('setup.open') })).toHaveAttribute('href', '/administration/branding')
     expect(screen.getByText(i18n.t('setup.activeNotice'))).toBeInTheDocument()

@@ -488,7 +488,16 @@ export function DetailsTab({
                   (item.supplierLabel ?? '—')
                 )}
               </KeyValueRow>
-              <KeyValueRow label={t('stockDetail.purchase.fields.purchasePrice')}>
+              {/* KAN-1261: the booked price says which number it is — without VAT from a VAT supplier. */}
+              <KeyValueRow
+                label={t(
+                  item.supplierIsVatRegistered === true
+                    ? 'stockDetail.purchase.fields.purchasePriceNet'
+                    : item.supplierIsVatRegistered === false
+                      ? 'stockDetail.purchase.fields.purchasePricePaid'
+                      : 'stockDetail.purchase.fields.purchasePrice',
+                )}
+              >
                 {/* KAN-872 PR-3: «—» when the reader reads Bestand «ohne Preise». */}
                 {item.purchasePrice != null ? formatCurrencyChf(Number(item.purchasePrice)) : '—'}
               </KeyValueRow>

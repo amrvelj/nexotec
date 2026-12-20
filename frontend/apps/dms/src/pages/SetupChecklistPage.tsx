@@ -82,7 +82,9 @@ export function SetupChecklistPage() {
                           ? t('setup.blocks.activation')
                           : item.blocks
                             ? t(`setup.blocks.${item.blocks}`)
-                            : t('setup.blocks.nothing')}
+                            : item.refusesItsUse
+                              ? t('setup.blocks.ownUse')
+                              : t('setup.blocks.nothing')}
                       </Text>
                     </Table.Td>
                     <Table.Td w={120}>
@@ -165,8 +167,12 @@ function OpenReminders({ items }: { items: SetupChecklistRead['items'] }) {
   const { t } = useTranslation()
   if (items.length === 0) return null
   return (
-    <Alert color="blue" variant="light" title={t('setup.reminders.title')}>
+    // A section, not an alert: a reminder is no urgent announcement.
+    <Paper component="section" withBorder radius="md" p="sm" aria-label={t('setup.reminders.title')}>
       <Stack gap={4}>
+        <Text fw={600} fz="sm">
+          {t('setup.reminders.title')}
+        </Text>
         <Text fz="sm">{t('setup.reminders.intro')}</Text>
         {items.map((item) => (
           <Group key={item.code} gap="xs" wrap="nowrap">
@@ -179,7 +185,7 @@ function OpenReminders({ items }: { items: SetupChecklistRead['items'] }) {
           </Group>
         ))}
       </Stack>
-    </Alert>
+    </Paper>
   )
 }
 

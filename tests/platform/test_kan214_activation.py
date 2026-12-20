@@ -12,6 +12,8 @@ from app.core.audit_model import AuditEvent
 from app.core.deployment_environment import DeploymentEnvironment
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
+from app.platform.administration.models.setup_checklist import SetupChecklistRegression
+from app.platform.administration.services import setup_checklist_regressions
 from app.platform.identity.models.legal import LegalDocumentType
 from app.platform.identity.services import legal_documents
 from app.platform.organisation.models.dealership import Dealership, DealershipStatus
@@ -157,6 +159,21 @@ def test_with_only_what_a_document_needs_every_other_item_open_activates(client,
     after = client.get(f"/v1/dealerships/{dealership_id}/setup-checklist", headers=headers).json()
     assert {item["code"] for item in after["items"] if not item["complete"]} == open_codes
     assert all(item["link"].startswith("/administration/") for item in after["items"])
+    # A setting its own area refuses to work without says so (the planner's grid and slot):
+    # the screen never calls it «blocks nothing».
+    assert by_code["planning.grid_minutes"]["refusesItsUse"] is True
+    assert by_code["planning.slot_minutes"]["refusesItsUse"] is True
+    assert (by_code["branding"]["refusesItsUse"], by_code["branding"]["blocks"]) == (False, None)
+
+    # The first night after activation each open reminder is told once, as a reminder; the
+    # next night tells nothing again.
+    first = setup_checklist_regressions.check_dealership(db_session, db_session.get(Dealership, dealership_id))
+    db_session.commit()
+    assert first.opened == len(open_codes)
+    rows = db_session.scalars(select(SetupChecklistRegression).where(SetupChecklistRegression.dealership_id == dealership_id)).all()
+    assert {row.item_code for row in rows} == open_codes
+    again = setup_checklist_regressions.check_dealership(db_session, db_session.get(Dealership, dealership_id))
+    assert (again.opened, again.notified) == (0, 0)
 
 
 @pytest.mark.parametrize("reminder", ["branding", "location_opening_hours"])

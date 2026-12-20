@@ -53,6 +53,33 @@ describe('useOpenOnCreateRequest (KAN-1259)', () => {
     expect(other).not.toHaveBeenCalled()
   })
 
+  it('opens again when «+ Neu» asks again on the same list', async () => {
+    const user = userEvent.setup()
+    const open = vi.fn()
+    installFakeBackend([])
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/stock"
+          element={
+            <>
+              <Link to="/stock" state={CREATE_REQUEST_STATE}>
+                neu
+              </Link>
+              <Answerer open={open} />
+            </>
+          }
+        />
+      </Routes>,
+      { route: '/stock' },
+    )
+    await user.click(screen.getByRole('link', { name: 'neu' }))
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(screen.getByTestId('state').textContent).toBe('none'))
+    await user.click(screen.getByRole('link', { name: 'neu' }))
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(2))
+  })
+
   it('does nothing when the list is opened the ordinary way', async () => {
     const open = vi.fn()
     installFakeBackend([])
