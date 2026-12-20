@@ -1,5 +1,6 @@
 {
   "untitled": "Aucun véhicule indiqué",
+  "breadcrumbFallback": "Évaluation",
   "errors": {
     "failedToLoad": "L’évaluation n’a pas pu être chargée.",
     "somethingWentWrong": "Une erreur est survenue.",
