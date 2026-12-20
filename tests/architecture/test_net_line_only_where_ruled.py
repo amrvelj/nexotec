@@ -34,6 +34,12 @@ shared arithmetic that every payer total runs through, gross-only Sales
 included; presenting its net figure is a context's decision, and that is
 what this test rules on.
 
+A quoted dotted string is a translation key, not a declaration (KAN-1271): it
+is blanked before a line is scanned, so `cond ? 'stockDetail.purchase.fields.
+purchasePriceNet' : …` — the key's last segment before a ternary's `:` — is no
+hit. An attribute assigned in code (`self.net_price = …`) is not quoted and
+still counts.
+
 Not seen (stated, not hidden): a net amount under a name without the word
 (`base`, `subtotal`, `ex_vat`), a translation key in the locale JSON, a
 figure built in a template, and `app/api` (the composition root's routers,
@@ -67,6 +73,8 @@ _TAX_WORDS = frozenset({"vat", "mwst", "tva", "iva"})
 
 # An identifier (optionally quoted, for a JSON-shaped key) followed by `:` or `=`.
 _DECLARATION = re.compile(r"[\"']?([A-Za-z_][A-Za-z0-9_]*)[\"']?\s*[:=](?!=)")
+# A quoted dotted string — a translation key such as 'stockDetail.purchase.fields.x' (KAN-1271).
+_DOTTED_KEY = re.compile(r"([\"'])[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+\1")
 _CAMEL_SPLIT = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+(?![a-z])")
 
 
@@ -91,7 +99,7 @@ def _net_declarations(path: Path, root: Path = _REPO_ROOT) -> list[str]:
     for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         if line.strip().startswith(("#", "*", "//")):
             continue
-        for match in _DECLARATION.finditer(line):
+        for match in _DECLARATION.finditer(_DOTTED_KEY.sub('""', line)):
             if is_net_amount_name(match.group(1)):
                 found.append(f"{path.relative_to(root)}:{lineno}: {line.strip()}")
     return found
@@ -198,3 +206,34 @@ def test_generated_api_types_and_the_test_backend_are_not_scanned():
     assert _SPA_SRC / "api" / "schema.d.ts" not in scanned
     assert not any(path.is_relative_to(_SPA_SRC / "test") for path in scanned)
     assert any(path.is_relative_to(_SPA_SRC / "modules" / "sales") for path in scanned)
+
+
+def test_a_translation_key_before_a_ternary_colon_is_no_declaration(tmp_path):
+    """KAN-1271: a dotted key's last segment before a ternary's `:` read as a net field."""
+
+    source = tmp_path / "x.tsx"
+    source.write_text(
+        "const label = fromVat ? 'stockDetail.purchase.fields.purchasePriceNet' : 'stockDetail.purchase.fields.price'\n"
+        'const other = t(cond ? "a.b.netAmount" : "a.b.gross")\n',
+        encoding="utf-8",
+    )
+    assert _net_declarations(source, root=tmp_path) == []
+
+
+def test_a_real_net_field_still_fails_beside_the_key_rule(tmp_path):
+    """KAN-1271: blanking keys hides no declaration — a typed field, an attribute and a JSON key still count."""
+
+    stock = tmp_path / "frontend" / "apps" / "dms" / "src" / "modules" / "stock" / "x.tsx"
+    stock.parent.mkdir(parents=True)
+    stock.write_text(
+        "interface Purchase { purchasePriceNet: number }\n"
+        "self.net_price = 1\n"
+        'payload = {"netAmount": 1, "label": "a.b.c"}\n',
+        encoding="utf-8",
+    )
+    hits = [hit.split(": ", 1)[1] for hit in _net_declarations(stock, root=tmp_path)]
+    assert hits == [
+        "interface Purchase { purchasePriceNet: number }",
+        "self.net_price = 1",
+        'payload = {"netAmount": 1, "label": "a.b.c"}',
+    ]
