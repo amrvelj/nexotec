@@ -37,7 +37,7 @@ import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { OPEN_STATES } from '../serviceOrderOptions'
-import { carIsHere, dueStep, type DueStep } from '../serviceOrderDueStep'
+import { carIsHere, checkWaitsForWork, dueStep, type DueStep } from '../serviceOrderDueStep'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 
 type Tab = 'positions' | 'parts' | 'overview' | 'planning' | 'reception' | 'work' | 'billing' | 'history'
@@ -74,7 +74,8 @@ function releasedByChange(before: ServiceOrderRead, after: ServiceOrderRead): { 
  * worked out by the server, KAN-813), one primary — the step that is due (KAN-1173,
  * `dueStep`): «Antwort erfassen» (D8, KAN-811) while a group waits for one, «Gruppe
  * hinzufügen» while no group can take an answer (KAN-950), «Fahrzeug ist da» before the car is
- * here, «Qualitätskontrolle» (D10) when a check is due, «Rechnungsbereit» (D11, on the tab
+ * here, «Qualitätskontrolle» (D10) when a check is due — disabled with its reason while the work
+ * still runs and a position needs it (KAN-1258) —, «Rechnungsbereit» (D11, on the tab
  * «Verrechnung»), then «Fahrzeug übergeben» (D12) —
  * one alternative, «Fahrzeug ist da» (D14, KAN-813; «Antwort erfassen» while the arrival is the primary,
  * none once the handover is), and the
@@ -195,6 +196,8 @@ export function ServiceOrderDetailPage() {
         ? t('serviceOrder.reception.notHere')
         : undefined
 
+  const checkReason = checkWaitsForWork(order) ? t('serviceOrder.qualityCheck.refusal.service_order_check_work_not_done') : undefined
+
   // KAN-1173: the filled button runs the step that is due; the others stay where they are.
   const addJob = () => setAddJobOpen(true)
   const recordAnswer = () => setAnswerOpen(true)
@@ -222,8 +225,15 @@ export function ServiceOrderDetailPage() {
       disabled: arrivalReason !== undefined,
       disabledReason: arrivalReason,
     },
-    // D10 opens over the page; the server's refusal is none, so the check can be recorded.
-    qualityCheck: { label: t('serviceOrder.qualityCheck.title'), icon: <ShieldCheck size={16} />, onClick: checkQuality },
+    // D10 opens over the page; the server's refusal is none, so the check can be recorded. KAN-1258:
+    // while the work runs and a position needs the check, it leads disabled with the refusal's reason.
+    qualityCheck: {
+      label: t('serviceOrder.qualityCheck.title'),
+      icon: <ShieldCheck size={16} />,
+      onClick: checkQuality,
+      disabled: checkReason !== undefined,
+      disabledReason: checkReason,
+    },
     // D11 lives on the tab «Verrechnung», which reads the billing: the tab runs its own button.
     readyForBilling: {
       label: t('serviceOrderBilling.confirm.button'),
