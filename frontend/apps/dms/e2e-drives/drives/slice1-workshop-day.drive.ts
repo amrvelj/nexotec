@@ -15,6 +15,9 @@
 //     (check 25), and «Fertig» ends the running clock (check 28);
 //   - the work needs its check («Prüfung nötig» in the package, shown on the order's position and on
 //     the phone, KAN-1175), the check is saved as passed with its name;
+//   - the order's one filled button is the step that is due (KAN-1173, Anto's option A): «Antwort
+//     erfassen», then «Fahrzeug ist da» after the yes (step 05), «Qualitätskontrolle» once the work is
+//     done (step 11), «Rechnungsbereit» after the check (step 13), then «Fahrzeug übergeben»;
 //   - «Rechnungsbereit» waits for the time to bill and says so; once set, the package shows the
 //     order's total (check 14) and keeps the date, the invoice recipient with the address and the
 //     car with its VIN and mileage (check 54).
@@ -37,6 +40,8 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
   const main = page.getByRole('main')
   // The badges under the order's title: the order's state, then the workshop's.
   const badges = main.getByText(`${vin} · Laura Muster`, { exact: true }).locator('xpath=../following-sibling::div[1]')
+  // KAN-1173: the header's one filled button, the step that is due.
+  const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
   let orderNumber = ''
   let orderTotal = ''
 
@@ -98,7 +103,8 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
   })
 
   await step(page, testInfo, 'Laura Muster sagt am Schalter ja', async () => {
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await expect(mainButton).toHaveText('Antwort erfassen')
+    await mainButton.click()
     const dialog = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await expect(dialog.getByLabel('Antwort kam')).toHaveValue('am Schalter')
     await dialog.getByLabel(`Antwort zu «${PACKAGE}»`).click()
@@ -109,10 +115,12 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     // Check 4: the order itself is accepted now, no longer a draft.
     await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
     await expect(badges.getByText('Entwurf', { exact: true })).toHaveCount(0)
+    // KAN-1173: every answer is in, the car is not here yet — the next step is its arrival.
+    await expect(mainButton).toHaveText('Fahrzeug ist da')
   })
 
   await step(page, testInfo, 'Das Fahrzeug kommt mit 42180 km', async () => {
-    await main.getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await mainButton.click()
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
@@ -164,10 +172,12 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
     await expect(main.getByText(/^Erledigt: Claude Werkstatt, \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}$/)).toBeVisible()
     await expect(main.getByText('Noch keine Qualitätskontrolle.')).toBeVisible()
+    // KAN-1173: the work is done and its check is due — the main button is the check.
+    await expect(mainButton).toHaveText('Qualitätskontrolle')
   })
 
   await step(page, testInfo, 'Er kontrolliert das Fahrzeug: bestanden', async () => {
-    await main.getByRole('button', { name: 'Qualitätskontrolle' }).click()
+    await mainButton.click()
     const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
     await expect(dialog.getByRole('radio', { name: 'Bestanden', exact: true })).toBeChecked()
     await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
@@ -175,6 +185,8 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
     await expect(main.getByText('Bestanden', { exact: true })).toBeVisible()
     await expect(main.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
+    // KAN-1173: after the check, only «Rechnungsbereit» is left — the main button, above the fold.
+    await expect(mainButton).toHaveText('Rechnungsbereit')
   })
 
   await step(page, testInfo, 'In der Verrechnung fehlt nur noch die Zeit: er verrechnet die offerierte Stunde', async () => {
@@ -190,7 +202,8 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
   })
 
   await step(page, testInfo, 'Er setzt «Rechnungsbereit»: das Paket ist gespeichert und zeigt das Total des Auftrags', async () => {
-    await main.getByRole('button', { name: 'Rechnungsbereit' }).click()
+    // KAN-1173: the header's «Rechnungsbereit» runs the tab's button.
+    await mainButton.click()
     const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
     await expect(confirm.getByText(`Das Paket über ${orderTotal} wird erstellt.`, { exact: false })).toBeVisible()
     await confirm.getByRole('button', { name: 'Rechnungsbereit' }).click()
@@ -206,7 +219,9 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     // The order is ready for billing and the car waits for its customer; nothing can be changed.
     await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
     await expect(badges.getByText('Abholbereit', { exact: true })).toBeVisible()
-    await expect(main.getByRole('button', { name: 'Antwort erfassen' })).toBeDisabled()
+    // KAN-1173: the next step is the handover; «Antwort erfassen» is no longer in the header.
+    await expect(mainButton).toHaveText('Fahrzeug übergeben')
+    await expect(main.getByRole('button', { name: 'Antwort erfassen' })).toHaveCount(0)
   })
 })
 

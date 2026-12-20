@@ -24242,18 +24242,6 @@ export interface operations {
                 mode?: components["schemas"]["CatalogueBrowseMode"];
                 /** @description «Nur aktuelle Modelle» (PRD NurNeue, KAN-932): true keeps what is still produced, false lists every version; absent, the mode decides (build true, record false). */
                 currentOnly?: boolean | null;
-                fuelType?: string | null;
-                bodyStyle?: string | null;
-                drivetrain?: string | null;
-                transmission?: string | null;
-                kwMin?: number | string | null;
-                kwMax?: number | string | null;
-                displacementCcmMin?: number | string | null;
-                displacementCcmMax?: number | string | null;
-                doorsMin?: number | string | null;
-                doorsMax?: number | string | null;
-                seatsMin?: number | string | null;
-                seatsMax?: number | string | null;
                 yearMin?: number | null;
                 yearMax?: number | null;
                 q?: string | null;

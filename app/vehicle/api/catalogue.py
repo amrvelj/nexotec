@@ -60,12 +60,7 @@ from app.vehicle.schemas.vehicle_mdm import (
     EnergyLabelFetchRead,
 )
 from app.vehicle.services import catalogue_browse, catalogue_details, catalogue_entitlements, catalogue_tree
-from app.vehicle.services.catalogue_browse import (
-    CODED_FIELDS,
-    DEFAULT_VEHICLE_KIND,
-    NUMERIC_FIELDS,
-    VariantFilters,
-)
+from app.vehicle.services.catalogue_browse import DEFAULT_VEHICLE_KIND, VariantFilters
 from app.vehicle.services.catalogue_grid import catalogue_variant_columns, catalogue_variant_grid_schema
 from app.vehicle.services.energy_rating import get_energy_rating_for_year
 from app.vehicle.services.plate import swiss_today
@@ -74,56 +69,17 @@ router = APIRouter(route_class=IdempotentRoute, tags=["catalogue"])
 
 
 def _catalogue_filters(
-    fuelType: str | None = None,
-    bodyStyle: str | None = None,
-    drivetrain: str | None = None,
-    transmission: str | None = None,
-    kwMin: Decimal | None = None,
-    kwMax: Decimal | None = None,
-    displacementCcmMin: Decimal | None = None,
-    displacementCcmMax: Decimal | None = None,
-    doorsMin: Decimal | None = None,
-    doorsMax: Decimal | None = None,
-    seatsMin: Decimal | None = None,
-    seatsMax: Decimal | None = None,
     yearMin: int | None = Query(default=None, ge=1, le=9999),
     yearMax: int | None = Query(default=None, ge=1, le=9999),
     q: str | None = None,
 ) -> VariantFilters:
-    """The filters a browse applies to the brand's stored tree (KAN-892): one
-    value per coded field, inclusive `…Min`/`…Max` per number, free text over
-    the model and the version name. The tree carries no CO₂, size class or
-    euro norm, so `co2Gkm`, `vehicleClass` and `emissionStandard` are gone;
-    `ps` and the list price were never filters (KAN-548); «ist nicht»
-    (KAN-476) went with the mirror. `yearMin`/`yearMax` (KAN-981) keep a
-    version produced in some year of the range, over its production range."""
+    """What a browse applies beside the grid's column filters: free text over the model and
+    the version name, and `yearMin`/`yearMax` (KAN-981), which keep a version produced in some
+    year of the range, over its production range. Every column filter is the list-query
+    layer's `filter=` (KAN-461 PR-4d); the older per-field parameters (`fuelType`, `kwMin` …)
+    are retired (KAN-1250), so there is one way to filter each field."""
 
-    coded = {
-        "fuelType": fuelType,
-        "bodyStyle": bodyStyle,
-        "drivetrain": drivetrain,
-        "transmission": transmission,
-    }
-    numeric_min = {
-        "kw": kwMin,
-        "displacementCcm": displacementCcmMin,
-        "doors": doorsMin,
-        "seats": seatsMin,
-    }
-    numeric_max = {
-        "kw": kwMax,
-        "displacementCcm": displacementCcmMax,
-        "doors": doorsMax,
-        "seats": seatsMax,
-    }
-    return VariantFilters(
-        coded={k: v for k, v in coded.items() if v is not None and k in CODED_FIELDS},
-        numeric_min={k: v for k, v in numeric_min.items() if v is not None and k in NUMERIC_FIELDS},
-        numeric_max={k: v for k, v in numeric_max.items() if v is not None and k in NUMERIC_FIELDS},
-        q=q,
-        year_min=yearMin,
-        year_max=yearMax,
-    )
+    return VariantFilters(q=q, year_min=yearMin, year_max=yearMax)
 
 
 def _check_grid_query(sort: str | None, filters: list[str] | None) -> None:
