@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Group, List, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core'
 import { CircleAlert, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
@@ -302,11 +302,17 @@ export function BillingTab({
   canWrite,
   onChanged,
   onReload,
+  readyAsked = false,
+  onReadyAskHandled,
 }: {
   order: ServiceOrderRead
   canWrite: boolean
   onChanged: () => void
   onReload: () => void
+  /** KAN-1173: the header's «Rechnungsbereit» asked for this tab's button: once the billing has
+   * loaded it is scrolled into view and run as if pressed, then `onReadyAskHandled` ends the ask. */
+  readyAsked?: boolean
+  onReadyAskHandled?: () => void
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -324,6 +330,7 @@ export function BillingTab({
   })
   const [ceiling, setCeiling] = useState<number | ''>('')
   const [terms, setTerms] = useState<string>('')
+  const confirmButton = useRef<HTMLButtonElement>(null)
 
   const load = useCallback(async () => {
     try {
@@ -340,6 +347,33 @@ export function BillingTab({
   useEffect(() => {
     void load()
   }, [load, order.version])
+
+  const confirm = async () => {
+    const path = `/service-orders/${order.id}/ready-for-billing`
+    const done = await write('ready', (version) =>
+      api.post<BillingRead>(path, {}, { 'If-Match': String(version), ...idempotency.headers([path, version]) }),
+    )
+    if (done) idempotency.renew()
+    setConfirmOpen(false)
+  }
+
+  // With a stop open it is sent at once and the server names the stops (KAN-847: never held
+  // back); else D11 asks first.
+  const pressConfirm = (read: BillingRead) => (read.stops.length > 0 ? void confirm() : setConfirmOpen(true))
+
+  // KAN-1173: the header's «Rechnungsbereit» — run once per ask, when the button is there.
+  // An order already ready for billing has no button to run: the ask simply ends.
+  const askedReady = readyAsked && billing !== null
+  useEffect(() => {
+    if (!askedReady || !billing) return
+    onReadyAskHandled?.()
+    if (!canWrite || billing.readyForBilling) return
+    confirmButton.current?.scrollIntoView?.({ block: 'center' })
+    confirmButton.current?.focus()
+    pressConfirm(billing)
+    // pressConfirm reads the current billing; the ask is what runs it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askedReady])
 
   const write = async (key: string, run: (version: number) => Promise<BillingRead>) => {
     if (!billing) return
@@ -381,15 +415,6 @@ export function BillingTab({
       if (termsChanged) body.paymentTerms = (terms || null) as OrderPaymentTerms | null
       return api.patch<BillingRead>(`/service-orders/${order.id}/billing-terms`, body, { 'If-Match': String(version) })
     })
-
-  const confirm = async () => {
-    const path = `/service-orders/${order.id}/ready-for-billing`
-    const done = await write('ready', (version) =>
-      api.post<BillingRead>(path, {}, { 'If-Match': String(version), ...idempotency.headers([path, version]) }),
-    )
-    if (done) idempotency.renew()
-    setConfirmOpen(false)
-  }
 
   const takeBack = async () => {
     if (!takeBackMissing.guard()) return
@@ -586,7 +611,8 @@ export function BillingTab({
           <Button
             leftSection={<ReceiptText size={16} />}
             loading={busy === 'ready' && !confirmOpen}
-            onClick={() => (billing.stops.length > 0 ? void confirm() : setConfirmOpen(true))}
+            ref={confirmButton}
+            onClick={() => pressConfirm(billing)}
             data-testid="billing-confirm"
           >
             {t('serviceOrderBilling.confirm.button')}
