@@ -23316,8 +23316,8 @@ export interface components {
         };
         /**
          * WorkshopJobCardRead
-         * @description A card of P1 or of the search: the job, its order and car, his plan of today. The plate
-         *     only while the car is in the house and the order open.
+         * @description A card of P1 or of the search: the job, its order and car, his plan of today. The car's
+         *     current plate in the caller's group's register, in the house or not (ADR-361).
          */
         WorkshopJobCardRead: {
             answerState: components["schemas"]["JobAnswerState"];

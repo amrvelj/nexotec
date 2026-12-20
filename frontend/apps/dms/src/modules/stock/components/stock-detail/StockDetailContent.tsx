@@ -343,6 +343,16 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         businessKey={item.vin ? `${item.stockNumber} · ${item.vin}` : item.stockNumber}
         badges={
           <>
+            {/* KAN-1129 (ADR-361): the car's current Kontrollschild in the group's register, shown where the car is. */}
+            {item.plate && (
+              <span
+                data-testid="stock-header-plate"
+                aria-label={`${t('stockDetail.header.currentPlate')} ${item.plate}`}
+                title={t('stockDetail.header.currentPlate')}
+              >
+                <Badge tone="slate">{item.plate}</Badge>
+              </span>
+            )}
             <StockConditionBadge condition={item.condition} label={translatedStockConditionLabel(t, item.condition)} />
             {leftStockDate ? (
               <Badge tone="slate" dot>
