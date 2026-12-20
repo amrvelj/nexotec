@@ -2,8 +2,10 @@
 /v1/technician/today`), the search over the cars in the house (`GET /v1/technician/jobs?q=`,
 criterion 1) and the plate on P2 (`GET /v1/technician/jobs/{id}`).
 
-Plates: only a car in the house with an open order shows one. Since KAN-1129 (Anto, 2026-12-11,
-superseding ADR-085) reading it is a plain read: no audit row, no per-user limit."""
+Plates (ADR-361 superseding ADR-085; Anto, 2026-12-11; KAN-1129 PR-4c): every order's car shows its
+current plate in the caller's group's register, in the house or not, whatever the order's state —
+never another group's. Reading it is a plain read: no audit row, no per-user limit. The search
+alone stays with the cars in the house."""
 
 from __future__ import annotations
 
@@ -112,6 +114,16 @@ def _labour_id(order: dict) -> str:
 FORMER_PLATE_READ_ENTITY_TYPE = "vehicle_plate_history"
 
 
+# Another dealer group's register holds a newer plate for the same car: were the read not scoped
+# to the caller's group, this one would win as «the newest of two».
+FOREIGN_PLATE = "GE 999001"
+
+
+def _foreign_plate(db, order: dict) -> None:
+    seed_plate(db, vehicle_id=uuid.UUID(order["vehicleId"]), group_id=uuid.uuid4(), plate=FOREIGN_PLATE,
+               valid_from=dt.date(2024, 1, 1))
+
+
 def _plate_reads(db, actor: uuid.UUID) -> list[AuditEvent]:
     db.expire_all()
     return list(db.scalars(select(AuditEvent).where(
@@ -171,15 +183,19 @@ def test_a_plate_on_the_phone_is_shown_and_goes_into_no_audit_log(client, db_ses
     assert _plate_reads(db_session, lea) == []
 
 
-def test_a_car_not_in_the_house_shows_no_plate_and_reads_none(client, db_session, betrieb, planner):
+def test_a_car_not_in_the_house_shows_its_groups_plate_never_another_groups(client, db_session, betrieb, planner):
+    """ADR-361 (KAN-1129 PR-4c): a car booked for today but not yet received shows its plate."""
+
     lea = _user(db_session, planner.lea)
     order = _order(client, db_session, betrieb, plate="VD 498605", arrive=False)
+    _foreign_plate(db_session, order)
     _book(client, betrieb, order, planner.lift_2, [planner.lea], at(7, 30), at(9, 30))
 
     (card,) = _today(client, betrieb, lea)["jobs"]
 
     assert card["carHere"] is False
-    assert card["plate"] is None
+    assert card["plate"] == "VD 498605"
+    assert FOREIGN_PLATE not in str(card)
     assert _plate_reads(db_session, lea) == []
 
 
@@ -262,18 +278,23 @@ def test_a_person_without_a_planner_person_sees_his_clocked_jobs(client, db_sess
     assert day["jobs"][0]["planned"] == []
 
 
-def test_a_job_of_an_order_ready_for_billing_shows_but_without_its_plate(client, db_session, betrieb, planner):
+def test_a_job_of_an_order_ready_for_billing_shows_with_its_groups_plate(client, db_session, betrieb, planner):
+    """ADR-361 (KAN-1129 PR-4c): an order no longer open still shows its car's plate, on P1 and P2."""
+
     lea = _user(db_session, planner.lea)
     order = _order(client, db_session, betrieb, plate="VD 498605")
+    _foreign_plate(db_session, order)
     _book(client, betrieb, order, planner.lift_2, [planner.lea], at(7, 30), at(9, 30))
     db_session.execute(update(ServiceOrder).where(ServiceOrder.id == uuid.UUID(order["id"]))
                        .values(state=ServiceOrderState.READY_FOR_BILLING))
     db_session.commit()
 
     (card,) = _today(client, betrieb, lea)["jobs"]
-    assert card["carHere"] is True and card["plate"] is None
+    assert card["carHere"] is True and card["plate"] == "VD 498605"
     job = _ok(client.get(f"/v1/technician/jobs/{order['jobs'][0]['id']}", headers=_tech(betrieb, lea)))
-    assert job["plate"] is None
+    assert job["orderState"] == ServiceOrderState.READY_FOR_BILLING.value
+    assert job["plate"] == "VD 498605"
+    assert FOREIGN_PLATE not in str(card) + str(job)
     assert _plate_reads(db_session, lea) == []
 
 
@@ -384,9 +405,10 @@ def test_the_search_never_crosses_the_betrieb(client, db_session, betrieb):
 # --- P2: the plate on the job -----------------------------------------------------------------
 
 
-def test_the_job_shows_the_plate_while_the_car_is_here_and_its_actions_do_not(client, db_session, betrieb):
+def test_the_job_shows_its_groups_plate_and_its_actions_do_not(client, db_session, betrieb):
     tech = betrieb.user_id
     order = _order(client, db_session, betrieb, plate="VD 498605")
+    _foreign_plate(db_session, order)
     job_id = order["jobs"][0]["id"]
 
     job = _ok(client.get(f"/v1/technician/jobs/{job_id}", headers=_tech(betrieb, tech)))
@@ -394,14 +416,20 @@ def test_the_job_shows_the_plate_while_the_car_is_here_and_its_actions_do_not(cl
     started = _ok(client.post(f"/v1/technician/positions/{_labour_id(order)}/clock", json={},
                               headers=_tech(betrieb, tech)), 201)
     assert started["job"]["plate"] is None
+    assert FOREIGN_PLATE not in str(job) + str(started)
     assert _plate_reads(db_session, tech) == []
 
 
-def test_the_job_of_a_car_not_here_shows_no_plate(client, db_session, betrieb):
+def test_the_job_of_a_car_not_here_shows_its_groups_plate_never_another_groups(client, db_session, betrieb):
+    """ADR-361 (KAN-1129 PR-4c): P2 heads with the plate before the car is received."""
+
     tech = betrieb.user_id
     order = _order(client, db_session, betrieb, plate="VD 498605", arrive=False)
+    _foreign_plate(db_session, order)
     job = _ok(client.get(f"/v1/technician/jobs/{order['jobs'][0]['id']}", headers=_tech(betrieb, tech)))
-    assert job["plate"] is None
+    assert job["carHere"] is False
+    assert job["plate"] == "VD 498605"
+    assert FOREIGN_PLATE not in str(job)
     assert _plate_reads(db_session, tech) == []
 
 

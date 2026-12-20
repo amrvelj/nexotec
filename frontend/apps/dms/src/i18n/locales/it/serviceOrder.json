@@ -403,7 +403,7 @@
     "submit": "Conferma la consegna",
     "readySince": "Pronto per la fatturazione dal {{when}}",
     "total": "Totale IVA incl.",
-    "paymentTerms": "Condizione di pagamento",
+    "paymentTerms": "Condizioni di pagamento",
     "alsoLeaving": "Con il veicolo partono anche: {{orders}}",
     "totalAllOrders": "Da pagare per tutti gli ordini ({{orders}}):",
     "takenBy": "Ritirato da",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { DataGrid } from "../datagrid/DataGrid";
@@ -109,5 +109,111 @@ describe("RowMenu default trigger", () => {
     await user.keyboard("{Enter}");
     expect(onEdit).toHaveBeenCalledTimes(1);
     expect(onRowActivate).not.toHaveBeenCalled();
+  });
+});
+
+// § FR-UI-05 (KAN-947) — the standard skeleton's navigate group: the caller's «Öffnen», then
+// «In neuem Tab öffnen» and «Link kopieren» for the row's own URL.
+describe("RowMenu link items", () => {
+  const linkLabels = { openInNewTab: "In neuem Tab öffnen", copyLink: "Link kopieren", linkCopied: "Link kopiert" };
+  const groups = {
+    navigate: [{ label: "Öffnen", icon: null, onClick: () => {} }],
+    edit: [{ label: "Bearbeiten", icon: null, onClick: () => {} }],
+  };
+  const menuItemNames = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+  it("are absent without an href", async () => {
+    const user = userEvent.setup();
+    wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={groups} />);
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await screen.findByRole("menu");
+    expect(menuItemNames()).toEqual(["Öffnen", "Bearbeiten"]);
+  });
+
+  it("follow the caller's navigate items, before the next group", async () => {
+    const user = userEvent.setup();
+    wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={groups} link={{ href: "/offers/42", labels: linkLabels }} />);
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await screen.findByRole("menu");
+    expect(menuItemNames()).toEqual(["Öffnen", "In neuem Tab öffnen", "Link kopieren", "Bearbeiten"]);
+    // One divider, between the navigate group and the edit group.
+    const menu = screen.getByRole("menu");
+    const children = Array.from(menu.querySelectorAll('[role="menuitem"], .mantine-Menu-divider')).map((el) =>
+      el.getAttribute("role") === "menuitem" ? el.textContent : "|"
+    );
+    expect(children).toEqual(["Öffnen", "In neuem Tab öffnen", "Link kopieren", "|", "Bearbeiten"]);
+  });
+
+  it("form the navigate group on their own when the caller has none", async () => {
+    const user = userEvent.setup();
+    wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={{ edit: groups.edit }} link={{ href: "/offers/42", labels: linkLabels }} />);
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await screen.findByRole("menu");
+    expect(menuItemNames()).toEqual(["In neuem Tab öffnen", "Link kopieren", "Bearbeiten"]);
+  });
+
+  it("«In neuem Tab öffnen» opens the href in a new tab, without an opener", async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={groups} link={{ href: "/offers/42", labels: linkLabels }} />);
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await user.click(await screen.findByRole("menuitem", { name: "In neuem Tab öffnen" }));
+    expect(open).toHaveBeenCalledWith("/offers/42", "_blank", "noopener");
+    open.mockRestore();
+  });
+
+  it("«Link kopieren» puts the absolute URL on the clipboard, says so, then closes", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={groups} link={{ href: "/offers/42?tab=docs", labels: linkLabels }} />);
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Link kopieren" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/offers/42?tab=docs`);
+    expect(window.location.origin).toMatch(/^https?:\/\//);
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/offers/42?tab=docs`);
+    expect(await screen.findByRole("menuitem", { name: "Link kopiert" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument(), { timeout: 3000 });
+  });
+
+  const grid = (withLabels: boolean) => (
+    <DataGrid<Row>
+      columns={columns}
+      rows={[{ id: "a", name: "Alfa" }]}
+      getRowId={(r) => r.id}
+      sort={[]}
+      onSortChange={() => {}}
+      density="default"
+      rowHref={(r) => `/rows/${r.id}`}
+      loading={false}
+      fetchingNextPage={false}
+      hasNextPage={false}
+      onLoadMore={() => {}}
+      total={1}
+      totalIsEstimate={false}
+      isFiltered={false}
+      rowActions={() => groups}
+      rowMenuLinkLabels={withLabels ? linkLabels : undefined}
+      labels={{ ...FR_DATA_GRID_LABELS, rowActionsLabel: "Zeilenaktionen" }}
+      emptyState={{ icon: null, title: "", description: "" }}
+    />
+  );
+
+  it("a grid with rowMenuLinkLabels gives every row menu its row's link", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    wrap(grid(true));
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await screen.findByRole("menu");
+    expect(menuItemNames()).toEqual(["Öffnen", "In neuem Tab öffnen", "Link kopieren", "Bearbeiten"]);
+    await user.click(screen.getByRole("menuitem", { name: "Link kopieren" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/rows/a`);
+  });
+
+  it("a grid without them keeps its menu as it was", async () => {
+    const user = userEvent.setup();
+    wrap(grid(false));
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await screen.findByRole("menu");
+    expect(menuItemNames()).toEqual(["Öffnen", "Bearbeiten"]);
   });
 });

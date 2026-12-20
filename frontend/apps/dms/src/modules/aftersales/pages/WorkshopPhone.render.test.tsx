@@ -440,6 +440,13 @@ describe('P2, the rest of the job (KAN-814 part 4b, review)', () => {
     expect(doneBy.style.flex).toMatch(/^1/)
   })
 
+  it('KAN-1129 PR-4c (ADR-361): heads with the plate also while the car is not in the house, and says it is not here', async () => {
+    installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ carHere: false, plate: 'VD 498605' }) }])
+    renderAt(`/workshop/jobs/${JOB_A}`)
+    expect(await screen.findByRole('heading', { level: 1, name: 'VD 498605 · Klimaservice' })).toBeInTheDocument()
+    expect(screen.getByText(t('workshop.card.carNotHere'))).toBeInTheDocument()
+  })
+
   it('says a cancelled order is cancelled, not ready for billing', async () => {
     installFakeBackend([me, { method: 'GET', match: JOB_PATH, handler: () => job({ orderState: 'cancelled' }) }])
     renderAt(`/workshop/jobs/${JOB_A}`)

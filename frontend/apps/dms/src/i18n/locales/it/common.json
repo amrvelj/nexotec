@@ -5,6 +5,11 @@
   "retry": "Riprova",
   "loadingMore": "Caricamento…",
   "rowActionsLabel": "Azioni riga",
+  "rowMenuLink": {
+    "openInNewTab": "Apri in una nuova scheda",
+    "copyLink": "Copia link",
+    "linkCopied": "Link copiato"
+  },
   "selectAllLabel": "Seleziona tutto",
   "selectRowLabel": "Seleziona riga: {{label}}",
   "moreActions": "Altre azioni",

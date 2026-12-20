@@ -60,3 +60,5 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,
   factory-option lines and price build-up (`deal_editing._remove_vehicle`; discount and accessories
   stay). Internal cost and margin sit behind `ProgressiveDisclosure`, closed on every load.
+- **Ruled, not built (ADR-380 (2), ADR-378):** four parts in any order, each open or done; sending waits
+  for all four; the main action is never disabled (KAN-1260).

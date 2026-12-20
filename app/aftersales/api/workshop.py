@@ -69,7 +69,8 @@ def _job(db: Session, principal: Principal, job_id: uuid.UUID) -> WorkshopJobRea
 def get_my_day(principal: Principal = Depends(require_read(_ROW)), db: Session = Depends(get_db)):
     """P1 «Meine Arbeiten» (KAN-814 part 4a): his running clock and his jobs of today — planned
     for his planner person, clocked by him today, or where his clock runs — earliest planned
-    first. A car in the house shows its plate."""
+    first. Every card shows its car's current plate in the caller's group's register, the car in
+    the house or not (ADR-361)."""
 
     day = technician_day.my_day(
         db, tenant_id=principal.tenant_id, group_id=principal.group_id, user_id=principal.user_id
@@ -88,7 +89,7 @@ def search_workshop_jobs(
 ):
     """The search (criterion 1): the jobs of the cars in the house — a running stay, an open
     order — whose order number or current plate contains `q` (spaces and case ignored; fewer
-    than two letters answer nothing). Only the plates that match are read out, audited."""
+    than two letters answer nothing). Each card found carries its car's current plate (ADR-361)."""
 
     cards = technician_day.search_in_house(
         db, tenant_id=principal.tenant_id, group_id=principal.group_id, user_id=principal.user_id, query=q
@@ -99,7 +100,8 @@ def search_workshop_jobs(
 @router.get("/technician/jobs/{job_id}", response_model=WorkshopJobRead)
 def get_workshop_job(job_id: uuid.UUID, principal: Principal = Depends(require_read(_ROW)), db: Session = Depends(get_db)):
     """P2: a job of the Betrieb without prices — its positions, who works on them, his clocks;
-    the car's plate while it is in the house and the order open (audited, not counted)."""
+    the car's current plate in the caller's group's register, whether the car is in the house or
+    not and whatever the order's state (ADR-361)."""
 
     return workshop_read.job_read(
         db, tenant_id=principal.tenant_id, group_id=principal.group_id, job_id=job_id,
