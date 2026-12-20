@@ -82,8 +82,7 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   the number (Anto, 2026-11-14, `inventory-vin-correction.md`). Stock counts an ISO VIN
   once per Betrieb (`uq_stock_item_tenant_id_iso_vin_in_stock`) and a chassis-number car once by its
   record (`uq_stock_item_tenant_id_chassis_vehicle_in_stock`): two makes may share a number.
-- **Ruled, not built (ADR-380 (3), (4), (5), (7); Anto, 2026-12-10):** the purchase starts on the car's
-  own page, never from a search page, and the take-in never continues into it (KAN-1263); from a supplier
-  who charges VAT the price is typed without VAT, so the cost basis is net (KAN-1261); a dealer under margin
-  taxation counts as «MWST-pflichtig»; a private seller stays a plain contact without the supplier role
-  (KAN-1262) — until then `supplier_role_missing` above holds.
+- **Ruled, not built (ADR-380 (4), (5); Anto, 2026-12-10):** the purchase starts on the car's
+  own page, never from a search page, and the take-in never continues into it (KAN-1263); a private seller
+  stays a plain contact without the supplier role (KAN-1262) — until then `supplier_role_missing` above holds.
+  (ADR-380 (3) and (7), the price as typed, are built: above, KAN-1261.)
