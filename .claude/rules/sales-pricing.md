@@ -27,7 +27,7 @@ for the pricing and document files. Last verified against main@ddd3bda (2026-12-
   2026-11-24). A workshop order and later a parts document show net and gross per position and one
   VAT line per payer (`aftersales.md`); `test_net_line_only_where_ruled.py` lets only `aftersales`
   and `parts` declare a net amount, so vehicle sales cannot drift.
-- **A vehicle sale has one price: gross, CHF incl. MwSt**, after all discounts; no net line, no VAT breakdown on
+- **A vehicle sale has one price: gross, CHF incl. MWST**, after all discounts; no net line, no VAT breakdown on
   screen or on the contact document. **There is no `vatTreatment`**, in any context (ADR-212 keeps it):
   `test_no_vat_treatment_field.py` scans `app/` and the frontend sources, not `alembic/` or locale JSON.
 - VAT is **one line on the printed document only**, at `Dealership.vat_rate` (Notion's
