@@ -1,4 +1,344 @@
 {
+  "/v1/catalogue/variants": {
+    "fields": [
+      {
+        "defaultVisible": true,
+        "field": "variant",
+        "labelKey": "catalogueBrowse.columns.variant",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "brand",
+        "labelKey": "catalogueBrowse.columns.brand",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "modelGroup",
+        "labelKey": "catalogueBrowse.columns.modelGroup",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "trim",
+        "labelKey": "catalogueBrowse.columns.trim",
+        "operators": [],
+        "options": null,
+        "sortable": false,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "fuelType",
+        "labelKey": "catalogueBrowse.columns.fuelType",
+        "operators": [
+          "equals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "bodyStyle",
+        "labelKey": "catalogueBrowse.columns.bodyStyle",
+        "operators": [
+          "equals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "drivetrain",
+        "labelKey": "catalogueBrowse.columns.drivetrain",
+        "operators": [
+          "equals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "transmission",
+        "labelKey": "catalogueBrowse.columns.transmission",
+        "operators": [
+          "equals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "ps",
+        "labelKey": "catalogueBrowse.columns.ps",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "kw",
+        "labelKey": "catalogueBrowse.columns.kw",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "displacementCcm",
+        "labelKey": "catalogueBrowse.columns.displacementCcm",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "basePrice",
+        "labelKey": "catalogueBrowse.columns.basePrice",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "money"
+      },
+      {
+        "defaultVisible": true,
+        "field": "productionFrom",
+        "labelKey": "catalogueBrowse.columns.productionFrom",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": true,
+        "field": "productionTo",
+        "labelKey": "catalogueBrowse.columns.productionTo",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "typeApprovals",
+        "labelKey": "catalogueBrowse.columns.typeApprovals",
+        "operators": [
+          "contains"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "doors",
+        "labelKey": "catalogueBrowse.columns.doors",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "seats",
+        "labelKey": "catalogueBrowse.columns.seats",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "co2Gkm",
+        "labelKey": "catalogueBrowse.columns.co2Gkm",
+        "operators": [],
+        "options": null,
+        "sortable": false,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "gears",
+        "labelKey": "catalogueBrowse.columns.gears",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "cylinders",
+        "labelKey": "catalogueBrowse.columns.cylinders",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "totalKw",
+        "labelKey": "catalogueBrowse.columns.totalKw",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "totalPs",
+        "labelKey": "catalogueBrowse.columns.totalPs",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "weightEmptyKg",
+        "labelKey": "catalogueBrowse.columns.weightEmptyKg",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "weightTotalKg",
+        "labelKey": "catalogueBrowse.columns.weightTotalKg",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      }
+    ]
+  },
   "/v1/contacts": {
     "fields": [
       {

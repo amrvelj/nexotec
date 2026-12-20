@@ -20,7 +20,7 @@ from app.platform.public import (
 )
 from app.sales.public import deal_grid_schema
 from app.valuation.public import valuation_grid_schema
-from app.vehicle.public import vehicle_grid_schema
+from app.vehicle.public import catalogue_variant_grid_schema, vehicle_grid_schema
 
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "frontend" / "apps" / "dms" / "openapi.json"
 # KAN-461: each list endpoint's served grid schema, as the SPA's architecture
@@ -47,6 +47,8 @@ GRID_SCHEMAS = {
     "/v1/platform/support-sessions": platform_support_session_grid_schema,
     # KAN-461 PR-4c: the Sales list («Offerten & Verträge»).
     "/v1/sales/deals": deal_grid_schema,
+    # KAN-461 PR-4d: the catalogue grid (a page of the brand's stored tree).
+    "/v1/catalogue/variants": catalogue_variant_grid_schema,
 }
 
 

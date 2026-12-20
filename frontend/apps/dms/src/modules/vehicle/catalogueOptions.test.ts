@@ -1,61 +1,73 @@
 import { describe, expect, it } from 'vitest'
 import type { FilterPredicate } from '@nexotec/ui-kit'
-import { applyCatalogueFilters, readLegacyCataloguePredicates } from './catalogueOptions'
+import gridSchemas from '../../api/gridSchemas.json'
+import type { GridSchemaRead } from '../../api/types'
+import { applyCatalogueFilters, buildCatalogueFilterFields, readLegacyCataloguePredicates } from './catalogueOptions'
 
-// KAN-458: `/catalogue/variants` bounds are inclusive (`kwMin` is ≥), so the
-// grid offers «at least» / «at most» and sends «equals» as both bounds.
-function paramsFor(predicate: Omit<FilterPredicate, 'id'>): Record<string, string> {
+// KAN-461 PR-4d: the catalogue's column filters go out as the list-query layer's `filter`
+// (`field:condition[:value]`) over the served schema; the production year stays the
+// inclusive `yearMin` / `yearMax` (KAN-981), and a coded value is `equals` on its code.
+const SCHEMA = (gridSchemas as Record<string, GridSchemaRead>)['/v1/catalogue/variants']
+const FIELDS = buildCatalogueFilterFields((k) => k, SCHEMA, undefined, (_l, v) => v)
+
+function sent(predicate: Omit<FilterPredicate, 'id'>): { filter: string[]; rest: Record<string, string> } {
   const params = new URLSearchParams()
-  applyCatalogueFilters(params, [{ id: 'p', ...predicate }])
-  return Object.fromEntries(params)
+  applyCatalogueFilters(params, [{ id: 'p', ...predicate }], FIELDS)
+  const filter = params.getAll('filter')
+  params.delete('filter')
+  return { filter, rest: Object.fromEntries(params) }
 }
 
 describe('applyCatalogueFilters', () => {
-  it('«kW at least 110» is kwMin=110 — 110 kW included, as the label says', () => {
-    expect(paramsFor({ fieldId: 'kw', type: 'number', condition: 'atLeast', value: 110 })).toEqual({ kwMin: '110' })
+  it('«kW at least 110» is kw:atLeast:110 — 110 kW included, as the label says', () => {
+    expect(sent({ fieldId: 'kw', type: 'number', condition: 'atLeast', value: 110 })).toEqual({ filter: ['kw:atLeast:110'], rest: {} })
   })
 
-  it('a field the stored tree does not filter is not sent: PS, price (KAN-548), and since KAN-892 CO₂', () => {
-    expect(paramsFor({ fieldId: 'ps', type: 'number', condition: 'atLeast', value: 150 })).toEqual({})
-    expect(paramsFor({ fieldId: 'basePrice', type: 'number', condition: 'atMost', value: 40000 })).toEqual({})
-    expect(paramsFor({ fieldId: 'co2Gkm', type: 'number', condition: 'atMost', value: 120 })).toEqual({})
-    expect(paramsFor({ fieldId: 'vehicleClass', type: 'select', condition: 'is', value: 'compact' })).toEqual({})
+  it('PS and the list price filter since KAN-461 PR-4d, the price in francs; CO₂ is not in the stored tree', () => {
+    expect(sent({ fieldId: 'ps', type: 'number', condition: 'atLeast', value: 150 }).filter).toEqual(['ps:atLeast:150'])
+    expect(sent({ fieldId: 'basePrice', type: 'number', condition: 'atMost', value: 40000 }).filter).toEqual(['basePrice:atMost:40000.00'])
+    expect(sent({ fieldId: 'co2Gkm', type: 'number', condition: 'atMost', value: 120 })).toEqual({ filter: [], rest: {} })
+    expect(sent({ fieldId: 'vehicleClass', type: 'select', condition: 'is', value: 'compact' })).toEqual({ filter: [], rest: {} })
   })
 
-  it('«doors equals 5» is both bounds at 5', () => {
-    expect(paramsFor({ fieldId: 'doors', type: 'number', condition: 'equals', value: 5 })).toEqual({
-      doorsMin: '5',
-      doorsMax: '5',
-    })
+  it('«doors equals 5» is doors:equals:5', () => {
+    expect(sent({ fieldId: 'doors', type: 'number', condition: 'equals', value: 5 }).filter).toEqual(['doors:equals:5'])
   })
 
-  it('a coded field is one equality value', () => {
-    expect(paramsFor({ fieldId: 'fuelType', type: 'select', condition: 'is', value: 'petrol' })).toEqual({
-      fuelType: 'petrol',
-    })
+  it('a coded field is one canonical value, sent as equals', () => {
+    expect(sent({ fieldId: 'fuelType', type: 'select', condition: 'is', value: 'petrol' }).filter).toEqual(['fuelType:equals:petrol'])
+  })
+
+  it('a text column filters as typed: the version, the Typenschein numbers', () => {
+    expect(sent({ fieldId: 'variant', type: 'text', condition: 'contains', value: 'TDI' }).filter).toEqual(['variant:contains:TDI'])
+    expect(sent({ fieldId: 'typeApprovals', type: 'text', condition: 'contains', value: '1AA' }).filter).toEqual(['typeApprovals:contains:1AA'])
   })
 
   // KAN-981: «2016–2018» is one year filter (ADR-102: a field holds one
   // filter, ranges included), and every number field takes «zwischen» too.
   it('«zwischen» is one bound each: a year range, a power range', () => {
-    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'between', value: 2016, valueTo: 2018 })).toEqual({
-      yearMin: '2016',
-      yearMax: '2018',
+    expect(sent({ fieldId: 'year', type: 'number', condition: 'between', value: 2016, valueTo: 2018 })).toEqual({
+      filter: [],
+      rest: { yearMin: '2016', yearMax: '2018' },
     })
-    expect(paramsFor({ fieldId: 'kw', type: 'number', condition: 'between', value: 100, valueTo: 150.5 })).toEqual({
-      kwMin: '100',
-      kwMax: '150.5',
-    })
+    expect(sent({ fieldId: 'kw', type: 'number', condition: 'between', value: 100, valueTo: 150.5 }).filter).toEqual(['kw:between:100,150.5'])
   })
 
   it('a typed fraction of a year keeps its meaning as an inclusive bound, sent as a whole year', () => {
-    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'atLeast', value: 2019.5 })).toEqual({ yearMin: '2020' })
-    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'atMost', value: 2019.5 })).toEqual({ yearMax: '2019' })
-    expect(paramsFor({ fieldId: 'year', type: 'number', condition: 'equals', value: 2019.5 })).toEqual({
+    expect(sent({ fieldId: 'year', type: 'number', condition: 'atLeast', value: 2019.5 }).rest).toEqual({ yearMin: '2020' })
+    expect(sent({ fieldId: 'year', type: 'number', condition: 'atMost', value: 2019.5 }).rest).toEqual({ yearMax: '2019' })
+    expect(sent({ fieldId: 'year', type: 'number', condition: 'equals', value: 2019.5 }).rest).toEqual({
       yearMin: '2020',
       yearMax: '2019', // no whole year equals 2019.5: the empty range keeps nothing
     })
-    expect(paramsFor({ fieldId: 'kw', type: 'number', condition: 'atLeast', value: 110.5 })).toEqual({ kwMin: '110.5' })
+  })
+
+  it('the numbers offer the four inclusive conditions, never «grösser/kleiner als» (a saved one means «mindestens»)', () => {
+    for (const field of FIELDS.filter((f) => f.type === 'number')) {
+      expect(field.conditions, field.id).toEqual(['equals', 'atLeast', 'atMost', 'between'])
+    }
+    expect(FIELDS.map((f) => f.id)).not.toContain('trim')
+    expect(FIELDS.map((f) => f.id)).not.toContain('co2Gkm')
   })
 })
 

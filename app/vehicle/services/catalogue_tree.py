@@ -57,6 +57,7 @@ from sqlalchemy import ColumnElement, and_, delete, false, func, insert, or_, se
 from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
+from app.core.sorting import SortField
 from app.core.text_collation import TextSortKey
 from app.core.uuid7 import uuid7
 from app.integration.public import (
@@ -426,6 +427,7 @@ def _version_row(snapshot_id: uuid.UUID, version: CatalogueTreeVersionData) -> d
         "weight_total_kg": version.weight_total_kg,
         "type_approval_numbers": list(version.type_approval_numbers),
         "catalogue_prices": [{"year": p.year, "price": p.price} for p in version.catalogue_prices],
+        "latest_list_price": _latest([{"year": p.year, "price": p.price} for p in version.catalogue_prices]),
     }
 
 
@@ -562,8 +564,8 @@ class TreeQuery:
     match the model or the version name, in either (KAN-917);
     `in_production` keeps the versions without a
     production end, their generation's included (`build`, PRD `NurNeue`,
-    KAN-917, KAN-989); `sort` is (column,
-    descending) before the default order (model, version, FzKey).
+    KAN-917, KAN-989); `order` (the grid's sort, KAN-461 PR-4d) comes
+    before the default order (model, version, FzKey).
     `model` is a model's exact name, every generation of it (the
     drill-down's «Alle», KAN-981); `year_min` / `year_max` keep a version
     produced in any year of the range, inclusive (`_produced_in`)."""
@@ -577,7 +579,11 @@ class TreeQuery:
     numeric_min: dict[str, Decimal] = field(default_factory=dict)
     numeric_max: dict[str, Decimal] = field(default_factory=dict)
     text: str | None = None
-    sort: list[tuple[str, bool]] = field(default_factory=list)
+    # KAN-461 PR-4d: the grid's column filters and sort, over the registry
+    # (`catalogue_grid`, the list-query layer) — clauses ANDed with the above,
+    # the sort before the default order.
+    clauses: list[ColumnElement[bool]] = field(default_factory=list)
+    order: list[SortField] = field(default_factory=list)
 
 
 def _produced_in(year_min: int | None, year_max: int | None) -> list[ColumnElement[bool]]:
@@ -644,6 +650,7 @@ def _scoped(db: Session, snapshot_id: uuid.UUID, query: TreeQuery) -> list[Colum
     if query.model is not None:
         conditions.append(CatalogueTreeVersion.model == query.model)
     conditions.extend(_produced_in(query.year_min, query.year_max))
+    conditions.extend(query.clauses)
     for column, codes in query.coded.items():
         conditions.append(CODED_COLUMNS[column].in_(codes))
     for column, lower in query.numeric_min.items():
@@ -672,8 +679,7 @@ def variant_page(
     conditions = _scoped(db, snapshot_id, query)
     total = db.scalar(select(func.count()).select_from(CatalogueTreeVersion).where(*conditions)) or 0
     ordering = [
-        (NUMERIC_COLUMNS[column].desc() if descending else NUMERIC_COLUMNS[column].asc()).nulls_last()
-        for column, descending in query.sort
+        (item.column.desc() if item.direction == "desc" else item.column.asc()).nulls_last() for item in query.order
     ]
     rows = db.scalars(
         select(CatalogueTreeVersion)
@@ -737,15 +743,28 @@ def latest_price(row: CatalogueTreeVersion) -> tuple[Decimal, int] | None:
     no net/gross flag, and a stored year is never rewritten; the price with
     its flag is stored when the car is opened (ADR-123)."""
 
+    latest = _latest_entry(row.catalogue_prices or [])
+    return (Decimal(latest[1]), latest[0]) if latest else None
+
+
+def _latest_entry(history: list) -> tuple[int, int] | None:
+    """(year, price) of the latest model year's positive whole price in a price history, the
+    highest price of that year first — `latest_price`'s rules, which `latest_list_price` keeps
+    on the row (KAN-461 PR-4d) and the column's migration backfilled the same way."""
+
     prices = [
-        (int(p["year"]), int(p["price"]))
-        for p in (row.catalogue_prices or [])
-        if isinstance(p, dict) and isinstance(p.get("year"), int) and isinstance(p.get("price"), int) and p["price"] > 0
+        (p["year"], p["price"])
+        for p in history
+        if isinstance(p, dict) and type(p.get("year")) is int and type(p.get("price")) is int
+        # The bounds the backfill's patterns read (9 and 15 digits, 5b8e2d4a7c91): one rule for both.
+        and 0 <= p["year"] < 10**9 and 0 < p["price"] < 10**15
     ]
-    if not prices:
-        return None
-    year, price = max(prices)
-    return Decimal(price), year
+    return max(prices) if prices else None
+
+
+def _latest(history: list) -> int | None:
+    latest = _latest_entry(history)
+    return latest[1] if latest else None
 
 
 def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) -> VariantMasterData:

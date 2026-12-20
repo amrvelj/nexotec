@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.core.auth import AccessRole, Principal, get_current_principal
 from app.core.errors import ForbiddenError, NotFoundError, UnprocessableEntityError
 from app.core.idempotent_route import IdempotentRoute
+from app.core.list_query import GridSchemaRead, parse_filters, parse_list_sort
 from app.db import get_db
 from app.vehicle.models.catalogue import ModelVariant
 from app.vehicle.schemas.catalogue import (
@@ -63,10 +64,9 @@ from app.vehicle.services.catalogue_browse import (
     CODED_FIELDS,
     DEFAULT_VEHICLE_KIND,
     NUMERIC_FIELDS,
-    SORT_FIELDS,
-    BrowseSort,
     VariantFilters,
 )
+from app.vehicle.services.catalogue_grid import catalogue_variant_columns, catalogue_variant_grid_schema
 from app.vehicle.services.energy_rating import get_energy_rating_for_year
 from app.vehicle.services.plate import swiss_today
 
@@ -126,22 +126,14 @@ def _catalogue_filters(
     )
 
 
-def _parse_sort(sort: str | None) -> list[BrowseSort]:
-    """`kw:desc,doors:asc` → the sort over the stored tree; an unknown field
-    is 422, like every grid (`co2Gkm` included since KAN-892)."""
+def _check_grid_query(sort: str | None, filters: list[str] | None) -> None:
+    """KAN-461 PR-4d: the grid's sort and column filters over the registry, checked before the
+    Betrieb's provider is looked at — a field, condition or value outside it is the user's 422
+    whatever the provider's state (a coded value the code map lacks is checked once bound)."""
 
-    if not sort:
-        return []
-    parsed: list[BrowseSort] = []
-    for part in sort.split(","):
-        name, _, direction = part.strip().partition(":")
-        if name not in SORT_FIELDS or direction not in ("", "asc", "desc"):
-            raise UnprocessableEntityError(
-                f"Unknown sort field {part.strip()!r}; sortable: {', '.join(SORT_FIELDS)}.",
-                details={"reason": "sort_field_unknown", "field": name},
-            )
-        parsed.append(BrowseSort(api_field=name, descending=direction == "desc"))
-    return parsed
+    registry = catalogue_variant_columns()
+    parse_filters(filters, registry)
+    parse_list_sort(sort, registry, default=())
 
 
 # KAN-900: the highest page whose OFFSET `(page - 1) * PAGE_SIZE` still fits
@@ -268,6 +260,14 @@ def list_model_groups(
     )
 
 
+@router.get("/catalogue/variants/grid-schema", response_model=GridSchemaRead)
+def catalogue_variant_grid(principal: Principal = Depends(get_current_principal)) -> GridSchemaRead:
+    """KAN-461 PR-4d: the catalogue grid's column registry — which columns sort, the filter
+    fields and their conditions, the default columns (ADR-179). The same for every Betrieb."""
+
+    return catalogue_variant_grid_schema()
+
+
 @router.get("/catalogue/variants", response_model=CatalogueVariantPage)
 def browse_variants(
     vehicle_kind: str = Query(default=DEFAULT_VEHICLE_KIND, alias="vehicleKind", max_length=64),
@@ -279,7 +279,12 @@ def browse_variants(
         description="A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand.",
     ),
     filters: VariantFilters = Depends(_catalogue_filters),
-    sort: str | None = Query(default=None, description="e.g. 'kw:desc,doors:asc'"),
+    column_filters: list[str] | None = Query(
+        default=None,
+        alias="filter",
+        description="KAN-461 PR-4d: `field:operator[:value]` over the grid schema (repeatable; ANDed)",
+    ),
+    sort: str | None = Query(default=None, description="`field:dir[,field:dir]` over the grid schema, e.g. 'kw:desc,doors:asc'"),
     cursor: str | None = Query(default=None, description="the page number; absent = page 1"),
     mode: CatalogueBrowseMode = CatalogueBrowseMode.BUILD,
     current_only: bool | None = Query(
@@ -297,6 +302,7 @@ def browse_variants(
     `build` mode only the versions still produced (PRD `NurNeue`; KAN-917),
     as on the model-group list; `record` lists every version."""
 
+    _check_grid_query(sort, column_filters)
     result = catalogue_browse.browse_variants(
         db,
         tenant_id=principal.tenant_id,
@@ -306,7 +312,8 @@ def browse_variants(
         model_group_key=model_group_key,
         model=model,
         filters=filters,
-        sort=_parse_sort(sort),
+        sort=sort,
+        column_filters=column_filters or (),
         page=_page(cursor),
         mode=mode,
         current_only=current_only,

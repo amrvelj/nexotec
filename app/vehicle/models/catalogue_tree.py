@@ -20,7 +20,7 @@ data: it never leaves the application except through the browse it serves.
 import datetime as dt
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, BigInteger, ForeignKey, Index, Integer, SmallInteger, String, Text, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TimestampMixin
@@ -117,6 +117,9 @@ class CatalogueTreeVersion(PrimaryKeyMixin, Base):
     type_approval_numbers: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     # `[{"year": 2024, "price": 58900}, …]` — the list price per model year.
     catalogue_prices: Mapped[list[dict[str, int]]] = mapped_column(JSON, nullable=False, default=list)
+    # KAN-461 PR-4d: the latest model year's price of the history above (`latest_price`'s rules),
+    # kept when the tree is stored so the catalogue grid sorts and filters by it.
+    latest_list_price: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
 
 # KAN-892 PR-3: the default order of every browse page — model, then version

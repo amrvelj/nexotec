@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { describePredicate, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import i18n from '../i18n'
+import gridSchemas from '../api/gridSchemas.json'
+import type { GridSchemaRead } from '../api/types'
 import { buildCatalogueFilterFields } from '../modules/vehicle/catalogueOptions'
 import { useViewsAndFiltersLabels } from './useViewsAndFiltersLabels'
 
@@ -76,18 +78,23 @@ describe('useViewsAndFiltersLabels: saved-filter text from the bundles (KAN-415)
   // KAN-421 — a number filter's value reads as the grid shows it: the Swiss
   // formatter (KAN-160), CHF for a field its definition declares as money
   // (ADR-076), never guessed from the label. The catalogue's own fields.
-  it("a number filter's value is Swiss-formatted — the catalogue's figures grouped, in de and fr (KAN-548: no CHF or year field; KAN-892: no CO₂)", async () => {
+  // KAN-461 PR-4d: the fields are the served schema's; the list price filters since then, in CHF,
+  // and a production year reads as a year.
+  it("a number filter's value is Swiss-formatted — the catalogue's figures grouped, its price in CHF, a year whole, in de and fr (KAN-892: no CO₂)", async () => {
     const expected = {
-      de: ["kW: mehr als 150", "Hubraum (cm³): mehr als 40'000"],
-      fr: ['kW : plus de 150', "Cylindrée (cm³) : plus de 40'000"],
+      de: ["kW: mehr als 150", "Hubraum (cm³): mehr als 40'000", "Listenpreis: mehr als CHF 40'000.00", 'Baujahr von: mehr als 2019'],
+      fr: ['kW : plus de 150', "Cylindrée (cm³) : plus de 40'000", "Prix catalogue : plus de CHF 40'000.00", 'Année de production dès : plus de 2019'],
     }
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/catalogue/variants']
     for (const lng of ['de', 'fr'] as const) {
       await i18n.changeLanguage(lng)
-      const fields = buildCatalogueFilterFields(i18n.t.bind(i18n), undefined, (_list, code) => code)
+      const fields = buildCatalogueFilterFields(i18n.t.bind(i18n), schema, undefined, (_list, code) => code)
       const field = (id: string) => fields.find((f) => f.id === id)!
       expect([
         text({ type: 'number', condition: 'greaterThan', value: 150 }, field('kw')),
         text({ type: 'number', condition: 'greaterThan', value: 40000 }, field('displacementCcm')),
+        text({ type: 'number', condition: 'greaterThan', value: 40000 }, field('basePrice')),
+        text({ type: 'number', condition: 'greaterThan', value: 2019 }, field('productionFrom')),
       ]).toEqual(expected[lng])
       expect(fields.find((f) => f.id === 'co2Gkm')).toBeUndefined()
     }

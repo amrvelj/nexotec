@@ -285,7 +285,8 @@ describe('CatalogueBrowseGrid reference labels (KAN-239)', () => {
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
 
     expect(await screen.findByText(i18n.t('catalogueBrowse.labelsLoadError.title'))).toBeInTheDocument()
-    expect(screen.getByText('⚠ petrol')).toBeInTheDocument()
+    // The rows wait for the grid schema (KAN-461 PR-4d), so they may follow the alert.
+    expect(await screen.findByText('⚠ petrol')).toBeInTheDocument()
     expect(screen.queryByText('petrol')).not.toBeInTheDocument()
   })
 
@@ -314,7 +315,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
   }
   const route = (predicates: object[]) => `${SCOPED}&filters=${encodeURIComponent(JSON.stringify(predicates))}`
 
-  it('«kW mindestens 110» and «Türen = 5» reach /catalogue/variants as kwMin and doorsMin/doorsMax, with the drill-down scope', async () => {
+  it('«kW mindestens 110» and «Türen = 5» reach /catalogue/variants as the registry\'s filters, with the drill-down scope (KAN-461 PR-4d)', async () => {
     const fake = backend()
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, {
       route: route([
@@ -325,9 +326,8 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
 
     await screen.findByText('Golf GTI')
     const call = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!
-    expect(call.params.get('kwMin')).toBe('110')
-    expect(call.params.get('doorsMin')).toBe('5')
-    expect(call.params.get('doorsMax')).toBe('5')
+    expect(call.params.getAll('filter')).toEqual(['kw:atLeast:110', 'doors:equals:5'])
+    expect(call.params.get('kwMin')).toBeNull()
     expect(call.params.get('brand')).toBe('Volkswagen')
     expect(call.params.get('vehicleKind')).toBe('passenger_car')
   })
@@ -351,7 +351,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     })
 
     await screen.findByText('Golf GTI')
-    expect(fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!.params.get('kwMin')).toBe('110')
+    expect(fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!.params.getAll('filter')).toEqual(['kw:atLeast:110'])
   })
 
   it('a second filter on the same field is neither sent nor counted — one filter per field', async () => {
@@ -365,8 +365,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
 
     await screen.findByText('Golf GTI')
     const call = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!
-    expect(call.params.get('kwMin')).toBe('110')
-    expect(call.params.get('kwMax')).toBeNull()
+    expect(call.params.getAll('filter')).toEqual(['kw:atLeast:110'])
     const viewControl = screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) })
     expect(viewControl.textContent).toMatch(/(^|\D)1(\D|$)/)
   })
@@ -413,7 +412,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
     expect(changedDot()).not.toBeNull()
   })
 
-  it('a coded «ist» is sent as the field and counted as an active filter', async () => {
+  it('a coded «ist» is sent as the registry\'s equals and counted as an active filter', async () => {
     const fake = backend()
     renderWithProviders(<CatalogueBrowseGrid mode="build" />, {
       route: route([{ id: 'a', fieldId: 'fuelType', type: 'select', condition: 'is', value: 'diesel' }]),
@@ -421,7 +420,7 @@ describe('CatalogueBrowseGrid filters are sent as offered (KAN-458)', () => {
 
     await screen.findByText('Golf GTI')
     const sent = fake.callsTo(/\/catalogue\/variants$/, 'GET').at(-1)!.params
-    expect(sent.get('fuelType')).toBe('diesel')
+    expect(sent.getAll('filter')).toEqual(['fuelType:equals:diesel'])
     expect(sent.get('fuelTypeNot')).toBeNull()
     const viewControl = screen.getByRole('button', { name: new RegExp(i18n.t('catalogueBrowse.allVariantsView')) })
     expect(viewControl.textContent).toMatch(/1/)
@@ -902,5 +901,45 @@ describe('CatalogueBrowseGrid — applying a saved view (KAN-1107)', () => {
 
     await applySavedView(userEvent.setup(), i18n.t('catalogueBrowse.allVariantsView'), 'Stark')
     await expectViewInUrl('kw:desc', [predicate])
+  })
+})
+
+// KAN-461 PR-4d: the catalogue grid on the list-query layer — which headers sort and the
+// default columns are the served schema's (`GET /catalogue/variants/grid-schema`).
+describe('CatalogueBrowseGrid — the served schema is the column registry (KAN-461 PR-4d)', () => {
+  const headers = () => screen.getAllByRole('columnheader').filter((h) => (h.textContent ?? '') !== '')
+  const variantCalls = (fake: ReturnType<typeof installFakeBackend>) => fake.callsTo(/\/catalogue\/variants$/, 'GET')
+
+  it('every column but the trim and the CO₂ sorts on the server', async () => {
+    window.localStorage.setItem(
+      'dms.preferences.grid.mdm.catalogue.variants',
+      JSON.stringify({ schemaVersion: 1, sort: [], columnLayout: { order: [], hidden: [], widths: {}, pinnedLeft: [] } }),
+    )
+    installFakeBackend(catalogueRoutes([]))
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+    await screen.findByText('Golf GTI')
+
+    const unsorted = headers().filter((h) => !h.hasAttribute('aria-sort')).map((h) => h.textContent)
+    expect(unsorted.sort()).toEqual([i18n.t('catalogueBrowse.columns.co2Gkm'), i18n.t('catalogueBrowse.columns.trim')].sort())
+    expect(headers().map((h) => h.textContent)).toContain(i18n.t('catalogueBrowse.columns.weightEmptyKg'))
+  })
+
+  it('clicking «PS» sends the sort the stored tree could not take before', async () => {
+    const fake = installFakeBackend(catalogueRoutes([]))
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: SCOPED })
+    await screen.findByText('Golf GTI')
+
+    await userEvent.click(headers().find((h) => h.textContent === i18n.t('catalogueBrowse.columns.ps'))!)
+
+    await waitFor(() => expect(variantCalls(fake).at(-1)?.params.get('sort')).toBe('ps:asc'))
+  })
+
+  it('a stored sort on a column that does not sort is not sent', async () => {
+    const fake = installFakeBackend(catalogueRoutes([]))
+    renderWithProviders(<CatalogueBrowseGrid mode="build" />, { route: `${SCOPED}&sort=co2Gkm:asc` })
+    await screen.findByText('Golf GTI')
+
+    expect(variantCalls(fake).length).toBeGreaterThan(0)
+    expect(variantCalls(fake).every((c) => c.params.get('sort') === null)).toBe(true)
   })
 })

@@ -485,6 +485,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalogue/variants/grid-schema": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Catalogue Variant Grid
+         * @description KAN-461 PR-4d: the catalogue grid's column registry — which columns sort, the filter
+         *     fields and their conditions, the default columns (ADR-179). The same for every Betrieb.
+         */
+        get: operations["catalogue_variant_grid_v1_catalogue_variants_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalogue/variants/{model_variant_id}": {
         parameters: {
             query?: never;
@@ -24212,7 +24233,9 @@ export interface operations {
                 modelGroupKey?: string | null;
                 /** @description A model's name, every generation of it (KAN-981, the drill-down's «Alle»); needs the brand. */
                 model?: string | null;
-                /** @description e.g. 'kw:desc,doors:asc' */
+                /** @description KAN-461 PR-4d: `field:operator[:value]` over the grid schema (repeatable; ANDed) */
+                filter?: string[] | null;
+                /** @description `field:dir[,field:dir]` over the grid schema, e.g. 'kw:desc,doors:asc' */
                 sort?: string | null;
                 /** @description the page number; absent = page 1 */
                 cursor?: string | null;
@@ -24252,6 +24275,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogueVariantPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    catalogue_variant_grid_v1_catalogue_variants_grid_schema_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GridSchemaRead"];
                 };
             };
             /** @description Validation Error */
