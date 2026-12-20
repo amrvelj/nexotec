@@ -4,7 +4,7 @@
   "searchPlaceholder": "Numéro d'ordre, véhicule, VIN, donneur d'ordre …",
   "allView": "Tous les ordres",
   "loadError": "Les ordres n'ont pas pu être chargés.",
-  "forbidden": "Votre rôle n’a pas accès aux ordres d’atelier.",
+  "forbidden": "Votre rôle n'a pas accès aux ordres d'atelier.",
   "columns": {
     "orderNumber": "Ordre",
     "vehicleAndContact": "Véhicule · donneur d'ordre",
