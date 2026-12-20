@@ -62,6 +62,8 @@
       "supplierName": "Lieferant",
       "supplierIsVatRegistered": "Lieferant ist MWST-pflichtig",
       "purchasePrice": "Einkaufspreis",
+      "purchasePriceNet": "Einkaufspreis ohne MWST",
+      "purchasePricePaid": "Einkaufspreis (bezahlt)",
       "purchaseDate": "Einkaufsdatum",
       "purchaseInvoiceRef": "Rechnungsreferenz",
       "vin": "VIN",

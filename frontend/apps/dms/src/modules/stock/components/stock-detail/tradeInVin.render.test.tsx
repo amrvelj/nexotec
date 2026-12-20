@@ -72,7 +72,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
     expect(backend.callsTo(/^\/configurations\//, 'GET')).toHaveLength(0)
 
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePricePaid'), '8000')
     await user.click(submit())
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ vin: CONTRACT_VIN })
@@ -127,7 +127,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
     await user.clear(vinField())
     await user.type(vinField(), OTHER_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePricePaid'), '8000')
     await user.click(submit())
 
     const alert = await screen.findByRole('alert')
@@ -149,7 +149,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
     )
 
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePricePaid'), '8000')
     await user.click(submit())
 
     const text = i18n.t('apiRefusal.reasons.trade_in_vin_differs')
