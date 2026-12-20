@@ -34,7 +34,7 @@ const IN_FLIGHT = /^!?\(?[\w.]*(?:[Pp]ending|[Ss]ubmitting)\)?$/
 // the exact expression; the list may only shrink.
 const NOT_A_HELD_BACK_FORM: Record<string, string> = {
   'pages/PlatformOffboardingPage.tsx: current.refusal !== null': 'opens the confirmation; the refusal is shown beside it',
-  'pages/SetupChecklistPage.tsx: !data.complete || !data.legalDocumentsFinal': 'opens the activation dialog; the checklist above says what is open',
+  'pages/SetupChecklistPage.tsx: !data.readyForActivation || !data.legalDocumentsFinal': 'opens the activation dialog; the checklist above says what is open (KAN-1267: what activation waits for)',
   'ui-kit/components/FormDialog.tsx: submitDisabled': 'the kit passes its prop through; every caller binding it is checked by the test above',
   'ui-kit/components/SendMessageDialog.tsx: stateBlocks':
     'the options are loading or failed, no channel is connected, or the chosen one is blocked — each said in the dialog',

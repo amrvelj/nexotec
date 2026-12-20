@@ -63,6 +63,8 @@
       "supplierName": "Fournisseur",
       "supplierIsVatRegistered": "Le fournisseur est assujetti à la TVA",
       "purchasePrice": "Prix d'achat",
+      "purchasePriceFromVatSupplier": "Prix d'achat hors TVA",
+      "purchasePriceFromOtherSeller": "Prix d'achat (payé)",
       "purchaseDate": "Date d'achat",
       "purchaseInvoiceRef": "Référence de facture",
       "vin": "VIN",

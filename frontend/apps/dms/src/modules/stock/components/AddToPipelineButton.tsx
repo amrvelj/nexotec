@@ -4,6 +4,7 @@ import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { ConfiguratorOverlay, HostCommitError } from '../../vehicle'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 import type { ConfigurationRead, StockItemCreateRequest, StockItemRead } from '../../../api/types'
 
 /**
@@ -17,7 +18,7 @@ import type { ConfigurationRead, StockItemCreateRequest, StockItemRead } from '.
  * the offer workspace's build-only rule safe — a used car bought but not
  * yet received is this pipeline item, and the offer's Path A finds it.
  */
-export function AddToPipelineButton() {
+export function AddToPipelineButton({ answersCreateRequest = false }: { answersCreateRequest?: boolean } = {}) {
   const { t } = useTranslation()
   const overlay = useOverlay()
   const navigate = useNavigate()
@@ -60,6 +61,10 @@ export function AddToPipelineButton() {
       ),
     })
   }
+
+  // KAN-1259: «+ Neu» › «Lagerfahrzeug» opens this same intake on the list.
+  // The list renders this button twice (header, empty state); the header's answers.
+  useOpenOnCreateRequest(open, answersCreateRequest)
 
   return (
     <PrimaryActionButton onClick={open}>{t('stockList.newStockItem')}</PrimaryActionButton>

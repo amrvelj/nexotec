@@ -78,6 +78,7 @@ import { useUnreadNotificationCount } from '../hooks/useNotifications'
 import { useApplyUiLanguage, useRebindPush, useSessionNotice } from '../shared/sessionDuties'
 import { formatDocumentTitle } from '../shared/documentTitle'
 import { ResetGridLayoutsDialog } from './ResetGridLayoutsDialog'
+import { NewMenu } from './NewMenu'
 
 /** The ids of the two collapsible groups (KAN-910). */
 const ADMINISTRATION_GROUP = 'administration'
@@ -695,6 +696,8 @@ function DmsShellInner({ children }: { children: ReactNode }) {
       // a link on every other screen.
       topbar={{
         search: buildGlobalSearch(t, navigate, entitlements),
+        // KAN-1259 (ADR-380 (1)): «+ Neu», grouped choices from any screen.
+        actions: <NewMenu entitlements={entitlements} />,
         breadcrumbRoot: { label: t('shell.nav.dashboard'), href: '/', icon: <LayoutDashboard size={14} /> },
         linkComponent: Link,
       }}

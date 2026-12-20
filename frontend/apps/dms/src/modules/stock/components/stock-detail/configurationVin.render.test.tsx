@@ -132,7 +132,7 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     const alert = await screen.findByRole('alert')
@@ -155,7 +155,7 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     const alert = await screen.findByRole('alert')
@@ -203,7 +203,7 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     const alert = await screen.findByRole('alert')
@@ -227,7 +227,7 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
 
     await user.type(vinField(), 'WVWZZZ1KZAW005103')
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     const alert = await screen.findByRole('alert')
@@ -386,7 +386,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     const alert = await screen.findByRole('alert')
@@ -407,7 +407,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
 
     const alert = await screen.findByRole('alert')

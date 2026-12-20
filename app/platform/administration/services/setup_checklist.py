@@ -5,8 +5,12 @@ FR-A-34; Anto, 2026-11-13, Q2 A; 2026-11-14, Q5 A).
 own data; nothing is ticked. An item applies to a Betrieb by its
 entitlements (Q2 A) and blocks two things:
 
-- **before activation, activation itself** — a Betrieb becomes `active` only
-  when every applicable item is complete (D-A-21: «goes live complete»);
+- **before activation, activation itself** — only for the items a document
+  needs: a Betrieb becomes `active` once `vat_and_rounding`, `bank_account`,
+  `number_ranges` and (with `aftersales`) `labour_rates` are complete (ADR-380
+  (10), Anto 2026-12-10 «Only what a document needs», KAN-1267; amends D-A-21's
+  «goes live complete»). Every other item is a **reminder** («Kann warten»):
+  shown open on the checklist, never holding activation back;
 - **after activation, its own action** (`blocks`) — a prerequisite broken
   later (an IBAN deleted, a location's hours removed) refuses only that
   action, with a refusal naming the item and linking to it (FR-A-26,
@@ -15,18 +19,21 @@ entitlements (Q2 A) and blocks two things:
 
 The items (Q2 A — the PRD's table, read per entitlement):
 
-| item | applies | complete when | after activation blocks |
-|---|---|---|---|
-| `branding` | every Betrieb | the primary logo is uploaded (the brand colour always holds a value — the shipped default until the manager changes it) | nothing (activation only) |
-| `vat_and_rounding` | every Betrieb | the VAT rate is set and, when VAT-liable, the VAT number; cash rounding is set (it has a shipped default) | issuing an invoice |
-| `bank_account` | every Betrieb | a default bank account exists (its IBAN / QR-IBAN is validated on save) | issuing an invoice |
-| `number_ranges` | every Betrieb | the manager confirmed the number ranges once (`number_range_confirmation`) | issuing a numbered document — never in practice: a confirmation is a fact and activation freezes every range |
-| `location_opening_hours` | `sales` | an active location has opening hours | marketplace publishing |
-| `users` | every Betrieb | an active manager exists — the manager alone meets it in a one-person Betrieb | nothing (activation only) |
-| `labour_rates` | `aftersales` | an active category has a rate, not withdrawn, at an active location — one starting later counts (KAN-806; Anto, 2026-11-25) | nothing yet (activation only; an order prices with it from KAN-810) |
+| item | applies | activation waits for it | complete when | after activation blocks |
+|---|---|---|---|---|
+| `branding` | every Betrieb | no | the primary logo is uploaded (the brand colour always holds a value — the shipped default until the manager changes it) | nothing |
+| `vat_and_rounding` | every Betrieb | yes | the VAT rate is set and, when VAT-liable, the VAT number; cash rounding is set (it has a shipped default) | issuing an invoice |
+| `bank_account` | every Betrieb | yes | a default bank account exists (its IBAN / QR-IBAN is validated on save) | issuing an invoice |
+| `number_ranges` | every Betrieb | yes | the manager confirmed the number ranges once (`number_range_confirmation`) | issuing a numbered document — never in practice: a confirmation is a fact and activation freezes every range |
+| `location_opening_hours` | `sales` | no | an active location has opening hours | marketplace publishing |
+| `users` | every Betrieb | no | an active manager exists — the manager alone meets it in a one-person Betrieb | nothing |
+| `labour_rates` | `aftersales` | yes | an active category has a rate, not withdrawn, at an active location — one starting later counts (KAN-806; Anto, 2026-11-25) | nothing yet (an order prices with it from KAN-810) |
 
 «Integrations connected» is never an item: an integration blocks only the
 feature it entitles (Q2 A).
+
+A setting item and an item owned above platform (below) are reminders: activation
+never waits for them (KAN-1267).
 
 **A setting of the settings store** (KAN-805 PR-3, ADR-214) is an item when its
 declaration says so: its code is the setting's key (`aftersales.time_unit`),
@@ -68,7 +75,7 @@ from app.platform.organisation.models.number_range import NumberRangeConfirmatio
 from app.platform.organisation.services import setting_store
 from app.platform.organisation.services.entitlement import list_active_modules
 from app.platform.organisation.services.labour_rates import has_rate_ready
-from app.platform.organisation.services.setting_declarations import declared_settings
+from app.platform.organisation.services.setting_declarations import WhenNotSet, declared_settings
 
 
 class BlockedAction(str, enum.Enum):
@@ -98,15 +105,26 @@ class _ItemDefinition:
     blocks: str | None
     link: str
     is_complete: Callable[[Session, Dealership], bool]
+    # KAN-1267 (ADR-380 (10)): activation waits only for what a document needs;
+    # every other item is a reminder («Kann warten»).
+    required_for_activation: bool = False
+    # A setting whose «not set» refuses what reads it (WhenNotSet.REFUSES): it names no
+    # BlockedAction, yet its own area refuses work without it — the planner's grid and slot,
+    # P7 (KAN-1267: the checklist never says such an item «blocks nothing»).
+    refuses_its_use: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
 class ChecklistItem:
     code: str
     complete: bool
-    # The action the item refuses after activation; None = activation only.
+    # The action the item refuses after activation; None = nothing.
     blocks: str | None
     link: str
+    # True: activation waits for it; False: a reminder (KAN-1267).
+    required_for_activation: bool = False
+    # True: a setting its own area refuses to work without, though it names no action.
+    refuses_its_use: bool = False
 
 
 @dataclasses.dataclass(frozen=True)
@@ -122,6 +140,20 @@ class SetupChecklist:
     @property
     def missing(self) -> tuple[ChecklistItem, ...]:
         return tuple(item for item in self.items if not item.complete)
+
+    @property
+    def ready_for_activation(self) -> bool:
+        """Every item activation waits for is complete (KAN-1267); reminders may be open."""
+
+        return not self.missing_for_activation
+
+    @property
+    def missing_for_activation(self) -> tuple[ChecklistItem, ...]:
+        return tuple(item for item in self.missing if item.required_for_activation)
+
+    @property
+    def open_reminders(self) -> tuple[ChecklistItem, ...]:
+        return tuple(item for item in self.missing if not item.required_for_activation)
 
 
 # --- the completion rules, each read from the owner's data -------------------------------------
@@ -216,6 +248,7 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         BlockedAction.INVOICE_ISSUE.value,
         "/administration/business",
         _vat_complete,
+        required_for_activation=True,
     ),
     _ItemDefinition(
         ChecklistItemCode.BANK_ACCOUNT.value,
@@ -223,6 +256,7 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         BlockedAction.INVOICE_ISSUE.value,
         "/administration/business",
         _bank_account_complete,
+        required_for_activation=True,
     ),
     _ItemDefinition(
         ChecklistItemCode.NUMBER_RANGES.value,
@@ -230,6 +264,7 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         BlockedAction.NUMBERED_DOCUMENT.value,
         "/administration/number-ranges",
         _number_ranges_complete,
+        required_for_activation=True,
     ),
     _ItemDefinition(
         ChecklistItemCode.LOCATION_OPENING_HOURS.value,
@@ -246,6 +281,10 @@ ITEMS: tuple[_ItemDefinition, ...] = (
         None,
         "/administration/workshop/labour-rates",
         lambda db, dealership: has_rate_ready(db, dealership_id=dealership.id),
+        required_for_activation=True,
+        # Without a rate Aftersales refuses a rate-priced position (409
+        # `service_order_labour_rate_missing`): no BlockedAction, but not «nothing».
+        refuses_its_use=True,
     ),
 )
 
@@ -280,6 +319,7 @@ def _setting_items() -> tuple[_ItemDefinition, ...]:
                 blocks=declaration.checklist_blocks,
                 link=f"/administration/settings/{declaration.area}",
                 is_complete=_setting_rule(declaration.key),
+                refuses_its_use=declaration.when_not_set == WhenNotSet.REFUSES,
             )
         )
     return tuple(items)
@@ -297,6 +337,7 @@ def _definitions() -> tuple[_ItemDefinition, ...]:
             blocks=contribution.blocks,
             link=contribution.link,
             is_complete=_contributed_rule(contribution),
+            refuses_its_use=contribution.refuses_its_use,
         )
         for contribution in checklist_contributions()
         if contribution.code not in own
@@ -318,6 +359,8 @@ def derive(db: Session, dealership: Dealership) -> SetupChecklist:
             complete=definition.is_complete(db, dealership),
             blocks=definition.blocks,
             link=definition.link,
+            required_for_activation=definition.required_for_activation,
+            refuses_its_use=definition.refuses_its_use,
         )
         for definition in _definitions()
         if _applies(definition, modules)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
@@ -49,6 +49,7 @@ import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
 import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderHref } from '../serviceOrderOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
+import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 
 const GRID_KEY = 'serviceOrders.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
@@ -100,6 +101,9 @@ export function ServiceOrdersListPage() {
   // KAN-1107: every URL write patches the params; several in one handler compose.
   const [searchParams, updateUrl] = useSearchParamsPatch()
   const [createOpen, setCreateOpen] = useState(false)
+  // KAN-1259: «+ Neu» › «Werkstattauftrag» opens this list's own create dialog.
+  const openCreate = useCallback(() => setCreateOpen(true), [])
+  useOpenOnCreateRequest(openCreate, canWrite)
   const [cancelOf, setCancelOf] = useState<ServiceOrderSummary | null>(null)
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
 

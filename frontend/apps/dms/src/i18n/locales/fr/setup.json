@@ -50,7 +50,9 @@
     "activation": "Bloque l'activation",
     "invoice_issue": "S'il manque après l'activation, les factures sont bloquées",
     "numbered_document": "S'il manque après l'activation, les documents numérotés sont bloqués",
-    "marketplace_publishing": "S'il manque après l'activation, la publication sur les plateformes est bloquée"
+    "marketplace_publishing": "S'il manque après l'activation, la publication sur les plateformes est bloquée",
+    "nothing": "Ne bloque rien",
+    "ownUse": "S'il manque après l'activation, son domaine refuse le travail qui en a besoin"
   },
   "legal": {
     "title": "Conditions d'utilisation et sous-traitance",
@@ -64,7 +66,7 @@
   },
   "activate": {
     "button": "Activer l'entreprise",
-    "incomplete": "Réglez d'abord tous les points de la liste de contrôle.",
+    "incomplete": "Réglez d'abord les points que l'activation attend.",
     "title": "Activer l'entreprise",
     "intro": "Lisez les deux documents et acceptez-les au nom de l'entreprise.",
     "accept": "J'ai lu « {{title}} » (version {{version}}) et je l'accepte au nom de l'entreprise.",
@@ -134,5 +136,10 @@
   },
   "settingItem": {
     "description": "Le réglage a une valeur pour l'entreprise. La valeur d'un site s'applique à ce site, mais ne remplit pas ce point."
+  },
+  "canWait": "Peut attendre",
+  "reminders": {
+    "title": "Peut attendre",
+    "intro": "Ces points ne retardent pas l'activation. Réglez-les quand vous le pourrez :"
   }
 }
