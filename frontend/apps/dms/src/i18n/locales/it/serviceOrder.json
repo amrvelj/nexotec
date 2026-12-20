@@ -66,6 +66,7 @@
   },
   "jobs": {
     "empty": "Ancora nessun gruppo. Crei il primo con «Aggiungi gruppo».",
+    "emptyFrozen": "Questo ordine non ha alcun gruppo.",
     "addPosition": "Posizione",
     "rename": "Rinomina",
     "delete": "Elimina il gruppo",

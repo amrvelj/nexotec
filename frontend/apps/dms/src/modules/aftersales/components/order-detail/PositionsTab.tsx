@@ -323,8 +323,9 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         </Group>
       )}
       {order.jobs.length === 0 && (
-        <Text size="sm" c="dimmed">
-          {t('serviceOrder.jobs.empty')}
+        <Text size="sm" c="dimmed" data-testid="jobs-empty">
+          {/* KAN-1247: a frozen order cannot take a group, so it is not invited to add one. */}
+          {t(frozen ? 'serviceOrder.jobs.emptyFrozen' : 'serviceOrder.jobs.empty')}
         </Text>
       )}
       {order.jobs.map(jobCard)}

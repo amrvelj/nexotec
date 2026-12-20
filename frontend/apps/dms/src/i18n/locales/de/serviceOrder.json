@@ -66,6 +66,7 @@
   },
   "jobs": {
     "empty": "Noch keine Gruppe. Legen Sie mit «Gruppe hinzufügen» die erste an.",
+    "emptyFrozen": "Dieser Auftrag hat keine Gruppe.",
     "addPosition": "Position",
     "rename": "Umbenennen",
     "delete": "Gruppe löschen",
