@@ -235,7 +235,8 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
       rows.push({ id: `v:${candidate.id}`, ...vehicleRow(candidate, candidate.plate) })
     }
     for (const item of result?.filtered.items ?? []) {
-      rows.push({ id: `v:${item.id}`, ...vehicleRow(item, null) })
+      // KAN-1270: an ordinary result names its current plate too (the caller's group's register, KAN-1168).
+      rows.push({ id: `v:${item.id}`, ...vehicleRow(item, item.plate ?? null) })
     }
     for (const found of contactSearch.data?.items ?? []) {
       rows.push({

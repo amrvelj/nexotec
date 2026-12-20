@@ -552,4 +552,21 @@ describe('«Neuer Auftrag» for a car before its VIN (KAN-862, ADR-242)', () => 
     expect(unmatched).not.toHaveTextContent(/Kia/)
     expect(screen.getByRole('option', { name: /Kia Sportage/ })).toHaveTextContent(number('F-000123'))
   })
+
+  it('KAN-1270: an ordinary result names the car by its current plate; a car without one keeps its VIN', async () => {
+    const kia = { ...VEHICLE, make: 'Kia', model: 'Sportage', plate: 'AG 525440' }
+    const golf = { ...VEHICLE, id: 'vehicle-4', vehicleNumber: 'F-000126', vin: 'WVWZZZ1KZAW000004', make: 'VW', model: 'Golf', plate: null }
+    install([
+      {
+        method: 'GET',
+        match: /^\/vehicle-mdm\/search$/,
+        handler: () => ({ resolved: null, pickerCandidates: [], filtered: { ...EMPTY_PAGE, items: [kia, golf], total: 2 } }),
+      },
+    ])
+    const user = userEvent.setup()
+    renderDialog()
+    await user.type(await screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') }), 'F-0001')
+    expect(await screen.findByRole('option', { name: /AG 525440.*Kia Sportage/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /VW Golf/ })).not.toHaveTextContent(/AG 525440/)
+  })
 })

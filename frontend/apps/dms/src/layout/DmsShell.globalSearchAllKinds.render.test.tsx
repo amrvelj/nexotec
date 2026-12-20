@@ -33,7 +33,7 @@ const VALUATION = {
   id: 'val-1', valuationNumber: 'B-000009', vehicleMake: 'Kia', vehicleModel: 'Niro', vehicleVin: null, contactLabel: 'Hans Kia',
 }
 
-type Answers = { stock?: unknown; deals?: unknown; valuations?: unknown }
+type Answers = { stock?: unknown; deals?: unknown; valuations?: unknown; vehicles?: unknown }
 
 function Where() {
   return <div>at {useLocation().pathname}</div>
@@ -64,7 +64,7 @@ function renderShell(answers: Answers, entitlements: readonly string[] = ALL_ENT
     {
       method: 'GET',
       match: /\/vehicle-mdm\/search$/,
-      handler: () => ({ resolved: null, pickerCandidates: [], filtered: EMPTY_PAGE }),
+      handler: () => ({ resolved: null, pickerCandidates: [], filtered: answers.vehicles ?? EMPTY_PAGE }),
     },
     { method: 'GET', match: /\/inventory\/stock-items$/, handler: () => answers.stock ?? page([]) },
     { method: 'GET', match: /\/sales\/deals$/, handler: () => answers.deals ?? page([]) },
@@ -113,6 +113,25 @@ describe('DmsShell global search covers every kind (KAN-922)', () => {
     expect(within(option).getByText(STOCK.vin)).toBeInTheDocument()
     await userEvent.click(option)
     expect(await screen.findByText(`at /stock/${STOCK.id}`)).toBeInTheDocument()
+  })
+
+  it('KAN-1270: a stock car shows its plate beside its VIN (ADR-361)', async () => {
+    renderShell({ stock: page([{ ...STOCK, plate: 'ZH 445566' }]) })
+    await search('Kia')
+
+    const option = await screen.findByRole('option', { name: new RegExp(STOCK.stockNumber) })
+    expect(within(option).getByText(`ZH 445566 · ${STOCK.vin}`)).toBeInTheDocument()
+  })
+
+  it('KAN-1270: an ordinary vehicle result shows its current plate; a car without one shows none', async () => {
+    const golf = { id: 'veh-1', vin: 'WVWZZZ1KZAW000001', vehicleNumber: 'F-000001', plate: 'AG 525440' }
+    const polo = { id: 'veh-2', vin: 'WVWZZZ6RZAW000002', vehicleNumber: 'F-000002', plate: null }
+    renderShell({ vehicles: page([golf, polo]) })
+    await search('WVWZZZ')
+
+    const withPlate = await screen.findByRole('option', { name: new RegExp(golf.vin) })
+    expect(within(withPlate).getByText('AG 525440')).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: new RegExp(polo.vin) })).not.toHaveTextContent('AG 525440')
   })
 
   it('the stock search is asked with what was typed, Stammnummer included', async () => {

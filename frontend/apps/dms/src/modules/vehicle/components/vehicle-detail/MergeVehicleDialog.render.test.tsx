@@ -203,3 +203,44 @@ describe('mergeCandidates', () => {
     expect(candidates.map((c) => c.id)).toEqual(['veh-2', 'veh-3'])
   })
 })
+
+describe('MergeVehicleDialog — the plate beside each car (KAN-1270, ADR-361)', () => {
+  it('an ordinary search result shows its current plate; a car without one shows none', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/vehicle-mdm\/search$/,
+        handler: () => ({
+          resolved: null,
+          pickerCandidates: [],
+          filtered: {
+            items: [
+              { ...OTHER, plate: 'ZH 524100' },
+              { ...record({ id: 'veh-3', vin: 'WVWZZZ1KZAW524103', vehicleNumber: 'F-000103' }), plate: null },
+            ],
+            nextCursor: null,
+            total: 2,
+            totalIsEstimate: false,
+          },
+        }),
+      },
+    ])
+    renderWithProviders(<MergeVehicleDialog opened onClose={() => {}} vehicle={OPEN} onMerged={() => {}} />)
+    await user.type(screen.getByPlaceholderText(i18n.t('vehicleDetail.mergeDialog.searchPlaceholder')), 'WVWZZZ')
+    expect(await screen.findByText('ZH 524100')).toBeTruthy()
+    expect(screen.getByText('WVWZZZ1KZAW524103')).toBeTruthy()
+  })
+
+  it('a resolved hit carries its plate into the candidates', () => {
+    const candidates = mergeCandidates(
+      {
+        resolved: { ...OTHER, currentPlate: 'BE 45678' },
+        pickerCandidates: [],
+        filtered: { items: [], nextCursor: null, total: 0, totalIsEstimate: false },
+      } as never,
+      OPEN.id,
+    )
+    expect(candidates).toEqual([{ id: OTHER.id, vin: OTHER.vin, vehicleNumber: OTHER.vehicleNumber, plate: 'BE 45678' }])
+  })
+})

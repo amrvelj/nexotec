@@ -112,6 +112,34 @@ describe('the vehicle container shows the stock number beside the car (KAN-570)'
     expect(screen.queryByText(i18n.t('common.noMatches'))).toBeNull()
   })
 
+  // KAN-1270 (ADR-361): the stock picker names each car's plate beside its VIN.
+  it('the stock picker shows a car\u2019s plate beside its VIN; a car without one shows its VIN alone', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/inventory\/stock-items$/,
+        handler: () => ({
+          items: [
+            { id: 's7', stockNumber: 'S-000007', vehicleLabel: 'Seat Leon', vin: 'VSSZZZKLZMR000007', plate: 'LU 77001' },
+            { id: 's8', stockNumber: 'S-000008', vehicleLabel: 'Seat Ibiza', vin: 'VSSZZZKJZMR000008', plate: null },
+          ],
+          nextCursor: null,
+          total: 2,
+          totalIsEstimate: false,
+        }),
+      },
+    ])
+    const empty = { ...OFFER, vehicleSource: null, stockItemId: null, stockItemLabel: null, vehicleLabel: null } as unknown as SalesOfferRead
+    renderWithProviders(<DealVehicleContainer ownerType="offer" deal={empty} patch={async () => {}} save={vi.fn()} />)
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.vehicle.search') }))
+    await user.type(await screen.findByRole('textbox'), 'Seat')
+
+    expect(await screen.findByText('LU 77001 · VSSZZZKLZMR000007')).toBeInTheDocument()
+    expect(screen.getByText('VSSZZZKJZMR000008')).toBeInTheDocument()
+  })
+
   for (const ownerType of ['offer', 'contract'] as const) {
     it(`${ownerType === 'offer' ? 'offer workspace' : 'pending contract'}: «Lagernummer» beside the car, opening the stock detail`, async () => {
       const onOpenStockItem = vi.fn()

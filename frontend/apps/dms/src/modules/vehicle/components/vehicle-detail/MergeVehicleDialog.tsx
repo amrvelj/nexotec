@@ -16,6 +16,8 @@ interface Candidate {
   id: string
   vin: string
   vehicleNumber: string
+  /** Its current plate in the caller's group's register, when it has one (KAN-1270, ADR-361). */
+  plate: string | null
 }
 
 interface MergeVehicleDialogProps {
@@ -30,10 +32,10 @@ interface MergeVehicleDialogProps {
 /** The search's answers as one list: the resolved hit, a picker's cars, the filtered page — the open record left out. */
 export function mergeCandidates(result: VehicleSearchResult, openId: string): Candidate[] {
   const all: Candidate[] = [
-    ...(result.resolved ? [result.resolved] : []),
+    ...(result.resolved ? [{ ...result.resolved, plate: result.resolved.currentPlate ?? null }] : []),
     ...result.pickerCandidates,
     ...result.filtered.items,
-  ].map(({ id, vin, vehicleNumber }) => ({ id, vin, vehicleNumber }))
+  ].map(({ id, vin, vehicleNumber, plate }) => ({ id, vin, vehicleNumber, plate: plate ?? null }))
   const seen = new Set<string>([openId])
   return all.filter((c) => (seen.has(c.id) ? false : (seen.add(c.id), true)))
 }
@@ -213,7 +215,7 @@ export function MergeVehicleDialog({ opened, onClose, vehicle, onMerged }: Merge
             {t('vehicleDetail.mergeDialog.intro', { vehicleNumber: vehicle.vehicleNumber })}
           </Text>
           <Picker
-            rows={results.map((c) => ({ id: c.id, identifier: c.vin, label: c.vehicleNumber }))}
+            rows={results.map((c) => ({ id: c.id, identifier: c.vin, label: c.vehicleNumber, sublabel: c.plate ?? undefined }))}
             query={query}
             onQueryChange={setQuery}
             onSelect={(row) => {

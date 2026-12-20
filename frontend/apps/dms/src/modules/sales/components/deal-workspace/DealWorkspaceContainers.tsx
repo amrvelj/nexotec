@@ -339,7 +339,13 @@ export function DealVehicleContainer<D extends SalesPricedDealRead>({
         <LockedWhile readOnly={readOnly}>
           <Picker
             rows={(vehicleSearch.data?.items ?? []).map(
-              (item: StockItemRead): PickerRow => ({ id: item.id, identifier: item.stockNumber, label: item.vehicleLabel, sublabel: item.vin ?? undefined })
+              (item: StockItemRead): PickerRow => ({
+                id: item.id,
+                identifier: item.stockNumber,
+                label: item.vehicleLabel,
+                // KAN-1270: the car's plate beside its VIN (ADR-361; the caller's group's register).
+                sublabel: [item.plate, item.vin].filter(Boolean).join(' · ') || undefined,
+              })
             )}
             query={vehicleQuery}
             onQueryChange={setVehicleQuery}
