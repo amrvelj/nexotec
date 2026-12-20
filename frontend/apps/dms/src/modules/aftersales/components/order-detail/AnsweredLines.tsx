@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Button, Group, Stack, Table, Text } from '@mantine/core'
-import { ChevronDown, ChevronRight, FileText, Wrench } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { ServiceOrderJobAnswerRead, ServiceOrderJobRead } from '../../../../api/types'
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatLabourTime } from '../../serviceOrderOptions'
+import { PositionKindIcon } from './PositionKindIcon'
 
 export type AnsweredLine = NonNullable<ServiceOrderJobAnswerRead['lines']>[number]
 
@@ -109,7 +110,7 @@ export function AnsweredLinesTable({ lines, testId }: { lines: AnsweredLine[]; t
           <Table.Tr key={line.id}>
             <Table.Td>
               <Group gap={6} wrap="nowrap">
-                {line.kind === 'text' ? <FileText size={14} /> : <Wrench size={14} />}
+                <PositionKindIcon kind={line.kind} />
                 <Text size="sm">{t(`serviceOrder.kind.${line.kind}`)}</Text>
               </Group>
             </Table.Td>
