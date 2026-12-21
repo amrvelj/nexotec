@@ -290,7 +290,7 @@
   "details": {
     "notInContract": {
       "title": "Non nel suo contratto",
-      "body": "auto-i-dat non fornisce questi dati per il suo accesso: l'opzione non è in licenza. Non appena un test della connessione rileva l'opzione come in licenza, vengono caricati alla prossima apertura."
+      "body": "auto-i-dat non fornisce questi dati per il suo accesso: l'opzione è registrata come non in licenza. Non appena è registrata come in licenza, vengono caricati alla prossima apertura."
     },
     "refused": {
       "title": "Richiesta rifiutata dal fornitore",
@@ -326,7 +326,7 @@
       "notLoaded": "Non ancora caricato"
     },
     "notes": {
-      "entitlementAbsent": "Il test della connessione ha rilevato che questa opzione non è in licenza; auto-i-dat non è stato interrogato.",
+      "entitlementAbsent": "Questa opzione è registrata come non in licenza; auto-i-dat non è stato interrogato.",
       "variantUnknownAtProvider": "auto-i-dat non elenca più questa variante; non c'è nulla da caricare.",
       "energyLabelAmbiguous": "auto-i-dat indica per quest'anno classi diverse a seconda del cambio; nessuna è stata ripresa.",
       "providerRequestRefused": "auto-i-dat ha rifiutato la richiesta; «Ricarica» la ripete.",
