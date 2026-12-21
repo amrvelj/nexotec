@@ -39,9 +39,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import ColumnElement, Integer, Text, case, cast, func, null, select
+from sqlalchemy import ColumnElement, Integer, Text, and_, case, cast, func, null, or_, select
 
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.relative_dates import today_in_session_zone
 from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot, CatalogueTreeVersion
 
 _L = "catalogueBrowse.columns."
@@ -74,6 +75,32 @@ def _year(value: Any) -> ColumnElement[int]:
 # its model's first year; its own end, else none («in Produktion»).
 PRODUCTION_FROM = func.coalesce(_year(T.production_from) // 100, _year(T.model_production_year_from), type_=Integer)
 PRODUCTION_TO = _year(T.production_to) // 100
+# KAN-1257 (Anto, 2026-12-21, option 1): «Laufend» — a version without an end of its own, still
+# produced — counts as reaching any year: it ends in every year from this year on. Sorted, it is
+# the latest end of all (last ascending, first descending).
+_STILL_PRODUCED = PRODUCTION_TO.is_(None)
+_STILL_PRODUCED_SORTS_AS = 999_999
+
+
+def _production_to_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    """A condition on «Baujahr bis» keeps a version with an end that matches it, and a still
+    produced one whenever the years from this year on meet the condition (KAN-1257): «mindestens»
+    and «grösser als» always; «gleich», «höchstens» and «zwischen» when their (upper) year is this
+    year or later; «kleiner als» when its year is after this year."""
+
+    this_year = today_in_session_zone()[0].year
+    if operator == "between":
+        low, high = value
+        ended, reaches = and_(PRODUCTION_TO >= low, PRODUCTION_TO <= high), high >= this_year
+    else:
+        ended, reaches = {
+            "equals": (PRODUCTION_TO == value, value >= this_year),
+            "greaterThan": (PRODUCTION_TO > value, True),
+            "lessThan": (PRODUCTION_TO < value, value > this_year),
+            "atLeast": (PRODUCTION_TO >= value, True),
+            "atMost": (PRODUCTION_TO <= value, value >= this_year),
+        }[operator]
+    return or_(ended, _STILL_PRODUCED) if reaches else ended
 # The Typenschein numbers as the cell reads them, «1AA001, 2AB111»: the stored JSON list without
 # its brackets and quotes, so «enthält» never matches the punctuation; an empty list is no value
 # (NULL), last in both directions like every column without one.
@@ -161,8 +188,9 @@ def catalogue_variant_columns(binding: CodeBinding | None = None) -> Registry:
             sort_column=PRODUCTION_FROM.label("grid_production_from"),
         ),
         ColumnSpec(
-            "productionTo", PRODUCTION_TO, "number", _L + "productionTo", default_visible=True,
-            sort_column=PRODUCTION_TO.label("grid_production_to"),
+            "productionTo", None, "number", _L + "productionTo", default_visible=True,
+            sort_column=func.coalesce(PRODUCTION_TO, _STILL_PRODUCED_SORTS_AS, type_=Integer).label("grid_production_to"),
+            filter_builder=_production_to_filter,
         ),
         ColumnSpec(
             "typeApprovals", TYPE_APPROVALS, "text", _L + "typeApprovals",
