@@ -94,6 +94,29 @@ describe("GridToolbar — one line, in the order ADR-377 (1) gives (KAN-1204)", 
   });
 });
 
+describe("GridToolbar — the search and the controls after it wrap as one cluster", () => {
+  it("keeps the search, «Filter», «Ansicht», export and refresh in one box at the right end", () => {
+    renderToolbar({ filter: { count: 0, panel: <div /> }, exportSlot: <button type="button">Exporter</button> });
+    const cluster = screen.getByRole("textbox", { name: "Rechercher dans le stock…" }).closest("label")!.parentElement!;
+    for (const name of ["Filtre", "Affichage", "Exporter", "Actualiser"]) {
+      expect(cluster).toContainElement(screen.getByRole("button", { name }));
+    }
+    expect(cluster).not.toContainElement(screen.getByRole("group", { name: "Vues" }));
+    expect(cluster.style.marginLeft).toBe("auto");
+  });
+
+  it("rings the whole search box while the field has the focus, not the bare field inside it", async () => {
+    renderToolbar();
+    const field = screen.getByRole("textbox", { name: "Rechercher dans le stock…" });
+    const box = field.closest("label")!;
+    expect(field).toHaveFocus();
+    expect(box.style.boxShadow).toContain("--focus-bd");
+    expect(field.style.boxShadow).toBe("none");
+    field.blur();
+    await vi.waitFor(() => expect(box.style.boxShadow).toBe(""));
+  });
+});
+
 describe("GridToolbar — the views as text tabs with their counts", () => {
   it("shows each count in Swiss form, a lower bound as «≥», and marks the current tab", async () => {
     const onSelectView = vi.fn();

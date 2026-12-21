@@ -31,6 +31,9 @@ describe('useGridToolbarLabels (KAN-1204)', () => {
     ])
     expect(L.viewWithCount('Einkauf offen', '5')).toBe('Einkauf offen, 5')
     expect(L.filterWithCount(2)).toBe('Filter, 2 gesetzt')
+    // Counts go through the Swiss number formatter (KAN-160); a tab's count arrives formatted.
+    expect(L.filterWithCount(1200)).toBe("Filter, 1'200 gesetzt")
+    expect(L.viewWithCount('Alle', "≥ 10'000")).toBe("Alle, ≥ 10'000")
     expect(L.columnChooser).not.toHaveProperty('trigger')
     expect(L.columnChooser.search).not.toMatch(/MISSING/)
   })

@@ -15,7 +15,8 @@ export function useGridToolbarLabels(): GridToolbarLabels {
     const { trigger: _trigger, ...columnChooser } = columnPanel
     return {
       views: t('common.gridToolbar.views'),
-      viewWithCount: (label: string, count: string) => t('common.gridToolbar.viewWithCount', { label, count }),
+      // The count arrives formatted («≥ 10'000»): `shown`, not `count`, so no formatter runs on it twice.
+      viewWithCount: (label: string, shown: string) => t('common.gridToolbar.viewWithCount', { label, shown }),
       filter: t('common.gridToolbar.filter'),
       filterWithCount: (count: number) => t('common.gridToolbar.filterWithCount', { count }),
       view: t('common.gridToolbar.view'),

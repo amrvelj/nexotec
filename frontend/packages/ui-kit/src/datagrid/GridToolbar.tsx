@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Popover, Tooltip } from "@mantine/core";
 import { ListFilter, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
-import { purple, radius, slate, spacing, typography, white } from "../tokens";
+import { focusRing, purple, radius, slate, spacing, typography, white } from "../tokens";
 import { formatNumber } from "../format/swissNumber";
 import { escapeBelongsToAPopupInside, useEscapeClosesPanel } from "../shell/escapeOwnership";
 import { ColumnChooser, type ColumnChooserProps } from "./ColumnConfigPanel";
@@ -116,6 +116,9 @@ export function GridToolbar({
   labels: L,
 }: GridToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
+  // The search box, not the bare field inside it, wears the focus ring (as the prototype's
+  // `.gsearch:focus-within`): white while focused, the kit's ring around the whole box.
+  const [searchFocused, setSearchFocused] = useState(false);
   // "Auto-focused on page load" (§ Action Bar, Zone 1).
   useEffect(() => {
     searchRef.current?.focus();
@@ -155,6 +158,9 @@ export function GridToolbar({
         ))}
       </div>
 
+      {/* The search and the controls after it are one cluster at the right end: on a narrow
+          window it wraps under the tabs as a whole, never splitting the search from «Filter». */}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "0 1 auto", marginLeft: "auto", minWidth: 0, minHeight: 40 }}>
       <label
         style={{
           display: "flex",
@@ -165,9 +171,10 @@ export function GridToolbar({
           height: 28,
           boxSizing: "border-box",
           padding: "0 8px",
-          border: `1px solid ${searchValue.trim() ? purple[6] : slate[2]}`,
+          border: `1px solid ${searchFocused || searchValue.trim() ? purple[6] : slate[2]}`,
           borderRadius: radius.md,
-          backgroundColor: slate[0],
+          backgroundColor: searchFocused ? white : slate[0],
+          boxShadow: searchFocused ? `0 0 0 1px var(--focus-bd), ${focusRing.glow}` : undefined,
           color: slate[5],
         }}
       >
@@ -177,6 +184,8 @@ export function GridToolbar({
           data-shortcut="search"
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
           onKeyDown={(e) => {
             // Escape clears a typed search and takes the key (KAN-605); on an empty search the
             // line's handler clears the selection next (KAN-1101).
@@ -197,6 +206,8 @@ export function GridToolbar({
             border: 0,
             background: "transparent",
             outline: "none",
+            // The ring is the box's (above); the field's own would sit inside it.
+            boxShadow: "none",
             fontSize: 13,
             color: slate[9],
           }}
@@ -213,6 +224,7 @@ export function GridToolbar({
           <RefreshCw size={16} style={refreshing ? { opacity: 0.5 } : undefined} />
         </IconButton>
       </Tooltip>
+      </div>
     </div>
   );
 }
@@ -327,7 +339,12 @@ function ViewMenu({
           {L.view}
         </button>
       </Popover.Target>
-      <Popover.Dropdown ref={dropdownRef} aria-label={L.view} style={{ padding: 12, display: "flex", flexDirection: "column", gap: 12 }}>
+      <Popover.Dropdown
+        ref={dropdownRef}
+        aria-label={L.view}
+        // Never taller than the window: a long column list scrolls inside the menu.
+        style={{ padding: 12, display: "flex", flexDirection: "column", gap: 12, maxHeight: "calc(100vh - 96px)", overflowY: "auto" }}
+      >
         {switches && switches.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 2, paddingBottom: 10, borderBottom: `1px solid ${slate[1]}` }}>
             {switches.map((s) => (

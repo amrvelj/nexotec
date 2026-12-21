@@ -55,10 +55,10 @@
   },
   "gridToolbar": {
     "views": "Ansichten",
-    "viewWithCount": "{{label}}, {{count}}",
+    "viewWithCount": "{{label}}, {{shown}}",
     "filter": "Filter",
-    "filterWithCount_one": "Filter, {{count}} gesetzt",
-    "filterWithCount_other": "Filter, {{count}} gesetzt",
+    "filterWithCount_one": "Filter, {{count, number}} gesetzt",
+    "filterWithCount_other": "Filter, {{count, number}} gesetzt",
     "view": "Ansicht",
     "rowHeight": "Zeilenhöhe",
     "compact": "Kompakt",
