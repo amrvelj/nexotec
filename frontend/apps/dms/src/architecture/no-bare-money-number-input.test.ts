@@ -58,7 +58,7 @@ const NOT_MONEY_LABELS = new Set([
   // discount type); an amount discount renders a ChfInput instead — the label
   // is shared, so the last test below pins the ChfInput branch.
   "t('offerWorkspace.pricing.discountValue')",
-  // ConfiguratorOverlay: the spec block's `int` and `decimal` figures (power,
+  // ConfiguratorSpecFields: the spec block's `int` and `decimal` figures (power,
   // weights, consumption, years); a `chf` field renders a ChfInput instead —
   // the last test below pins which fields are `chf`.
   'withMark',
@@ -134,7 +134,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/sales/components/OfferAccessoriesAndOptions.tsx',
         'modules/sales/components/PriceBuildUp.tsx',
         'modules/vehicle/components/configurator/ColourWheelsTab.tsx',
-        'modules/vehicle/components/configurator/ConfiguratorOverlay.tsx',
+        // KAN-1208: the spec field moved out of ConfiguratorOverlay.tsx (KAN-617's size limit).
+        'modules/vehicle/components/configurator/ConfiguratorSpecFields.tsx',
         'modules/vehicle/components/configurator/IdentificationPanel.tsx',
         'modules/contact/components/contact-detail/OverviewTab.tsx',
         // KAN-951: the credit limit, entered at create as on Contact 360.

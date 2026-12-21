@@ -166,6 +166,9 @@ describe('ConfiguratorOverlay — the record mode mileage is the shared mileage 
     await waitFor(() =>
       expect(screen.getByTestId('mileage-below-last')).toHaveTextContent(t('common.mileage.belowLast', { last: "41'000 km" })),
     )
+    // KAN-1208: a held mileage is named in the process bar; the save is pale until it is confirmed.
+    expect(screen.getByRole('button', { name: t('configurator.saveNew') })).toHaveAttribute('data-ready', 'false')
+    expect(document.querySelector('[data-process-bar]')).toHaveTextContent(t('configurator.summary.mileage'))
     await user.click(screen.getByRole('button', { name: t('configurator.saveNew') }))
     expect(await screen.findByText(t('common.mileage.confirmMissing'))).toBeInTheDocument()
     expect(ctx.posted()).toHaveLength(0)

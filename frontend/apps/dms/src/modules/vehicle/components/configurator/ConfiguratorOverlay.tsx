@@ -1,11 +1,9 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import {
   Alert,
   Button,
   CloseButton,
   Group,
-  NumberInput,
-  Select,
   Stack,
   Text,
   TextInput,
@@ -15,8 +13,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, DetailTabs, StickyActionFooter } from '@nexotec/ui-kit'
-import { unitSection } from './specUnit'
+import { DetailTabs, StickyActionFooter } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import { OptionsTab } from './OptionsTab'
@@ -30,6 +27,7 @@ import { ConfigurationResyncPanel } from './ConfigurationResyncPanel'
 import { ConfiguratorFindPhase } from './ConfiguratorFindPhase'
 import { CodedSelect, ProviderCodedField } from './ConfiguratorCodedFields'
 import { FullRowCell, SpecSheet, type SpecSheetContent } from './SpecSheet'
+import { SpecFieldInput } from './ConfiguratorSpecFields'
 import { HostCommitError } from './hostCommitError'
 import {
   draftFromRead,
@@ -51,7 +49,6 @@ import {
   specRefOptionsOf,
   specRefRetiredOf,
   specRefWillBeSent,
-  type RefLabelRows,
 } from './configuratorFieldRules'
 import type { ConfiguratorOverlayProps } from './configuratorOverlayProps'
 import { useCodedFieldValues, useReferenceLabels } from './useConfiguratorReferenceData'
@@ -67,12 +64,9 @@ import {
   ALL_SPEC_FIELDS,
   CODED_FIELDS,
   SPEC_SECTIONS,
-  formatYearMonth,
-  parseYearMonth,
   specFieldLabelKey,
   type CodedFieldKey,
   type ConfiguratorMode,
-  type SpecFieldDef,
   type SpecSheetField,
 } from '../../configurationOptions'
 import type {
@@ -92,6 +86,11 @@ export type { ConfiguratorOverlayProps, HostOwnedVin } from './configuratorOverl
 const SPEC_REF_FIELDS = ALL_SPEC_FIELDS.filter((f) => f.kind === 'ref')
 
 const ALL_MODES: ConfiguratorMode[] = ['build', 'record']
+
+/** The coded fields a manual configuration still needs (Anto, 2026-10-12); a provider one's are
+ * the catalogue's and never missing. */
+const missingCodedFieldsOf = (draft: Draft) =>
+  draft.source === 'manual' ? CODED_FIELDS.filter((f) => draft.coded[f.key] == null) : []
 
 /**
  * The two-phase configurator (ADR-059 overlay, ADR-068 entity). Phase 1
@@ -320,37 +319,60 @@ export function ConfiguratorOverlay({
   const interiorColourTypeOptions = colourTypeOptionsOf('interior_colour_type', draft?.interiorColourType ?? '')
   const codedLabelField = LABEL_FIELD[resolveLanguage(i18n.language)]
 
+  // The values a save would send that their list has retired (Anto, 2026-10-07: every save uses
+  // current list values), each with where it is edited — the process bar names them too (KAN-1208).
+  const retiredFieldsOf = (d: Draft): { label: string; section: Section; selector: string | null }[] => [
+    ...(d.source === 'manual'
+      ? CODED_FIELDS.filter((f) => codedValueRetiredOf(codedValues.data, f.listCode, d.coded[f.key])).map((f) => ({
+          label: t(f.labelKey),
+          section: 'specification' as Section,
+          selector: `[data-coded-field="${f.key}"]`,
+        }))
+      : []),
+    ...SPEC_REF_FIELDS.filter(
+      (f) =>
+        specRefWillBeSent(d.source, d.overridden, f.key as string) &&
+        specRefRetiredOf(refLabels.data, f.listCode!, (d.spec[f.key] as string) ?? null),
+    ).map((f) => ({
+      label: t(specFieldLabelKey(f.key as string)),
+      section: 'specification' as Section,
+      selector: `[data-spec-field="${f.key as string}"]`,
+    })),
+    // KAN-211: the colour types are always sent and refused when retired, like the rest.
+    ...(specRefRetiredOf(refLabels.data, 'colour_type', d.exteriorColourType || null)
+      ? [{ label: t('configurator.colour.exteriorType'), section: 'colour' as Section, selector: null }]
+      : []),
+    ...(specRefRetiredOf(refLabels.data, 'interior_colour_type', d.interiorColourType || null)
+      ? [{ label: t('configurator.colour.interiorType'), section: 'colour' as Section, selector: null }]
+      : []),
+  ]
+
+  // KAN-557: on a saved configuration whose host owns the VIN, an emptied VIN or a changed one
+  // that is no VIN (or, for a pre-1981 car, no chassis number) is refused before anything is sent:
+  // the refusal the VIN field shows, else null. The process bar counts it too (KAN-1208).
+  const hostVinRefusalOf = (d: Draft): string | null => {
+    const vinOwner = hostOwnsVin && configurationId !== null ? hostOwnsVin : null
+    if (!vinOwner || vinOwner.readOnlyReason) return null
+    if (d.vin.trim() === '' && savedVin) return vinOwner.clearRefused
+    const normaliseForHost = isChassisNumber(savedVin) ? normalisedVinOrChassisNumber : normalisedVin
+    const unchanged = d.vin === (savedVin ?? '') || normaliseForHost(d.vin) === (savedVin ?? null)
+    if (!unchanged && d.vin.trim() !== '' && normaliseForHost(d.vin) === null) {
+      return t(isChassisNumber(savedVin) ? 'stockDetail.vinCorrection.invalidChassisNumber' : 'common.invalidVin')
+    }
+    return null
+  }
+
   const save = async () => {
     if (!draft) return
     if (mode === 'record' && !mileageCheck.guard()) {
       setSection('specification') // where the field says why
       return
     }
-    if (draft.source === 'manual') {
-      // Anto, 2026-10-12 — a manual configuration needs all five coded
-      // fields; the API refuses a create without them (422
-      // `coded_fields_required`), so nothing is sent until they are picked.
-      const missing = CODED_FIELDS.filter((f) => draft.coded[f.key] == null)
-      if (missing.length > 0) {
-        setError(t('configurator.spec.codedRequiredSaveError', { fields: missing.map((f) => t(f.labelKey)).join(', ') }))
-        return
-      }
-    }
-    const retired = [
-      ...(draft.source === 'manual'
-        ? CODED_FIELDS.filter((f) => codedValueRetiredOf(codedValues.data, f.listCode, draft.coded[f.key])).map((f) =>
-            t(f.labelKey),
-          )
-        : []),
-      ...SPEC_REF_FIELDS.filter(
-        (f) =>
-          specRefWillBeSent(draft.source, draft.overridden, f.key as string) &&
-          specRefRetiredOf(refLabels.data, f.listCode!, (draft.spec[f.key] as string) ?? null),
-      ).map((f) => t(specFieldLabelKey(f.key as string))),
-      // KAN-211: the colour types are always sent and refused when retired, like the rest.
-      ...(specRefRetiredOf(refLabels.data, 'colour_type', draft.exteriorColourType || null) ? [t('configurator.colour.exteriorType')] : []),
-      ...(specRefRetiredOf(refLabels.data, 'interior_colour_type', draft.interiorColourType || null) ? [t('configurator.colour.interiorType')] : []),
-    ]
+    // Anto, 2026-10-12 — a manual configuration needs all five coded fields; the API refuses a
+    // create without them (422 `coded_fields_required`), so nothing is sent until they are picked.
+    // The process bar names them and does not call save() before (KAN-1208).
+    if (missingCodedFieldsOf(draft).length > 0) return
+    const retired = retiredFieldsOf(draft).map((f) => f.label)
     if (retired.length > 0) {
       setError(t('configurator.spec.retiredSaveError', { fields: retired.join(', ') }))
       return
@@ -363,21 +385,15 @@ export function ConfiguratorOverlay({
     if (vinOwner && !vinOwner.readOnlyReason) {
       // KAN-535: a pre-1981 car bought under its chassis number takes a
       // corrected chassis number (or its real VIN) through the host too.
-      const normaliseForHost = isChassisNumber(savedVin) ? normalisedVinOrChassisNumber : normalisedVin
-      const unchanged = draft.vin === (savedVin ?? '') || normaliseForHost(draft.vin) === (savedVin ?? null)
-      if (draft.vin.trim() === '' && savedVin) {
-        setVinError(vinOwner.clearRefused)
+      const refusal = hostVinRefusalOf(draft)
+      if (refusal !== null) {
+        setVinError(refusal)
         setSection('specification') // where the field is
         return
       }
-      if (!unchanged && draft.vin.trim() !== '') {
-        vinForHost = normaliseForHost(draft.vin)
-        if (vinForHost === null) {
-          setVinError(t(isChassisNumber(savedVin) ? 'stockDetail.vinCorrection.invalidChassisNumber' : 'common.invalidVin'))
-          setSection('specification')
-          return
-        }
-      }
+      const normaliseForHost = isChassisNumber(savedVin) ? normalisedVinOrChassisNumber : normalisedVin
+      const unchanged = draft.vin === (savedVin ?? '') || normaliseForHost(draft.vin) === (savedVin ?? null)
+      if (!unchanged && draft.vin.trim() !== '') vinForHost = normaliseForHost(draft.vin)
     }
     setVinError(null)
     setSaving(true)
@@ -623,6 +639,8 @@ export function ConfiguratorOverlay({
         return [
           <TextInput
             key="vin"
+            // KAN-1208: the process bar's early press focuses it while the host refuses the VIN.
+            data-configurator-vin=""
             {...hint(
               t('configurator.vehicleLink.vin'),
               hostVin ? (hostVin.readOnlyReason ?? hostVin.hint) : t('configurator.vehicleLink.vinHint'),
@@ -688,7 +706,10 @@ export function ConfiguratorOverlay({
         ) : null
       case 'mileageKm':
         return mode === 'record' ? (
-          <MileageField key="mileageKm" label={t('configurator.summary.mileage')} {...mileageCheck.field} />
+          // KAN-1208: the process bar's early press goes here while the mileage is held.
+          <div key="mileageKm" data-configurator-part="mileage">
+            <MileageField label={t('configurator.summary.mileage')} {...mileageCheck.field} />
+          </div>
         ) : null
     }
   }
@@ -711,8 +732,56 @@ export function ConfiguratorOverlay({
     return { id: section.id, cells }
   })
 
+  // ADR-378 (2), KAN-1208: the save is pale until it would go through, never disabled: a mileage
+  // the field refuses or that is lower and not confirmed, the coded fields a manual configuration
+  // still needs, a retired list value, a VIN the host refuses — in the order save() checks them.
+  // The bar says which in words (grey, then red after an early press: «Noch offen: …» / «Es fehlt
+  // noch: …», and a retired value in the words save() always used) and takes the user to the first.
+  type Blocker = { label: string; section: Section; selector: string | null; mileage?: true; vinRefusal?: string }
+  const hostVinRefusal = hostVinRefusalOf(draft)
+  const retiredBlockers: Blocker[] = retiredFieldsOf(draft)
+  const openBlockers: Blocker[] = [
+    ...(mode === 'record' && mileageCheck.blocked
+      ? [{ label: t('configurator.summary.mileage'), section: 'specification' as Section, selector: '[data-configurator-part="mileage"] input', mileage: true as const }]
+      : []),
+    ...missingCodedFieldsOf(draft).map((f) => ({
+      label: t(f.labelKey),
+      section: 'specification' as Section,
+      selector: `[data-coded-field="${f.key}"]`,
+    })),
+    ...(hostVinRefusal !== null
+      ? [{ label: t('configurator.vehicleLink.vin'), section: 'specification' as Section, selector: '[data-configurator-vin]', vinRefusal: hostVinRefusal }]
+      : []),
+  ]
+  // The first to go to, in save()'s order: mileage, coded fields, retired values, the VIN.
+  const vinBlocker = openBlockers.find((b) => b.vinRefusal !== undefined)
+  const blockers: Blocker[] = [...openBlockers.filter((b) => b !== vinBlocker), ...retiredBlockers, ...(vinBlocker ? [vinBlocker] : [])]
+  const openWords = openBlockers.map((b) => b.label).join(', ')
+  const retiredWords = retiredBlockers.length
+    ? t('configurator.spec.retiredSaveError', { fields: retiredBlockers.map((b) => b.label).join(', ') })
+    : ''
+  const barWords = (openKey: 'stillOpen' | 'missing') =>
+    [openWords ? t(`configurator.processBar.${openKey}`, { fields: openWords }) : '', retiredWords].filter(Boolean).join(' ') || null
+  const goToFirstBlocker = () => {
+    const first = blockers[0]
+    if (!first) return
+    setSection(first.section)
+    // The mileage field says why itself once its check was asked for.
+    if (first.mileage) mileageCheck.guard()
+    if (first.vinRefusal !== undefined) setVinError(first.vinRefusal)
+    const selector = first.selector
+    if (!selector) return
+    // The part may only now be mounted: look for the field once it is.
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>(selector)
+      field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      field?.focus({ preventScroll: true })
+    })
+  }
+
   return (
-    <Stack gap="md" p="xl" pb={96}>
+    // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
+    <Stack gap="md" p="xl" style={{ minHeight: '100%' }}>
       <Group justify="space-between">
         <Title order={3}>
           {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
@@ -842,152 +911,23 @@ export function ConfiguratorOverlay({
       )}
 
       <StickyActionFooter
-        primaryAction={
-          <Button onClick={() => void save()} loading={saving}>
-            {configurationId ? t('configurator.save') : t('configurator.saveNew')}
+        // ADR-378 (1): the way out. Nothing is kept until the save, so it is «Abbrechen», which
+        // closes as the overlay's own close does (KAN-1208 moves buttons only: no new question).
+        exitAction={
+          <Button variant="subtle" onClick={onClose} disabled={saving}>
+            {t('common.cancel')}
           </Button>
         }
+        missingLabel={barWords('stillOpen')}
+        missingLabelPressed={barWords('missing')}
+        mainAction={{
+          label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
+          ready: blockers.length === 0,
+          onClick: () => void save(),
+          onNotReady: goToFirstBlocker,
+          loading: saving,
+        }}
       />
     </Stack>
   )
 }
-
-// --- memoised fields (KAN-335) -------------------------------------
-//
-// The draft lives in one state, so every keystroke re-renders the overlay.
-// The spec groups and the coded fields are memoised so that a keystroke
-// re-renders only the group it lands in, and a coded pick only its own
-// select (`ConfiguratorOverlay.renderCount.render.test.tsx`). What is shown,
-// validated and saved is unchanged.
-
-interface SpecFieldInputProps {
-  field: SpecFieldDef
-  value: VehicleSpecBlockRead[keyof VehicleSpecBlockRead] | undefined
-  marked: boolean
-  source: Draft['source']
-  refLabels: RefLabelRows | undefined
-  onSpecChange: (key: keyof VehicleSpecBlockRead, value: number | string | null) => void
-}
-
-/** Equal when nothing this field shows changed: its value and override
- * mark, the lists it labels from, the setter. Another field's keystroke
- * leaves all of these as they were. */
-function specFieldInputPropsEqual(prev: SpecFieldInputProps, next: SpecFieldInputProps): boolean {
-  return (
-    prev.field === next.field &&
-    prev.value === next.value &&
-    prev.marked === next.marked &&
-    prev.source === next.source &&
-    prev.refLabels === next.refLabels &&
-    prev.onSpecChange === next.onSpecChange
-  )
-}
-
-/** KAN-917: a `YYYYMM` production month entered and shown as `MM.JJJJ` —
- * the grid shows its year (2026), the form once showed `202604` under the
- * same «Baujahr von». A text that is no month is said so and not sent. */
-function YearMonthInput({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: number | null
-  onChange: (value: number | null) => void
-}) {
-  const { t } = useTranslation()
-  const shown = value == null ? '' : formatYearMonth(value)
-  const [text, setText] = useState(shown)
-  const [invalid, setInvalid] = useState(false)
-  const [lastShown, setLastShown] = useState(shown)
-  if (shown !== lastShown) {
-    // A new value from outside (a re-sync, another variant): show it.
-    setLastShown(shown)
-    setText(shown)
-    setInvalid(false)
-  }
-  return (
-    <TextInput
-      label={label}
-      value={text}
-      onChange={(e) => {
-        setText(e.currentTarget.value)
-        setInvalid(false)
-      }}
-      onBlur={() => {
-        const parsed = parseYearMonth(text)
-        // A month that does not parse is never kept on screen: the field goes
-        // back to the stored value (what a save sends) and says why.
-        if (parsed === undefined) {
-          setText(shown)
-          setInvalid(true)
-          return
-        }
-        setInvalid(false)
-        if (parsed !== value) onChange(parsed)
-      }}
-      error={invalid ? t('configurator.spec.yearMonthInvalid') : undefined}
-    />
-  )
-}
-
-const SpecFieldInput = memo(function SpecFieldInput({
-  field: f,
-  value: stored,
-  marked,
-  source,
-  refLabels,
-  onSpecChange,
-}: SpecFieldInputProps) {
-  const { t } = useTranslation()
-  const label = t(specFieldLabelKey(f.key as string))
-  const value = (stored ?? '') as string | number
-  const withMark = marked ? `${label} • ${t('configurator.spec.overridden')}` : label
-  if (f.kind === 'ref') {
-    const current = (stored as string | null | undefined) ?? null
-    return (
-      <Select
-        label={withMark}
-        data={specRefOptionsOf(refLabels, f.listCode!, current)}
-        value={current}
-        onChange={(v) => onSpecChange(f.key, v)}
-        error={
-          refLabels?.[f.listCode!] === null
-            ? t('configurator.spec.listUnavailable')
-            : specRefWillBeSent(source, marked ? new Set([f.key as string]) : new Set(), f.key as string) &&
-                specRefRetiredOf(refLabels, f.listCode!, current)
-              ? t('configurator.spec.retired')
-              : undefined
-        }
-        clearable
-      />
-    )
-  }
-  if (f.kind === 'text') {
-    return <TextInput label={withMark} value={value as string} onChange={(e) => onSpecChange(f.key, e.currentTarget.value)} />
-  }
-  if (f.kind === 'chf') {
-    return (
-      <ChfInput
-        label={withMark}
-        value={value === '' ? '' : Number(value)}
-        // A decimal string, never a JSON number: a number passes through a float (KAN-827).
-        onChange={(v) => onSpecChange(f.key, v === '' ? null : String(v))}
-      />
-    )
-  }
-  if (f.display === 'yearMonth') {
-    return <YearMonthInput label={withMark} value={value === '' ? null : Number(value)} onChange={(v) => onSpecChange(f.key, v)} />
-  }
-  return (
-    <NumberInput
-      label={withMark}
-      value={value === '' ? '' : Number(value)}
-      // A decimal field goes out as a decimal string (KAN-827); a whole number as a number.
-      onChange={(v) => onSpecChange(f.key, v === '' ? null : f.kind === 'decimal' ? String(v) : Number(v))}
-      decimalScale={f.kind === 'decimal' ? 1 : 0}
-      {...(f.unit ? { hideControls: true } : {})}
-      {...unitSection(f.unit)}
-    />
-  )
-}, specFieldInputPropsEqual)
