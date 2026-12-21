@@ -28,9 +28,9 @@ import ts from 'typescript'
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** Every process on the bar, with what it is (exit criterion 2: one module per pull request). Not yet
- * on it: the valuation's create page (`modules/valuation/pages/ValuationCreatePage.tsx`) — KAN-1208's
- * next pull request. A guide of steps draws the bar through the kit's `Wizard` with `process`. */
+/** Every process on the bar, with what it is (exit criterion 2: one module per pull request). A page
+ * that hosts one of them inline (the valuation's create page hosts the configurator) is held through
+ * it. A guide of steps draws the bar through the kit's `Wizard` with `process`. */
 const PROCESS_PAGES: Record<string, string> = {
   'modules/sales/pages/OfferWorkspacePage.tsx': 'building an offer, ending in «Offerte generieren» (UIR-05 PR 2)',
   'modules/vehicle/components/configurator/ConfiguratorOverlay.tsx': 'configuring a car, ending in its save (UIR-05 PR 3)',
