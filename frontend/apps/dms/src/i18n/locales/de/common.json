@@ -63,7 +63,15 @@
     "rowHeight": "Zeilenhöhe",
     "compact": "Kompakt",
     "roomy": "Luftig",
-    "columns": "Spalten"
+    "columns": "Spalten",
+    "ownViews": {
+      "actions": "Aktionen für «{{name}}»",
+      "defaultView": "Standardansicht",
+      "setDefault": "Als Standard",
+      "unsetDefault": "Standard aufheben",
+      "delete": "Löschen",
+      "deleteQuestion": "Ansicht «{{name}}» löschen?"
+    }
   },
   "viewsAndFilters": {
     "viewsHeading": "Ansichten",

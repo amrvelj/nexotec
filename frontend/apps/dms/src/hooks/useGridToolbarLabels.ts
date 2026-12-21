@@ -6,7 +6,8 @@ import { useColumnPanelLabels } from './useColumnPanelLabels'
 /**
  * The toolbar line's strings (ADR-377 (1), KAN-1204) in the user's UI language — a list on the
  * kit's `GridToolbar` takes these, so the kit ships no text of its own (KAN-364). The column
- * chooser inside «Ansicht» keeps the Columns panel's strings.
+ * chooser inside «Ansicht» keeps the Columns panel's strings. A user's own views (KAN-1284) reuse the
+ * words of saving a view that exist; the menu's are the toolbar's own.
  */
 export function useGridToolbarLabels(): GridToolbarLabels {
   const { t } = useTranslation()
@@ -26,6 +27,18 @@ export function useGridToolbarLabels(): GridToolbarLabels {
       columns: t('common.gridToolbar.columns'),
       refresh: t('common.refresh'),
       columnChooser,
+      ownViews: {
+        saveView: t('common.viewsAndFilters.confirmSaveView'),
+        namePlaceholder: t('common.viewsAndFilters.savePlaceholder'),
+        save: t('common.save'),
+        actions: (name: string) => t('common.gridToolbar.ownViews.actions', { name }),
+        defaultView: t('common.gridToolbar.ownViews.defaultView'),
+        setDefault: t('common.gridToolbar.ownViews.setDefault'),
+        unsetDefault: t('common.gridToolbar.ownViews.unsetDefault'),
+        delete: t('common.gridToolbar.ownViews.delete'),
+        deleteQuestion: (name: string) => t('common.gridToolbar.ownViews.deleteQuestion', { name }),
+        cancel: t('common.cancel'),
+      },
     }
   }, [t, columnPanel])
 }

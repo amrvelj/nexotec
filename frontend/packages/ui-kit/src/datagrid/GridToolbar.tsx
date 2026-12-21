@@ -1,7 +1,7 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { Popover, Tooltip } from "@mantine/core";
-import { ListFilter, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
-import { focusRing, purple, radius, slate, spacing, typography, white } from "../tokens";
+import { ListFilter, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, Star } from "lucide-react";
+import { focusRing, purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
 import { formatNumber } from "../format/swissNumber";
 import { escapeBelongsToAPopupInside, useEscapeClosesPanel } from "../shell/escapeOwnership";
 import { ColumnChooser, type ColumnChooserProps } from "./ColumnConfigPanel";
@@ -16,6 +16,38 @@ export interface GridToolbarView {
   count?: number | null;
   /** The count is a lower bound (the list's count threshold): shown as «≥ 10'000». */
   countIsEstimate?: boolean;
+  /** One of the user's own views (KAN-1284): after the standard ones, with a «⋯» when the line has `ownViews`. */
+  own?: boolean;
+  /** The user's default view: a ★ before its name. */
+  isDefault?: boolean;
+}
+
+/** What the line does with a user's own views (KAN-1284). Omitted: no «Ansicht speichern», no «⋯». */
+export interface GridToolbarOwnViews {
+  /** Saves the current view (filters, sort, columns) under the name typed, trimmed and never empty. */
+  onSave: (name: string) => void;
+  /** Makes the view the user's default; `null` takes the default away. */
+  onSetDefault: (id: string | null) => void;
+  /** Called only after the user confirmed the question. */
+  onDelete: (id: string) => void;
+}
+
+/** The texts of a user's own views on the line (KAN-1284). */
+export interface GridToolbarOwnViewLabels {
+  /** The text button at the end of the tabs — «Ansicht speichern» (drawn with a «+»). */
+  saveView: string;
+  /** The name field's placeholder and accessible name — «Name der Ansicht». */
+  namePlaceholder: string;
+  save: string;
+  /** The «⋯» of an own tab, read out — «Aktionen für «Meine Occasionen»». */
+  actions: (name: string) => string;
+  /** The ★'s accessible name — «Standardansicht». */
+  defaultView: string;
+  setDefault: string;
+  unsetDefault: string;
+  delete: string;
+  deleteQuestion: (name: string) => string;
+  cancel: string;
 }
 
 /** A switch the page itself puts in «Ansicht» (ADR-377 (1): «the key figures of Stock»). */
@@ -34,6 +66,8 @@ export interface GridToolbarProps {
   /** The tab shown as current; `null` when the grid shows no view (a link's own filters). */
   activeViewId: string | null;
   onSelectView: (id: string) => void;
+  /** Saving, starring and deleting a user's own views (KAN-1284). */
+  ownViews?: GridToolbarOwnViews;
 
   searchValue: string;
   onSearchChange: (value: string) => void;
@@ -79,6 +113,7 @@ export interface GridToolbarLabels {
   columns: string;
   refresh: string;
   columnChooser: ColumnChooserProps["labels"];
+  ownViews: GridToolbarOwnViewLabels;
 }
 
 // KAN-420: an icon-only button names itself on keyboard focus too.
@@ -94,13 +129,15 @@ const TOOLTIP_EVENTS = { hover: true, focus: true, touch: false };
  *
  * Row height offers compact and roomy: rows are one line at both (ADR-377 (6)), so roomy is the
  * `default` height and a stored `comfortable` reads as roomy. A user's own views are tabs after
- * the standard ones; saving, deleting or starring one is not on this line until KAN-1284 rules
- * where they go (ADR-396 (4)). «Spalten» is the whole column chooser (ADR-396 (3)).
+ * the standard ones (★ on the default); «+ Ansicht speichern» ends the tabs and each own tab has a
+ * «⋯» with «Als Standard» and «Löschen» (Anto, KAN-1284, option 1). «Spalten» is the whole column
+ * chooser (ADR-396 (3)).
  */
 export function GridToolbar({
   views,
   activeViewId,
   onSelectView,
+  ownViews,
   searchValue,
   onSearchChange,
   searchPlaceholder,
@@ -154,8 +191,12 @@ export function GridToolbar({
     >
       <div role="group" aria-label={L.views} style={{ display: "flex", flexWrap: "wrap", flex: "1 1 auto", minWidth: 0 }}>
         {views.map((view) => (
-          <ViewTab key={view.id} view={view} active={view.id === activeViewId} onSelect={() => onSelectView(view.id)} labels={L} />
+          <span key={view.id} style={{ display: "inline-flex", alignItems: "center", marginRight: 16 }}>
+            <ViewTab view={view} active={view.id === activeViewId} onSelect={() => onSelectView(view.id)} labels={L} />
+            {ownViews && view.own && <OwnViewMenu view={view} ownViews={ownViews} labels={L.ownViews} />}
+          </span>
         ))}
+        {ownViews && <SaveViewButton onSave={ownViews.onSave} labels={L.ownViews} />}
       </div>
 
       {/* The search and the controls after it are one cluster at the right end: on a narrow
@@ -246,7 +287,6 @@ function ViewTab({ view, active, onSelect, labels: L }: { view: GridToolbarView;
         height: 40,
         boxSizing: "border-box",
         padding: "2px 0 0",
-        marginRight: 16,
         border: 0,
         borderBottom: `2px solid ${active ? purple[6] : "transparent"}`,
         background: "transparent",
@@ -257,6 +297,16 @@ function ViewTab({ view, active, onSelect, labels: L }: { view: GridToolbarView;
         cursor: "pointer",
       }}
     >
+      {view.own && view.isDefault && (
+        <Star
+          size={12}
+          role="img"
+          aria-label={L.ownViews.defaultView}
+          fill={semantic.warning.text}
+          color={semantic.warning.text}
+          style={{ marginRight: 4, flexShrink: 0 }}
+        />
+      )}
       {view.label}
       {count !== null && (
         <span aria-hidden="true" style={{ marginLeft: 5, color: slate[4], fontSize: 12, fontWeight: 500, fontVariantNumeric: "tabular-nums" }}>
@@ -264,6 +314,166 @@ function ViewTab({ view, active, onSelect, labels: L }: { view: GridToolbarView;
         </span>
       )}
     </button>
+  );
+}
+
+/** «+ Ansicht speichern» at the end of the tabs (KAN-1284): a quiet text button that asks for a name. */
+function SaveViewButton({ onSave, labels: L }: { onSave: (name: string) => void; labels: GridToolbarOwnViewLabels }) {
+  const [opened, setOpened] = useState(false);
+  const [name, setName] = useState("");
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => {
+    setOpened(false);
+    setName("");
+  }, []);
+  useEscapeClosesPanel(opened, close, dropdownRef);
+  const commit = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    onSave(trimmed);
+    close();
+  };
+  return (
+    <Popover opened={opened} onChange={(o) => (o ? setOpened(true) : close())} position="bottom-start" shadow="md" width={260} trapFocus returnFocus withinPortal>
+      <Popover.Target>
+        <button
+          type="button"
+          onClick={() => (opened ? close() : setOpened(true))}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 3,
+            height: 40,
+            padding: 0,
+            border: 0,
+            background: "transparent",
+            color: purple[6],
+            fontSize: 13,
+            fontWeight: 600,
+            whiteSpace: "nowrap",
+            cursor: "pointer",
+          }}
+        >
+          <Plus size={13} aria-hidden="true" />
+          {L.saveView}
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown ref={dropdownRef} style={{ padding: spacing.sm }}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            commit();
+          }}
+          style={{ display: "flex", gap: spacing.xs }}
+        >
+          <input
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={L.namePlaceholder}
+            aria-label={L.namePlaceholder}
+            style={{ flex: 1, minWidth: 0, height: 28, boxSizing: "border-box", border: `1px solid ${slate[3]}`, borderRadius: radius.sm, padding: "0 8px", fontSize: 13 }}
+          />
+          <button type="submit" style={{ ...toolbarButtonStyle(true), height: 28 }}>
+            {L.save}
+          </button>
+        </form>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+/** The «⋯» right after an own tab (KAN-1284): «Als Standard» and «Löschen», which asks first. */
+function OwnViewMenu({ view, ownViews, labels: L }: { view: GridToolbarView; ownViews: GridToolbarOwnViews; labels: GridToolbarOwnViewLabels }) {
+  const [opened, setOpened] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => {
+    setOpened(false);
+    setConfirming(false);
+  }, []);
+  useEscapeClosesPanel(opened, close, dropdownRef);
+  const item = (danger: boolean) => ({
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    width: "100%",
+    padding: "6px 8px",
+    border: 0,
+    borderRadius: radius.sm,
+    background: "transparent",
+    color: danger ? semantic.destructive.text : slate[8],
+    fontSize: 13,
+    textAlign: "start" as const,
+    cursor: "pointer",
+  });
+  return (
+    <Popover opened={opened} onChange={(o) => (o ? setOpened(true) : close())} position="bottom-start" shadow="md" width={200} trapFocus returnFocus withinPortal>
+      <Popover.Target>
+        <button
+          type="button"
+          aria-label={L.actions(view.label)}
+          aria-expanded={opened}
+          onClick={() => (opened ? close() : setOpened(true))}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: 20,
+            height: 18,
+            marginLeft: 4,
+            padding: 0,
+            border: 0,
+            borderRadius: radius.sm,
+            background: opened ? purple[1] : slate[1],
+            color: opened ? purple[7] : slate[5],
+            cursor: "pointer",
+          }}
+        >
+          <MoreHorizontal size={13} aria-hidden="true" />
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown ref={dropdownRef} style={{ padding: 4 }}>
+        {confirming ? (
+          <div style={{ padding: 4 }}>
+            <div style={{ fontSize: 13, color: slate[8], marginBottom: spacing.sm }}>{L.deleteQuestion(view.label)}</div>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: spacing.xs }}>
+              <button type="button" onClick={close} style={{ ...toolbarButtonStyle(false), height: 28 }}>
+                {L.cancel}
+              </button>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  close();
+                  ownViews.onDelete(view.id);
+                }}
+                style={{ ...toolbarButtonStyle(false), height: 28, color: semantic.destructive.text, borderColor: semantic.destructive.border }}
+              >
+                {L.delete}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                ownViews.onSetDefault(view.isDefault ? null : view.id);
+              }}
+              style={item(false)}
+            >
+              <Star size={13} aria-hidden="true" fill={view.isDefault ? "none" : semantic.warning.text} color={semantic.warning.text} />
+              {view.isDefault ? L.unsetDefault : L.setDefault}
+            </button>
+            <button type="button" onClick={() => setConfirming(true)} style={item(true)}>
+              {L.delete}
+            </button>
+          </>
+        )}
+      </Popover.Dropdown>
+    </Popover>
   );
 }
 

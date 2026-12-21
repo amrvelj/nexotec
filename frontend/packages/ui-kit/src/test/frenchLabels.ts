@@ -146,6 +146,18 @@ export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
     moveUp: (label) => `Monter ${label}`,
     moveDown: (label) => `Descendre ${label}`,
   },
+  ownViews: {
+    saveView: 'Enregistrer la vue',
+    namePlaceholder: 'Nom de la vue',
+    save: 'Enregistrer',
+    actions: (name) => `Actions pour « ${name} »`,
+    defaultView: 'Vue par défaut',
+    setDefault: 'Par défaut',
+    unsetDefault: 'Retirer le défaut',
+    delete: 'Supprimer',
+    deleteQuestion: (name) => `Supprimer la vue « ${name} » ?`,
+    cancel: 'Annuler',
+  },
 }
 
 export const FR_DATA_GRID_LABELS: DataGridLabels = {

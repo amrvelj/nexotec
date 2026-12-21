@@ -64,7 +64,15 @@
     "rowHeight": "Altezza righe",
     "compact": "Compatta",
     "roomy": "Ariosa",
-    "columns": "Colonne"
+    "columns": "Colonne",
+    "ownViews": {
+      "actions": "Azioni per «{{name}}»",
+      "defaultView": "Vista predefinita",
+      "setDefault": "Imposta come predefinita",
+      "unsetDefault": "Rimuovi come predefinita",
+      "delete": "Elimina",
+      "deleteQuestion": "Eliminare la vista «{{name}}»?"
+    }
   },
   "viewsAndFilters": {
     "viewsHeading": "Viste",

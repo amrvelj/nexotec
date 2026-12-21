@@ -272,3 +272,88 @@ describe("DataGrid — the toolbar line sits first on the grid's own card", () =
     expect(line.parentElement).toBe(table.parentElement?.parentElement);
   });
 });
+
+// KAN-1284 (Anto, 21.12.2026, option 1): «+ Ansicht speichern» at the end of the tabs, a user's
+// own views as tabs after the standard ones (★ on the default), and on each own tab a «⋯» with
+// «Als Standard» and «Löschen», which asks before deleting. Standard views have no «⋯».
+describe("GridToolbar — a user's own views on the line (KAN-1284)", () => {
+  const OWN: GridToolbarView[] = [
+    { id: "all", label: "Tout le stock", count: 30 },
+    { id: "v1", label: "Mes occasions", count: 7, own: true, isDefault: true },
+    { id: "v2", label: "Sans photos", count: 2, own: true },
+  ];
+  const handlers = () => ({ onSave: vi.fn(), onSetDefault: vi.fn(), onDelete: vi.fn() });
+
+  it("puts «Enregistrer la vue» after the last tab, and none without `ownViews`", () => {
+    const { unmount } = renderToolbar({ views: OWN, ownViews: handlers() });
+    const tabs = screen.getByRole("group", { name: "Vues" });
+    const save = within(tabs).getByRole("button", { name: "Enregistrer la vue" });
+    const lastTab = tabs.querySelector('[data-view-tab="v2"]') as Element;
+    expect(follows(lastTab, save)).toBe(true);
+    unmount();
+    renderToolbar({ views: OWN });
+    expect(screen.queryByRole("button", { name: "Enregistrer la vue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actions pour « Mes occasions »" })).toBeNull();
+  });
+
+  it("asks for a name and saves the current view under it", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Enregistrer la vue" }));
+    const name = screen.getByRole("textbox", { name: "Nom de la vue" });
+    expect(name).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(h.onSave).not.toHaveBeenCalled();
+    await user.type(name, "  Leasing ouvert  {Enter}");
+    expect(h.onSave).toHaveBeenCalledWith("Leasing ouvert");
+    expect(screen.queryByRole("textbox", { name: "Nom de la vue" })).toBeNull();
+  });
+
+  it("marks the default own view with ★ and gives only own tabs a «⋯»", () => {
+    renderToolbar({ views: OWN, ownViews: handlers() });
+    const defaultTab = document.querySelector('[data-view-tab="v1"]') as HTMLElement;
+    expect(within(defaultTab).getByRole("img", { name: "Vue par défaut" })).toBeInTheDocument();
+    expect(within(document.querySelector('[data-view-tab="v2"]') as HTMLElement).queryByRole("img")).toBeNull();
+    expect(screen.getByRole("button", { name: "Actions pour « Mes occasions »" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actions pour « Sans photos »" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions pour « Tout le stock »" })).toBeNull();
+  });
+
+  it("«Par défaut» stars an own view; on the default one it is «Retirer le défaut»", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Par défaut" }));
+    expect(h.onSetDefault).toHaveBeenCalledWith("v2");
+    await user.click(screen.getByRole("button", { name: "Actions pour « Mes occasions »" }));
+    await user.click(screen.getByRole("button", { name: "Retirer le défaut" }));
+    expect(h.onSetDefault).toHaveBeenLastCalledWith(null);
+  });
+
+  it("«Supprimer» asks first; «Annuler» keeps the view, the second «Supprimer» deletes it", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(h.onDelete).not.toHaveBeenCalled();
+    expect(screen.getByText("Supprimer la vue « Sans photos » ?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(h.onDelete).not.toHaveBeenCalled();
+    expect(screen.queryByText("Supprimer la vue « Sans photos » ?")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(h.onDelete).toHaveBeenCalledWith("v2");
+  });
+
+  it("opening an own tab's «⋯» does not select the tab", async () => {
+    const user = userEvent.setup();
+    const onSelectView = vi.fn();
+    renderToolbar({ views: OWN, ownViews: handlers(), onSelectView });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    expect(onSelectView).not.toHaveBeenCalled();
+  });
+});

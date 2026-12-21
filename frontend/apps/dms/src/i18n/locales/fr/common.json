@@ -64,7 +64,15 @@
     "rowHeight": "Hauteur des lignes",
     "compact": "Compacte",
     "roomy": "Aérée",
-    "columns": "Colonnes"
+    "columns": "Colonnes",
+    "ownViews": {
+      "actions": "Actions pour « {{name}} »",
+      "defaultView": "Vue par défaut",
+      "setDefault": "Par défaut",
+      "unsetDefault": "Retirer le défaut",
+      "delete": "Supprimer",
+      "deleteQuestion": "Supprimer la vue « {{name}} » ?"
+    }
   },
   "viewsAndFilters": {
     "viewsHeading": "Vues",
