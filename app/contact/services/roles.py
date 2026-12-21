@@ -158,6 +158,14 @@ def holds_role(role: ContactRole) -> ColumnElement[bool]:
     )
 
 
+def holds_no_role() -> ColumnElement[bool]:
+    """The list predicate «Ohne Rolle» (KAN-1280): the contact holds no role
+    today. Narrows a statement already scoped to the caller's group, as
+    `holds_role` does."""
+
+    return Contact.id.not_in(select(ContactRoleAssignment.contact_id).where(ContactRoleAssignment.valid_to.is_(None)))
+
+
 def check_create(roles: list[ContactRole], *, fields_set: set[str], lifecycle_status: ContactLifecycleStatus,
                  advisor_id: uuid.UUID | None) -> ContactLifecycleStatus:
     """The lifecycle status a new contact is stored with; refuses a customer

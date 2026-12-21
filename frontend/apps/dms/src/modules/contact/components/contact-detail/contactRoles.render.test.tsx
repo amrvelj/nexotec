@@ -200,3 +200,57 @@ describe('a create that presets its roles (KAN-465)', () => {
     expect((backend.callsTo(/^\/contacts$/, 'POST')[0].body as Record<string, unknown>).roles).toEqual(['supplier'])
   })
 })
+
+// KAN-1280 (ADR-380 (4); Anto, 2026-12-21, A): a contact may hold no role.
+describe('a contact may hold no role (KAN-1280)', () => {
+  it('taking the last role away sends roles []', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      ...routes({ roles: ['supplier'], lifecycleStatus: 'active' }),
+      { method: 'PATCH', match: /^\/contacts\/c1$/, handler: (req) => contact({ id: 'c1', ...(req.body as object) }) },
+    ])
+    renderDetail()
+    await screen.findAllByText(i18n.t('contactDetail.overview.cards.relationship'))
+    await user.click(screen.getByRole('textbox', { name: i18n.t('contactDetail.overview.fields.roles') }))
+    const listbox = await screen.findByRole('listbox')
+    await user.click(within(listbox).getByRole('option', { name: role('supplier') }))
+    await waitFor(() => expect(backend.callsTo(/^\/contacts\/c1$/, 'PATCH')).toHaveLength(1))
+    expect(backend.callsTo(/^\/contacts\/c1$/, 'PATCH')[0].body).toEqual({ roles: [] })
+  })
+
+  it('a new contact can be created with no role, and sends no status', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      { match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) },
+      { method: 'POST', match: /^\/contacts$/, handler: (req) => ({ id: 'new-1', ...(req.body as object) }) },
+    ])
+    const created = vi.fn()
+    const { container } = renderWithProviders(
+      <ContactCreateFlow onSuccess={created} onCancel={() => {}} initialRoles={[]} />,
+    )
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
+    await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+    expect(screen.queryByText(i18n.t('contactCreate.fields.lifecycleStatus'))).toBeNull()
+
+    await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Peter')
+    await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Privat')
+    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(container.querySelector<HTMLInputElement>('input[type="email"]')!, 'peter@example.ch')
+    await user.click(screen.getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+
+    await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
+    const body = backend.callsTo(/^\/contacts$/, 'POST')[0].body as Record<string, unknown>
+    expect(body.roles).toEqual([])
+    expect(body).not.toHaveProperty('lifecycleStatus')
+  })
+
+  it('«Ohne Rolle» is the role filter\'s third value, in every language', async () => {
+    for (const lng of ['de', 'fr', 'it', 'en']) {
+      await i18n.loadLanguages(lng)
+      const label = i18n.getFixedT(lng)('contactEnums.role.none')
+      expect(label).not.toBe('contactEnums.role.none')
+    }
+    expect(i18n.getFixedT('de')('contactEnums.role.none')).toBe('Ohne Rolle')
+  })
+})
