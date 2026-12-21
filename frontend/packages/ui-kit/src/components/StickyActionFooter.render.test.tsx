@@ -224,7 +224,9 @@ describe("StickyActionFooter — «Zurück» in a guide of steps (KAN-1208)", ()
     // «Ohne Konfigurator von Hand erfassen» at 420 px).
     const label = screen.getByRole("button", { name: "Zurück" }).querySelector(".mantine-Button-label") as HTMLElement;
     expect(label.style.whiteSpace).toBe("normal");
-    expect(screen.getByRole("button", { name: "Aufnehmen" }).querySelector<HTMLElement>(".mantine-Button-label")!.style.whiteSpace).toBe("normal");
+    for (const name of ["Weiter", "Aufnehmen"]) {
+      expect(screen.getByRole("button", { name }).querySelector<HTMLElement>(".mantine-Button-label")!.style.whiteSpace).toBe("normal");
+    }
     await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
