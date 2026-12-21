@@ -17,3 +17,5 @@ export { CANTON_CODES, holdersOf, type PlateHolder } from './components/vehicle-
 export { VehicleCreateDialog } from './components/VehicleCreateDialog'
 // KAN-919/KAN-1004: a car's name, each part said once — the one composition of brand, model and variant.
 export { vehicleLabel } from './vehicleLabels'
+// KAN-260: a stored reference code's label (fuel, gearbox …) — the stock car page's key facts (KAN-1265).
+export { useReferenceLabelLookup } from './hooks/useReferenceLabelLookup'
