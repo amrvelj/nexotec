@@ -220,6 +220,11 @@ describe("StickyActionFooter — «Zurück» in a guide of steps (KAN-1208)", ()
     expect(actions.style.flexWrap).toBe("wrap");
     expect(actions.style.justifyContent).toBe("flex-end");
     expect(actions.style.maxWidth).toBe("100%");
+    // A label longer than the bar wraps onto a second line instead of being clipped (KAN-1208 PR 6:
+    // «Ohne Konfigurator von Hand erfassen» at 420 px).
+    const label = screen.getByRole("button", { name: "Zurück" }).querySelector(".mantine-Button-label") as HTMLElement;
+    expect(label.style.whiteSpace).toBe("normal");
+    expect(screen.getByRole("button", { name: "Aufnehmen" }).querySelector<HTMLElement>(".mantine-Button-label")!.style.whiteSpace).toBe("normal");
     await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
