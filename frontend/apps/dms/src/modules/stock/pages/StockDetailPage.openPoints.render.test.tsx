@@ -254,6 +254,19 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(within(done).queryByRole('button')).not.toBeInTheDocument()
   })
 
+  it('a car that has left stock shows neither the box nor the green line', async () => {
+    const backend = install({ item: { ...BOUGHT, effectivePrice: null, leftStockAt: '2026-12-10T10:00:00Z' } })
+    renderPage()
+
+    await screen.findByTestId('car-hero')
+    // Both reads answered (the box would be up by now), yet nothing shows.
+    await waitFor(() => expect(backend.callsTo(/\/publishing\/autoscout24$/, 'GET').length).toBeGreaterThan(0))
+    await waitFor(() => expect(backend.callsTo(/\/media$/, 'GET').length).toBeGreaterThan(0))
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('region', { name: /offene/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
   it('claims nothing while a read is on its way, and never «keine offenen Punkte» from a refused read', async () => {
     let answer: (value: unknown) => void = () => {}
     const backend = install({ media: PHOTO, publishing: () => new Promise((resolve) => (answer = resolve)) })

@@ -57,6 +57,8 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
   const [pressedEarly, setPressedEarly] = useState(false)
   const [publishError, setPublishError] = useState<string | null>(null)
 
+  // A car that has left stock has nothing left to do here: no box, no green line.
+  if (item.leftStockAt != null) return null
   if (mediaQuery.isPending || publishingQuery.isPending) return null
 
   const listing = publishingQuery.data
