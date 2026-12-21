@@ -87,13 +87,25 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     expect(screen.getByTestId('planning-finish')).toHaveTextContent('01.12.2026 12:00')
     const job = screen.getByTestId(`planning-job-${JOB_ID}`)
     expect(within(job).getByTestId('planning-job-figures')).toHaveTextContent(
-      t('serviceOrder.planning.figures', { sold: '0.75 h', planned: '4.00 h', count: 2 }),
+      t('serviceOrder.planning.figures', { sold: '0.75 h', planned: '4 h', count: 2 }),
     )
     const booking = within(job).getByTestId('planning-booking-booking-1')
     expect(booking).toHaveTextContent('01.12.2026 08:00–10:00')
     expect(booking).toHaveTextContent('Lift 1, Marco Bianchi, Lena Hofstetter')
     expect(within(booking).getByText(t('serviceOrder.planning.booked'))).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: new RegExp(t('serviceOrder.tabs.planning')) })).toHaveTextContent('1')
+  })
+
+  // KAN-1274: one hour read «Verkauft 1.00 h · geplant 0.00 h» here and «1 h» on «Positionen».
+  it('writes hours as «Positionen» does: «1 h» and «0 h», never two fixed decimals', async () => {
+    const unplanned = plannedOnTwoPeople()
+    unplanned.jobs = [{ ...unplanned.jobs[0], hoursSold: '1.0000', hoursPlanned: '0.0000', people: 0, bookings: [] }]
+    install(order({ planning: unplanned }))
+    renderPage()
+
+    const figures = within(await screen.findByTestId(`planning-job-${JOB_ID}`)).getByTestId('planning-job-figures')
+    expect(figures).toHaveTextContent(t('serviceOrder.planning.figures', { sold: '1 h', planned: '0 h', count: 0 }))
+    expect(figures.textContent).not.toMatch(/\d\.00/)
   })
 
   it('«neu einplanen» is the planner\'s mark, said with its cause', async () => {

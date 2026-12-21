@@ -25,6 +25,33 @@ describe('dueStep (KAN-1173)', () => {
     expect(dueStep(order({ waitingForAnswer: true, stay: HERE, qualityCheckRefusal: null }))).toBe('answer')
   })
 
+  // KAN-1273: a new order's groups are drafts; the server's waitingForAnswer counts waiting ones only.
+  it('a group still a draft has no answer yet: «Antwort erfassen», before the car is here', () => {
+    const draft = order({ waitingForAnswer: false, stay: null })
+    draft.jobs = draft.jobs.map((job) => ({ ...job, answerState: 'draft' as const }))
+    expect(dueStep(draft)).toBe('answer')
+  })
+
+  it('a stopped draft does not hold the road: the next step leads', () => {
+    const base = order({ waitingForAnswer: false, stay: null })
+    const stoppedDraft = { ...base.jobs[0], id: 'job-stopped', answerState: 'draft' as const, stopped: true }
+    expect(dueStep({ ...base, jobs: [...base.jobs, stoppedDraft] })).toBe('arrival')
+  })
+
+  it('a draft added beside an accepted group does not hold the road (the server holds no billing for it)', () => {
+    const base = order({ waitingForAnswer: false, stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' })
+    const added = { ...base.jobs[0], id: 'job-added', answerState: 'draft' as const }
+    expect(dueStep({ ...base, jobs: [...base.jobs, added] })).toBe('readyForBilling')
+    expect(dueStep({ ...base, qualityCheckRefusal: null, jobs: [...base.jobs, added] })).toBe('qualityCheck')
+  })
+
+  it('a draft beside a group stopped «hours billed» (still accepted) does not hold the road either', () => {
+    const base = order({ waitingForAnswer: false, stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' })
+    const stoppedAccepted = { ...base.jobs[0], stopped: true }
+    const added = { ...base.jobs[0], id: 'job-added', answerState: 'draft' as const, stopped: false }
+    expect(dueStep({ ...base, jobs: [stoppedAccepted, added] })).toBe('readyForBilling')
+  })
+
   it('every answer in, the car not here: «Fahrzeug ist da»', () => {
     expect(dueStep(order({ waitingForAnswer: false, stay: null }))).toBe('arrival')
   })

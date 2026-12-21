@@ -11,10 +11,10 @@ import type {
   ServiceOrderJobRead,
   ServiceOrderRead,
 } from '../../../../api/types'
-import { formatNumber } from '../../../../utils/format'
 import { wallClock, zurichDateTime, zurichToday } from '../../../planning'
 import type { AppointmentKind } from './AppointmentDialog'
 import { jobTitle } from '../../jobTitle'
+import { formatLabourTime } from '../../serviceOrderOptions'
 
 
 function span(booking: OrderBookingRead): string {
@@ -103,8 +103,9 @@ export function PlanningTab({
   const { t } = useTranslation()
   const planning = order.planning
   const dash = '—'
-  // Hours with two decimals, the unit in the user's language (the server's figures, four decimals).
-  const hours = (value: string | null | undefined) => `${formatNumber(Number(value ?? 0), 2)} ${t('serviceOrder.timeUnit.hours')}`
+  // KAN-1274: hours as «Positionen» writes a labour quantity («1 h», «0.75 h», «0 h»), through the
+  // same formatter; the server sends four decimals.
+  const hours = (value: string | null | undefined) => formatLabourTime(t, value ?? '0', 'hours')
   const writable = canWrite && !frozen
   const plannerDay = order.dropOffAt ? wallClock(order.dropOffAt).date : zurichToday()
   const plannerHref = `/planner?date=${plannerDay}&location=${order.locationId}`

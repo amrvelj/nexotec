@@ -291,7 +291,11 @@ async function markDoneForTechnician(page: Page, main: Locator): Promise<void> {
 }
 
 async function passQualityCheck(page: Page, main: Locator): Promise<void> {
-  await main.getByRole('button', { name: 'Qualitätskontrolle' }).click()
+  // KAN-1272: the header's filled button and the «Arbeit & Zeit» tab both read «Qualitätskontrolle»
+  // since KAN-1173; the check is the order's main action here, so the drive presses the header's.
+  const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+  await expect(mainButton).toHaveText('Qualitätskontrolle')
+  await mainButton.click()
   const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
   await expect(dialog.getByRole('radio', { name: 'Bestanden', exact: true })).toBeChecked()
   await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()

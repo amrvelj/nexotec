@@ -176,7 +176,11 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const correct = page.getByRole('dialog', { name: 'Stempelung korrigieren' })
     await correct.getByRole('button', { name: 'Abbrechen' }).click()
     await expect(correct).toBeHidden()
-    await main.getByRole('button', { name: 'Qualitätskontrolle' }).click()
+    // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
+    // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
+    const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+    await expect(mainButton).toHaveText('Qualitätskontrolle')
+    await mainButton.click()
     await expect(page.getByRole('dialog', { name: 'Qualitätskontrolle' })).toBeVisible()
   })
 
