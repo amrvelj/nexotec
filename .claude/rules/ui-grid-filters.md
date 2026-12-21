@@ -41,8 +41,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **The conditions ADR-377 (3) adds, server side (KAN-1204, UIR-01 PR 1):** a field's one filter may be a set (`in`:
   an enum's codes by commas, a text's values as a JSON array — a value may hold a comma; ≤ `MAX_SET_VALUES`), both
   bounds (`between`, inclusive; a date also `atLeast`/`atMost`, whole days in the session zone) or «Nur leere»
-  (`isEmpty`: no value, or an empty text; offered only on a mapped column that is nullable or a text — never on a
-  worked-out expression). A bound drops a record without a value; `notEquals`/`isNot` keep it. A derived column's
+  (`isEmpty`: no value, or an empty text; offered on a mapped column that is nullable or a text, and on a worked-out
+  one only where its spec names it in `operators` and its builder or expression answers it — KAN-1287). A bound drops a record without a value; `notEquals`/`isNot` keep it. A derived column's
   `filter_builder` is never asked for a set or a day bound — the layer composes them from its `equals`, `after` and
   `before` — and offers `isEmpty` only by naming it in `operators`. **Applied, not yet served:** `grid_schema` leaves them
   out (`NOT_YET_SERVED`) until the kit's editor offers them in UIR-01 PR 3, which empties the set; the SPA guard

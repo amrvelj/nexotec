@@ -197,7 +197,9 @@ class ColumnSpec:
         """«Nur leere» is offered where a record can lack the value: on a mapped
         column that is nullable, or a text (an empty one counts). Never on a
         derived column (its builder does not answer it unless `operators` names
-        it) nor on a worked-out expression."""
+        it) nor on a worked-out expression — such a column offers it by naming it
+        in `operators` (KAN-1287: Stock's `daysInStock`, Vehicles' `mileage`, the
+        support log's `endedAt`)."""
 
         if self.filter_builder is not None or self.column is None:
             return False
