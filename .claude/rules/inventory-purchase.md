@@ -39,7 +39,7 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
   On a trade-in's car the dialog preselects the trade-in's contact (`tradeInContactId`; KAN-820, Anto
-  2026-12-11 option B — the one exception to «nothing preselected»), changeable.
+  2026-12-11 option B — the one exception to «nothing preselected»), changeable; a private one gets no supplier role (KAN-1262).
 - **The price is stored as typed** (ADR-380 (3), KAN-1261): from a supplier who charges VAT it is typed without VAT
   («Einkaufspreis ohne MWST» while «Lieferant ist MWST-pflichtig» is ticked, «Einkaufspreis (bezahlt)» otherwise; keys
   `purchasePriceFromVatSupplier` / `…FromOtherSeller`, one stored `purchasePrice`), so the cost basis is net; Stock
