@@ -28,7 +28,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, and_, exists, func, not_, or_, select
 
-from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.list_query import OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, grid_schema
 from app.vehicle.models.vehicle_history import grid_json_values
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleMdm, VehicleStatus
 from app.vehicle.services import plate as plate_service
@@ -118,7 +118,12 @@ VEHICLE_COLUMNS: Registry = (
         "firstRegistrationDate", VehicleMdm.first_registration_date, "date", _L + "firstRegistrationDate",
         default_visible=True,
     ),
-    ColumnSpec("mileage", _grid("grid_mileage"), "number", _L + "mileage", default_visible=True),
+    ColumnSpec(
+        "mileage", _grid("grid_mileage"), "number", _L + "mileage", default_visible=True,
+        operators=OPERATORS_BY_TYPE["number"],
+        operators_reason="KAN-1287: every number condition, «Nur leere» included — a car without an odometer "
+        "reading has no mileage, and the expression's IS NULL finds it",
+    ),
     ColumnSpec(
         "vehicleStatus", VehicleMdm.vehicle_status, "enum", _L + "status", default_visible=True,
         enum=VehicleStatus, enum_label_prefix=_E + "status",

@@ -4,7 +4,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Badge, Loader } from '@mantine/core'
 import { Car } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, DetailTabs, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
+import {
+  CatalogueMatchBadge,
+  DetailHeader,
+  DetailTabs,
+  useSetBreadcrumb,
+  VehicleStatusBadge,
+  type DetailTab,
+} from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { useAuth } from '../../../auth/AuthContext'
 import { useCanWrite } from '../../../auth/useCanWrite'
@@ -328,10 +335,11 @@ export function VehicleDetailPage() {
                 {vehicle.currentPlate}
               </Badge>
             )}
-            <Badge variant="light">{t(`vehiclesList.status.${vehicle.vehicleStatus}`)}</Badge>
-            <Badge variant="light" color={vehicle.catalogueMatchStatus === 'matched' ? 'grape' : 'gray'}>
-              {t(`vehiclesList.matchStatus.${vehicle.catalogueMatchStatus}`)}
-            </Badge>
+            <VehicleStatusBadge status={vehicle.vehicleStatus} label={t(`vehiclesList.status.${vehicle.vehicleStatus}`)} />
+            <CatalogueMatchBadge
+              status={vehicle.catalogueMatchStatus}
+              label={t(`vehiclesList.matchStatus.${vehicle.catalogueMatchStatus}`)}
+            />
           </>
         }
         primaryAction={rowMenu.primary}
