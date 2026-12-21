@@ -485,7 +485,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller'))
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.change') }))
     // «Ändern» is not undone by the preselection; the contact stays offered with one click.
-    const offer = await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.useTradeInContact', { name: 'Anna Keller' }) })
+    const offer = await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.useTradeInContact', { name: 'Anna Keller (privat)' }) })
     expect(screen.queryByTestId('purchase-supplier')).toBeNull()
     fireEvent.click(offer)
     expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller')

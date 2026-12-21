@@ -373,7 +373,7 @@ export function RecordPurchaseDialog({
                 </Button>
                 {tradeInContact.data && (
                   <Button variant="subtle" size="xs" onClick={() => pickSupplier(tradeInContact.data)}>
-                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: supplierLabel(tradeInContact.data) })}
+                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: sellerName(tradeInContact.data) })}
                   </Button>
                 )}
               </Group>
