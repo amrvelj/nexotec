@@ -698,15 +698,13 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_time_to_bill_nothing_clocked',
       'service_order_time_to_bill_not_by_time',
       'service_order_time_to_bill_not_chosen',
-      // KAN-963 — Parts: the one rule for every field (quantity, price, date, «far above»)
-      // and P7, the basis of article prices, not set.
+      // KAN-963 — Parts: the one rule for every field (quantity, price, date, «far above»).
       'parts_date_in_the_past',
       'parts_date_too_far_ahead',
       'parts_list_entry_name_taken',
       'parts_price_below_zero',
       'parts_price_too_large',
       'parts_price_too_precise',
-      'parts_prices_entry_basis_not_set',
       'parts_quantity_far_above',
       'parts_quantity_not_above_zero',
       'parts_quantity_not_whole',
@@ -733,14 +731,14 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-1018 (ruling 235): «takes decimals» off while articles in the unit hold a fraction.
       'parts_unit_fractions_held',
       // KAN-963 — the article per location: the shelf (storage place, minimum and target, a
-      // location named once, «in the house» never on the shelf) and its prices (P7's basis,
-      // «Listenpreis bestätigen», ruling 220).
+      // location named once, «in the house» never on the shelf) and its prices (P7's basis, the
+      // other side without a VAT rate (KAN-1268), «Listenpreis bestätigen», ruling 220).
       'parts_in_house_stock_article',
       'parts_level_below_zero',
       'parts_list_price_missing',
       'parts_location_twice',
       'parts_price_entry_basis_required',
-      'parts_prices_entry_basis_changed',
+      'parts_vat_rate_not_set',
       'parts_storage_place_required',
       'parts_target_below_minimum',
       // KAN-963 — successor, alternatives and merging two articles (decisions 121, 178; ruling 205).

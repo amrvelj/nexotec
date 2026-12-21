@@ -25,11 +25,16 @@ Last verified against main@e3ef324 (2026-12-21). -->
 # Parts: settings, master data and the starting sets
 
 - **Settings P1 to P7** (section 5): declared and read in `services/parts_settings.py`, registered
-  through `parts.public.register_settings`, keys `parts.*` with module `aftersales`. Only P7
-  `parts.prices_entered` refuses while not set (409 `parts_prices_entry_basis_not_set`) and is a
-  setup-checklist item; P1 to P6 are quiet — not set means the mark, the list or the limit does
-  not exist. One exception (section 5): «a delivery above what is open is always asked», whatever
-  P5 — the delivery's own rule (KAN-967, KAN-1008). No number has a shipped value.
+  through `parts.public.register_settings`, keys `parts.*` with module `aftersales`. P7
+  `parts.prices_entered` acts as «inkl. MWST» while not set (`ACTS_AS`, ADR-380 (11), KAN-1268) — the
+  one exception to «Nexotec ships no figure» — and is no setup-checklist item; P1 to P6 are quiet —
+  not set means the mark, the list or the limit does not exist. One exception (section 5): «a
+  delivery above what is open is always asked», whatever P5 — the delivery's own rule (KAN-967,
+  KAN-1008). No number has a shipped value.
+- **Each price is typed on either side** (Anto, 2026-12-21, «A»; KAN-1268): the article dialog
+  (T4) gives the list price and the price by hand each a switch «netto | inkl. MWST» preset to P7,
+  previews the kept figure, and sends the side per price; the server keeps P7's side
+  (`article_prices._on_basis`: `core.money.Price`, `to_rappen`, half up).
 - **A unit's «takes decimals» goes off only while no article in it holds a fraction** (purchase-unit
   content or a shelf minimum/target; merged articles aside) — else 409 `parts_unit_fractions_held` with
   the count `articles` (ruling 235, KAN-1018; `master_data._refuse_whole_while_fractions`, under the
@@ -72,9 +77,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `/administration/workshop/article-groups` and `…/parts` (P1 to P7 through the shared
   `SettingRows`, the units, the four reason lists); `components/partsAdmin/`. The first article
   group is a setup-checklist item, `parts_article_groups` — a `ChecklistContribution` handed out by
-  `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7's item keeps linking
-  to `/administration/settings/parts`, the same rows.
-- **Ruled, not built (ADR-380 (11); Anto, 2026-12-12):** P7, the price basis of parts, is preset
-  «inkl. MWST» — the one exception to «Nexotec ships no figure» (KAN-1268). Whether either side can be
-  typed at each single price is open with Anto. (P7 no longer holds activation back: since KAN-1267 every
-  setting item is a reminder.)
+  `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7 has no item since KAN-1268.
