@@ -287,7 +287,12 @@ def record_purchase(
 def _supplier_or_422(db: Session, *, dealership: DealershipSummary, contact_id: uuid.UUID) -> SupplierContact:
     """KAN-465: the contact a booking names as its supplier, read through
     contact.public (contacts are group-scoped, ADR-014). Another group's
-    contact is refused as one that does not exist (rule 7)."""
+    contact is refused as one that does not exist (rule 7).
+
+    KAN-1262 (ADR-380 (4); Anto, 2026-12-10): only a business must hold the
+    supplier role. A private seller stays a plain contact, with any role or
+    none (KAN-1280), and is booked as he is, under the same three-column
+    pattern."""
 
     contact = supplier_contact(db, group_id=dealership.dealer_group_id, contact_id=contact_id)
     if contact is None:
@@ -300,9 +305,9 @@ def _supplier_or_422(db: Session, *, dealership: DealershipSummary, contact_id: 
             "The supplier was merged into another contact — book with that one.",
             details={"reason": "supplier_contact_merged", "field": "supplierContactId"},
         )
-    if not contact.holds_supplier_role:
+    if contact.is_business and not contact.holds_supplier_role:
         raise UnprocessableEntityError(
-            "The supplier does not hold the supplier role — give it the role first.",
+            "The supplier is a business without the supplier role — give it the role first.",
             details={"reason": "supplier_role_missing", "field": "supplierContactId"},
         )
     return contact
