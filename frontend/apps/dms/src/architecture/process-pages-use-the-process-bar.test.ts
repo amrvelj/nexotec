@@ -13,7 +13,8 @@ import ts from 'typescript'
 // list or record page keeps its main action at the top right (ADR-061), a dialog its own footer.
 //
 // What this holds:
-// 1. The process pages are named here, and they are exactly the files that render the kit's bar:
+// 1. The process pages are named here, and they are exactly the files that render the kit's bar
+//    (itself, or through the kit's `Wizard` with `process`):
 //    a new process registers itself, and a listed page cannot drop its bar.
 // 2. Each renders the bar imported from the kit, never a local copy.
 // 3. Inside a process page, no `<Button>` of its own is filled: each names a `variant` that is not
@@ -28,13 +29,14 @@ import ts from 'typescript'
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** Every process on the bar, with what it is (exit criterion 2: one module per pull request). Not yet
- * on it: setting up a Betrieb (`pages/OnboardingPage.tsx`, on the kit's `Wizard`) and the valuation's
- * create page (`modules/valuation/pages/ValuationCreatePage.tsx`) — KAN-1208's later pull requests. */
+ * on it: the valuation's create page (`modules/valuation/pages/ValuationCreatePage.tsx`) — KAN-1208's
+ * next pull request. A guide of steps draws the bar through the kit's `Wizard` with `process`. */
 const PROCESS_PAGES: Record<string, string> = {
   'modules/sales/pages/OfferWorkspacePage.tsx': 'building an offer, ending in «Offerte generieren» (UIR-05 PR 2)',
   'modules/vehicle/components/configurator/ConfiguratorOverlay.tsx': 'configuring a car, ending in its save (UIR-05 PR 3)',
   'modules/vehicle/components/configurator/ConfiguratorFindPhase.tsx':
     "the configurator's first step, finding the car: its way out only, no act of its own (UIR-05 PR 3)",
+  'pages/OnboardingPage.tsx': 'staff onboard a Betrieb in five steps, ending in «Betrieb aufnehmen» (UIR-05 PR 5)',
 }
 
 function productionTsx(dir: string): string[] {
@@ -69,8 +71,15 @@ function importsTheBarAnyName(source: ts.SourceFile): boolean {
   )
 }
 
-/** The kit's bar, imported by that name from `@nexotec/ui-kit`. */
-function importsTheKitBar(source: ts.SourceFile): boolean {
+/** A guide of steps drawing the bar: the kit's `<Wizard … process={…}>` (its dialog form has none). */
+function rendersAProcessWizard(source: ts.SourceFile): boolean {
+  return jsxElements(source, 'Wizard').some((w) =>
+    w.attributes.properties.some((p) => ts.isJsxAttribute(p) && p.name.getText(source) === 'process'),
+  )
+}
+
+/** Imports `name` from `@nexotec/ui-kit` under that name. */
+function importsFromTheKit(source: ts.SourceFile, name: string): boolean {
   return source.statements.some(
     (s) =>
       ts.isImportDeclaration(s) &&
@@ -78,8 +87,13 @@ function importsTheKitBar(source: ts.SourceFile): boolean {
       s.moduleSpecifier.text === '@nexotec/ui-kit' &&
       s.importClause?.namedBindings !== undefined &&
       ts.isNamedImports(s.importClause.namedBindings) &&
-      s.importClause.namedBindings.elements.some((e) => e.name.text === 'StickyActionFooter' && e.propertyName === undefined),
+      s.importClause.namedBindings.elements.some((e) => e.name.text === name && e.propertyName === undefined),
   )
+}
+
+/** The kit's bar, or the kit's process wizard, each imported by its name from `@nexotec/ui-kit`. */
+function importsTheKitBar(source: ts.SourceFile): boolean {
+  return rendersAProcessWizard(source) ? importsFromTheKit(source, 'Wizard') : importsFromTheKit(source, 'StickyActionFooter')
 }
 
 /** Why a `<Button>` is filled, or null when it names a variant that is not «filled». */
@@ -105,7 +119,7 @@ describe('process pages use the kit\'s process bar (KAN-1208, ADR-378)', () => {
     const rendering = files
       .filter((f) => {
         const source = sourceOf(f)
-        return jsxElements(source, 'StickyActionFooter').length > 0 || importsTheBarAnyName(source)
+        return jsxElements(source, 'StickyActionFooter').length > 0 || importsTheBarAnyName(source) || rendersAProcessWizard(source)
       })
       .map((f) => relative(APP_ROOT, f))
     expect(rendering.sort(), 'a page rendering the bar is a process: name it in PROCESS_PAGES; a listed page keeps its bar').toEqual(

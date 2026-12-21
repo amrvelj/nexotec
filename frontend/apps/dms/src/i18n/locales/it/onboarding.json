@@ -14,6 +14,10 @@
     "reset": "Ricomincia",
     "submit": "Integra l'azienda"
   },
+  "processBar": {
+    "stillOpen": "Ancora aperto: {{steps}}",
+    "missing": "Manca ancora: {{steps}}"
+  },
   "group": {
     "mode": "Gruppo",
     "new": "Nuovo gruppo (azienda indipendente)",

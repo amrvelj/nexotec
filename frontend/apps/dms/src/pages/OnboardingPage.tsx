@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Checkbox, Group, MultiSelect, Paper, Radio, Select, SimpleGrid, Stack, Table, Text, TextInput, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
@@ -93,6 +93,26 @@ type OnboardingField =
   | 'role'
   | 'accessRoles'
 
+/** The step each required field is on (0 group, 1 legal entity, 3 first manager). */
+const FIELD_STEP: Record<OnboardingField, number> = {
+  newGroupName: 0,
+  group: 0,
+  legalName: 1,
+  franchiseType: 1,
+  uid: 1,
+  phone: 1,
+  street: 1,
+  houseNumber: 1,
+  postalCode: 1,
+  locality: 1,
+  canton: 1,
+  firstName: 3,
+  lastName: 3,
+  email: 3,
+  role: 3,
+  accessRoles: 3,
+}
+
 /**
  * Platform Administration › Onboarding (KAN-210; Dealer Administration
  * D-A-06, FR-A-24/25): Nexotec staff onboard a Betrieb in five steps —
@@ -138,33 +158,54 @@ export function OnboardingPage() {
   )
 
   // KAN-868 (Anto, 29.11.2026): «Weiter» is never held back; it says beside each field what the
-  // step still needs and stays on the step. Only the active step's fields count.
-  const need = (onStep: number, ok: boolean, field: OnboardingField) =>
-    step === onStep && !ok ? t(`onboarding.missing.${field}`) : undefined
-  const missing = useMissingFields<OnboardingField>({
-    newGroupName: need(0, form.groupMode !== 'new' || filled(form.newGroupName), 'newGroupName'),
-    group: need(0, form.groupMode !== 'existing' || form.dealerGroupId !== null, 'group'),
-    legalName: need(1, filled(form.legalName), 'legalName'),
-    franchiseType: need(1, filled(form.franchiseType), 'franchiseType'),
-    uid: need(1, filled(form.uid), 'uid'),
-    phone: need(1, filled(form.phone), 'phone'),
-    street: need(1, filled(form.street), 'street'),
-    houseNumber: need(1, filled(form.houseNumber), 'houseNumber'),
-    postalCode: need(1, filled(form.postalCode), 'postalCode'),
-    locality: need(1, filled(form.locality), 'locality'),
-    canton: need(1, filled(form.canton), 'canton'),
-    firstName: need(3, filled(form.firstName), 'firstName'),
-    lastName: need(3, filled(form.lastName), 'lastName'),
-    email: need(3, filled(form.email), 'email'),
-    role: need(3, filled(form.role), 'role'),
-    accessRoles: need(3, form.accessRoles.length > 0, 'accessRoles'),
-  })
+  // step still needs and stays on the step. Only the active step's fields count there.
+  const fieldOk: Record<OnboardingField, boolean> = {
+    newGroupName: form.groupMode !== 'new' || filled(form.newGroupName),
+    group: form.groupMode !== 'existing' || form.dealerGroupId !== null,
+    legalName: filled(form.legalName),
+    franchiseType: filled(form.franchiseType),
+    uid: filled(form.uid),
+    phone: filled(form.phone),
+    street: filled(form.street),
+    houseNumber: filled(form.houseNumber),
+    postalCode: filled(form.postalCode),
+    locality: filled(form.locality),
+    canton: filled(form.canton),
+    firstName: filled(form.firstName),
+    lastName: filled(form.lastName),
+    email: filled(form.email),
+    role: filled(form.role),
+    accessRoles: form.accessRoles.length > 0,
+  }
+  const fields = Object.keys(FIELD_STEP) as OnboardingField[]
+  const missing = useMissingFields<OnboardingField>(
+    Object.fromEntries(
+      fields.map((field) => [field, step === FIELD_STEP[field] && !fieldOk[field] ? t(`onboarding.missing.${field}`) : undefined]),
+    ) as Record<OnboardingField, string | undefined>,
+  )
   const resetMissing = missing.reset
   const next = () => {
     if (!missing.guard()) return
     resetMissing()
     if (step === steps.length - 1) void submit()
     else setStep((s) => s + 1)
+  }
+
+  // ADR-378, KAN-1208 (Anto, 21.12.2026): «Betrieb aufnehmen» sits in the process bar on every
+  // step, pale until every step is complete; pressed early the bar names the steps still open and
+  // the page goes to the first of them, which says beside each field what it needs.
+  const openSteps = [...new Set(fields.filter((field) => !fieldOk[field]).map((field) => FIELD_STEP[field]))].sort()
+  const openStepNames = openSteps.map((index) => steps[index].label).join(', ')
+  const [guardStep, setGuardStep] = useState<number | null>(null)
+  useEffect(() => {
+    if (guardStep === null || guardStep !== step) return
+    setGuardStep(null)
+    missing.guard()
+  }, [guardStep, step, missing])
+  const goToFirstOpenStep = () => {
+    if (openSteps.length === 0) return
+    setStep(openSteps[0])
+    setGuardStep(openSteps[0])
   }
 
   const submit = async () => {
@@ -251,14 +292,15 @@ export function OnboardingPage() {
   ]
 
   return (
-    <Stack gap="md">
+    // ADR-378: a process page is a column filling the window, so the bar sits at its bottom.
+    <Stack gap="md" style={{ minHeight: '100%' }}>
       <div>
         <Title order={2}>{t('onboarding.title')}</Title>
         <Text c="dimmed" fz="sm">
           {t('onboarding.subtitle')}
         </Text>
       </div>
-      <Paper withBorder p="lg" radius="md">
+      <Paper withBorder p="lg" radius="md" style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column' }}>
         <Wizard
           steps={steps}
           activeIndex={step}
@@ -280,6 +322,17 @@ export function OnboardingPage() {
           submitLabel={t('onboarding.actions.submit')}
           submitting={submitting}
           error={error}
+          process={{
+            notReady:
+              openSteps.length > 0
+                ? {
+                    words: t('onboarding.processBar.stillOpen', { steps: openStepNames }),
+                    pressedWords: t('onboarding.processBar.missing', { steps: openStepNames }),
+                  }
+                : null,
+            onSubmit: () => void submit(),
+            onNotReady: goToFirstOpenStep,
+          }}
         >
           {step === 0 && (
             <Stack gap="sm">

@@ -197,3 +197,26 @@ describe("StickyActionFooter — what does not compile (KAN-1208)", () => {
     expect(buttons.map((b) => b.textContent)).toEqual(["Abbrechen"]);
   });
 });
+
+// KAN-1208 (UIR-05 PR 5; Anto, 21.12.2026) — a guide of steps: «Zurück», subtle, just before «Weiter».
+describe("StickyActionFooter — «Zurück» in a guide of steps (KAN-1208)", () => {
+  it("draws «Zurück» subtle between the words and «Weiter», and calls it on its own", async () => {
+    const onBack = vi.fn();
+    const { container } = render(
+      <MantineProvider theme={testTheme}>
+        <StickyActionFooter
+          exitAction={<button type="button">Neu beginnen</button>}
+          backAction={{ label: "Zurück", onClick: onBack }}
+          nextAction={{ label: "Weiter", onClick: () => {} }}
+          mainAction={{ label: "Aufnehmen", notReady: { words: "Noch offen: Gruppe" }, onClick: () => {}, onNotReady: () => {} }}
+        />
+      </MantineProvider>,
+    );
+    const processBar = container.querySelector("[data-process-bar]") as HTMLElement;
+    expect(Array.from(processBar.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Neu beginnen", "Zurück", "Weiter", "Aufnehmen"]);
+    expect(screen.getByRole("button", { name: "Zurück" })).toHaveAttribute("data-variant", "subtle");
+    await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
