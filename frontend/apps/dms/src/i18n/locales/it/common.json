@@ -53,6 +53,19 @@
     "moveUp": "Sposta {{label}} in alto",
     "moveDown": "Sposta {{label}} in basso"
   },
+  "gridToolbar": {
+    "views": "Viste",
+    "viewWithCount": "{{label}}, {{shown}}",
+    "filter": "Filtro",
+    "filterWithCount_one": "Filtro, {{count, number}} attivo",
+    "filterWithCount_many": "Filtro, {{count, number}} attivi",
+    "filterWithCount_other": "Filtro, {{count, number}} attivi",
+    "view": "Visualizzazione",
+    "rowHeight": "Altezza righe",
+    "compact": "Compatta",
+    "roomy": "Ariosa",
+    "columns": "Colonne"
+  },
   "viewsAndFilters": {
     "viewsHeading": "Viste",
     "saveCurrentView": "Salva la vista attuale come…",
