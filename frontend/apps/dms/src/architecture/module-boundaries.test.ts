@@ -254,7 +254,8 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/vehicle/pages/VehicleDetailPage.tsx',
     ])
     // And vehicle's: the configurator's hosts (stock, valuation, the deal workspace), the invoice request's plate holders,
-    // the new workshop order's «Fahrzeug erfassen» (KAN-810) and the stock car's present mode (KAN-927).
+    // the new workshop order's «Fahrzeug erfassen» (KAN-810), the stock car's present mode (KAN-927) and the
+    // stock car page's key facts (KAN-1265, the fuel and gearbox labels).
     const throughVehiclesDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'vehicle' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/vehicle/index.ts'),
     )
@@ -263,6 +264,7 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/sales/components/contract-detail/RequestInvoiceDialog.tsx',
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
       'modules/stock/components/AddToPipelineButton.tsx',
+      'modules/stock/components/stock-detail/CarHero.tsx',
       'modules/stock/components/stock-detail/DetailsTab.tsx',
       'modules/stock/components/stock-detail/StockConfiguratorContent.tsx',
       'modules/stock/components/stock-detail/StockPresentMode.tsx',

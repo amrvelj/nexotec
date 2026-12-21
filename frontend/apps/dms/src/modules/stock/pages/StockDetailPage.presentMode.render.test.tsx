@@ -165,7 +165,14 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     ]) {
       expect(text).not.toContain(internal)
     }
+    // KAN-1265: the car page's top — its purchase badge, price box and last change — stays behind it.
+    expect(within(present).queryByTestId('car-hero')).not.toBeInTheDocument()
+    expect(within(present).queryByTestId('stock-last-changed')).not.toBeInTheDocument()
     for (const label of [
+      i18n.t('stockDetail.hero.state.bought'),
+      i18n.t('stockDetail.hero.price.change'),
+      i18n.t('stockDetail.hero.price.inclVat'),
+      i18n.t('stockDetail.hero.lastChanged', { date: '01.03.2026' }),
       i18n.t('stockDetail.purchase.title'),
       i18n.t('stockDetail.commercial.title'),
       i18n.t('stockDetail.tabs.wagenbuch'),

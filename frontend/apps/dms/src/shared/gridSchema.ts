@@ -24,8 +24,8 @@ const KIT_TYPE: Record<GridField['type'], FilterFieldType> = {
 }
 
 /** One filter field per served field, offering exactly the conditions the
- * endpoint applies that the builder can take (an enum's `in` is served, not
- * offered: the builder's select holds one value). A field named in
+ * endpoint applies (KAN-1204: a set, a day's bounds and «Nur leere» too — the
+ * one filter editor's; the older builder leaves those out). A field named in
  * `ownOptions` takes the grid's own option list, and its served option keys are
  * never looked up: a lookup that finds no text is reported as a missing
  * translation even when the label is thrown away (KAN-1181 — the contacts'
@@ -55,19 +55,33 @@ export function sortableFieldsOf(schema: GridSchemaRead | undefined): ReadonlySe
   return new Set((schema?.fields ?? []).filter((f) => f.sortable).map((f) => f.field))
 }
 
+function isDay(value: unknown): value is string {
+  return typeof value === 'string' && value !== ''
+}
+
 function numberText(value: unknown, money: boolean): string {
   return typeof value === 'number' && Number.isFinite(value) ? (money ? value.toFixed(2) : String(value)) : ''
 }
 
 /** A predicate as the layer's `filter` parameter: `field:operator[:value]`
  * (money with two decimals, a range `low,high`, a day YYYY-MM-DD, a day
- * count, a boolean `true`/`false`). Null for a predicate without the value
- * its condition needs — `offeredPredicates` passes none such. */
+ * count, a boolean `true`/`false`; KAN-1204: a select's set as codes joined by
+ * commas, a text's as a JSON array — a value may hold a comma —, «Nur leere»
+ * without a value). Null for a predicate without the value its condition
+ * needs — `offeredPredicates` passes none such. */
 export function listQueryFilter(predicate: FilterPredicate, fields: FilterFieldDef[]): string | null {
   const field = fields.find((f) => f.id === predicate.fieldId)
   if (!field) return null
   const head = `${predicate.fieldId}:${predicate.condition}`
   const money = field.numberFormat === 'chf'
+  if (predicate.condition === 'isEmpty') return head
+  if (predicate.condition === 'in') {
+    const values = predicate.values ?? []
+    if (values.length === 0) return null
+    // A set of only «(leer)» is «Nur leere» (ADR-397): an enum's empty list would read as no value.
+    if (values.length === 1 && values[0] === '') return `${predicate.fieldId}:isEmpty`
+    return `${head}:${predicate.type === 'select' ? values.join(',') : JSON.stringify(values)}`
+  }
   switch (predicate.type) {
     case 'boolean':
       return `${head}:${predicate.value === false ? 'false' : 'true'}`
@@ -82,8 +96,11 @@ export function listQueryFilter(predicate: FilterPredicate, fields: FilterFieldD
       if (predicate.condition === 'inTheLastDays' || predicate.condition === 'moreThanDaysAgo') {
         return typeof predicate.days === 'number' ? `${head}:${predicate.days}` : null
       }
-      if (predicate.condition === 'on' || predicate.condition === 'before' || predicate.condition === 'after') {
-        return typeof predicate.value === 'string' && predicate.value ? `${head}:${predicate.value}` : null
+      if (predicate.condition === 'between') {
+        return isDay(predicate.value) && isDay(predicate.valueTo) ? `${head}:${predicate.value},${predicate.valueTo}` : null
+      }
+      if (['on', 'before', 'after', 'atLeast', 'atMost'].includes(predicate.condition)) {
+        return isDay(predicate.value) ? `${head}:${predicate.value}` : null
       }
       return head
     default:

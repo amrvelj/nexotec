@@ -29,6 +29,8 @@ function perCondition<T>(make: (condition: FilterCondition) => T): Record<Filter
     after: make('after'),
     onOrAfter: make('onOrAfter'),
     onOrBefore: make('onOrBefore'),
+    in: make('in'),
+    isEmpty: make('isEmpty'),
   }
 }
 
@@ -76,6 +78,8 @@ export function useViewsAndFiltersLabels(): ViewsAndFiltersLabels {
         ),
         booleanTrue: (field: string) => t('common.filterBuilder.booleanTrue', { field }),
         booleanFalse: (field: string) => t('common.filterBuilder.booleanFalse', { field }),
+        selectedCount: (count: number) => t('common.filterBuilder.selectedCount', { count }),
+        emptyValue: t('common.filterBuilder.emptyValue'),
         // KAN-461: «am», «vor», «nach» a day read as the grid shows a day.
         formatDay: (isoDay: string) => formatDateOnly(isoDay, toSwissLocale(i18n.language as SupportedLanguage)),
       },

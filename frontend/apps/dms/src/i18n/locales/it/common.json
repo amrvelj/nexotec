@@ -106,7 +106,9 @@
       "before": "prima del",
       "after": "dopo il",
       "onOrAfter": "dal",
-      "onOrBefore": "fino al"
+      "onOrBefore": "fino al",
+      "in": "è uno dei valori",
+      "isEmpty": "Solo vuoti"
     },
     "predicateText": {
       "contains": "{{field}}: contiene {{value}}",
@@ -133,12 +135,18 @@
       "before": "{{field}}: prima del {{value}}",
       "after": "{{field}}: dopo il {{value}}",
       "onOrAfter": "{{field}}: dal {{value}}",
-      "onOrBefore": "{{field}}: fino al {{value}}"
+      "onOrBefore": "{{field}}: fino al {{value}}",
+      "in": "{{field}}: {{value}}",
+      "isEmpty": "{{field}}: vuoto"
     },
     "booleanTrue": "{{field}}: sì",
     "booleanFalse": "{{field}}: no",
     "dayCount": "Numero di giorni",
     "invalidDayCount": "Inserisca un numero intero di giorni tra {{min, number}} e {{max, number}}.",
+    "selectedCount_one": "{{count, number}} selezionato",
+    "selectedCount_other": "{{count, number}} selezionati",
+    "selectedCount_many": "{{count, number}} selezionati",
+    "emptyValue": "(vuoto)",
     "day": "Data",
     "rangeFrom": "da",
     "rangeTo": "a",

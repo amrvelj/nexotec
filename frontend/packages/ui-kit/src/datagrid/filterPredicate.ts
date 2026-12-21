@@ -41,13 +41,15 @@ export interface FilterFieldDef {
   numberFormat?: "grouped" | "chf" | "ungrouped";
 }
 
-export type TextCondition = "contains" | "equals" | "notEquals";
-export type SelectCondition = "is" | "isNot";
+/** KAN-1204 (ADR-377 (3)): `in` is a set of values ticked (`FilterPredicate.values`); `isEmpty`
+ * («Nur leere») carries no value. */
+export type TextCondition = "contains" | "equals" | "notEquals" | "in" | "isEmpty";
+export type SelectCondition = "is" | "isNot" | "in" | "isEmpty";
 /** `atLeast`/`atMost` are the inclusive bounds (≥ / ≤) an endpoint's
  * `…Min`/`…Max` range parameters apply; `greaterThan`/`lessThan` are strict.
  * A field offers only the ones its endpoint honours exactly (KAN-458). */
-export type NumberCondition = "equals" | "greaterThan" | "lessThan" | "atLeast" | "atMost" | "between";
-export type BooleanCondition = "is";
+export type NumberCondition = "equals" | "greaterThan" | "lessThan" | "atLeast" | "atMost" | "between" | "isEmpty";
+export type BooleanCondition = "is" | "isEmpty";
 /**
  * The relative date conditions — a saved "changed in the last 30 days"
  * filter means the same thing every time it's opened.
@@ -62,7 +64,10 @@ export type RelativeDateCondition = "today" | "thisWeek" | "thisMonth" | "thisYe
  * filters in the browser applies (`filterRowsInBrowser`).
  */
 export type AbsoluteDateCondition = "on" | "before" | "after" | "onOrAfter" | "onOrBefore";
-export type DateCondition = RelativeDateCondition | AbsoluteDateCondition;
+/** KAN-1204 (ADR-377 (3), ADR-397): a day's inclusive bounds as the list-query layer names them —
+ * «mindestens», «höchstens», both (`value` the first day, `valueTo` the last) — and «Nur leere». */
+export type DateBoundCondition = "atLeast" | "atMost" | "between" | "isEmpty";
+export type DateCondition = RelativeDateCondition | AbsoluteDateCondition | DateBoundCondition;
 
 export type ConditionForType<T extends FilterFieldType> = T extends "text"
   ? TextCondition
@@ -85,8 +90,12 @@ export interface FilterPredicate {
   /** Only `inTheLastDays` / `moreThanDaysAgo` use this. */
   days?: number;
   /** Only `between` uses this: the inclusive upper bound; `value` is the
-   * lower one (KAN-461 — a field holds one filter, ranges included). */
-  valueTo?: number;
+   * lower one (KAN-461 — a field holds one filter, ranges included). A
+   * number's is a number, a date's a calendar day (`YYYY-MM-DD`). */
+  valueTo?: number | string;
+  /** Only `in` uses this: the values ticked — a text's values, a select's
+   * codes (KAN-1204; at most `MAX_SET_VALUES`). */
+  values?: string[];
 }
 
 /** Every condition value a predicate can store. The values are stable —
@@ -108,12 +117,50 @@ export const CONDITIONS_BY_TYPE: Record<FilterFieldType, FilterCondition[]> = {
  * only by listing them in `conditions`, so a grid whose endpoint does not
  * apply them never offers them. */
 export const ALL_CONDITIONS_BY_TYPE: Record<FilterFieldType, FilterCondition[]> = {
-  text: ["contains", "equals", "notEquals"],
-  select: ["is", "isNot"],
-  number: ["equals", "greaterThan", "lessThan", "atLeast", "atMost", "between"],
-  boolean: ["is"],
-  date: ["today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo", "on", "before", "after", "onOrAfter", "onOrBefore"],
+  text: ["contains", "equals", "notEquals", "in", "isEmpty"],
+  select: ["is", "isNot", "in", "isEmpty"],
+  number: ["equals", "greaterThan", "lessThan", "atLeast", "atMost", "between", "isEmpty"],
+  boolean: ["is", "isEmpty"],
+  date: [
+    "today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo",
+    "on", "before", "after", "onOrAfter", "onOrBefore", "atLeast", "atMost", "between", "isEmpty",
+  ],
 };
+
+/** The conditions only the one filter editor sets (ADR-377 (2); KAN-1204): the older Filter Builder
+ * neither offers nor edits them, so a list keeps working until it moves to the editor (UIR-02…04). */
+export function isEditorOnlyCondition(type: FilterFieldType, condition: string): boolean {
+  if (condition === "in" || condition === "isEmpty") return true;
+  return type === "date" && (condition === "atLeast" || condition === "atMost" || condition === "between");
+}
+
+/** The conditions the older Filter Builder offers for a field: `conditionsForField` without the
+ * editor's own (`isEditorOnlyCondition`). */
+export function builderConditionsForField(field: FilterFieldDef): FilterCondition[] {
+  return conditionsForField(field).filter((c) => !isEditorOnlyCondition(field.type, c));
+}
+
+/** The most values one set holds — the list-query layer's `MAX_SET_VALUES`. */
+export const MAX_SET_VALUES = 50;
+
+/** The longest text value a filter takes — the list-query layer's `MAX_TEXT_FILTER_LENGTH`. */
+export const MAX_TEXT_FILTER_LENGTH = 200;
+
+/** A set's «(leer)»: its empty member keeps the records without a value beside the values ticked
+ * (ADR-397) — only on a field that offers «Nur leere» (`offeredPredicates`). */
+export const EMPTY_SET_VALUE = "";
+
+/** A set the endpoints accept: one to `MAX_SET_VALUES` distinct values, none longer than
+ * `MAX_TEXT_FILTER_LENGTH`; «(leer)» (`EMPTY_SET_VALUE`) at most once. */
+export function isValidSet(values: unknown): values is string[] {
+  return (
+    Array.isArray(values) &&
+    values.length > 0 &&
+    values.length <= MAX_SET_VALUES &&
+    values.every((v) => typeof v === "string" && v.length <= MAX_TEXT_FILTER_LENGTH) &&
+    new Set(values).size === values.length
+  );
+}
 
 /** What a saved filter's text is built from: the field's label, the
  * value as shown (a select option's label, not its stored value), and the
@@ -122,6 +169,11 @@ export interface PredicateTextParts {
   field: string;
   value: string;
   days: number;
+}
+
+/** The value text of a set (`in`): its values' labels joined, or past two how many are ticked. */
+function setText(labels: string[], selectedCount: (count: number) => string): string {
+  return labels.length > 2 ? selectedCount(labels.length) : labels.join(", ");
 }
 
 /** Every string the kit needs to name a condition or write a predicate
@@ -137,6 +189,10 @@ export interface FilterConditionLabels {
   predicateText: Record<FilterCondition, (parts: PredicateTextParts) => string>;
   booleanTrue: (field: string) => string;
   booleanFalse: (field: string) => string;
+  /** A set of more than two values in a saved filter's text: «3 gewählt» (KAN-1204). */
+  selectedCount: (count: number) => string;
+  /** A set's empty member as a saved filter's text names it: «(leer)» (ADR-397). */
+  emptyValue: string;
   /** A calendar day (`YYYY-MM-DD`) as the user reads one — the app's
    * `formatDateOnly` (KAN-461's «am», «vor», «nach»). Omitted: dd.MM.yyyy. */
   formatDay?: (isoDay: string) => string;
@@ -182,6 +238,14 @@ export function isValidRange(value: unknown, valueTo: unknown): boolean {
  * builder commits and what a grid sends (a link or a saved view may hold
  * one that does not). */
 export function hasCompleteValue(predicate: FilterPredicate): boolean {
+  if (predicate.condition === "isEmpty") return true;
+  if (predicate.condition === "in") return isValidSet(predicate.values);
+  if (predicate.type === "date" && predicate.condition === "between") {
+    return isValidIsoDay(predicate.value) && isValidIsoDay(predicate.valueTo) && predicate.value <= predicate.valueTo;
+  }
+  if (predicate.type === "date" && (predicate.condition === "atLeast" || predicate.condition === "atMost")) {
+    return isValidIsoDay(predicate.value);
+  }
   if (predicate.type === "date" && takesDayCount(predicate.condition)) return isValidDayCount(predicate.days);
   if (predicate.type === "date" && takesCalendarDay(predicate.condition)) return isValidIsoDay(predicate.value);
   if (predicate.type === "number" && predicate.condition === "between") return isValidRange(predicate.value, predicate.valueTo);
@@ -225,6 +289,14 @@ export function offeredPredicates(predicates: FilterPredicate[], fields: FilterF
     if (field === undefined || field.type !== p.type) return false;
     if (!conditionsForField(field).includes(p.condition as FilterCondition)) return false;
     if (!hasCompleteValue(p)) return false;
+    // A select's set names only the field's own codes, and «(leer)» only where the field offers «Nur leere»:
+    // the endpoint refuses any other (KAN-1204).
+    if (p.condition === "in") {
+      const values = p.values!;
+      if (values.includes(EMPTY_SET_VALUE) && !conditionsForField(field).includes("isEmpty")) return false;
+      const codes = values.filter((v) => v !== EMPTY_SET_VALUE);
+      if (field.options && !codes.every((v) => field.options!.some((o) => o.value === v))) return false;
+    }
     if (taken.has(field.id)) return false;
     taken.add(field.id);
     return true;
@@ -304,6 +376,7 @@ export function resolveRelativeDateRange(condition: RelativeDateCondition, days:
  * the field's type does not know (a stale saved view) reads as the field's
  * label alone rather than as a raw condition value. */
 export function describePredicate(predicate: FilterPredicate, field: FilterFieldDef, labels: FilterConditionLabels): string {
+  if (predicate.condition === "isEmpty") return labels.predicateText.isEmpty({ field: field.label, value: "", days: 0 });
   if (predicate.type === "boolean") {
     return predicate.value ? labels.booleanTrue(field.label) : labels.booleanFalse(field.label);
   }
@@ -311,16 +384,18 @@ export function describePredicate(predicate: FilterPredicate, field: FilterField
   if (!condition) return field.label;
   const number = (v: unknown) =>
     typeof v === "number" && Number.isFinite(v) ? formatNumberValue(v, field.numberFormat ?? "grouped") : String(v ?? "");
-  const value =
-    predicate.type === "select"
-      ? (field.options?.find((o) => o.value === predicate.value)?.label ?? String(predicate.value ?? ""))
-      : predicate.type === "number" && condition === "between"
-        ? `${number(predicate.value)} – ${number(predicate.valueTo)}`
-        : predicate.type === "number"
-          ? number(predicate.value)
-          : predicate.type === "date" && isValidIsoDay(predicate.value)
-            ? (labels.formatDay ?? formatIsoDay)(predicate.value)
-            : String(predicate.value ?? "");
+  const day = (v: unknown) => (isValidIsoDay(v) ? (labels.formatDay ?? formatIsoDay)(v) : String(v ?? ""));
+  const optionLabel = (v: unknown) => field.options?.find((o) => o.value === v)?.label ?? String(v ?? "");
+  const one = predicate.type === "select" ? optionLabel : predicate.type === "number" ? number : predicate.type === "date" ? day : String;
+  let value: string;
+  if (condition === "isEmpty") value = "";
+  else if (condition === "in")
+    value = setText(
+      (predicate.values ?? []).map((v) => (v === EMPTY_SET_VALUE ? labels.emptyValue : predicate.type === "select" ? optionLabel(v) : v)),
+      labels.selectedCount
+    );
+  else if (condition === "between") value = `${one(predicate.value)} – ${one(predicate.valueTo)}`;
+  else value = predicate.value === undefined || predicate.value === null ? "" : one(predicate.value);
   return labels.predicateText[condition]({ field: field.label, value, days: predicate.days ?? 0 });
 }
 
