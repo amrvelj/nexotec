@@ -63,7 +63,15 @@
     "rowHeight": "Zeilenhöhe",
     "compact": "Kompakt",
     "roomy": "Luftig",
-    "columns": "Spalten"
+    "columns": "Spalten",
+    "ownViews": {
+      "actions": "Aktionen für «{{name}}»",
+      "defaultName": "{{name}}, Standardansicht",
+      "setDefault": "Als Standard",
+      "unsetDefault": "Als Standard entfernen",
+      "delete": "Löschen",
+      "deleteQuestion": "Ansicht «{{name}}» löschen?"
+    }
   },
   "viewsAndFilters": {
     "viewsHeading": "Ansichten",
@@ -146,6 +154,31 @@
     "rangeFrom": "von",
     "rangeTo": "bis",
     "invalidRange": "Der erste Wert muss kleiner oder gleich dem zweiten sein."
+  },
+  "filterEditor": {
+    "close": "Schliessen",
+    "back": "Alle Felder",
+    "sort": "Sortieren",
+    "sortAscending": {
+      "text": "A bis Z",
+      "number": "Kleinste",
+      "date": "Älteste"
+    },
+    "sortDescending": {
+      "text": "Z bis A",
+      "number": "Grösste",
+      "date": "Neueste"
+    },
+    "values": "Werte",
+    "atLeast": "mindestens",
+    "atMost": "höchstens",
+    "rangeTo": "bis",
+    "dateHint": "Datum (TT.MM.JJJJ) oder nur das Jahr.",
+    "contains": "enthält …",
+    "containsLabel": "{{field}} enthält",
+    "onlyEmpty": "Nur leere",
+    "removeFilter": "Filter entfernen",
+    "hideColumn": "Spalte ausblenden"
   },
   "overlay": {
     "close": "Schliessen"

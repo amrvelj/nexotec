@@ -52,7 +52,7 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   expression); `DataGrid` stays layout-agnostic: given no layout, as on a grid without a panel, it
   renders every column (ADR-092).
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
-  `toolbar` — view tabs with counts, search, «Filter» (its panel the caller's), «Ansicht» (switches, row height
+  `toolbar` — view tabs with counts, search, «Filter» (the caller's panel), «Ansicht» (switches, row height
   Kompakt/Luftig = `compact`/`default`, a stored `comfortable` reads Luftig; `ColumnChooser`), export, refresh. Lists
-  move onto it in UIR-02…04; no own-view actions («Ansicht speichern») until KAN-1284.
+  move onto it in UIR-02…04; `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern».
 - Group stock is a scope switch, not a second grid with columns removed (`inventory.md`).

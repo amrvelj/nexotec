@@ -189,10 +189,10 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
 
 /**
  * KAN-1204 (ADR-397): the conditions ADR-377 (3) adds (a set, a day's bounds, «Nur leere») are carried
- * by a field and sent by its mapper, but no screen offers them until UIR-01 PR 3c draws the one filter
+ * by a field and sent by its mapper, but no screen offers them until UIR-01 PR 3d puts the one filter
  * editor; the server serves none of them but an enum's set until then (`NOT_YET_SERVED`). A field
  * carries exactly what is served; the screen (the Filter Builder) offers all of it but the conditions
- * named here (by type: a number's `between` is the Filter Builder's, a date's the editor's), which PR 3c
+ * named here (by type: a number's `between` is the Filter Builder's, a date's the editor's), which PR 3d
  * empties when the editor offers them.
  */
 const AWAITING_THE_EDITOR: ReadonlyArray<readonly [FilterFieldDef['type'], string]> = [['select', 'in']]

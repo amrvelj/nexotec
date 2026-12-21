@@ -39,6 +39,9 @@ export interface FilterFieldDef {
    * CHF 40'000.00 (ADR-076); `"ungrouped"` as entered — a year, 2024. The
    * definition says which; it is never guessed from the label. */
   numberFormat?: "grouped" | "chf" | "ungrouped";
+  /** The column's own wording of «Nur leere» in the filter editor («Nur nicht eingekaufte», ADR-397
+   * (5)), translated by the list. Omitted: the editor's «Nur leere». */
+  emptyLabel?: string;
 }
 
 /** KAN-1204 (ADR-377 (3)): `in` is a set of values ticked (`FilterPredicate.values`); `isEmpty`
