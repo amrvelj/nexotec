@@ -70,6 +70,11 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   ADR-112 amended); never without a brand, `extended` or a loop (guard 5). A tree stored under an
   older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
   its re-fetch fails.
+- **A stored variant's end (`model_year_to`) is its own, else its generation's** (KAN-989; KAN-1283, Anto 2026-12-21):
+  a browsed row through `to_master`, an identified one from the brand tree stored for its brand and kind
+  (`catalogue_tree.stored_end_years`; the identAPI's catalogue answer names the version's own end only), never a
+  provider request; without a stored tree it stays NULL until a browse fills it. The option list's model year, the
+  valuation's cap and identification read it.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.

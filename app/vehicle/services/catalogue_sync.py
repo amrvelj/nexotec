@@ -30,6 +30,7 @@ KAN-75), which reach every tenant's rows at once.
 import logging
 import re
 import uuid
+from dataclasses import replace
 from typing import Final
 
 from sqlalchemy import func, or_, select, update
@@ -56,6 +57,7 @@ from app.vehicle.models.catalogue_mirror import ColourCache, TyreSpecCache
 from app.vehicle.models.energy_rating import ModelVariantEnergyRating
 from app.vehicle.models.provider import ProviderEntityRef, VariantOptionProviderCode, VariantProviderCode
 from app.vehicle.models.spec_block import SPEC_BLOCK_FIELDS
+from app.vehicle.services import catalogue_tree
 from app.vehicle.services.plate import swiss_today
 from app.vehicle.services.provider import resolve_provider_code
 
@@ -197,7 +199,9 @@ def resolve_colour_or_tyre_code(
     )
 
 
-def store_seen_variants(db: Session, *, provider_code: str, masters: list[VariantMasterData]) -> list[ModelVariant]:
+def store_seen_variants(
+    db: Session, *, provider_code: str, masters: list[VariantMasterData], ends_from_tree: bool = False
+) -> list[ModelVariant]:
     """Every variant a lookup or a browse page returned, through
     `upsert_model_variant` (master data only, ADR-075; fill-if-NULL, KAN-83),
     committed — the stored rows are a cache of what was seen, never the
@@ -210,8 +214,14 @@ def store_seen_variants(db: Session, *, provider_code: str, masters: list[Varian
     writes up to four shared rows (brand, model group, variant, its key), so
     a second writer can win the next of them too: every retry runs in a
     savepoint of its own, up to `_CONCURRENT_UPSERT_ATTEMPTS` in all, and only
-    a violation that survives them all is raised (KAN-593)."""
+    a violation that survives them all is raised (KAN-593).
 
+    A master with no end of its own takes its generation's from the stored brand tree
+    (`_with_tree_ends`, KAN-1283); a browse page's masters were read from that tree already
+    (`ends_from_tree`), so it is not asked again."""
+
+    if not ends_from_tree:
+        masters = _with_tree_ends(db, provider_code=provider_code, masters=masters)
     variants: list[ModelVariant] = []
     for master in masters:
         variants.append(_upsert_in_savepoints(db, provider_code=provider_code, master=master))
@@ -229,7 +239,7 @@ def _upsert_in_savepoints(db: Session, *, provider_code: str, master: VariantMas
     for attempt in range(1, _CONCURRENT_UPSERT_ATTEMPTS + 1):
         try:
             with db.begin_nested():
-                return upsert_model_variant(db, provider_code=provider_code, master=master)
+                return _upsert(db, provider_code=provider_code, master=master)
         except IntegrityError:
             if attempt == _CONCURRENT_UPSERT_ATTEMPTS:
                 raise
@@ -248,7 +258,31 @@ def find_variant_by_fz_key(db: Session, *, provider_code: str, fz_key: str) -> M
     return db.get(ModelVariant, ref.entity_id) if ref is not None else None
 
 
+def _with_tree_ends(db: Session, *, provider_code: str, masters: list[VariantMasterData]) -> list[VariantMasterData]:
+    """Each master with no end of its own, given the end the stored brand tree holds for it — its
+    generation's when the version has none (KAN-989; KAN-1283, Anto 2026-12-21, option 1): the
+    identAPI's catalogue answer names the version's own end only. The option list's model year,
+    the valuation's cap and identification all read the stored `model_year_to`. A version still
+    produced, or one whose tree is not stored, keeps none (fill-NULL fills it later)."""
+
+    ends = catalogue_tree.stored_end_years(db, provider_code=provider_code, masters=masters)
+    return [
+        replace(master, model_year_to=ends[master.fz_key])
+        if master.model_year_to is None and master.fz_key in ends
+        else master
+        for master in masters
+    ]
+
+
 def upsert_model_variant(db: Session, *, provider_code: str, master: VariantMasterData) -> ModelVariant:
+    """One variant an identification or an open returned, stored as `_upsert` says, its end read
+    from the stored brand tree when the answer names none (`_with_tree_ends`, KAN-1283)."""
+
+    (master,) = _with_tree_ends(db, provider_code=provider_code, masters=[master])
+    return _upsert(db, provider_code=provider_code, master=master)
+
+
+def _upsert(db: Session, *, provider_code: str, master: VariantMasterData) -> ModelVariant:
     """Keyed by `ProviderEntityRef(entity_type="model_variant", provider,
     provider_key=fz_key)` — the natural idempotency key for a repeated lookup
     of an already-known variant, so a variant that
