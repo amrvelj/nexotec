@@ -76,13 +76,16 @@
     "kmPerYear": "Kilometer pro Jahr"
   },
   "missing": "Es fehlt noch",
+  "stillOpen": "Noch offen",
   "continue": "Offerte generieren",
+  "continueLater": "Später weitermachen",
   "liveContract": {
     "openContract": "Vertrag öffnen"
   },
   "continueDisabled": {
     "doNotContact": "Dieser Kontakt ist als „nicht kontaktieren“ markiert: Es kann keine Offerte generiert werden.",
-    "saving": "Ihre letzten Änderungen werden noch gespeichert. „Offerte generieren“ ist verfügbar, sobald sie gespeichert sind."
+    "saving": "Ihre letzten Änderungen werden noch gespeichert. „Offerte generieren“ ist verfügbar, sobald sie gespeichert sind.",
+    "heldFigure": "Ein Betrag ist keine gültige Zahl oder negativ: korrigieren oder leeren."
   },
   "generate": {
     "title": "Offerte generieren",

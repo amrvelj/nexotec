@@ -1,8 +1,7 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { CircleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
@@ -44,6 +43,7 @@ export function OfferWorkspacePage() {
 export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   useSetBreadcrumb([{ label: t('shell.nav.sales'), href: '/sales' }, t('offerWorkspace.title')])
 
@@ -82,7 +82,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   }
 
   const [generateOpen, setGenerateOpen] = useState(false)
-  const [missingShown, setMissingShown] = useState(false)
+  // «Später weitermachen» pressed while an edit is still being saved: the page leaves once it is.
+  const [leaving, setLeaving] = useState(false)
   // KAN-327 — a price typed inside useDebouncedNumberField's 500 ms window is
   // not yet a save (the field does not flush on blur), so `saves.pending`
   // alone would let Continue open Generate on the offer without it — and
@@ -92,6 +93,12 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // KAN-344 — a leasing value inside its debounce is not yet a save either,
   // so Continue waits for it as it does for a price (KAN-327).
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
+  // KAN-1208 — a figure a field holds and will not save (not yet a number, or negative) stays
+  // "unsaved" until corrected or emptied: nothing waits for it, the user is taken to it.
+  const [pricingHeld, setPricingHeld] = useState(false)
+  const [leasingHeld, setLeasingHeld] = useState(false)
+  // The part holding it, pricing before leasing as on the page — never another field's error.
+  const heldPart = pricingHeld ? 'pricing' : leasingHeld ? 'leasing' : null
 
   // KAN-314 — every container autosaves on its own, and since KAN-311 the
   // server takes the offer's row lock and checks If-Match on each save, so
@@ -141,6 +148,25 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     }
   }
 
+  // «Später weitermachen» leaves once no edit is pending; a refused save keeps the page (its banner
+  // says why), and so does a figure that will never be saved (the field says why, and is focused).
+  const editPending = pricingUnsaved || leasingUnsaved || saves.pending > 0
+  useEffect(() => {
+    if (!leaving) return
+    if (heldPart) {
+      setLeaving(false)
+      focusHeldFigure(heldPart)
+      return
+    }
+    if (editPending) return
+    if (saveError) {
+      setLeaving(false)
+      return
+    }
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/sales')
+  }, [leaving, heldPart, editPending, saveError, location.key, navigate])
+
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {
     return (
@@ -172,19 +198,61 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // usable price exists yet), used to slip through here because this
   // only checked for "not_started".
   const missing = (offer.containers ?? []).filter((c) => c.requirement === 'required' && c.status !== 'complete')
-  // KAN-368 (ADR-061): Continue says why it is disabled when the footer's
-  // missing-sections label does not — a do-not-contact contact, or an edit
-  // not saved yet (a price or leasing value in its debounce, a queued save).
-  const continueDisabledReason = readOnly
-    ? liveContractText
-    : selectedContact?.lifecycleStatus === 'do_not_contact'
-      ? t('offerWorkspace.continueDisabled.doNotContact')
-      : pricingUnsaved || leasingUnsaved || saves.pending > 0
-        ? t('offerWorkspace.continueDisabled.saving')
-        : null
+  // ADR-378 (2), KAN-1208: «Offerte generieren» is pale until the offer can be generated, never
+  // disabled; pressed early the bar says in words what stands in the way and takes the user there.
+  // A refusal the user cannot finish here comes first (a live contract, a do-not-contact
+  // buyer), then the parts still missing, then an edit not saved yet (a price or leasing value in
+  // its debounce, a queued save: the reviewed document must be what was entered, KAN-327).
+  const saving = editPending
+  // The parts still missing: grey «Noch offen: …» while not ready, red «Es fehlt noch: …» once
+  // «Offerte generieren» was pressed too early (the ticket's design, 21.12.2026).
+  const missingParts = missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')
+  const openWords = missing.length > 0 ? `${t('offerWorkspace.stillOpen')}: ${missingParts}` : null
+  const missingWords = missing.length > 0 ? `${t('offerWorkspace.missing')}: ${missingParts}` : null
+  const notReady: { words: string; pressedWords?: string; part: string | null } | null =
+    liveContractText != null
+      ? { words: liveContractText, part: 'live-contract' }
+      : selectedContact?.lifecycleStatus === 'do_not_contact'
+        ? {
+            // The parts still missing are said too: settling the buyer does not hide them.
+            words: [t('offerWorkspace.continueDisabled.doNotContact'), openWords].filter(Boolean).join(' '),
+            pressedWords: [t('offerWorkspace.continueDisabled.doNotContact'), missingWords].filter(Boolean).join(' '),
+            part: 'contact',
+          }
+        : openWords && missingWords
+          ? { words: openWords, pressedWords: missingWords, part: missing[0].id }
+          : heldPart
+            ? { words: t('offerWorkspace.continueDisabled.heldFigure'), part: heldPart }
+            : saving
+            ? { words: t('offerWorkspace.continueDisabled.saving'), part: null }
+            : null
+  // «goes there»: the part in the way scrolls into view and takes the focus.
+  const goToPart = (part: string | null) => {
+    if (!part) return
+    if (part === heldPart && focusHeldFigure(part)) return
+    const element = document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`)
+    if (!element) return
+    element.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    const focusable = element.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ;(focusable ?? element).focus({ preventScroll: true })
+  }
+  // ADR-378 (1): the way out. The draft is saved as it is typed and is found again from its
+  // contact, so it is «Später weitermachen»: back where the user came from (the Sales list when
+  // the workspace was opened directly). An edit still in its debounce or queued is saved first —
+  // a field leaving drops the value it still waits on (KAN-288) — so the page leaves once nothing
+  // is pending, and stays to show a refused save.
+  const continueLater = () => {
+    setSaveError(null)
+    if (heldPart) {
+      focusHeldFigure(heldPart)
+      return
+    }
+    setLeaving(true)
+  }
 
   return (
-    <Stack gap="lg">
+    // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
+    <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between">
         <Title order={2}>{t('offerWorkspace.title')}</Title>
         <Group gap="sm" wrap="nowrap">
@@ -216,7 +284,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       )}
 
       {liveContractText && (
-        <Alert color="gray" data-testid="offer-workspace-live-contract">
+        <Alert color="gray" data-testid="offer-workspace-live-contract" data-offer-part="live-contract" tabIndex={-1}>
           <Group justify="space-between" wrap="nowrap">
             <Text size="sm">{liveContractText}</Text>
             {offer.liveContractId && (
@@ -266,54 +334,41 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           <DealOwnerSelect deal={offer} disabled={readOnly} onChange={(ownerUserId) => patchOffer({ ownerUserId })} />
         </LockedWhile>
 
-        <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} />
-        <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} readOnly={readOnly} />
-        <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} readOnly={readOnly} />
+        <div data-offer-part="contact" tabIndex={-1}>
+          <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} />
+        </div>
+        <div data-offer-part="vehicle" tabIndex={-1}>
+          <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} readOnly={readOnly} />
+        </div>
+        <div data-offer-part="pricing" tabIndex={-1}>
+          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld} readOnly={readOnly} />
+        </div>
         <LockedWhile readOnly={readOnly}>
           <Stack gap="lg">
             <DealTradeInContainer {...containerProps} />
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
-            <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} readOnly={readOnly} />
+            <div data-offer-part="leasing" tabIndex={-1}>
+              <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} readOnly={readOnly} />
+            </div>
           </Stack>
         </LockedWhile>
       </Stack>
 
       <StickyActionFooter
-        primaryDisabledReason={continueDisabledReason}
-        missingLabel={
-          missing.length > 0 ? (
-            // KAN-948: a click with something missing says so here, as an alert (§ Forms: «Let
-            // the user submit and show them what is wrong»).
-            <Text
-              component="span"
-              role={missingShown ? 'alert' : undefined}
-              c={missingShown ? 'red' : undefined}
-              fw={missingShown ? 600 : undefined}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              {missingShown && <CircleAlert size={16} aria-hidden />}
-              {`${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`}
-            </Text>
-          ) : null
-        }
-        primaryAction={
-          // § Forms: disabled only while a request is in flight (a save still pending), or where
-          // the deal refuses it (a live contract, a do-not-contact contact) — never because a
-          // section is incomplete (KAN-948).
-          <Button
-            disabled={
-              readOnly ||
-              selectedContact?.lifecycleStatus === 'do_not_contact' ||
-              pricingUnsaved ||
-              leasingUnsaved ||
-              saves.pending > 0
-            }
-            onClick={() => (missing.length > 0 ? setMissingShown(true) : setGenerateOpen(true))}
-          >
-            {t('offerWorkspace.continue')}
+        exitAction={
+          <Button variant="subtle" onClick={continueLater} loading={leaving}>
+            {t('offerWorkspace.continueLater')}
           </Button>
         }
+        missingLabel={notReady?.words ?? null}
+        missingLabelPressed={notReady?.pressedWords}
+        mainAction={{
+          label: t('offerWorkspace.continue'),
+          ready: notReady === null,
+          onClick: () => setGenerateOpen(true),
+          onNotReady: () => goToPart(notReady?.part ?? null),
+        }}
       />
 
       <OfferGenerateReviewModal
@@ -329,4 +384,14 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
     </Stack>
   )
+}
+
+/** Takes the user to the figure a field of `part` holds and will not save (its error says why);
+ * false when the part shows none. */
+function focusHeldFigure(part: string): boolean {
+  const input = document.querySelector<HTMLElement>(`[data-offer-part="${part}"] input[aria-invalid="true"]`)
+  if (!input) return false
+  input.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  input.focus({ preventScroll: true })
+  return true
 }
