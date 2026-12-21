@@ -5,6 +5,8 @@ paths:
   - "app/core/private_figures.py"
   - "tests/architecture/test_module_routers_carry_read_gate.py"
 ---
+<!-- Maintainer note. KAN-872 PR-2, PR-3; ADR-348, ADR-349, ADR-370. Split out of platform-permissions.md (KAN-872,
+2026-12-11). Last verified against main@e3ef324 (2026-12-21). -->
 
 # What each role may read (KAN-872, ADR-348, ADR-349, ADR-370)
 
@@ -24,7 +26,7 @@ paths:
   audited, no If-Match. Copied from a sister Betrieb (`role_read_access` subset, stored cells only).
 - **«Ohne Preise» withholds the private figures** (PR-3, ADR-370): a figure is marked once in its
   response schema, `Annotated[X | None, STOCK_FIGURE]` (`SALES_`, `WORKSHOP_`, `MARGIN_`,
-  `VALUATION_FIGURE`; `app/core/private_figures.py`), an untyped block by key
+  `VALUATION_FIGURE`, declared in `app/core/permissions.py` over `app/core/private_figures.py::PrivateFigure`), an untyped block by key
   (`PrivateFigureKeys`: the sales versions' snapshot, pricing, trade-in), and serialised as `null`
   while the module gate's async sub-dependency `withhold_private_figures` says the reader has a
   module the mark names «ohne Preise» or closed. A new figure-like field is marked or listed public,

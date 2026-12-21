@@ -13,6 +13,10 @@ paths:
   - "tests/architecture/test_provider_http_answers_are_noted.py"
   - "tests/architecture/test_capability_codes_are_in_the_vocabulary.py"
   - "tests/integration/test_kan588_*.py"
+  - "tests/integration/test_kan918_*.py"
+  - "tests/integration/test_kan933_*.py"
+  - "tests/integration/test_kan1239_*.py"
+  - "tests/integration/test_kan1243_*.py"
   - "tests/core/test_kan499_deployment_environment.py"
   - "app/core/deployment_environment.py"
   - "frontend/apps/dms/src/**/*ntegration*"
@@ -21,7 +25,7 @@ paths:
 <!-- Maintainer note (stripped before Claude sees it). Summarises the Integrations & API Credentials
 PRD, ADR-013/ADR-075, ADR-111 as amended, ADR-113, and the identAPI test agreement (§1-§12; it is
 confidential and never quoted). Cut from vehicle.md by KAN-614 (2026-11-10) to the invariants.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # The provider gateway and the integration registry
 

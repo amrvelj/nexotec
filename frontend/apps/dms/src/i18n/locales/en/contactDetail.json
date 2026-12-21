@@ -181,6 +181,7 @@
     "mergedIntoVehicleTitle": "Kept as history by a vehicle merge — open the vehicle",
     "upcoming": "from {{date}}",
     "plannedNeverStarted": "Planned, never started",
+    "openVehicle": "Open vehicle",
     "endEntry": "End entry",
     "endEntryError": "The entry could not be ended.",
     "allView": "All vehicles"

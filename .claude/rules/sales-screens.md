@@ -14,7 +14,7 @@ paths:
   - "frontend/packages/ui-kit/src/components/DocumentPreview.tsx"
 ---
 <!-- Maintainer note. PRD-Sales v2, ADR-059, ADR-061, ADR-063, ADR-083. Moved out of sales.md by
-KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last verified against main@ddd3bda (2026-12-07). -->
+KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Sales screens: the offer workspace, the contract page, the Sales list
 

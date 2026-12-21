@@ -35,10 +35,16 @@ paths:
   - "frontend/apps/dms/src/pages/InvitationAcceptPage*"
   - "frontend/apps/dms/src/shared/useMissingFields*"
   - "frontend/apps/dms/src/architecture/submit-disabled-only-in-flight*"
+  - "frontend/packages/ui-kit/src/components/SearchPicker*"
+  - "frontend/packages/ui-kit/src/components/submitShortcut.ts"
+  - "frontend/apps/dms/src/architecture/form-dialogs-answer-the-submit-key*"
+  - "frontend/packages/ui-kit/src/detail/FoldableSection*"
+  - "frontend/packages/ui-kit/src/detail/FieldGrid*"
+  - "frontend/packages/ui-kit/src/detail/SpecGrid*"
 ---
 <!-- Maintainer note. UI/UX Specification (forms, component contracts), ADR-101, ADR-164. Split out
 of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the module folders too
-(ADR-161, KAN-636), since a module holds more than its forms. Last verified against main@ddd3bda (2026-12-07). -->
+(ADR-161, KAN-636), since a module holds more than its forms. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Forms and inline edit
 
@@ -63,11 +69,15 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (KAN-1113); `InlineEditField` also a required `describeError` and, beside an
   `onReload`, a `reloadLabel` — the app's `useInlineEditRefusal()`; only a stale If-Match 409
   (`isStaleVersion`) offers the reload. `RepeatableRowGroup` without a `describeError` shows its
-  `genericError` label. A refusal's text follows `ui-i18n.md`. Inside a kit `DataGrid` cell the
+  `genericError` label. A refusal's text follows `ui-i18n-refusals.md`. Inside a kit `DataGrid` cell the
   refusal and reload open in a popover outside the clipping cell (ADR-164, KAN-710) — no caller code.
   Empty reads as the italic empty-field label; a caller whose empty state carries meaning passes
   `emptyDisplay` instead (ADR-220: the settings screen's «not set» badge and inherited value), or an
   `emptyAction` — the step to take, «Preis erfassen» (KAN-923, `InlineEditDisplay`).
+- **An editable value at rest is `InlineEditDisplay`, its one look:** a small pencil always shown, not only on
+  hover (ADR-343; UI/UX Spec, Anto 2026-12-08, KAN-923 option 1). The kit's other detail parts: `FoldableSection`
+  (the title is the button, `aria-expanded`; folded content stays mounted), `FieldGrid` (`minmax(200px, 1fr)`)
+  and `SpecValue` (`detail/SpecGrid.tsx`).
 - A CHF input is the kit's `ChfInput` (or `chfInlineEditor()` inside an `InlineEditField`), never a
   bare `NumberInput` (`ui-formats.md`).
 - **A dialog opens on its first field** (KAN-946): `[data-autofocus]`, else the first field, else the
@@ -75,3 +85,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   through `DialogInitialFocus` in `shared/OverlayCloseLabel.tsx`; the kit `Overlay` layer and `Picker`
   follow the same rule). Every plain focusable element without Mantine's own focus style shows the
   `focus.ring` token (`ui-kit/src/focusRing.css`, a zero-specificity `:where(...)` rule).
+- **⌘↵ / Ctrl+↵ submits a form dialog** (KAN-1130): the kit's `submitShortcut`; `FormDialog` and `Wizard` use it, a
+  form on a bare Mantine `Modal` puts it on its content and presses its own submit path, never while in flight
+  (`architecture/form-dialogs-answer-the-submit-key.test.ts`). `SearchPicker` picks a hit with ↑/↓ and Enter without
+  submitting the `FormDialog` (KAN-1155).

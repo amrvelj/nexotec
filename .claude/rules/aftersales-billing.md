@@ -7,10 +7,14 @@ paths:
   - "app/aftersales/schemas/billing.py"
   - "tests/aftersales/test_kan816_ready_for_billing.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/BillingTab*"
+  - "app/aftersales/services/billing_package.py"
+  - "app/aftersales/services/bill_time_reopen.py"
+  - "tests/aftersales/test_kan964_*.py"
+  - "tests/aftersales/test_kan895_*.py"
 ---
 <!-- Maintainer note. KAN-816 (AS1-13); sections 3.1, 3.3 and 3.7 of «Build slice 1 - the order backbone»
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 (version 0.6), rulings 179, 185, 186; decisions 72, 74, 81.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Aftersales: «Rechnungsbereit» (KAN-816, ADR-246; D11 on the tab «Verrechnung»)
 
@@ -51,7 +55,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   check 37) and states `aftersales.service_order.ready_for_billing` — the order's one payload shape (ADR-202) with
   `billingPackage`, `readyForBillingAt`, `readyForBillingBy` (null on the order's other facts). Nothing consumes it.
   No invoice, no number (Finance; a later slice).
-- **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), check 53): each «Rechnungsbereit» makes the
+- **Versions and taking back** (KAN-964; ruling 207, ADR-278 (5)/(6), ADR-319, check 53): each «Rechnungsbereit» makes the
   order's next `version_number`; `POST …/ready-for-billing/take-back` (If-Match, `reason`) returns the order to accepted,
   the version stays with a `service_order_billing_withdrawal` row and `…service_order.ready_for_billing_taken_back` is
   stated; also after the car left (no second handover). 409 `service_order_not_released_for_billing`,
@@ -68,5 +72,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   plate was asked — «nicht festgehalten», not «ohne Kontrollschild». The plate value then travels in the package's facts
   (`…ready_for_billing`, `…_taken_back`) and the Betrieb's data export, as the copy shown on the order), and per line
   `quantity`/`unit`/`articleId`/`articleNumber`/`articleName`/`unitCost`/`cost`/`costMissing` (`billing_package.article_cost`, KAN-964 PR-4;
-  null on labour and text; the read hides the cost without `parts_purchase_prices`). A version made
+  null on labour and text; the read hides the cost without `parts_purchase_prices`, the Betrieb's read setting included; on the
+  order's read `PositionRead.cost` and `OrderArticleRead.purchasePrice` are `WORKSHOP_FIGURE`, null under Werkstatt
+  «ohne Preise» (KAN-872 PR-3, ADR-370)). A version made
   before reads `contents_recorded = false` with those fields null; nothing is filled in afterwards.

@@ -64,7 +64,7 @@ paths:
   - "frontend/apps/dms/src/components/account/**"
 ---
 <!-- Maintainer note. ADR-014/081/094/106/113; Dealer Administration D-A-01…05, D-A-24, D-A-35, FR-A-02…17. Cut
-from platform.md by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
+from platform.md by KAN-614, 2026-11-10. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Users, roles and the organisation (ADR-014; Dealer Administration)
 
@@ -82,7 +82,8 @@ from platform.md by KAN-614, 2026-11-10. Last verified against main@ddd3bda (202
   listings leave it out or say why (`test_dealer_dealership_reads.py`); the Betrieb's master data,
   settings, banking, entitlements, exports, locations, publishing profile, number ranges, contact
   groups, setup, status, document template, branding, standard texts, labour rates, planner resources,
-  the service catalogue, AI prompts and mailbox routes 404 it (`get_dealer_dealership_*`, `is_platform_dealership`); identity routes serve it (ADR-188).
+  the service catalogue, AI prompts, what each role may read (KAN-872), Parts' master data (KAN-963) and mailbox
+  routes 404 it (`get_dealer_dealership_*`, `is_platform_dealership`); identity routes serve it (ADR-188).
 - `sales` is a module entitlement like `aftersales`: a service-only garage without it is a normal
   configuration.
 - Group-scoped reads live only in the files `tests/architecture/test_no_ambient_group_read.py`
@@ -147,15 +148,7 @@ Roles, capabilities, the permission matrix and what the SPA may offer: `platform
   old one expired) — a deactivated user with no credential comes back `invited`. Any other edit of a
   deactivated user is 409. `valid_from`/`valid_to` refuse a sign-in outside the window; an invitation
   can be accepted early (403 `access_window_closed` with the dates instead of a session).
-- Two seeds activate a user on the row. One is `scripts/seed_staging_demo.py`'s local path, which activates its demo user on
-  the row; its `create` audit rows are system writes (`actor_id=None` + `system_reason`, from
-  `scripts/` only — `test_system_actor_only_from_scripts.py`). Any other environment but `staging`
-  is refused. **The demo Betrieb has no shared login on staging** (ADR-113): the seed invites the first manager and keeps
-  `mfa_enforced` on; README › Staging sign-in is the runbook.
-- The other (ADR-310, KAN-962): `scripts/seed_test_betrieb.py` activates the three users of
-  Claude Code's test Betrieb «Claude Testgarage AG» (its own group) on staging and locally, sets their
-  passwords from `DMS_TEST_BETRIEB_*_PASSWORD` and keeps that Betrieb's `mfa_enforced` off; no one else.
-  Found by UID, only if it created it; accepts the legal texts there (KAN-962 D4); marks it `is_test_dealership`.
+- The staging seeds and the test Betrieb (`seed_staging_demo`, `seed_test_betrieb`, `staging_start`): `platform-staging-seeds.md`.
 - `user_location`: primary + additional (FR-A-02); a deactivated location is refused for a new
   assignment and kept where held.
 

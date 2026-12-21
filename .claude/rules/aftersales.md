@@ -12,7 +12,7 @@ paths:
 https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74 and «Architecture decisions of slice 1»
 https://app.notion.com/p/4223e79334dd816e941bf780af822854. The slice page is binding; read the section
 behind a line before building against it. Its tickets: KAN-804 to KAN-818.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Aftersales (workshop orders)
 
@@ -20,8 +20,11 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `parts.md`, `tests/aftersales_slice2_checks.py`.** Slice 1 is one
   road: an order for a customer's car, jobs and positions, the customer's yes at the desk, the work
   planned, «Fahrzeug ist da», the technician's clock, the quality check, «Rechnungsbereit», the
-  handover. Parts, offers and the customer's page, findings, other payers, internal orders and
-  counter sales are later slices (section 2) — do not build them in; the desk's answer and its lines are built.
+  handover. Offers and the customer's page, findings, other payers, internal orders and counter sales
+  are later slices (section 2) — do not build them in; the desk's answer and its lines, and slice 2's
+  parts on the order (`parts.md`), are built. An article line copies the article when added
+  (`parts.public.article_for_line`, `unit_cost`, price from `propose_sales_price`; none → 409
+  `service_order_article_price_missing`; ADR-351); a package article keeps no price (ADR-353).
 - **The answer keeps its lines** (KAN-1005; ADR-276, ADR-278, ADR-302): each answer copies the job's lines
   (`service_order_job_answer_line`); answer and lines are refused UPDATE/DELETE by a Postgres trigger
   (`app/core/append_only.py`). Deleting a job with an answer marks it removed (`removed_at`/`removed_by`; its
@@ -81,7 +84,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   makes payment «at pick-up» (3.7, check 38). Fixed-price labour is always typed (Q2, option 4).
 - **Who may do what** (ruling 180): every decision at the desk is open to the role `aftersales`; the
   technician has what is on their phone (no prices: not the money rows, decision 7); the manager has everything.
-  Every screen sits behind the `aftersales` module switch (off → 404 for everybody).
+  Every screen sits behind the `aftersales` module switch (off → 404 for everybody); the desk's routers
+  also take the Betrieb's read setting for Werkstatt (`require_module_read(ReadModule.WORKSHOP)`, 403;
+  ADR-348) — the technician's `api/workshop.py` does not.
 - **An order follows a merge** (KAN-837, `services/order_references.py`): `aftersales.contact_merged` and
   `aftersales.vehicle_merged` move every order naming the duplicate (any state; prices untouched, ruling 178),
   audited, with the survivor's name; a vehicle merge moves the car's stays too, two running stays of one
@@ -109,5 +114,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   sister Betrieb by `ServiceCatalogueCopier` through `app.core.configuration_copy` (its own session,
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
-- **Ruled, not built (ADR-380 (9)):** the order is one page instead of `ServiceOrderDetailPage`'s tabs,
-  with a progress line and the due step as main action in the bottom bar (KAN-1266).
+- **Built (KAN-1173):** the order page's one filled action is the due step (`serviceOrderDueStep.ts::dueStep`,
+  from the order's read alone; the earliest open step wins — read the function for the order). **Ruled, not
+  built (ADR-380 (9)):** one page instead of `ServiceOrderDetailPage`'s tabs, a progress line, and that due
+  step in the bottom bar (KAN-1266).

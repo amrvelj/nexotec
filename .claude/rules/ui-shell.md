@@ -20,9 +20,13 @@ paths:
   - "frontend/apps/dms/src/shared/sessionDuties*"
   - "frontend/apps/dms/src/modules/aftersales/pages/Workshop*"
   - "frontend/apps/dms/src/modules/aftersales/phone/**"
+  - "frontend/packages/ui-kit/src/components/PrimaryActionButton*"
+  - "frontend/apps/dms/src/architecture/admin-list-primary-answers-n*"
+  - "frontend/apps/dms/src/architecture/edit-shortcut-marks*"
+  - "frontend/apps/dms/src/shared/createRequest*"
 ---
 <!-- Maintainer note. UI/UX Specification (Application Shell), FR-UI-07, ADR-084, ADR-108, ADR-245, ADR-280, ADR-299. Split out
-of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
+of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
 
 # The application shell
 
@@ -32,7 +36,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   accessible name and tooltip — and names the dashboard once on the dashboard itself. A page's own
   segments: `ui-detail.md`. Account chrome lives only in the sidebar footer; the top bar carries
   the breadcrumb, search and, at its right end, the kit's `actions` slot — the DMS puts «+ Neu» there
-  and nothing else (ADR-380 (1), KAN-1259).
+  and nothing else (ADR-380 (1), ADR-393, KAN-1259).
 - **«+ Neu»** (`layout/NewMenu.tsx`, KAN-1259): Mantine's menu with three groups — Verkauf (Offerte,
   Eintausch bewerten), Fahrzeuge und Kontakte (Lagerfahrzeug, Kontakt; «Kunden» is «Kontakte», ADR-210),
   Arbeit (Werkstattauftrag; «Aufgabe» joins when a task module exists). A choice is left out without its
@@ -50,13 +54,22 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07
   «Verwaltung» is the active Betrieb's Betriebs-Admin's and staff's, «Nexotec» staff's (who sees which:
   `platform-admin-access.md`); hiding a menu is presentation, never a permission.
 - **The account menu takes the app's entries** (`SidebarProps.accountEntries`, a link `href` or an
-  action `onSelect`): «Mein Konto», then «Status» (`/status`, every user's), then «Alle Grid-Layouts
+  action `onSelect`, ADR-383): «Mein Konto», then «Status» (`/status`, every user's), then «Alle Grid-Layouts
   zurücksetzen» (KAN-946; spec «Global reset»): a confirmation, then `DELETE /v1/me/grid-layouts` (every
   `grid:*` scope; saved views stay) and `hooks/usePersistedPreference.resetPersistedScopes` puts each open
   grid back to its default without a reload. **Its state marker sits on the account card**
   (`accountIndicator`: tone, count, label; KAN-223, moved by KAN-910): the status page's dot and count
   at the right of the user card, a dot on the avatar when collapsed, the label the account button's
   description and a polite live region (`aria-live`, not a second `role="status"`) — the Betriebs-Admin's only — because the top bar stays breadcrumb, search and «+ Neu».
+- **Global shortcuts** (KAN-946; UI/UX Spec § Keyboard): the kit's `shell/shortcuts.ts` answers `[` (sidebar), `/` (the
+  screen's search), `N` (the screen's «Neu …»), `E` (the focused row's row-menu action marked `shortcut: "edit"`, else
+  the record header's overflow's) and `?` (`ShortcutSheet`, texts `shell.shortcuts.*`); none while typing or with a
+  modifier held, and only `[` while a dialog or menu is open. Targets carry `data-shortcut`: the ActionBar's search, and
+  `PrimaryActionButton` on a list page's New button only (Anto 2026-12-15, option 1;
+  `architecture/admin-list-primary-answers-n.test.ts`; `edit-shortcut-marks.test.ts`) — a detail header's filled
+  action is not marked: a single key never fires a business step. `⌘K` is the global search's.
+- A module's sidebar entry follows the Betrieb's entitlement alone, never the rights matrix; a refused screen says so
+  (ADR-320, KAN-1078).
 - **Global search (⌘K) covers every kind** (KAN-922, ADR-255): `layout/DmsShell.tsx::buildGlobalSearch` asks
   each context's own list read in parallel — contacts, `/vehicle-mdm/search`, and with `sales`
   `/inventory/stock-items`, `/sales/deals`, `/valuations` — one group per kind, each item opening its record. For
