@@ -24,6 +24,8 @@ const ACTION_COLUMN_WIDTH = 48;
 const UNSIZED_MIN_WIDTH = 120;
 /** A header cell's horizontal padding (`spacing.md` on each side). */
 const HEADER_PADDING_X = 28;
+/** The room a heading's filter sign takes beside its text (16px and its 3px inset, KAN-1204). */
+const FILTER_SIGN_ROOM = 19;
 
 /** KAN-1158 — a column's measured minimum (its heading's width) and an unsized
  * left-pinned column's rendered width live in CSS custom properties on the
@@ -822,12 +824,16 @@ const HeaderCell = memo(function HeaderCell({
   // heading in jsdom) keeps the floor.
   const ordinal = sort.length > 1 && sortIndex !== -1 ? sortIndex + 1 : 0;
   const sortable = sortField !== undefined;
+  // The filter sign takes room at the edge opposite the text, so it never covers the label.
+  const hasSign = filterSignLabel !== undefined;
+  const signSide = align === "right" ? "Left" : "Right";
   useLayoutEffect(() => {
     const heading = headingRef.current;
     if (heading && cellRef.current && minVar) {
-      writeLength(cellRef.current, minVar, Math.max(minFloor, Math.ceil(heading.scrollWidth + HEADER_PADDING_X)));
+      const room = HEADER_PADDING_X + (hasSign ? FILTER_SIGN_ROOM : 0);
+      writeLength(cellRef.current, minVar, Math.max(minFloor, Math.ceil(heading.scrollWidth + room)));
     }
-  }, [label, sortable, sortIndex, ordinal, minVar, minFloor]);
+  }, [label, sortable, sortIndex, ordinal, minVar, minFloor, hasSign]);
   const isSorted = sortIndex !== -1;
   const direction = isSorted ? sort[sortIndex].direction : null;
 
@@ -860,6 +866,7 @@ const HeaderCell = memo(function HeaderCell({
         minWidth: width ?? minWidth,
         textAlign: align ?? "left",
         padding: `${spacing.sm} ${spacing.md}`,
+        ...(hasSign ? { [`padding${signSide}`]: `calc(${spacing.md} + ${FILTER_SIGN_ROOM}px)` } : {}),
         backgroundColor: slate25,
         borderBottom: `1px solid ${slate[2]}`,
         // A filtered heading (the drawing): purple, a 2px purple line under it, drawn inside the
@@ -965,7 +972,8 @@ function FilterSign({
           style={{
             position: "absolute",
             top: 0,
-            bottom: 0,
+            // Above a filtered heading's 2px purple line, which stays whole under the sign.
+            bottom: filtered ? 2 : 0,
             [side]: side === "right" ? 3 : 0,
             width: 16,
             display: "flex",
