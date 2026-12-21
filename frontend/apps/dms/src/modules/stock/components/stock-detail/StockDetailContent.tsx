@@ -268,6 +268,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     itemQuery.data?.leftStockAt ? formatDate(itemQuery.data.leftStockAt, locale) : null,
     creating !== null,
   )
+  const purchaseStep = rowMenu.offered.recordPurchase
 
   // KAN-571 — the Stock list's row menu opens the car at the action picked
   // there (router state, never the URL). It runs once the car has loaded,
@@ -370,16 +371,24 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined} />
 
       {/* KAN-1265: what the car still needs, each point with its step, above the tabs.
-          «Einkauf erfassen» and «Offerte erstellen» are the row menu's own actions (ADR-061);
-          inside the offer workspace (`embedded`) no «Offerte erstellen»: it would leave it (ADR-059). */}
+          «Einkauf erfassen» and «Offerte erstellen» are the row menu's own actions (ADR-061),
+          never disabled here (ADR-400 (3)): where the menu disables «Einkauf erfassen» (bought,
+          left stock) its point or the whole box is gone, and «Offerte erstellen» waiting for a
+          deal being created is that request in flight. Inside the offer workspace (`embedded`)
+          no «Offerte erstellen»: it would leave it (ADR-059). */}
       <CarOpenPoints
         item={item}
         locale={locale}
-        recordPurchase={rowMenu.offered.recordPurchase}
+        recordPurchase={purchaseStep && !purchaseStep.disabled ? { label: purchaseStep.label, onClick: purchaseStep.onClick } : undefined}
         onSetPrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined}
         onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
+        onOpenPublishing={canPublish ? () => setActiveTab('publishing') : undefined}
         canPublish={canPublish}
-        createOffer={!embedded && salesEntitled ? rowMenu.alternative : undefined}
+        createOffer={
+          !embedded && salesEntitled && rowMenu.alternative
+            ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating !== null }
+            : undefined
+        }
       />
 
       <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />

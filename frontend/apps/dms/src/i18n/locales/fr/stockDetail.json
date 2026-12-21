@@ -407,7 +407,25 @@
       "conditions": "Ce dont AutoScout24 a besoin",
       "notYet_one": "Pas encore possible, il manque : {{list}}.",
       "notYet_many": "Pas encore possible, il manque : {{list}}.",
-      "notYet_other": "Pas encore possible, il manque : {{list}}."
+      "notYet_other": "Pas encore possible, il manque : {{list}}.",
+      "field": {
+        "Lagerstatus": "En stock",
+        "Bilder": "Photos",
+        "Preis": "Prix de vente",
+        "Aussenfarbe": "Couleur extérieure",
+        "Aufbau": "Carrosserie",
+        "Kilometer": "Kilométrage",
+        "InvSetzJahr": "Première mise en circulation",
+        "Energieetikette": "Étiquette énergie",
+        "Marke": "Marque",
+        "Typ": "Type",
+        "VehicleType": "Genre de véhicule"
+      }
+    },
+    "publishFailed": {
+      "title": "Échec de la publication",
+      "description": "AutoScout24 n'a pas accepté l'annonce. La raison figure sous Publication.",
+      "step": "Ouvrir la publication"
     },
     "none": "Aucun point ouvert. Le véhicule est prêt pour la vente."
   }

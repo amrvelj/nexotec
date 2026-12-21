@@ -53,12 +53,15 @@ interface Setup {
   publishing?: PublishingRead | FakeHandler
   writable?: string[]
   storedFold?: { schemaVersion: 1; open: boolean }
+  /** Routes answered before the page's own. */
+  extra?: FakeRoute[]
 }
 
-function install({ item = BOUGHT, media = [], publishing = listing('not_published', [PHOTOS_MISSING]), writable = ALL_RIGHTS, storedFold }: Setup = {}) {
+function install({ item = BOUGHT, media = [], publishing = listing('not_published', [PHOTOS_MISSING]), writable = ALL_RIGHTS, storedFold, extra = [] }: Setup = {}) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let current = publishing
   const routes: FakeRoute[] = [
+    ...extra,
     {
       method: 'GET',
       match: /\/auth\/me$/,
@@ -123,7 +126,10 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(row(region, 'notBought')).toHaveTextContent(/^Nicht eingekauftEinkauf erfassen$/)
     expect(row(region, 'noPrice')).toHaveTextContent('Kein VerkaufspreisOhne Preis keine Offerte und kein Inserat.')
     expect(row(region, 'noPhotos')).toHaveTextContent('Keine FotosOhne Fotos gibt es kein Inserat. Das erste Foto wird das Titelbild.')
-    expect(within(row(region, 'notPublished')).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual(['✗ Bilder', '✗ Aussenfarbe'])
+    // The board's words, translated; the Publikation tab's sentence on hover.
+    const chips = within(row(region, 'notPublished')).getAllByRole('listitem')
+    expect(chips.map((chip) => chip.textContent)).toEqual(['✗ Fotos', '✗ Aussenfarbe'])
+    expect(chips[0]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
     // Publishing a pipeline car is still blocked on main (KAN-1264): no «Inserieren geht auch vor dem Einkauf».
     expect(region).not.toHaveTextContent('vor dem Einkauf')
 
@@ -185,6 +191,22 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(within(region).queryByRole('button', { name: 'Verkaufspreis setzen' })).not.toBeInTheDocument()
   })
 
+  it('the chips and the early press speak the user\'s language; a field the screen does not know keeps its name', async () => {
+    const user = userEvent.setup()
+    await i18n.loadLanguages('fr')
+    await i18n.changeLanguage('fr')
+    try {
+      install({ media: PHOTO, publishing: listing('not_published', [PHOTOS_MISSING, { field: 'Aufbau', message: 'x' }, { field: 'Neu', message: 'x' }]) })
+      renderPage()
+      const region = await screen.findByRole('region', { name: i18n.t('stockDetail.openPoints.title', { count: 1 }) })
+      expect(within(region).getAllByRole('listitem').map((chip) => chip.textContent)).toEqual(['✗ Photos', '✗ Carrosserie', '✗ Neu'])
+      await user.click(within(region).getByRole('button', { name: i18n.t('stockDetail.publishing.publishTo', { channel: 'AutoScout24' }) }))
+      expect(within(region).getByRole('alert')).toHaveTextContent('Pas encore possible, il manque : Photos, Carrosserie, Neu.')
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
   it('a role without the rights sees the points without their steps', async () => {
     install({ item: ORDERED, writable: [] })
     renderPage()
@@ -194,6 +216,31 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(within(region).getAllByRole('button').map((b) => b.textContent)).toEqual(['Zuklappen'])
   })
 
+  it('a role that may only publish: the first step in the box is the filled one', async () => {
+    install({ item: ORDERED, writable: ['marketplace_publishing'] })
+    renderPage()
+
+    const region = await box()
+    const variants = within(region).getAllByRole('button').filter((b) => b.hasAttribute('data-variant'))
+    expect(variants.map((b) => [b.textContent, b.getAttribute('data-variant')])).toEqual([
+      ['Fotos hinzufügen', 'filled'],
+      ['Auf AutoScout24 publizieren', 'outline'],
+    ])
+  })
+
+  it('a listing AutoScout24 refused is an open point, not «bereit für den Verkauf»; its step opens the Publikation tab', async () => {
+    const user = userEvent.setup()
+    install({ media: PHOTO, publishing: { ...listing('published'), transmissionStatus: 'failed', lastTransmissionError: 'Kein Zugang' } })
+    renderPage()
+
+    const region = await box()
+    expect(rowsOf(region)).toEqual(['publishFailed'])
+    expect(row(region, 'publishFailed')).toHaveTextContent('Publikation fehlgeschlagen')
+    expect(screen.queryByText(/Keine offenen Punkte/)).not.toBeInTheDocument()
+    await user.click(within(region).getByRole('button', { name: 'Publikation öffnen' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true'))
+  })
+
   it('«Auf AutoScout24 publizieren» with conditions open says what is missing and sends nothing', async () => {
     const user = userEvent.setup()
     const backend = install({ media: PHOTO, publishing: listing('not_published', [PHOTOS_MISSING, COLOUR_MISSING]) })
@@ -201,7 +248,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
     const region = await box()
     await user.click(within(region).getByRole('button', { name: 'Auf AutoScout24 publizieren' }))
-    expect(within(region).getByRole('alert')).toHaveTextContent('Noch nicht möglich, es fehlt: Bilder, Aussenfarbe.')
+    expect(within(region).getByRole('alert')).toHaveTextContent('Noch nicht möglich, es fehlt: Fotos, Aussenfarbe.')
     expect(backend.callsTo(/\/publish$/, 'POST')).toHaveLength(0)
   })
 
@@ -217,7 +264,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(await screen.findByText('Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf.')).toBeInTheDocument()
   })
 
-  it('each step opens where its work is: the photos\' tab, the purchase dialog', async () => {
+  it('each step opens where its work is: the photos\' tab, the purchase dialog, the price\'s editor', async () => {
     const user = userEvent.setup()
     install({ item: ORDERED })
     renderPage()
@@ -228,6 +275,14 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     await user.click(within(await box()).getByRole('button', { name: 'Einkauf erfassen' }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true')
+    cleanup()
+
+    install({ item: { ...BOUGHT, effectivePrice: null } })
+    renderPage(`/stock/${ID}?tab=publishing`)
+    await user.click(within(await box()).getByRole('button', { name: 'Verkaufspreis setzen' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true'))
+    const field = await screen.findByTestId('stock-detail-effective-price')
+    expect(await within(field).findByRole('textbox')).toHaveFocus()
   })
 
   it('none left: the green line with «Offerte erstellen»; without it for a role that may not create offers', async () => {
@@ -243,6 +298,17 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     install({ media: PHOTO, publishing: listing('published'), writable: ['stock_items'] })
     renderPage()
     expect(within(await screen.findByRole('status')).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('«Offerte erstellen» on the green line waits, loading, while the offer is being created', async () => {
+    const user = userEvent.setup()
+    install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/offers$/, handler: () => new Promise(() => {}) }] })
+    renderPage()
+
+    const step = within(await screen.findByRole('status')).getByRole('button', { name: 'Offerte erstellen' })
+    await user.click(step)
+    // In flight: Mantine's loading (the one disable the forms ruling allows).
+    await waitFor(() => expect(step).toHaveAttribute('data-loading', 'true'))
   })
 
   it('inside the offer workspace (embedded) the green line has no «Offerte erstellen»', async () => {

@@ -37,6 +37,17 @@ describe("OpenPointsBox (KAN-1265 PR 2)", () => {
     expect(box.querySelector('[data-open-point="listing"] button')).toBeNull();
   });
 
+  it("fills the first step in the box, even when the first point has none (a role without its right)", () => {
+    const points: OpenPoint[] = [
+      { id: "bought", title: "Pas acheté" },
+      { id: "photos", title: "Pas de photos", action: { label: "Ajouter des photos", onClick: vi.fn() } },
+      { id: "listing", title: "Pas publié", action: { label: "Publier", onClick: vi.fn() } },
+    ];
+    mount(<OpenPointsBox title="3 points ouverts" open onToggle={vi.fn()} toggleLabel="Replier" points={points} />);
+    expect(screen.getByRole("button", { name: "Ajouter des photos" })).toHaveAttribute("data-variant", "filled");
+    expect(screen.getByRole("button", { name: "Publier" })).toHaveAttribute("data-variant", "outline");
+  });
+
   it("folds: the toggle says which way, the header names the points, the rows leave the accessibility tree", async () => {
     const user = userEvent.setup();
     mount(<Box />);

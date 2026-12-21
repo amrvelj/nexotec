@@ -403,7 +403,25 @@
       "title": "Not published",
       "conditions": "What AutoScout24 needs",
       "notYet_one": "Not possible yet, missing: {{list}}.",
-      "notYet_other": "Not possible yet, missing: {{list}}."
+      "notYet_other": "Not possible yet, missing: {{list}}.",
+      "field": {
+        "Lagerstatus": "In stock",
+        "Bilder": "Photos",
+        "Preis": "Selling price",
+        "Aussenfarbe": "Exterior colour",
+        "Aufbau": "Body type",
+        "Kilometer": "Mileage",
+        "InvSetzJahr": "First registration",
+        "Energieetikette": "Energy label",
+        "Marke": "Make",
+        "Typ": "Type",
+        "VehicleType": "Vehicle type"
+      }
+    },
+    "publishFailed": {
+      "title": "Publishing failed",
+      "description": "AutoScout24 did not accept the listing. The reason is shown under Publishing.",
+      "step": "Open publishing"
     },
     "none": "No open points. The vehicle is ready for sale."
   }

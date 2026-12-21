@@ -403,7 +403,25 @@
       "title": "Nicht publiziert",
       "conditions": "Was AutoScout24 braucht",
       "notYet_one": "Noch nicht möglich, es fehlt: {{list}}.",
-      "notYet_other": "Noch nicht möglich, es fehlt: {{list}}."
+      "notYet_other": "Noch nicht möglich, es fehlt: {{list}}.",
+      "field": {
+        "Lagerstatus": "Am Lager",
+        "Bilder": "Fotos",
+        "Preis": "Verkaufspreis",
+        "Aussenfarbe": "Aussenfarbe",
+        "Aufbau": "Karosserie",
+        "Kilometer": "Kilometerstand",
+        "InvSetzJahr": "Erstinverkehrsetzung",
+        "Energieetikette": "Energieetikette",
+        "Marke": "Marke",
+        "Typ": "Typ",
+        "VehicleType": "Fahrzeugart"
+      }
+    },
+    "publishFailed": {
+      "title": "Publikation fehlgeschlagen",
+      "description": "AutoScout24 hat das Inserat nicht angenommen. Der Grund steht in der Publikation.",
+      "step": "Publikation öffnen"
     },
     "none": "Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf."
   }

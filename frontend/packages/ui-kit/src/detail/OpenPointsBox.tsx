@@ -1,15 +1,14 @@
 import { useId, type ReactNode } from "react";
-import { Anchor, Button, Tooltip } from "@mantine/core";
+import { Anchor, Button } from "@mantine/core";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { radius, semantic, slate, spacing, typography, white } from "../tokens";
 
 export interface OpenPointAction {
   label: string;
   onClick: () => void;
+  /** Its request (or the one it waits for) is in flight. A step is never disabled
+   * (ADR-400 (3)): a point a step cannot be taken on leaves the step out. */
   loading?: boolean;
-  disabled?: boolean;
-  /** Shown in a tooltip while disabled (ADR-061: never disabled without a reason). */
-  disabledReason?: string;
 }
 
 export interface OpenPoint {
@@ -33,7 +32,7 @@ export interface OpenPointsBoxProps {
   onToggle: () => void;
   /** The toggle's text for the state it is in («Zuklappen» while open, «Aufklappen» while folded). */
   toggleLabel: string;
-  /** In their fixed order; the first one's step is the filled one. */
+  /** In their fixed order; the first one with a step has the filled one. */
   points: OpenPoint[];
 }
 
@@ -43,13 +42,14 @@ export interface OpenPointsBoxProps {
  * Folded, the header names the points in one line and the rows leave the
  * accessibility tree. Unlike `FoldableSection` (a form's section, its title
  * the button, never kept), the toggle is its own link-styled button and the
- * caller keeps the open state (a user preference). The first point's step is
- * filled, every other one outline: one primary per box.
+ * caller keeps the open state (a user preference). The first step in the box
+ * is filled, every other one outline: one primary per box.
  */
 export function OpenPointsBox({ title, open, onToggle, toggleLabel, points }: OpenPointsBoxProps) {
   const titleId = useId();
   const rowsId = useId();
   const Chevron = open ? ChevronDown : ChevronRight;
+  const filled = points.find((point) => point.action)?.id;
   return (
     <section
       aria-labelledby={titleId}
@@ -83,7 +83,7 @@ export function OpenPointsBox({ title, open, onToggle, toggleLabel, points }: Op
         </Anchor>
       </div>
       <div id={rowsId} hidden={!open} style={{ backgroundColor: white }}>
-        {points.map((point, index) => (
+        {points.map((point) => (
           <div
             key={point.id}
             data-open-point={point.id}
@@ -101,7 +101,7 @@ export function OpenPointsBox({ title, open, onToggle, toggleLabel, points }: Op
               {point.description && <div style={{ fontSize: typography.secondary.size, color: slate[6] }}>{point.description}</div>}
               {point.content}
             </div>
-            {point.action && <StepButton action={point.action} variant={index === 0 ? "filled" : "outline"} />}
+            {point.action && <StepButton action={point.action} variant={point.id === filled ? "filled" : "outline"} />}
           </div>
         ))}
       </div>
@@ -141,18 +141,9 @@ export function OpenPointsDone({ text, action }: OpenPointsDoneProps) {
 }
 
 function StepButton({ action, variant }: { action: OpenPointAction; variant: "filled" | "outline" }) {
-  const button = (
-    <Button variant={variant} color="violet" size="sm" onClick={action.onClick} loading={action.loading} disabled={action.disabled}>
+  return (
+    <Button variant={variant} color="violet" size="sm" onClick={action.onClick} loading={action.loading}>
       {action.label}
     </Button>
   );
-  if (action.disabled && action.disabledReason) {
-    // A disabled button fires no pointer events: the wrapper anchors the tooltip (as DetailHeader's).
-    return (
-      <Tooltip label={action.disabledReason}>
-        <span style={{ display: "inline-block" }}>{button}</span>
-      </Tooltip>
-    );
-  }
-  return button;
 }

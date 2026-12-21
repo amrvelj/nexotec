@@ -13,3 +13,9 @@ const BLOCKING_FIELDS = new Set([
 export function blockingConditionText(t: TFunction, field: string): string {
   return t(`stockDetail.publishing.blockingCondition.${BLOCKING_FIELDS.has(field) ? field : 'other'}`)
 }
+
+/** The condition's short name on a chip (KAN-1265): the board's word in the UI
+ * language; a field this screen does not know yet keeps the marketplace's name. */
+export function blockingConditionLabel(t: TFunction, field: string): string {
+  return BLOCKING_FIELDS.has(field) ? t(`stockDetail.openPoints.notPublished.field.${field}`) : field
+}

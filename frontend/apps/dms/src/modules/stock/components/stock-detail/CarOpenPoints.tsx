@@ -10,7 +10,7 @@ import { LIVE_QUERY } from '../../../../api/queryClient'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDate } from '../../../../utils/format'
 import { purchaseBooked } from '../stockRowMenu'
-import { blockingConditionText } from './blockingConditionText'
+import { blockingConditionLabel, blockingConditionText } from './blockingConditionText'
 import { isTradeInStockItem } from './tradeIn'
 import { useChannelPublishing } from './useChannelPublishing'
 import { useOpenPointsFold } from './useOpenPointsFold'
@@ -19,16 +19,19 @@ import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/t
 export interface CarOpenPointsProps {
   item: StockItemRead
   locale: string
-  /** «Einkauf erfassen»: the row menu's own action (disabled with its reason
-   * where the car allows none); absent for a role that may not book it. */
+  /** «Einkauf erfassen»: the row menu's own action; absent for a role that may
+   * not book it, or where the menu disables it (ADR-400 (3)). */
   recordPurchase?: OpenPointAction
   /** «Verkaufspreis setzen»; absent for a role that may not write the price. */
   onSetPrice?: () => void
   /** «Fotos hinzufügen» — the tab that holds the photos; absent for a role that may not add them. */
   onAddPhotos?: () => void
+  /** «Publikation öffnen» — where a refused transfer says why; absent for a role that may not publish. */
+  onOpenPublishing?: () => void
   /** Whether the role may publish (`marketplace_publishing`). */
   canPublish: boolean
-  /** «Offerte erstellen» once nothing is open; absent where it may not be taken. */
+  /** «Offerte erstellen» once nothing is open (`loading` while a deal is being
+   * created); absent where it may not be taken. */
   createOffer?: OpenPointAction
 }
 
@@ -39,7 +42,7 @@ export interface CarOpenPointsProps {
  * way, neither the box nor the «Keine offenen Punkte» line shows; a refused
  * read (no sales module: 404) claims nothing, so it never ends in that line.
  */
-export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, canPublish, createOffer }: CarOpenPointsProps) {
+export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, createOffer }: CarOpenPointsProps) {
   const { t } = useTranslation()
   const fold = useOpenPointsFold()
   // The hero's and the Publikation tab's own reads (one cache each).
@@ -111,7 +114,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       }
     }
     const message = pressedEarly && blocking.length > 0
-      ? t('stockDetail.openPoints.notPublished.notYet', { count: blocking.length, list: blocking.map((c) => c.field).join(', ') })
+      ? t('stockDetail.openPoints.notPublished.notYet', { count: blocking.length, list: blocking.map((c) => blockingConditionLabel(t, c.field)).join(', ') })
       : publishError
     points.push({
       id: 'notPublished',
@@ -119,16 +122,16 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       content: (
         <>
           {blocking.length > 0 && (
-            // The conditions as the Publikation tab's banner names them: the
-            // marketplace's own field (ADR-062), its sentence on hover. The met
-            // ones (✓) wait for the server to report them (KAN-1265 PR 4).
+            // The conditions in the board's words, translated (the marketplace's
+            // field is the key, ADR-062), the Publikation tab's sentence on hover.
+            // The met ones (✓) wait for the server to report them (KAN-1265 PR 4).
             <ul
               aria-label={t('stockDetail.openPoints.notPublished.conditions')}
               style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}
             >
               {blocking.map((condition, index) => (
                 <li key={`${condition.field}-${index}`} title={blockingConditionText(t, condition.field)}>
-                  <Badge tone="destructive">{`✗ ${condition.field}`}</Badge>
+                  <Badge tone="destructive">{`✗ ${blockingConditionLabel(t, condition.field)}`}</Badge>
                 </li>
               ))}
             </ul>
@@ -143,6 +146,17 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       action: canPublish
         ? { label: t('stockDetail.publishing.publishTo', { channel: 'AutoScout24' }), onClick: () => void pressPublish(), loading: publishing }
         : undefined,
+    })
+  }
+
+  if (listing && listing.state === 'published' && listing.transmissionStatus === 'failed') {
+    // Meant to be on AutoScout24 but refused there: not «bereit für den
+    // Verkauf». The reason (the provider's own words) is the Publikation tab's.
+    points.push({
+      id: 'publishFailed',
+      title: t('stockDetail.openPoints.publishFailed.title'),
+      description: t('stockDetail.openPoints.publishFailed.description'),
+      action: onOpenPublishing && { label: t('stockDetail.openPoints.publishFailed.step'), onClick: onOpenPublishing },
     })
   }
 
