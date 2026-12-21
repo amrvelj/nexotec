@@ -56,7 +56,7 @@ Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded
   `npx vitest run` in `frontend/apps/dms` or `frontend/packages/ui-kit`
 - API types: `make generate-frontend-types` — `schema.d.ts` is generated, never edited or read whole: `scripts/dev/api-type <Name|/v1/path>`
 - Run it: the desktop preview (`.claude/launch.json`; stop Docker's `app` first, both want :8000), or `make up`
-- Gates: `scripts/dev/gate status` — what the push and the hand-over still need
+- Gates: `scripts/dev/gate status`: what the push and the hand-over still need
 
 CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `pr-light` (`pr.yml`) per PR, drafts too, the full suite nightly on `main` (`test.yml`; a red night opens an issue); `drives.yml` on staging per merge (no gate).
 
@@ -158,7 +158,7 @@ Edits to these `app/core/` files ask Anto first, whichever tool makes them.
   (`concurrency.py`) · POST idempotency keys (`idempotency.py`) · cursor pagination with count
   threshold (`pagination.py`)
 - The error taxonomy (`errors.py`) — 400/401/403/404/409/422, one body shape · `CamelModel`,
-  camelCase JSON over snake_case Python (`schemas.py`) · the append-only audit log (`audit.py`; DB-enforced; ADR-121's rewrite via `append_only.py`: ADR-364)
+  camelCase JSON over snake_case Python (`schemas.py`) · the append-only audit log (`audit.py`; DB-enforced; ADR-121's one rewrite via `append_only.py`: ADR-364)
 - The outbox and consumer harness (`outbox*.py`, `consumer.py`, `processed_event_model.py`)
 - `EncryptedString` (`types.py`) + config that refuses to start without the key (`config.py`). Used by
   `contact.tax_id`, the integration call payload, `mfa_totp.secret` (ADR-099) and `push_subscription.p256dh`/`auth` (KAN-216; storage open with Anto)

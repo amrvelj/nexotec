@@ -50,8 +50,10 @@ test('every link inside a Fahrzeuge row paints above the row link', async ({ pag
       // The grid scrolls sideways at this width: bring the link on screen before asking.
       link.scrollIntoView({ block: 'center', inline: 'center' })
       const box = link.getBoundingClientRect()
-      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-      return { href, top: top?.closest('a')?.getAttribute('href') ?? top?.tagName ?? 'none' }
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('a')
+      // Identity, not the href: a vehicle-merge copy's row link names the same car as its badge.
+      if (top === link) return { href, top: href }
+      return { href, top: top ? `${top.className || 'a'} ${top.getAttribute('href')}` : 'none' }
     })
   }, expected)
   expect(hits).toEqual(expected.map((href) => ({ href, top: href })))
