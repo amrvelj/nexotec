@@ -135,7 +135,11 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await doneFor.getByRole('button', { name: 'Als erledigt erfassen' }).click()
     await expect(doneFor).toBeHidden()
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
-    await main.getByRole('button', { name: 'Qualitätskontrolle' }).click()
+    // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
+    // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
+    const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+    await expect(mainButton).toHaveText('Qualitätskontrolle')
+    await mainButton.click()
     const check = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
     // The choice is a segmented control: a person clicks its label.
     await check.getByText('Nicht bestanden', { exact: true }).click()

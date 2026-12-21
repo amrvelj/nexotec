@@ -127,7 +127,11 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   })
 
   await step(page, testInfo, 'Er kontrolliert das Fahrzeug: bestanden', async () => {
-    await main.getByRole('button', { name: 'Qualitätskontrolle' }).click()
+    // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
+    // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
+    const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+    await expect(mainButton).toHaveText('Qualitätskontrolle')
+    await mainButton.click()
     const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
     await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
     await expect(dialog).toBeHidden()

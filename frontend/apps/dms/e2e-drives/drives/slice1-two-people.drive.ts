@@ -142,7 +142,9 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     // Check 28: both clocks on the work have their end, the technician's and his own.
     await expect(main.getByText(/^Claude Werkstatt · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}–\d{2}:\d{2} · \d+ min$/)).toBeVisible()
     await expect(main.getByText(/^Claude Geschäftsführer · \d{2}\.\d{2}\.\d{4} \d{2}:\d{2}–\d{2}:\d{2} · \d+ min$/)).toBeVisible()
-    await main.getByRole('button', { name: 'Qualitätskontrolle' }).click()
+    // KAN-1272: the step is about the «Arbeit & Zeit» tab just opened, so the drive presses the tab's
+    // own «Qualitätskontrolle» (the header's filled button has the same name since KAN-1173).
+    await main.getByTestId('quality-check-open').click()
     const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
     await expect(dialog.getByText('Sie haben an diesem Auftrag gearbeitet. Mit einem Grund kontrollieren Sie ihn selbst; die Kontrolle wird als «Selbstkontrolle» angezeigt, mit Grund, Name und Zeit.')).toBeVisible()
   })
