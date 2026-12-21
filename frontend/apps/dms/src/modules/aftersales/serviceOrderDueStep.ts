@@ -9,12 +9,15 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  * earliest open step of the road wins:
  *
  * 1. «Antwort erfassen» while any group waits for the customer's answer: the server's
- *    `waitingForAnswer` (a group in «Wartet auf Antwort»), and — KAN-1273 — a live group not
- *    stopped that is still a draft: it has no answer yet and D8 takes one (`answers._ANSWERABLE`),
- *    so the answer is the earliest open step, as the «Verrechnung» hold list says. The chip
- *    «Wartet auf Antwort» stays the server's and counts waiting groups only. Before it, an open order without a group that can take one leads with «Gruppe hinzufügen» — the server's
- *    `hasAnswerableJob`, which the row menu reads too (KAN-950, KAN-1136; D8 lists the groups not
- *    stopped, and a group without a position can take an answer, check 150);
+ *    `waitingForAnswer` (a group in «Wartet auf Antwort»), and — KAN-1273 — while no group is
+ *    accepted yet and a live group not stopped is still a draft (a new order): it has no answer,
+ *    D8 takes one (`answers._ANSWERABLE`), and the server holds «Rechnungsbereit» for exactly that
+ *    («Keine Gruppe ist angenommen», `billing.py`). A draft added once a group is accepted does not
+ *    hold the road, as the server does not hold billing for it. The chip «Wartet auf Antwort»
+ *    stays the server's and counts waiting groups only. Before it, an open order without a group
+ *    that can take one leads with «Gruppe hinzufügen» — the server's `hasAnswerableJob`, which
+ *    the row menu reads too (KAN-950, KAN-1136; D8 lists the groups not stopped, and a group
+ *    without a position can take an answer, check 150);
  * 2. «Fahrzeug ist da» before the car was received — the order has no stay yet. A car that came
  *    and left (an order taken back from «Rechnungsbereit» after the handover, KAN-964) was
  *    received: the server's review counts any stay (`_car_not_received`), so the road goes on;
@@ -44,12 +47,17 @@ export function dueStep(order: ServiceOrderRead): DueStep {
 }
 
 /**
- * KAN-1273: a group has no answer yet — the server says one waits, or a live group not stopped is
- * still a draft. `order.jobs` holds the live groups only (removed ones are `removedJobs`).
+ * KAN-1273: the customer's answer is the step that is due — a group waits for it (the server's
+ * `waitingForAnswer`), or no live group is accepted yet and one not stopped is still a draft. The
+ * second half mirrors the server's «Rechnungsbereit» hold «Keine Gruppe ist angenommen»; a draft
+ * beside an accepted group is not held by the server and does not lead here either.
+ * `order.jobs` holds the live groups only (removed ones are `removedJobs`).
  */
 export function answerOpen(order: ServiceOrderRead): boolean {
   if (order.waitingForAnswer) return true
-  return order.jobs.some((job) => !job.stopped && (job.answerState === 'draft' || job.answerState === 'waiting'))
+  const live = order.jobs.filter((job) => !job.stopped)
+  if (live.some((job) => job.answerState === 'accepted')) return false
+  return live.some((job) => job.answerState === 'draft')
 }
 
 /**

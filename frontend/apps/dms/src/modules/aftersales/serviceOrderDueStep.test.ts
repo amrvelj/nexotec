@@ -38,6 +38,13 @@ describe('dueStep (KAN-1173)', () => {
     expect(dueStep({ ...base, jobs: [...base.jobs, stoppedDraft] })).toBe('arrival')
   })
 
+  it('a draft added beside an accepted group does not hold the road (the server holds no billing for it)', () => {
+    const base = order({ waitingForAnswer: false, stay: HERE, qualityCheckRefusal: 'service_order_check_passed_holds' })
+    const added = { ...base.jobs[0], id: 'job-added', answerState: 'draft' as const }
+    expect(dueStep({ ...base, jobs: [...base.jobs, added] })).toBe('readyForBilling')
+    expect(dueStep({ ...base, qualityCheckRefusal: null, jobs: [...base.jobs, added] })).toBe('qualityCheck')
+  })
+
   it('every answer in, the car not here: «Fahrzeug ist da»', () => {
     expect(dueStep(order({ waitingForAnswer: false, stay: null }))).toBe('arrival')
   })

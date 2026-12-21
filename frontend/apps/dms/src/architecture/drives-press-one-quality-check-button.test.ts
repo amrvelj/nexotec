@@ -14,10 +14,11 @@ import { fileURLToPath } from 'node:url'
 //
 // A drive presses one of them on purpose: the header's filled button
 // (`[data-record-header] button[data-variant="filled"]`, its text asserted) or the tab's by its test
-// id. This test refuses the ambiguous locator in any drive.
+// id. This test refuses the ambiguous locator in any drive: a button found by the name alone, in
+// any quoting, with or without `exact`, or by a pattern for the name.
 
 const DRIVES = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'e2e-drives', 'drives')
-const AMBIGUOUS = /getByRole\(\s*'button'\s*,\s*\{\s*name:\s*'Qualitätskontrolle'\s*\}\s*\)/
+const AMBIGUOUS = /getByRole\(\s*['"`]button['"`]\s*,\s*\{[^}]*name:\s*(['"`]Qualitätskontrolle['"`]|\/[^/]*Qualitätskontrolle[^/]*\/)/
 
 describe('drives press one «Qualitätskontrolle» on purpose (KAN-1272)', () => {
   const files = readdirSync(DRIVES).filter((name) => name.endsWith('.drive.ts'))
