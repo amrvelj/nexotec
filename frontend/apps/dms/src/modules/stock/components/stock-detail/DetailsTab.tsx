@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
 import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
 import { HostConfigurationCard } from '../../../vehicle'
@@ -21,10 +21,15 @@ import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
-import type { ConfigurationRead, StockItemRead, ValuationRead, VehicleMdmDetailRead } from '../../../../api/types'
+import type { ConfigurationRead, StockItemRead, VehicleMdmDetailRead } from '../../../../api/types'
+import { isTradeInCar } from './tradeIn'
+import { useCarReadings } from './useCarReadings'
 import { purchaseBooked } from '../stockRowMenu'
 
-export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
+/** KAN-1265: `editEffectivePrice` is the car page's «Preis ändern» — until
+ * the price-in-place card (a later pull request), it opens this tab's
+ * Effektivpreis in its inline editor. */
+export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration' | 'editEffectivePrice'
 
 interface DetailsTabProps {
   item: StockItemRead
@@ -71,11 +76,6 @@ interface DetailsTabProps {
     vin?: string
     additionalCosts?: string
   }) => Promise<void>
-}
-
-/** KAN-1065: a trade-in's pipeline item — its contract's trade-in (`…:trade_in`) or its VIN. */
-function isTradeInItem(item: StockItemRead): boolean {
-  return item.pipelineRef?.endsWith(':trade_in') === true || item.tradeInVin != null
 }
 
 /** KAN-920: a price edit stopped on screen — its sentence is said at the field. */
@@ -158,6 +158,7 @@ export function DetailsTab({
   const reservedReasonId = useId()
   const queryClient = useQueryClient()
   const attachConfiguration = useAttachConfiguration(item)
+  const effectivePriceRef = useRef<HTMLSpanElement>(null)
 
   // KAN-571 — the row menu's actions that open this tab's own dialogs.
   useEffect(() => {
@@ -165,7 +166,13 @@ export function DetailsTab({
     onRequestedActionHandled?.()
     const booked = purchaseBooked(item)
     const onStockNow = item.leftStockAt == null
-    if (requestedAction === 'recordPurchase' && canRecordPurchase && !booked && onStockNow) {
+    if (requestedAction === 'editEffectivePrice') {
+      // The kit's inline editor opens from its value (a button by keyboard and
+      // pointer alike); it is pressed for the user and brought into view.
+      const value = effectivePriceRef.current?.querySelector<HTMLElement>('[data-inline-editable]')
+      value?.scrollIntoView?.({ block: 'center' })
+      value?.click()
+    } else if (requestedAction === 'recordPurchase' && canRecordPurchase && !booked && onStockNow) {
       setPurchaseDialogOpen(true)
     } else if (requestedAction === 'stornoPurchase' && canRecordPurchase && onPurchaseStornoed && booked && onStockNow) {
       setStornoDialogOpen(true)
@@ -196,38 +203,12 @@ export function DetailsTab({
     editConfiguration(configuration, () => setPurchaseDialogOpen(true))
   }
 
-  // KAN-1065 — a pipeline item has no first registration, km or VIN of its
-  // own before its purchase (ADR-045): its configuration is the car's
-  // technical record, and a trade-in's VIN is the one its contract holds.
-  // The item's own values win once set. The query shares the card's cache.
-  const configurationQuery = useQuery({
-    queryKey: ['configuration', item.configurationId],
-    queryFn: () => api.get<ConfigurationRead>(`/configurations/${item.configurationId}`),
-    enabled: item.configurationId != null && (item.firstRegistrationDate == null || item.odometerKm == null),
-  })
+  // KAN-1065 — a pipeline item's first registration and km come from its
+  // configuration or a trade-in's valuation (one reading with the car page's
+  // key facts, KAN-1265).
+  const { firstRegistrationDate, odometerKm } = useCarReadings(item)
   // KAN-950: a bought car's record holds its readings; the stock odometer is checked against them too.
   const lastKnownMileage = useLastKnownMileage(item.vehicleId, item.odometerKm)
-  // A trade-in confirmed without a configuration brings its car in its valuation (the item's
-  // `valuationRef`, ADR-074): that is where its first registration and km stand. A refused read
-  // (no valuation access) leaves «—».
-  const fromConfiguration = {
-    firstRegistrationDate: configurationQuery.data?.firstRegistrationDate ?? null,
-    mileageKm: configurationQuery.data?.mileageKm ?? null,
-  }
-  const valuationQuery = useQuery({
-    queryKey: ['valuation', item.valuationRefId],
-    queryFn: () => api.get<ValuationRead>(`/valuations/${item.valuationRefId}`),
-    enabled:
-      isTradeInItem(item) &&
-      item.valuationRefId != null &&
-      (item.configurationId == null || configurationQuery.isFetched) &&
-      ((item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate) == null ||
-        (item.odometerKm ?? fromConfiguration.mileageKm) == null),
-    retry: false,
-  })
-  const firstRegistrationDate =
-    item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate ?? valuationQuery.data?.vehicleFirstRegistration ?? null
-  const odometerKm = item.odometerKm ?? fromConfiguration.mileageKm ?? valuationQuery.data?.mileage ?? null
   // KAN-949: the car's vehicle record is named by its number (F-000004) and opens it — never its
   // raw id. Vehicle's own read, the Vehicle 360's cache key; a refused or failed read still links.
   const vehicleQuery = useQuery({
@@ -237,7 +218,7 @@ export function DetailsTab({
     retry: false,
   })
   const shownVin = item.vin ?? item.tradeInVin ?? null
-  const isTradeIn = isTradeInItem(item)
+  const isTradeIn = isTradeInCar(item)
   const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
     item.effectivePrice != null
       ? { kind: 'effective', amount: item.effectivePrice }
@@ -411,21 +392,23 @@ export function DetailsTab({
             />
           </KeyValueRow>
           <KeyValueRow label={t('stockDetail.commercial.effectivePrice')}>
-            <InlineEditField
-              value={item.effectivePrice != null ? formatCurrencyChf(Number(item.effectivePrice)) : ''}
-              editValue={item.effectivePrice ?? ''}
-              isEmpty={item.effectivePrice == null}
-              emptyLabel={t('common.notSet')}
-              editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
-              // KAN-923: an empty editable price shows its action, never a blank.
-              emptyAction={t('stockDetail.commercial.enterPrice')}
-              onSave={savePrice('effectivePrice')}
-              renderEditor={chfEditor}
-              describeError={describeError}
-              isConflict={isStaleVersion}
-              onReload={onReload}
-              reloadLabel={reloadLabel}
-            />
+            <span ref={effectivePriceRef} data-testid="stock-detail-effective-price">
+              <InlineEditField
+                value={item.effectivePrice != null ? formatCurrencyChf(Number(item.effectivePrice)) : ''}
+                editValue={item.effectivePrice ?? ''}
+                isEmpty={item.effectivePrice == null}
+                emptyLabel={t('common.notSet')}
+                editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
+                // KAN-923: an empty editable price shows its action, never a blank.
+                emptyAction={t('stockDetail.commercial.enterPrice')}
+                onSave={savePrice('effectivePrice')}
+                renderEditor={chfEditor}
+                describeError={describeError}
+                isConflict={isStaleVersion}
+                onReload={onReload}
+                reloadLabel={reloadLabel}
+              />
+            </span>
           </KeyValueRow>
         </OverviewCard>
 

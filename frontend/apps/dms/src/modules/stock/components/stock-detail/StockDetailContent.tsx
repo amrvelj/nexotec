@@ -7,13 +7,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Loader } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DetailHeader, DetailTabs, StockConditionBadge, StockLifecycleBadge, StockReservationBadge, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
+import { DetailHeader, DetailTabs, typography, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { translatedStockConditionLabel, translatedStockLifecycleLabel, translatedStockReservationLabel } from '../../stockOptions'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
+import { CarHero } from './CarHero'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
@@ -106,12 +106,12 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     enabled: Boolean(id),
   })
 
-  // KAN-63 — the breadcrumb must show the same human-readable label the
-  // header's own <DetailHeader title> already renders (vehicleLabel),
-  // never the raw route param — that used to leak the UUIDv7 primary key
-  // into the most prominent chrome on the page.
+  // KAN-63 — the breadcrumb names the car by a human-readable label, never
+  // the raw route param (that used to leak the UUIDv7 primary key into the
+  // most prominent chrome on the page). KAN-1265 (the design board): its
+  // last segment is the S-number; the car's name is the hero's heading.
   useSetBreadcrumb(
-    embedded ? null : [{ label: t('stockList.title'), href: '/stock' }, itemQuery.data?.vehicleLabel ?? t('stockDetail.header.stockFallback')]
+    embedded ? null : [{ label: t('stockList.title'), href: '/stock' }, itemQuery.data?.stockNumber ?? t('stockDetail.header.stockFallback')]
   )
   const ledgerQuery = useQuery({
     queryKey: ['stock-item', id, 'ledger-entries'],
@@ -336,36 +336,20 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* KAN-1265: the board's «Zuletzt geändert» sits right of the breadcrumb; the kit's
+          topbar takes no text there, so it heads the page on the right. The item's own
+          last write (`updatedAt`): its photos, listing and Wagenbuch are written elsewhere. */}
+      <div
+        data-testid="stock-last-changed"
+        style={{ alignSelf: 'flex-end', fontSize: typography.meta.size, color: typography.meta.color }}
+      >
+        {t('stockDetail.hero.lastChanged', { date: formatDate(item.updatedAt, locale) })}
+      </div>
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={<Warehouse size={24} />}
         title={item.vehicleLabel}
         businessKey={item.vin ? `${item.stockNumber} · ${item.vin}` : item.stockNumber}
-        badges={
-          <>
-            {/* KAN-1129 (ADR-361): the car's current Kontrollschild in the group's register, shown where the car is. */}
-            {item.plate && (
-              <span
-                data-testid="stock-header-plate"
-                aria-label={`${t('stockDetail.header.currentPlate')} ${item.plate}`}
-                title={t('stockDetail.header.currentPlate')}
-              >
-                <Badge tone="slate">{item.plate}</Badge>
-              </span>
-            )}
-            <StockConditionBadge condition={item.condition} label={translatedStockConditionLabel(t, item.condition)} />
-            {leftStockDate ? (
-              <Badge tone="slate" dot>
-                {t('stockDetail.leftStock.badge', { date: leftStockDate })}
-              </Badge>
-            ) : (
-              <>
-                <StockLifecycleBadge status={item.lifecycleStatus} label={translatedStockLifecycleLabel(t, item.lifecycleStatus)} />
-                <StockReservationBadge state={item.reservationState} label={translatedStockReservationLabel(t, item.reservationState)} />
-              </>
-            )}
-          </>
-        }
         alternativeAction={rowMenu.alternative}
         primaryAction={rowMenu.primary}
         overflowActions={rowMenu.overflow}
@@ -376,6 +360,10 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           {createError}
         </Alert>
       )}
+
+      {/* KAN-1265: the drawn top — hero and sale price box — always visible above the tabs.
+          The badges moved here from the header; its actions stay (ADR-061, KAN-571). */}
+      <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined} />
 
       <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
 
