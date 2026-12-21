@@ -31,14 +31,16 @@ interface Row {
   id: string;
   status: string;
   km: number;
+  model: string;
 }
 
 const columns: GridColumnDef<Row>[] = [
   { id: "id", header: "NUMÉRO", cell: ({ row }) => row.original.id },
   { id: "status", header: "STATUT", cell: ({ row }) => row.original.status, meta: { columnLabel: "Statut" } },
   { id: "km", header: "KM", cell: ({ row }) => row.original.km, meta: { align: "right" } },
+  { id: "model", header: "MODÈLE", cell: ({ row }) => row.original.model },
 ];
-const ROWS: Row[] = [{ id: "S-1", status: "new", km: 10 }];
+const ROWS: Row[] = [{ id: "S-1", status: "new", km: 10, model: "Golf" }];
 const STATUS: FilterFieldDef = {
   id: "status",
   label: "Statut",
@@ -47,13 +49,16 @@ const STATUS: FilterFieldDef = {
   options: [
     { value: "new", label: "Neuf" },
     { value: "used", label: "Occasion" },
+    { value: "demo", label: "Démo" },
   ],
 };
 const KM: FilterFieldDef = { id: "km", label: "km", type: "number", conditions: ["atLeast", "atMost", "between"] };
-const FIELDS = [STATUS, KM];
+const MODEL: FilterFieldDef = { id: "model", label: "Modèle", type: "text", conditions: ["contains"] };
+const FIELDS = [STATUS, KM, MODEL];
 
-function Grid({ onSort, start = [] }: { onSort: (s: SortSpec[]) => void; start?: FilterPredicate[] }) {
+function Grid({ onSort, start = [], seen }: { onSort: (s: SortSpec[]) => void; start?: FilterPredicate[]; seen?: (p: FilterPredicate[]) => void }) {
   const [predicates, setPredicates] = useState<FilterPredicate[]>(start);
+  seen?.(predicates);
   const [sort, setSort] = useState<SortSpec[]>([]);
   const headingFilters: HeadingFilters = {
     columnIds: new Set(FIELDS.map((f) => f.id)),
@@ -100,12 +105,13 @@ function Grid({ onSort, start = [] }: { onSort: (s: SortSpec[]) => void; start?:
 
 function renderGrid(start?: FilterPredicate[]) {
   const onSort = vi.fn();
+  let latest: FilterPredicate[] = [];
   render(
     <MantineProvider theme={testTheme}>
-      <Grid onSort={onSort} start={start} />
+      <Grid onSort={onSort} start={start} seen={(p) => (latest = p)} />
     </MantineProvider>,
   );
-  return { onSort };
+  return { onSort, filters: () => latest };
 }
 
 const heading = (name: string) => screen.getByRole("columnheader", { name: new RegExp(`^${name}`) });
@@ -156,11 +162,27 @@ describe("DataGrid — a heading's filter sign (KAN-1204 PR 3d)", () => {
     expect(document.activeElement).toBe(sign);
   });
 
-  it("puts the sign at the edge opposite the heading text", () => {
+  it("follows every edit while open: a set keeps each value ticked, a text takes every letter (review of 15617d6)", async () => {
+    const user = userEvent.setup();
+    const { filters } = renderGrid();
+    await user.click(screen.getByRole("button", { name: "Filtrer, trier, masquer : Statut" }));
+    for (const value of ["Neuf", "Occasion", "Démo"]) await user.click(await screen.findByRole("checkbox", { name: value }));
+    expect(["Neuf", "Occasion", "Démo"].map((v) => (screen.getByRole("checkbox", { name: v }) as HTMLInputElement).checked)).toEqual([true, true, true]);
+    expect(filters().find((p) => p.fieldId === "status")?.values).toEqual(["new", "used", "demo"]);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Filtrer, trier, masquer : MODÈLE" }));
+    await user.type(await screen.findByRole("textbox", { name: "Modèle contient" }), "golf");
+    expect((screen.getByRole("textbox", { name: "Modèle contient" }) as HTMLInputElement).value).toBe("golf");
+    expect(filters().find((p) => p.fieldId === "model")?.value).toBe("golf");
+  });
+
+  it("puts the sign at the edge opposite the heading text, with room for it there", () => {
     renderGrid();
     const left = within(heading("STATUT")).getByRole("button") as HTMLElement;
     const right = within(heading("KM")).getByRole("button") as HTMLElement;
     expect([left.style.right, left.style.left]).toEqual(["3px", ""]);
     expect([right.style.left, right.style.right]).toEqual(["0px", ""]);
+    expect(heading("STATUT").style.paddingRight).toContain("19px");
+    expect(heading("KM").style.paddingLeft).toContain("19px");
   });
 });

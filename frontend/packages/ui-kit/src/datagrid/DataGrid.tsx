@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Popover } from "@mantine/core";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -362,12 +362,8 @@ export function DataGrid<T>({
 
   // KAN-1158 — the header cells are memoised: what they call back through is
   // stable, reading the caller's latest `onSortChange`, layout and selection.
-  const latest = useRef({ onSortChange, columnLayout, onColumnLayoutChange, toggleAll: () => {}, headingFilters });
+  const latest = useRef({ onSortChange, columnLayout, onColumnLayoutChange, toggleAll: () => {} });
   const sortChange = useCallback((next: SortSpec[]) => latest.current.onSortChange(next), []);
-  const renderFilterEditor = useCallback(
-    (columnId: string, onClose: () => void) => latest.current.headingFilters?.renderEditor(columnId, onClose) ?? null,
-    [],
-  );
   const resizeTo = useCallback((columnId: string, width: number) => {
     const { columnLayout: layout, onColumnLayoutChange: change } = latest.current;
     if (layout && change) change(resizeColumn(layout, columnId, width));
@@ -415,7 +411,7 @@ export function DataGrid<T>({
     if (!selection) return;
     selection.onSelectionChange(allSelected ? new Set() : new Set(allLoadedIds));
   };
-  latest.current = { onSortChange, columnLayout, onColumnLayoutChange, toggleAll, headingFilters };
+  latest.current = { onSortChange, columnLayout, onColumnLayoutChange, toggleAll };
   const toggleOne = (id: string) => {
     if (!selection) return;
     const next = new Set(selection.selectedIds);
@@ -513,6 +509,9 @@ export function DataGrid<T>({
             same semantics/accessibility without that conflict, the
             standard pattern for a virtualized table. */}
         <div role="table" aria-label={ariaLabel} aria-rowcount={total ?? rows.length} style={{ width: "100%", minWidth: tableMinWidth }}>
+          {/* The open heading editor reads the caller's latest filters through this context, so it
+              follows every edit while the memoised headings re-render only for what they show. */}
+          <HeadingFiltersContext.Provider value={headingFilters}>
           <div role="rowgroup" style={{ position: "sticky", top: 0, zIndex: 2 }}>
             {table.getHeaderGroups().map((headerGroup) => (
               <div role="row" key={headerGroup.id} style={{ display: "flex" }}>
@@ -562,13 +561,13 @@ export function DataGrid<T>({
                       onResize={columnLayout && onColumnLayoutChange ? resizeTo : undefined}
                       filterSignLabel={signLabel}
                       filtered={filtered}
-                      renderFilterEditor={renderFilterEditor}
                     />
                   );
                 })}
               </div>
             ))}
           </div>
+          </HeadingFiltersContext.Provider>
           {/* KAN-917: while loading, the rowgroup is as tall as its skeleton rows — at the
            * virtualizer's 0 px they hung in an empty band the user read as a blank grid. */}
           <div
@@ -767,7 +766,6 @@ const HeaderCell = memo(function HeaderCell({
   onResize,
   filterSignLabel,
   filtered,
-  renderFilterEditor,
 }: {
   columnId: string;
   label: ReactNode;
@@ -799,7 +797,6 @@ const HeaderCell = memo(function HeaderCell({
   filterSignLabel?: string;
   /** The column holds a filter: the heading is marked. */
   filtered: boolean;
-  renderFilterEditor: (columnId: string, onClose: () => void) => ReactNode;
 }) {
   const headingRef = useRef<HTMLSpanElement>(null);
   const cellRef = useRef<HTMLDivElement>(null);
@@ -921,13 +918,22 @@ const HeaderCell = memo(function HeaderCell({
           label={filterSignLabel}
           filtered={filtered}
           side={align === "right" ? "left" : "right"}
-          renderEditor={renderFilterEditor}
         />
       )}
       {onResize && <ResizeHandle onResizeEnd={(resized) => onResize(columnId, resized)} />}
     </div>
   );
 });
+
+/** The grid's `headingFilters`, for the open heading editor alone (its only reader). */
+const HeadingFiltersContext = createContext<HeadingFilters | undefined>(undefined);
+
+/** The caller's editor for a column, re-rendered with every change of the caller's filters (the
+ * heading around it is memoised, KAN-1158). */
+function HeadingEditor({ columnId, onClose }: { columnId: string; onClose: () => void }) {
+  const headingFilters = useContext(HeadingFiltersContext);
+  return <>{headingFilters?.renderEditor(columnId, onClose) ?? null}</>;
+}
 
 /**
  * A heading's slim filter sign (ADR-377 (2); the drawing's `gfb`): at the edge opposite the heading
@@ -940,13 +946,11 @@ function FilterSign({
   label,
   filtered,
   side,
-  renderEditor,
 }: {
   columnId: string;
   label: string;
   filtered: boolean;
   side: "left" | "right";
-  renderEditor: (columnId: string, onClose: () => void) => ReactNode;
 }) {
   const [opened, setOpened] = useState(false);
   const signRef = useRef<HTMLButtonElement>(null);
@@ -1000,7 +1004,7 @@ function FilterSign({
         }}
         style={{ padding: spacing.sm }}
       >
-        {renderEditor(columnId, close)}
+        <HeadingEditor columnId={columnId} onClose={close} />
       </Popover.Dropdown>
     </Popover>
   );
