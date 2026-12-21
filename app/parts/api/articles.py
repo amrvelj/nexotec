@@ -180,6 +180,11 @@ def price_changes(items: list[PartsArticlePricesWrite]) -> list[article_prices.L
             location_id=item.location_id,
             prices={kind: getattr(item, name) for name, kind in _PRICE_FIELDS.items() if name in item.model_fields_set},
             entered=item.entered,
+            entered_per_kind={
+                kind: said
+                for kind, said in ((PriceKind.LIST, item.list_price_entered), (PriceKind.MANUAL, item.manual_price_entered))
+                if said is not None
+            },
         )
         for item in items
     ]

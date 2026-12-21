@@ -214,5 +214,10 @@
     "belowLast": "Inférieur au dernier relevé connu de {{last}}.",
     "confirmLower": "Oui, reprendre {{km}}",
     "confirmMissing": "Confirmez le relevé inférieur ou corrigez-le."
+  },
+  "discardQuestion": {
+    "title": "Abandonner les saisies ?",
+    "discard": "Abandonner",
+    "keep": "Continuer la saisie"
   }
 }

@@ -214,5 +214,10 @@
     "belowLast": "Inferiore all'ultima lettura nota di {{last}}.",
     "confirmLower": "Sì, riprendere {{km}}",
     "confirmMissing": "Confermi la lettura inferiore o la corregga."
+  },
+  "discardQuestion": {
+    "title": "Scartare i dati inseriti?",
+    "discard": "Scarta",
+    "keep": "Continua a modificare"
   }
 }
