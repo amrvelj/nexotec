@@ -9,10 +9,16 @@ paths:
   - "tests/parts/tally/purchases.py"
   - "tests/parts/tally/money.py"
   - "alembic/versions/parts/6f14c6c111ef_*.py"
+  - "app/parts/api/without_order.py"
+  - "app/parts/schemas/without_order.py"
+  - "alembic/versions/parts/9d4f1b7e2c63_*.py"
+  - "frontend/apps/dms/src/modules/parts/pages/WithoutOrderListPage*"
+  - "frontend/apps/dms/src/modules/parts/components/WriteOffDialog*"
+  - "frontend/apps/dms/src/modules/parts/components/withoutOrderRowMenu.tsx"
 ---
 <!-- Maintainer note. KAN-1006 PR-1 (2026-12-12): ADR-356 under ADR-259, ADR-273, ADR-274 (6),
 ADR-275, ADR-277. Split from parts.md for its budget; the slice page's sections 3.5, 3.6, 3.11, 6
-are binding. -->
+are binding. Last verified against main@e3ef324 (2026-12-21). -->
 
 # A part bought for an order (Parts' side)
 
@@ -46,5 +52,5 @@ are binding. -->
   `parts.public`, reader `NexotecPurchases` over `purchase_places`), the money tally in
   `tests/parts/tally/money.py` — pieces with no price counted as such, compared to the Rappen.
 - **Each call commits or rolls back on the session handed in, replays included; most refusals leave
-  the rollback to the caller** (the car refusal rolls back itself, in «Bestellt» and in `assign_to_purpose`) — the order's bridge (KAN-1006 PR-3) rolls back on a refusal and
-  hands Parts a session of its own (ADR-047).
+  the rollback to the caller** (the car refusal rolls back itself, in «Bestellt» and in `assign_to_purpose`) — the order's bridge (KAN-1006 PR-3, **not built**: nothing outside `app/parts` calls
+  `order_for_purposes` yet) is to roll back on a refusal and hand Parts a session of its own (ADR-047).

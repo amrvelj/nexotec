@@ -8,7 +8,7 @@ paths:
 ---
 <!-- Maintainer note. Split out of planning.md by KAN-1044 (drift audit 2026-12-07, the byte budget): the S7
 screen (KAN-808 PR-2) and the planner page (KAN-809; ADR-231). The context's rules stay in planning.md.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Planning's screens: S7 resources and the planner page
 
@@ -25,7 +25,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - **Built (KAN-809; ADR-231): the planner page** `/planner` (`modules/planning`, sidebar «Planer» with
   `aftersales`), PL1: one Europe/Zurich day of one location (both in the URL), a row per person and per
   workplace in the kit's `ResourceDayGrid`, off-duty hatched, «neu einplanen» in words. API
-  `api/bookings.py`, matrix row `planner` (ruling 180: aftersales and the manager read and write):
+  `api/bookings.py` (`aftersales` gate, then the Workshop read gate, ADR-348), matrix row `planner` (ruling 180: aftersales and the manager read and write):
   `GET …/planning/day` (bookings not released holding a resource of the location, overlapping the day;
   O6 or null), `PATCH …/bookings/{id}` (move, If-Match, `confirmedWarnings`), `POST …/bookings/{id}/release`,
   `POST …/blocks`. PL2 changes and releases only — work and slots are booked from the order (KAN-812;

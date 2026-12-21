@@ -15,10 +15,11 @@ paths:
   - "frontend/apps/dms/src/hooks/useAddressAutocompleteConfig.ts"
   - "frontend/apps/dms/src/architecture/address-autocomplete-never-reaches-the-api.test.ts"
   - "tests/platform/test_kan37_address_autocomplete.py"
+  - "frontend/apps/dms/src/modules/aftersales/components/ContactChooseDialog*"
 ---
 <!-- Maintainer note. PRD-Contacts v2.2 (FR-22 as amended by KAN-468); ADR-061 (as amended
 2026-10-30), ADR-101. Split out of contact.md by KAN-751 (2026-11-18) to keep it within its
-budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle-party.md. Last verified against main@ddd3bda (2026-12-07). -->
+budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle-party.md. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Contact screens
 
@@ -37,10 +38,14 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   `administrative_area_level_1` is discarded). Suggestions are restricted to the form's country,
   never persisted or logged; the picked address is written through the same POST/PATCH as a typed
   one. Off, the forms are unchanged.
-- **Refusals are said in the user's language** (`ui-i18n.md`): every one carries a
+- **Refusals are said in the user's language** (`ui-i18n-refusals.md`): every one carries a
   `details.reason`. A new one adds its key to `REASON_KEYS` (`utils/apiRefusal.ts`, said through
   `apiRefusalText`) and its four translations (the raising context's shard, `ui-i18n.md`) — `apiRefusal.test.ts` and
   `tests/test_frontend_knows_backend_refusals.py` fail otherwise. The merge and link surfaces
   (`MergeContactModal`, `shared/partyAllocationRefusal.ts`) map their own reasons first.
 - **Ruled, not built (ADR-380 (13)):** the short create form has the salutation at the top, not under
   «Weitere Angaben» (KAN-1206).
+- **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer and the
+  workshop order's parties (`aftersales/components/ContactChooseDialog.tsx`): number, name, postal code and locality
+  per row; «Keine Treffer» only once a search answered; its create path opens the Contacts module's own
+  `ContactCreateDialog`. Never hand-build another picker over `GET /contacts`.

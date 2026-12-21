@@ -20,7 +20,7 @@ paths:
 the Aftersales PRD page «Build slice 2 - parts, and the limit» (version 1.1 of 2026-12-05)
 https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593 and Dealer Administration, revision 1.3
 — binding; read the section behind a line before building against it. The area itself: `parts.md`.
-Last verified against main@943eb9a (2026-12-05). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Parts: settings, master data and the starting sets
 
@@ -42,7 +42,8 @@ Last verified against main@943eb9a (2026-12-05). -->
   keeps the key on every mapped write, so a bulk `UPDATE`, raw SQL or a migration that sets
   `name` sets `name_key` with `fold_name` itself), a decimal at its column's scale, every write
   under the Betrieb's lock (`services/locks.py`), audited, `If-Match`. API
-  `/v1/dealerships/{id}/parts/{units,article-groups,reasons}` behind `aftersales` alone, matrix row
+  `/v1/dealerships/{id}/parts/{units,article-groups,reasons}` behind `aftersales` alone (plus the Workshop read gate,
+  ADR-348), matrix row
   `parts_master_data`, Dealer Administration to the session guard. Migrations: chain `parts`.
 - **Nexotec ships no figure** (section 5). Two starting sets, each copied on
   `platform.module_entitlement.granted` for `aftersales`, **once ever per Betrieb and set** (marker
@@ -74,6 +75,6 @@ Last verified against main@943eb9a (2026-12-05). -->
   `parts.public` and registered in `app/checklist_registry.py` (ADR-266); P7's item keeps linking
   to `/administration/settings/parts`, the same rows.
 - **Ruled, not built (ADR-380 (11); Anto, 2026-12-12):** P7, the price basis of parts, is preset
-  «inkl. MwSt.» — the one exception to «Nexotec ships no figure» (KAN-1268). Whether either side can be
+  «inkl. MWST» — the one exception to «Nexotec ships no figure» (KAN-1268). Whether either side can be
   typed at each single price is open with Anto. (P7 no longer holds activation back: since KAN-1267 every
   setting item is a reminder.)

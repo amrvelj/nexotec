@@ -19,13 +19,13 @@ paths:
   - "frontend/apps/dms/src/hooks/useIdempotencyKey*"
 ---
 <!-- Maintainer note. UI/UX Specification (the one UI page), UI/UX Core Principles, ADR-076, ADR-161,
-ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@ddd3bda (2026-12-07). -->
+ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every screen) and the ui-* files. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Anything a user can see
 
 The failure these rules prevent is silent: a screen that works, passes review, and looks like it
-came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`) · `ui-forms.md` · `ui-detail.md` ·
-`ui-i18n.md` · `ui-formats.md` · `ui-shell.md`.
+came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` ·
+`ui-detail.md` · `ui-i18n.md` (refusals: `ui-i18n-refusals.md`) · `ui-formats.md` · `ui-shell.md`.
 
 ## Two binding references, in this order
 
@@ -81,5 +81,6 @@ which never names one of its own `pages/` and holds re-exports only (the build t
   `src/api/types.ts` derives every type from it, except the FRONTEND-ONLY `ApiErrorBody`. A shape
   the backend under-types is a commented `NARROWED` override in `types.ts`, never a hand-written
   interface. After a backend schema change: `make generate-frontend-types`, then commit the result.
-- Loaded data is fresh for 30 s (`api/queryClient.ts`); a screen following others' work live spreads `LIVE_QUERY`;
+- Loaded data is fresh for 30 s (`api/queryClient.ts`); a refusal is final, so no query retries a 403 or a
+  `TooManyPagesError` (the default retry, `shared/refusal.ts::retryUnlessRefused`; ADR-334); a screen following others' work live spreads `LIVE_QUERY`;
   a read sent as POST passes `{ readOnly: true }` (ADR-295, ADR-300).

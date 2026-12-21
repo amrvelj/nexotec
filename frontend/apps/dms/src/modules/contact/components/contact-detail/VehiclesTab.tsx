@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group } from '@mantine/core'
-import { CalendarX, Car, FileText, Plus, Warehouse } from 'lucide-react'
+import { CalendarX, Car, ExternalLink, FileText, Plus, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DataGrid, offeredPredicates, sortRowsInBrowser, ViewsAndFilters, type GridColumnDef } from '@nexotec/ui-kit'
+import { Badge, DataGrid, DG_CELL_LINK_CLASS, offeredPredicates, sortRowsInBrowser, ViewsAndFilters, type GridColumnDef } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
 import { VIN_LENGTH } from '../../../../utils/vin'
@@ -11,6 +11,7 @@ import { buildContactVehicleFilterFields, filterContactVehicles, translatedVehic
 import type { ContactVehicleRead } from '../../../../api/types'
 import { vehicleLabel } from './vehicleLabel'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useRowMenuLinkLabels } from '../../../../hooks/useRowMenuLinkLabels'
 import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
 import { useBrowserTabGrid } from './useBrowserTabGrid'
 import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../shared/partyPeriod'
@@ -23,6 +24,14 @@ import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../
 // KAN-1106: read whole (include_closed), so every column sorts and filters in the browser (the two
 // dates «ab» / «bis» a day, ADR-389) (ADR-338, ADR-158); filters and sort in the URL as `vehiclesFilters` and
 // `vehiclesSort`, saved views in the one control (ADR-058).
+// KAN-947 (FR-UI-05): a row opens the car's Vehicle 360 — the record it lives on now when a vehicle
+// merge kept this row as history (KAN-680) — and its row menu leads with «Fahrzeug öffnen», then
+// «In neuem Tab öffnen» and «Link kopieren». Every link inside a cell carries the kit's
+// `DG_CELL_LINK_CLASS`, so it wins over the row link (§ The Data Grid).
+function vehicleRowHref(row: Pick<ContactVehicleRead, 'vehicle' | 'mergedIntoVehicleId'>): string {
+  return `/vehicles/${row.mergedIntoVehicleId ?? row.vehicle.id}`
+}
+
 export function VehiclesTab({
   vehicles,
   loading,
@@ -49,6 +58,8 @@ export function VehiclesTab({
 }) {
   const { t } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const rowMenuLinkLabels = useRowMenuLinkLabels()
+  const navigate = useNavigate()
   const { density } = useUiPreferencesContext()
   const [endingId, setEndingId] = useState<string | null>(null)
   const [endError, setEndError] = useState<string | null>(null)
@@ -94,6 +105,7 @@ export function VehiclesTab({
                   has no contact; a contact-keyed route would be a second
                   ownership link competing with VehicleParty. */}
               <Link
+                className={DG_CELL_LINK_CLASS}
                 to={`/vehicles/${row.original.vehicle.id}?tab=specification`}
                 title={t('contactDetail.vehicles.specification')}
                 aria-label={t('contactDetail.vehicles.specification')}
@@ -103,6 +115,7 @@ export function VehiclesTab({
               </Link>
               {stockItem && (
                 <Link
+                  className={DG_CELL_LINK_CLASS}
                   to={`/stock/${stockItem.id}`}
                   title={t('contactDetail.vehicles.inStockTitle', { stockNumber: stockItem.stockNumber })}
                   style={{ display: 'inline-flex', color: 'inherit' }}
@@ -133,6 +146,7 @@ export function VehiclesTab({
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {label}
                 <Link
+                  className={DG_CELL_LINK_CLASS}
                   to={`/vehicles/${mergedIntoVehicleId}`}
                   title={t('contactDetail.vehicles.mergedIntoVehicleTitle')}
                   style={{ display: 'inline-flex', textDecoration: 'none' }}
@@ -167,7 +181,7 @@ export function VehiclesTab({
           return (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {label}
-              <Link to={`/contacts/${mergedIntoContactId}`} title={t('contactDetail.vehicles.mergedIntoTitle')} style={{ display: 'inline-flex', textDecoration: 'none' }}>
+              <Link className={DG_CELL_LINK_CLASS} to={`/contacts/${mergedIntoContactId}`} title={t('contactDetail.vehicles.mergedIntoTitle')} style={{ display: 'inline-flex', textDecoration: 'none' }}>
                 <Badge tone="slate">{t('contactDetail.vehicles.mergedInto')}</Badge>
               </Link>
             </span>
@@ -209,7 +223,7 @@ export function VehiclesTab({
                 // would otherwise collide.
                 <span key={`${party.contactId}-${party.role}`}>
                   {translatedVehiclePartyRoleLabel(t, party.role)}:{' '}
-                  <Link to={`/contacts/${party.contactId}`}>{party.displayName}</Link>
+                  <Link className={DG_CELL_LINK_CLASS} to={`/contacts/${party.contactId}`}>{party.displayName}</Link>
                   {party.effectiveFrom && isUpcoming({ effectiveFrom: party.effectiveFrom })
                     ? ` (${t('contactDetail.vehicles.upcoming', { date: formatDate(party.effectiveFrom, locale) })})`
                     : ''}
@@ -257,23 +271,31 @@ export function VehiclesTab({
         columns={columns}
         rows={rows}
         getRowId={(row) => row.id}
-        rowActions={
-          canEndEntry && onEndEntry
-            ? (row) =>
-                !row.mergedIntoContactId && !row.mergedIntoVehicleId && holdsNowOrLater(row)
-                  ? {
-                      destructive: [
-                        {
-                          label: t('contactDetail.vehicles.endEntry'),
-                          icon: <CalendarX size={16} />,
-                          onClick: () => void endEntry(row),
-                          disabled: endingId === row.id,
-                        },
-                      ],
-                    }
-                  : {}
-            : undefined
-        }
+        rowHref={vehicleRowHref}
+        linkComponent={Link}
+        rowMenuLinkLabels={rowMenuLinkLabels}
+        rowActions={(row) => ({
+          navigate: [
+            {
+              label: t('contactDetail.vehicles.openVehicle'),
+              icon: <ExternalLink size={16} />,
+              onClick: () => navigate(vehicleRowHref(row)),
+            },
+          ],
+          // KAN-583: «Eintrag beenden» only for a holding row the session may end.
+          ...(canEndEntry && onEndEntry && !row.mergedIntoContactId && !row.mergedIntoVehicleId && holdsNowOrLater(row)
+            ? {
+                destructive: [
+                  {
+                    label: t('contactDetail.vehicles.endEntry'),
+                    icon: <CalendarX size={16} />,
+                    onClick: () => void endEntry(row),
+                    disabled: endingId === row.id,
+                  },
+                ],
+              }
+            : {}),
+        })}
         sort={sort}
         onSortChange={grid.setSort}
         density={density}

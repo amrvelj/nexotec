@@ -35,20 +35,19 @@ paths:
 <!-- Maintainer note. ADR-060, ADR-092; UI/UX Core Principles (grids).
 Split out of ui.md by KAN-615 (2026-11-13); filters, views and URL state split out to
 ui-grid-filters.md by KAN-743 (2026-11-17), so a plain grid (a Contact 360 tab) loads only this.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Data grids
 
-Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`.
+Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; keys, row links, cut cells and widths: `ui-grid-keys.md`.
 
-- **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists, and a Betrieb's suppliers (T14, read whole), sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
+- **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists, a Betrieb's suppliers (T14) and purchases without an order (T11), Standorte, the Wagenbuch and Contact 360's tabs, each read whole, sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
   row; cursor-based lazy loading; maximum density; Shift + wheel scrolls horizontally.
 - **ADR-060** — every persisted field is available as a column; a documented subset is visible by
   default; a stored field that cannot be put on screen is a defect. A grid with a Columns panel
   passes `gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry)` to both `DataGrid` and the
-  panel — without a layout `DataGrid` renders every column
-  (`src/architecture/grid-default-column-layout.test.ts`, which accepts only a `const` bound to
-  that expression). `DataGrid` itself stays layout-agnostic: a grid without a panel shows every
-  column (ADR-092).
+  panel (`src/architecture/grid-default-column-layout.test.ts` accepts only a `const` bound to that
+  expression); `DataGrid` stays layout-agnostic: given no layout, as on a grid without a panel, it
+  renders every column (ADR-092).
 - Group stock is a scope switch, not a second grid with columns removed (`inventory.md`).

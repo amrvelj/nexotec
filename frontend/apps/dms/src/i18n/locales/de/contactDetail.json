@@ -181,6 +181,7 @@
     "mergedIntoVehicleTitle": "Bei einer Fahrzeugzusammenführung als Verlauf behalten — Fahrzeug öffnen",
     "upcoming": "ab {{date}}",
     "plannedNeverStarted": "Geplant, nie begonnen",
+    "openVehicle": "Fahrzeug öffnen",
     "endEntry": "Eintrag beenden",
     "endEntryError": "Der Eintrag konnte nicht beendet werden.",
     "allView": "Alle Fahrzeuge"

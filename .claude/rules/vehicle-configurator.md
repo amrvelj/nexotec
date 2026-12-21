@@ -33,10 +33,11 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/AddToPipelineButton.tsx"
   - "tests/vehicle/test_kan862_*.py"
   - "tests/vehicle/test_kan936_*.py"
+  - "tests/vehicle/test_kan1090_*.py"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises PRD-Configurator v1.4 (ADR-068…ADR-072,
 the host/mode matrix), ADR-041, ADR-083, ADR-114, ADR-121. Cut from vehicle.md by KAN-614 (2026-11-10)
-to the invariants. Last verified against main@ddd3bda (2026-12-07). -->
+to the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 
 # The configurator (PRD-Configurator v1.4; ADR-068 … ADR-072)
 
@@ -59,6 +60,9 @@ to the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   matrix rows: «record_configurations» (sales, aftersales, inventory) opens the write routes,
   «configurations» (sales, inventory) is needed for anything `build` — the role aftersales writes
   `record` only (403 `configuration_build_not_permitted`; Anto, «record only»).
+- `GET /v1/configurations/vehicle-link?vin=` answers the record a save will link, by the save's own rule
+  (`configuration.vehicle_linked_by_vin`; survivor of a merge; 404 for none or a non-VIN), gated like the
+  configuration writes (ADR-329, KAN-1090).
 
 ## Retention (Anto)
 A configuration no host ever took is deleted 30 days after creation; one a host took is kept for

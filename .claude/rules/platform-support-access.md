@@ -16,9 +16,12 @@ paths:
   - "frontend/apps/dms/src/pages/PlatformUsersPage*"
   - "frontend/apps/dms/src/pages/SupportSessionScreens*"
   - "frontend/apps/dms/src/layout/DmsShell.supportSession*"
+  - "app/platform/identity/services/support_session_grid.py"
+  - "tests/platform/test_kan1231_*.py"
+  - "tests/platform/test_kan947_*.py"
 ---
 <!-- Maintainer note. Dealer Administration D-A-05, D-A-24, FR-A-15, FR-A-17, FR-A-18; ADR-188, ADR-194, ADR-200.
-Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. Last verified against main@ddd3bda (2026-12-07). -->
+Cut from platform-users.md by KAN-221 PR-6 (2026-11-21), its budget being full. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Support access and platform staff (KAN-221)
 

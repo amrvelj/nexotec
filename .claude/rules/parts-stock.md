@@ -7,7 +7,7 @@ paths:
   - "alembic/versions/parts/99820a2ef694_*.py"
 ---
 <!-- Maintainer note. KAN-965 PR-1 (2026-12-13): ADR-363 under ADR-260 (6), ADR-274 (1)–(3),
-ADR-276. The slice page's section 3.4 is binding. -->
+ADR-276. The slice page's section 3.4 is binding. Last verified against main@e3ef324 (2026-12-21). -->
 
 # The shelf (stock row and journal)
 
