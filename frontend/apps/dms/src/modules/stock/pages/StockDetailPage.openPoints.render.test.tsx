@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import i18n from '../../../i18n'
@@ -307,7 +307,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(within(await screen.findByRole('status')).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('«Offerte erstellen» on the green line waits, loading, while the offer is being created; not for a contract', async () => {
+  it('«Offerte erstellen» on the green line waits, loading, while a deal is being created, the header\'s contract too', async () => {
     const user = userEvent.setup()
     install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/offers$/, handler: () => new Promise(() => {}) }] })
     renderPage()
@@ -318,13 +318,16 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     await waitFor(() => expect(step).toHaveAttribute('data-loading', 'true'))
     cleanup()
 
-    // The header's «Vertrag erstellen» in flight: the offer step does not spin for it.
+    // The header's «Vertrag erstellen» in flight: the offer step waits for it too, and sends nothing
+    // (the row menu's creatingDeal: one car, one deal at a time).
     const backend = install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/contracts$/, handler: () => new Promise(() => {}) }] })
     renderPage()
     const offer = within(await screen.findByRole('status')).getByRole('button', { name: 'Offerte erstellen' })
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.actions.createContract') }))
     await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts$/, 'POST')).toHaveLength(1))
-    expect(offer).not.toHaveAttribute('data-loading')
+    await waitFor(() => expect(offer).toHaveAttribute('data-loading', 'true'))
+    fireEvent.click(offer)
+    expect(backend.callsTo(/^\/sales\/offers$/, 'POST')).toHaveLength(0)
   })
 
   it('inside the offer workspace (embedded) the green line has no «Offerte erstellen»', async () => {

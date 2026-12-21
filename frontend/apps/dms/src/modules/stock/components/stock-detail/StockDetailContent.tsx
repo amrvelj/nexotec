@@ -374,7 +374,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           «Einkauf erfassen» and «Offerte erstellen» are the row menu's own actions (ADR-061),
           never disabled here (ADR-400 (3)): where the menu disables «Einkauf erfassen» (bought,
           left stock) its point or the whole box is gone, and «Offerte erstellen» waiting for a
-          offer being created is its own request in flight. Inside the offer workspace (`embedded`)
+          deal being created (offer or contract) is that request in flight, as the row menu's
+          `creatingDeal` makes both deal actions wait (one car, one deal at a time). Inside the offer workspace (`embedded`)
           no «Offerte erstellen»: it would leave it (ADR-059). */}
       <CarOpenPoints
         item={item}
@@ -386,7 +387,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         canPublish={canPublish}
         createOffer={
           !embedded && salesEntitled && rowMenu.alternative
-            ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating === 'offer' }
+            ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating !== null }
             : undefined
         }
       />

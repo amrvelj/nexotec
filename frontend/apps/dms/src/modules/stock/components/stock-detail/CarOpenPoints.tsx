@@ -30,8 +30,8 @@ export interface CarOpenPointsProps {
   onOpenPublishing?: () => void
   /** Whether the role may publish (`marketplace_publishing`). */
   canPublish: boolean
-  /** «Offerte erstellen» once nothing is open (`loading` while the offer is
-   * being created); absent where it may not be taken. */
+  /** «Offerte erstellen» once nothing is open (`loading` while a deal, offer or
+   * contract, is being created); absent where it may not be taken. */
   createOffer?: OpenPointAction
 }
 
