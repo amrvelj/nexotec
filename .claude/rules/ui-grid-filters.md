@@ -41,14 +41,17 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **The conditions ADR-377 (3) adds (KAN-1204):** a field's one filter may be a set (`in`: an enum's codes by commas, a
   text's values as a JSON array — a value may hold a comma; ≤ `MAX_SET_VALUES`), both bounds (`between`, inclusive; a date
   also `atLeast`/`atMost`, whole days in the session zone) or «Nur leere» (`isEmpty`: no value, or an empty text; offered
-  only on a mapped column that is nullable — never on a NOT NULL one, Anto «A», nor a worked-out expression); a set's
+  only on a mapped column that is nullable — never on a NOT NULL one, Anto «A», nor a worked-out one unless its spec names it in
+  `operators` and its builder or expression answers it, KAN-1287); a set's
   «(leer)» is its empty member (`EMPTY_SET_VALUE`, once, where «Nur leere» is offered). A bound drops a record without a
   value; `notEquals`/`isNot` keep it. A derived column's `filter_builder` is never asked for a set or a day bound — the
   layer composes them from its `equals`, `after` and `before` — and offers `isEmpty` only by naming it in `operators`.
-  **Applied, not yet served:** `grid_schema` leaves them out (`NOT_YET_SERVED`; an enum's set aside) until UIR-01 PR 3c's
+  **Applied, not yet served:** `grid_schema` leaves them out (`NOT_YET_SERVED`; an enum's set aside) until UIR-01 PR 3d's
   editor offers them and empties the set. The kit carries them since PR 3a/3b (`FilterPredicate.values`, a date's bounds as ISO
   days, `isEmpty` on every kind; the app's `listQueryFilter` sends each; ADR-397); the older `FilterBuilder` neither offers nor edits them
   (`builderConditionsForField`). The guard holds a field to what is served and the screen to it but `AWAITING_THE_EDITOR`.
+  The one editor is the kit's `FilterEditor` (labels `useFilterEditorLabels`; a column's own «Nur …» is
+  `FilterFieldDef.emptyLabel`); PR 3d puts it on the headings and «Filter» and serves the conditions.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
   KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; Vehicles since PR-3,

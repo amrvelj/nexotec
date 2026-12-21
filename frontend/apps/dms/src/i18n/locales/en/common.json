@@ -63,7 +63,15 @@
     "rowHeight": "Row height",
     "compact": "Compact",
     "roomy": "Roomy",
-    "columns": "Columns"
+    "columns": "Columns",
+    "ownViews": {
+      "actions": "Actions for “{{name}}”",
+      "defaultName": "{{name}}, default view",
+      "setDefault": "Set as default",
+      "unsetDefault": "Remove as default",
+      "delete": "Delete",
+      "deleteQuestion": "Delete view “{{name}}”?"
+    }
   },
   "viewsAndFilters": {
     "viewsHeading": "Views",
@@ -146,6 +154,31 @@
     "rangeFrom": "from",
     "rangeTo": "to",
     "invalidRange": "The first value must be less than or equal to the second."
+  },
+  "filterEditor": {
+    "close": "Close",
+    "back": "All fields",
+    "sort": "Sort",
+    "sortAscending": {
+      "text": "A to Z",
+      "number": "Smallest",
+      "date": "Oldest"
+    },
+    "sortDescending": {
+      "text": "Z to A",
+      "number": "Largest",
+      "date": "Newest"
+    },
+    "values": "Values",
+    "atLeast": "at least",
+    "atMost": "at most",
+    "rangeTo": "to",
+    "dateHint": "Date (DD.MM.YYYY) or just the year.",
+    "contains": "contains …",
+    "containsLabel": "{{field}} contains",
+    "onlyEmpty": "Empty only",
+    "removeFilter": "Remove filter",
+    "hideColumn": "Hide column"
   },
   "overlay": {
     "close": "Close"

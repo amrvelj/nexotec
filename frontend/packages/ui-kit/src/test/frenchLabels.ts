@@ -8,6 +8,7 @@ import type { ActionBarLabels } from '../datagrid/ActionBar'
 import type { FilterConditionLabels } from '../datagrid/filterPredicate'
 import type { DataGridLabels } from '../datagrid/DataGrid'
 import type { GridToolbarLabels } from '../datagrid/GridToolbar'
+import type { FilterEditorLabels } from '../datagrid/FilterEditor'
 
 // One template per condition, word order included (KAN-415).
 export const FR_CONDITION_LABELS: FilterConditionLabels = {
@@ -147,6 +148,40 @@ export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
     moveUp: (label) => `Monter ${label}`,
     moveDown: (label) => `Descendre ${label}`,
   },
+  ownViews: {
+    saveView: 'Enregistrer la vue',
+    namePlaceholder: 'Nom de la vue',
+    save: 'Enregistrer',
+    actions: (name) => `Actions pour « ${name} »`,
+    defaultName: (name) => `${name}, vue par défaut`,
+    setDefault: 'Définir par défaut',
+    unsetDefault: 'Ne plus utiliser par défaut',
+    delete: 'Supprimer',
+    deleteQuestion: (name) => `Supprimer la vue « ${name} » ?`,
+    cancel: 'Annuler',
+  },
+}
+
+export const FR_FILTER_EDITOR_LABELS: FilterEditorLabels = {
+  close: 'Fermer',
+  back: 'Tous les champs',
+  sort: 'Trier',
+  sortAscending: { text: 'A à Z', number: 'Plus petit', date: 'Plus ancien' },
+  sortDescending: { text: 'Z à A', number: 'Plus grand', date: 'Plus récent' },
+  values: 'Valeurs',
+  atLeast: 'au moins',
+  atMost: 'au plus',
+  rangeTo: 'à',
+  dateHint: 'Date (JJ.MM.AAAA) ou seulement l’année.',
+  invalidRange: 'La première valeur doit être inférieure ou égale à la seconde.',
+  contains: 'contient …',
+  containsLabel: (field) => `${field} contient`,
+  onlyEmpty: 'Seulement les vides',
+  emptyValue: '(vide)',
+  yes: 'Oui',
+  no: 'Non',
+  removeFilter: 'Retirer le filtre',
+  hideColumn: 'Masquer la colonne',
 }
 
 export const FR_DATA_GRID_LABELS: DataGridLabels = {

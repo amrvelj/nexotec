@@ -42,7 +42,7 @@ from typing import Any
 from sqlalchemy import ColumnElement, Integer, String, bindparam, case, func, literal, null, or_, select, type_coerce
 from sqlalchemy.orm import aliased
 
-from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.list_query import OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, grid_schema
 from app.core.text_collation import TextSortKey
 from app.core.types import UTCDateTime
 from app.platform.identity.models.support_session import SupportSession, SupportSessionEndedBy
@@ -167,6 +167,9 @@ SUPPORT_SESSION_COLUMNS: Registry = (
     ColumnSpec(
         "endedAt", None, "datetime", _L + "endedAt", default_visible=True,
         sort_column=_shown_end(_UNBOUND_NOW).label("grid_shown_end"), filter_builder=_unbound("endedAt"),
+        operators=OPERATORS_BY_TYPE["datetime"],
+        operators_reason="KAN-1287: every date condition, «Nur leere» included — a running session has no end "
+        "yet; the bound expression's IS NULL finds it",
     ),
 )
 
