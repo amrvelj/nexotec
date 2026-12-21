@@ -101,3 +101,14 @@ describe('VehiclesListPage — a Wechselschild is informational, never a warning
     expect(screen.queryByTestId('plate-picker-conflict')).not.toBeInTheDocument()
   })
 })
+
+// KAN-947 (step 4) — the status and the catalogue match are the kit's pills, as everywhere else,
+// never the square upper-case Mantine badge.
+describe('Vehicles list — the status column is the kit pill (KAN-947)', () => {
+  it('renders «Aktiv» as a kit badge, not a Mantine one', async () => {
+    renderAt('/vehicles')
+    const statuses = await screen.findAllByText(i18n.t('vehiclesList.status.active'))
+    expect(statuses).toHaveLength(FLEET.length)
+    for (const status of statuses) expect(status.closest('.mantine-Badge-root')).toBeNull()
+  })
+})
