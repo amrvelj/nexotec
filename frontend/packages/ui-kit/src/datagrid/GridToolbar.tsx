@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Popover, Tooltip } from "@mantine/core";
 import { ListFilter, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import { focusRing, purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
@@ -178,8 +178,12 @@ export function GridToolbar({
   // «Filter»'s popover, opened by its button or on a chip's field (the chip edits its filter).
   const [filterOpen, setFilterOpen] = useState(false);
   const [filterField, setFilterField] = useState<string | null>(null);
+  // Each opening draws the panel afresh: a chip clicked while «Filter» is open (or still closing)
+  // shows its own field's editor, never the panel's previous one (review of 2877e4b).
+  const [filterOpening, setFilterOpening] = useState(0);
   const openFilter = useCallback((fieldId: string | null) => {
     setFilterField(fieldId);
+    setFilterOpening((n) => n + 1);
     setFilterOpen(true);
   }, []);
   const onFilterOpenedChange = useCallback((o: boolean) => (o ? openFilter(null) : setFilterOpen(false)), [openFilter]);
@@ -308,6 +312,7 @@ export function GridToolbar({
           opened={filterOpen}
           onOpenedChange={onFilterOpenedChange}
           fieldId={filterField}
+          opening={filterOpening}
           labels={L}
         />
       )}
@@ -632,6 +637,7 @@ function FilterButton({
   opened,
   onOpenedChange,
   fieldId,
+  opening,
   labels: L,
 }: {
   buttonRef: Ref<HTMLButtonElement>;
@@ -641,6 +647,8 @@ function FilterButton({
   onOpenedChange: (opened: boolean) => void;
   /** The field a chip opened the popover on, its editor shown at once; `null`: the field list. */
   fieldId: string | null;
+  /** Counts the openings: the panel is drawn afresh for each. */
+  opening: number;
   labels: GridToolbarLabels;
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -681,7 +689,7 @@ function FilterButton({
         </button>
       </Popover.Target>
       <Popover.Dropdown ref={dropdownRef} style={{ padding: spacing.sm }}>
-        {typeof panel === "function" ? panel(close, fieldId) : panel}
+        <Fragment key={opening}>{typeof panel === "function" ? panel(close, fieldId) : panel}</Fragment>
       </Popover.Dropdown>
     </Popover>
   );

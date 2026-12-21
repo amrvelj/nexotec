@@ -327,15 +327,20 @@ function calls(file: ts.SourceFile, name: string): boolean {
   return found
 }
 
-const FILTER_CONTROLS = new Set(['ViewsAndFilters', 'FilterBuilder', 'FilterChips'])
+// KAN-1204 PR 3e: the new grid's surfaces too — «Filter»'s field list and the headings' filter signs
+// (`DataGrid`'s `headingFilters`), so a list moved onto them (UIR-02…04) cannot escape this check.
+const FILTER_CONTROLS = new Set(['ViewsAndFilters', 'FilterBuilder', 'FilterChips', 'GridFilterPanel'])
+const FILTER_CONTROL_PATTERN = /<(ViewsAndFilters|FilterBuilder|FilterChips|GridFilterPanel)\b|\bheadingFilters=/
 
 /** Problems with one file's filter controls; `covered` names its mapper. */
 function coverageProblems(fileName: string, text: string, covered: Record<string, string>): string[] {
-  if (!/<(ViewsAndFilters|FilterBuilder|FilterChips)\b/.test(text)) return []
+  if (!FILTER_CONTROL_PATTERN.test(text)) return []
   const file = parse(fileName, text)
   let offersFields = false
   walk(file, (node) => {
     if (!(ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node))) return
+    const headings = node.attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === 'headingFilters')
+    if (headings) offersFields = true
     if (!FILTER_CONTROLS.has(node.tagName.getText())) return
     for (const attr of node.attributes.properties) {
       // A spread may carry `fields`; it is judged as offering them.
@@ -827,7 +832,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       const text = readFileSync(join(SRC_ROOT, fileName), 'utf8')
       const file = parse(fileName, text)
       const out: string[] = []
-      if (!/<(ViewsAndFilters|FilterBuilder|FilterChips)\b/.test(text)) out.push(`${fileName} renders no filter control`)
+      if (!FILTER_CONTROL_PATTERN.test(text)) out.push(`${fileName} renders no filter control`)
       if (!calls(file, mapper)) out.push(`${fileName} does not call ${mapper}`)
       return out
     })
@@ -905,6 +910,12 @@ describe('the guard itself', () => {
     expect(coverageProblems('pages/Y.tsx', 'const y = <FilterBuilder fields={fields} />', {})).toEqual([
       'pages/Y.tsx offers filter fields but is not covered by grid-filters-are-applied.test.ts',
     ])
+  })
+
+  it('finds the new grid\'s surfaces: «Filter»\'s field list and the headings\' filter signs (KAN-1204 PR 3e)', () => {
+    const uncovered = (f: string) => [`${f} offers filter fields but is not covered by grid-filters-are-applied.test.ts`]
+    expect(coverageProblems('pages/P.tsx', 'const p = <GridFilterPanel fields={fields} predicates={ps} />', {})).toEqual(uncovered('pages/P.tsx'))
+    expect(coverageProblems('pages/H.tsx', 'const h = <DataGrid columns={c} headingFilters={hf} />', {})).toEqual(uncovered('pages/H.tsx'))
   })
 
   it('judges a filter control fed by a spread as offering fields', () => {

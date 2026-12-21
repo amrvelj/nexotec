@@ -109,11 +109,12 @@ MAX_SET_VALUES = 50
 # in an enum's list — keeps the records without a value beside the values ticked (ADR-397).
 EMPTY_SET_VALUE = ""
 
-# Applied, not yet served (KAN-1204; ADR-397): a text's set. The one filter editor offers it only
-# when the list hands it the values to tick, and no endpoint gives them yet, so serving it would
-# offer what no screen draws (the SPA's `grid-filters-are-applied.test.ts` holds every served
-# condition to an offered one). A request that names it is applied all the same. A date's bounds
-# and «Nur leere» are served since UIR-01 PR 3e, which put the editor on the grid.
+# Applied, not yet served (KAN-1204; ADR-397): a text's set. The kit's one filter editor can offer
+# it only with the values to tick, which the list must hand it and no endpoint gives yet; the SPA's
+# `grid-filters-are-applied.test.ts` holds every served condition to one a screen can offer. A
+# request that names it is applied all the same. A date's bounds and «Nur leere» are served since
+# UIR-01 PR 3e: the kit's editor offers them (a list still on the Filter Builder shows one from a
+# link or a view, removable, until it moves in UIR-02…04).
 NOT_YET_SERVED: frozenset[tuple[str, str]] = frozenset({("text", "in")})
 
 # The conditions that carry no value of their own.

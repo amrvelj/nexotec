@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { GridFilterPanel, gridFilterChips } from "./GridFilterPanel";
@@ -149,6 +149,31 @@ describe("the chips line (KAN-1204 PR 3e)", () => {
     expect(line()).toBeNull();
     expect(screen.getByRole("button", { name: "Filtre" })).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Filtre" })));
+  });
+
+  it("a chip clicked while «Filter» is open shows its own field's editor, not the panel's last one (review of 2877e4b)", async () => {
+    const user = userEvent.setup();
+    renderToolbar([SET, KM_MAX]);
+    await user.click(screen.getByRole("button", { name: /^Filtre/ }));
+    expect(await screen.findByRole("group", { name: "Filtrer par" })).toBeTruthy();
+    // A click with no pointer-down before it: the popover stays open, as while it is still closing.
+    const chip = (name: RegExp) => within(line() as HTMLElement).getByRole("button", { name });
+    fireEvent.click(chip(/^km/));
+    expect(await screen.findByRole("group", { name: "km" })).toBeTruthy();
+    fireEvent.click(chip(/^Statut/));
+    expect(await screen.findByRole("group", { name: "Statut" })).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "km" })).toBeNull();
+  });
+
+  it("Escape in a chip's editor closes «Filter» and returns the focus to the chip", async () => {
+    const user = userEvent.setup();
+    renderToolbar([SET, KM_MAX]);
+    const chip = within(line() as HTMLElement).getByRole("button", { name: /^km/ });
+    await user.click(chip);
+    expect(await screen.findByRole("group", { name: "km" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("group", { name: "km" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(chip));
   });
 
   it("a chip's text edits its filter: «Filter» opens on that field's editor, «‹ Alle Felder» leads to the list", async () => {
