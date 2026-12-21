@@ -35,6 +35,7 @@ one; `tests/vehicle/test_kan461_catalogue_grid.py` holds the lists to the model.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -74,33 +75,52 @@ def _year(value: Any) -> ColumnElement[int]:
 # The years the cell shows (`catalogue_tree.to_master`): the version's own start (YYYYMM), else
 # its model's first year; its own end, else none («in Produktion»).
 PRODUCTION_FROM = func.coalesce(_year(T.production_from) // 100, _year(T.model_production_year_from), type_=Integer)
-PRODUCTION_TO = _year(T.production_to) // 100
-# KAN-1257 (Anto, 2026-12-21, option 1): «Laufend» — a version without an end of its own, still
-# produced — counts as reaching any year: it ends in every year from this year on. Sorted, it is
-# the latest end of all (last ascending, first descending).
+# KAN-1257 (Anto, 2026-12-21): a version with no end of its own ends with its generation (KAN-989),
+# here as in the cell (`catalogue_tree.to_master`), «Nur aktuelle Modelle» and the year filter.
+PRODUCTION_TO = func.coalesce(_year(T.production_to) // 100, _year(T.model_production_year_to), type_=Integer)
+# «Laufend»: no end of its own nor its generation's — still produced. It counts as reaching any
+# year: it ends in every year from this year on, and it sorts as the latest end of all (last
+# ascending, first descending; KAN-1257, Anto 2026-12-21, option 1).
 _STILL_PRODUCED = PRODUCTION_TO.is_(None)
 _STILL_PRODUCED_SORTS_AS = 999_999
 
 
-def _production_to_filter(operator: str, value: Any) -> ColumnElement[bool]:
-    """A condition on «Baujahr bis» keeps a version with an end that matches it, and a still
-    produced one whenever the years from this year on meet the condition (KAN-1257): «mindestens»
-    and «grösser als» always; «gleich», «höchstens» and «zwischen» when their (upper) year is this
-    year or later; «kleiner als» when its year is after this year."""
+def _reaches(operator: str, value: Any, this_year: int) -> bool:
+    """Whether some whole year from `this_year` on meets the condition — whether a still-produced
+    version is kept. A year is whole: «gleich 2026.5» meets none."""
 
-    this_year = today_in_session_zone()[0].year
     if operator == "between":
         low, high = value
-        ended, reaches = and_(PRODUCTION_TO >= low, PRODUCTION_TO <= high), high >= this_year
+        return math.ceil(max(low, this_year)) <= high
+    return {
+        "equals": lambda: value == int(value) and value >= this_year,
+        "greaterThan": lambda: True,
+        "lessThan": lambda: value > this_year,
+        "atLeast": lambda: True,
+        "atMost": lambda: value >= this_year,
+    }[operator]()
+
+
+def _production_to_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    """A condition on «Baujahr bis» keeps a version whose end matches it, and a still-produced one
+    whenever a year from this year on meets the condition (KAN-1257): «mindestens» and «grösser
+    als» always; «gleich», «höchstens» and «zwischen» when their (upper) year is this year or later;
+    «kleiner als» when its year is after this year."""
+
+    if operator == "between":
+        low, high = value
+        ended = and_(PRODUCTION_TO >= low, PRODUCTION_TO <= high)
     else:
-        ended, reaches = {
-            "equals": (PRODUCTION_TO == value, value >= this_year),
-            "greaterThan": (PRODUCTION_TO > value, True),
-            "lessThan": (PRODUCTION_TO < value, value > this_year),
-            "atLeast": (PRODUCTION_TO >= value, True),
-            "atMost": (PRODUCTION_TO <= value, value >= this_year),
-        }[operator]
-    return or_(ended, _STILL_PRODUCED) if reaches else ended
+        ended = {
+            "equals": lambda: PRODUCTION_TO == value,
+            "greaterThan": lambda: PRODUCTION_TO > value,
+            "lessThan": lambda: PRODUCTION_TO < value,
+            "atLeast": lambda: PRODUCTION_TO >= value,
+            "atMost": lambda: PRODUCTION_TO <= value,
+        }[operator]()
+    return or_(ended, _STILL_PRODUCED) if _reaches(operator, value, today_in_session_zone()[0].year) else ended
+
+
 # The Typenschein numbers as the cell reads them, «1AA001, 2AB111»: the stored JSON list without
 # its brackets and quotes, so «enthält» never matches the punctuation; an empty list is no value
 # (NULL), last in both directions like every column without one.
@@ -224,7 +244,7 @@ CATALOGUE_TREE_COLUMNS_READ: dict[str, tuple[str, ...]] = {
     "displacementCcm": ("displacement_ccm",),
     "basePrice": ("latest_list_price",),
     "productionFrom": ("production_from", "model_production_year_from"),
-    "productionTo": ("production_to",),
+    "productionTo": ("production_to", "model_production_year_to"),
     "typeApprovals": ("type_approval_numbers",),
     "doors": ("doors",),
     "seats": ("seats",),
@@ -249,7 +269,6 @@ CATALOGUE_TREE_EXCLUDED_COLUMNS: dict[str, str] = {
     "model_fr": "the French form of the model's name the provider delivers beside it; shown as delivered",
     "version_fr": "the French form of the version's name the provider delivers beside it; shown as delivered",
     "model_group_key": "the generation's key — the drill-down's generation chips, the page's scope",
-    "model_production_year_to": "the generation's last year: «Nur aktuelle Modelle» and the year filter read it",
     "catalogue_prices": "the list price per model year; the price column shows and sorts by the latest (`latest_list_price`)",
 }
 

@@ -40,7 +40,12 @@ from tests.vehicle.test_catalogue_browse import (
 )
 
 QUATTRO, TSI, BASIS = "2.0 TDI Avant quattro", "1.5 TSI", "Basis"
-_THIS_YEAR = today_in_session_zone()[0].year
+
+
+def _this_year() -> int:
+    """The session zone's year, read when a test runs (never at import: a run across New Year)."""
+
+    return today_in_session_zone()[0].year
 _VERSIONS = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "vehicle"
 _postgres_only = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
@@ -389,7 +394,7 @@ def test_every_number_condition_keeps_exactly_the_rows_whose_cell_matches(wide, 
     def kept(cell) -> bool:
         if cell is None:
             # KAN-1257: a still-produced version («Laufend») ends in every year from this year on.
-            return field == "productionTo" and any(keep(year) for year in range(_THIS_YEAR, _THIS_YEAR + 3000))
+            return field == "productionTo" and any(keep(year) for year in range(_this_year(), _this_year() + 3000))
         return keep(cell)
 
     expected = sorted(row["id"] for row in everything if kept(_cell(row, field)))
@@ -425,7 +430,7 @@ def test_a_still_produced_version_counts_as_reaching_any_end_year(grid):
     """QUATTRO and Basis are still produced («Laufend»), TSI ended in 2023. A condition on
     «Baujahr bis» keeps a still-produced version whenever the years from this year on meet it."""
 
-    year = _THIS_YEAR
+    year = _this_year()
     assert grid.names("&filter=productionTo:atLeast:2023") == [BASIS, TSI, QUATTRO], "every version still built"
     assert grid.names(f"&filter=productionTo:atLeast:{year + 50}") == [BASIS, QUATTRO]
     assert grid.names(f"&filter=productionTo:greaterThan:{year + 50}") == [BASIS, QUATTRO]
@@ -445,3 +450,48 @@ def test_a_still_produced_version_sorts_as_the_latest_end(grid):
     assert grid.names("&sort=productionTo:desc") == [BASIS, QUATTRO, TSI], "«Laufend» first, then 2023"
     rows = {v["variantName"]: v for v in grid("&sort=productionTo:desc").json()["items"]}
     assert rows[BASIS]["modelYearTo"] is None and rows[QUATTRO]["modelYearTo"] is None, "the cell reads «Laufend»"
+
+
+def _generation_tree() -> dict:
+    """«Alt» is a generation that ended in 2019; its version has no end of its own. «Neu» is still
+    built."""
+
+    return fix.tree_body(fix.tree_brand(models=[
+        {"model": "Alt", "modelFr": None, "modelGroupKey": "104990", "productionYearFrom": "2012",
+         "productionYearTo": "2019", "versions": [_v("01919001", "Alt 1.6", productionFrom="201203", productionTo="000000")]},
+        {"model": "Neu", "modelFr": None, "modelGroupKey": "104991", "productionYearFrom": "2021",
+         "productionYearTo": "0000", "versions": [_v("01919002", "Neu 2.0", productionFrom="202104", productionTo="000000")]},
+    ]))
+
+
+def test_a_version_without_an_end_of_its_own_ends_with_its_generation(client, db_session, monkeypatch):
+    """KAN-1257 (Anto, 2026-12-21; KAN-989): a version with no end of its own ends with its
+    generation — the cell, the filter and the sort read the generation's year, never «Laufend»."""
+
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _generation_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    def rows(query: str) -> list[dict]:
+        answer = client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=record{query}", headers=headers)
+        assert answer.status_code == 200, answer.text
+        return answer.json()["items"]
+
+    def names(query: str) -> list[str]:
+        return [v["variantName"] for v in rows(query)]
+
+    cells = {v["variantName"]: (v["modelYearTo"], v["inProduction"]) for v in rows("")}
+    assert cells == {"Alt 1.6": (2019, False), "Neu 2.0": (None, True)}, "the cell reads the generation's end"
+    year = _this_year()
+    assert names(f"&filter=productionTo:atLeast:{year}") == ["Neu 2.0"], "an ended generation is not «Laufend»"
+    assert names("&filter=productionTo:equals:2019") == ["Alt 1.6"]
+    assert names("&filter=productionTo:atMost:2019") == ["Alt 1.6"]
+    assert names("&sort=productionTo:asc") == ["Alt 1.6", "Neu 2.0"]
+    assert names("&sort=productionTo:desc") == ["Neu 2.0", "Alt 1.6"]
+    assert names(f"&yearMin={year}") == ["Neu 2.0"], "the year filter agrees (KAN-989)"
+
+
+def test_a_fraction_of_a_year_is_no_year_a_still_produced_version_reaches(grid):
+    year = _this_year()
+    assert grid.names(f"&filter=productionTo:equals:{year}.5") == []
+    assert grid.names(f"&filter=productionTo:between:{year}.2,{year}.8") == []
+    assert grid.names(f"&filter=productionTo:between:{year}.2,{year + 1}") == [BASIS, QUATTRO]

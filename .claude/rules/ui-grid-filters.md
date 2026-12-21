@@ -92,8 +92,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   sorts and filters but the trim and the CO₂, which the tree does not carry (KAN-892, KAN-917). The coded columns are
   bound per request to the Betrieb's code map: a facet value goes out as `field:equals:<canonical code>`, unmapped is
   422, and they sort by the canonical code. The list price sorts and filters by the tree's latest one (the cell shows a
-  stored price once the car was opened). «Baujahr bis»'s «Laufend» (still produced) counts as ending in every year from
-  this year on (KAN-1257, Anto 2026-12-21): a condition keeps it when those years meet it, and it sorts as the latest end
-  (last ascending, first descending). Its numbers offer the four inclusive conditions only, so a view saved with
+  stored price once the car was opened). «Baujahr bis»: a version with no end of its own ends with its generation (KAN-989),
+  in the cell, the filter and the sort; «Laufend» (no end of its own nor its generation's) counts as ending in every year
+  from this year on (KAN-1257, Anto 2026-12-21): a condition keeps it when one of those years meets it, and it sorts as
+  the latest end (last ascending, first descending). Its numbers offer the four inclusive conditions only, so a view saved with
   «grösser als» keeps meaning «mindestens» (KAN-458); the production year stays `yearMin`/`yearMax`. A stored sort on a
   column that does not sort is narrowed away like an unoffered predicate, never sent.

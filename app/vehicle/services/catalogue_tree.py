@@ -759,7 +759,8 @@ def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) 
     `vehicle_kind_code` is the asked raw code the code map keys on."""
 
     year_from = row.production_from // 100 if row.production_from else row.model_production_year_from
-    year_to = row.production_to // 100 if row.production_to else None
+    # KAN-1257 (KAN-989): a version with no end of its own ends with its generation.
+    year_to = row.production_to // 100 if row.production_to else (row.model_production_year_to or None)
     return VariantMasterData(
         fz_key=row.fz_key,
         brand_code=row.brand_nr or "",
