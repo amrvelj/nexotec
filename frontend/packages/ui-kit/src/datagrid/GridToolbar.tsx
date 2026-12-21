@@ -74,9 +74,9 @@ export interface GridToolbarProps {
   /** The screen's own search hint, translated — «Suchen: Nummer, Modell, VIN …». */
   searchPlaceholder: string;
 
-  /** «Filter» with the count of filters set. Its popover holds `panel` (UIR-01 PR 3: the list of
-   * fields that opens the one filter editor). Omitted: the grid has no filters. */
-  filter?: { count: number; panel: ReactNode };
+  /** «Filter» with the count of filters set. Its popover holds `panel` (`GridFilterPanel`: the
+   * fields, each opening the one filter editor), given the popover's close. Omitted: no filters. */
+  filter?: { count: number; panel: ReactNode | ((close: () => void) => ReactNode) };
 
   /** «Ansicht»: the page's own switches first, then the row height, then the column chooser
    * (omitted: the grid has none). */
@@ -495,7 +495,7 @@ function OwnViewMenu({
 }
 
 /** «Filter» with the count of filters set; its popover holds the caller's panel. */
-function FilterButton({ count, panel, labels: L }: { count: number; panel: ReactNode; labels: GridToolbarLabels }) {
+function FilterButton({ count, panel, labels: L }: { count: number; panel: NonNullable<GridToolbarProps["filter"]>["panel"]; labels: GridToolbarLabels }) {
   const [opened, setOpened] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpened(false), []);
@@ -533,7 +533,7 @@ function FilterButton({ count, panel, labels: L }: { count: number; panel: React
         </button>
       </Popover.Target>
       <Popover.Dropdown ref={dropdownRef} style={{ padding: spacing.sm }}>
-        {panel}
+        {typeof panel === "function" ? panel(close) : panel}
       </Popover.Dropdown>
     </Popover>
   );

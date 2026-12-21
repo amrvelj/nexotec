@@ -53,6 +53,7 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   renders every column (ADR-092).
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search, «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig = `compact`/`default`, a stored `comfortable` reads Luftig; `ColumnChooser`), export, refresh. Lists
+  Kompakt/Luftig = `compact`/`default`, a stored `comfortable` reads Luftig; `ColumnChooser`), export, refresh. The whole
+  heading sorts; its filter sign is its own Tab stop and never sorts (`ui-grid-filters.md`). Lists
   move onto it in UIR-02…04; `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern».
 - Group stock is a scope switch, not a second grid with columns removed (`inventory.md`).

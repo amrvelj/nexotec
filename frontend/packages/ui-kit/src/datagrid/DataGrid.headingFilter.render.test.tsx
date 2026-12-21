@@ -1,0 +1,166 @@
+// @vitest-environment jsdom
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MantineProvider } from "@mantine/core";
+import { DataGrid, type HeadingFilters } from "./DataGrid";
+import { FilterEditor } from "./FilterEditor";
+import type { FilterFieldDef, FilterPredicate } from "./filterPredicate";
+import type { GridColumnDef, SortSpec } from "./types";
+import { FR_DATA_GRID_LABELS, FR_FILTER_EDITOR_LABELS, FR_HEADING_FILTER_LABELS } from "../test/frenchLabels";
+import { testTheme } from "../test/testTheme";
+
+// KAN-1204 PR 3d (ADR-377 (2)): each filterable heading's slim sign opens the one filter editor in a
+// popover; the whole heading still sorts; a filtered heading is marked; Tab reaches the sign and
+// Escape returns the focus to it. Labels are French: a string the kit ships of its own would show.
+
+vi.mock("@tanstack/react-virtual", () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize();
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+      scrollToIndex: () => {},
+    };
+  },
+}));
+
+interface Row {
+  id: string;
+  status: string;
+  km: number;
+}
+
+const columns: GridColumnDef<Row>[] = [
+  { id: "id", header: "NUMÉRO", cell: ({ row }) => row.original.id },
+  { id: "status", header: "STATUT", cell: ({ row }) => row.original.status, meta: { columnLabel: "Statut" } },
+  { id: "km", header: "KM", cell: ({ row }) => row.original.km, meta: { align: "right" } },
+];
+const ROWS: Row[] = [{ id: "S-1", status: "new", km: 10 }];
+const STATUS: FilterFieldDef = {
+  id: "status",
+  label: "Statut",
+  type: "select",
+  conditions: ["is", "isNot", "in"],
+  options: [
+    { value: "new", label: "Neuf" },
+    { value: "used", label: "Occasion" },
+  ],
+};
+const KM: FilterFieldDef = { id: "km", label: "km", type: "number", conditions: ["atLeast", "atMost", "between"] };
+const FIELDS = [STATUS, KM];
+
+function Grid({ onSort, start = [] }: { onSort: (s: SortSpec[]) => void; start?: FilterPredicate[] }) {
+  const [predicates, setPredicates] = useState<FilterPredicate[]>(start);
+  const [sort, setSort] = useState<SortSpec[]>([]);
+  const headingFilters: HeadingFilters = {
+    columnIds: new Set(FIELDS.map((f) => f.id)),
+    filteredIds: new Set(predicates.map((p) => p.fieldId)),
+    renderEditor: (columnId, onClose) => {
+      const field = FIELDS.find((f) => f.id === columnId)!;
+      return (
+        <FilterEditor
+          field={field}
+          predicate={predicates.find((p) => p.fieldId === columnId)}
+          onChange={(next) => setPredicates((ps) => [...ps.filter((p) => p.fieldId !== columnId), ...(next ? [next] : [])])}
+          onClose={onClose}
+          labels={FR_FILTER_EDITOR_LABELS}
+        />
+      );
+    },
+    labels: FR_HEADING_FILTER_LABELS,
+  };
+  return (
+    <DataGrid<Row>
+      columns={columns}
+      rows={ROWS}
+      getRowId={(r) => r.id}
+      sort={sort}
+      onSortChange={(next) => {
+        setSort(next);
+        onSort(next);
+      }}
+      sortableFields={new Set(["id", "status", "km"])}
+      density="default"
+      loading={false}
+      fetchingNextPage={false}
+      hasNextPage={false}
+      onLoadMore={() => {}}
+      total={1}
+      totalIsEstimate={false}
+      isFiltered={predicates.length > 0}
+      headingFilters={headingFilters}
+      labels={FR_DATA_GRID_LABELS}
+      emptyState={{ icon: null, title: "", description: "" }}
+    />
+  );
+}
+
+function renderGrid(start?: FilterPredicate[]) {
+  const onSort = vi.fn();
+  render(
+    <MantineProvider theme={testTheme}>
+      <Grid onSort={onSort} start={start} />
+    </MantineProvider>,
+  );
+  return { onSort };
+}
+
+const heading = (name: string) => screen.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+
+describe("DataGrid — a heading's filter sign (KAN-1204 PR 3d)", () => {
+  it("puts a sign on each filterable heading only, named for its column", () => {
+    renderGrid();
+    expect(within(heading("STATUT")).getByRole("button", { name: "Filtrer, trier, masquer : Statut" })).toBeTruthy();
+    expect(within(heading("KM")).getByRole("button", { name: "Filtrer, trier, masquer : KM" })).toBeTruthy();
+    expect(within(heading("NUMÉRO")).queryByRole("button")).toBeNull();
+  });
+
+  it("opens the editor for its column without sorting; the rest of the heading sorts", async () => {
+    const user = userEvent.setup();
+    const { onSort } = renderGrid();
+    await user.click(screen.getByRole("button", { name: "Filtrer, trier, masquer : Statut" }));
+    expect(await screen.findByRole("group", { name: "Statut" })).toBeTruthy();
+    expect(onSort).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: "Occasion" }));
+    expect(onSort).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await user.click(heading("STATUT"));
+    expect(onSort).toHaveBeenCalledWith([{ field: "status", direction: "asc" }]);
+  });
+
+  it("marks a filtered heading and names its sign «change the filter»", async () => {
+    const user = userEvent.setup();
+    renderGrid();
+    expect(heading("STATUT").hasAttribute("data-filtered")).toBe(false);
+    await user.click(screen.getByRole("button", { name: "Filtrer, trier, masquer : Statut" }));
+    await user.click(await screen.findByRole("checkbox", { name: "Neuf" }));
+    expect(heading("STATUT").getAttribute("data-filtered")).toBe("true");
+    expect(within(heading("STATUT")).getByRole("button", { name: "Modifier le filtre : Statut" })).toBeTruthy();
+  });
+
+  it("is a Tab stop after its heading; Enter opens it, never sorts; Escape closes and returns the focus", async () => {
+    const user = userEvent.setup();
+    const { onSort } = renderGrid();
+    heading("STATUT").focus();
+    await user.tab();
+    const sign = screen.getByRole("button", { name: "Filtrer, trier, masquer : Statut" });
+    expect(document.activeElement).toBe(sign);
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("group", { name: "Statut" })).toBeTruthy();
+    expect(onSort).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Statut" })).toBeNull());
+    expect(document.activeElement).toBe(sign);
+  });
+
+  it("puts the sign at the edge opposite the heading text", () => {
+    renderGrid();
+    const left = within(heading("STATUT")).getByRole("button") as HTMLElement;
+    const right = within(heading("KM")).getByRole("button") as HTMLElement;
+    expect([left.style.right, left.style.left]).toEqual(["3px", ""]);
+    expect([right.style.left, right.style.right]).toEqual(["0px", ""]);
+  });
+});

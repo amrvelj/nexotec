@@ -1,7 +1,8 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Popover } from "@mantine/core";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert, ListFilter } from "lucide-react";
 import { purple, radius, semantic, slate, slate25, spacing, white } from "../tokens";
 import { RowMenu, type RowMenuGroups, type RowMenuLinkLabels } from "../components/RowMenu";
 import { formatNumber } from "../format/swissNumber";
@@ -107,6 +108,20 @@ export interface DataGridLabels {
   rowActionsLabel: string;
 }
 
+/** The headings' filter signs (ADR-377 (2); KAN-1204, UIR-01 PR 3d). */
+export interface HeadingFilters {
+  /** The columns that offer the one filter editor: a filter field's id is its column's id. */
+  columnIds: ReadonlySet<string>;
+  /** The columns holding a filter: their heading is marked (purple, a 2px purple line under it). */
+  filteredIds: ReadonlySet<string>;
+  /** The caller's `FilterEditor` for a column, wired as in «Filter»; `onClose` closes the popover
+   * and returns the focus to the heading's sign. */
+  renderEditor: (columnId: string, onClose: () => void) => ReactNode;
+  /** The sign's accessible name, translated by the caller (KAN-364): «Filtern, sortieren,
+   * ausblenden: Status»; on a filtered column «Filter ändern: Status». */
+  labels: { open: (column: string) => string; change: (column: string) => string };
+}
+
 export interface DataGridProps<T> {
   columns: GridColumnDef<T>[];
   rows: T[];
@@ -169,6 +184,9 @@ export interface DataGridProps<T> {
    * own card, above the headings. Omit on a grid that has none or keeps the old `ActionBar`
    * above its card. */
   toolbar?: ReactNode;
+  /** Each filterable heading's sign, opening the one filter editor for its column. Omit on a grid
+   * still on the Filter Builder. */
+  headingFilters?: HeadingFilters;
   labels: DataGridLabels;
   /** The grid's accessible name (its `role="table"`), in the UI language —
    * for a screen that holds more than one list, or names its list (a
@@ -216,6 +234,7 @@ export function DataGrid<T>({
   columnLayout,
   onColumnLayoutChange,
   toolbar,
+  headingFilters,
   labels,
   ariaLabel,
   rowTone,
@@ -341,8 +360,12 @@ export function DataGrid<T>({
 
   // KAN-1158 — the header cells are memoised: what they call back through is
   // stable, reading the caller's latest `onSortChange`, layout and selection.
-  const latest = useRef({ onSortChange, columnLayout, onColumnLayoutChange, toggleAll: () => {} });
+  const latest = useRef({ onSortChange, columnLayout, onColumnLayoutChange, toggleAll: () => {}, headingFilters });
   const sortChange = useCallback((next: SortSpec[]) => latest.current.onSortChange(next), []);
+  const renderFilterEditor = useCallback(
+    (columnId: string, onClose: () => void) => latest.current.headingFilters?.renderEditor(columnId, onClose) ?? null,
+    [],
+  );
   const resizeTo = useCallback((columnId: string, width: number) => {
     const { columnLayout: layout, onColumnLayoutChange: change } = latest.current;
     if (layout && change) change(resizeColumn(layout, columnId, width));
@@ -390,7 +413,7 @@ export function DataGrid<T>({
     if (!selection) return;
     selection.onSelectionChange(allSelected ? new Set() : new Set(allLoadedIds));
   };
-  latest.current = { onSortChange, columnLayout, onColumnLayoutChange, toggleAll };
+  latest.current = { onSortChange, columnLayout, onColumnLayoutChange, toggleAll, headingFilters };
   const toggleOne = (id: string) => {
     if (!selection) return;
     const next = new Set(selection.selectedIds);
@@ -509,6 +532,14 @@ export function DataGrid<T>({
                     );
                   }
                   const columnId = header.column.id;
+                  const name = meta?.columnLabel ?? (typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : columnId);
+                  const filtered = headingFilters?.filteredIds.has(columnId) ?? false;
+                  const signLabel =
+                    !isActions && headingFilters?.columnIds.has(columnId)
+                      ? filtered
+                        ? headingFilters.labels.change(name)
+                        : headingFilters.labels.open(name)
+                      : undefined;
                   return (
                     <HeaderCell
                       key={header.id}
@@ -527,6 +558,9 @@ export function DataGrid<T>({
                       minFloor={minFloor(columnId)}
                       widthVar={meta?.pinned === "left" && meta.width === undefined ? renderedWidthVar(columnId) : undefined}
                       onResize={columnLayout && onColumnLayoutChange ? resizeTo : undefined}
+                      filterSignLabel={signLabel}
+                      filtered={filtered}
+                      renderFilterEditor={renderFilterEditor}
                     />
                   );
                 })}
@@ -729,6 +763,9 @@ const HeaderCell = memo(function HeaderCell({
   minFloor,
   widthVar,
   onResize,
+  filterSignLabel,
+  filtered,
+  renderFilterEditor,
 }: {
   columnId: string;
   label: ReactNode;
@@ -756,6 +793,11 @@ const HeaderCell = memo(function HeaderCell({
    * `onColumnLayoutChange` — renders the resize handle at all only then,
    * since without it there's nowhere to persist the result. */
   onResize?: (columnId: string, width: number) => void;
+  /** The filter sign's accessible name; omitted: the column offers no filter editor. */
+  filterSignLabel?: string;
+  /** The column holds a filter: the heading is marked. */
+  filtered: boolean;
+  renderFilterEditor: (columnId: string, onClose: () => void) => ReactNode;
 }) {
   const headingRef = useRef<HTMLSpanElement>(null);
   const cellRef = useRef<HTMLDivElement>(null);
@@ -806,6 +848,8 @@ const HeaderCell = memo(function HeaderCell({
       role="columnheader"
       aria-sort={ariaSort}
       data-pinned-edge={pinnedEdge}
+      data-filtered={filtered || undefined}
+      className="dg-th"
       style={{
         position: pinned ? "sticky" : "relative",
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
@@ -818,11 +862,14 @@ const HeaderCell = memo(function HeaderCell({
         padding: `${spacing.sm} ${spacing.md}`,
         backgroundColor: slate25,
         borderBottom: `1px solid ${slate[2]}`,
+        // A filtered heading (the drawing): purple, a 2px purple line under it, drawn inside the
+        // cell so the heading keeps its height.
+        boxShadow: filtered ? `inset 0 -2px 0 ${purple[6]}` : undefined,
         fontSize: 11,
         fontWeight: 700,
         letterSpacing: "0.7px",
         textTransform: "uppercase",
-        color: slate[5],
+        color: filtered ? purple[7] : slate[5],
         whiteSpace: "nowrap",
         cursor: sortField ? "pointer" : undefined,
         userSelect: "none",
@@ -832,6 +879,8 @@ const HeaderCell = memo(function HeaderCell({
       onKeyDown={
         sortField
           ? (e) => {
+              // The heading's own keys: never those of its filter sign or the editor it opened.
+              if (e.target !== e.currentTarget) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 handleActivate(e.shiftKey);
@@ -859,10 +908,95 @@ const HeaderCell = memo(function HeaderCell({
           </>
         )}
       </span>
+      {filterSignLabel && (
+        <FilterSign
+          columnId={columnId}
+          label={filterSignLabel}
+          filtered={filtered}
+          side={align === "right" ? "left" : "right"}
+          renderEditor={renderFilterEditor}
+        />
+      )}
       {onResize && <ResizeHandle onResizeEnd={(resized) => onResize(columnId, resized)} />}
     </div>
   );
 });
+
+/**
+ * A heading's slim filter sign (ADR-377 (2); the drawing's `gfb`): at the edge opposite the heading
+ * text, shown on hover and on keyboard focus (always while filtered or open; datagrid.css), a Tab
+ * stop of its own. It opens the one filter editor for its column in a popover; Escape or the
+ * editor's close returns the focus to the sign. A click or key inside never sorts the heading.
+ */
+function FilterSign({
+  columnId,
+  label,
+  filtered,
+  side,
+  renderEditor,
+}: {
+  columnId: string;
+  label: string;
+  filtered: boolean;
+  side: "left" | "right";
+  renderEditor: (columnId: string, onClose: () => void) => ReactNode;
+}) {
+  const [opened, setOpened] = useState(false);
+  const signRef = useRef<HTMLButtonElement>(null);
+  const close = useCallback(() => {
+    setOpened(false);
+    signRef.current?.focus();
+  }, []);
+  const on = filtered || opened;
+  return (
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" trapFocus returnFocus withinPortal>
+      <Popover.Target>
+        <button
+          ref={signRef}
+          type="button"
+          className="dg-filter-sign"
+          data-on={on || undefined}
+          aria-label={label}
+          aria-expanded={opened}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpened((o) => !o);
+          }}
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            [side]: side === "right" ? 3 : 0,
+            width: 16,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 0,
+            border: 0,
+            [side === "right" ? "borderLeft" : "borderRight"]: `1px solid ${slate[2]}`,
+            background: on ? purple[1] : slate[1],
+            color: on ? purple[7] : slate[6],
+            cursor: "pointer",
+          }}
+        >
+          <ListFilter size={11} aria-hidden="true" />
+        </button>
+      </Popover.Target>
+      {/* In a portal, yet inside the heading in React's tree: its clicks and keys stop here, so none
+          sorts the column or moves the grid (Home/End). */}
+      <Popover.Dropdown
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") close();
+        }}
+        style={{ padding: spacing.sm }}
+      >
+        {renderEditor(columnId, close)}
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
 
 /** Sets a header's measured length on its table, when it changed (KAN-1158). */
 function writeLength(headerCell: HTMLElement, name: string, pixels: number) {

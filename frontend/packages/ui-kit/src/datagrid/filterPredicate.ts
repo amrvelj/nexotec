@@ -42,6 +42,9 @@ export interface FilterFieldDef {
   /** The column's own wording of «Nur leere» in the filter editor («Nur nicht eingekaufte», ADR-397
    * (5)), translated by the list. Omitted: the editor's «Nur leere». */
   emptyLabel?: string;
+  /** The column sorts by a rank, not by its words (a status: draft, valid, expired, used): the
+   * editor's sort reads «Aufsteigend» / «Absteigend», never «A bis Z» (Anto, 21.12.2026; ADR-397). */
+  sortsByRank?: boolean;
 }
 
 /** KAN-1204 (ADR-377 (3)): `in` is a set of values ticked (`FilterPredicate.values`); `isEmpty`
