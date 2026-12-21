@@ -407,6 +407,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         locale={locale}
         recordPurchase={purchaseStep && !purchaseStep.disabled ? { label: purchaseStep.label, onClick: purchaseStep.onClick } : undefined}
         onSetPrice={canWriteStockItems ? openPriceCard : undefined}
+        editing={priceCardOpen && canWriteStockItems && !presenting}
         onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
         onOpenPublishing={() => setActiveTab('publishing')}
         canPublish={canPublish}

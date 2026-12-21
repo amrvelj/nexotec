@@ -33,6 +33,8 @@ export interface CarOpenPointsProps {
   /** «Offerte erstellen» once nothing is open (`loading` while a deal, offer or
    * contract, is being created); absent where it may not be taken. */
   createOffer?: OpenPointAction
+  /** The price card is open above the box: its save is the one filled button (the board), every step goes outline. */
+  editing?: boolean
 }
 
 /**
@@ -42,7 +44,7 @@ export interface CarOpenPointsProps {
  * way, neither the box nor the «Keine offenen Punkte» line shows; a refused
  * read (no sales module: 404) claims nothing, so it never ends in that line.
  */
-export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, createOffer }: CarOpenPointsProps) {
+export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, createOffer, editing = false }: CarOpenPointsProps) {
   const { t } = useTranslation()
   const fold = useOpenPointsFold()
   // The hero's and the Publikation tab's own reads (one cache each).
@@ -164,7 +166,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
 
   if (points.length === 0) {
     if (!mediaQuery.isSuccess || !publishingQuery.isSuccess) return null
-    return <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} />
+    return <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} noFilledStep={editing} />
   }
   return (
     <OpenPointsBox
@@ -173,6 +175,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       onToggle={fold.toggle}
       toggleLabel={t(fold.open ? 'stockDetail.openPoints.fold' : 'stockDetail.openPoints.unfold')}
       points={points}
+      noFilledStep={editing}
     />
   )
 }

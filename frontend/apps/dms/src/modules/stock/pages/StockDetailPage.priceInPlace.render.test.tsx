@@ -141,6 +141,21 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
     expect(screen.getByRole('tab', { name: T('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true')
   })
 
+  it('while the card is open its save is the one filled button below the header: every open-point step goes outline', async () => {
+    const user = userEvent.setup()
+    install({ item: ORDERED })
+    renderPage()
+
+    const box = await openPoints()
+    const purchase = within(box).getByRole('button', { name: 'Einkauf erfassen' })
+    expect(purchase).toHaveAttribute('data-variant', 'filled')
+    const region = await openFromOpenPoint(user)
+    expect(saveButton(region)).toHaveAttribute('data-variant', 'filled')
+    expect(within(box).getAllByRole('button').filter((b) => b.getAttribute('data-variant') === 'filled')).toHaveLength(0)
+    await user.click(within(region).getByRole('button', { name: T('common.cancel') }))
+    expect(purchase).toHaveAttribute('data-variant', 'filled')
+  })
+
   it('«Preis ändern» opens it as a change, on the price as it stands, focused', async () => {
     const user = userEvent.setup()
     install()

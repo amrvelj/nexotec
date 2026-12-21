@@ -327,7 +327,8 @@
     "outsideRange": "{{price}} liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}.",
     "farFrom": {
       "listPrice": "{{price}} weicht stark vom Listenpreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
-      "purchasePrice": "{{price}} weicht stark vom Einkaufspreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel."
+      "purchasePrice": "{{price}} weicht stark vom Einkaufspreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
+      "valuation": "{{price}} weicht stark von der Bewertung ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel."
     },
     "reservedBy": "Dieses Fahrzeug ist durch den Vertrag {{contract}} reserviert. Der Vertrag behält seinen Preis.",
     "reservedByUnnamed": "Dieses Fahrzeug ist durch einen Vertrag reserviert. Der Vertrag behält seinen Preis.",

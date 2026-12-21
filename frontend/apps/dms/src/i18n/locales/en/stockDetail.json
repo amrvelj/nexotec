@@ -327,7 +327,8 @@
     "outsideRange": "{{price}} is outside the usual range of {{floor}} to {{ceiling}}.",
     "farFrom": {
       "listPrice": "{{price}} is far from the list price ({{reference}}): more than three times or less than a third.",
-      "purchasePrice": "{{price}} is far from the purchase price ({{reference}}): more than three times or less than a third."
+      "purchasePrice": "{{price}} is far from the purchase price ({{reference}}): more than three times or less than a third.",
+      "valuation": "{{price}} is far from the valuation ({{reference}}): more than three times or less than a third."
     },
     "reservedBy": "This car is reserved by contract {{contract}}. The contract keeps its price.",
     "reservedByUnnamed": "This car is reserved by a contract. The contract keeps its price.",

@@ -328,7 +328,8 @@
     "outsideRange": "{{price}} è fuori dalla fascia abituale da {{floor}} a {{ceiling}}.",
     "farFrom": {
       "listPrice": "{{price}} si discosta molto dal prezzo di listino ({{reference}}): più del triplo o meno di un terzo.",
-      "purchasePrice": "{{price}} si discosta molto dal prezzo di acquisto ({{reference}}): più del triplo o meno di un terzo."
+      "purchasePrice": "{{price}} si discosta molto dal prezzo di acquisto ({{reference}}): più del triplo o meno di un terzo.",
+      "valuation": "{{price}} si discosta molto dalla valutazione ({{reference}}): più del triplo o meno di un terzo."
     },
     "reservedBy": "Questo veicolo è riservato dal contratto {{contract}}. Il contratto mantiene il suo prezzo.",
     "reservedByUnnamed": "Questo veicolo è riservato da un contratto. Il contratto mantiene il suo prezzo.",

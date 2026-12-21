@@ -34,6 +34,8 @@ export interface OpenPointsBoxProps {
   toggleLabel: string;
   /** In their fixed order; the first one with a step has the filled one. */
   points: OpenPoint[];
+  /** Every step outline: the page's one filled button is elsewhere for now (a form open above the box). */
+  noFilledStep?: boolean;
 }
 
 /**
@@ -45,11 +47,11 @@ export interface OpenPointsBoxProps {
  * caller keeps the open state (a user preference). The first step in the box
  * is filled, every other one outline: one primary per box.
  */
-export function OpenPointsBox({ title, open, onToggle, toggleLabel, points }: OpenPointsBoxProps) {
+export function OpenPointsBox({ title, open, onToggle, toggleLabel, points, noFilledStep = false }: OpenPointsBoxProps) {
   const titleId = useId();
   const rowsId = useId();
   const Chevron = open ? ChevronDown : ChevronRight;
-  const filled = points.find((point) => point.action)?.id;
+  const filled = noFilledStep ? undefined : points.find((point) => point.action)?.id;
   return (
     <section
       aria-labelledby={titleId}
@@ -114,10 +116,12 @@ export interface OpenPointsDoneProps {
   text: string;
   /** The next step once nothing is open (filled); absent where it may not be taken. */
   action?: OpenPointAction;
+  /** The step outline: the page's one filled button is elsewhere for now. */
+  noFilledStep?: boolean;
 }
 
 /** ADR-400 (KAN-1265 PR 2) — in place of the box when no point is open: a green line that does not fold. */
-export function OpenPointsDone({ text, action }: OpenPointsDoneProps) {
+export function OpenPointsDone({ text, action, noFilledStep = false }: OpenPointsDoneProps) {
   return (
     <div
       role="status"
@@ -135,7 +139,7 @@ export function OpenPointsDone({ text, action }: OpenPointsDoneProps) {
       }}
     >
       <span style={{ flex: "1 1 300px", fontSize: typography.body.size }}>{text}</span>
-      {action && <StepButton action={action} variant="filled" />}
+      {action && <StepButton action={action} variant={noFilledStep ? "outline" : "filled"} />}
     </div>
   );
 }

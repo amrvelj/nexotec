@@ -52,7 +52,8 @@ paths:
   between the hero and the open points (`stock_items` only, never in present mode) that sends the Details tab's
   `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: list price, purchase price, then the
   valuation reference) or a reserved car asks a tick, an amount at or below zero or the price as it stands is said and
-  nothing is sent.
+  nothing is sent. While it is open its save is the page body's one filled button: the box's steps go outline (the
+  kit's `noFilledStep`, as the board draws it).
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   cost basis and margin, the price asked against the cost basis and against a market value, which the stock read does
   not carry, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
