@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Alert,
   Button,
@@ -60,6 +60,7 @@ import { MileageField } from '../../../../shared/MileageField'
 import { useMileageCheck } from '../../../../shared/useMileageCheck'
 import { useLastKnownMileage } from '../../../../shared/useLastKnownMileage'
 import { mileageKm } from '../../../../shared/mileage'
+import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
 import {
   ALL_SPEC_FIELDS,
   CODED_FIELDS,
@@ -86,6 +87,15 @@ export type { ConfiguratorOverlayProps, HostOwnedVin } from './configuratorOverl
 const SPEC_REF_FIELDS = ALL_SPEC_FIELDS.filter((f) => f.kind === 'ref')
 
 const ALL_MODES: ConfiguratorMode[] = ['build', 'record']
+
+/** A draft as text, so «differs from what was opened» is one comparison (its options are a Map, its
+ * overridden fields a Set). */
+const draftText = (draft: Draft | null): string =>
+  draft === null
+    ? ''
+    : JSON.stringify(draft, (_key, value: unknown) =>
+        value instanceof Map ? [...value.entries()] : value instanceof Set ? [...value].sort() : value,
+      )
 
 /** The coded fields a manual configuration still needs (Anto, 2026-10-12); a provider one's are
  * the catalogue's and never missing. */
@@ -126,6 +136,18 @@ export function ConfiguratorOverlay({
   const [resyncOpen, setResyncOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-1286 (Anto, 21.12.2026): leaving with something typed asks «Eingaben verwerfen?». Typed means:
+  // in the first step, an identification the host did not prefill; while configuring, a draft that
+  // differs from the one configuring began with, or last saved.
+  const [savedDraftText, setSavedDraftText] = useState(() => draftText(existing ? draftFromRead(existing) : null))
+  const draftRef = useRef(draft)
+  draftRef.current = draft
+  const enteredPhase = useRef(phase)
+  useEffect(() => {
+    if (enteredPhase.current === phase) return
+    enteredPhase.current = phase
+    if (phase === 'configure') setSavedDraftText(draftText(draftRef.current))
+  }, [phase])
   // KAN-950 (Anto, 2026-12-03): a `record` configuration's mileage is typed into the shared
   // mileage field — a «-» or a decimal refused there, and below the mileage this configuration
   // was last saved with sent only once confirmed.
@@ -528,6 +550,8 @@ export function ConfiguratorOverlay({
         setDraft((current) => (current ? { ...current, vin: config.vin ?? '' } : current))
       }
 
+      // What is saved is no longer «typed»: leaving now asks nothing.
+      setSavedDraftText(draftText(draftRef.current))
       await onCommitted(config)
     } catch (err) {
       // KAN-351 — a VIN the API refuses is said in the overlay's error, in
@@ -553,28 +577,38 @@ export function ConfiguratorOverlay({
     return previewRead(draft, mode, specQuery.data)
   }, [draft, mode, specQuery.data])
 
+  const typed =
+    phase === 'find' || draft === null
+      ? vinInput.trim() !== '' && vinInput.trim() !== identificationPrefill.trim()
+      : draftText(draft) !== savedDraftText
+  const discard = useDiscardQuestion(typed, onClose)
+  const leave = () => discard.leave(onClose)
+
   // -- Phase 1 -----------------------------------------------------------
   if (phase === 'find' || draft === null) {
     return (
-      <ConfiguratorFindPhase
-        allowedModes={allowedModes}
-        mode={mode}
-        setMode={setMode}
-        error={error}
-        startFromIdentification={startFromIdentification}
-        onReuse={(configuration) => {
-          setError(null)
-          Promise.resolve(onCommitted(configuration)).catch((err: unknown) =>
-            setError(err instanceof HostCommitError ? err.message : t('configurator.saveError')),
-          )
-        }}
-        setVinInput={setVinInput}
-        identificationPrefill={identificationPrefill}
-        startManual={allowManual ? startManual : undefined}
-        startFromVariant={startFromVariant}
-        onClose={onClose}
-        skipConfigurator={skipConfigurator}
-      />
+      <>
+        <ConfiguratorFindPhase
+          allowedModes={allowedModes}
+          mode={mode}
+          setMode={setMode}
+          error={error}
+          startFromIdentification={startFromIdentification}
+          onReuse={(configuration) => {
+            setError(null)
+            Promise.resolve(onCommitted(configuration)).catch((err: unknown) =>
+              setError(err instanceof HostCommitError ? err.message : t('configurator.saveError')),
+            )
+          }}
+          setVinInput={setVinInput}
+          identificationPrefill={identificationPrefill}
+          startManual={allowManual ? startManual : undefined}
+          startFromVariant={startFromVariant}
+          onClose={leave}
+          skipConfigurator={skipConfigurator}
+        />
+        {discard.question}
+      </>
     )
   }
 
@@ -812,6 +846,7 @@ export function ConfiguratorOverlay({
           onClose={() => setResyncOpen(false)}
           onApplied={(config) => {
             setDraft(draftFromRead(config))
+            setSavedDraftText(draftText(draftFromRead(config)))
             setCurrentVersion(config.version)
             setResyncOpen(false)
           }}
@@ -912,11 +947,12 @@ export function ConfiguratorOverlay({
         </Stack>
       )}
 
+      {discard.question}
       <StickyActionFooter
         // ADR-378 (1): the way out. Nothing is kept until the save, so it is «Abbrechen», which
-        // closes as the overlay's own close does (KAN-1208 moves buttons only: no new question).
+        // asks before it discards what was typed, as the overlay's own close does (KAN-1286).
         exitAction={
-          <Button variant="subtle" onClick={onClose} disabled={saving}>
+          <Button variant="subtle" onClick={leave} disabled={saving}>
             {t('common.cancel')}
           </Button>
         }

@@ -199,5 +199,10 @@
     "belowLast": "Lower than the last known reading of {{last}}.",
     "confirmLower": "Yes, take {{km}}",
     "confirmMissing": "Confirm the lower reading or correct it."
+  },
+  "discardQuestion": {
+    "title": "Discard your entries?",
+    "discard": "Discard",
+    "keep": "Keep editing"
   }
 }
