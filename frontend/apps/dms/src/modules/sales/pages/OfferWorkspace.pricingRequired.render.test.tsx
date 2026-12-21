@@ -108,8 +108,8 @@ describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/
 
   // KAN-948 (E2E 2026-12-03): the button was disabled while a section was missing. § Forms: a
   // submit button is disabled only while a request is in flight — let the seller click and show
-  // what is missing. The footer's «Es fehlt noch» line stays; the click makes it an alert and
-  // opens no review.
+  // what is missing. The footer says «Noch offen: …» until the click, then «Es fehlt noch: …» as an
+  // alert (KAN-1208), and opens no review.
   it('keeps "Offerte generieren" clickable while pricing is unresolved; a click says what is missing', async () => {
     const user = userEvent.setup()
     installBackend(baseOffer())

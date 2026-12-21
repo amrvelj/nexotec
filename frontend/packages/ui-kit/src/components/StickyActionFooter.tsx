@@ -3,8 +3,8 @@ import { Button, Tooltip } from "@mantine/core";
 import { radius, semantic, shadow, slate, spacing, typography, white, zIndex } from "../tokens";
 
 /** ADR-378 (2): the process's one act. Pale until `ready`, never disabled:
- * pressed too early the bar says what is missing (its `missingLabel`, as an
- * alert) and `onNotReady` takes the user there. */
+ * pressed too early the bar says what is missing (its `missingLabelPressed`,
+ * else its `missingLabel`, in red as an alert) and `onNotReady` takes the user there. */
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
 const PALE = 0.55;
 
