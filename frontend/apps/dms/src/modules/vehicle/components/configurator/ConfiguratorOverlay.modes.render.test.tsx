@@ -215,7 +215,10 @@ describe('ConfiguratorOverlay — colour type on a reopened configuration (KAN-2
     await waitFor(() => expect(select.value).toBe('Chrom'))
 
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.save') }))
-    expect(await screen.findByText(i18n.t('configurator.spec.retiredSaveError', { fields: i18n.t('configurator.colour.exteriorType') }))).toBeInTheDocument()
+    // KAN-1208: the process bar names it in red.
+    expect(await within(document.querySelector<HTMLElement>('[data-process-bar]')!).findByRole('alert')).toHaveTextContent(
+      i18n.t('configurator.processBar.missing', { fields: i18n.t('configurator.colour.exteriorType') }),
+    )
     expect(patched).toHaveLength(0)
   })
 

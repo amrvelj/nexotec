@@ -325,6 +325,34 @@ export function ConfiguratorOverlay({
   const interiorColourTypeOptions = colourTypeOptionsOf('interior_colour_type', draft?.interiorColourType ?? '')
   const codedLabelField = LABEL_FIELD[resolveLanguage(i18n.language)]
 
+  // The values a save would send that their list has retired (Anto, 2026-10-07: every save uses
+  // current list values), each with where it is edited — the process bar names them too (KAN-1208).
+  const retiredFieldsOf = (d: Draft): { label: string; section: Section; selector: string | null }[] => [
+    ...(d.source === 'manual'
+      ? CODED_FIELDS.filter((f) => codedValueRetiredOf(codedValues.data, f.listCode, d.coded[f.key])).map((f) => ({
+          label: t(f.labelKey),
+          section: 'specification' as Section,
+          selector: `[data-coded-field="${f.key}"]`,
+        }))
+      : []),
+    ...SPEC_REF_FIELDS.filter(
+      (f) =>
+        specRefWillBeSent(d.source, d.overridden, f.key as string) &&
+        specRefRetiredOf(refLabels.data, f.listCode!, (d.spec[f.key] as string) ?? null),
+    ).map((f) => ({
+      label: t(specFieldLabelKey(f.key as string)),
+      section: 'specification' as Section,
+      selector: `[data-spec-field="${f.key as string}"]`,
+    })),
+    // KAN-211: the colour types are always sent and refused when retired, like the rest.
+    ...(specRefRetiredOf(refLabels.data, 'colour_type', d.exteriorColourType || null)
+      ? [{ label: t('configurator.colour.exteriorType'), section: 'colour' as Section, selector: null }]
+      : []),
+    ...(specRefRetiredOf(refLabels.data, 'interior_colour_type', d.interiorColourType || null)
+      ? [{ label: t('configurator.colour.interiorType'), section: 'colour' as Section, selector: null }]
+      : []),
+  ]
+
   const save = async () => {
     if (!draft) return
     if (mode === 'record' && !mileageCheck.guard()) {
@@ -335,21 +363,7 @@ export function ConfiguratorOverlay({
     // create without them (422 `coded_fields_required`), so nothing is sent until they are picked.
     // The process bar names them and does not call save() before (KAN-1208).
     if (missingCodedFieldsOf(draft).length > 0) return
-    const retired = [
-      ...(draft.source === 'manual'
-        ? CODED_FIELDS.filter((f) => codedValueRetiredOf(codedValues.data, f.listCode, draft.coded[f.key])).map((f) =>
-            t(f.labelKey),
-          )
-        : []),
-      ...SPEC_REF_FIELDS.filter(
-        (f) =>
-          specRefWillBeSent(draft.source, draft.overridden, f.key as string) &&
-          specRefRetiredOf(refLabels.data, f.listCode!, (draft.spec[f.key] as string) ?? null),
-      ).map((f) => t(specFieldLabelKey(f.key as string))),
-      // KAN-211: the colour types are always sent and refused when retired, like the rest.
-      ...(specRefRetiredOf(refLabels.data, 'colour_type', draft.exteriorColourType || null) ? [t('configurator.colour.exteriorType')] : []),
-      ...(specRefRetiredOf(refLabels.data, 'interior_colour_type', draft.interiorColourType || null) ? [t('configurator.colour.interiorType')] : []),
-    ]
+    const retired = retiredFieldsOf(draft).map((f) => f.label)
     if (retired.length > 0) {
       setError(t('configurator.spec.retiredSaveError', { fields: retired.join(', ') }))
       return
@@ -687,7 +701,10 @@ export function ConfiguratorOverlay({
         ) : null
       case 'mileageKm':
         return mode === 'record' ? (
-          <MileageField key="mileageKm" label={t('configurator.summary.mileage')} {...mileageCheck.field} />
+          // KAN-1208: the process bar's early press goes here while the mileage is held.
+          <div key="mileageKm" data-configurator-part="mileage">
+            <MileageField label={t('configurator.summary.mileage')} {...mileageCheck.field} />
+          </div>
         ) : null
     }
   }
@@ -710,18 +727,33 @@ export function ConfiguratorOverlay({
     return { id: section.id, cells }
   })
 
-  // ADR-378 (2), KAN-1208: the save is pale until the coded fields a manual configuration needs
-  // are picked, never disabled; pressed early the bar says which (grey «Noch offen: …», then red
-  // «Es fehlt noch: …») and takes the user to the first of them.
-  const missingCoded = missingCodedFieldsOf(draft).map((f) => t(f.labelKey)).join(', ')
-  const goToMissingCoded = () => {
-    setSection('specification')
-    // As save() does, a mileage below the last known one asks first; its field says why.
-    if (mode === 'record' && !mileageCheck.guard()) return
-    const first = missingCodedFieldsOf(draft)[0]
-    // The specification part may only now be mounted: look for the field once it is.
+  // ADR-378 (2), KAN-1208: the save is pale until it would go through, never disabled: a mileage
+  // the field refuses or that is lower and not confirmed, the coded fields a manual configuration
+  // still needs, a retired list value — in the order save() checks them. Pressed early the bar says
+  // which (grey «Noch offen: …», then red «Es fehlt noch: …») and takes the user to the first.
+  const blockers: { label: string; section: Section; selector: string | null; mileage?: true }[] = [
+    ...(mode === 'record' && mileageCheck.blocked
+      ? [{ label: t('configurator.summary.mileage'), section: 'specification' as Section, selector: '[data-configurator-part="mileage"] input', mileage: true as const }]
+      : []),
+    ...missingCodedFieldsOf(draft).map((f) => ({
+      label: t(f.labelKey),
+      section: 'specification' as Section,
+      selector: `[data-coded-field="${f.key}"]`,
+    })),
+    ...retiredFieldsOf(draft),
+  ]
+  const blockerWords = blockers.map((b) => b.label).join(', ')
+  const goToFirstBlocker = () => {
+    const first = blockers[0]
+    if (!first) return
+    setSection(first.section)
+    // The mileage field says why itself once its check was asked for.
+    if (first.mileage) mileageCheck.guard()
+    const selector = first.selector
+    if (!selector) return
+    // The part may only now be mounted: look for the field once it is.
     requestAnimationFrame(() => {
-      const field = document.querySelector<HTMLElement>(`[data-coded-field="${first?.key}"]`)
+      const field = document.querySelector<HTMLElement>(selector)
       field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
       field?.focus({ preventScroll: true })
     })
@@ -866,13 +898,13 @@ export function ConfiguratorOverlay({
             {t('common.cancel')}
           </Button>
         }
-        missingLabel={missingCoded ? t('configurator.processBar.stillOpen', { fields: missingCoded }) : null}
-        missingLabelPressed={missingCoded ? t('configurator.processBar.missing', { fields: missingCoded }) : null}
+        missingLabel={blockerWords ? t('configurator.processBar.stillOpen', { fields: blockerWords }) : null}
+        missingLabelPressed={blockerWords ? t('configurator.processBar.missing', { fields: blockerWords }) : null}
         mainAction={{
           label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
-          ready: missingCoded === '',
+          ready: blockers.length === 0,
           onClick: () => void save(),
-          onNotReady: goToMissingCoded,
+          onNotReady: goToFirstBlocker,
           loading: saving,
         }}
       />
@@ -976,6 +1008,8 @@ const SpecFieldInput = memo(function SpecFieldInput({
     return (
       <Select
         label={withMark}
+        // KAN-1208: the process bar's early press focuses a retired value here.
+        data-spec-field={f.key as string}
         data={specRefOptionsOf(refLabels, f.listCode!, current)}
         value={current}
         onChange={(v) => onSpecChange(f.key, v)}

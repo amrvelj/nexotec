@@ -4,7 +4,6 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { detailsPresent } from '../../test/catalogueDetails'
 import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, catalogueVariant, configurationRead, pickCodedFields } from '../../test/configuratorFixtures'
 import { CODED_FIELDS } from '../../configurationOptions'
@@ -26,7 +25,6 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-
 function install(): { posted: () => unknown[] } {
   const posted: unknown[] = []
   const routes: FakeRoute[] = [
@@ -36,6 +34,12 @@ function install(): { posted: () => unknown[] } {
       method: 'GET',
       match: /\/catalogue\/variants$/,
       handler: () => ({ items: [catalogueVariant()], nextCursor: null, total: 1, totalIsEstimate: false, browseAvailable: true }),
+    },
+    // The resync panel's fields, so its own action renders beside the bar's.
+    {
+      method: 'GET',
+      match: /\/configurations\/cfg-1\/resync$/,
+      handler: () => [{ field: 'ps', current: 150, catalogue: 245, overridden: true }],
     },
     ...CODED_REFERENCE_ROUTES,
     { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
@@ -98,7 +102,13 @@ describe('ConfiguratorOverlay — the process bar (KAN-1208)', () => {
     const buttons = Array.from(bar().querySelectorAll('button'))
     expect(buttons[0]).toHaveTextContent(i18n.t('common.cancel'))
     expect(buttons[buttons.length - 1]).toBe(save)
-    const filled = Array.from(document.querySelectorAll('.mantine-Button-root[data-variant="filled"]'))
+    // With the resync panel open, its «Übernehmen» beside the bar's save: still only one filled
+    // button. A Mantine Button without a variant is filled and carries no `data-variant`.
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.resync.open') }))
+    await screen.findByRole('button', { name: i18n.t('configurator.resync.apply') })
+    const filled = Array.from(document.querySelectorAll('.mantine-Button-root')).filter(
+      (b) => (b.getAttribute('data-variant') ?? 'filled') === 'filled',
+    )
     expect(filled).toEqual([save])
 
     await user.click(buttons[0])
