@@ -9,7 +9,7 @@ role (ADR-014).
 lifecycle status (prospect / active / inactive), the credit block and the
 advisor. Contact points, consent, do-not-contact, tags, contact groups and
 the legal basis belong to every contact. So a contact without the customer
-role (a supplier only):
+role (a supplier only, or one with no role at all, KAN-1280):
 
 - has no lifecycle status of its own. Its stored value is the neutral
   `active` — or `do_not_contact` / `merged`, which belong to every contact.
@@ -163,7 +163,14 @@ def holds_no_role() -> ColumnElement[bool]:
     today. Narrows a statement already scoped to the caller's group, as
     `holds_role` does."""
 
-    return Contact.id.not_in(select(ContactRoleAssignment.contact_id).where(ContactRoleAssignment.valid_to.is_(None)))
+    # A correlated NOT EXISTS: Postgres plans it as an anti-join, which a
+    # NOT IN over every group's open role rows is not.
+    return ~(
+        select(ContactRoleAssignment.id)
+        .where(ContactRoleAssignment.contact_id == Contact.id, ContactRoleAssignment.valid_to.is_(None))
+        .correlate(Contact)
+        .exists()
+    )
 
 
 def check_create(roles: list[ContactRole], *, fields_set: set[str], lifecycle_status: ContactLifecycleStatus,

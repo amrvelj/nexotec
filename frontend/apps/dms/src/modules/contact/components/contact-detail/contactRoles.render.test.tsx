@@ -225,12 +225,15 @@ describe('a contact may hold no role (KAN-1280)', () => {
       { method: 'POST', match: /^\/contacts$/, handler: (req) => ({ id: 'new-1', ...(req.body as object) }) },
     ])
     const created = vi.fn()
-    const { container } = renderWithProviders(
-      <ContactCreateFlow onSuccess={created} onCancel={() => {}} initialRoles={[]} />,
-    )
+    const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
     await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
-    expect(screen.queryByText(i18n.t('contactCreate.fields.lifecycleStatus'))).toBeNull()
+
+    // Untake the preset customer role: the contact then holds none.
+    await user.click(screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.roles') }))
+    const listbox = await screen.findByRole('listbox')
+    await user.click(within(listbox).getByRole('option', { name: role('customer') }))
+    await waitFor(() => expect(screen.queryByText(i18n.t('contactCreate.fields.lifecycleStatus'))).toBeNull())
 
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Peter')
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Privat')
