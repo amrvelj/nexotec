@@ -248,6 +248,45 @@ describe('a contact may hold no role (KAN-1280)', () => {
     expect(body).not.toHaveProperty('lifecycleStatus')
   })
 
+  // KAN-1262: the purchase presets the roles by the type chosen in step 1.
+  it.each([
+    ['individual', [] as string[]],
+    ['business', ['supplier']],
+  ] as const)('a preset by type gives a new %s contact %j, unless the user changes it', async (type, expected) => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      { match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) },
+      { method: 'POST', match: /^\/contacts$/, handler: (req) => ({ id: 'new-1', ...(req.body as object) }) },
+    ])
+    const created = vi.fn()
+    const { container } = renderWithProviders(
+      <ContactCreateFlow
+        onSuccess={created}
+        onCancel={() => {}}
+        initialRoles={(contactType) => (contactType === 'business' ? ['supplier'] : [])}
+      />,
+    )
+    await user.click(screen.getByText(i18n.t(`contactCreate.type.${type}.label`)))
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
+    await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+
+    if (type === 'individual') {
+      await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Peter')
+      await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Graf')
+    } else {
+      await user.type(container.querySelector<HTMLInputElement>('input[data-path="companyName"]')!, 'Auto Zentrum Aarau AG')
+    }
+    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(container.querySelector<HTMLInputElement>('input[type="email"]')!, 'verkauf@example.ch')
+    await user.click(screen.getByRole('button', { name: i18n.t('contactDetail.contactPoints.save') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
+
+    await waitFor(() => expect(created).toHaveBeenCalledTimes(1))
+    const body = backend.callsTo(/^\/contacts$/, 'POST')[0].body as Record<string, unknown>
+    expect(body.contactType).toBe(type)
+    expect(body.roles).toEqual(expected)
+  })
+
   it('«Ohne Rolle» is the role filter\'s third value, in every language', async () => {
     for (const lng of ['de', 'fr', 'it', 'en']) {
       await i18n.loadLanguages(lng)

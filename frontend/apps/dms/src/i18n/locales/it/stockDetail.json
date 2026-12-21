@@ -76,6 +76,7 @@
       "search": "Cerca contatto",
       "create": "Crea un nuovo contatto",
       "change": "Modifica",
+      "privateLabel": "{{name}} (privato)",
       "useTradeInContact": "Usa il contatto della permuta: {{name}}",
       "roleWillBeAdded": "Questo contatto riceve il ruolo «Fornitore» alla registrazione.",
       "roleFailed": "Non è stato possibile assegnare il ruolo «Fornitore» al contatto. Riprovi.",

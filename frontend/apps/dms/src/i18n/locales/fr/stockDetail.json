@@ -76,6 +76,7 @@
       "search": "Rechercher un contact",
       "create": "Créer un nouveau contact",
       "change": "Modifier",
+      "privateLabel": "{{name}} (privé)",
       "useTradeInContact": "Reprendre le contact de la reprise : {{name}}",
       "roleWillBeAdded": "Ce contact reçoit le rôle «Fournisseur» lors de l'enregistrement.",
       "roleFailed": "Le rôle «Fournisseur» n'a pas pu être attribué au contact. Veuillez réessayer.",
