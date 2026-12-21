@@ -15,6 +15,7 @@ import uuid
 import pytest
 
 from app.core.auth import AccessRole
+from app.core.errors import UnprocessableEntityError
 from app.core.list_query import MAX_SET_VALUES, NOT_YET_SERVED, ColumnSpec, filter_clause, grid_schema, parse_filters
 from app.core.relative_dates import start_of_day
 from app.inventory.models.stock_item import LifecycleStatus, ReservationState, StockItem, StockItemCondition
@@ -72,6 +73,28 @@ def test_nur_leere_finds_no_value_and_an_empty_text_and_nothing_else(client, car
     assert _listed(client, tenant_id, "purchaseDate:isEmpty") == {ids["empty"]}
 
 
+def test_a_set_with_leer_keeps_the_records_without_a_value_beside_the_values_ticked(client, cars):
+    """KAN-1204 PR 3b (ADR-397): a set's «(leer)» is its empty member — no value, or an empty text."""
+
+    tenant_id, ids = cars
+    assert _listed(client, tenant_id, 'locationLabel:in:["", "Zürich"]') == {ids["plain"], ids["empty"], ids["none"]}
+    assert _listed(client, tenant_id, 'locationLabel:in:[""]') == {ids["empty"], ids["none"]}
+
+
+def test_an_enums_leer_is_its_empty_code_and_only_where_it_can_be_empty():
+    from app.contact.models.contact import Contact
+    from app.contact.services.contact_grid import CONTACT_COLUMNS
+
+    [item] = parse_filters(["salutation:in:,frau"], CONTACT_COLUMNS)
+    assert item.value == ["", "frau"]
+    sql = str(filter_clause(item).compile(compile_kwargs={"literal_binds": True})).lower()
+    assert "salutation is null" in sql and " in (" in sql
+    assert Contact.salutation.property.columns[0].nullable
+    with pytest.raises(UnprocessableEntityError) as refused:  # NOT NULL enum: no «(leer)»
+        parse_filters(["condition:in:,used"], STOCK_ITEM_COLUMNS)
+    assert refused.value.details["reason"] == "invalid_filter_value"
+
+
 def test_both_bounds_are_one_filter_each_day_included_and_a_bound_drops_a_record_without_a_value(client, cars):
     tenant_id, ids = cars
     assert _listed(client, tenant_id, "purchaseDate:between:2026-03-01,2026-03-31") == {ids["comma"], ids["plain"]}
@@ -101,7 +124,8 @@ def test_a_datetime_bound_covers_the_whole_day_in_the_session_zone(client, db_se
     [
         "locationLabel:in:Zürich",  # not a JSON array
         "locationLabel:in:[]",
-        'locationLabel:in:[""]',
+        'locationLabel:in:["", ""]',  # «(leer)» twice
+        'stockNumber:in:["", "L-1"]',  # always holds a value: no «(leer)» (ADR-397)
         "locationLabel:in:[1]",
         "locationLabel:in:" + json.dumps(["x"] * (MAX_SET_VALUES + 1)),
         "locationLabel:in:" + json.dumps(["x" * 201]),
@@ -123,7 +147,9 @@ def test_nur_leere_is_not_offered_on_a_column_that_always_holds_a_value():
     specs = {spec.api_name: spec for spec in STOCK_ITEM_COLUMNS}
     assert "isEmpty" in specs["expectedDelivery"].allowed_operators  # a nullable column
     assert "isEmpty" not in specs["condition"].allowed_operators  # NOT NULL enum
-    assert "isEmpty" in specs["stockNumber"].allowed_operators  # a NOT NULL text may still be empty
+    # Anto, 2026-12-21, «A» (ADR-397): never on a column that always holds a value, a NOT NULL text included.
+    assert "isEmpty" not in specs["stockNumber"].allowed_operators
+    assert "isEmpty" in specs["locationLabel"].allowed_operators  # a nullable text
     assert "isEmpty" not in specs["ageingBucket"].allowed_operators  # derived: its builder does not answer it
 
 

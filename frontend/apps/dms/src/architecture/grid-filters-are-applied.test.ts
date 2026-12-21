@@ -189,10 +189,10 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
 
 /**
  * KAN-1204 (ADR-397): the conditions ADR-377 (3) adds (a set, a day's bounds, «Nur leere») are carried
- * by a field and sent by its mapper, but no screen offers them until UIR-01 PR 3b draws the one filter
+ * by a field and sent by its mapper, but no screen offers them until UIR-01 PR 3c draws the one filter
  * editor; the server serves none of them but an enum's set until then (`NOT_YET_SERVED`). A field
  * carries exactly what is served; the screen (the Filter Builder) offers all of it but the conditions
- * named here (by type: a number's `between` is the Filter Builder's, a date's the editor's), which PR 3b
+ * named here (by type: a number's `between` is the Filter Builder's, a date's the editor's), which PR 3c
  * empties when the editor offers them.
  */
 const AWAITING_THE_EDITOR: ReadonlyArray<readonly [FilterFieldDef['type'], string]> = [['select', 'in']]
@@ -396,6 +396,10 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
         { id: 'd', fieldId: 'orderDate', type: 'date', condition: 'atLeast', value: '2026-01-01' },
         { id: 'e', fieldId: 'expectedDelivery', type: 'date', condition: 'atMost', value: '2026-06-30' },
         { id: 'f', fieldId: 'odometerKm', type: 'number', condition: 'isEmpty' },
+        // PR 3b (ADR-397): a set's «(leer)» is its empty member; «Nur leere» on a text and a yes/no too.
+        { id: 'g', fieldId: 'supplierLabel', type: 'text', condition: 'in', values: ['', 'Garage Nord'] },
+        { id: 'h', fieldId: 'pipelineRef', type: 'text', condition: 'isEmpty' },
+        { id: 'i', fieldId: 'supplierIsVatRegistered', type: 'boolean', condition: 'isEmpty' },
       ],
       fields,
     )
@@ -406,6 +410,9 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       'orderDate:atLeast:2026-01-01',
       'expectedDelivery:atMost:2026-06-30',
       'odometerKm:isEmpty',
+      'supplierLabel:in:["","Garage Nord"]',
+      'pipelineRef:isEmpty',
+      'supplierIsVatRegistered:isEmpty',
     ])
   })
 
