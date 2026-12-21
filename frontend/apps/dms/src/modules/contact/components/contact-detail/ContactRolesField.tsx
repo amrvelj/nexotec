@@ -8,8 +8,8 @@ import { translatedRoleOptions } from '../../contactOptions'
 
 /**
  * KAN-464 — the roles the contact holds (Kunde, Lieferant), edited inline
- * (full replace). A contact holds at least one: clearing the last one is not
- * sent. Taking the customer role away closes the customer's status and
+ * (full replace). KAN-1280: the last one may be taken away too — a contact
+ * may hold none. Taking the customer role away closes the customer's status and
  * advisor in the same save (the API's rule; a credit block refuses it,
  * `customer_role_credit_blocked`), so the user confirms it first.
  *
@@ -54,7 +54,6 @@ export function ContactRolesField({
         value={value}
         onChange={(raw) => {
           const next = raw as ContactRole[]
-          if (next.length === 0) return
           // The customer role stays as it is for a user who may not give it.
           if (!mayWriteCustomerRole && value.includes('customer') !== next.includes('customer')) return
           if (value.includes('customer') && !next.includes('customer')) setPending(next)

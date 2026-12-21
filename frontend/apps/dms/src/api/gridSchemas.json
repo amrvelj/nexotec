@@ -505,6 +505,10 @@
           {
             "labelKey": "contactEnums.role.supplier",
             "value": "supplier"
+          },
+          {
+            "labelKey": "contactEnums.role.none",
+            "value": "none"
           }
         ],
         "sortable": true,
