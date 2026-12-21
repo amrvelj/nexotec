@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url'
 // panel → close dialog. The kit's ActionBar clears a typed search on the first Esc and, given the
 // grid's `selection`, clears the selection on the next one. A screen whose DataGrid selects rows
 // and which renders an ActionBar must hand the bar that selection, or the second Esc goes past it.
+// The toolbar line that replaces the bar (GridToolbar, KAN-1204) runs the same chain and is held
+// to the same.
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -41,14 +43,14 @@ function openingTags(source: string, name: string): string[] {
 }
 
 describe('a screen whose grid selects rows hands the selection to its action bar (KAN-1101)', () => {
-  it('every ActionBar beside a selecting DataGrid passes `selection`', () => {
+  it('every ActionBar or GridToolbar beside a selecting DataGrid passes `selection`', () => {
     const missing: string[] = []
     let selecting = 0
     for (const file of productionTsx(APP_ROOT)) {
       const source = readFileSync(file, 'utf8')
       if (!openingTags(source, 'DataGrid').some((tag) => /\bselection=\{/.test(tag))) continue
       selecting += 1
-      for (const bar of openingTags(source, 'ActionBar')) {
+      for (const bar of [...openingTags(source, 'ActionBar'), ...openingTags(source, 'GridToolbar')]) {
         if (!/\bselection=\{/.test(bar)) missing.push(relative(APP_ROOT, file))
       }
     }

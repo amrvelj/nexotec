@@ -11,6 +11,7 @@ paths:
   - "frontend/apps/dms/src/modules/*/*Options.ts"
   - "frontend/apps/dms/src/hooks/useDataGridLabels.ts"
   - "frontend/apps/dms/src/hooks/useColumnPanelLabels.ts"
+  - "frontend/apps/dms/src/hooks/useGridToolbarLabels*"
   - "frontend/apps/dms/src/hooks/useGridPreferences.ts"
   - "frontend/apps/dms/src/hooks/*ersistedPreference*"
   - "frontend/apps/dms/src/utils/gridExport*"
@@ -50,4 +51,9 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   panel (`src/architecture/grid-default-column-layout.test.ts` accepts only a `const` bound to that
   expression); `DataGrid` stays layout-agnostic: given no layout, as on a grid without a panel, it
   renders every column (ADR-092).
+- **The toolbar line** (ADR-377 (1), ADR-396, KAN-1204 PR 2; kit `datagrid/GridToolbar.tsx`, labels `useGridToolbarLabels`):
+  passed as `DataGrid`'s `toolbar`, drawn first on the grid's card — views as text tabs with counts, search,
+  «Filter» (count; its panel the caller's), «Ansicht» (the page's switches, row height Kompakt/Luftig —
+  `compact`/`default`, a stored `comfortable` reads Luftig — the `ColumnChooser`), export, refresh. No list
+  uses it yet: each moves off `ActionBar` in UIR-02…04. No «Ansicht speichern» or own-view menu until KAN-1284 is answered.
 - Group stock is a scope switch, not a second grid with columns removed (`inventory.md`).
