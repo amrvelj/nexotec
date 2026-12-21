@@ -108,6 +108,7 @@ export function ConfiguratorOverlay({
   knownVehicleId = null,
   onCommitted,
   hostOwnsVin,
+  skipConfigurator,
   onClose,
 }: ConfiguratorOverlayProps) {
   const { t, i18n } = useTranslation()
@@ -572,6 +573,7 @@ export function ConfiguratorOverlay({
         startManual={allowManual ? startManual : undefined}
         startFromVariant={startFromVariant}
         onClose={onClose}
+        skipConfigurator={skipConfigurator}
       />
     )
   }
@@ -781,7 +783,7 @@ export function ConfiguratorOverlay({
 
   return (
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
-    <Stack gap="md" p="xl" style={{ minHeight: '100%' }}>
+    <Stack gap="md" p="xl" style={{ minHeight: '100%', flex: '1 1 auto' }}>
       <Group justify="space-between">
         <Title order={3}>
           {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;

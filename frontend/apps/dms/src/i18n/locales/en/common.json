@@ -141,6 +141,7 @@
     "invalidDayCount": "Enter a whole number of days from {{min, number}} to {{max, number}}.",
     "selectedCount_one": "{{count, number}} selected",
     "selectedCount_other": "{{count, number}} selected",
+    "emptyValue": "(empty)",
     "day": "Date",
     "rangeFrom": "from",
     "rangeTo": "to",

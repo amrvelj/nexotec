@@ -3,6 +3,7 @@ import {
   builderConditionsForField,
   conditionsForField,
   describePredicate,
+  EMPTY_SET_VALUE,
   hasCompleteValue,
   isEditorOnlyCondition,
   MAX_SET_VALUES,
@@ -49,10 +50,10 @@ describe('the conditions ADR-377 adds (KAN-1204)', () => {
     expect(isEditorOnlyCondition('date', 'between')).toBe(true)
   })
 
-  it('a set holds one to MAX_SET_VALUES distinct values, none empty', () => {
+  it('a set holds one to MAX_SET_VALUES distinct values («(leer)», the empty one, once: PR 3b)', () => {
     expect(hasCompleteValue(p('place', 'text', 'in', { values: ['Zurich', 'Halle 2, Nord'] }))).toBe(true)
     expect(hasCompleteValue(p('place', 'text', 'in', { values: [] }))).toBe(false)
-    expect(hasCompleteValue(p('place', 'text', 'in', { values: ['a', ''] }))).toBe(false)
+    expect(hasCompleteValue(p('place', 'text', 'in', { values: ['a', ''] }))).toBe(true)
     expect(hasCompleteValue(p('place', 'text', 'in', { values: ['a', 'a'] }))).toBe(false)
     expect(hasCompleteValue(p('place', 'text', 'in', { value: 'a' }))).toBe(false)
     expect(hasCompleteValue(p('place', 'text', 'in', { values: ['x'.repeat(MAX_TEXT_FILTER_LENGTH)] }))).toBe(true)
@@ -99,5 +100,40 @@ describe('the conditions ADR-377 adds (KAN-1204)', () => {
     expect(say(p('km', 'number', 'between', { value: 10000, valueTo: 25000 }), KM)).toBe("km : entre 10'000 – 25'000")
     // An older condition reads as before, a value missing from a hand-edited link included.
     expect(say(p('place', 'text', 'contains', { value: null as unknown as string }), PLACE)).toBe('Site : contient ')
+  })
+})
+
+// KAN-1204 PR 3b (Anto, 2026-12-21, «A»; ADR-397): «Nur leere» wherever a value can be missing — on a
+// text, a select and a yes/no field too — and a set's «(leer)» is its empty member.
+describe('«Nur leere» on every kind, «(leer)» in a set (KAN-1204 PR 3b)', () => {
+  const NOTE: FilterFieldDef = { id: 'note', label: 'Note', type: 'text', conditions: ['contains', 'in', 'isEmpty'] }
+  const TITLE: FilterFieldDef = {
+    id: 'title', label: 'Civilité', type: 'select', conditions: ['is', 'in', 'isEmpty'],
+    options: [{ value: 'mr', label: 'Monsieur' }, { value: 'ms', label: 'Madame' }],
+  }
+  const VAT: FilterFieldDef = { id: 'vat', label: 'TVA', type: 'boolean', conditions: ['is', 'isEmpty'] }
+
+  it('a text, a select and a yes/no field offer «Nur leere» where they list it', () => {
+    expect(conditionsForField(NOTE)).toEqual(['contains', 'in', 'isEmpty'])
+    expect(conditionsForField(TITLE)).toEqual(['is', 'in', 'isEmpty'])
+    expect(conditionsForField(VAT)).toEqual(['is', 'isEmpty'])
+    expect(builderConditionsForField(VAT)).toEqual(['is'])
+  })
+
+  it('«(leer)» is a set member once, and only where the field offers «Nur leere»', () => {
+    expect(hasCompleteValue(p('note', 'text', 'in', { values: [EMPTY_SET_VALUE, 'a'] }))).toBe(true)
+    expect(hasCompleteValue(p('note', 'text', 'in', { values: [EMPTY_SET_VALUE, EMPTY_SET_VALUE] }))).toBe(false)
+    const kept = (predicate: FilterPredicate, field: FilterFieldDef) => offeredPredicates([predicate], [field]).length
+    expect(kept(p('title', 'select', 'in', { values: [EMPTY_SET_VALUE, 'ms'] }), TITLE)).toBe(1)
+    expect(kept(p('status', 'select', 'in', { values: [EMPTY_SET_VALUE, 'new'] }), STATUS)).toBe(0)
+    expect(kept(p('place', 'text', 'in', { values: [EMPTY_SET_VALUE] }), PLACE)).toBe(0)
+  })
+
+  it('their saved text: «(vide)» among the values, «vide» for a yes/no', () => {
+    const say = (predicate: FilterPredicate, field: FilterFieldDef) => describePredicate(predicate, field, FR_CONDITION_LABELS)
+    expect(say(p('title', 'select', 'in', { values: ['ms', EMPTY_SET_VALUE] }), TITLE)).toBe('Civilité : Madame, (vide)')
+    expect(say(p('vat', 'boolean', 'isEmpty'), VAT)).toBe('TVA : vide')
+    expect(say(p('note', 'text', 'isEmpty'), NOTE)).toBe('Note : vide')
+    expect(say(p('vat', 'boolean', 'is', { value: false }), VAT)).toBe('TVA : non')
   })
 })

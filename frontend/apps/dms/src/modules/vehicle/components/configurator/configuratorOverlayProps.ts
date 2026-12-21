@@ -52,6 +52,10 @@ export interface ConfiguratorOverlayProps {
   /** KAN-557 — the host corrects the VIN through its own action
    * (`HostOwnedVin`). Absent: the VIN is the configuration's, in its PATCH. */
   hostOwnsVin?: HostOwnedVin
+  /** KAN-1208 (Anto, 21.12.2026): a host that lets the user go on without a configuration (the
+   * valuation: «Ohne Konfigurator von Hand erfassen») names that step here; it sits in the bar of
+   * the first phase, finding the car, as its outline button. Never offered while configuring. */
+  skipConfigurator?: { label: string; onClick: () => void }
   /** Close without committing (the overlay's close button / Escape also
    * calls this via the host's `useOverlay().pop`). */
   onClose: () => void
