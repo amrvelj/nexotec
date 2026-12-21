@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, screen } from '@testing-library/react'
+import { cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -123,7 +123,8 @@ describe('StockDetailPage — what the role may never use is hidden (KAN-430)', 
 
     await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
 
-    expect(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).toBeInTheDocument()
+    // The purchase card's and the open point «Nicht eingekauft»'s (KAN-1265).
+    await waitFor(() => expect(screen.getAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).toHaveLength(2))
   })
 
   it('shows a salesperson the Wagenbuch without the cost booking', async () => {

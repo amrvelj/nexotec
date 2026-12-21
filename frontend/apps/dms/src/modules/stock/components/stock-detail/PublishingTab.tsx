@@ -9,6 +9,7 @@ import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { ChannelPublishCard } from './ChannelPublishCard'
 import { ListingTextSuggestion } from './ListingTextSuggestion'
 import { WebsiteListingCard } from './WebsiteListingCard'
+import { useChannelPublishing } from './useChannelPublishing'
 import type { BlockingCondition, EquipmentRead, MarketplaceChannel, MediaRead, PublishingRead } from '../../../../api/types'
 import { useDealSaveQueue, type DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { useDebouncedTextField } from '../../../../hooks/useDebouncedTextField'
@@ -95,13 +96,12 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
   const invalidatePublishing = (channel: Channel) =>
     queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'publishing', channel] })
   // KAN-266: one Idempotency-Key per submission — a retry after a failed
-  // save reuses it; a different request (another channel, action, photo or
-  // order) gets a new one. Every successful write of a kind renews that
-  // kind's key: a channel's publish or unpublish, a photo's add, removal or
+  // save reuses it; a different request (another photo or order) gets a new
+  // one. Every successful write renews it: a photo's add, removal or
   // reorder. Otherwise a key left by a write whose response was lost would
   // replay that first answer, writing nothing, when the same request is sent
-  // again later (an unpublish after a publish would leave the listing live).
-  const channelKey = useIdempotencyKey()
+  // again later. A channel's publish and unpublish: useChannelPublishing.
+  const { publish: publishChannel, unpublish: unpublishChannel } = useChannelPublishing(stockItemId)
   const mediaKey = useIdempotencyKey()
 
   const invalidateMedia = () => queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'media'] })
@@ -155,21 +155,6 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
       await invalidatePublishing(channel)
       setListingTextResync((counts) => ({ ...counts, [channel]: counts[channel] + 1 }))
     }
-  }
-
-  const publishChannel = async (channel: Channel) => {
-    const path = `/inventory/stock-items/${stockItemId}/publishing/${channel}/publish`
-    await api.post(path, undefined, channelKey.headers([path]))
-    channelKey.renew()
-    void invalidatePublishing(channel)
-  }
-
-  const unpublishChannel = async (channel: Channel) => {
-    const path = `/inventory/stock-items/${stockItemId}/publishing/${channel}/unpublish`
-    const body = { confirm: true }
-    await api.post(path, body, channelKey.headers([path, body]))
-    channelKey.renew()
-    void invalidatePublishing(channel)
   }
 
   const mediaItems = (mediaQuery.data ?? []).map((m) => ({ id: m.id, url: m.url, position: m.position }))

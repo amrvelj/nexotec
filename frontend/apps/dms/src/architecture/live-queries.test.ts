@@ -42,6 +42,7 @@ describe('query freshness (KAN-993)', () => {
     ['shared/supportSession/useSupportSession.ts', /\/me\/support-session/, 1], // the support session
     ['modules/stock/components/stock-detail/PublishingTab.tsx', /\/publishing\/autoscout24`/, 1], // publishing status (one marketplace, KAN-949)
     ['modules/stock/components/stock-detail/CarBadges.tsx', /\/publishing\/autoscout24`/, 1], // the car page's listing badge (KAN-1265)
+    ['modules/stock/components/stock-detail/CarOpenPoints.tsx', /\/publishing\/autoscout24`/, 1], // the car page's open point «Nicht publiziert» (KAN-1265)
     ['modules/aftersales/pages/WorkshopMyDayPage.tsx', /\/technician\/today/, 1], // the technician's day
     ['modules/aftersales/pages/WorkshopJobPage.tsx', /\/technician\/jobs\/\$\{jobId\}`/, 1], // the technician's job
   ]

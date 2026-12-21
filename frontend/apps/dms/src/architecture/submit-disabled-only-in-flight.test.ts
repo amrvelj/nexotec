@@ -63,6 +63,8 @@ const NOT_A_HELD_BACK_REQUEST: Record<string, string> = {
     "the banner's other action or the deal's own save is in flight, or a price edit waits out the 500 ms before its auto-save (KAN-327) — a save about to be sent, which a refresh would race; not a form held back",
   'modules/stock/components/stock-detail/WebsiteListingCard.tsx: conditions.length > 0': "publish to the website: the server's blocking conditions, listed in the card above the button",
   'ui-kit/wizard/Wizard.tsx: nextDisabled': 'the kit passes its prop through; every caller binding it is checked by the first test (`nextDisabled=`)',
+  'ui-kit/detail/OpenPointsBox.tsx: action.disabled':
+    "the kit passes the step's state through: the stock row menu's own disabled-with-reason (a car that left stock, a deal being created; ADR-061), said in the step's tooltip (KAN-1265)",
 }
 
 // KAN-873 — a request button without `loading=` is a request button too: a `type="submit"`, or one

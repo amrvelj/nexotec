@@ -381,5 +381,34 @@
       "none": "pas encore de prix de vente",
       "change": "Modifier le prix"
     }
+  },
+  "openPoints": {
+    "title_one": "Un point ouvert",
+    "title_many": "{{count, number}} points ouverts",
+    "title_other": "{{count, number}} points ouverts",
+    "fold": "Replier",
+    "unfold": "Déplier",
+    "notBought": {
+      "title": "Pas acheté",
+      "takenIn": "Pris en stock le {{date}}. L'achat n'est pas encore saisi."
+    },
+    "noPrice": {
+      "title": "Pas de prix de vente",
+      "description": "Sans prix, ni offre ni annonce.",
+      "step": "Fixer le prix de vente"
+    },
+    "noPhotos": {
+      "title": "Pas de photos",
+      "description": "Sans photos, pas d'annonce. La première photo devient la photo principale.",
+      "step": "Ajouter des photos"
+    },
+    "notPublished": {
+      "title": "Non publié",
+      "conditions": "Ce dont AutoScout24 a besoin",
+      "notYet_one": "Pas encore possible, il manque : {{list}}.",
+      "notYet_many": "Pas encore possible, il manque : {{list}}.",
+      "notYet_other": "Pas encore possible, il manque : {{list}}."
+    },
+    "none": "Aucun point ouvert. Le véhicule est prêt pour la vente."
   }
 }

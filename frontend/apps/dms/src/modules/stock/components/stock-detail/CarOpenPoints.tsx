@@ -1,0 +1,160 @@
+// KAN-1265 (ADR-380 (8); Anto's ruling of 21.12.2026): what the car still
+// needs, under the car page's top and above its tabs, each point with its
+// step — in the kit's OpenPointsBox, which folds (the choice kept per user).
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { Badge, OpenPointsBox, OpenPointsDone, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
+import { LIVE_QUERY } from '../../../../api/queryClient'
+import { apiRefusalText } from '../../../../utils/apiRefusal'
+import { formatDate } from '../../../../utils/format'
+import { purchaseBooked } from '../stockRowMenu'
+import { blockingConditionText } from './blockingConditionText'
+import { isTradeInStockItem } from './tradeIn'
+import { useChannelPublishing } from './useChannelPublishing'
+import { useOpenPointsFold } from './useOpenPointsFold'
+import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
+
+export interface CarOpenPointsProps {
+  item: StockItemRead
+  locale: string
+  /** «Einkauf erfassen»: the row menu's own action (disabled with its reason
+   * where the car allows none); absent for a role that may not book it. */
+  recordPurchase?: OpenPointAction
+  /** «Verkaufspreis setzen»; absent for a role that may not write the price. */
+  onSetPrice?: () => void
+  /** «Fotos hinzufügen» — the tab that holds the photos; absent for a role that may not add them. */
+  onAddPhotos?: () => void
+  /** Whether the role may publish (`marketplace_publishing`). */
+  canPublish: boolean
+  /** «Offerte erstellen» once nothing is open; absent where it may not be taken. */
+  createOffer?: OpenPointAction
+}
+
+/**
+ * The points, always in this order: «Nicht eingekauft», «Kein
+ * Verkaufspreis», «Keine Fotos», «Nicht publiziert». A point is claimed only
+ * from a read that answered: while the photos or the listing are on their
+ * way, neither the box nor the «Keine offenen Punkte» line shows; a refused
+ * read (no sales module: 404) claims nothing, so it never ends in that line.
+ */
+export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, canPublish, createOffer }: CarOpenPointsProps) {
+  const { t } = useTranslation()
+  const fold = useOpenPointsFold()
+  // The hero's and the Publikation tab's own reads (one cache each).
+  const mediaQuery = useQuery({
+    queryKey: ['stock-item', item.id, 'media'],
+    queryFn: () => api.get<MediaRead[]>(`/inventory/stock-items/${item.id}/media`),
+  })
+  const publishingQuery = useQuery({
+    queryKey: ['stock-item', item.id, 'publishing', 'autoscout24'],
+    queryFn: () => api.get<PublishingRead>(`/inventory/stock-items/${item.id}/publishing/autoscout24`),
+    ...LIVE_QUERY,
+  })
+  const { publish } = useChannelPublishing(item.id)
+  const [publishing, setPublishing] = useState(false)
+  const [pressedEarly, setPressedEarly] = useState(false)
+  const [publishError, setPublishError] = useState<string | null>(null)
+
+  if (mediaQuery.isPending || publishingQuery.isPending) return null
+
+  const listing = publishingQuery.data
+  const blocking = listing?.blockingConditions ?? []
+  const points: OpenPoint[] = []
+
+  if (!purchaseBooked(item)) {
+    // Only what the read carries: the trade-in's contact name and an ordered
+    // car's supplier and delivery week are not on it yet (KAN-1265 PR 8).
+    const takenIn = !isTradeInStockItem(item) && item.condition === 'used'
+    points.push({
+      id: 'notBought',
+      title: t('stockDetail.openPoints.notBought.title'),
+      description: takenIn ? t('stockDetail.openPoints.notBought.takenIn', { date: formatDate(item.createdAt, locale) }) : undefined,
+      action: recordPurchase,
+    })
+  }
+  if (item.effectivePrice == null) {
+    points.push({
+      id: 'noPrice',
+      title: t('stockDetail.openPoints.noPrice.title'),
+      description: t('stockDetail.openPoints.noPrice.description'),
+      // KAN-1265 PR 3 puts the price in place; until then today's editor.
+      action: onSetPrice && { label: t('stockDetail.openPoints.noPrice.step'), onClick: onSetPrice },
+    })
+  }
+  if (mediaQuery.isSuccess && Array.isArray(mediaQuery.data) && mediaQuery.data.length === 0) {
+    points.push({
+      id: 'noPhotos',
+      title: t('stockDetail.openPoints.noPhotos.title'),
+      description: t('stockDetail.openPoints.noPhotos.description'),
+      action: onAddPhotos && { label: t('stockDetail.openPoints.noPhotos.step'), onClick: onAddPhotos },
+    })
+  }
+  if (listing && listing.state !== 'published') {
+    const pressPublish = async () => {
+      setPublishError(null)
+      // Never disabled: an early press says what is missing and sends nothing.
+      if (blocking.length > 0) {
+        setPressedEarly(true)
+        return
+      }
+      setPublishing(true)
+      try {
+        await publish('autoscout24')
+      } catch (err) {
+        setPublishError(apiRefusalText(t, err, 'stockDetail.publishing.publishError'))
+      } finally {
+        setPublishing(false)
+      }
+    }
+    const message = pressedEarly && blocking.length > 0
+      ? t('stockDetail.openPoints.notPublished.notYet', { count: blocking.length, list: blocking.map((c) => c.field).join(', ') })
+      : publishError
+    points.push({
+      id: 'notPublished',
+      title: t('stockDetail.openPoints.notPublished.title'),
+      content: (
+        <>
+          {blocking.length > 0 && (
+            // The conditions as the Publikation tab's banner names them: the
+            // marketplace's own field (ADR-062), its sentence on hover. The met
+            // ones (✓) wait for the server to report them (KAN-1265 PR 4).
+            <ul
+              aria-label={t('stockDetail.openPoints.notPublished.conditions')}
+              style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}
+            >
+              {blocking.map((condition, index) => (
+                <li key={`${condition.field}-${index}`} title={blockingConditionText(t, condition.field)}>
+                  <Badge tone="destructive">{`✗ ${condition.field}`}</Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+          {message && (
+            <div role="alert" style={{ color: semantic.destructive.text, fontSize: typography.secondary.size, fontWeight: 600 }}>
+              {message}
+            </div>
+          )}
+        </>
+      ),
+      action: canPublish
+        ? { label: t('stockDetail.publishing.publishTo', { channel: 'AutoScout24' }), onClick: () => void pressPublish(), loading: publishing }
+        : undefined,
+    })
+  }
+
+  if (points.length === 0) {
+    if (!mediaQuery.isSuccess || !publishingQuery.isSuccess) return null
+    return <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} />
+  }
+  return (
+    <OpenPointsBox
+      title={t('stockDetail.openPoints.title', { count: points.length })}
+      open={fold.open}
+      onToggle={fold.toggle}
+      toggleLabel={t(fold.open ? 'stockDetail.openPoints.fold' : 'stockDetail.openPoints.unfold')}
+      points={points}
+    />
+  )
+}

@@ -15,6 +15,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
 import { CarHero } from './CarHero'
 import { CarBadges } from './CarBadges'
+import { CarOpenPoints } from './CarOpenPoints'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
@@ -367,6 +368,19 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {/* KAN-1265: the drawn top — photo, key facts and sale price box — always visible
           above the tabs, under the header (name, S-number, badges, its actions: ADR-061). */}
       <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined} />
+
+      {/* KAN-1265: what the car still needs, each point with its step, above the tabs.
+          «Einkauf erfassen» and «Offerte erstellen» are the row menu's own actions (ADR-061);
+          inside the offer workspace (`embedded`) no «Offerte erstellen»: it would leave it (ADR-059). */}
+      <CarOpenPoints
+        item={item}
+        locale={locale}
+        recordPurchase={rowMenu.offered.recordPurchase}
+        onSetPrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined}
+        onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
+        canPublish={canPublish}
+        createOffer={!embedded && salesEntitled ? rowMenu.alternative : undefined}
+      />
 
       <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
 

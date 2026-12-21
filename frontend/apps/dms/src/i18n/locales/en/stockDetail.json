@@ -379,5 +379,32 @@
       "none": "no selling price yet",
       "change": "Change price"
     }
+  },
+  "openPoints": {
+    "title_one": "One open point",
+    "title_other": "{{count, number}} open points",
+    "fold": "Collapse",
+    "unfold": "Expand",
+    "notBought": {
+      "title": "Not purchased",
+      "takenIn": "Taken in on {{date}}. The purchase is not recorded yet."
+    },
+    "noPrice": {
+      "title": "No selling price",
+      "description": "Without a price, no offer and no listing.",
+      "step": "Set selling price"
+    },
+    "noPhotos": {
+      "title": "No photos",
+      "description": "Without photos there is no listing. The first photo becomes the cover photo.",
+      "step": "Add photos"
+    },
+    "notPublished": {
+      "title": "Not published",
+      "conditions": "What AutoScout24 needs",
+      "notYet_one": "Not possible yet, missing: {{list}}.",
+      "notYet_other": "Not possible yet, missing: {{list}}."
+    },
+    "none": "No open points. The vehicle is ready for sale."
   }
 }
