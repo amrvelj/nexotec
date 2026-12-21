@@ -9,12 +9,14 @@ import type { FilterPredicate } from "./datagrid/filterPredicate";
 import { RepeatableRowGroup } from "./components/RepeatableRowGroup";
 import { OverlayProvider, useOverlay } from "./shell/Overlay";
 import { ActionBar } from "./datagrid/ActionBar";
+import { GridToolbar } from "./datagrid/GridToolbar";
 import { SelectionBar } from "./datagrid/SelectionBar";
 import { FilterChips } from "./datagrid/FilterChips";
 import {
   FORMER_ENGLISH_DEFAULTS,
   FR_ACTION_BAR_LABELS,
   FR_FILTER_BUILDER_LABELS,
+  FR_GRID_TOOLBAR_LABELS,
   FR_REPEATABLE_ROW_LABELS,
   FR_VIEWS_AND_FILTERS_LABELS,
 } from "./test/frenchLabels";
@@ -179,6 +181,37 @@ describe("kit components show none of their former English defaults (KAN-364)", 
     expect(screen.getByPlaceholderText("Rechercher des véhicules…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Actualiser" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Changer la densité des lignes" })).toBeInTheDocument();
+    expect(englishLeft()).toEqual([]);
+  });
+
+  it("GridToolbar (KAN-1204): its tabs, «Filter», «Ansicht» and what the menu holds are the caller's", async () => {
+    const user = userEvent.setup();
+    render(
+      <MantineProvider theme={testTheme}>
+        <GridToolbar
+          views={[{ id: "all", label: "Tous", count: 30 }]}
+          activeViewId="all"
+          onSelectView={() => {}}
+          searchValue=""
+          onSearchChange={() => {}}
+          searchPlaceholder="Rechercher des véhicules…"
+          filter={{ count: 1, panel: <p>Champs</p> }}
+          switches={[{ id: "kpi", label: "Chiffres clés", checked: true, onChange: () => {} }]}
+          density="default"
+          onDensityChange={() => {}}
+          columns={{
+            registry: [{ id: "make", label: "Marque", defaultVisible: true }],
+            layout: { order: ["make"], hidden: [], pinnedLeft: [], widths: {} },
+            onLayoutChange: () => {},
+          }}
+          onRefresh={() => {}}
+          labels={FR_GRID_TOOLBAR_LABELS}
+        />
+      </MantineProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Affichage" }));
+    expect(await screen.findByRole("button", { name: "Aérée" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filtre, 1 définis" })).toBeInTheDocument();
     expect(englishLeft()).toEqual([]);
   });
 
