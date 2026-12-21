@@ -33,6 +33,8 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
     after: 'après le',
     onOrAfter: 'à partir du',
     onOrBefore: 'jusqu’au',
+    in: 'est l’une des valeurs',
+    isEmpty: 'seulement les vides',
   },
   predicateText: {
     contains: ({ field, value }) => `${field} : contient ${value}`,
@@ -56,9 +58,12 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
     after: ({ field, value }) => `${field} : après le ${value}`,
     onOrAfter: ({ field, value }) => `${field} : à partir du ${value}`,
     onOrBefore: ({ field, value }) => `${field} : jusqu’au ${value}`,
+    in: ({ field, value }) => `${field} : ${value}`,
+    isEmpty: ({ field }) => `${field} : vide`,
   },
   booleanTrue: (field) => `${field} : oui`,
   booleanFalse: (field) => `${field} : non`,
+  selectedCount: (count) => `${count} sélectionnées`,
 }
 
 export const FR_FILTER_BUILDER_LABELS: FilterBuilderLabels = {
