@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
-import { CircleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
@@ -44,6 +43,7 @@ export function OfferWorkspacePage() {
 export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const location = useLocation()
   const queryClient = useQueryClient()
   useSetBreadcrumb([{ label: t('shell.nav.sales'), href: '/sales' }, t('offerWorkspace.title')])
 
@@ -82,7 +82,6 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   }
 
   const [generateOpen, setGenerateOpen] = useState(false)
-  const [missingShown, setMissingShown] = useState(false)
   // KAN-327 — a price typed inside useDebouncedNumberField's 500 ms window is
   // not yet a save (the field does not flush on blur), so `saves.pending`
   // alone would let Continue open Generate on the offer without it — and
@@ -172,19 +171,42 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // usable price exists yet), used to slip through here because this
   // only checked for "not_started".
   const missing = (offer.containers ?? []).filter((c) => c.requirement === 'required' && c.status !== 'complete')
-  // KAN-368 (ADR-061): Continue says why it is disabled when the footer's
-  // missing-sections label does not — a do-not-contact contact, or an edit
-  // not saved yet (a price or leasing value in its debounce, a queued save).
-  const continueDisabledReason = readOnly
-    ? liveContractText
-    : selectedContact?.lifecycleStatus === 'do_not_contact'
-      ? t('offerWorkspace.continueDisabled.doNotContact')
-      : pricingUnsaved || leasingUnsaved || saves.pending > 0
-        ? t('offerWorkspace.continueDisabled.saving')
-        : null
+  // ADR-378 (2), KAN-1208: «Offerte generieren» is pale until the offer can be generated, never
+  // disabled; pressed early the bar says in words what stands in the way and takes the user there.
+  // A refusal the user cannot finish here comes first (a live contract, a do-not-contact
+  // buyer), then the parts still missing, then an edit not saved yet (a price or leasing value in
+  // its debounce, a queued save: the reviewed document must be what was entered, KAN-327).
+  const saving = pricingUnsaved || leasingUnsaved || saves.pending > 0
+  const notReady: { words: string; part: string | null } | null =
+    liveContractText != null
+      ? { words: liveContractText, part: 'live-contract' }
+      : selectedContact?.lifecycleStatus === 'do_not_contact'
+        ? { words: t('offerWorkspace.continueDisabled.doNotContact'), part: 'contact' }
+        : missing.length > 0
+          ? {
+              words: `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`,
+              part: missing[0].id,
+            }
+          : saving
+            ? { words: t('offerWorkspace.continueDisabled.saving'), part: null }
+            : null
+  // «goes there»: the part in the way scrolls into view and takes the focus.
+  const goToPart = (part: string | null) => {
+    if (!part) return
+    const element = document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`)
+    if (!element) return
+    element.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+    const focusable = element.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ;(focusable ?? element).focus({ preventScroll: true })
+  }
+  // ADR-378 (1): the way out. The draft is saved as it is typed and is found again from its
+  // contact, so it is «Später weitermachen»: back where the user came from (the Sales list when
+  // the workspace was opened directly).
+  const continueLater = () => (location.key !== 'default' ? navigate(-1) : navigate('/sales'))
 
   return (
-    <Stack gap="lg">
+    // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
+    <Stack gap="lg" style={{ minHeight: '100%' }}>
       <Group justify="space-between">
         <Title order={2}>{t('offerWorkspace.title')}</Title>
         <Group gap="sm" wrap="nowrap">
@@ -216,7 +238,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       )}
 
       {liveContractText && (
-        <Alert color="gray" data-testid="offer-workspace-live-contract">
+        <Alert color="gray" data-testid="offer-workspace-live-contract" data-offer-part="live-contract" tabIndex={-1}>
           <Group justify="space-between" wrap="nowrap">
             <Text size="sm">{liveContractText}</Text>
             {offer.liveContractId && (
@@ -266,9 +288,15 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           <DealOwnerSelect deal={offer} disabled={readOnly} onChange={(ownerUserId) => patchOffer({ ownerUserId })} />
         </LockedWhile>
 
-        <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} />
-        <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} readOnly={readOnly} />
-        <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} readOnly={readOnly} />
+        <div data-offer-part="contact" tabIndex={-1}>
+          <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} />
+        </div>
+        <div data-offer-part="vehicle" tabIndex={-1}>
+          <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} readOnly={readOnly} />
+        </div>
+        <div data-offer-part="pricing" tabIndex={-1}>
+          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} readOnly={readOnly} />
+        </div>
         <LockedWhile readOnly={readOnly}>
           <Stack gap="lg">
             <DealTradeInContainer {...containerProps} />
@@ -280,40 +308,18 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
       </Stack>
 
       <StickyActionFooter
-        primaryDisabledReason={continueDisabledReason}
-        missingLabel={
-          missing.length > 0 ? (
-            // KAN-948: a click with something missing says so here, as an alert (§ Forms: «Let
-            // the user submit and show them what is wrong»).
-            <Text
-              component="span"
-              role={missingShown ? 'alert' : undefined}
-              c={missingShown ? 'red' : undefined}
-              fw={missingShown ? 600 : undefined}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-            >
-              {missingShown && <CircleAlert size={16} aria-hidden />}
-              {`${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`}
-            </Text>
-          ) : null
-        }
-        primaryAction={
-          // § Forms: disabled only while a request is in flight (a save still pending), or where
-          // the deal refuses it (a live contract, a do-not-contact contact) — never because a
-          // section is incomplete (KAN-948).
-          <Button
-            disabled={
-              readOnly ||
-              selectedContact?.lifecycleStatus === 'do_not_contact' ||
-              pricingUnsaved ||
-              leasingUnsaved ||
-              saves.pending > 0
-            }
-            onClick={() => (missing.length > 0 ? setMissingShown(true) : setGenerateOpen(true))}
-          >
-            {t('offerWorkspace.continue')}
+        exitAction={
+          <Button variant="subtle" onClick={continueLater}>
+            {t('offerWorkspace.continueLater')}
           </Button>
         }
+        missingLabel={notReady?.words ?? null}
+        mainAction={{
+          label: t('offerWorkspace.continue'),
+          ready: notReady === null,
+          onClick: () => setGenerateOpen(true),
+          onNotReady: () => goToPart(notReady?.part ?? null),
+        }}
       />
 
       <OfferGenerateReviewModal

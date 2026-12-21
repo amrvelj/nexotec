@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -10,9 +10,11 @@ import { contact } from '../../../test/fixtures'
 import type { ContactRead, SalesOfferRead } from '../../../api/types'
 import { OfferWorkspacePage } from './OfferWorkspacePage'
 
-// KAN-368 (ADR-061: a disabled action says why) — Continue was greyed out with
-// no explanation while an edit was unsaved or saving, or the contact was
-// do-not-contact: the footer's missing label names only incomplete sections.
+// KAN-368 (ADR-061) said why a disabled Continue was disabled, on hover. Since ADR-378 (KAN-1208,
+// UIR-05 PR 2) «Offerte generieren» sits in the process bar and is never disabled: it is pale
+// while something stands in the way, the bar says what in words, and an early press says it
+// again as an alert and opens nothing — a do-not-contact buyer, an edit not saved yet, a save
+// still in flight.
 
 const offerAt = (version: number, overrides: Partial<SalesOfferRead> = {}): SalesOfferRead => ({
   id: 'o1',
@@ -88,26 +90,31 @@ function installBackend(contactOverrides: Partial<ContactRead>, patch: () => unk
 
 const MARKER = /MISSING I18N KEY/
 
-async function hoverContinue() {
-  const button = await screen.findByRole('button', { name: i18n.t('offerWorkspace.continue') })
-  await userEvent.hover(button.parentElement as HTMLElement)
-  return button
+const generateButton = () => screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })
+
+/** Presses the main action early: it must say `words` as an alert and open no review. */
+async function pressEarly(words: string) {
+  await userEvent.click(generateButton())
+  const bar = generateButton().closest('[data-process-bar]') as HTMLElement
+  expect(await within(bar).findByRole('alert')).toHaveTextContent(words)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 }
 
 afterEach(async () => {
   await i18n.changeLanguage('de')
 })
 
-describe('OfferWorkspace — a disabled Continue says why (KAN-368)', () => {
+describe('OfferWorkspace — «Offerte generieren» is pale, never disabled, and says why (KAN-368, KAN-1208)', () => {
   it('names a do-not-contact contact, in fr', async () => {
     await i18n.changeLanguage('fr')
     installBackend({ lifecycleStatus: 'do_not_contact' })
     renderWorkspace()
 
-    await waitFor(async () => expect(await screen.findByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeDisabled())
-    await hoverContinue()
-
-    expect(await screen.findByText(i18n.t('offerWorkspace.continueDisabled.doNotContact'))).toBeInTheDocument()
+    const words = i18n.t('offerWorkspace.continueDisabled.doNotContact')
+    await waitFor(() => expect(generateButton()).toHaveAttribute('data-ready', 'false'))
+    expect(generateButton()).toBeEnabled()
+    expect(screen.getByText(words)).toBeInTheDocument()
+    await pressEarly(words)
     expect(document.body.textContent).not.toMatch(MARKER)
   })
 
@@ -117,26 +124,72 @@ describe('OfferWorkspace — a disabled Continue says why (KAN-368)', () => {
     const backend = installBackend({}, () => new Promise((resolve) => (releasePatch = resolve)))
     renderWorkspace()
 
-    const continueButton = () => screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })
-    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await waitFor(() => expect(generateButton()).toHaveAttribute('data-ready', 'true'))
     const reason = i18n.t('offerWorkspace.continueDisabled.saving')
 
     // Inside the leasing field's debounce: unsaved.
     fireEvent.change(await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.leasing.termMonths') }), {
       target: { value: '48' },
     })
-    expect(continueButton()).toBeDisabled()
-    await hoverContinue()
-    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(generateButton()).toHaveAttribute('data-ready', 'false')
+    expect(generateButton()).toBeEnabled()
+    await pressEarly(reason)
 
     // The PATCH is sent and held: a save in flight says the same.
     await waitFor(() => expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
-    expect(continueButton()).toBeDisabled()
-    await userEvent.unhover(continueButton().parentElement as HTMLElement)
-    await hoverContinue()
-    expect(await screen.findByText(reason)).toBeInTheDocument()
+    expect(generateButton()).toHaveAttribute('data-ready', 'false')
+    await pressEarly(reason)
 
     releasePatch(offerAt(2, { leasingTermMonths: 48 }))
-    await waitFor(() => expect(continueButton()).toBeEnabled())
+    await waitFor(() => expect(generateButton()).toHaveAttribute('data-ready', 'true'))
+    expect(screen.queryByText(reason)).not.toBeInTheDocument()
+  })
+})
+
+describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
+  it('names a missing part, and an early press takes the focus there', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/sales\/offers\/o1$/,
+        handler: () =>
+          offerAt(1, {
+            vehicleSource: null,
+            stockItemId: null,
+            vehicleLabel: null,
+            containers: [
+              { id: 'contact', requirement: 'required', status: 'complete' },
+              { id: 'vehicle', requirement: 'required', status: 'not_started' },
+              { id: 'pricing', requirement: 'required', status: 'not_started' },
+            ],
+          }),
+      },
+      { match: /^\/integrations\/capabilities\/packages$/, handler: () => ({ capabilityCode: 'packages', granted: true }) },
+      { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
+      { match: /^\/contacts\/cust-1$/, handler: () => contact({ id: 'cust-1', firstName: 'Hans', lastName: 'Muster' }) },
+    ])
+    renderWorkspace()
+
+    const words = `${i18n.t('offerWorkspace.missing')}: ${i18n.t('offerContainers.vehicle')}, ${i18n.t('offerContainers.pricing')}`
+    await waitFor(() => expect(generateButton()).toHaveAttribute('data-ready', 'false'))
+    expect(screen.getByText(words)).toBeInTheDocument()
+    await pressEarly(words)
+    const vehiclePart = document.querySelector('[data-offer-part="vehicle"]') as HTMLElement
+    expect(vehiclePart.contains(document.activeElement)).toBe(true)
+  })
+
+  it('«Später weitermachen» leaves the draft as it is', async () => {
+    const backend = installBackend({})
+    renderWithProviders(
+      <Routes>
+        <Route path="/sales/offers/:id" element={<OfferWorkspacePage />} />
+        <Route path="/sales" element={<div data-testid="sales-list" />} />
+      </Routes>,
+      { route: '/sales/offers/o1' },
+    )
+
+    await userEvent.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.continueLater') }))
+    expect(await screen.findByTestId('sales-list')).toBeInTheDocument()
+    expect(backend.callsTo(/^\/sales\/offers\/o1/, 'PATCH')).toHaveLength(0)
   })
 })

@@ -151,6 +151,6 @@ describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/
 
     const card = await pricingCard()
     expect(within(card).queryByText(i18n.t('offerWorkspace.pricing.noPriceTitle'))).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).not.toBeDisabled()
+    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toHaveAttribute('data-ready', 'true')
   })
 })
