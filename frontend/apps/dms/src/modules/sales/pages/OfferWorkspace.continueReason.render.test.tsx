@@ -5,7 +5,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../test/fakeBackend'
+import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import type { ContactRead, SalesOfferRead } from '../../../api/types'
 import { OfferWorkspacePage } from './OfferWorkspacePage'
@@ -197,6 +197,59 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     const patches = backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')
     expect(patches).toHaveLength(1)
     expect(patches[0].body).toMatchObject({ discountValue: '1000' })
+  })
+
+  it('«Später weitermachen» does not wait for a figure it will never save: it takes the user there', async () => {
+    const backend = installBackend({})
+    renderWithProviders(
+      <Routes>
+        <Route path="/sales/offers/:id" element={<OfferWorkspacePage />} />
+        <Route path="/sales" element={<div data-testid="sales-list" />} />
+      </Routes>,
+      { route: '/sales/offers/o1' },
+    )
+
+    const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    fireEvent.change(discount, { target: { value: '-500' } })
+    const exit = screen.getByRole('button', { name: i18n.t('offerWorkspace.continueLater') })
+    // At once, and after the debounce: the page stays, the exit is not left spinning, the field has the focus.
+    fireEvent.click(exit)
+    expect(discount).toHaveFocus()
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    fireEvent.click(exit)
+    expect(discount).toHaveFocus()
+    expect(exit).not.toHaveAttribute('data-loading')
+    expect(exit).toBeEnabled()
+    // «Offerte generieren» names it too, and goes there.
+    await pressEarly(i18n.t('offerWorkspace.continueDisabled.heldFigure'))
+    expect(discount).toHaveFocus()
+    // Corrected, the figure is saved, and the page does not leave unasked.
+    fireEvent.change(discount, { target: { value: '500' } })
+    await waitFor(() => expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    expect(screen.queryByTestId('sales-list')).not.toBeInTheDocument()
+  })
+
+  it('«Später weitermachen» stays on a refused save, and leaves on the next press', async () => {
+    installBackend({}, () =>
+      status(409, { error: { code: 'conflict', message: 'Version conflict.', details: { reason: 'version_conflict' } } }),
+    )
+    renderWithProviders(
+      <Routes>
+        <Route path="/sales/offers/:id" element={<OfferWorkspacePage />} />
+        <Route path="/sales" element={<div data-testid="sales-list" />} />
+      </Routes>,
+      { route: '/sales/offers/o1' },
+    )
+
+    const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    fireEvent.change(discount, { target: { value: '1000' } })
+    const exit = screen.getByRole('button', { name: i18n.t('offerWorkspace.continueLater') })
+    fireEvent.click(exit)
+    await waitFor(() => expect(exit).toBeEnabled(), { timeout: 3000 })
+    expect(screen.queryByTestId('sales-list')).not.toBeInTheDocument()
+    fireEvent.click(exit)
+    expect(await screen.findByTestId('sales-list')).toBeInTheDocument()
   })
 
   it('«Später weitermachen» goes back where the user came from', async () => {

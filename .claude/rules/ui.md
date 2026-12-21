@@ -61,9 +61,8 @@ links only https, http, mailto.
 **A process's actions sit in the kit's process bar** (ADR-378; `StickyActionFooter`, KAN-1208): `exitAction` at the
 left, `missingLabel` in words, `nextAction` («Weiter», outline), `mainAction` at the far right — pale until `ready`,
 never disabled; pressed early it announces the words as an alert (again on each press) and calls the required
-`onNotReady`. It is sticky with `margin-top: auto`: a process page lays its parts out as a column filling the window. On `mainAction`: the offer
-workspace (KAN-1208 PR 2). Its older `primaryAction` shape stays only until UIR-05's later pull requests move each
-other process onto `mainAction`; a list or record page keeps
+`onNotReady`. It is sticky with `margin-top: auto`: a process page lays its parts out as a column filling the window. Its older `primaryAction`
+shape stays only until UIR-05's later pull requests move each process onto `mainAction` (first: the offer workspace); a list or record page keeps
 its main action at the top right (ADR-061), a dialog its own footer.
 
 ## Where the code lives (ADR-161)

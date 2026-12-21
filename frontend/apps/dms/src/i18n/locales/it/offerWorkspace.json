@@ -83,7 +83,8 @@
   },
   "continueDisabled": {
     "doNotContact": "Questo contatto è contrassegnato come «non contattare»: non è possibile generare un’offerta.",
-    "saving": "Le ultime modifiche sono ancora in fase di salvataggio. «Genera offerta» sarà disponibile non appena saranno salvate."
+    "saving": "Le ultime modifiche sono ancora in fase di salvataggio. «Genera offerta» sarà disponibile non appena saranno salvate.",
+    "heldFigure": "Un importo non è un numero valido o è negativo: correggerlo o svuotarlo."
   },
   "generate": {
     "title": "Genera offerta",

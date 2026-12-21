@@ -93,6 +93,11 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // KAN-344 — a leasing value inside its debounce is not yet a save either,
   // so Continue waits for it as it does for a price (KAN-327).
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
+  // KAN-1208 — a figure a field holds and will not save (not yet a number, or negative) stays
+  // "unsaved" until corrected or emptied: nothing waits for it, the user is taken to it.
+  const [pricingHeld, setPricingHeld] = useState(false)
+  const [leasingHeld, setLeasingHeld] = useState(false)
+  const held = pricingHeld || leasingHeld
 
   // KAN-314 — every container autosaves on its own, and since KAN-311 the
   // server takes the offer's row lock and checks If-Match on each save, so
@@ -142,17 +147,24 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     }
   }
 
-  // «Später weitermachen» leaves once no edit is pending; a refused save keeps the page (its banner says why).
+  // «Später weitermachen» leaves once no edit is pending; a refused save keeps the page (its banner
+  // says why), and so does a figure that will never be saved (the field says why, and is focused).
   const editPending = pricingUnsaved || leasingUnsaved || saves.pending > 0
   useEffect(() => {
-    if (!leaving || editPending) return
+    if (!leaving) return
+    if (held) {
+      setLeaving(false)
+      focusHeldFigure()
+      return
+    }
+    if (editPending) return
     if (saveError) {
       setLeaving(false)
       return
     }
     if (location.key !== 'default') navigate(-1)
     else navigate('/sales')
-  }, [leaving, editPending, saveError, location.key, navigate])
+  }, [leaving, held, editPending, saveError, location.key, navigate])
 
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {
@@ -206,11 +218,14 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           }
         : missingWords
           ? { words: missingWords, part: missing[0].id }
-          : saving
+          : held
+            ? { words: t('offerWorkspace.continueDisabled.heldFigure'), part: HELD_FIGURE }
+            : saving
             ? { words: t('offerWorkspace.continueDisabled.saving'), part: null }
             : null
   // «goes there»: the part in the way scrolls into view and takes the focus.
   const goToPart = (part: string | null) => {
+    if (part === HELD_FIGURE) return focusHeldFigure()
     if (!part) return
     const element = document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`)
     if (!element) return
@@ -225,6 +240,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // is pending, and stays to show a refused save.
   const continueLater = () => {
     setSaveError(null)
+    if (held) return focusHeldFigure()
     setLeaving(true)
   }
 
@@ -319,14 +335,14 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} readOnly={readOnly} />
         </div>
         <div data-offer-part="pricing" tabIndex={-1}>
-          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} readOnly={readOnly} />
+          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld} readOnly={readOnly} />
         </div>
         <LockedWhile readOnly={readOnly}>
           <Stack gap="lg">
             <DealTradeInContainer {...containerProps} />
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
-            <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} readOnly={readOnly} />
+            <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} readOnly={readOnly} />
           </Stack>
         </LockedWhile>
       </Stack>
@@ -359,4 +375,15 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
     </Stack>
   )
+}
+
+/** The `notReady` part of a figure a field will not save: the field itself, not a container. */
+const HELD_FIGURE = 'held-figure'
+
+/** Takes the user to the first figure a field holds and will not save; its error says why. */
+function focusHeldFigure() {
+  const input = document.querySelector<HTMLElement>('input[aria-invalid="true"]')
+  if (!input) return
+  input.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+  input.focus({ preventScroll: true })
 }

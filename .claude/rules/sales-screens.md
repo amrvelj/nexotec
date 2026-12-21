@@ -24,14 +24,12 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **Nothing is signed or generated over an unsaved figure** (ADR-063): «Vertrag bestätigen» stays
   disabled while a price edit is unsaved or any deal save is in flight; «Offerte generieren» waits
   for an unsaved price or leasing value and for queued saves: pale, never disabled, it says why.
-- **The offer workspace is a process** (ADR-378, KAN-1208 PR 2): its actions sit in the kit's
-  process bar — «Später weitermachen» at the left (the draft is kept: it leaves once an edit
-  still in its debounce or queue is saved, and stays on a refused save; back where the user came
-  from, else the Sales list), what stands in the way in words, «Offerte generieren» as
-  `mainAction`, the only filled button on the screen. Not ready, in this order: a live contract,
-  a do-not-contact buyer (the missing parts said beside it), the required parts still missing, an
-  edit not saved yet; an early press says it as an alert and focuses that part
-  (`data-offer-part`), opening no review.
+- **The offer workspace is a process** (ADR-378, KAN-1208): on the kit's process bar, «Später
+  weitermachen» leaves (back, else to the Sales list) once a pending edit is saved; a refused save
+  or a figure a field will not save (`onHeldChange`; focused) keeps the page. «Offerte generieren»
+  is `mainAction`, the only filled button. Not ready, in order: a live contract, a do-not-contact
+  buyer (missing parts beside it), missing parts, a held figure, an unsaved edit; an early press
+  says it and focuses that part (`data-offer-part`).
 - **The five pricing inputs never send a negative figure** (base price, discount, the three
   leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
   shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an
