@@ -311,17 +311,89 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
     expect(queryCard()).not.toBeInTheDocument()
   })
 
-  it('present mode shows no card', async () => {
+  it('present mode shows no card, and the half-typed amount is still there afterwards', async () => {
     const user = userEvent.setup()
     install()
     renderPage()
 
-    await openFromHero(user)
+    const region = await openFromHero(user)
+    await typeAmount(user, region, '49900')
     await user.click(screen.getByRole('button', { name: T('common.moreActions') }))
     await user.click(await screen.findByRole('menuitem', { name: T('stockDetail.present.action') }))
 
     const present = await screen.findByTestId('stock-present-mode')
     expect(queryCard()).not.toBeInTheDocument()
     expect(present).not.toHaveTextContent(T('stockDetail.priceInPlace.titleChange'))
+
+    await user.click(screen.getByRole('button', { name: T('stockDetail.present.exit') }))
+    // Shown with its fixed decimals now that the field has lost the focus.
+    await waitFor(() => expect(field(screen.getByTestId('car-price-in-place'))).toHaveValue("CHF 49'900.00"))
+  })
+
+  it('the price as it stands is not sent again: the press says there is nothing to save', async () => {
+    const user = userEvent.setup()
+    // Reserved, so an unchanged price must not even ask the tick.
+    const backend = install({ item: { ...BOUGHT, reservationState: 'reserved', reservedByContractNumber: 'V-000091' } as StockItemRead })
+    renderPage()
+
+    const region = await openFromHero(user)
+    expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
+    await user.click(saveButton(region))
+    expect(within(region).getByRole('status')).toHaveTextContent(T('common.noChanges'))
+    expect(backend.callsTo(ITEM_PATH, 'PATCH')).toHaveLength(0)
+    expect(await card()).toBeInTheDocument()
+  })
+
+  it('with neither list nor purchase price, the car\'s valuation is the reference', async () => {
+    const user = userEvent.setup()
+    const backend = install({ item: { ...ORDERED, listPrice: null, valuationRefAmount: '13800.00', valuationRefSource: 'Bewertung' } })
+    renderPage()
+
+    const region = await openFromOpenPoint(user)
+    expect(within(region).getByTestId('car-price-in-place-beside')).toHaveTextContent("Zum Vergleich: Bewertung CHF 13'800.00.")
+    await typeAmount(user, region, '3900')
+    await user.click(saveButton(region))
+    expect(within(region).getByTestId('car-price-in-place-ask')).toHaveTextContent(
+      "Der Preis ist weniger als ein Drittel von dem, was die Bewertung (CHF 13'800.00) sagt. Ein Tippfehler?",
+    )
+    expect(backend.callsTo(ITEM_PATH, 'PATCH')).toHaveLength(0)
+  })
+
+  it('Escape cancels, and the focus goes back to «Preis ändern»', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    renderPage()
+
+    await openFromHero(user)
+    await user.keyboard('{Escape}')
+    expect(queryCard()).not.toBeInTheDocument()
+    expect(backend.callsTo(ITEM_PATH, 'PATCH')).toHaveLength(0)
+    const change = within(screen.getByTestId('car-hero')).getByRole('button', { name: T('stockDetail.hero.price.change') })
+    await waitFor(() => expect(change).toHaveFocus())
+  })
+
+  it('after a first price is saved, the focus lands on the hero\'s «Preis ändern»', async () => {
+    const user = userEvent.setup()
+    install({ item: ORDERED })
+    renderPage()
+
+    const region = await openFromOpenPoint(user)
+    await typeAmount(user, region, '49900')
+    await user.click(saveButton(region))
+    await waitFor(() => expect(queryCard()).not.toBeInTheDocument())
+    const change = await within(screen.getByTestId('car-hero')).findByRole('button', { name: T('stockDetail.hero.price.change') })
+    await waitFor(() => expect(change).toHaveFocus())
+  })
+
+  it('an opener pressed while the card is open keeps the draft and gives the field the focus', async () => {
+    const user = userEvent.setup()
+    install({ item: ORDERED })
+    renderPage()
+
+    const region = await openFromOpenPoint(user)
+    await typeAmount(user, region, '49900')
+    await user.click(within(await openPoints()).getByRole('button', { name: T('stockDetail.openPoints.noPrice.step') }))
+    expect(field(await card())).toHaveValue("CHF 49'900")
+    await waitFor(() => expect(field(region)).toHaveFocus())
   })
 })

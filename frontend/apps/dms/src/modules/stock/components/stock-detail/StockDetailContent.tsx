@@ -152,10 +152,15 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-927 (FR-I-23): «Präsentieren» — the car full screen for the customer.
   // Not persisted: every load opens the full detail.
   const [presenting, setPresenting] = useState(false)
-  // KAN-1265 PR 3: the price in place. Each opening mounts the card afresh (its
-  // key), so it opens on the price as it stands and takes the focus.
-  const [priceCardKey, setPriceCardKey] = useState<number | null>(null)
-  const openPriceCard = () => setPriceCardKey((key) => (key ?? 0) + 1)
+  // KAN-1265 PR 3: the price in place. Each opening mounts the card afresh, so it
+  // opens on the price as it stands and takes the focus; an opener pressed while it
+  // is open only gives the field the focus back, the draft stays.
+  const [priceCardOpen, setPriceCardOpen] = useState(false)
+  const [priceFocusRequest, setPriceFocusRequest] = useState(0)
+  const openPriceCard = () => {
+    if (priceCardOpen) setPriceFocusRequest((n) => n + 1)
+    else setPriceCardOpen(true)
+  }
 
   // KAN-307 — "Offerte erstellen": a bare offer, then the same PATCH the
   // workspace's stock picker sends. A retry after a failed POST replays the
@@ -377,8 +382,17 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
       {/* KAN-1265 PR 3: the sale price set in place, between the top and the open points, for a
           role that may write the stock item; never in present mode (its own screen over the page). */}
-      {priceCardKey != null && canWriteStockItems && !presenting && (
-        <CarPriceInPlace key={priceCardKey} item={item} onSave={saveField} onReload={reload} onClose={() => setPriceCardKey(null)} />
+      {/* Hidden, not unmounted, while presenting: a half-typed amount survives the customer's view. */}
+      {priceCardOpen && canWriteStockItems && (
+        <div hidden={presenting}>
+          <CarPriceInPlace
+            item={item}
+            onSave={saveField}
+            onReload={reload}
+            onClose={() => setPriceCardOpen(false)}
+            focusRequest={priceFocusRequest}
+          />
+        </div>
       )}
 
       {/* KAN-1265: what the car still needs, each point with its step, above the tabs.

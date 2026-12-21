@@ -50,9 +50,11 @@ paths:
   before the photo and listing reads answer; a car that left stock and the present overlay show neither.
   The sale price is set in place (`CarPriceInPlace`, PR 3): «Preis ändern» and «Verkaufspreis setzen» open a card
   between the hero and the open points (`stock_items` only, never in present mode) that sends the Details tab's
-  `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`) or a reserved car asks a tick, an amount
-  at or below zero is said and nothing is sent.
+  `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: list price, purchase price, then the
+  valuation reference) or a reserved car asks a tick, an amount at or below zero or the price as it stands is said and
+  nothing is sent.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
-  cost basis and margin, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
+  cost basis and margin, the price asked against the cost basis and against a market value, which the stock read does
+  not carry, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
   published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264); the Stock list's
   key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).

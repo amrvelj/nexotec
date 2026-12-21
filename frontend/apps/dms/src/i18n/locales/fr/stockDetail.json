@@ -435,16 +435,22 @@
     "field": "Prix de vente TVA incluse",
     "save": "Enregistrer le prix de vente",
     "marginLater": "La marge s'affiche dès que l'achat est comptabilisé.",
-    "compareListPrice": "À titre de comparaison : prix catalogue {{price}}.",
+    "compare": {
+      "listPrice": "À titre de comparaison : prix catalogue {{price}}.",
+      "purchasePrice": "À titre de comparaison : prix d'achat {{price}}.",
+      "valuation": "À titre de comparaison : évaluation {{price}}."
+    },
     "notPositive": "Veuillez saisir un montant supérieur à zéro.",
     "odd": {
       "tooHigh": {
         "listPrice": "Le prix dépasse le triple du prix catalogue ({{reference}}). Une faute de frappe ?",
-        "purchasePrice": "Le prix dépasse le triple du prix d'achat ({{reference}}). Une faute de frappe ?"
+        "purchasePrice": "Le prix dépasse le triple du prix d'achat ({{reference}}). Une faute de frappe ?",
+        "valuation": "Le prix dépasse le triple de l'évaluation ({{reference}}). Une faute de frappe ?"
       },
       "tooLow": {
         "listPrice": "Le prix est inférieur au tiers de ce qu'indique le prix catalogue ({{reference}}). Une faute de frappe ?",
-        "purchasePrice": "Le prix est inférieur au tiers de ce qu'indique le prix d'achat ({{reference}}). Une faute de frappe ?"
+        "purchasePrice": "Le prix est inférieur au tiers de ce qu'indique le prix d'achat ({{reference}}). Une faute de frappe ?",
+        "valuation": "Le prix est inférieur au tiers de ce qu'indique l'évaluation ({{reference}}). Une faute de frappe ?"
       },
       "outsideRange": "Le prix se situe hors de la fourchette habituelle de {{floor}} à {{ceiling}}. Une faute de frappe ?"
     },

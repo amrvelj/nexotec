@@ -431,16 +431,22 @@
     "field": "Selling price incl. VAT",
     "save": "Save selling price",
     "marginLater": "The margin shows once the purchase is booked.",
-    "compareListPrice": "For comparison: list price {{price}}.",
+    "compare": {
+      "listPrice": "For comparison: list price {{price}}.",
+      "purchasePrice": "For comparison: purchase price {{price}}.",
+      "valuation": "For comparison: valuation {{price}}."
+    },
     "notPositive": "Please enter an amount above zero.",
     "odd": {
       "tooHigh": {
         "listPrice": "The price is more than three times the list price ({{reference}}). A typo?",
-        "purchasePrice": "The price is more than three times the purchase price ({{reference}}). A typo?"
+        "purchasePrice": "The price is more than three times the purchase price ({{reference}}). A typo?",
+        "valuation": "The price is more than three times the valuation ({{reference}}). A typo?"
       },
       "tooLow": {
-        "listPrice": "The price is less than a third of what the list price ({{reference}}) says. A typo?",
-        "purchasePrice": "The price is less than a third of what the purchase price ({{reference}}) says. A typo?"
+        "listPrice": "The price is less than a third of the list price ({{reference}}). A typo?",
+        "purchasePrice": "The price is less than a third of the purchase price ({{reference}}). A typo?",
+        "valuation": "The price is less than a third of the valuation ({{reference}}). A typo?"
       },
       "outsideRange": "The price is outside the usual range of {{floor}} to {{ceiling}}. A typo?"
     },

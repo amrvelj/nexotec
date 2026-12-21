@@ -431,16 +431,22 @@
     "field": "Verkaufspreis inkl. MWST",
     "save": "Verkaufspreis speichern",
     "marginLater": "Die Marge zeigt sich, sobald der Einkauf gebucht ist.",
-    "compareListPrice": "Zum Vergleich: Listenpreis {{price}}.",
+    "compare": {
+      "listPrice": "Zum Vergleich: Listenpreis {{price}}.",
+      "purchasePrice": "Zum Vergleich: Einkaufspreis {{price}}.",
+      "valuation": "Zum Vergleich: Bewertung {{price}}."
+    },
     "notPositive": "Bitte einen Betrag über null eingeben.",
     "odd": {
       "tooHigh": {
         "listPrice": "Der Preis ist mehr als dreimal so hoch wie der Listenpreis ({{reference}}). Ein Tippfehler?",
-        "purchasePrice": "Der Preis ist mehr als dreimal so hoch wie der Einkaufspreis ({{reference}}). Ein Tippfehler?"
+        "purchasePrice": "Der Preis ist mehr als dreimal so hoch wie der Einkaufspreis ({{reference}}). Ein Tippfehler?",
+        "valuation": "Der Preis ist mehr als dreimal so hoch wie die Bewertung ({{reference}}). Ein Tippfehler?"
       },
       "tooLow": {
         "listPrice": "Der Preis ist weniger als ein Drittel von dem, was der Listenpreis ({{reference}}) sagt. Ein Tippfehler?",
-        "purchasePrice": "Der Preis ist weniger als ein Drittel von dem, was der Einkaufspreis ({{reference}}) sagt. Ein Tippfehler?"
+        "purchasePrice": "Der Preis ist weniger als ein Drittel von dem, was der Einkaufspreis ({{reference}}) sagt. Ein Tippfehler?",
+        "valuation": "Der Preis ist weniger als ein Drittel von dem, was die Bewertung ({{reference}}) sagt. Ein Tippfehler?"
       },
       "outsideRange": "Der Preis liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}. Ein Tippfehler?"
     },
