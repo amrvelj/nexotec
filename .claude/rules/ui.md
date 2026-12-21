@@ -53,7 +53,7 @@ Grids, filter controls, detail headers, pickers, form dialogs and document rende
 `frontend/packages/ui-kit` (`datagrid/`, `detail/`, `shell/`, `wizard/`, `components/`, `format/`, `planner/`;
 tokens in `tokens.css`/`tokens.ts`). Writing one inside a module package means you are in the wrong
 package; a need the kit cannot meet is a ui-kit change plus an ADR — never a local component. No
-colour outside the tokens. A kit component ships no user-visible string of its own (`ui-i18n.md`).
+colour outside the tokens. A kit component ships no user-visible string of its own (`ui-i18n-kit.md`).
 Money is `CHF 12'500.00` through the kit's `ChfInput`, a date-only value renders through
 `formatDateOnly` (`ui-formats.md`; architecture tests enforce both). A document body written as
 markdown renders through the kit's `DocumentText` (ADR-177): a subset, as React text, never HTML;

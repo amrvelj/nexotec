@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert, Badge, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Car, Copy, ExternalLink, Info } from 'lucide-react'
@@ -23,6 +23,8 @@ import {
   useSetBreadcrumb,
   ViewsAndFilters,
   PrimaryActionButton,
+  CatalogueMatchBadge,
+  VehicleStatusBadge,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
@@ -231,7 +233,12 @@ export function VehiclesListPage() {
       {
         id: 'vehicleStatus',
         header: t('vehiclesList.columns.status'),
-        cell: ({ row }) => <Badge variant="light">{translatedVehicleStatusLabel(t, row.original.vehicleStatus)}</Badge>,
+        cell: ({ row }) => (
+          <VehicleStatusBadge
+            status={row.original.vehicleStatus}
+            label={translatedVehicleStatusLabel(t, row.original.vehicleStatus)}
+          />
+        ),
       },
       // --- every other field, hidden by default (the schema's defaultVisible).
       text('stammnummer', t('vehiclesList.columns.stammnummer'), (row) =>
@@ -242,9 +249,10 @@ export function VehiclesListPage() {
         id: 'catalogueMatchStatus',
         header: t('vehiclesList.columns.matchStatus'),
         cell: ({ row }) => (
-          <Badge variant="light" color={row.original.catalogueMatchStatus === 'matched' ? 'grape' : 'gray'}>
-            {translatedMatchStatusLabel(t, row.original.catalogueMatchStatus)}
-          </Badge>
+          <CatalogueMatchBadge
+            status={row.original.catalogueMatchStatus}
+            label={translatedMatchStatusLabel(t, row.original.catalogueMatchStatus)}
+          />
         ),
       },
       text('identifierKind', t('vehiclesList.columns.identifierKind'), (row) => translatedIdentifierKindLabel(t, row.identifierKind)),

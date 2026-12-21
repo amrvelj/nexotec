@@ -45,7 +45,15 @@ from sqlalchemy.sql.elements import Label
 from sqlalchemy.sql.selectable import FromClause
 
 from app.core.base import utcnow
-from app.core.list_query import ColumnSpec, GridSchemaRead, ListQuery, Registry, grid_schema
+from app.core.list_query import (
+    IS_EMPTY,
+    OPERATORS_BY_TYPE,
+    ColumnSpec,
+    GridSchemaRead,
+    ListQuery,
+    Registry,
+    grid_schema,
+)
 from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
 from app.inventory.models.stock_item import (
     AgeingBucket,
@@ -100,8 +108,12 @@ _MAX_FILTER_DAYS = 36_500  # a century on the lot: any larger count matches the 
 def _days_in_stock_filter(operator: str, value: Any) -> ColumnElement[bool]:
     """KAN-926: the number filter over `daysInStock` (whole days, derived on
     read). A pipeline car has no days on the lot and matches no comparison; a
-    fractional bound is read against whole days (≥ 30.5 is ≥ 31)."""
+    fractional bound is read against whole days (≥ 30.5 is ≥ 31). «Nur leere»
+    (KAN-1287) finds exactly those cars: `compute_days_in_stock` is None only
+    without `in_stock_at`."""
 
+    if operator == IS_EMPTY:
+        return StockItem.in_stock_at.is_(None)
     now = utcnow()
     on_lot = StockItem.in_stock_at.is_not(None)
 
@@ -304,6 +316,9 @@ STOCK_ITEM_COLUMNS: Registry = (
         sort_column=StockItem.in_stock_at,
         sort_inverted=True,
         filter_builder=_days_in_stock_filter,
+        operators=OPERATORS_BY_TYPE["number"],
+        operators_reason="KAN-1287: every number condition, «Nur leere» included — a pipeline car has no days "
+        "on the lot, and the builder answers it",
     ),
     ColumnSpec("basePrice", StockItem.base_price, "money", _L + "basePrice"),
     ColumnSpec("purchasePrice", StockItem.purchase_price, "money", _L + "purchasePrice", figure=STOCK_FIGURE),
