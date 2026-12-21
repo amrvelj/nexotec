@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group } from '@mantine/core'
 import { CalendarX, Car, ExternalLink, FileText, Plus, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, DataGrid, offeredPredicates, sortRowsInBrowser, ViewsAndFilters, type GridColumnDef } from '@nexotec/ui-kit'
+import { Badge, DataGrid, DG_CELL_LINK_CLASS, offeredPredicates, sortRowsInBrowser, ViewsAndFilters, type GridColumnDef } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { formatDate } from '../../../../utils/format'
 import { VIN_LENGTH } from '../../../../utils/vin'
@@ -26,7 +26,8 @@ import { holdsNowOrLater, isPlannedNeverStarted, isUpcoming } from '../../../../
 // `vehiclesSort`, saved views in the one control (ADR-058).
 // KAN-947 (FR-UI-05): a row opens the car's Vehicle 360 — the record it lives on now when a vehicle
 // merge kept this row as history (KAN-680) — and its row menu leads with «Fahrzeug öffnen», then
-// «In neuem Tab öffnen» and «Link kopieren».
+// «In neuem Tab öffnen» and «Link kopieren». Every link inside a cell carries the kit's
+// `DG_CELL_LINK_CLASS`, so it wins over the row link (§ The Data Grid).
 function vehicleRowHref(row: Pick<ContactVehicleRead, 'vehicle' | 'mergedIntoVehicleId'>): string {
   return `/vehicles/${row.mergedIntoVehicleId ?? row.vehicle.id}`
 }
@@ -104,6 +105,7 @@ export function VehiclesTab({
                   has no contact; a contact-keyed route would be a second
                   ownership link competing with VehicleParty. */}
               <Link
+                className={DG_CELL_LINK_CLASS}
                 to={`/vehicles/${row.original.vehicle.id}?tab=specification`}
                 title={t('contactDetail.vehicles.specification')}
                 aria-label={t('contactDetail.vehicles.specification')}
@@ -113,6 +115,7 @@ export function VehiclesTab({
               </Link>
               {stockItem && (
                 <Link
+                  className={DG_CELL_LINK_CLASS}
                   to={`/stock/${stockItem.id}`}
                   title={t('contactDetail.vehicles.inStockTitle', { stockNumber: stockItem.stockNumber })}
                   style={{ display: 'inline-flex', color: 'inherit' }}
@@ -143,6 +146,7 @@ export function VehiclesTab({
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 {label}
                 <Link
+                  className={DG_CELL_LINK_CLASS}
                   to={`/vehicles/${mergedIntoVehicleId}`}
                   title={t('contactDetail.vehicles.mergedIntoVehicleTitle')}
                   style={{ display: 'inline-flex', textDecoration: 'none' }}
@@ -177,7 +181,7 @@ export function VehiclesTab({
           return (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {label}
-              <Link to={`/contacts/${mergedIntoContactId}`} title={t('contactDetail.vehicles.mergedIntoTitle')} style={{ display: 'inline-flex', textDecoration: 'none' }}>
+              <Link className={DG_CELL_LINK_CLASS} to={`/contacts/${mergedIntoContactId}`} title={t('contactDetail.vehicles.mergedIntoTitle')} style={{ display: 'inline-flex', textDecoration: 'none' }}>
                 <Badge tone="slate">{t('contactDetail.vehicles.mergedInto')}</Badge>
               </Link>
             </span>
@@ -219,7 +223,7 @@ export function VehiclesTab({
                 // would otherwise collide.
                 <span key={`${party.contactId}-${party.role}`}>
                   {translatedVehiclePartyRoleLabel(t, party.role)}:{' '}
-                  <Link to={`/contacts/${party.contactId}`}>{party.displayName}</Link>
+                  <Link className={DG_CELL_LINK_CLASS} to={`/contacts/${party.contactId}`}>{party.displayName}</Link>
                   {party.effectiveFrom && isUpcoming({ effectiveFrom: party.effectiveFrom })
                     ? ` (${t('contactDetail.vehicles.upcoming', { date: formatDate(party.effectiveFrom, locale) })})`
                     : ''}

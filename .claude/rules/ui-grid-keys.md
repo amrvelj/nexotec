@@ -5,6 +5,8 @@ paths:
   - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
   - "frontend/apps/dms/src/**/*Grid*.tsx"
   - "frontend/apps/dms/src/hooks/useRowMenuLinkLabels.ts"
+  - "frontend/apps/dms/src/modules/contact/components/contact-detail/VehiclesTab*"
+  - "frontend/packages/ui-kit/src/components/RowMenu*"
   - "frontend/apps/dms/src/architecture/action-bar-knows-the-grid-selection*"
   - "frontend/apps/dms/src/architecture/no-grid-inside-a-modal*"
   - "frontend/apps/dms/src/architecture/vin-columns*"
@@ -25,7 +27,9 @@ Every grid's rules: `ui-grid.md`.
   allow-list entry.
 - **A row with a link** (`rowHref`) passes `rowMenuLinkLabels={useRowMenuLinkLabels()}` too: its row menu's navigate
   group then holds «In neuem Tab öffnen» and «Link kopieren» straight after the grid's first navigate item («Öffnen»),
-  before any other; with none of the caller's they form the group alone (FR-UI-05, KAN-947). No test enforces it.
+  before any other (ADR-394); with none of the caller's they form the group alone (FR-UI-05, KAN-947). No test
+  enforces it. A link inside an unpinned cell of such a row carries the kit's `DG_CELL_LINK_CLASS`, or the row link
+  covers it in a browser (jsdom cannot tell; `e2e-layout/contactVehiclesCellLinks.layout.ts`).
 - **A cut cell ends in «…» and names its full text on hover** (`datagrid/cellTitle.ts`); `meta.fitChars` starts an
   unsized column N characters wide, every VIN column `VIN_LENGTH` (`architecture/vin-columns-fit-a-vin.test.ts`,
   KAN-1178).

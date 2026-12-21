@@ -46,7 +46,7 @@ Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded
 ## Commands
 
 - Once per checkout (main, worktree, every cloud session): `scripts/dev/bootstrap` — its own `.venv`,
-  `npm ci`, its own test database (and a cloud session's Postgres). PATH and `pytest` already point at both. Never call another checkout's `.venv` (its editable install runs that code).
+  `npm ci`, its own test database (and a cloud session's Postgres). PATH and `pytest` use that `.venv` and database. Never call another checkout's `.venv` (its editable install runs that code).
 - The check the push gate trusts: `scripts/dev/check` (lanes chosen from the diff;
   `--full` runs all; `--fast` is the SQLite lane and records nothing)
 - Tests: `pytest` — Postgres, the lane of record. One test: `pytest tests/<context>/test_x.py::test_name`
@@ -108,7 +108,7 @@ Lowest layer first (ADR-131, ADR-211); peers: parts and inventory, aftersales an
 | `parts` | part master, stock, supplier data, purchase orders |
 | `sales` | offers and contracts, pricing build-up, trade-ins, the offer workspace, documents |
 | `aftersales` | service orders, the car's stay, labour (ADR-213) |
-| `finance` | *(slice 1, no table yet)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
+| `finance` | *(slice 1; no table)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
 | `reporting` | projections from events (public stock) |
 | `compliance` | *(stub)* audit, revDSG, retention |
 
@@ -158,7 +158,7 @@ Edits to these `app/core/` files ask Anto first, whichever tool makes them.
   (`concurrency.py`) · POST idempotency keys (`idempotency.py`) · cursor pagination with count
   threshold (`pagination.py`)
 - The error taxonomy (`errors.py`) — 400/401/403/404/409/422, one body shape · `CamelModel`,
-  camelCase JSON over snake_case Python (`schemas.py`) · the append-only audit log (`audit.py`; DB-enforced; one rewrite, ADR-121, via `append_only.py`: ADR-364)
+  camelCase JSON over snake_case Python (`schemas.py`) · the append-only audit log (`audit.py`; DB-enforced; ADR-121's rewrite via `append_only.py`: ADR-364)
 - The outbox and consumer harness (`outbox*.py`, `consumer.py`, `processed_event_model.py`)
 - `EncryptedString` (`types.py`) + config that refuses to start without the key (`config.py`). Used by
   `contact.tax_id`, the integration call payload, `mfa_totp.secret` (ADR-099) and `push_subscription.p256dh`/`auth` (KAN-216; storage open with Anto)

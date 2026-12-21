@@ -14,7 +14,7 @@ sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to 
 ## Events and boundaries
 - **ADR-047** (rule 12); the one ruled exception is number allocation (ADR-109, below).
 - **Contracts** — events (ADR-046), purchase replica (ADR-052), legacy contract (ADR-050), start,
-  buyer, reopening, gates, a failed confirmation: `sales-contracts.md`.
+  buyer, reopening, the purchase gate, completeness, a failed confirmation: `sales-contracts.md`.
 - An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy; the
   car's name is Stock's, re-read at each freeze (KAN-1167). Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).

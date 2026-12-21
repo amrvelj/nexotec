@@ -30,8 +30,8 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   manual configuration and a trade-in on a confirmed contract land here as pipeline items;
   promotion on VIN arrival is FR-V-04 (`services/pipeline.py::promote_and_flush`).
 - **ADR-103 — purchase booking puts a car on stock:** configuration → pipeline → purchase →
-  contract → invoice. A pipeline item is never bought without its VIN (FR-I-02b's «VIN later» is
-  gone); the booking promotes it before the purchase facts, in one
+  contract → invoice. A pipeline item is never bought without its VIN (FR-I-02b's «purchase first,
+  VIN later» is gone); the booking promotes it before the purchase facts, in one
   transaction, so `inventory.stock_item.purchased` is published at once. Offer and contract are
   possible at every phase; invoicing is gated on the purchase. Booking and storno:
   `inventory-purchase.md`; VINs: `inventory-vin-correction.md`.
@@ -71,8 +71,7 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   as null (ADR-370, `platform-read-access.md`); **ADR-029** at the group boundary.
 - **Licensed with `sales`** (D-A-04): every inventory router carries the gate (404, before any
   role check; `test_sales_routers_carry_entitlement_gate.py`), then Bestand's read setting
-  (`require_module_read(ReadModule.STOCK)`, 403 for a role it closes, writes too; ADR-348,
-  `test_module_routers_carry_read_gate.py`). Every write checks `require_write` on
+  (`require_module_read(ReadModule.STOCK)`, 403 for a role it closes, writes too; ADR-348). Every write checks `require_write` on
   its own matrix row (`stock_items`, `stock_acquisition`, `stock_condition`,
   `stock_vin_correction`, `marketplace_publishing`, `stock_reservation`; `test_inventory_write_capabilities.py`), so
   widening one opens no other.
@@ -93,7 +92,7 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   (`valuation-trade-in.md`).
 - **Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking
   (`services/purchase.py::record_purchase`) from the purchase price and the dealership's `vat_rate`,
-  independent of landed cost, overridable (audited). Stock owns it, Sales reads it.
+  independent of landed cost, overridable (audited). Stock owns it; Sales only reads it.
 - **Landed cost is Wagenbuch lines** (ADR-254, KAN-920): no landed-cost figure on the stock item.
   The purchase dialog's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand. The margin's
@@ -117,10 +116,10 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR, retried next night.
 - **AutoScout24 is the one marketplace** (KAN-72 struck ADR-062's Carmarket and Autolina): AS24i
-  v34.0 drives the field mapping; the Publikation tab (KAN-949) and the channel enum (KAN-1081) name it alone. **Full delivery:** an object no longer transmitted is **deleted**
+  v34.0 drives the field mapping; the Publikation tab (KAN-949) and channel enum (KAN-1081) name it alone. **Full delivery:** an object no longer transmitted is **deleted**
   there with its statistics and URL: unpublishing is a confirmed destructive action.
   `at_marketplace` is what the last delivered feed holds; `transmission_status` only the last
-  attempt — judge «still live there» by the former (ADR-062 as amended, `test_kan718_*`).
+  attempt — judge «still listed» by the former (ADR-062 as amended, `test_kan718_*`).
   **The dealer's unpublish is refused while the channel has no enabled connection** and the marketplace
   holds the listing (409 `marketplace_connection_disabled`, KAN-735); offboarding's withdrawal is not.
   **A published car's edit re-sends the feed** (KAN-957): a listing-text PATCH on a published channel and
@@ -136,14 +135,14 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   equipment features are the configuration's (`vehicle.public.get_configuration_listing_facts`,
   `get_vehicle_listing_facts`, both batched). Blocking conditions are **per channel** (`marketplace_blocking_conditions`): any
   listing's, then `Marke`/`Typ` when nothing names them and, on AutoScout24, `VehicleType` for a
-  motorcycle (Anto, 2026-12-03, until MotoScout24); the adapter refuses it
-  again in the feed. The file carries `Zusatztitel`, `Bemerkungen` and
+  motorcycle (Anto, 2026-12-03, until MotoScout24); the adapter refuses the same
+  listing again in the feed. The file carries `Zusatztitel`, `Bemerkungen` and
   `Zustandsbeschreibung`; `Händlerbemerkungen` never leaves. Its column order is final (§4.3):
   `Ausstattung` stays empty until KAN-925 PR-2, `Hauptbild`/`Zusatzbilder` until PR-3b.
 - **The Betrieb's website is stated, never transmitted** (KAN-225, ADR-174;
   `services/website_listing.py`): `reporting`'s public projection reads only the allow-listed
   snapshot; a write that changes a public field calls `restate_if_listed` in its transaction.
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**
-  (`services/stock_grid.py`, ADR-179; `test_kan461_stock_grid.py`). «Standort» is the three-column copy of platform's location (`services/location_labels.py`,
-  KAN-739).
+  (`services/stock_grid.py`, ADR-179; `test_kan461_stock_grid.py` fails on a new one). «Standort» is a three-column copy of platform's location
+  (`services/location_labels.py`, KAN-739).
 - Stock numbers are allocated per dealership in the caller's transaction.
