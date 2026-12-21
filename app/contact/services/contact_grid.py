@@ -37,7 +37,7 @@ from app.contact.models.contact import (
     PreferredChannel,
     Salutation,
 )
-from app.contact.services.roles import CUSTOMER_LIFECYCLE_STATUSES, holds_role
+from app.contact.services.roles import CUSTOMER_LIFECYCLE_STATUSES, holds_no_role, holds_role
 from app.core.constants import CANTON_CODES
 from app.core.list_query import ColumnSpec, Filter, GridSchemaRead, Registry, grid_schema
 
@@ -73,10 +73,24 @@ def _lifecycle_filter(operator: str, value: Any) -> ColumnElement[bool]:
     return clause if operator == "is" else not_(clause)
 
 
+# KAN-1280 (Anto, 2026-12-21, A): the «Rollen» filter's values — each role,
+# and «Ohne Rolle» for a contact that holds none. A filter value only: no
+# contact stores `none`, the roles stay `ContactRole`.
+# A test holds it to every `ContactRole`.
+class ContactRoleFilter(str, enum.Enum):
+    CUSTOMER = ContactRole.CUSTOMER.value
+    SUPPLIER = ContactRole.SUPPLIER.value
+    NONE = "none"
+
+
+def _role_clause(code: str) -> ColumnElement[bool]:
+    return holds_no_role() if code == ContactRoleFilter.NONE.value else holds_role(ContactRole(code))
+
+
 def _roles_filter(operator: str, value: Any) -> ColumnElement[bool]:
     if operator == "in":
-        return or_(false(), *(holds_role(ContactRole(code)) for code in value))
-    clause = holds_role(ContactRole(value))
+        return or_(false(), *(_role_clause(code) for code in value))
+    clause = _role_clause(value)
     return clause if operator == "is" else not_(clause)
 
 
@@ -125,7 +139,7 @@ CONTACT_COLUMNS: Registry = (
     _text("tags", None, "tags", default_visible=True, sort_column=_grid("grid_tags_sort"), filter_builder=_tags_filter),
     # Every other field, one click away.
     _enum(
-        "roles", None, "roles", ContactRole, "role",
+        "roles", None, "roles", ContactRoleFilter, "role",
         sort_column=_grid("grid_roles_sort"), filter_builder=_roles_filter,
     ),
     _text(

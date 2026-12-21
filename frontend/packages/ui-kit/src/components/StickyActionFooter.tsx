@@ -1,10 +1,10 @@
 import { useId, useState, type ReactNode } from "react";
 import { Button, Tooltip } from "@mantine/core";
-import { radius, shadow, slate, spacing, typography, white, zIndex } from "../tokens";
+import { radius, semantic, shadow, slate, spacing, typography, white, zIndex } from "../tokens";
 
 /** ADR-378 (2): the process's one act. Pale until `ready`, never disabled:
- * pressed too early the bar says what is missing (its `missingLabel`, as an
- * alert) and `onNotReady` takes the user there. */
+ * pressed too early the bar says what is missing (its `missingLabelPressed`,
+ * else its `missingLabel`, in red as an alert) and `onNotReady` takes the user there. */
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
 const PALE = 0.55;
 
@@ -28,9 +28,13 @@ export interface StickyActionFooterProps {
   /** ADR-378 (1): the way out at the left — «Abbrechen» or «Später weitermachen», the caller's
    * own button (it asks its question itself when something was typed). */
   exitAction?: ReactNode;
-  /** e.g. "Es fehlt noch: Kunde, Fahrzeug" — what is still missing, in words. Omit (or pass
+  /** e.g. "Noch offen: Kunde, Fahrzeug" — what is still missing, in words, grey. Omit (or pass
    * null) once nothing is missing. */
   missingLabel?: ReactNode;
+  /** With `mainAction`: the words once the main action was pressed too early, e.g. "Es fehlt
+   * noch: Kunde, Fahrzeug" — shown in red as an alert (KAN-1208's design: grey «Noch offen» while
+   * not ready, red «Es fehlt noch» after an early press). Omitted, `missingLabel` turns red. */
+  missingLabelPressed?: ReactNode;
   nextAction?: ProcessNextAction;
   /** ADR-378: the process's main action, drawn by the bar (the only filled button). */
   mainAction?: ProcessMainAction;
@@ -69,6 +73,7 @@ export interface StickyActionFooterProps {
 export function StickyActionFooter({
   exitAction,
   missingLabel,
+  missingLabelPressed,
   nextAction,
   mainAction,
   primaryAction,
@@ -121,11 +126,11 @@ export function StickyActionFooter({
           flex: hasMissing ? "1 1 12rem" : "1 1 0",
           minWidth: 0,
           fontSize: typography.body.size,
-          color: slate[5],
+          color: shownAsAlert ? semantic.destructive.text : slate[5],
           fontWeight: shownAsAlert ? 600 : undefined,
         }}
       >
-        {missingLabel}
+        {shownAsAlert && missingLabelPressed !== undefined && missingLabelPressed !== null ? missingLabelPressed : missingLabel}
       </span>
       <span data-process-actions="" style={{ display: "inline-flex", alignItems: "center", gap: spacing.sm, marginLeft: "auto" }}>
         {nextAction && (

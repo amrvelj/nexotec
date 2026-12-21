@@ -15,6 +15,8 @@ interface DealLeasingContainerProps {
    * holds «Offerte generieren» or «Vertrag bestätigen» meanwhile (KAN-344,
    * KAN-288). */
   onUnsavedChange?: (unsaved: boolean) => void
+  /** Told whether a field holds a figure it will not save (KAN-1208; `PriceBuildUp`'s). */
+  onHeldChange?: (held: boolean) => void
   readOnly?: boolean
 }
 
@@ -26,7 +28,7 @@ interface DealLeasingContainerProps {
  * as the other deal containers (ADR-083): the same three fields, PATCHed
  * with the same names to either host. A signed contract shows it read-only.
  */
-export function DealLeasingContainer({ deal, patch, onUnsavedChange, readOnly = false }: DealLeasingContainerProps) {
+export function DealLeasingContainer({ deal, patch, onUnsavedChange, onHeldChange, readOnly = false }: DealLeasingContainerProps) {
   const { t } = useTranslation()
 
   // KAN-8 — a NumberInput bound straight to a per-keystroke autosave PATCH
@@ -64,6 +66,11 @@ export function DealLeasingContainer({ deal, patch, onUnsavedChange, readOnly = 
   }, [unsaved, onUnsavedChange])
   // Unmounting with nothing left to save: the host must not wait for us.
   useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange])
+  const held = downPaymentInvalid !== null || termMonthsInvalid !== null || kmPerYearInvalid !== null
+  useEffect(() => {
+    onHeldChange?.(held)
+  }, [held, onHeldChange])
+  useEffect(() => () => onHeldChange?.(false), [onHeldChange])
 
   return (
     <OverviewCard title={t('offerContainers.leasing')} badge={<RequirementBadge requirement="optional" />}>

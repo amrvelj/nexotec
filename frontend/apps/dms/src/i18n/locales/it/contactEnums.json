@@ -82,6 +82,7 @@
   },
   "role": {
     "customer": "Cliente",
-    "supplier": "Fornitore"
+    "supplier": "Fornitore",
+    "none": "Senza ruolo"
   }
 }

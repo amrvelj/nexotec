@@ -7,6 +7,7 @@ import type { RepeatableRowGroupLabels } from '../components/RepeatableRowGroup'
 import type { ActionBarLabels } from '../datagrid/ActionBar'
 import type { FilterConditionLabels } from '../datagrid/filterPredicate'
 import type { DataGridLabels } from '../datagrid/DataGrid'
+import type { GridToolbarLabels } from '../datagrid/GridToolbar'
 
 // One template per condition, word order included (KAN-415).
 export const FR_CONDITION_LABELS: FilterConditionLabels = {
@@ -117,6 +118,29 @@ export const FR_ACTION_BAR_LABELS: ActionBarLabels = {
   densityTooltip: (label) => `Densité : ${label}`,
   densityAriaLabel: 'Changer la densité des lignes',
   refresh: 'Actualiser',
+}
+
+export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
+  views: 'Vues',
+  viewWithCount: (label, count) => `${label}, ${count}`,
+  filter: 'Filtre',
+  filterWithCount: (count) => `Filtre, ${count} définis`,
+  view: 'Affichage',
+  rowHeight: 'Hauteur des lignes',
+  compact: 'Compacte',
+  roomy: 'Aérée',
+  columns: 'Colonnes',
+  refresh: 'Actualiser',
+  columnChooser: {
+    search: 'Rechercher une colonne',
+    reset: 'Réinitialiser',
+    presets: 'Préréglages',
+    lockedTooltip: 'Toujours affichée',
+    pin: 'Épingler',
+    unpin: 'Détacher',
+    moveUp: (label) => `Monter ${label}`,
+    moveDown: (label) => `Descendre ${label}`,
+  },
 }
 
 export const FR_DATA_GRID_LABELS: DataGridLabels = {

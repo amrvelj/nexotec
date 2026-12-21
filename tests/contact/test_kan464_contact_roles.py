@@ -176,10 +176,9 @@ def test_a_create_without_roles_is_a_customer_as_before(client, engine):
     assert [(row.role, row.valid_to) for row in rows] == [(ContactRole.CUSTOMER, None)]
 
 
-def test_a_contact_holds_at_least_one_role(client):
+def test_a_contact_holds_only_known_roles(client):
+    # KAN-1280: no role at all is allowed (test_kan1280_contact_without_role.py).
     dealership = create_dealership(client)
-    response = _create(client, dealership, roles=[])
-    assert response.status_code == 422, response.text
     unknown = _create(client, dealership, roles=["partner"])
     assert unknown.status_code == 422, unknown.text
 
@@ -251,12 +250,12 @@ def test_giving_and_taking_a_role_keeps_its_history_and_is_audited(client, engin
     ]
 
 
-def test_roles_cannot_be_cleared(client):
+def test_roles_cannot_be_null(client):
+    # KAN-1280: `[]` clears them (test_kan1280_contact_without_role.py); null names no set.
     dealership = create_dealership(client)
     contact = _created(client, dealership)
-    for value in ([], None):
-        response = _patch(client, dealership, contact, roles=value)
-        assert response.status_code == 422, response.text
+    response = _patch(client, dealership, contact, roles=None)
+    assert response.status_code == 422, response.text
 
 
 def test_taking_the_customer_role_away_closes_the_customer_fields(client, engine):
@@ -436,26 +435,6 @@ def test_a_merge_leaves_the_survivor_holding_every_role(client, engine):
     # The duplicate's supplier row moved as history, closed: one open row per role.
     assert len([row for row in rows if row.role == ContactRole.SUPPLIER]) == 2
     assert _open_rows(engine, duplicate["id"]) == []
-
-
-def _no_role_check() -> StateCheck:
-    return next(c for c in CHECKS if isinstance(c, StateCheck) and c.label == "contact holds no open contact_role")
-
-
-def test_reconciliation_reports_a_contact_without_a_role(client, engine):
-    dealership = create_dealership(client)
-    kept = _created(client, dealership)
-    lost = _created(client, dealership)
-    session = sessionmaker(bind=engine)()
-    try:
-        for row in session.scalars(select(ContactRoleAssignment).where(ContactRoleAssignment.contact_id == uuid.UUID(lost["id"]))):
-            session.delete(row)
-        session.commit()
-        found = {row_id for row_id, _ in find_rows_in_state(session, _no_role_check())}
-    finally:
-        session.close()
-    assert uuid.UUID(lost["id"]) in found
-    assert uuid.UUID(kept["id"]) not in found
 
 
 def test_reconciliation_reports_a_contact_without_the_customer_role_that_carries_a_customer_field(client, engine):
