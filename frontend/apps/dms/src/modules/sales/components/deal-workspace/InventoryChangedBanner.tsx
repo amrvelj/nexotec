@@ -55,7 +55,7 @@ export function VehicleChangedBanner({ vehicleChangedAt, vehicleChangedFields, o
         <Text size="sm">{fields ? t('offerWorkspace.vehicleChanged.fieldsLine', { fields }) : t('offerWorkspace.vehicleChanged.noFields')}</Text>
         {onRefresh && onDismiss ? (
           <Group gap="xs">
-            <Button size="xs" loading={running === 'refresh'} disabled={busy || running !== null} onClick={() => void run('refresh', onRefresh)}>
+            <Button size="xs" variant="light" loading={running === 'refresh'} disabled={busy || running !== null} onClick={() => void run('refresh', onRefresh)}>
               {t('offerWorkspace.vehicleChanged.refresh')}
             </Button>
             <Button size="xs" variant="default" loading={running === 'dismiss'} disabled={busy || running !== null} onClick={() => void run('dismiss', onDismiss)}>

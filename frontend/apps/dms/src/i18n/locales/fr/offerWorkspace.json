@@ -76,13 +76,16 @@
     "kmPerYear": "Kilomètres par an"
   },
   "missing": "Il manque encore",
+  "stillOpen": "Encore ouvert",
   "continue": "Générer l’offre",
+  "continueLater": "Continuer plus tard",
   "liveContract": {
     "openContract": "Ouvrir le contrat"
   },
   "continueDisabled": {
     "doNotContact": "Ce contact est marqué « ne pas contacter » : aucune offre ne peut être générée.",
-    "saving": "Vos dernières modifications sont en cours d’enregistrement. « Générer l’offre » sera disponible dès qu’elles seront enregistrées."
+    "saving": "Vos dernières modifications sont en cours d’enregistrement. « Générer l’offre » sera disponible dès qu’elles seront enregistrées.",
+    "heldFigure": "Un montant n’est pas un nombre valide ou est négatif : corrigez-le ou videz-le."
   },
   "generate": {
     "title": "Générer l’offre",

@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider, NumberInput } from "@mantine/core";
 import { StickyActionFooter } from "./StickyActionFooter";
-import { zIndex } from "../tokens";
+import { semantic, slate, zIndex } from "../tokens";
 import { testTheme } from "../test/testTheme";
 
 // KAN-305 — the configurator's number fields scrolled over the sticky save
@@ -137,6 +137,28 @@ describe("StickyActionFooter — the process bar (ADR-378)", () => {
     expect(onClick).not.toHaveBeenCalled();
     expect(onNotReady).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("alert")).toHaveTextContent("Es fehlt noch: Kunde");
+  });
+
+  it("says it grey while not ready, and in red with its own words once pressed too early", async () => {
+    render(
+      <MantineProvider theme={testTheme}>
+        <StickyActionFooter
+          missingLabel="Noch offen: Kunde"
+          missingLabelPressed="Es fehlt noch: Kunde"
+          mainAction={{ label: "Offerte erstellen", ready: false, onClick: () => {}, onNotReady: () => {} }}
+        />
+      </MantineProvider>,
+    );
+    const words = screen.getByText("Noch offen: Kunde");
+    expect(words.style.color).toBe(slate[5]);
+    expect(screen.queryByText("Es fehlt noch: Kunde")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Offerte erstellen" }));
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Es fehlt noch: Kunde");
+    expect(alert.style.color).toBe(semantic.destructive.text);
+    expect(screen.queryByText("Noch offen: Kunde")).toBeNull();
   });
 
   it("says it again on a second early press", async () => {

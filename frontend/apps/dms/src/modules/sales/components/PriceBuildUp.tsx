@@ -19,6 +19,10 @@ export interface PriceBuildUpProps {
   /** KAN-288 — told whether a typed figure is still waiting to be saved, so a
    * host that ends the edit (signing a contract) can wait for it. */
   onUnsavedChange?: (unsaved: boolean) => void
+  /** KAN-1208 — told whether a field holds a figure it will not save (not yet a number, or
+   * negative): it stays unsaved until corrected or emptied, so a host waiting for `unsaved`
+   * must not wait for it. */
+  onHeldChange?: (held: boolean) => void
   /** KAN-426 — the offer has a live contract: every input is disabled by its
    * own prop, and a NumberInput shows no steppers (they act on pointer-down,
    * which a disabled fieldset does not stop). */
@@ -53,7 +57,7 @@ function asDecimalString(value: number | null): string | null {
   return value == null ? null : String(value)
 }
 
-export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, onUnsavedChange, disabled = false }: PriceBuildUpProps) {
+export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, onUnsavedChange, onHeldChange, disabled = false }: PriceBuildUpProps) {
   const { t } = useTranslation()
 
   // KAN-8 — local, debounced state; see useDebouncedNumberField's own
@@ -84,6 +88,11 @@ export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, 
   }, [unsaved, onUnsavedChange])
   // Unmounting with nothing left to save: the host must not wait for us.
   useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange])
+  const held = manualBasePriceInvalid !== null || discountValueInvalid !== null
+  useEffect(() => {
+    onHeldChange?.(held)
+  }, [held, onHeldChange])
+  useEffect(() => () => onHeldChange?.(false), [onHeldChange])
 
   if (deal.vehicleSnapshotFrozenAt == null && deal.vehicleSource !== 'manual') {
     return (
