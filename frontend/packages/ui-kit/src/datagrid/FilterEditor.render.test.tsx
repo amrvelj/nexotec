@@ -116,6 +116,21 @@ describe("FilterEditor — a number and a date: both bounds, «seulement les vid
     expect(parseEditorDay("31.02.2026", false)).toBeNull();
   });
 
+  it("a day typed into a bound clears when the filter is removed from outside", () => {
+    const day: FilterPredicate = { id: "d", fieldId: "bought", type: "date", condition: "atLeast", value: "2026-03-01" };
+    const { rerender, onChange, onClose } = open({ field: BOUGHT, predicate: day });
+    const input = screen.getByLabelText("au moins") as HTMLInputElement;
+    expect(input.value).toBe("01.03.2026");
+    rerender(
+      <MantineProvider theme={testTheme}>
+        <FilterEditor field={BOUGHT} predicate={undefined} onChange={onChange} onClose={onClose} labels={FR_FILTER_EDITOR_LABELS} />
+      </MantineProvider>
+    );
+    expect(input.value).toBe("");
+    fireEvent.change(input, { target: { value: "1.3." } });
+    expect(input.value).toBe("1.3.");
+  });
+
   it("«seulement les vides» in the column's own words is its own condition", async () => {
     const { last } = open({ field: BOUGHT });
     await userEvent.click(screen.getByLabelText("Seulement non achetés"));

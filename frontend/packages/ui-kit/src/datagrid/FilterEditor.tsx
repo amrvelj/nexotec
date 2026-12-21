@@ -1,4 +1,4 @@
-import { useId, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { NumberInput } from "@mantine/core";
 import { X } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
@@ -351,17 +351,25 @@ function BoundInput({
 }
 
 function DayInput({ label, value, upper, onChange }: { label: string; value: unknown; upper: boolean; onChange: (value: string | undefined) => void }) {
+  // The typed text is kept while it is no day yet; a bound changed from outside («Filter entfernen»,
+  // «Nur leere») replaces it.
+  const [text, setText] = useState(showDay(value));
+  useEffect(() => {
+    const day = isValidIsoDay(value) ? value : null;
+    setText((current) => (parseEditorDay(current, upper) === day ? current : showDay(value)));
+  }, [value, upper]);
   return (
     <input
       type="text"
       aria-label={label}
       placeholder={label}
       autoComplete="off"
-      defaultValue={showDay(value)}
+      value={text}
       onChange={(e) => {
-        const text = e.target.value;
-        if (!text.trim()) return onChange(undefined);
-        const day = parseEditorDay(text, upper);
+        const typed = e.target.value;
+        setText(typed);
+        if (!typed.trim()) return onChange(undefined);
+        const day = parseEditorDay(typed, upper);
         if (day) onChange(day);
       }}
       style={{ ...inputStyle(isValidIsoDay(value)), flex: "1 1 0" }}
