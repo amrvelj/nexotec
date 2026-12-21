@@ -74,7 +74,8 @@ describe('Vehicle and Stock detail breadcrumbs never show the raw UUID (KAN-63)'
     expect(finalSegments.some((s) => UUID_LIKE.test(s))).toBe(false)
   })
 
-  it('StockDetailPage resolves the breadcrumb to vehicleLabel, not the route id', async () => {
+  // KAN-1265 (the design board): the stock car's last segment is its S-number; the name heads the page.
+  it('StockDetailPage resolves the breadcrumb to the S-number, not the route id', async () => {
     const stockId = '01a0616b-71e0-74ca-9877-29a28ec526ee'
     const item: StockItemRead = {
       id: stockId,
@@ -131,7 +132,7 @@ describe('Vehicle and Stock detail breadcrumbs never show the raw UUID (KAN-63)'
       { route: `/stock/${stockId}` },
     )
 
-    await waitFor(() => expect(calls.at(-1)).toContain('VW Golf 2019'))
+    await waitFor(() => expect(calls.at(-1)).toContain('S-000002'))
     const finalSegments = calls.at(-1)!
     expect(finalSegments.some((s) => UUID_LIKE.test(s))).toBe(false)
   })

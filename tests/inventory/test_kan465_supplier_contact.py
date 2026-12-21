@@ -111,15 +111,20 @@ def test_a_contact_of_another_group_is_refused_as_unknown_and_nothing_is_written
     assert (stored.purchase_price, stored.supplier_contact_id, stored.vehicle_id) == (None, None, None)
 
 
-def test_a_contact_without_the_supplier_role_is_refused(db_session):
+@pytest.mark.parametrize("roles", [("customer",), ()], ids=["customer-only", "no-role"])
+def test_a_business_without_the_supplier_role_is_refused(db_session, roles):
+    # KAN-1262: the role is still required of a business (exit criterion 2);
+    # a private seller is booked without it (test_kan1262_private_seller.py).
     dealership = _make_dealership(db_session)
     item = _item(db_session, dealership)
-    customer_only = supplier_contact(db_session, tenant_id=dealership.id, roles=("customer",))
+    business = supplier_contact(db_session, tenant_id=dealership.id, name="Garage Ohne Rolle AG", business=True, roles=roles)
 
     with pytest.raises(UnprocessableEntityError) as refused:
-        _book(db_session, item, customer_only)
+        _book(db_session, item, business)
 
-    assert refused.value.details["reason"] == "supplier_role_missing"
+    assert refused.value.details == {"reason": "supplier_role_missing", "field": "supplierContactId"}
+    db_session.rollback()
+    assert db_session.get(StockItem, item.id).supplier_contact_id is None
 
 
 def test_a_merged_contact_is_refused(db_session):

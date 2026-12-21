@@ -105,6 +105,9 @@ _COMPOSED = {
     ("datetime", "atLeast"), ("datetime", "atMost"), ("datetime", "between"),
 }
 MAX_SET_VALUES = 50
+# A set's «(leer)»: the empty member of `in` — an empty text in a text's JSON array, an empty code
+# in an enum's list — keeps the records without a value beside the values ticked (ADR-397).
+EMPTY_SET_VALUE = ""
 
 # Applied, not yet served (KAN-1204, UIR-01 PR 1): the grid schema leaves out the conditions
 # ADR-377 added until the kit's filter editor offers them (UIR-01 PR 3), because the SPA's
@@ -195,10 +198,11 @@ class ColumnSpec:
 
     def _can_be_empty(self) -> bool:
         """«Nur leere» is offered where a record can lack the value: on a mapped
-        column that is nullable, or a text (an empty one counts). Never on a
-        derived column (its builder does not answer it unless `operators` names
-        it) nor on a worked-out expression — such a column offers it by naming it
-        in `operators`, its builder or expression answering it (KAN-1287)."""
+        column that is nullable (a text's empty one counts too). Never on a NOT NULL
+        column, which always holds a value (Anto, 2026-12-21, «A»; ADR-397), nor on a
+        derived column (its builder does not answer it unless `operators` names it)
+        nor on a worked-out expression — such a column offers it by naming it in
+        `operators`, its builder or expression answering it (KAN-1287)."""
 
         if self.filter_builder is not None or self.column is None:
             return False
@@ -207,7 +211,7 @@ class ColumnSpec:
             # A worked-out expression (a CASE, a coalesce, an IS NULL): whether it can be empty is
             # not known here, and offering a condition that always finds nothing misleads.
             return False
-        return self.value_type == "text" or bool(columns[0].nullable)
+        return bool(columns[0].nullable)
 
     @property
     def enum_codes(self) -> tuple[str, ...]:
@@ -313,7 +317,7 @@ def _parse_value(spec: ColumnSpec, operator: str, raw: str | None) -> Any:
     kind = spec.value_type
     if kind == "text":
         if operator == "in":
-            return _parse_text_set(raw, field)
+            return _set_with_empty(spec, _parse_text_set(raw, field))
         if len(raw) > MAX_TEXT_FILTER_LENGTH:
             raise _refuse("invalid_filter_value", f"The value for '{field}' is too long.", field=field)
         return raw
@@ -321,7 +325,9 @@ def _parse_value(spec: ColumnSpec, operator: str, raw: str | None) -> Any:
         codes = raw.split(",") if operator == "in" else [raw]
         if len(codes) > MAX_SET_VALUES:
             raise _refuse("invalid_filter_value", f"At most {MAX_SET_VALUES} values for '{field}'.", field=field)
-        unknown = [code for code in codes if code not in spec.enum_codes]
+        if operator == "in":
+            codes = _set_with_empty(spec, codes)
+        unknown = [code for code in codes if code != EMPTY_SET_VALUE and code not in spec.enum_codes]
         if unknown or not codes:
             raise _refuse(
                 "invalid_filter_value", f"Unknown value for '{field}'.", field=field, value=raw,
@@ -386,12 +392,25 @@ def _parse_text_set(raw: str, field: str) -> list[str]:
         not isinstance(values, list)
         or not values
         or len(values) > MAX_SET_VALUES
-        or not all(isinstance(v, str) and v and len(v) <= MAX_TEXT_FILTER_LENGTH for v in values)
+        or not all(isinstance(v, str) and len(v) <= MAX_TEXT_FILTER_LENGTH for v in values)
     ):
         raise _refuse(
             "invalid_filter_value",
-            f"'in' takes a JSON array of 1…{MAX_SET_VALUES} non-empty texts for '{field}'.", field=field, value=raw,
+            f"'in' takes a JSON array of 1…{MAX_SET_VALUES} texts for '{field}'.", field=field, value=raw,
         )
+    return values
+
+
+def _set_with_empty(spec: ColumnSpec, values: list[str]) -> list[str]:
+    """A set's «(leer)» is its empty member (`EMPTY_SET_VALUE`, ADR-397): the records without a value
+    beside the values ticked. Taken once, and only where the field offers «Nur leere»."""
+
+    field = spec.api_name
+    empties = values.count(EMPTY_SET_VALUE)
+    if empties > 1:
+        raise _refuse("invalid_filter_value", f"A set names «(leer)» once for '{field}'.", field=field)
+    if empties and IS_EMPTY not in spec.allowed_operators:
+        raise _refuse("invalid_filter_value", f"'{field}' always holds a value: no «(leer)» in its set.", field=field)
     return values
 
 
@@ -468,7 +487,7 @@ def _composed_clause(spec: ColumnSpec, operator: str, value: Any) -> ColumnEleme
     build = spec.filter_builder
     assert build is not None
     if operator == "in":
-        return or_(false(), *(build("equals", v) for v in value))
+        return or_(false(), *(build(IS_EMPTY, None) if v == EMPTY_SET_VALUE else build("equals", v) for v in value))
     first, last = value if operator == "between" else (
         (value, None) if operator == "atLeast" else (None, value)
     )
@@ -497,6 +516,10 @@ def filter_clause(item: Filter) -> ColumnElement[bool]:
     kind = spec.value_type
     if operator == IS_EMPTY:
         return _is_empty(spec)
+    if operator == "in" and EMPTY_SET_VALUE in value:
+        rest = [v for v in value if v != EMPTY_SET_VALUE]
+        ticked = [filter_clause(Filter(spec, "in", rest))] if rest else []
+        return or_(_is_empty(spec), *ticked)
     if kind == "text":
         if operator == "in":
             return func.lower(column).in_([v.lower() for v in value])
