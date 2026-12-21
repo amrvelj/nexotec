@@ -215,6 +215,42 @@ describe("kit components show none of their former English defaults (KAN-364)", 
     expect(englishLeft()).toEqual([]);
   });
 
+  it("GridToolbar (KAN-1284): a user's own view, its «⋯» menu, the delete question and the save field are the caller's", async () => {
+    const user = userEvent.setup();
+    const own = { onSave: () => {}, onSetDefault: () => {}, onDelete: () => {} };
+    render(
+      <MantineProvider theme={testTheme}>
+        <GridToolbar
+          views={[
+            { id: "all", label: "Tous", count: 30 },
+            { id: "v1", label: "Mes occasions", count: 7, own: true, isDefault: true },
+          ]}
+          activeViewId="all"
+          onSelectView={() => {}}
+          ownViews={own}
+          searchValue=""
+          onSearchChange={() => {}}
+          searchPlaceholder="Rechercher des véhicules…"
+          density="default"
+          onDensityChange={() => {}}
+          onRefresh={() => {}}
+          labels={FR_GRID_TOOLBAR_LABELS}
+        />
+      </MantineProvider>,
+    );
+    expect(screen.getByRole("button", { name: "Mes occasions, vue par défaut, 7" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Actions pour « Mes occasions »" }));
+    expect(await screen.findByRole("button", { name: "Ne plus utiliser par défaut" })).toBeInTheDocument();
+    expect(englishLeft()).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(await screen.findByText("Supprimer la vue « Mes occasions » ?")).toBeInTheDocument();
+    expect(englishLeft()).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    await user.click(screen.getByRole("button", { name: "Enregistrer la vue" }));
+    expect(await screen.findByRole("textbox", { name: "Nom de la vue" })).toBeInTheDocument();
+    expect(englishLeft()).toEqual([]);
+  });
+
   it("SelectionBar: the count and the clear button are the caller's", () => {
     render(
       <SelectionBar
