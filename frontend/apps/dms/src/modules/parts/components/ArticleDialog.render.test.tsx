@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -19,7 +19,7 @@ const P = `^/dealerships/${DEALERSHIP}/parts`
 const field = (label: string) =>
   screen.getByRole('textbox', { name: (name) => name === label || name.startsWith(`${label} `) || name.startsWith(`${label}*`) })
 
-function install(over: { create?: () => unknown; put?: () => unknown; entitlements?: string[]; locations?: { id: string; name: string }[] | (() => unknown) } = {}) {
+function install(over: { create?: () => unknown; put?: () => unknown; entitlements?: string[]; locations?: { id: string; name: string }[] | (() => unknown); p7?: 'net' | 'gross' | null } = {}) {
   return installFakeBackend([
     {
       method: 'GET',
@@ -54,13 +54,18 @@ function install(over: { create?: () => unknown; put?: () => unknown; entitlemen
         locations: [],
         settings: [
           {
-            declaration: { key: 'parts.prices_entered' },
-            dealership: { isSet: true, fitsDeclaration: true, value: { choice: 'gross' }, locationId: null, version: 1 },
+            // KAN-1268: not set, P7 acts as «inkl. MWST».
+            declaration: { key: 'parts.prices_entered', whenNotSet: 'acts_as', actsAs: { choice: 'gross' } },
+            dealership:
+              over.p7 === null
+                ? { isSet: false, fitsDeclaration: true, value: null, locationId: null, version: 0 }
+                : { isSet: true, fitsDeclaration: true, value: { choice: over.p7 ?? 'gross' }, locationId: null, version: 1 },
             locations: [],
           },
         ],
       }),
     },
+    { method: 'GET', match: new RegExp(`^/dealerships/${DEALERSHIP}$`), handler: () => ({ id: DEALERSHIP, vatRate: '8.10' }) },
     { method: 'POST', match: new RegExp(`${P}/articles$`), handler: over.create ?? (() => article({ kind: 'without_stock', locations: [] })) },
     { method: 'POST', match: new RegExp(`${P}/stock-articles$`), handler: () => article() },
     { method: 'PATCH', match: new RegExp(`${P}/articles/article-1$`), handler: () => article({ name: 'Neu', version: 4 }) },
@@ -130,8 +135,35 @@ describe('the article dialog (KAN-963, T4)', () => {
       articleGroupId: 'group-1',
       unitId: 'unit-1',
       supplierNumbers: [{ supplierContactId: 'contact-9', number: 'BA-1' }],
-      prices: [{ locationId: 'location-1', listPrice: '89', entered: 'gross' }],
+      prices: [{ locationId: 'location-1', listPrice: '89', listPriceEntered: 'gross' }],
       confirmDouble: false,
+    })
+  })
+
+  it('KAN-1268: P7 not set opens each price «inkl. MWST»; a price typed net is sent as net and its kept figure previewed', async () => {
+    const user = userEvent.setup()
+    const backend = install({ p7: null })
+    const { onSaved } = renderDialog(article({ kind: 'without_stock', locations: [] }))
+    await screen.findByDisplayValue('Motoröl 5W-30 Longlife')
+    const gross = t('parts.article.prices.entered.gross')
+    const net = t('parts.article.prices.entered.net')
+    // Both open on P7's preset side.
+    const listSide = await screen.findByRole('radiogroup', { name: t('parts.dialog.sideLabel', { price: t('parts.dialog.listPriceName') }) })
+    const manualSide = screen.getByRole('radiogroup', { name: t('parts.dialog.sideLabel', { price: t('parts.dialog.manualPriceName') }) })
+    expect((within(listSide).getByRole('radio', { name: gross }) as HTMLInputElement).checked).toBe(true)
+    expect((within(manualSide).getByRole('radio', { name: gross }) as HTMLInputElement).checked).toBe(true)
+
+    await user.type(field(t('parts.dialog.listPrice', { entered: gross })), '30')
+    await user.click(within(manualSide).getByRole('radio', { name: net }))
+    await user.type(field(t('parts.dialog.manualPrice', { entered: net })), '19')
+    // 19.00 net at 8.1 % is 20.539, kept as 20.54 with VAT.
+    expect(screen.getByText(t('parts.dialog.keptAs', { amount: "CHF 20.54", entered: gross }))).toBeTruthy()
+    await save(user)
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    const [patch] = backend.callsTo(new RegExp(`${P}/articles/article-1$`), 'PATCH')
+    expect(patch.body).toMatchObject({
+      prices: [{ locationId: 'location-1', listPrice: '30', listPriceEntered: 'gross', manualPrice: '19', manualPriceEntered: 'net' }],
     })
   })
 

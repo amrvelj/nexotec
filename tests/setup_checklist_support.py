@@ -168,7 +168,8 @@ def complete_article_groups(db: Session, dealership_id: uuid.UUID) -> None:
 
 
 def complete_parts_settings(db: Session, dealership_id: uuid.UUID) -> None:
-    """KAN-963: Parts' Aftersales item — P7 set (article prices are entered net)."""
+    """KAN-963: P7 set (article prices are entered net) — no checklist item since KAN-1268 (preset
+    «inkl. MWST»), kept so a ready Betrieb's prices stay net as the tests built on it expect."""
 
     from app.platform.organisation.services import setting_store
 

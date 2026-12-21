@@ -16968,6 +16968,7 @@ export interface components {
             entered?: components["schemas"]["PriceEntry"] | null;
             /** Listprice */
             listPrice?: string | null;
+            listPriceEntered?: components["schemas"]["PriceEntry"] | null;
             /**
              * Locationid
              * Format: uuid
@@ -16975,6 +16976,7 @@ export interface components {
             locationId: string;
             /** Manualprice */
             manualPrice?: string | null;
+            manualPriceEntered?: components["schemas"]["PriceEntry"] | null;
             /** Purchaseprice */
             purchasePrice?: string | null;
         };

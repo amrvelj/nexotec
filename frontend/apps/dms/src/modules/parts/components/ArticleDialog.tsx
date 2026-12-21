@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Checkbox, Group, NumberInput, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Checkbox, Group, NumberInput, SegmentedControl, Select, SimpleGrid, Stack, Text, TextInput } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import { fetchEveryPage } from '../../../api/fetchEveryPage'
 import type {
+  DealershipRead,
   LocationList,
   PartsArticleCreate,
   PartsArticleGroupRead,
@@ -15,6 +16,7 @@ import type {
   PartsStockArticleCreate,
   PartsSupplierRead,
   PartsUnitRead,
+  PriceEntry,
 } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
@@ -23,7 +25,8 @@ import { useSettingArea } from '../../../components/settings/useSettings'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatDate } from '../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { decimalOrNull, formatUnitPrice, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
+import { formatCurrencyChf } from '../../../utils/format'
+import { decimalOrNull, formatUnitPrice, otherSide, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
 
 interface ArticleDialogProps {
   opened: boolean
@@ -50,6 +53,9 @@ interface Form {
   purchasePrice: Amount
   listPrice: Amount
   manualPrice: Amount
+  // KAN-1268: the side each was typed on; null follows P7 at the location (its preset side).
+  listPriceSide: PriceEntry | null
+  manualPriceSide: PriceEntry | null
   minimum: Amount
   target: Amount
   storagePlace: string
@@ -75,6 +81,11 @@ const canon = (key: string, value: Amount | boolean | null): string => {
 /** The article's own fields: one PATCH. */
 const OWN = ['number', 'name', 'articleGroupId', 'unitId', 'manufacturer', 'manufacturerNumber', 'inHouse', 'purchaseUnitName', 'purchaseUnitContent'] as const
 const PRICES = ['purchasePrice', 'listPrice', 'manualPrice'] as const
+/** The two prices kept on P7's basis, each typed on a side the user chooses (KAN-1268). */
+const SIDED = ['listPrice', 'manualPrice'] as const
+type Sided = (typeof SIDED)[number]
+const SIDE_OF = { listPrice: 'listPriceSide', manualPrice: 'manualPriceSide' } as const
+const ENTERED_FIELD = { listPrice: 'listPriceEntered', manualPrice: 'manualPriceEntered' } as const
 /** The shelf at the chosen location: «keep on the shelf» (PUT), only the fields changed. */
 const SHELF = ['storagePlace', 'minimum', 'target', 'preferredSupplierContactId'] as const
 const SHELF_API = { storagePlace: text, minimum: decimal, target: decimal, preferredSupplierContactId: (v: string | null) => v } as const
@@ -84,6 +95,9 @@ const locationFields = (location: PartsArticleLocationRead | undefined) => ({
   purchasePrice: location?.purchase?.price ? priceToRappen(location.purchase.price.amount) : '',
   listPrice: location?.listPrice ? priceToRappen(location.listPrice.amount) : '',
   manualPrice: location?.manualPrice ? priceToRappen(location.manualPrice.amount) : '',
+  // A stored price shows on the side it is kept on.
+  listPriceSide: location?.listPrice?.entered ?? null,
+  manualPriceSide: location?.manualPrice?.entered ?? null,
   minimum: location?.shelf?.minimum != null ? plainQuantity(location.shelf.minimum) : '',
   target: location?.shelf?.target != null ? plainQuantity(location.shelf.target) : '',
   storagePlace: location?.shelf?.storagePlace ?? '',
@@ -121,8 +135,9 @@ class ShelfNotSaved extends Error {
 /**
  * T4 — the article dialog (KAN-963; slice 2, section 3.1): our number, the name, the article
  * group (a new article proposes the Betrieb's default, rulings 213 and 219), the unit, the kind,
- * manufacturer and number, a supplier with his article number, the prices at a location (net or
- * with VAT as P7 says there, ruling 189), and for a stock article its storage place, minimum,
+ * manufacturer and number, a supplier with his article number, the prices at a location (kept net or
+ * with VAT as P7 says there, ruling 189; each list price and price by hand typed on the side the
+ * user chooses, preset to P7's, the other side previewed — KAN-1268), and for a stock article its storage place, minimum,
  * target and preferred supplier there (module Parts), the purchase unit, the tick «im Haus, wird
  * nicht bestellt» (ruling 192). A double is asked once (decision 94). Every refusal is said in its
  * sentence. Editing sends only what differs from what the dialog showed: the article's own fields
@@ -159,6 +174,12 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     enabled: opened && dealershipId !== '',
   })
   const partsSettings = useSettingArea(opened ? dealershipId : '', 'parts')
+  // KAN-1268: the Betrieb's VAT rate, for the preview of a price's other side.
+  const dealership = useQuery({
+    queryKey: ['dealership', dealershipId],
+    queryFn: () => api.get<DealershipRead>(`/dealerships/${dealershipId}`),
+    enabled: opened && dealershipId !== '',
+  })
   const activeLocations = useMemo(() => locations.data?.items ?? [], [locations.data])
   const [locationId, setLocationId] = useState<string | null>(null)
   const effectiveLocationId = locationId ?? activeLocations[0]?.id ?? null
@@ -176,6 +197,11 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
   const [submitting, setSubmitting] = useState(false)
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((prev) => ({ ...prev, [key]: value }))
   const differs = (key: keyof Form) => canon(key, form[key]) !== canon(key, shown[key])
+  // KAN-1268: the side a price is typed on — chosen, else P7's at the location — and whether that
+  // price changed: its figure, or the side its figure is said to be on.
+  const sideIn = (values: Form, key: Sided): PriceEntry | null => values[SIDE_OF[key]] ?? entered
+  const priceChanged = (key: (typeof PRICES)[number]) =>
+    differs(key) || (key !== 'purchasePrice' && !blank(form[key]) && sideIn(form, key) !== sideIn(shown, key))
 
   const current = partial ?? article
   const location = current?.locations.find((item) => item.locationId === effectiveLocationId)
@@ -244,11 +270,16 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
     const prices: Record<string, string | null> = {}
     for (const key of PRICES) {
       if (key === 'purchasePrice' && !seesPurchase) continue
-      if (editing ? differs(key) : !blank(form[key])) prices[key] = decimal(form[key])
+      if (editing ? priceChanged(key) : !blank(form[key])) prices[key] = decimal(form[key])
     }
     if (Object.keys(prices).length === 0 || effectiveLocationId === null) return []
-    const needsBasis = 'listPrice' in prices || 'manualPrice' in prices
-    return [{ locationId: effectiveLocationId, ...prices, ...(needsBasis && entered ? { entered } : {}) }]
+    // Each price says the side it was typed on; the server keeps it on P7's side (KAN-1268).
+    const sides: Record<string, PriceEntry> = {}
+    for (const key of SIDED) {
+      const side = sideIn(form, key)
+      if (prices[key] != null && side) sides[ENTERED_FIELD[key]] = side
+    }
+    return [{ locationId: effectiveLocationId, ...prices, ...sides }]
   }
   const supplierNumbers = () =>
     form.supplierContactId && form.supplierNumber.trim()
@@ -315,7 +346,7 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
       saved = await api.patch<PartsArticleRead>(`${base}/articles/${was.id}`, body, { 'If-Match': String(was.version) })
       // What was sent is stored: a shelf refused next leaves only the shelf to send again.
       setPartial(saved)
-      setShown((prev) => ({ ...prev, ...Object.fromEntries([...OWN, ...PRICES, 'supplierContactId', 'supplierNumber'].map((key) => [key, form[key as keyof Form]])) }))
+      setShown((prev) => ({ ...prev, ...Object.fromEntries([...OWN, ...PRICES, ...SIDED.map((key) => SIDE_OF[key]), 'supplierContactId', 'supplierNumber'].map((key) => [key, form[key as keyof Form]])) }))
     }
     if (shelfChanged) {
       try {
@@ -357,7 +388,7 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
 
   // T4's help line: the sales price a new line proposes. Worked out by the server only (ruling 69):
   // shown as stored while no price is changed, otherwise the rule it will follow.
-  const pricesTouched = PRICES.some((key) => (editing ? differs(key) : !blank(form[key])))
+  const pricesTouched = PRICES.some((key) => (editing ? priceChanged(key) : !blank(form[key])))
   const salesPriceLine = pricesTouched
     ? t('parts.dialog.salesPriceAfterSave')
     : location?.salesPrice
@@ -372,8 +403,6 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
           // two colons in a row.
           t('parts.article.prices.noSalesPrice')
         : null
-  // A list price or price by hand stored under the other basis than P7 now says (ruling 189).
-  const storedBasis = [location?.listPrice?.entered, location?.manualPrice?.entered].find((item) => item && entered && item !== entered)
 
   const supplierOptions = (suppliers.data?.items ?? []).filter((item) => item.isSupplier).map((item) => ({ value: item.contactId, label: item.name }))
   const options = (items: { id: string; name: string }[] | undefined) => (items ?? []).map((item) => ({ value: item.id, label: item.name }))
@@ -483,33 +512,37 @@ export function ArticleDialog({ opened, onClose, onSaved, article }: ArticleDial
               {seesPurchase && (
                 <ChfInput label={t('parts.dialog.purchasePrice')} value={form.purchasePrice} onChange={(value) => set('purchasePrice', value)} />
               )}
-              <ChfInput
-                label={t('parts.dialog.listPrice', { entered: entered ? t(`parts.article.prices.entered.${entered}`) : '…' })}
-                value={form.listPrice}
-                onChange={(value) => set('listPrice', value)}
-              />
-              <ChfInput
-                label={t('parts.dialog.manualPrice', { entered: entered ? t(`parts.article.prices.entered.${entered}`) : '…' })}
-                value={form.manualPrice}
-                onChange={(value) => set('manualPrice', value)}
-              />
+              {SIDED.map((key) => {
+                const side = sideIn(form, key)
+                const other = side && entered && side !== entered ? otherSide(form[key], side, dealership.data?.vatRate) : null
+                return (
+                  <Stack key={key} gap={4}>
+                    <ChfInput
+                      label={t(`parts.dialog.${key}`, { entered: side ? t(`parts.article.prices.entered.${side}`) : '…' })}
+                      value={form[key]}
+                      onChange={(value) => set(key, value)}
+                    />
+                    {side && (
+                      <SegmentedControl
+                        size="xs"
+                        aria-label={t('parts.dialog.sideLabel', { price: t(`parts.dialog.${key}Name`) })}
+                        data={(['net', 'gross'] as const).map((value) => ({ value, label: t(`parts.article.prices.entered.${value}`) }))}
+                        value={side}
+                        onChange={(value) => set(SIDE_OF[key], value as PriceEntry)}
+                      />
+                    )}
+                    {other !== null && entered && (
+                      <Text fz="xs" c="dimmed">
+                        {t('parts.dialog.keptAs', { amount: formatCurrencyChf(other), entered: t(`parts.article.prices.entered.${entered}`) })}
+                      </Text>
+                    )}
+                  </Stack>
+                )
+              })}
             </SimpleGrid>
             {salesPriceLine !== null && (
               <Text fz="xs" c="dimmed">
                 {salesPriceLine}
-              </Text>
-            )}
-            {storedBasis && entered && (
-              <Text fz="xs" c="dimmed">
-                {t('parts.dialog.storedOtherBasis', {
-                  stored: t(`parts.article.prices.entered.${storedBasis}`),
-                  entered: t(`parts.article.prices.entered.${entered}`),
-                })}
-              </Text>
-            )}
-            {!entered && (
-              <Text fz="xs" c="dimmed">
-                {t('parts.dialog.basisNotSet')}
               </Text>
             )}
           </>

@@ -78,16 +78,33 @@ export function applyArticleFilters(params: URLSearchParams, predicates: FilterP
 }
 
 /** P7 `parts.prices_entered` in force at a location (ruling 189; ruling 175: the location's own
- * value, else the Betrieb's), as the settings store serves it; null where it is not set — the API
- * then refuses a list price or a price by hand, and says so. A value that no longer fits its
- * declaration reads as not set (`fitsDeclaration`). */
+ * value, else the Betrieb's, else what «not set» acts as — «inkl. MWST», KAN-1268), as the
+ * settings store serves it; null only while the settings have not arrived. A value that no longer
+ * fits its declaration reads as not set (`fitsDeclaration`). */
 export function pricesEnteredAt(area: AreaSettingsRead | undefined, locationId: string | null): PriceEntry | null {
   const setting = area?.settings.find((item) => item.declaration.key === 'parts.prices_entered')
   if (!setting) return null
   const own = setting.locations.find((slot) => slot.locationId === locationId)
   const slot = own && own.isSet && own.fitsDeclaration ? own : setting.dealership
-  const choice = slot.isSet && slot.fitsDeclaration ? slot.value?.choice : null
+  const choice =
+    slot.isSet && slot.fitsDeclaration
+      ? slot.value?.choice
+      : setting.declaration.whenNotSet === 'acts_as'
+        ? setting.declaration.actsAs?.choice
+        : null
   return choice === 'net' || choice === 'gross' ? choice : null
+}
+
+/** KAN-1268: the figure on the other side of a price typed on `side`, to the Rappen (half up) —
+ * a preview only; the server works the kept figure out exactly (`core.money`). Null without a
+ * VAT rate or a figure. */
+export function otherSide(amount: string | number, side: PriceEntry, vatRate: string | null | undefined): number | null {
+  const typed = typeof amount === 'number' ? amount : amount.trim() === '' ? NaN : Number(amount)
+  const rate = vatRate == null ? NaN : Number(vatRate)
+  if (!Number.isFinite(typed) || !Number.isFinite(rate)) return null
+  const factor = 1 + rate / 100
+  const other = side === 'net' ? typed * factor : typed / factor
+  return Math.round((other + Number.EPSILON) * 100) / 100
 }
 
 /** T11's text fields (KAN-1006 PR-2): every column but the figures and the date. */

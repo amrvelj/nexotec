@@ -11,11 +11,14 @@ the new price. No line that exists changes» (decision 107; check 106).
   row all the same: a part taken over from a supplier again refreshes list price and purchase
   price «with date and name» (section 3.1; the order calls it, KAN-964).
 - **Net or with VAT** (P7, ruling 189): a purchase price is always net. A list price and a
-  price set by hand are kept as the Betrieb types them — the request says what the screen
-  showed (`entered`), and where P7 says otherwise now it is refused (409
-  `parts_prices_entry_basis_changed`), never relabelled; while P7 is not set neither can be
-  kept (409 `parts_prices_entry_basis_not_set`). The row keeps how it was typed, so changing
-  P7 later changes no price.
+  price set by hand are kept on P7's basis at the location — «inkl. MWST» while the Betrieb
+  has not set it (KAN-1268). The user types each of them either way (Anto, 2026-12-21, «A»):
+  the request says, per price, which side was typed (`listPriceEntered`, `manualPriceEntered`,
+  else `entered` for both), and a price typed on the other side than P7 is converted to P7's
+  side with the Betrieb's VAT rate by the core money calculation, exact and rounded once to the
+  Rappen, half up (`core.money.Price`, `to_rappen`) — never relabelled; without a VAT rate the
+  Betrieb's that cannot be done (409 `parts_vat_rate_not_set`). The row keeps the basis it was
+  stored on, so changing P7 later changes no price.
 - **The sales price a new line proposes** (ruling 69, decisions 105 and 106; checks 103, 104):
   the price set by hand; else the list price; else the purchase price plus the markup of the
   article group, rounded to the Rappen; else none. `propose_sales_price` is the one place that
@@ -46,14 +49,14 @@ from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.errors import ConflictError, UnprocessableEntityError
-from app.core.money import PriceEntry, to_rappen
+from app.core.money import Price, PriceEntry, to_rappen
 from app.core.relative_dates import start_of_day, today_in_session_zone
 from app.parts.models.article import Article
 from app.parts.models.article_location import ArticlePrice, PartsLocation, PriceKind
 from app.parts.models.supplier import LABEL_LENGTH
 from app.parts.services import field_rules, parts_settings
 from app.parts.services.locations import check_location, ensure_location_row, location_row
-from app.platform.public import get_active_user_acting_in, get_user_display_labels
+from app.platform.public import get_active_user_acting_in, get_dealership_or_404, get_user_display_labels
 
 # The request's name of each kind's field, for a refusal that points at it.
 FIELD_OF = {PriceKind.PURCHASE: "purchasePrice", PriceKind.LIST: "listPrice", PriceKind.MANUAL: "manualPrice"}
@@ -76,6 +79,12 @@ class LocationPrices:
     location_id: uuid.UUID
     prices: Mapping[PriceKind, Decimal | None] = field(default_factory=dict)
     entered: PriceEntry | None = None
+    # KAN-1268: the side one price was typed on, where the request says it for that price alone;
+    # a kind not named here takes `entered`.
+    entered_per_kind: Mapping[PriceKind, PriceEntry] = field(default_factory=dict)
+
+    def entered_for(self, kind: PriceKind) -> PriceEntry | None:
+        return self.entered_per_kind.get(kind, self.entered)
 
 
 @dataclass(frozen=True)
@@ -130,11 +139,18 @@ def actor_name(db: Session, *, dealership_id: uuid.UUID, user_id: uuid.UUID | No
     return shown.label[:LABEL_LENGTH] if shown is not None else None
 
 
-def _entered(
-    db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID, said: PriceEntry | None, field_name: str
-) -> PriceEntry:
-    """How a list price or a price by hand is kept at this location (P7), provided the request
-    saw the same."""
+def _on_basis(
+    db: Session,
+    *,
+    dealership_id: uuid.UUID,
+    location_id: uuid.UUID,
+    amount: Decimal,
+    said: PriceEntry | None,
+    field_name: str,
+) -> tuple[Decimal, PriceEntry]:
+    """A list price or a price by hand as it is kept at this location: on P7's basis, the typed
+    amount as typed where it was typed on that side, else the other side worked out exactly and
+    rounded once to the Rappen (KAN-1268)."""
 
     basis = parts_settings.prices_entered(db, dealership_id=dealership_id, location_id=location_id)
     if said is None:
@@ -142,12 +158,16 @@ def _entered(
             "Say whether the price was typed net or with VAT.",
             details={"reason": "parts_price_entry_basis_required", "field": field_name},
         )
-    if said is not basis:
+    if said is basis:
+        return amount, basis
+    vat_rate = get_dealership_or_404(db, dealership_id).vat_rate
+    if vat_rate is None:
         raise ConflictError(
-            "The business now keeps article prices differently; reload and type the price again.",
-            details={"reason": "parts_prices_entry_basis_changed", "field": field_name, "entered": basis.value},
+            "The business has no VAT rate, so a price typed on the other side cannot be worked out.",
+            details={"reason": "parts_vat_rate_not_set", "field": field_name},
         )
-    return basis
+    typed = Price(amount=amount, entered=said, vat_rate=vat_rate)
+    return to_rappen(typed.net if basis is PriceEntry.NET else typed.gross), basis
 
 
 def set_prices(
@@ -184,17 +204,16 @@ def set_prices(
             field_name = f"{at}.{FIELD_OF[kind]}"
             typed = change.prices[kind]
             amount = None if typed is None else field_rules.check_price(typed, field=field_name)
-            entered = (
-                None
-                if kind is PriceKind.PURCHASE or amount is None
-                else _entered(
+            entered: PriceEntry | None = None
+            if kind is not PriceKind.PURCHASE and amount is not None:
+                amount, entered = _on_basis(
                     db,
                     dealership_id=article.tenant_id,
                     location_id=change.location_id,
-                    said=change.entered,
+                    amount=amount,
+                    said=change.entered_for(kind),
                     field_name=field_name,
                 )
-            )
             standing = current.get((location.id, kind)) if location is not None else None
             if standing is None and amount is None:
                 # Nothing to take away.

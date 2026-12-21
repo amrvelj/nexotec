@@ -18,6 +18,7 @@ from app.core.money import PriceEntry
 from app.parts.models.article_location import ArticlePrice, PartsLocation, PriceKind
 from app.parts.models.master_data import ArticleGroup
 from app.parts.services import article_prices, articles
+from app.platform.organisation.models.dealership import Dealership
 from tests import parts_support as p
 from tests.identity_support import create_dealership
 from tests.parts import article_support as a
@@ -232,29 +233,67 @@ def test_a_list_price_keeps_how_it_was_typed_and_a_later_switch_changes_no_price
     assert [row[3] for row in _rows(db_session, article["id"])] == ["gross", "net"]
 
 
-def test_a_request_that_saw_the_other_basis_is_refused_never_relabelled(client, db_session, shop, seat):
+def _vat(db_session, shop, rate: str | None) -> None:
+    db_session.execute(
+        update(Dealership).where(Dealership.id == shop.dealership_id).values(vat_rate=Decimal(rate) if rate else None)
+    )
+    db_session.commit()
+
+
+def test_a_price_typed_on_the_other_side_is_kept_on_p7s_side_worked_out_to_the_rappen(client, db_session, shop, seat):
+    """KAN-1268 (Anto, 2026-12-21, «A»): either side may be typed; the row keeps P7's side, the
+    other worked out exactly with the Betrieb's rate and rounded once to the Rappen, half up."""
+
+    _vat(db_session, shop, "8.1")
+    article = a.create(client, shop)
+
+    # P7 «inkl. MWST»: CHF 19.00 typed net is 20.539 with VAT, kept as 20.54.
+    changed = a.change(client, shop, article, _prices(seat, entered="net", manualPrice="19"))
+    assert _at(changed, seat)["manualPrice"]["entered"] == "gross"
+    assert _rows(db_session, article["id"]) == [("manual", 1, Decimal("20.5400"), "gross")]
+
+    # Each price says its own side: the list price typed with VAT stays as typed, to four places.
+    both = a.change(
+        client,
+        shop,
+        changed,
+        _prices(seat, listPriceEntered="gross", listPrice="30.1234", manualPriceEntered="net", manualPrice="10"),
+    )
+    assert _rows(db_session, both["id"]) == [
+        ("list", 1, Decimal("30.1234"), "gross"),
+        ("manual", 1, Decimal("20.5400"), "gross"),
+        ("manual", 2, Decimal("10.8100"), "gross"),
+    ]
+
+    # P7 «netto»: CHF 10.00 typed with VAT is 9.2506… net, kept as 9.25.
+    a.setting(db_session, shop, "parts.prices_entered", "net")
+    net = a.change(client, shop, both, _prices(seat, entered="gross", listPrice="10"))
+    assert _at(net, seat)["listPrice"] == {**_at(net, seat)["listPrice"], "amount": "9.2500", "entered": "net"}
+
+
+def test_the_other_side_without_a_vat_rate_is_refused_and_a_price_without_a_side_too(client, db_session, shop, seat):
+    _vat(db_session, shop, None)
     article = a.create(client, shop)
 
     refusal = a.change(client, shop, article, _prices(seat, entered="net", manualPrice="19"), status=409)
-
-    assert refusal["error"]["details"] == {
-        "reason": "parts_prices_entry_basis_changed",
-        "field": "prices.0.manualPrice",
-        "entered": "gross",
-    }
-    unsaid = a.change(client, shop, article, _prices(seat, listPrice="19"), status=422)
+    assert refusal["error"]["details"] == {"reason": "parts_vat_rate_not_set", "field": "prices.0.manualPrice"}
+    # Typed on P7's own side, no rate is needed.
+    a.change(client, shop, article, _prices(seat, entered="gross", manualPrice="19"))
+    unsaid = a.change(client, shop, a.read(client, shop, article), _prices(seat, listPrice="19"), status=422)
     assert unsaid["error"]["details"] == {"reason": "parts_price_entry_basis_required", "field": "prices.0.listPrice"}
-    assert _rows(db_session, article["id"]) == []
+    assert _rows(db_session, article["id"]) == [("manual", 1, Decimal("19.0000"), "gross")]
 
 
-def test_without_p7_a_purchase_price_can_be_kept_and_the_other_two_cannot(client, db_session, seat, shop):
+def test_without_p7_prices_are_kept_with_vat(client, db_session, seat, shop):
+    """KAN-1268 (ADR-380 (11)): P7 not set acts as «inkl. MWST», the one preset of Parts."""
+
     a.setting(db_session, shop, "parts.prices_entered", None)
     article = a.create(client, shop, **_prices(seat, purchasePrice="10"))
 
-    refusal = a.change(client, shop, article, _prices(seat, entered="gross", listPrice="20"), status=409)
+    changed = a.change(client, shop, article, _prices(seat, entered="gross", listPrice="20"))
 
-    assert refusal["error"]["details"]["reason"] == "parts_prices_entry_basis_not_set"
-    assert _rows(db_session, article["id"]) == [("purchase", 1, Decimal("10.0000"), None)]
+    assert _at(changed, seat)["listPrice"]["entered"] == "gross"
+    assert _rows(db_session, article["id"]) == [("list", 1, Decimal("20.0000"), "gross"), ("purchase", 1, Decimal("10.0000"), None)]
 
 
 def test_a_location_with_its_own_switch_keeps_its_prices_its_own_way(client, db_session, shop, seat):
