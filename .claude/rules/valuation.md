@@ -33,7 +33,7 @@ valuation is valuation-trade-in.md. Last verified against main@e3ef324 (2026-12-
 - **A vehicle carries a LIST of valuations** (ADR-048 as amended, ADR-066): the newest is current;
   older ones stay readable and are never edited or deleted (only `used_at` changes, and a contact
   is set once on a valuation naming none: by «Kontakt zuordnen» while unused and no open contract carries it, or by the signing,
-  which hands the contract's buyer over — KAN-928, `valuation-trade-in.md`). «Neu
+  which hands the contract's buyer over — KAN-928, `valuation-trade-in-contract.md`). «Neu
   bewerten» creates a new row whose `supersedesValuationId` names the old one (no read marks the
   old one superseded yet). A manual figure is **marked manual everywhere it renders**. Stock reads a car's
   list through `valuation.public.list_valuations_for_car`, one hop down (ADR-270).

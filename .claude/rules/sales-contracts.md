@@ -87,5 +87,5 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
 - **A failed confirmation compensates** (releases its reservation, reverts "used") under the
   contract's row lock on its own session, after ending its transactions; nothing once signed or
   without the row's lock (logged, left to the nightly run). Confirmation consumes the trade-in valuation first, then reserves the car
-  (`valuation-trade-in.md`); an expired one refuses it, and a car that left stock cannot be signed
+  (`valuation-trade-in-contract.md`); an expired one refuses it, and a car that left stock cannot be signed
   again (`vehicle_left_stock`).
