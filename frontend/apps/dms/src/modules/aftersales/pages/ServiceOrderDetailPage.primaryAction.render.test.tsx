@@ -160,6 +160,19 @@ describe('KAN-1173: the filled button is the step that is due', () => {
     expect(answer.some((b) => b.getAttribute('data-variant') === 'default')).toBe(true)
   })
 
+  // KAN-1273 (drive «Ein Werkstatttag» step 05): a new order's group from the catalogue is a draft,
+  // which the server's waitingForAnswer does not count; its answer is still the step that is due.
+  it('a new order whose group is a draft: «Antwort erfassen» leads, «Fahrzeug ist da» is the alternative', async () => {
+    const fresh = order({ waitingForAnswer: false, stay: null })
+    install({ ...fresh, jobs: fresh.jobs.map((job) => ({ ...job, answerState: 'draft' as const })) })
+    renderPage()
+
+    expect(await primaryNamed(t('serviceOrder.actions.recordAnswer'))).toBeEnabled()
+    expect(filled()).toHaveLength(1)
+    const arrival = screen.getAllByRole('button', { name: t('serviceOrder.arrival.title') })
+    expect(arrival.some((b) => b.getAttribute('data-variant') === 'default')).toBe(true)
+  })
+
   it('an answer still open wins over a due check: «Antwort erfassen» leads (step 11)', async () => {
     install(order({ waitingForAnswer: true, stay: HERE, qualityCheckRefusal: null }))
     renderPage()

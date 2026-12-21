@@ -25,6 +25,19 @@ describe('dueStep (KAN-1173)', () => {
     expect(dueStep(order({ waitingForAnswer: true, stay: HERE, qualityCheckRefusal: null }))).toBe('answer')
   })
 
+  // KAN-1273: a new order's groups are drafts; the server's waitingForAnswer counts waiting ones only.
+  it('a group still a draft has no answer yet: «Antwort erfassen», before the car is here', () => {
+    const draft = order({ waitingForAnswer: false, stay: null })
+    draft.jobs = draft.jobs.map((job) => ({ ...job, answerState: 'draft' as const }))
+    expect(dueStep(draft)).toBe('answer')
+  })
+
+  it('a stopped draft does not hold the road: the next step leads', () => {
+    const base = order({ waitingForAnswer: false, stay: null })
+    const stoppedDraft = { ...base.jobs[0], id: 'job-stopped', answerState: 'draft' as const, stopped: true }
+    expect(dueStep({ ...base, jobs: [...base.jobs, stoppedDraft] })).toBe('arrival')
+  })
+
   it('every answer in, the car not here: «Fahrzeug ist da»', () => {
     expect(dueStep(order({ waitingForAnswer: false, stay: null }))).toBe('arrival')
   })

@@ -8,8 +8,11 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  * worked out from the order's read alone — no request of its own. When two are due at once, the
  * earliest open step of the road wins:
  *
- * 1. «Antwort erfassen» while any group waits for the customer's answer (`waitingForAnswer`);
- *    an open order without a group that can take one leads with «Gruppe hinzufügen» — the server's
+ * 1. «Antwort erfassen» while any group waits for the customer's answer: the server's
+ *    `waitingForAnswer` (a group in «Wartet auf Antwort»), and — KAN-1273 — a live group not
+ *    stopped that is still a draft: it has no answer yet and D8 takes one (`answers._ANSWERABLE`),
+ *    so the answer is the earliest open step, as the «Verrechnung» hold list says. The chip
+ *    «Wartet auf Antwort» stays the server's and counts waiting groups only. Before it, an open order without a group that can take one leads with «Gruppe hinzufügen» — the server's
  *    `hasAnswerableJob`, which the row menu reads too (KAN-950, KAN-1136; D8 lists the groups not
  *    stopped, and a group without a position can take an answer, check 150);
  * 2. «Fahrzeug ist da» before the car was received — the order has no stay yet. A car that came
@@ -33,11 +36,20 @@ export function dueStep(order: ServiceOrderRead): DueStep {
   if (order.state === 'ready_for_billing') return 'handover'
   if (order.state === 'cancelled') return 'answer'
   if (!order.hasAnswerableJob) return 'addJob'
-  if (order.waitingForAnswer) return 'answer'
+  if (answerOpen(order)) return 'answer'
   if (!order.stay) return 'arrival'
   if ((order.qualityCheckRefusal ?? null) === null) return 'qualityCheck'
   if (checkWaitsForWork(order)) return 'qualityCheck'
   return 'readyForBilling'
+}
+
+/**
+ * KAN-1273: a group has no answer yet — the server says one waits, or a live group not stopped is
+ * still a draft. `order.jobs` holds the live groups only (removed ones are `removedJobs`).
+ */
+export function answerOpen(order: ServiceOrderRead): boolean {
+  if (order.waitingForAnswer) return true
+  return order.jobs.some((job) => !job.stopped && (job.answerState === 'draft' || job.answerState === 'waiting'))
 }
 
 /**
