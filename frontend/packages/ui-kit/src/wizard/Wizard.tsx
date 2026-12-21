@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { Button, Group } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
 import { submitShortcut } from "../components/submitShortcut";
+import { StickyActionFooter, type ProcessNotReady } from "../components/StickyActionFooter";
 import type { WizardStep } from "./types";
 
 export interface WizardProps {
@@ -23,6 +24,20 @@ export interface WizardProps {
   nextDisabled?: boolean;
   submitting?: boolean;
   error?: ReactNode;
+  /** ADR-378, KAN-1208: a guide that is a process on a page (not in a dialog) draws its actions in
+   * the kit's process bar — `cancelLabel` at the left as the way out, the words, «Zurück» and
+   * «Weiter», and the main act (`submitLabel`) on every step at the far right, pale until
+   * `notReady` is null (Anto, 21.12.2026). Without it the wizard keeps its dialog footer. */
+  process?: WizardProcess;
+}
+
+export interface WizardProcess {
+  /** What still stands in the way of the main act, over all the steps; `null` once nothing does. */
+  notReady: ProcessNotReady | null;
+  /** The main act, once ready (from any step). */
+  onSubmit: () => void;
+  /** Pressed too early: take the user to what is missing (its step). */
+  onNotReady: () => void;
 }
 
 // The step's first control in document order: a field, or a choice (the type tiles).
@@ -55,6 +70,7 @@ export function Wizard({
   nextDisabled,
   submitting,
   error,
+  process,
 }: WizardProps) {
   const isLastStep = activeIndex === steps.length - 1;
   // KAN-951: a step that is entered puts the focus on its first field. The
@@ -74,7 +90,8 @@ export function Wizard({
   const onKeyDown = submitShortcut(onNext, Boolean(submitting || nextDisabled));
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl }} onKeyDown={onKeyDown}>
+    // As a process the wizard fills its column, so the bar sits at the window's bottom (ADR-378).
+    <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl, ...(process ? { flex: "1 1 auto" } : {}) }} onKeyDown={onKeyDown}>
       <div style={{ display: "flex", alignItems: "center" }}>
         {steps.map((step, index) => {
           const isCompleted = index < activeIndex;
@@ -137,21 +154,40 @@ export function Wizard({
         </div>
       )}
 
-      <Group justify="space-between">
-        <Button variant="subtle" color="gray" onClick={onCancel} type="button">
-          {cancelLabel}
-        </Button>
-        <Group gap="sm">
-          {activeIndex > 0 && (
-            <Button variant="default" onClick={onBack} type="button" disabled={submitting}>
-              {backLabel}
+      {process ? (
+        <StickyActionFooter
+          exitAction={
+            <Button variant="subtle" color="gray" onClick={onCancel} type="button">
+              {cancelLabel}
             </Button>
-          )}
-          <Button onClick={onNext} type="button" disabled={nextDisabled} loading={submitting}>
-            {isLastStep ? submitLabel : nextLabel}
+          }
+          backAction={activeIndex > 0 && !submitting ? { label: backLabel, onClick: onBack } : undefined}
+          nextAction={isLastStep ? undefined : { label: nextLabel, onClick: onNext }}
+          mainAction={{
+            label: submitLabel,
+            notReady: process.notReady,
+            onClick: process.onSubmit,
+            onNotReady: process.onNotReady,
+            loading: submitting,
+          }}
+        />
+      ) : (
+        <Group justify="space-between">
+          <Button variant="subtle" color="gray" onClick={onCancel} type="button">
+            {cancelLabel}
           </Button>
+          <Group gap="sm">
+            {activeIndex > 0 && (
+              <Button variant="default" onClick={onBack} type="button" disabled={submitting}>
+                {backLabel}
+              </Button>
+            )}
+            <Button onClick={onNext} type="button" disabled={nextDisabled} loading={submitting}>
+              {isLastStep ? submitLabel : nextLabel}
+            </Button>
+          </Group>
         </Group>
-      </Group>
+      )}
     </div>
   );
 }
