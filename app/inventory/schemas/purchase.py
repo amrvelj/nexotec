@@ -11,10 +11,12 @@ class RecordPurchaseRequest(CamelModel):
     supplier_contact_id: uuid.UUID = Field(
         description=(
             "KAN-465 (PRD-Stock: supplier = reference + label; Anto, 2026-11-21, option A): the supplier — a "
-            "contact of this Betrieb's group holding the supplier role, picked by contact search. Its name is "
-            "copied beside it as `supplierLabel`. 422 `supplier_contact_unknown` for an id naming no contact of "
-            "the group, `supplier_contact_merged` for a merged one (book with the contact it was merged into), "
-            "`supplier_role_missing` for a contact without the supplier role (give it the role first). Replaces "
+            "contact of this Betrieb's group, picked by contact search: a business holding the supplier role, or "
+            "a private individual with any role or none (KAN-1262: a private seller stays a plain contact). Its "
+            "name is copied beside it as `supplierLabel`. 422 `supplier_contact_unknown` for an id naming no "
+            "contact of the group, `supplier_contact_merged` for a merged one (book with the contact it was "
+            "merged into), `supplier_role_missing` for a business without the supplier role (give it the role "
+            "first). Replaces "
             "the free-text `supplierName` (a breaking change, accepted: the SPA is the only client)."
         )
     )

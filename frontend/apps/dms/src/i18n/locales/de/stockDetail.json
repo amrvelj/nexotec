@@ -76,6 +76,7 @@
       "search": "Kontakt suchen",
       "create": "Neuen Kontakt anlegen",
       "change": "Ändern",
+      "privateLabel": "{{name}} (privat)",
       "useTradeInContact": "Kontakt aus dem Eintausch übernehmen: {{name}}",
       "roleWillBeAdded": "Dieser Kontakt erhält beim Erfassen die Rolle «Lieferant».",
       "roleFailed": "Die Rolle «Lieferant» konnte dem Kontakt nicht gegeben werden. Bitte erneut versuchen.",
@@ -345,5 +346,38 @@
     "colour": "Farbe",
     "priceOnRequest": "Preis auf Anfrage",
     "discount": "Sie sparen {{amount}}"
+  },
+  "hero": {
+    "lastChanged": "Zuletzt geändert: {{date}}",
+    "noPhotos": "Noch keine Fotos",
+    "photoCount_one": "{{count, number}} Foto",
+    "photoCount_other": "{{count, number}} Fotos",
+    "kind": {
+      "used": "Occasion",
+      "new": "Neuwagen",
+      "tradeIn": "Eintausch"
+    },
+    "state": {
+      "bought": "Eingekauft",
+      "notBought": "Nicht eingekauft"
+    },
+    "listedSince": "Auf AutoScout24 seit {{date}}",
+    "facts": {
+      "firstRegistration": "Erstinverkehrsetzung",
+      "newCar": "Neuwagen",
+      "odometer": "Kilometer",
+      "exWorks": "ab Werk",
+      "fuel": "Treibstoff",
+      "transmission": "Getriebe",
+      "location": "Standort",
+      "daysInStock": "Standtage",
+      "onTheWay": "Unterwegs"
+    },
+    "price": {
+      "caption": "Verkaufspreis",
+      "inclVat": "inkl. MWST",
+      "none": "noch kein Verkaufspreis",
+      "change": "Preis ändern"
+    }
   }
 }
