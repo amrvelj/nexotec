@@ -143,13 +143,17 @@ export function builderConditionsForField(field: FilterFieldDef): FilterConditio
 /** The most values one set holds — the list-query layer's `MAX_SET_VALUES`. */
 export const MAX_SET_VALUES = 50;
 
-/** A set the endpoints accept: one to `MAX_SET_VALUES` distinct values, none of them empty. */
+/** The longest text value a filter takes — the list-query layer's `MAX_TEXT_FILTER_LENGTH`. */
+export const MAX_TEXT_FILTER_LENGTH = 200;
+
+/** A set the endpoints accept: one to `MAX_SET_VALUES` distinct values, none of them empty or
+ * longer than `MAX_TEXT_FILTER_LENGTH`. */
 export function isValidSet(values: unknown): values is string[] {
   return (
     Array.isArray(values) &&
     values.length > 0 &&
     values.length <= MAX_SET_VALUES &&
-    values.every((v) => typeof v === "string" && v !== "") &&
+    values.every((v) => typeof v === "string" && v !== "" && v.length <= MAX_TEXT_FILTER_LENGTH) &&
     new Set(values).size === values.length
   );
 }
@@ -279,6 +283,8 @@ export function offeredPredicates(predicates: FilterPredicate[], fields: FilterF
     if (field === undefined || field.type !== p.type) return false;
     if (!conditionsForField(field).includes(p.condition as FilterCondition)) return false;
     if (!hasCompleteValue(p)) return false;
+    // A select's set names only the field's own codes: the endpoint refuses any other (KAN-1204).
+    if (p.condition === "in" && field.options && !p.values!.every((v) => field.options!.some((o) => o.value === v))) return false;
     if (taken.has(field.id)) return false;
     taken.add(field.id);
     return true;
@@ -372,7 +378,7 @@ export function describePredicate(predicate: FilterPredicate, field: FilterField
   if (condition === "isEmpty") value = "";
   else if (condition === "in") value = setText((predicate.values ?? []).map((v) => (predicate.type === "select" ? optionLabel(v) : v)), labels.selectedCount);
   else if (condition === "between") value = `${one(predicate.value)} – ${one(predicate.valueTo)}`;
-  else value = predicate.value === undefined ? "" : one(predicate.value);
+  else value = predicate.value === undefined || predicate.value === null ? "" : one(predicate.value);
   return labels.predicateText[condition]({ field: field.label, value, days: predicate.days ?? 0 });
 }
 

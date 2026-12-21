@@ -143,7 +143,7 @@
     "booleanFalse": "{{field}}: no",
     "dayCount": "Numero di giorni",
     "invalidDayCount": "Inserisca un numero intero di giorni tra {{min, number}} e {{max, number}}.",
-    "selectedCount_one": "{{count, number}} selezionati",
+    "selectedCount_one": "{{count, number}} selezionato",
     "selectedCount_other": "{{count, number}} selezionati",
     "selectedCount_many": "{{count, number}} selezionati",
     "day": "Data",

@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { conditionsForField, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
+import { builderConditionsForField, conditionsForField, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import {
   applyContactFilters,
@@ -187,6 +187,22 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
   }
 }
 
+/**
+ * KAN-1204 (ADR-397): the conditions ADR-377 (3) adds (a set, a day's bounds, «Nur leere») are carried
+ * by a field and sent by its mapper, but no screen offers them until UIR-01 PR 3b draws the one filter
+ * editor; the server serves none of them but an enum's set until then (`NOT_YET_SERVED`). A field
+ * carries exactly what is served; the screen (the Filter Builder) offers all of it but the conditions
+ * named here, which PR 3b empties when the editor offers them.
+ */
+const AWAITING_THE_EDITOR = ['in']
+
+function expectOffered(field: FilterFieldDef, served: string[], label: string): void {
+  expect([...conditionsForField(field)].sort(), label).toEqual([...served].sort())
+  expect([...builderConditionsForField(field)].sort(), `${label} (on screen)`).toEqual(
+    served.filter((op) => !AWAITING_THE_EDITOR.includes(op)).sort(),
+  )
+}
+
 /** Every offered `field:condition` the mapper sends nothing for, or sends
  * under a parameter the endpoint does not declare. */
 function unmapped(fields: FilterFieldDef[], apply: Mapper, declared?: Set<string>): string[] {
@@ -333,11 +349,9 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/inventory/stock-items']
     const fields = buildStockFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
-    // Every condition the endpoint serves is offered — a set, a day's bounds and «Nur leere»
-    // too, the one filter editor's (KAN-1204).
+    // Every condition the endpoint serves is offered (an enum's set by no screen yet, `AWAITING_THE_EDITOR`).
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     const apply: Mapper = (params, predicates) => applyStockFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyStockFilters.endpoint))).toEqual([])
@@ -413,8 +427,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       schema.fields.filter((f) => f.operators.length > 0 || ownSelects.includes(f.field)).map((f) => f.field),
     )
     for (const field of schema.fields.filter((f) => f.operators.length > 0)) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     const apply: Mapper = (params, predicates) => applyContactFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyContactFilters.endpoint))).toEqual([])
@@ -433,11 +446,9 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     // KAN-1168 (Anto, 2026-12-15): the Kontrollschild is a filter like the others.
     expect(fields.map((f) => f.id)).toContain('plate')
-    // Every condition the endpoint serves is offered — a set, a day's bounds and «Nur leere»
-    // too, the one filter editor's (KAN-1204).
+    // Every condition the endpoint serves is offered (an enum's set by no screen yet, `AWAITING_THE_EDITOR`).
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     const apply: Mapper = (params, predicates) => applyVehicleFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyVehicleFilters.endpoint))).toEqual([])
@@ -474,8 +485,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const fields = buildServiceOrderFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     // The state offers every state the order has: «Rechnungsbereit» joined with KAN-816 (Anto, 2026-11-26).
     expect(fields.find((f) => f.id === 'state')!.options!.map((o) => o.value)).toEqual([
@@ -507,8 +517,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const fields = buildUserFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     // The stored status filters: «Einladung abgelaufen» is found under «Eingeladen».
     expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['invited', 'active', 'suspended', 'deactivated'])
@@ -539,8 +548,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       const fields = buildSupportSessionFilterFields(t, schema)
       expect(fields.map((f) => f.id), endpoint).toEqual(schema.fields.map((f) => f.field))
       for (const field of schema.fields) {
-        const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-        expect([...offered].sort(), `${endpoint} ${field.field}`).toEqual(field.operators.sort())
+        expectOffered(fields.find((f) => f.id === field.field)!, field.operators, `${endpoint} ${field.field}`)
       }
       const apply: Mapper = (params, predicates) => applySupportSessionFilters(params, predicates, fields)
       expect(unmapped(fields, apply, queryParamsOf(endpoint)), endpoint).toEqual([])
@@ -570,8 +578,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const fields = buildValuationFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     // The status is worked out (draft, valid, expired, used) and still filters and sorts (U-10).
     expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['draft', 'valid', 'expired', 'used'])
@@ -601,8 +608,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const fields = buildSalesDealFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     // One «Offen» finds an open offer and a pending contract; a draft is never on the list.
     expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['open', 'confirmed', 'invoiced', 'cancelled'])
@@ -699,8 +705,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const fields = buildArticleFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
-      const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
+      expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
     const apply: Mapper = (params, predicates) => applyArticleFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyArticleFilters.endpoint))).toEqual([])

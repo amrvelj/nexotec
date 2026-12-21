@@ -106,13 +106,15 @@ _COMPOSED = {
 }
 MAX_SET_VALUES = 50
 
-# Applied, not yet served (KAN-1204): the grid schema leaves out «Nur leere» on a text, an enum
-# and a yes/no field. The drawing offers «Nur leere» on a number or a date only; a set field's
-# empty records are its «(leer)» value, which the set editor (UIR-01 PR 3b) brings, and the SPA's
+# Applied, not yet served (KAN-1204, UIR-01 PR 1): the grid schema leaves out the conditions
+# ADR-377 added until the kit's filter editor offers them (UIR-01 PR 3), because the SPA's
 # `grid-filters-are-applied.test.ts` holds every served condition to an offered one. A request
-# that names one is applied all the same (ADR-397).
+# that names one is applied all the same; PR 3 empties this set, and the guard then holds the
+# editor to all of them.
 NOT_YET_SERVED: frozenset[tuple[str, str]] = frozenset({
-    (kind, IS_EMPTY) for kind in ("text", "enum", "boolean")
+    ("text", "in"),
+    *((kind, op) for kind in ("date", "datetime") for op in ("atLeast", "atMost", "between")),
+    *((kind, IS_EMPTY) for kind in OPERATORS_BY_TYPE),
 })
 
 # The conditions that carry no value of their own.

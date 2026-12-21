@@ -137,17 +137,15 @@ def test_nur_leere_is_not_offered_on_a_worked_out_expression():
     assert status.filter_builder is None and "isEmpty" not in status.allowed_operators
 
 
-def test_the_schema_serves_the_new_conditions_but_nur_leere_on_a_text_enum_or_yes_no():
-    """KAN-1204 PR 3a (ADR-397): the kit offers a set, a day's bounds and «Nur leere» on a number
-    or a date, so the schema serves them; «Nur leere» on a text, an enum or a yes/no field waits
-    for the set editor's «(leer)» (PR 3b) and is applied all the same."""
+def test_the_schema_serves_the_new_conditions_only_once_the_kit_offers_them():
+    """Applied now, served from UIR-01 PR 3: the SPA's guard holds every served condition to an
+    offered one, and the kit offers none of them yet."""
 
     served = {field.field: field.operators for field in grid_schema(STOCK_ITEM_COLUMNS).fields}
-    assert "in" in served["locationLabel"] and "isEmpty" not in served["locationLabel"]
-    assert {"atLeast", "atMost", "between", "isEmpty"} <= set(served["purchaseDate"])
-    assert "isEmpty" in served["odometerKm"]
-    assert "isEmpty" not in served["supplierIsVatRegistered"]
-    assert NOT_YET_SERVED == {("text", "isEmpty"), ("enum", "isEmpty"), ("boolean", "isEmpty")}
+    assert "in" not in served["locationLabel"] and "isEmpty" not in served["locationLabel"]
+    assert {"atLeast", "atMost", "between", "isEmpty"}.isdisjoint(served["purchaseDate"])
+    assert {"atLeast", "atMost", "between"} <= set(served["odometerKm"])  # served before KAN-1204
+    assert ("text", "in") in NOT_YET_SERVED
 
 
 def test_a_derived_column_answers_the_new_conditions_through_its_own_builder():

@@ -6,6 +6,7 @@ import {
   hasCompleteValue,
   isEditorOnlyCondition,
   MAX_SET_VALUES,
+  MAX_TEXT_FILTER_LENGTH,
   offeredPredicates,
   type FilterFieldDef,
   type FilterPredicate,
@@ -54,6 +55,8 @@ describe('the conditions ADR-377 adds (KAN-1204)', () => {
     expect(hasCompleteValue(p('place', 'text', 'in', { values: ['a', ''] }))).toBe(false)
     expect(hasCompleteValue(p('place', 'text', 'in', { values: ['a', 'a'] }))).toBe(false)
     expect(hasCompleteValue(p('place', 'text', 'in', { value: 'a' }))).toBe(false)
+    expect(hasCompleteValue(p('place', 'text', 'in', { values: ['x'.repeat(MAX_TEXT_FILTER_LENGTH)] }))).toBe(true)
+    expect(hasCompleteValue(p('place', 'text', 'in', { values: ['x'.repeat(MAX_TEXT_FILTER_LENGTH + 1)] }))).toBe(false)
     const many = Array.from({ length: MAX_SET_VALUES + 1 }, (_, i) => `v${i}`)
     expect(hasCompleteValue(p('place', 'text', 'in', { values: many.slice(0, MAX_SET_VALUES) }))).toBe(true)
     expect(hasCompleteValue(p('place', 'text', 'in', { values: many }))).toBe(false)
@@ -77,6 +80,10 @@ describe('the conditions ADR-377 adds (KAN-1204)', () => {
       p('place', 'text', 'isEmpty'),
     ]
     expect(offeredPredicates(fromUrl, [STATUS, PLACE, BOUGHT, KM]).map((x) => x.id)).toEqual(['km:isEmpty'])
+    // A select's set names only the field's own codes (the endpoint would refuse another).
+    const codes = (values: string[]) => offeredPredicates([p('status', 'select', 'in', { values })], [STATUS]).length
+    expect(codes(['new', 'demo'])).toBe(1)
+    expect(codes(['new', 'scrapped'])).toBe(0)
   })
 
   it('their saved text: the labels ticked, more than two counted, both days, «vide»', () => {
@@ -90,5 +97,7 @@ describe('the conditions ADR-377 adds (KAN-1204)', () => {
     )
     expect(say(p('km', 'number', 'isEmpty'), KM)).toBe('km : vide')
     expect(say(p('km', 'number', 'between', { value: 10000, valueTo: 25000 }), KM)).toBe("km : entre 10'000 – 25'000")
+    // An older condition reads as before, a value missing from a hand-edited link included.
+    expect(say(p('place', 'text', 'contains', { value: null as unknown as string }), PLACE)).toBe('Site : contient ')
   })
 })
