@@ -400,6 +400,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
         { id: 'g', fieldId: 'supplierLabel', type: 'text', condition: 'in', values: ['', 'Garage Nord'] },
         { id: 'h', fieldId: 'pipelineRef', type: 'text', condition: 'isEmpty' },
         { id: 'i', fieldId: 'supplierIsVatRegistered', type: 'boolean', condition: 'isEmpty' },
+        { id: 'j', fieldId: 'condition', type: 'select', condition: 'in', values: [''] },
       ],
       fields,
     )
@@ -413,6 +414,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       'supplierLabel:in:["","Garage Nord"]',
       'pipelineRef:isEmpty',
       'supplierIsVatRegistered:isEmpty',
+      'condition:isEmpty', // a set of only «(leer)» goes out as «Nur leere» (an enum's empty list is no value)
     ])
   })
 

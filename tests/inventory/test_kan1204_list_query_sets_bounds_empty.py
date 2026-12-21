@@ -202,3 +202,22 @@ def test_a_number_set_is_not_a_condition():
 
     odometer = next(spec for spec in STOCK_ITEM_COLUMNS if spec.api_name == "odometerKm")
     assert "in" not in odometer.allowed_operators
+
+
+def test_a_derived_columns_leer_is_its_own_nur_leere():
+    """A derived column that names «Nur leere» in `operators` answers a set's «(leer)» through its
+    builder's own `isEmpty`, beside its `equals` for the values ticked (ADR-397)."""
+
+    asked: list[tuple[str, object]] = []
+
+    def builder(operator, value):
+        asked.append((operator, value))
+        return StockItem.vin.is_(None)
+
+    derived = ColumnSpec(
+        "x", None, "text", "x", sort_column=StockItem.vin, filter_builder=builder,
+        operators=("equals", "in", "isEmpty"), operators_reason="a test-only derived column",
+    )
+    [item] = parse_filters(['x:in:["", "a"]'], (derived,))
+    filter_clause(item)
+    assert asked == [("isEmpty", None), ("equals", "a")]
