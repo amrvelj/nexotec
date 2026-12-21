@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Group, Loader, Stack } from '@mantine/core'
+import { Alert, Loader, Stack } from '@mantine/core'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
@@ -77,7 +77,9 @@ export function ValuationCreatePage() {
 
   if (step === 'configure') {
     return (
-      <Stack gap="xs">
+      // ADR-378: the configurator's process bar sits at the window's bottom, so the page is a column
+      // filling it (KAN-1208).
+      <Stack gap="xs" style={{ minHeight: '100%' }}>
         {vehicleId && vehicleQuery.isError && (
           <Alert color="yellow" role="alert">
             {apiRefusalText(t, vehicleQuery.error, 'valuationCreate.vehicleNotLoaded')}
@@ -92,12 +94,9 @@ export function ValuationCreatePage() {
             setStep('form')
           }}
           onClose={close}
+          // Anto, 21.12.2026 (KAN-1208): in the bar of the first step, finding the car.
+          skipConfigurator={{ label: t('valuationCreate.configurator.skip'), onClick: () => setStep('form') }}
         />
-        <Group justify="center">
-          <Button variant="subtle" onClick={() => setStep('form')}>
-            {t('valuationCreate.configurator.skip')}
-          </Button>
-        </Group>
       </Stack>
     )
   }
