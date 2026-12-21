@@ -76,6 +76,7 @@
       "search": "Search contacts",
       "create": "Create a new contact",
       "change": "Change",
+      "privateLabel": "{{name}} (private)",
       "useTradeInContact": "Use the trade-in contact: {{name}}",
       "roleWillBeAdded": "This contact is given the «Supplier» role when the purchase is recorded.",
       "roleFailed": "The «Supplier» role could not be given to the contact. Please try again.",
@@ -345,5 +346,38 @@
     "colour": "Colour",
     "priceOnRequest": "Price on request",
     "discount": "You save {{amount}}"
+  },
+  "hero": {
+    "lastChanged": "Last changed: {{date}}",
+    "noPhotos": "No photos yet",
+    "photoCount_one": "{{count, number}} photo",
+    "photoCount_other": "{{count, number}} photos",
+    "kind": {
+      "used": "Used",
+      "new": "New car",
+      "tradeIn": "Trade-in"
+    },
+    "state": {
+      "bought": "Purchased",
+      "notBought": "Not purchased"
+    },
+    "listedSince": "On AutoScout24 since {{date}}",
+    "facts": {
+      "firstRegistration": "First registration",
+      "newCar": "New car",
+      "odometer": "Kilometres",
+      "exWorks": "ex works",
+      "fuel": "Fuel",
+      "transmission": "Transmission",
+      "location": "Location",
+      "daysInStock": "Days in stock",
+      "onTheWay": "On its way"
+    },
+    "price": {
+      "caption": "Selling price",
+      "inclVat": "incl. VAT",
+      "none": "no selling price yet",
+      "change": "Change price"
+    }
   }
 }

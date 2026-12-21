@@ -42,6 +42,9 @@ export interface StickyActionFooterProps {
    * own button (it asks its question itself when something was typed). Every process has one, so
    * an element is required: `null` does not compile. */
   exitAction: ReactElement;
+  /** A guide of steps (the kit's `Wizard` as a process): «Zurück», subtle, just before «Weiter»
+   * (Anto, 21.12.2026, KAN-1208). */
+  backAction?: ProcessNextAction;
   nextAction?: ProcessNextAction;
   /** ADR-378: the process's main action, drawn by the bar (the only filled button). A step with
    * no act of its own (finding the car before configuring it) has none. */
@@ -71,7 +74,7 @@ export interface StickyActionFooterProps {
  * scrolling under it includes positioned controls (NumberInput's spinners in
  * the configurator), which would otherwise paint over the bar.
  */
-export function StickyActionFooter({ exitAction, nextAction, mainAction }: StickyActionFooterProps) {
+export function StickyActionFooter({ exitAction, backAction, nextAction, mainAction }: StickyActionFooterProps) {
   const missingId = useId();
   // Pressed too early: the words become an alert, so a screen reader hears them too; each
   // press mounts it anew, so a second early press is announced again.
@@ -125,7 +128,16 @@ export function StickyActionFooter({ exitAction, nextAction, mainAction }: Stick
       >
         {notReady !== null && (shownAsAlert ? (notReady.pressedWords ?? notReady.words) : notReady.words)}
       </span>
-      <span data-process-actions="" style={{ display: "inline-flex", alignItems: "center", gap: spacing.sm, marginLeft: "auto" }}>
+      <span
+        data-process-actions=""
+        // On a narrow window the buttons wrap onto a second line, still right-aligned, never past the bar.
+        style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: spacing.sm, marginLeft: "auto", maxWidth: "100%" }}
+      >
+        {backAction && (
+          <Button variant="subtle" onClick={backAction.onClick}>
+            {backAction.label}
+          </Button>
+        )}
         {nextAction && (
           <Button variant="outline" onClick={nextAction.onClick}>
             {nextAction.label}
