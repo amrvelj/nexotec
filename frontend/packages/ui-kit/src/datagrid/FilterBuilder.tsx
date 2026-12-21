@@ -3,9 +3,10 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { ChfInput } from "../format/ChfInput";
 import {
-  conditionsForField,
+  builderConditionsForField,
   describePredicate,
   hasCompleteValue,
+  isEditorOnlyCondition,
   isValidDayCount,
   isValidRange,
   MAX_FILTER_DAYS,
@@ -69,7 +70,7 @@ function isCommittable(draft: FilterPredicate): boolean {
 }
 
 function defaultPredicateFor(field: FilterFieldDef): FilterPredicate {
-  const condition = conditionsForField(field)[0];
+  const condition = builderConditionsForField(field)[0];
   return {
     id: crypto.randomUUID(),
     fieldId: field.id,
@@ -167,9 +168,12 @@ export function FilterBuilder({ fields, predicates, onChange, onPreviewCount, la
             <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {describePredicate(predicate, field, L)}
             </span>
-            <IconButton ariaLabel={L.editFilter} onClick={() => startEdit(predicate)}>
-              <Pencil size={14} />
-            </IconButton>
+            {/* A set, a day's bounds or «Nur leere» is the one filter editor's (KAN-1204): removable here, not edited. */}
+            {!isEditorOnlyCondition(predicate.type, predicate.condition) && (
+              <IconButton ariaLabel={L.editFilter} onClick={() => startEdit(predicate)}>
+                <Pencil size={14} />
+              </IconButton>
+            )}
             <IconButton ariaLabel={L.deleteFilter} onClick={() => remove(predicate.id)}>
               <Trash2 size={14} />
             </IconButton>
@@ -260,7 +264,7 @@ function PredicateEditorRow({
   const changeField = (fieldId: string) => {
     const newField = fields.find((f) => f.id === fieldId);
     if (!newField) return;
-    const condition = conditionsForField(newField)[0];
+    const condition = builderConditionsForField(newField)[0];
     onDraftChange({
       ...draft,
       fieldId,
@@ -304,7 +308,7 @@ function PredicateEditorRow({
         }}
         style={selectStyle}
       >
-        {conditionsForField(field).map((c) => (
+        {builderConditionsForField(field).map((c) => (
           <option key={c} value={c}>
             {labels.conditions[c]}
           </option>

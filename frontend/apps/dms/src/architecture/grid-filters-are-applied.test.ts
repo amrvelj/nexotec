@@ -169,13 +169,17 @@ function queryParamsOf(path: string): Set<string> {
 
 function samplePredicate(field: FilterFieldDef, condition: string): FilterPredicate {
   const base = { id: `${field.id}:${condition}`, fieldId: field.id, type: field.type, condition }
+  // KAN-1204 (ADR-377 (3)): a set holds the values ticked; «Nur leere» carries none.
+  if (condition === 'in') return { ...base, values: field.type === 'select' ? [field.options?.[0]?.value ?? 'sample'] : ['a', 'b, c'] }
+  if (condition === 'isEmpty') return base
+  if (field.type === 'date' && condition === 'between') return { ...base, value: '2026-03-01', valueTo: '2026-03-31' }
   switch (field.type) {
     case 'select':
       return { ...base, value: field.options?.[0]?.value ?? 'sample' }
     case 'number':
       return condition === 'between' ? { ...base, value: 5, valueTo: 9 } : { ...base, value: 5 }
     case 'date':
-      return ['on', 'before', 'after', 'onOrAfter', 'onOrBefore'].includes(condition) ? { ...base, value: '2026-03-12' } : { ...base, days: 7 }
+      return ['on', 'before', 'after', 'onOrAfter', 'onOrBefore', 'atLeast', 'atMost'].includes(condition) ? { ...base, value: '2026-03-12' } : { ...base, days: 7 }
     case 'boolean':
       return { ...base, value: true }
     case 'text':
@@ -329,11 +333,11 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/inventory/stock-items']
     const fields = buildStockFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
-    // Every condition the endpoint serves is offered, but an enum's `in`
-    // (the builder's select holds one value).
+    // Every condition the endpoint serves is offered — a set, a day's bounds and «Nur leere»
+    // too, the one filter editor's (KAN-1204).
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     const apply: Mapper = (params, predicates) => applyStockFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyStockFilters.endpoint))).toEqual([])
@@ -365,6 +369,32 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     ])
   })
 
+  it('Stock: a set, a day\'s bounds and «Nur leere» go out as the layer reads them (KAN-1204)', () => {
+    const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/inventory/stock-items']
+    const fields = buildStockFilterFields(t, schema)
+    const params = new URLSearchParams()
+    applyStockFilters(
+      params,
+      [
+        { id: 'a', fieldId: 'condition', type: 'select', condition: 'in', values: ['new', 'used'] },
+        { id: 'b', fieldId: 'locationLabel', type: 'text', condition: 'in', values: ['Zürich', 'Halle 2, Nord'] },
+        { id: 'c', fieldId: 'purchaseDate', type: 'date', condition: 'between', value: '2026-03-01', valueTo: '2026-03-31' },
+        { id: 'd', fieldId: 'orderDate', type: 'date', condition: 'atLeast', value: '2026-01-01' },
+        { id: 'e', fieldId: 'expectedDelivery', type: 'date', condition: 'atMost', value: '2026-06-30' },
+        { id: 'f', fieldId: 'odometerKm', type: 'number', condition: 'isEmpty' },
+      ],
+      fields,
+    )
+    expect(params.getAll('filter')).toEqual([
+      'condition:in:new,used',
+      'locationLabel:in:["Zürich","Halle 2, Nord"]',
+      'purchaseDate:between:2026-03-01,2026-03-31',
+      'orderDate:atLeast:2026-01-01',
+      'expectedDelivery:atMost:2026-06-30',
+      'odometerKm:isEmpty',
+    ])
+  })
+
   it('Group stock: the Betrieb filter, «ist» and «ist nicht», is sent (KAN-565)', () => {
     const fields = buildGroupStockFilterFields(t, [{ id: 'd-1', label: 'Garage Nord AG' }])
     expect(fields.map((f) => f.id)).toEqual(['dealershipId'])
@@ -384,7 +414,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     )
     for (const field of schema.fields.filter((f) => f.operators.length > 0)) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     const apply: Mapper = (params, predicates) => applyContactFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyContactFilters.endpoint))).toEqual([])
@@ -403,11 +433,11 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     // KAN-1168 (Anto, 2026-12-15): the Kontrollschild is a filter like the others.
     expect(fields.map((f) => f.id)).toContain('plate')
-    // Every condition the endpoint serves is offered, but an enum's `in`
-    // (the builder's select holds one value).
+    // Every condition the endpoint serves is offered — a set, a day's bounds and «Nur leere»
+    // too, the one filter editor's (KAN-1204).
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     const apply: Mapper = (params, predicates) => applyVehicleFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyVehicleFilters.endpoint))).toEqual([])
@@ -445,7 +475,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     // The state offers every state the order has: «Rechnungsbereit» joined with KAN-816 (Anto, 2026-11-26).
     expect(fields.find((f) => f.id === 'state')!.options!.map((o) => o.value)).toEqual([
@@ -478,7 +508,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     // The stored status filters: «Einladung abgelaufen» is found under «Eingeladen».
     expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['invited', 'active', 'suspended', 'deactivated'])
@@ -510,7 +540,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
       expect(fields.map((f) => f.id), endpoint).toEqual(schema.fields.map((f) => f.field))
       for (const field of schema.fields) {
         const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-        expect([...offered].sort(), `${endpoint} ${field.field}`).toEqual(field.operators.filter((op) => op !== 'in').sort())
+        expect([...offered].sort(), `${endpoint} ${field.field}`).toEqual(field.operators.sort())
       }
       const apply: Mapper = (params, predicates) => applySupportSessionFilters(params, predicates, fields)
       expect(unmapped(fields, apply, queryParamsOf(endpoint)), endpoint).toEqual([])
@@ -541,7 +571,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     // The status is worked out (draft, valid, expired, used) and still filters and sorts (U-10).
     expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['draft', 'valid', 'expired', 'used'])
@@ -572,7 +602,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     // One «Offen» finds an open offer and a pending contract; a draft is never on the list.
     expect(fields.find((f) => f.id === 'status')!.options!.map((o) => o.value)).toEqual(['open', 'confirmed', 'invoiced', 'cancelled'])
@@ -670,7 +700,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     for (const field of schema.fields) {
       const offered = conditionsForField(fields.find((f) => f.id === field.field)!)
-      expect([...offered].sort(), field.field).toEqual(field.operators.filter((op) => op !== 'in').sort())
+      expect([...offered].sort(), field.field).toEqual(field.operators.sort())
     }
     const apply: Mapper = (params, predicates) => applyArticleFilters(params, predicates, fields)
     expect(unmapped(fields, apply, queryParamsOf(MAPPERS.applyArticleFilters.endpoint))).toEqual([])

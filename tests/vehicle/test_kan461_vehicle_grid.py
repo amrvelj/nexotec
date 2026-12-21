@@ -22,7 +22,7 @@ from sqlalchemy import inspect
 from app.core.audit_model import AuditEvent
 from app.core.auth import AccessRole
 from app.core.base import utcnow
-from app.core.list_query import NOT_YET_SERVED, OPERATORS_BY_TYPE
+from app.core.list_query import OPERATORS_BY_TYPE
 from app.core.text_collation import is_plain_text_column
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.models.plate import VehiclePlate
@@ -125,7 +125,8 @@ def test_the_grid_schema_serves_the_registry(client):
     fields = {field["field"]: field for field in response.json()["fields"]}
     assert set(fields) == set(SPECS)
     assert fields["mileage"] == {
-        "field": "mileage", "type": "number", "operators": [op for op in OPERATORS_BY_TYPE["number"] if ("number", op) not in NOT_YET_SERVED], "sortable": True,
+        "field": "mileage", "type": "number", # A worked-out reading: no «Nur leere» (ADR-377 (3)); every other number condition is served.
+        "operators": [op for op in OPERATORS_BY_TYPE["number"] if op != "isEmpty"], "sortable": True,
         "labelKey": "vehiclesList.columns.mileage", "defaultVisible": True, "options": None,
     }
     assert fields["vehicleStatus"]["options"] == [

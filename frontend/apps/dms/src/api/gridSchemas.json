@@ -8,7 +8,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -21,7 +22,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -34,7 +36,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -103,7 +106,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -119,7 +123,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -135,7 +140,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -151,7 +157,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -210,7 +217,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -226,7 +234,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -251,7 +260,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -267,7 +277,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -283,7 +294,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -299,7 +311,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -315,7 +328,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -331,7 +345,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -348,7 +363,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -361,7 +377,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -396,7 +413,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -482,7 +500,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -556,7 +575,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -569,7 +589,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -582,7 +603,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -625,7 +647,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -676,7 +699,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -695,7 +719,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -708,7 +736,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -721,7 +750,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -734,7 +764,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -747,7 +778,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -760,7 +792,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -773,7 +806,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -786,7 +820,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -799,7 +834,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -812,7 +848,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -825,7 +862,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -838,7 +876,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -969,7 +1008,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1050,7 +1090,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1063,7 +1104,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1135,7 +1177,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1148,7 +1191,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1194,7 +1238,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1213,7 +1258,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1237,7 +1286,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1256,7 +1306,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1275,7 +1329,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1294,7 +1352,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1313,7 +1375,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1332,7 +1397,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1349,7 +1417,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1362,7 +1431,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1375,7 +1445,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1410,7 +1481,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1423,7 +1495,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1436,7 +1509,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1482,7 +1556,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1498,7 +1573,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1511,7 +1587,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1530,7 +1607,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1549,7 +1629,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1572,7 +1655,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1615,7 +1701,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1628,7 +1715,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1641,7 +1729,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1660,7 +1749,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1679,7 +1771,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -1696,7 +1791,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1709,7 +1805,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1855,7 +1952,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1868,7 +1966,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1887,7 +1986,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1906,7 +2009,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1925,7 +2032,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -1938,7 +2049,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1951,7 +2063,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1964,7 +2077,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1977,7 +2091,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -1990,7 +2105,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2003,7 +2119,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2016,7 +2133,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2055,7 +2173,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2085,7 +2204,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2104,7 +2227,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2117,7 +2244,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2171,7 +2299,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2184,7 +2313,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2197,7 +2327,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2216,7 +2347,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -2235,7 +2369,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -2252,7 +2389,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2265,7 +2403,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2359,7 +2498,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2375,7 +2515,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2394,7 +2535,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -2407,7 +2551,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2420,7 +2565,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2433,7 +2579,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2449,7 +2596,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2507,7 +2655,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2523,7 +2672,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2539,7 +2689,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2563,7 +2714,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2582,7 +2734,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2601,7 +2757,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2620,7 +2780,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2633,7 +2797,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2646,7 +2811,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2659,7 +2825,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2672,7 +2839,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2691,7 +2859,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2710,7 +2882,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2723,7 +2899,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2742,7 +2919,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2766,7 +2947,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2793,7 +2975,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2820,7 +3003,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2839,7 +3023,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -2852,7 +3040,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2871,7 +3060,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -2894,7 +3086,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -2937,7 +3132,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2950,7 +3146,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2963,7 +3160,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2976,7 +3174,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -2995,7 +3194,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3014,7 +3216,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3031,7 +3236,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3066,7 +3272,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3079,7 +3286,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3095,7 +3303,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3108,7 +3317,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3157,7 +3367,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3173,7 +3387,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3192,7 +3407,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3205,7 +3423,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3218,7 +3437,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3231,7 +3451,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3250,7 +3471,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3285,7 +3510,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3302,7 +3530,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3315,7 +3544,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3328,7 +3558,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3441,7 +3672,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3454,7 +3688,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3467,7 +3702,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3486,7 +3722,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3499,7 +3738,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3512,7 +3752,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3531,7 +3772,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3550,7 +3795,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3566,7 +3815,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3585,7 +3835,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3604,7 +3858,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3617,7 +3875,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3636,7 +3895,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3653,7 +3915,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3666,7 +3929,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3679,7 +3943,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3692,7 +3957,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3708,7 +3974,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3795,7 +4062,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3808,7 +4078,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3821,7 +4092,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3834,7 +4106,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3847,7 +4120,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3860,7 +4134,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3879,7 +4154,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3895,7 +4174,8 @@
           "lessThan",
           "atLeast",
           "atMost",
-          "between"
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3908,7 +4188,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -3927,7 +4208,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3946,7 +4230,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -3965,7 +4253,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -3984,7 +4275,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -4001,7 +4295,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4014,7 +4309,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4027,7 +4323,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4040,7 +4337,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4053,7 +4351,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4066,7 +4365,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4085,7 +4385,11 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
         ],
         "options": null,
         "sortable": true,
@@ -4144,7 +4448,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4157,7 +4462,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4214,7 +4520,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4227,7 +4534,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4240,7 +4548,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4253,7 +4562,8 @@
         "operators": [
           "contains",
           "equals",
-          "notEquals"
+          "notEquals",
+          "in"
         ],
         "options": null,
         "sortable": true,
@@ -4272,7 +4582,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
@@ -4291,7 +4604,10 @@
           "moreThanDaysAgo",
           "on",
           "before",
-          "after"
+          "after",
+          "atLeast",
+          "atMost",
+          "between"
         ],
         "options": null,
         "sortable": true,
