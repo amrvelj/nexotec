@@ -361,11 +361,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
             {t('offerWorkspace.continueLater')}
           </Button>
         }
-        missingLabel={notReady?.words ?? null}
-        missingLabelPressed={notReady?.pressedWords}
         mainAction={{
           label: t('offerWorkspace.continue'),
-          ready: notReady === null,
+          notReady: notReady ? { words: notReady.words, pressedWords: notReady.pressedWords } : null,
           onClick: () => setGenerateOpen(true),
           onNotReady: () => goToPart(notReady?.part ?? null),
         }}
