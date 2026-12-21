@@ -59,9 +59,55 @@ export function ColumnConfigPanel({ registry, layout, onLayoutChange, presets, l
   const dropdownRef = useRef<HTMLDivElement>(null);
   const closePanel = useCallback(() => setOpened(false), []);
   useEscapeClosesPanel(opened, closePanel, dropdownRef);
+
+  return (
+    <Popover opened={opened} onChange={setOpened} width={320} position="bottom-end" shadow="md" withinPortal>
+      <Popover.Target>
+        <button
+          type="button"
+          onClick={() => setOpened((o) => !o)}
+          aria-label={L.trigger}
+          style={{
+            width: 32,
+            height: 32,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            border: "none",
+            background: opened ? purple[0] : "none",
+            borderRadius: radius.sm,
+            color: opened ? purple[7] : slate[6],
+            cursor: "pointer",
+          }}
+        >
+          <Columns3 size={18} />
+        </button>
+      </Popover.Target>
+      <Popover.Dropdown ref={dropdownRef} style={{ padding: 0 }}>
+        <ColumnChooser registry={registry} layout={layout} onLayoutChange={onLayoutChange} presets={presets} labels={L} />
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+export interface ColumnChooserProps {
+  registry: ColumnRegistryEntry[];
+  layout: ColumnLayoutState;
+  onLayoutChange: (layout: ColumnLayoutState) => void;
+  presets?: ColumnPreset[];
+  labels: Omit<ColumnConfigPanelLabels, "trigger">;
+  /** The height the column list may take before it scrolls (default 320 px). */
+  listMaxHeight?: number;
+}
+
+/**
+ * The chooser itself — search, presets, the columns to show, hide, pin and reorder, reset —
+ * without a trigger of its own: `ColumnConfigPanel` opens it from the old action bar's icon,
+ * the toolbar line's «Ansicht» menu holds it inline (ADR-377 (1); KAN-1204).
+ */
+export function ColumnChooser({ registry, layout, onLayoutChange, presets, labels: L, listMaxHeight = 320 }: ColumnChooserProps) {
   const [query, setQuery] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
-
   const byId = new Map(registry.map((c) => [c.id, c]));
   const visibleQuery = query.trim().toLowerCase();
   const orderedEntries = layout.order
@@ -110,112 +156,89 @@ export function ColumnConfigPanel({ registry, layout, onLayoutChange, presets, l
   );
 
   return (
-    <Popover opened={opened} onChange={setOpened} width={320} position="bottom-end" shadow="md" withinPortal>
-      <Popover.Target>
-        <button
-          type="button"
-          onClick={() => setOpened((o) => !o)}
-          aria-label={L.trigger}
+    <>
+      <div style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, position: "relative" }}>
+        <Search size={14} color={slate[4]} style={{ position: "absolute", left: 20, top: "50%", transform: "translateY(-50%)" }} />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={L.search}
           style={{
-            width: 32,
-            height: 32,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            border: "none",
-            background: opened ? purple[0] : "none",
+            width: "100%",
+            boxSizing: "border-box",
+            padding: `${spacing.xs} ${spacing.xs} ${spacing.xs} 28px`,
+            border: `1px solid ${slate[2]}`,
             borderRadius: radius.sm,
-            color: opened ? purple[7] : slate[6],
-            cursor: "pointer",
+            fontSize: 13,
           }}
-        >
-          <Columns3 size={18} />
-        </button>
-      </Popover.Target>
-      <Popover.Dropdown ref={dropdownRef} style={{ padding: 0 }}>
-        <div style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, position: "relative" }}>
-          <Search size={14} color={slate[4]} style={{ position: "absolute", left: 20, top: "50%", transform: "translateY(-50%)" }} />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={L.search}
-            style={{
-              width: "100%",
-              boxSizing: "border-box",
-              padding: `${spacing.xs} ${spacing.xs} ${spacing.xs} 28px`,
-              border: `1px solid ${slate[2]}`,
-              borderRadius: radius.sm,
-              fontSize: 13,
-            }}
-          />
-        </div>
+        />
+      </div>
 
-        {presets && presets.length > 0 && (
-          <div style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, display: "flex", flexWrap: "wrap", gap: spacing.xs }}>
-            {presets.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() =>
-                  onLayoutChange({
-                    ...layout,
-                    hidden: registry.filter((c) => !preset.visibleIds.includes(c.id) && !c.locked).map((c) => c.id),
-                  })
-                }
-                style={{
-                  border: `1px solid ${slate[2]}`,
-                  borderRadius: radius.full,
-                  padding: `2px ${spacing.sm}`,
-                  fontSize: 12,
-                  background: white,
-                  cursor: "pointer",
-                  color: slate[6],
-                }}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div role="list" style={{ maxHeight: 320, overflowY: "auto", padding: spacing.xs }}>
-          {orderedEntries.map((entry, index) => (
-            <ColumnPanelRow
-              key={entry.id}
-              entry={entry}
-              hidden={layout.hidden.includes(entry.id)}
-              pinned={layout.pinnedLeft.includes(entry.id)}
-              first={index === 0}
-              last={index === orderedEntries.length - 1}
-              dragged={draggedId === entry.id}
-              draggable={!visibleQuery}
-              labels={L}
-              actions={rowActions}
-            />
+      {presets && presets.length > 0 && (
+        <div style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, display: "flex", flexWrap: "wrap", gap: spacing.xs }}>
+          {presets.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() =>
+                onLayoutChange({
+                  ...layout,
+                  hidden: registry.filter((c) => !preset.visibleIds.includes(c.id) && !c.locked).map((c) => c.id),
+                })
+              }
+              style={{
+                border: `1px solid ${slate[2]}`,
+                borderRadius: radius.full,
+                padding: `2px ${spacing.sm}`,
+                fontSize: 12,
+                background: white,
+                cursor: "pointer",
+                color: slate[6],
+              }}
+            >
+              {preset.label}
+            </button>
           ))}
         </div>
+      )}
 
-        <div style={{ padding: spacing.sm, borderTop: `1px solid ${slate[2]}` }}>
-          <button
-            type="button"
-            onClick={() => onLayoutChange(resetColumnLayout(registry))}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: spacing.xs,
-              border: "none",
-              background: "none",
-              cursor: "pointer",
-              color: slate[6],
-              fontSize: 13,
-            }}
-          >
-            <RotateCcw size={14} />
-            {L.reset}
-          </button>
-        </div>
-      </Popover.Dropdown>
-    </Popover>
+      <div role="list" style={{ maxHeight: listMaxHeight, overflowY: "auto", padding: spacing.xs }}>
+        {orderedEntries.map((entry, index) => (
+          <ColumnPanelRow
+            key={entry.id}
+            entry={entry}
+            hidden={layout.hidden.includes(entry.id)}
+            pinned={layout.pinnedLeft.includes(entry.id)}
+            first={index === 0}
+            last={index === orderedEntries.length - 1}
+            dragged={draggedId === entry.id}
+            draggable={!visibleQuery}
+            labels={L}
+            actions={rowActions}
+          />
+        ))}
+      </div>
+
+      <div style={{ padding: spacing.sm, borderTop: `1px solid ${slate[2]}` }}>
+        <button
+          type="button"
+          onClick={() => onLayoutChange(resetColumnLayout(registry))}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: spacing.xs,
+            border: "none",
+            background: "none",
+            cursor: "pointer",
+            color: slate[6],
+            fontSize: 13,
+          }}
+        >
+          <RotateCcw size={14} />
+          {L.reset}
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -249,7 +272,7 @@ const ColumnPanelRow = memo(function ColumnPanelRow({
   last: boolean;
   dragged: boolean;
   draggable: boolean;
-  labels: ColumnConfigPanelLabels;
+  labels: Omit<ColumnConfigPanelLabels, "trigger">;
   actions: ColumnPanelRowActions;
 }) {
   return (

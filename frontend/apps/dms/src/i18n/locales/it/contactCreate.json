@@ -59,8 +59,7 @@
   "validation": {
     "individualNameRequired": "Inserisca un nome e un cognome per un contatto privato.",
     "companyNameRequired": "Inserisca una ragione sociale per un contatto aziendale.",
-    "contactPointRequired": "Aggiunga almeno un numero di telefono o un indirizzo e-mail.",
-    "roleRequired": "Scelga almeno un ruolo."
+    "contactPointRequired": "Aggiunga almeno un numero di telefono o un indirizzo e-mail."
   },
   "errors": {
     "createFailed": "Impossibile creare il contatto. Controlli il modulo e riprovi."

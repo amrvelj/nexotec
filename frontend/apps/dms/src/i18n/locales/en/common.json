@@ -53,6 +53,18 @@
     "moveUp": "Move {{label}} up",
     "moveDown": "Move {{label}} down"
   },
+  "gridToolbar": {
+    "views": "Views",
+    "viewWithCount": "{{label}}, {{shown}}",
+    "filter": "Filter",
+    "filterWithCount_one": "Filter, {{count, number}} set",
+    "filterWithCount_other": "Filter, {{count, number}} set",
+    "view": "View",
+    "rowHeight": "Row height",
+    "compact": "Compact",
+    "roomy": "Roomy",
+    "columns": "Columns"
+  },
   "viewsAndFilters": {
     "viewsHeading": "Views",
     "saveCurrentView": "Save current view as…",

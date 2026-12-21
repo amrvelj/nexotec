@@ -58,8 +58,7 @@
   "validation": {
     "individualNameRequired": "Enter a first name and a last name for an individual contact.",
     "companyNameRequired": "Enter a company name for a business contact.",
-    "contactPointRequired": "Add at least one phone number or email address.",
-    "roleRequired": "Choose at least one role."
+    "contactPointRequired": "Add at least one phone number or email address."
   },
   "errors": {
     "createFailed": "The contact could not be created. Check the form and try again."

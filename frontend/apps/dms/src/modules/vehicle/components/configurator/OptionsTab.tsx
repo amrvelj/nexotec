@@ -460,7 +460,7 @@ export function OptionsTab({
                         })}
                       </Text>
                       <Group gap="xs">
-                        <Button size="xs" onClick={() => respondToOffer(option, missing, true)}>
+                        <Button size="xs" variant="light" onClick={() => respondToOffer(option, missing, true)}>
                           {t('configurator.options.packageOffer.add')}
                         </Button>
                         <Button size="xs" variant="default" onClick={() => respondToOffer(option, missing, false)}>

@@ -76,13 +76,16 @@
     "kmPerYear": "Kilometres per year"
   },
   "missing": "Still missing",
+  "stillOpen": "Still open",
   "continue": "Generate offer",
+  "continueLater": "Continue later",
   "liveContract": {
     "openContract": "Open contract"
   },
   "continueDisabled": {
     "doNotContact": "This contact is marked do-not-contact: no offer can be generated.",
-    "saving": "Your last changes are still being saved. “Generate offer” becomes available once they are saved."
+    "saving": "Your last changes are still being saved. “Generate offer” becomes available once they are saved.",
+    "heldFigure": "An amount is not a valid number or is negative: correct it or clear it."
   },
   "generate": {
     "title": "Generate offer",
