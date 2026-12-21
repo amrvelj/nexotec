@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
-import { Route, Routes } from 'react-router-dom'
+import { Link, Route, Routes } from 'react-router-dom'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -176,6 +176,68 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     await pressEarly(words)
     const vehiclePart = document.querySelector('[data-offer-part="vehicle"]') as HTMLElement
     expect(vehiclePart.contains(document.activeElement)).toBe(true)
+  })
+
+  it('«Später weitermachen» saves a figure typed just before, then leaves (KAN-288)', async () => {
+    const backend = installBackend({})
+    renderWithProviders(
+      <Routes>
+        <Route path="/sales/offers/:id" element={<OfferWorkspacePage />} />
+        <Route path="/sales" element={<div data-testid="sales-list" />} />
+      </Routes>,
+      { route: '/sales/offers/o1' },
+    )
+
+    const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    fireEvent.change(discount, { target: { value: '1000' } })
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.continueLater') }))
+    // Still here while the figure waits in its debounce; it is sent, then the page leaves.
+    expect(screen.queryByTestId('sales-list')).not.toBeInTheDocument()
+    expect(await screen.findByTestId('sales-list', {}, { timeout: 3000 })).toBeInTheDocument()
+    const patches = backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')
+    expect(patches).toHaveLength(1)
+    expect(patches[0].body).toMatchObject({ discountValue: '1000' })
+  })
+
+  it('«Später weitermachen» goes back where the user came from', async () => {
+    installBackend({})
+    renderWithProviders(
+      <Routes>
+        <Route path="/contacts/cust-1" element={<Link to="/sales/offers/o1">open the draft</Link>} />
+        <Route path="/sales/offers/:id" element={<OfferWorkspacePage />} />
+        <Route path="/sales" element={<div data-testid="sales-list" />} />
+      </Routes>,
+      { route: '/contacts/cust-1' },
+    )
+
+    await userEvent.click(screen.getByRole('link', { name: 'open the draft' }))
+    await userEvent.click(await screen.findByRole('button', { name: i18n.t('offerWorkspace.continueLater') }))
+    expect(await screen.findByRole('link', { name: 'open the draft' })).toBeInTheDocument()
+    expect(screen.queryByTestId('sales-list')).not.toBeInTheDocument()
+  })
+
+  it('a do-not-contact buyer does not hide the parts still missing', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/sales\/offers\/o1$/,
+        handler: () =>
+          offerAt(1, {
+            containers: [
+              { id: 'contact', requirement: 'required', status: 'complete' },
+              { id: 'vehicle', requirement: 'required', status: 'complete' },
+              { id: 'pricing', requirement: 'required', status: 'in_progress' },
+            ],
+          }),
+      },
+      { match: /^\/integrations\/capabilities\/packages$/, handler: () => ({ capabilityCode: 'packages', granted: true }) },
+      { method: 'GET', match: /^\/sales\/offers\/o1\/line-items$/, handler: () => ({ items: [] }) },
+      { match: /^\/contacts\/cust-1$/, handler: () => contact({ id: 'cust-1', lifecycleStatus: 'do_not_contact' }) },
+    ])
+    renderWorkspace()
+
+    const words = `${i18n.t('offerWorkspace.continueDisabled.doNotContact')} ${i18n.t('offerWorkspace.missing')}: ${i18n.t('offerContainers.pricing')}`
+    expect(await screen.findByText(words)).toBeInTheDocument()
   })
 
   it('«Später weitermachen» leaves the draft as it is', async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -82,6 +82,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   }
 
   const [generateOpen, setGenerateOpen] = useState(false)
+  // «Später weitermachen» pressed while an edit is still being saved: the page leaves once it is.
+  const [leaving, setLeaving] = useState(false)
   // KAN-327 — a price typed inside useDebouncedNumberField's 500 ms window is
   // not yet a save (the field does not flush on blur), so `saves.pending`
   // alone would let Continue open Generate on the offer without it — and
@@ -140,6 +142,18 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     }
   }
 
+  // «Später weitermachen» leaves once no edit is pending; a refused save keeps the page (its banner says why).
+  const editPending = pricingUnsaved || leasingUnsaved || saves.pending > 0
+  useEffect(() => {
+    if (!leaving || editPending) return
+    if (saveError) {
+      setLeaving(false)
+      return
+    }
+    if (location.key !== 'default') navigate(-1)
+    else navigate('/sales')
+  }, [leaving, editPending, saveError, location.key, navigate])
+
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {
     return (
@@ -176,17 +190,22 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // A refusal the user cannot finish here comes first (a live contract, a do-not-contact
   // buyer), then the parts still missing, then an edit not saved yet (a price or leasing value in
   // its debounce, a queued save: the reviewed document must be what was entered, KAN-327).
-  const saving = pricingUnsaved || leasingUnsaved || saves.pending > 0
+  const saving = editPending
+  const missingWords =
+    missing.length > 0
+      ? `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`
+      : null
   const notReady: { words: string; part: string | null } | null =
     liveContractText != null
       ? { words: liveContractText, part: 'live-contract' }
       : selectedContact?.lifecycleStatus === 'do_not_contact'
-        ? { words: t('offerWorkspace.continueDisabled.doNotContact'), part: 'contact' }
-        : missing.length > 0
-          ? {
-              words: `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`,
-              part: missing[0].id,
-            }
+        ? {
+            // The parts still missing are said too: settling the buyer does not hide them.
+            words: [t('offerWorkspace.continueDisabled.doNotContact'), missingWords].filter(Boolean).join(' '),
+            part: 'contact',
+          }
+        : missingWords
+          ? { words: missingWords, part: missing[0].id }
           : saving
             ? { words: t('offerWorkspace.continueDisabled.saving'), part: null }
             : null
@@ -201,8 +220,13 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   }
   // ADR-378 (1): the way out. The draft is saved as it is typed and is found again from its
   // contact, so it is «Später weitermachen»: back where the user came from (the Sales list when
-  // the workspace was opened directly).
-  const continueLater = () => (location.key !== 'default' ? navigate(-1) : navigate('/sales'))
+  // the workspace was opened directly). An edit still in its debounce or queued is saved first —
+  // a field leaving drops the value it still waits on (KAN-288) — so the page leaves once nothing
+  // is pending, and stays to show a refused save.
+  const continueLater = () => {
+    setSaveError(null)
+    setLeaving(true)
+  }
 
   return (
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
@@ -309,7 +333,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
 
       <StickyActionFooter
         exitAction={
-          <Button variant="subtle" onClick={continueLater}>
+          <Button variant="subtle" onClick={continueLater} loading={leaving}>
             {t('offerWorkspace.continueLater')}
           </Button>
         }

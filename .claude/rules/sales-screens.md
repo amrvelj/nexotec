@@ -25,11 +25,13 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   disabled while a price edit is unsaved or any deal save is in flight; «Offerte generieren» waits
   for an unsaved price or leasing value and for queued saves: pale, never disabled, it says why.
 - **The offer workspace is a process** (ADR-378, KAN-1208 PR 2): its actions sit in the kit's
-  process bar — «Später weitermachen» at the left (the draft is kept; back where the user came
+  process bar — «Später weitermachen» at the left (the draft is kept: it leaves once an edit
+  still in its debounce or queue is saved, and stays on a refused save; back where the user came
   from, else the Sales list), what stands in the way in words, «Offerte generieren» as
-  `mainAction`. Not ready, in this order: a live contract, a do-not-contact buyer, the required
-  parts still missing, an edit not saved yet; an early press says it as an alert and focuses that
-  part (`data-offer-part`), opening no review.
+  `mainAction`, the only filled button on the screen. Not ready, in this order: a live contract,
+  a do-not-contact buyer (the missing parts said beside it), the required parts still missing, an
+  edit not saved yet; an early press says it as an alert and focuses that part
+  (`data-offer-part`), opening no review.
 - **The five pricing inputs never send a negative figure** (base price, discount, the three
   leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
   shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an

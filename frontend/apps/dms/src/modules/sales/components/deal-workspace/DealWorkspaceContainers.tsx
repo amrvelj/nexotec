@@ -606,6 +606,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           <Group gap="xs">
             <Button
               size="xs"
+              variant="default"
               onClick={() => {
                 if (!tradeInMissing.guard()) return
                 setTradeInError(null)
