@@ -48,8 +48,9 @@ export interface FilterEditorLabels {
   /** «‹ Alle Felder». */
   back: string;
   sort: string;
-  sortAscending: Record<"text" | "number" | "date", string>;
-  sortDescending: Record<"text" | "number" | "date", string>;
+  /** By the column's kind: «A bis Z», «Kleinste», «Älteste»; a rank-sorted one «Aufsteigend». */
+  sortAscending: Record<SortWords, string>;
+  sortDescending: Record<SortWords, string>;
   values: string;
   atLeast: string;
   atMost: string;
@@ -83,7 +84,10 @@ function kindOf(field: FilterFieldDef, values: FilterEditorValue[] | undefined):
   return "text";
 }
 
-const sortKind = (field: FilterFieldDef) => (field.type === "number" ? "number" : field.type === "date" ? "date" : "text");
+type SortWords = "text" | "number" | "date" | "rank";
+
+const sortKind = (field: FilterFieldDef): SortWords =>
+  field.sortsByRank ? "rank" : field.type === "number" ? "number" : field.type === "date" ? "date" : "text";
 
 /** A day as the user types it — «12.03.2026», or a year alone («2026», the first or last day
  * of it) — as an ISO day; `null` when it is no day. */

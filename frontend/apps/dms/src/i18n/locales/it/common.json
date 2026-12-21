@@ -167,12 +167,14 @@
     "sortAscending": {
       "text": "Dalla A alla Z",
       "number": "Più piccolo",
-      "date": "Più vecchio"
+      "date": "Più vecchio",
+      "rank": "Crescente"
     },
     "sortDescending": {
       "text": "Dalla Z alla A",
       "number": "Più grande",
-      "date": "Più recente"
+      "date": "Più recente",
+      "rank": "Decrescente"
     },
     "values": "Valori",
     "atLeast": "almeno",
@@ -184,6 +186,12 @@
     "onlyEmpty": "Solo vuoti",
     "removeFilter": "Rimuovi filtro",
     "hideColumn": "Nascondi colonna"
+  },
+  "gridFilter": {
+    "filterBy": "Filtra per",
+    "filtered": "{{field}}, filtrato",
+    "headingOpen": "Filtra, ordina, nascondi: {{column}}",
+    "headingChange": "Modifica filtro: {{column}}"
   },
   "overlay": {
     "close": "Chiudi"

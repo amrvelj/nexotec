@@ -232,6 +232,11 @@ describe("FilterEditor — a text and a yes/no", () => {
 });
 
 describe("FilterEditor — sort, foot, keys", () => {
+  it("a column sorted by a rank reads «Aufsteigend» / «Absteigend», never «A bis Z» (Anto, 21.12.2026)", () => {
+    open({ field: { ...STATUS, sortsByRank: true }, sort: { direction: null, onSort: () => {} } });
+    expect(screen.getByRole("group", { name: "Trier" }).textContent).toBe("CroissantDécroissant");
+  });
+
   it("sorts up and down in the column's words; removes the filter; hides the column", async () => {
     const onSort = vi.fn();
     const onHide = vi.fn();

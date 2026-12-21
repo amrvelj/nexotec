@@ -162,12 +162,14 @@
     "sortAscending": {
       "text": "A to Z",
       "number": "Smallest",
-      "date": "Oldest"
+      "date": "Oldest",
+      "rank": "Ascending"
     },
     "sortDescending": {
       "text": "Z to A",
       "number": "Largest",
-      "date": "Newest"
+      "date": "Newest",
+      "rank": "Descending"
     },
     "values": "Values",
     "atLeast": "at least",
@@ -179,6 +181,12 @@
     "onlyEmpty": "Empty only",
     "removeFilter": "Remove filter",
     "hideColumn": "Hide column"
+  },
+  "gridFilter": {
+    "filterBy": "Filter by",
+    "filtered": "{{field}}, filtered",
+    "headingOpen": "Filter, sort, hide: {{column}}",
+    "headingChange": "Change filter: {{column}}"
   },
   "overlay": {
     "close": "Close"
