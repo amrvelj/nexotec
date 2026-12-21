@@ -269,7 +269,7 @@ export function OfferAccessoriesAndOptions<D extends SalesPricedDealRead>({
             onChange={(v) => setNewDiscount(v === '' ? '' : Number(v))}
             style={{ width: 110 }}
           />
-          <Button size="xs" onClick={addAccessory}>
+          <Button size="xs" variant="default" onClick={addAccessory}>
             {t('offerWorkspace.lineItems.add')}
           </Button>
         </Group>

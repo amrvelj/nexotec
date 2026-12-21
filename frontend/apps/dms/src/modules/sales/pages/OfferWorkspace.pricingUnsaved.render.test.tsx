@@ -95,19 +95,19 @@ describe('OfferWorkspace — Continue waits for a price edit still in its deboun
     renderWorkspace()
 
     const continueButton = await screen.findByRole('button', { name: i18n.t('offerWorkspace.continue') })
-    expect(continueButton).toBeEnabled()
+    expect(continueButton).toHaveAttribute('data-ready', 'true')
 
     const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
     fireEvent.change(discount, { target: { value: '1000' } })
     // Within the debounce the typed figure is unsaved: Continue waits for it.
-    expect(continueButton).toBeDisabled()
+    expect(continueButton).toHaveAttribute('data-ready', 'false')
     fireEvent.click(continueButton)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(0)
 
     await waitFor(() => expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')[0].body).toMatchObject({ discountType: 'amount', discountValue: '1000' })
-    await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toHaveAttribute('data-ready', 'true'))
     // The build-up shows the saved discount before Generate can open.
     expect(screen.getByText("− CHF 1'000.00")).toBeInTheDocument()
 

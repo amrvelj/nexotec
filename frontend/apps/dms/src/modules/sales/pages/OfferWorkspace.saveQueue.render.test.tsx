@@ -151,12 +151,12 @@ describe('OfferWorkspace — overlapping autosaves are sent one after the other 
     renderWorkspace()
 
     const continueButton = await screen.findByRole('button', { name: i18n.t('offerWorkspace.continue') })
-    expect(continueButton).toBeEnabled()
+    expect(continueButton).toHaveAttribute('data-ready', 'true')
     await user.click(await screen.findByRole('checkbox', { name: 'LED-Scheinwerfer' }))
-    await waitFor(() => expect(continueButton).toBeDisabled())
+    await waitFor(() => expect(continueButton).toHaveAttribute('data-ready', 'false'))
 
     releasePut(offerAt(2, { optionsTotal: '0.00', grossPrice: '30000.00' }))
-    await waitFor(() => expect(continueButton).toBeEnabled())
+    await waitFor(() => expect(continueButton).toHaveAttribute('data-ready', 'true'))
   })
 
   it('a line-item save queued behind another is built from the lines the first one left', async () => {

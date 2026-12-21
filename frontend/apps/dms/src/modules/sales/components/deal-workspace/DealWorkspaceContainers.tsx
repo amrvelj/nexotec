@@ -396,8 +396,14 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   save,
   onOpenStockItem,
   onUnsavedChange,
+  onHeldChange,
   readOnly = false,
-}: DealContainerProps<D> & { onOpenStockItem?: () => void; onUnsavedChange?: (unsaved: boolean) => void; readOnly?: boolean }) {
+}: DealContainerProps<D> & {
+  onOpenStockItem?: () => void
+  onUnsavedChange?: (unsaved: boolean) => void
+  onHeldChange?: (held: boolean) => void
+  readOnly?: boolean
+}) {
   const { t } = useTranslation()
   const pricingStatus = (deal.containers ?? []).find((c) => c.id === 'pricing')?.status
   return (
@@ -426,6 +432,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
         onDiscountChange={(change) => patch({ discountType: change.discountType, discountValue: change.discountValue })}
         onManualBasePriceChange={(value) => patch({ manualBasePrice: value })}
         onUnsavedChange={onUnsavedChange}
+        onHeldChange={onHeldChange}
         disabled={readOnly}
       />
       <LockedWhile readOnly={readOnly}>
@@ -606,6 +613,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           <Group gap="xs">
             <Button
               size="xs"
+              variant="default"
               onClick={() => {
                 if (!tradeInMissing.guard()) return
                 setTradeInError(null)

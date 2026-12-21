@@ -23,14 +23,20 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   (the server refuses the second of two saves sent with one version).
 - **Nothing is signed or generated over an unsaved figure** (ADR-063): «Vertrag bestätigen» stays
   disabled while a price edit is unsaved or any deal save is in flight; «Offerte generieren» waits
-  for an unsaved price or leasing value and for queued saves, and says why it is disabled.
+  for an unsaved price or leasing value and for queued saves: pale, never disabled, it says why.
+- **The offer workspace is a process** (ADR-378, KAN-1208): on the kit's process bar, «Später
+  weitermachen» leaves (back, else to the Sales list) once a pending edit is saved; a refused save
+  or a figure a field will not save (`onHeldChange`; focused) keeps the page. «Offerte generieren»
+  is `mainAction`, the only filled button. Not ready, in order: a live contract, a do-not-contact
+  buyer (missing parts beside it), missing parts, a held figure, an unsaved edit; an early press
+  says it and focuses that part (`data-offer-part`).
 - **The five pricing inputs never send a negative figure** (base price, discount, the three
   leasing figures): `useDebouncedNumberField`'s `nonNegative` holds one like a partial entry —
   shown as typed, marked `common.notNegative`, never committed. The inputs still take «-» (an
   input refusing it would empty itself, and that clear would be saved). A price of CHF 0.00 still
   shows the pricing container as "in progress".
 - **An offer with a live contract** (sales.md) renders read-only in the draft workspace — disabled
-  fieldsets over every write control, «Offerte generieren» disabled with the reason — under a
+  fieldsets over every write control, «Offerte generieren» pale with the reason — under a
   banner naming the contract with «Vertrag öffnen»; a save refused `offer_has_contract` is worded
   in that banner's sentence. What only shows stays live: the contact, vehicle and pricing
   containers take `readOnly` themselves (`LockedWhile.tsx` around their writes), so the contact's
@@ -60,5 +66,5 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,
   factory-option lines and price build-up (`deal_editing._remove_vehicle`; discount and accessories
   stay). Internal cost and margin sit behind `ProgressiveDisclosure`, closed on every load.
-- **Ruled, not built (ADR-380 (2), ADR-378):** four parts in any order, each open or done; sending waits
-  for all four; the main action is never disabled (KAN-1260).
+- **Ruled, not built (ADR-380 (2)):** four parts in any order, each open or done; sending waits
+  for all four, a click naming each open part with a link to it (KAN-1260).
