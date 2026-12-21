@@ -76,6 +76,7 @@
       "search": "Kontakt suchen",
       "create": "Neuen Kontakt anlegen",
       "change": "Ändern",
+      "privateLabel": "{{name}} (privat)",
       "useTradeInContact": "Kontakt aus dem Eintausch übernehmen: {{name}}",
       "roleWillBeAdded": "Dieser Kontakt erhält beim Erfassen die Rolle «Lieferant».",
       "roleFailed": "Die Rolle «Lieferant» konnte dem Kontakt nicht gegeben werden. Bitte erneut versuchen.",
