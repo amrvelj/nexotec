@@ -76,6 +76,7 @@
       "search": "Cerca contatto",
       "create": "Crea un nuovo contatto",
       "change": "Modifica",
+      "privateLabel": "{{name}} (privato)",
       "useTradeInContact": "Usa il contatto della permuta: {{name}}",
       "roleWillBeAdded": "Questo contatto riceve il ruolo «Fornitore» alla registrazione.",
       "roleFailed": "Non è stato possibile assegnare il ruolo «Fornitore» al contatto. Riprovi.",
@@ -346,5 +347,39 @@
     "colour": "Colore",
     "priceOnRequest": "Prezzo su richiesta",
     "discount": "Risparmia {{amount}}"
+  },
+  "hero": {
+    "lastChanged": "Ultima modifica: {{date}}",
+    "noPhotos": "Ancora nessuna foto",
+    "photoCount_one": "{{count, number}} foto",
+    "photoCount_many": "{{count, number}} foto",
+    "photoCount_other": "{{count, number}} foto",
+    "kind": {
+      "used": "Occasione",
+      "new": "Veicolo nuovo",
+      "tradeIn": "Permuta"
+    },
+    "state": {
+      "bought": "Acquistato",
+      "notBought": "Non acquistato"
+    },
+    "listedSince": "Su AutoScout24 dal {{date}}",
+    "facts": {
+      "firstRegistration": "Prima immatricolazione",
+      "newCar": "Veicolo nuovo",
+      "odometer": "Chilometri",
+      "exWorks": "nuovo di fabbrica",
+      "fuel": "Carburante",
+      "transmission": "Cambio",
+      "location": "Sede",
+      "daysInStock": "Giorni a magazzino",
+      "onTheWay": "In arrivo"
+    },
+    "price": {
+      "caption": "Prezzo di vendita",
+      "inclVat": "IVA inclusa",
+      "none": "ancora nessun prezzo di vendita",
+      "change": "Modifica il prezzo"
+    }
   }
 }

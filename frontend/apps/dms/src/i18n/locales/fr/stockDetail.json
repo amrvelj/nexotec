@@ -76,6 +76,7 @@
       "search": "Rechercher un contact",
       "create": "Créer un nouveau contact",
       "change": "Modifier",
+      "privateLabel": "{{name}} (privé)",
       "useTradeInContact": "Reprendre le contact de la reprise : {{name}}",
       "roleWillBeAdded": "Ce contact reçoit le rôle «Fournisseur» lors de l'enregistrement.",
       "roleFailed": "Le rôle «Fournisseur» n'a pas pu être attribué au contact. Veuillez réessayer.",
@@ -346,5 +347,39 @@
     "colour": "Couleur",
     "priceOnRequest": "Prix sur demande",
     "discount": "Vous économisez {{amount}}"
+  },
+  "hero": {
+    "lastChanged": "Dernière modification : {{date}}",
+    "noPhotos": "Pas encore de photos",
+    "photoCount_one": "{{count, number}} photo",
+    "photoCount_many": "{{count, number}} photos",
+    "photoCount_other": "{{count, number}} photos",
+    "kind": {
+      "used": "Occasion",
+      "new": "Véhicule neuf",
+      "tradeIn": "Reprise"
+    },
+    "state": {
+      "bought": "Acheté",
+      "notBought": "Pas acheté"
+    },
+    "listedSince": "Sur AutoScout24 depuis le {{date}}",
+    "facts": {
+      "firstRegistration": "1re mise en circulation",
+      "newCar": "Véhicule neuf",
+      "odometer": "Kilomètres",
+      "exWorks": "sortie d'usine",
+      "fuel": "Carburant",
+      "transmission": "Boîte de vitesses",
+      "location": "Site",
+      "daysInStock": "Jours en stock",
+      "onTheWay": "En route"
+    },
+    "price": {
+      "caption": "Prix de vente",
+      "inclVat": "TVA incluse",
+      "none": "pas encore de prix de vente",
+      "change": "Modifier le prix"
+    }
   }
 }

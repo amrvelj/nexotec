@@ -149,9 +149,11 @@ export interface ContactCreateFlowProps {
    * instead' action." Omit to hide the "Open instead" affordance (e.g.
    * an embedding context with nowhere sensible to navigate to). */
   onOpenExisting?: (contactId: string) => void;
-  /** KAN-465: the roles the new contact starts with — the purchase dialog
-   * presets the supplier role. The user may still change them. */
-  initialRoles?: ContactRole[];
+  /** KAN-465: the roles the new contact starts with. The user may still
+   * change them. A function presets them by the type chosen in step 1:
+   * the purchase dialog gives a business «Lieferant» and a private person
+   * no role (KAN-1262). */
+  initialRoles?: ContactRole[] | ((contactType: ContactType) => ContactRole[]);
 }
 
 /**
@@ -183,9 +185,11 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   // Q3: a user who may not give the customer role (inventory) creates
   // suppliers — the contact option is shown, not selectable.
   const mayWriteCustomerRole = useCanWrite('contact_customer_role')
-  // Until the user picks, the default follows the session (it may still be loading).
-  const [chosenRoles, setRoles] = useState<ContactRole[] | null>(initialRoles ?? null)
-  const roles: ContactRole[] = chosenRoles ?? (mayWriteCustomerRole ? ['customer'] : ['supplier'])
+  // Until the user picks, the preset (by type, KAN-1262) applies; without one
+  // the default follows the session (it may still be loading).
+  const [chosenRoles, setRoles] = useState<ContactRole[] | null>(null)
+  const presetRoles = typeof initialRoles === 'function' ? initialRoles(contactType) : initialRoles
+  const roles: ContactRole[] = chosenRoles ?? presetRoles ?? (mayWriteCustomerRole ? ['customer'] : ['supplier'])
   const roleOptions = translatedRoleOptions(t).map((option) =>
     option.value === 'customer' && !mayWriteCustomerRole ? { ...option, disabled: true } : option,
   )
