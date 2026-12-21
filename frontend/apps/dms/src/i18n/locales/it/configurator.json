@@ -76,7 +76,6 @@
     "retired": "Non più disponibile — scelga un valore attuale",
     "yearMonthInvalid": "Inserisca il mese come MM.AAAA, p. es. 04.2026.",
     "retiredSaveError": "Non più disponibile: {{fields}}. Scelga un valore attuale prima di salvare.",
-    "codedRequiredSaveError": "Da scegliere prima di salvare: {{fields}}.",
     "codedLocked": "Ripreso dal catalogo — non modificabile.",
     "listUnavailable": "Impossibile caricare l'elenco",
     "energyLabelValue": "{{category}} ({{year}})",
@@ -188,6 +187,10 @@
   },
   "save": "Salva",
   "saveNew": "Salva la configurazione",
+  "processBar": {
+    "stillOpen": "Ancora aperto: {{fields}}",
+    "missing": "Manca ancora: {{fields}}"
+  },
   "saveError": "Impossibile salvare la configurazione.",
   "saveOptionsError": "La configurazione è stata salvata, ma non è stato possibile salvare le sue opzioni.",
   "identify": {
