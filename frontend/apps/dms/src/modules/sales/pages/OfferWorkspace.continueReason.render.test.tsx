@@ -170,10 +170,12 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     ])
     renderWorkspace()
 
-    const words = `${i18n.t('offerWorkspace.missing')}: ${i18n.t('offerContainers.vehicle')}, ${i18n.t('offerContainers.pricing')}`
+    const parts = `${i18n.t('offerContainers.vehicle')}, ${i18n.t('offerContainers.pricing')}`
     await waitFor(() => expect(generateButton()).toHaveAttribute('data-ready', 'false'))
-    expect(screen.getByText(words)).toBeInTheDocument()
-    await pressEarly(words)
+    // Grey «Noch offen» while not ready; «Es fehlt noch», as an alert, once pressed too early.
+    expect(screen.getByText(`${i18n.t('offerWorkspace.stillOpen')}: ${parts}`)).toBeInTheDocument()
+    expect(screen.queryByText(`${i18n.t('offerWorkspace.missing')}: ${parts}`)).not.toBeInTheDocument()
+    await pressEarly(`${i18n.t('offerWorkspace.missing')}: ${parts}`)
     const vehiclePart = document.querySelector('[data-offer-part="vehicle"]') as HTMLElement
     expect(vehiclePart.contains(document.activeElement)).toBe(true)
   })
@@ -323,8 +325,9 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     ])
     renderWorkspace()
 
-    const words = `${i18n.t('offerWorkspace.continueDisabled.doNotContact')} ${i18n.t('offerWorkspace.missing')}: ${i18n.t('offerContainers.pricing')}`
-    expect(await screen.findByText(words)).toBeInTheDocument()
+    const dnc = i18n.t('offerWorkspace.continueDisabled.doNotContact')
+    expect(await screen.findByText(`${dnc} ${i18n.t('offerWorkspace.stillOpen')}: ${i18n.t('offerContainers.pricing')}`)).toBeInTheDocument()
+    await pressEarly(`${dnc} ${i18n.t('offerWorkspace.missing')}: ${i18n.t('offerContainers.pricing')}`)
   })
 
   it('«Später weitermachen» leaves the draft as it is', async () => {

@@ -76,6 +76,7 @@
     "kmPerYear": "Kilometres per year"
   },
   "missing": "Still missing",
+  "stillOpen": "Still open",
   "continue": "Generate offer",
   "continueLater": "Continue later",
   "liveContract": {

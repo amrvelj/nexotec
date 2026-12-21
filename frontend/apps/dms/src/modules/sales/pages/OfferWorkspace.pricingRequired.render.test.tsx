@@ -116,9 +116,11 @@ describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/
     renderWorkspace()
 
     await pricingCard()
+    // The sticky footer's own line, not just the card's title: grey «Noch offen» until a press,
+    // then «Es fehlt noch» as an alert (KAN-1208's design).
+    const openLine = new RegExp(`${i18n.t('offerWorkspace.stillOpen')}.*${i18n.t('offerContainers.pricing')}`)
     const missingLine = new RegExp(`${i18n.t('offerWorkspace.missing')}.*${i18n.t('offerContainers.pricing')}`)
-    // The sticky footer's own missing-requirements line, not just the card's title.
-    expect(screen.getByText(missingLine)).toBeInTheDocument()
+    expect(screen.getByText(openLine)).toBeInTheDocument()
     expect(screen.queryAllByRole('alert').some((alert) => missingLine.test(alert.textContent ?? ''))).toBe(false)
 
     const button = screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })

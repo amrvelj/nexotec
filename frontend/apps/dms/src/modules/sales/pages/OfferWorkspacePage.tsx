@@ -204,21 +204,23 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // buyer), then the parts still missing, then an edit not saved yet (a price or leasing value in
   // its debounce, a queued save: the reviewed document must be what was entered, KAN-327).
   const saving = editPending
-  const missingWords =
-    missing.length > 0
-      ? `${t('offerWorkspace.missing')}: ${missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')}`
-      : null
-  const notReady: { words: string; part: string | null } | null =
+  // The parts still missing: grey «Noch offen: …» while not ready, red «Es fehlt noch: …» once
+  // «Offerte generieren» was pressed too early (the ticket's design, 21.12.2026).
+  const missingParts = missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')
+  const openWords = missing.length > 0 ? `${t('offerWorkspace.stillOpen')}: ${missingParts}` : null
+  const missingWords = missing.length > 0 ? `${t('offerWorkspace.missing')}: ${missingParts}` : null
+  const notReady: { words: string; pressedWords?: string; part: string | null } | null =
     liveContractText != null
       ? { words: liveContractText, part: 'live-contract' }
       : selectedContact?.lifecycleStatus === 'do_not_contact'
         ? {
             // The parts still missing are said too: settling the buyer does not hide them.
-            words: [t('offerWorkspace.continueDisabled.doNotContact'), missingWords].filter(Boolean).join(' '),
+            words: [t('offerWorkspace.continueDisabled.doNotContact'), openWords].filter(Boolean).join(' '),
+            pressedWords: [t('offerWorkspace.continueDisabled.doNotContact'), missingWords].filter(Boolean).join(' '),
             part: 'contact',
           }
-        : missingWords
-          ? { words: missingWords, part: missing[0].id }
+        : openWords && missingWords
+          ? { words: openWords, pressedWords: missingWords, part: missing[0].id }
           : heldPart
             ? { words: t('offerWorkspace.continueDisabled.heldFigure'), part: heldPart }
             : saving
@@ -360,6 +362,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           </Button>
         }
         missingLabel={notReady?.words ?? null}
+        missingLabelPressed={notReady?.pressedWords}
         mainAction={{
           label: t('offerWorkspace.continue'),
           ready: notReady === null,
