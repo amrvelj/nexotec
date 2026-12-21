@@ -215,6 +215,11 @@ describe("StickyActionFooter — «Zurück» in a guide of steps (KAN-1208)", ()
     const processBar = container.querySelector("[data-process-bar]") as HTMLElement;
     expect(Array.from(processBar.querySelectorAll("button")).map((b) => b.textContent)).toEqual(["Neu beginnen", "Zurück", "Weiter", "Aufnehmen"]);
     expect(screen.getByRole("button", { name: "Zurück" })).toHaveAttribute("data-variant", "subtle");
+    // On a narrow window the buttons wrap onto a second line, right-aligned, never past the bar.
+    const actions = processBar.querySelector("[data-process-actions]") as HTMLElement;
+    expect(actions.style.flexWrap).toBe("wrap");
+    expect(actions.style.justifyContent).toBe("flex-end");
+    expect(actions.style.maxWidth).toBe("100%");
     await userEvent.click(screen.getByRole("button", { name: "Zurück" }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });

@@ -128,7 +128,11 @@ export function StickyActionFooter({ exitAction, backAction, nextAction, mainAct
       >
         {notReady !== null && (shownAsAlert ? (notReady.pressedWords ?? notReady.words) : notReady.words)}
       </span>
-      <span data-process-actions="" style={{ display: "inline-flex", alignItems: "center", gap: spacing.sm, marginLeft: "auto" }}>
+      <span
+        data-process-actions=""
+        // On a narrow window the buttons wrap onto a second line, still right-aligned, never past the bar.
+        style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: spacing.sm, marginLeft: "auto", maxWidth: "100%" }}
+      >
         {backAction && (
           <Button variant="subtle" onClick={backAction.onClick}>
             {backAction.label}
