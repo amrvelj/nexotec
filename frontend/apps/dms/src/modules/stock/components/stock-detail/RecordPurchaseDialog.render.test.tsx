@@ -8,6 +8,8 @@ import { ApiError } from '../../../../api/client'
 import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
+import { needsSupplierRole, sellerRolesForType } from './supplierContact'
+import type { ContactRole } from '../../../../api/types'
 import { configurationRead } from '../../../vehicle/test/configuratorFixtures'
 
 // KAN-358 — the purchase date drives the Wagenbuch and the fiktiver
@@ -384,8 +386,8 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     expect(screen.getByText(i18n.t('stockDetail.purchase.supplier.vatOverridden'))).toBeInTheDocument()
   })
 
-  it('gives a picked contact without the supplier role the role before booking', async () => {
-    const customerOnly = { ...SUPPLIER, roles: ['customer' as const], version: 3 }
+  it('gives a picked business without the supplier role the role before booking', async () => {
+    const customerOnly = { ...SUPPLIER, contactType: 'business' as const, companyName: 'Garage Zwei AG', firstName: null, lastName: 'Zwei', roles: ['customer' as const], version: 3 }
     const backend = installFakeBackend([
       supplierSearchRoute([customerOnly]),
       { method: 'PATCH', match: /^\/contacts\/[^/]+$/, handler: () => ({ ...customerOnly, roles: ['customer', 'supplier'], version: 4 }) },
@@ -406,7 +408,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
   })
 
   it('says a refused role in the UI language, re-reads a stale contact and retries with its new version', async () => {
-    const customerOnly = { ...SUPPLIER, roles: ['customer' as const], version: 3 }
+    const customerOnly = { ...SUPPLIER, contactType: 'business' as const, companyName: 'Garage Zwei AG', firstName: null, lastName: 'Zwei', roles: ['customer' as const], version: 3 }
     let patches = 0
     const backend = installFakeBackend([
       supplierSearchRoute([customerOnly]),
@@ -495,6 +497,82 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
     expect(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') })).toBeInTheDocument()
     expect(screen.queryByTestId('purchase-supplier')).toBeNull()
+  })
+})
+
+// KAN-1262 (ADR-380 (4); Anto, 2026-12-10): a private seller in a normal
+// purchase stays a plain contact — never given, never offered the supplier role.
+describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1262)', () => {
+  const submitButton = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+  const priceField = () =>
+    screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.purchasePriceFromOtherSeller')) })
+
+  it.each([
+    ['no role', [] as ContactRole[]],
+    ['the customer role', ['customer'] as ContactRole[]],
+  ])('books a private seller with %s as he is: no role is given, none is announced', async (_, roles) => {
+    const graf = { ...SUPPLIER, id: 'c-graf', contactNumber: 'K-1262', firstName: 'Peter', lastName: 'Graf', roles }
+    const backend = installFakeBackend([supplierSearchRoute([graf])])
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={onSubmit} />)
+
+    await pickSupplier(graf)
+    expect(screen.getByTestId('purchase-supplier').textContent).toContain(
+      i18n.t('stockDetail.purchase.supplier.privateLabel', { name: 'Peter Graf' }),
+    )
+    expect(screen.queryByText(i18n.t('stockDetail.purchase.supplier.roleWillBeAdded'))).toBeNull()
+    fireEvent.change(priceField(), { target: { value: '8000' } })
+    fireEvent.click(submitButton())
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ supplierContactId: 'c-graf' })
+    expect(backend.calls.filter((call) => call.method === 'PATCH')).toEqual([])
+  })
+
+  it('names a private person «(privat)» in the search, a business by its name alone', async () => {
+    const graf = { ...SUPPLIER, id: 'c-graf', contactNumber: 'K-1262', firstName: 'Peter', lastName: 'Graf', roles: [] }
+    const aarau = { ...SUPPLIER, id: 'c-aarau', contactNumber: 'K-1263', contactType: 'business' as const, companyName: 'Auto Zentrum Aarau AG', firstName: null, lastName: 'Graf' }
+    installFakeBackend([supplierSearchRoute([aarau, graf])])
+    renderWithProviders(<RecordPurchaseDialog opened onClose={() => {}} onSubmit={async () => {}} />)
+
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') }))
+    fireEvent.change(await screen.findByRole('textbox', { name: i18n.t('stockDetail.purchase.supplier.search') }), { target: { value: 'Graf' } })
+
+    expect((await screen.findByRole('option', { name: /K-1262/ }, { timeout: 3000 })).textContent).toContain('Peter Graf (privat)')
+    const business = screen.getByRole('option', { name: /K-1263/ })
+    expect(business.textContent).toContain('Auto Zentrum Aarau AG')
+    expect(business.textContent).not.toContain('(privat)')
+  })
+
+  it("gives no role to a private trade-in contact, preselected as the seller (KAN-820 unchanged otherwise)", async () => {
+    const anna = { ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller', roles: ['customer' as const] }
+    const backend = installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => anna }])
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    renderWithProviders(<RecordPurchaseDialog opened tradeInContactId="c-trade" onClose={() => {}} onSubmit={onSubmit} />)
+
+    await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller (privat)'))
+    fireEvent.change(priceField(), { target: { value: '8000' } })
+    fireEvent.click(submitButton())
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ supplierContactId: 'c-trade' })
+    expect(backend.calls.filter((call) => call.method === 'PATCH')).toEqual([])
+  })
+
+  it('presets the inline create by type: «Lieferant» for a business, no role for a private person', () => {
+    expect(sellerRolesForType('business')).toEqual(['supplier'])
+    expect(sellerRolesForType('individual')).toEqual([])
+    expect(needsSupplierRole({ contactType: 'business', roles: ['customer'] })).toBe(true)
+    expect(needsSupplierRole({ contactType: 'business', roles: ['supplier'] })).toBe(false)
+    expect(needsSupplierRole({ contactType: 'individual', roles: [] })).toBe(false)
+  })
+
+  it('«(privat)» is said in every language', async () => {
+    for (const lng of ['de', 'fr', 'it', 'en']) {
+      await i18n.loadLanguages(lng)
+      const label = i18n.getFixedT(lng)('stockDetail.purchase.supplier.privateLabel', { name: 'Peter Graf' })
+      expect(label).toMatch(/^Peter Graf \(.+\)$/)
+    }
   })
 })
 

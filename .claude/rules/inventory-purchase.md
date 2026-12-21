@@ -32,7 +32,9 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   `einstandspreis` is automatic-only — no hand booking — and a hand booking may not use a
   `purchase:`/`storno:` key (422 `source_ref_reserved`).
 - **The supplier is a contact** (KAN-465; Anto, 2026-11-21, A): `supplierContactId` (required; a contact of the
-  group holding the supplier role — else 422 `supplier_contact_unknown` / `_merged` / `supplier_role_missing`),
+  group — else 422 `supplier_contact_unknown` / `_merged`; a business must hold the supplier role, else
+  `supplier_role_missing`, while a private seller stays a plain contact with any role or none, KAN-1262, ADR-380 (4):
+  the dialog gives the role to a business only, presets the inline create by type and names a private person «(privat)»),
   stored with `supplier_label` (three-column pattern; nightly `inventory.supplier_labels`, merge consumer
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
@@ -85,7 +87,6 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@dd
   the number (Anto, 2026-11-14, `inventory-vin-correction.md`). Stock counts an ISO VIN
   once per Betrieb (`uq_stock_item_tenant_id_iso_vin_in_stock`) and a chassis-number car once by its
   record (`uq_stock_item_tenant_id_chassis_vehicle_in_stock`): two makes may share a number.
-- **Ruled, not built (ADR-380 (4), (5); Anto, 2026-12-10):** the purchase starts on the car's
-  own page, never from a search page, and the take-in never continues into it (KAN-1263); a private seller
-  stays a plain contact without the supplier role (KAN-1262) — until then `supplier_role_missing` above holds.
-  (ADR-380 (3) and (7), the price as typed, are built: above, KAN-1261.)
+- **Ruled, not built (ADR-380 (5); Anto, 2026-12-10):** the purchase starts on the car's
+  own page, never from a search page, and the take-in never continues into it (KAN-1263).
+  (ADR-380 (3), (4) and (7) are built: above, KAN-1261 and KAN-1262.)
