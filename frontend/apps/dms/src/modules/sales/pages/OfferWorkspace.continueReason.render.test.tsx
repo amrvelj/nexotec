@@ -252,6 +252,40 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     expect(await screen.findByTestId('sales-list')).toBeInTheDocument()
   })
 
+  it('a held leasing figure is the one focused, not another field holding an error', async () => {
+    installBackend({})
+    renderWorkspace()
+
+    const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    // Another field above it holds an error of its own (say the trade-in form's missing VIN).
+    const otherError = document.createElement('input')
+    otherError.setAttribute('aria-invalid', 'true')
+    document.querySelector('[data-offer-part="vehicle"]')!.appendChild(otherError)
+    const leasing = document.querySelector('[data-offer-part="leasing"]') as HTMLElement
+    const downPayment = within(leasing).getAllByRole('textbox')[0]
+    fireEvent.change(downPayment, { target: { value: '-1' } })
+    await pressEarly(i18n.t('offerWorkspace.continueDisabled.heldFigure'))
+    expect(downPayment).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.continueLater') }))
+    expect(downPayment).toHaveFocus()
+    // A pricing figure held as well is named first: it comes first on the page.
+    fireEvent.change(discount, { target: { value: '-5' } })
+    await pressEarly(i18n.t('offerWorkspace.continueDisabled.heldFigure'))
+    expect(discount).toHaveFocus()
+    otherError.remove()
+  })
+
+  it('«Offerte generieren» is the only filled button on the page (ADR-378 (1))', async () => {
+    installBackend({})
+    renderWorkspace()
+
+    await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    // A Mantine Button without a variant is filled (Mantine's default), and then carries no data-variant.
+    const isFilled = (b: HTMLElement) =>
+      b.classList.contains('mantine-Button-root') && (b.getAttribute('data-variant') ?? 'filled') === 'filled'
+    expect(screen.getAllByRole('button').filter(isFilled)).toEqual([generateButton()])
+  })
+
   it('«Später weitermachen» goes back where the user came from', async () => {
     installBackend({})
     renderWithProviders(

@@ -97,7 +97,8 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // "unsaved" until corrected or emptied: nothing waits for it, the user is taken to it.
   const [pricingHeld, setPricingHeld] = useState(false)
   const [leasingHeld, setLeasingHeld] = useState(false)
-  const held = pricingHeld || leasingHeld
+  // The part holding it, pricing before leasing as on the page — never another field's error.
+  const heldPart = pricingHeld ? 'pricing' : leasingHeld ? 'leasing' : null
 
   // KAN-314 — every container autosaves on its own, and since KAN-311 the
   // server takes the offer's row lock and checks If-Match on each save, so
@@ -152,9 +153,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const editPending = pricingUnsaved || leasingUnsaved || saves.pending > 0
   useEffect(() => {
     if (!leaving) return
-    if (held) {
+    if (heldPart) {
       setLeaving(false)
-      focusHeldFigure()
+      focusHeldFigure(heldPart)
       return
     }
     if (editPending) return
@@ -164,7 +165,7 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     }
     if (location.key !== 'default') navigate(-1)
     else navigate('/sales')
-  }, [leaving, held, editPending, saveError, location.key, navigate])
+  }, [leaving, heldPart, editPending, saveError, location.key, navigate])
 
   if (offerQuery.isLoading) return <Loader />
   if (offerQuery.isError || !offerQuery.data) {
@@ -218,15 +219,15 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           }
         : missingWords
           ? { words: missingWords, part: missing[0].id }
-          : held
-            ? { words: t('offerWorkspace.continueDisabled.heldFigure'), part: HELD_FIGURE }
+          : heldPart
+            ? { words: t('offerWorkspace.continueDisabled.heldFigure'), part: heldPart }
             : saving
             ? { words: t('offerWorkspace.continueDisabled.saving'), part: null }
             : null
   // «goes there»: the part in the way scrolls into view and takes the focus.
   const goToPart = (part: string | null) => {
-    if (part === HELD_FIGURE) return focusHeldFigure()
     if (!part) return
+    if (part === heldPart && focusHeldFigure(part)) return
     const element = document.querySelector<HTMLElement>(`[data-offer-part="${part}"]`)
     if (!element) return
     element.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
@@ -240,7 +241,10 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // is pending, and stays to show a refused save.
   const continueLater = () => {
     setSaveError(null)
-    if (held) return focusHeldFigure()
+    if (heldPart) {
+      focusHeldFigure(heldPart)
+      return
+    }
     setLeaving(true)
   }
 
@@ -342,7 +346,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
             <DealTradeInContainer {...containerProps} />
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
-            <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} readOnly={readOnly} />
+            <div data-offer-part="leasing" tabIndex={-1}>
+              <DealLeasingContainer deal={offer} patch={patchOffer} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} readOnly={readOnly} />
+            </div>
           </Stack>
         </LockedWhile>
       </Stack>
@@ -377,13 +383,12 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   )
 }
 
-/** The `notReady` part of a figure a field will not save: the field itself, not a container. */
-const HELD_FIGURE = 'held-figure'
-
-/** Takes the user to the first figure a field holds and will not save; its error says why. */
-function focusHeldFigure() {
-  const input = document.querySelector<HTMLElement>('input[aria-invalid="true"]')
-  if (!input) return
+/** Takes the user to the figure a field of `part` holds and will not save (its error says why);
+ * false when the part shows none. */
+function focusHeldFigure(part: string): boolean {
+  const input = document.querySelector<HTMLElement>(`[data-offer-part="${part}"] input[aria-invalid="true"]`)
+  if (!input) return false
   input.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
   input.focus({ preventScroll: true })
+  return true
 }
