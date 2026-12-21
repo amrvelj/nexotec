@@ -142,4 +142,18 @@ describe('ConfiguratorOverlay — the process bar (KAN-1208)', () => {
     expect(await screen.findByText('Die VIN kann hier nicht geleert werden.')).toBeInTheDocument()
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-configurator-vin'))
   })
+
+  it('finding the car has the same way out, «Abbrechen» at the left of the bar, and no main action', async () => {
+    const user = userEvent.setup()
+    install()
+    const onClose = vi.fn()
+    renderWithProviders(<ConfiguratorOverlay allowedModes={['build']} onCommitted={vi.fn()} onClose={onClose} />)
+    await screen.findByRole('button', { name: i18n.t('configurator.find.manual') })
+
+    const buttons = Array.from(bar().querySelectorAll('button'))
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]).toHaveTextContent(i18n.t('common.cancel'))
+    await user.click(buttons[0])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })
