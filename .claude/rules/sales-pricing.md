@@ -13,13 +13,14 @@ paths:
   - "tests/sales/test_sales_discount_cap.py"
   - "tests/sales/test_sales_offer_pricing_bounds.py"
   - "tests/sales/test_sales_documents.py"
+  - "tests/sales/test_kan824_*.py"
   - "tests/architecture/test_no_vat_treatment_field.py"
   - "tests/architecture/test_net_line_only_where_ruled.py"
   - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx"
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.pricing*"
 ---
 <!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291. Moved out of sales.md by KAN-615 (2026-11-13)
-for the pricing and document files. Last verified against main@ddd3bda (2026-12-07). -->
+for the pricing and document files. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle-sales pricing and VAT (ADR-057, as limited by ADR-212)
 

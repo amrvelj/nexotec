@@ -8,10 +8,12 @@ paths:
   - "app/aftersales/services/vin_arrival.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Vin*.tsx"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/useVinOtherOrders.ts"
+  - "frontend/apps/dms/src/modules/aftersales/components/ServiceOrderCreateDialog*"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/ArrivalDialog*"
 ---
-<!-- Maintainer note. KAN-862 (Anto, 2026-12-02, «record only»); ADR-242 as amended, ADR-085; ruling 185 of
+<!-- Maintainer note. KAN-862 (Anto, 2026-12-02, «record only»); ADR-242 as amended, ADR-085 (superseded by ADR-361, KAN-1129); ruling 185 of
 «Build slice 1 - the order backbone». Written by KAN-862, given its note by KAN-1044 (drift audit 2026-12-07).
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Aftersales: a car before its VIN (KAN-862; ADR-242, ruling 185)
 
@@ -36,13 +38,13 @@ Last verified against main@ddd3bda (2026-12-07). -->
   joins its stay.
 - **The stay** is keyed by the configuration (lock `aftersales.stay:{tenant}:configuration:{id}`, the partial
   unique index `uq_service_stay_running_configuration`); the arrival publishes `vehicleId: null` with
-  `vehicleConfigurationId`, and Vehicle's odometer consumer skips it (no record; PR-3 carries the mileage). The one
+  `vehicleConfigurationId`, and Vehicle's odometer consumer skips it (no record; the mileage follows on the VIN, `vehicle.odometer_on_vin_entered`, below). The one
   departure writer (`departure._lock_stay`, KAN-817) finds the stay the same way; Vehicle skips that mileage too.
 - **Nothing done or billed before the VIN** (ADR-242 (5), T9): no clock start and no «done» on a position (409
   `service_order_vin_missing`, `clocks.refuse_vin_missing`; `work_follows` asserts it), and «Rechnungsbereit» stops
   first with `service_order_billing_vin_missing` (`billing._review`). «VIN fehlt» is a warning badge in D3's header, on
   the overview beside the car and in D1's column and filter «VIN fehlt» (`vinMissing`; its label is the filter's too). The planner's
-  bookings carry the configuration's id as their opaque car (`planner_car_id`); PR-3 moves them to the record.
+  bookings carry the configuration's id as their opaque car (`planner_car_id`); the VIN's entry moves them to the record (`planning.order_bookings_on_vehicle_identified`, below).
 - **A configuration host like Stock** (KAN-270, KAN-633): `aftersales.service_order.configuration_attached`
   (`configurationId`) → `vehicle.configuration_taken_by_service_order`; `aftersales.public.referenced_configuration_ids`
   (orders and stays) in `CONFIGURATION_HOSTS`, never among the fenced hosts; reconciliation: both references

@@ -13,7 +13,7 @@ paths:
 «Architecture decisions of slice 1» https://app.notion.com/p/4223e79334dd816e941bf780af822854 and
 section 3.8 of «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74
 (binding; read the section before building against a line). Built by KAN-808 (backend) and KAN-809 (page).
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Planning — the planner every context books through
 
@@ -28,7 +28,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   counted-time factor, qualifications — «mandatory» stored only) and the resources: a person (a user
   who works in the Betrieb, one per user per Betrieb, at one location; Anto 2026-11-25) or a workplace
   (a name unique at its location), with qualifications and weekly working hours (a second interval).
-  API `api/resources.py` under `…/planning/`, router-level `aftersales` gate (T3), matrix row
+  API `api/resources.py` under `…/planning/`, router-level `aftersales` gate (T3) then the Workshop read gate
+  (`require_module_read(ReadModule.WORKSHOP)`, ADR-348), matrix row
   `planner_resources` (aftersales and the manager read, the manager writes), Dealer Administration
   for the activation gate. Deactivating or moving a resource marks its bookings to come (PR-1c).
   Every table carries `tenant_id` (T7); user and location are the three-column pattern, validated

@@ -1,0 +1,34 @@
+---
+paths:
+  - "frontend/packages/ui-kit/src/datagrid/**"
+  - "frontend/apps/dms/src/pages/*ListPage*"
+  - "frontend/apps/dms/src/modules/*/pages/*ListPage*"
+  - "frontend/apps/dms/src/**/*Grid*.tsx"
+  - "frontend/apps/dms/src/hooks/useRowMenuLinkLabels.ts"
+  - "frontend/apps/dms/src/architecture/action-bar-knows-the-grid-selection*"
+  - "frontend/apps/dms/src/architecture/no-grid-inside-a-modal*"
+  - "frontend/apps/dms/src/architecture/vin-columns*"
+---
+<!-- Maintainer note. UI/UX Specification § Keyboard and § Data grid; FR-UI-05; ADR-385. Split out of
+ui-grid.md by KAN-1164/KAN-1275 (2026-12-21) to keep the full-stack sales scenario within its budget (`scripts/rule_budget.py`). Last verified against main@e3ef324 (2026-12-21). -->
+
+# Data grids: keys, row links, cut cells and widths
+
+Every grid's rules: `ui-grid.md`.
+
+- **Grid keys** (KAN-1101, `datagrid/DataGridRow.tsx`): one row in the tab order (roving tabindex); ↑ ↓ move;
+  Enter follows or activates the row; ⌘↵ / Ctrl+↵ opens a linked row in a new tab; Space toggles the selection,
+  never opens; a cell's own control keeps its keys. Esc chain: clear the search → clear the selection → close the
+  panel → close the dialog. A selecting grid hands `ActionBar` its `selection`
+  (`architecture/action-bar-knows-the-grid-selection.test.ts`). No `Modal`, `FormDialog` or `Drawer` holds a
+  `DataGrid` (`architecture/no-grid-inside-a-modal.test.ts`, KAN-1145): needing one is a kit change, not an
+  allow-list entry.
+- **A row with a link** (`rowHref`) passes `rowMenuLinkLabels={useRowMenuLinkLabels()}` too: its row menu's navigate
+  group then holds «In neuem Tab öffnen» and «Link kopieren» straight after the grid's first navigate item («Öffnen»),
+  before any other; with none of the caller's they form the group alone (FR-UI-05, KAN-947). No test enforces it.
+- **A cut cell ends in «…» and names its full text on hover** (`datagrid/cellTitle.ts`); `meta.fitChars` starts an
+  unsized column N characters wide, every VIN column `VIN_LENGTH` (`architecture/vin-columns-fit-a-vin.test.ts`,
+  KAN-1178).
+- Column minimums and an unsized left-pinned column's width are CSS custom properties on the table
+  (`--dg-col-min-<id>`, `--dg-col-w-<id>`), written by the header as it measures, never React state (ADR-385,
+  KAN-1158).

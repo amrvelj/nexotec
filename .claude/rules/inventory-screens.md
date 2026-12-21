@@ -5,9 +5,11 @@ paths:
   - "frontend/packages/ui-kit/src/components/Stock*"
   - "app/inventory/services/stock_item_condition.py"
   - "tests/inventory/test_kan926_condition_change.py"
+  - "app/inventory/services/stock_grid.py"
+  - "tests/inventory/test_kan1129_*.py"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-07; ADR-055, ADR-061. Moved out of inventory.md by KAN-615
-(2026-11-13); its screens in src/modules/stock/ since KAN-636 step 3. Last verified against main@ddd3bda (2026-12-07). The backend rules are inventory.md. -->
+(2026-11-13); its screens in src/modules/stock/ since KAN-636 step 3. Last verified against main@e3ef324 (2026-12-21). The backend rules are inventory.md. -->
 
 # Stock screens
 
@@ -39,7 +41,7 @@ paths:
 - **«Kontrollschild»** (KAN-1129 PR-4b, ADR-384): default-visible on the Stock grid, Vehicle's current plate in the
   caller's group, never stored — each read asks `vehicle.public.current_plates`; a sort or filter by it binds the
   registry per request to the Betrieb's plates (`stock_grid.read_stock_plates`, `stock_item_columns`). The group
-  stock row shows it, unsorted like the Betrieb.
+  stock row shows it, unsorted like the Betrieb; the stock detail header shows it as a badge (KAN-1129 PR-4c).
 - **Ruled, not built (ADR-380 (6), (8), (12)):** one car page for every car, bought or not, open points
   at the top with their steps (KAN-1265); an ordered car not yet bought may take a sale price and be
   published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264); the Stock list's

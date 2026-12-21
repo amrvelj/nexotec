@@ -4,15 +4,20 @@ paths:
   - "app/platform/organisation/**/number_range*.py"
   - "app/inventory/**/invoicing_gate*.py"
   - "app/sales/consumers.py"
+  - "alembic/versions/finance/**"
+  - "tests/finance/**"
+  - "tests/finance_slice1_checks.py"
+  - "tests/architecture/test_finance_*.py"
 ---
 <!-- Maintainer note. ADR-032, ADR-272, ADR-052, ADR-064, ADR-109, the ADR-050 addendum and the WP-9
-page of the Build Sequence; D-A-17, D-A-27. KAN-615 (2026-11-13) removed restatements of sales.md.
-Last verified against main@ddd3bda (2026-12-07); /drift-audit re-checks "not built". -->
+page of the Build Sequence; D-A-17, D-A-27; ADR-288, ADR-314–316, ADR-326, ADR-331, ADR-335, ADR-336, ADR-339; KAN-1183
+(FIN1-01 PR 1), KAN-1219. KAN-615 (2026-11-13) removed restatements of sales.md.
+Last verified against main@e3ef324 (2026-12-21); /drift-audit re-checks "not built". -->
 
 # Finance, numbering and invoicing
 
-- **WP-9 — numbering, period lock and invoicing — is not built** (KAN-74 closed Wont Do). Read the WP-9 page and ADR-032
-  before writing any of it.
+- **WP-9 — numbering, period lock and invoicing — is not built** (KAN-74 closed Wont Do). Read ADR-032, ADR-272 and the build slice 1
+  page (ADR-335, ADR-336) before writing any of it.
 - **The ground of Finance (FIN1-01 PR 1, KAN-1183; ADR-288 (1), ADR-336 (17), (24)):** four inner layers, lowest last —
   `api` · `processes` (sub-ledgers and processes) · `engine` (inbox, selection, posting rules) · `ledger` (journal,
   accounts, periods, tax codes) — held by import-linter's `layers` contract (`exhaustive`; `public` is the door, not a
@@ -34,7 +39,7 @@ Last verified against main@ddd3bda (2026-12-07); /drift-audit re-checks "not bui
 - **ADR-032 — gapless, immutable document numbering per legal entity per document type**,
   allocated transactionally, never eventually consistent. Issued documents are never modified;
   corrections are credit notes. Closed accounting periods lock against everyone. The archive is
-  GeBüV-compliant. **ADR-272 (superseding ADR-037, 2026-12-05) — finance is the full ledger**: every booking generated from an Auftragsart; chart of accounts, journal, VAT return, closing (ADR-282…ADR-290, ADR-292). Not built — read ADR-272 and its follow-ups before writing any of it.
+  GeBüV-compliant. **ADR-272 (superseding ADR-037, 2026-12-05) — finance is the full ledger**: every booking generated from an Auftragsart; chart of accounts, journal, VAT return, closing (ADR-282…ADR-290, ADR-292; later ADR-314–316, ADR-326, ADR-331 (screens), ADR-335/336 (build slice 1, the slice page under PRD - Finance) and ADR-339). Not built — read ADR-272 and its follow-ups before writing any of it.
 - **Document numbers come from Platform's number ranges** (ADR-109):
   `platform.public.allocate_number(db, dealership_id=, document_type=…, location_id=)` **inside the
   transaction that writes the document** — a row lock on the Betrieb's range, never a commit — so a

@@ -15,7 +15,7 @@ paths:
   - "tests/platform/test_user_preference.py"
 ---
 <!-- Maintainer note. FR-A-30…32; Anto's ruling on KAN-104 (decision 1 B); ADR-293, ADR-305 (KAN-992). Split out of
-ui.md (KAN-615, 2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
+ui.md (KAN-615, 2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Loading translations at runtime
 
@@ -42,8 +42,9 @@ ui.md (KAN-615, 2026-11-13). Last verified against main@ddd3bda (2026-12-07). --
   part) — the marker shows at once (Anto accepted it, 2026-12-06), the key is reported only once
   English's part is in and lacks it too. The four bundles hold
   the same keys, each plural key with exactly the forms its language's `Intl.PluralRules` use — fr and
-  it `_many` too, for exact millions (`localeKeyParity.test.ts`, KAN-1025) — so that key is one no bundle has. A test
-  reads English texts because the shared setup fetches them (`loadFallbackTexts`).
+  it `_many` too, for exact millions (`localeKeyParity.test.ts`, KAN-1025) — so that key is one no bundle has. A render test
+  reads English texts because `src/test/texts.ts`, which the shared setup loads for render tests, fetches them
+  (`loadFallbackTexts`); a node test only when it imports `test/texts`.
 - **Only the entry names the language files**: `i18n/bundleLoaders.ts` is imported by `main.tsx`
   alone, which hands it to `fetchTextsWith`. A file that names them is renamed with every changed
   text; from start-up code other files import, that renamed 121 of 186 built files

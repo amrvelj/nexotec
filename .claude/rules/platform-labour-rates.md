@@ -12,12 +12,13 @@ paths:
   - "frontend/apps/dms/src/components/labourRates/**"
   - "tests/platform/test_kan832_*.py"
   - "tests/platform/test_kan856_*.py"
+  - "tests/cross_context/test_kan806_*.py"
 ---
 <!-- Maintainer note. KAN-806 (2026-11-25); D-A-19 of the Dealer Administration PRD; Aftersales slice 1
 sections 5, 7 (checks 11, 12, 15, 49), 9 (rulings 177, 178, 183), 10; Anto's answers on KAN-806 of
 2026-11-25 (in use from the start date; agreements follow O16; no starting categories; the checklist item
 counts a rate still to come). Binding text: the slice page and the ADR in the Target Architecture.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Labour rates (KAN-806, D-A-19) — built: backend (PR-1), screen and checklist items (PR-2)
 
@@ -46,8 +47,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `unknown_category`), never an error or a default; it names the source and the row. GET
   `…/labour-rate-answer` shows it. `labour_categories_of_user` for «the rate from who did the work».
 - **API** (`administration/api/labour_rates.py`, matrix row `labour_rates`): every route 404s without the
-  `aftersales` module (a service-level check, not a router gate: router gates are sales' and aftersales' own
-  routers' and planning's, ADR-221); the role check runs
+  `aftersales` module (a service-level check, not a router gate: the router gates are listed in `platform-admin.md`); the role check runs
   first, so a role outside the row gets 403 first, as on the settings API. The agreement
   POST lives at the composition root (`app/api/v1/labour_rate_agreements.py`, it reads the contact; listed in
   `session_guard`'s administration prefixes). No outbox event (nothing consumes one). Reconciliation checks
@@ -62,9 +62,10 @@ Last verified against main@ddd3bda (2026-12-07). -->
   ones shown). The rate dialog enters a rate as O16 says at the chosen location (its own value, else the
   Betrieb's). Rates are typed to the Rappen (`ChfInput`); the API takes four decimals. The dialogs pre-fill
   the business's `today` from the API, the day the server checks against.
-- **Checklist (Aftersales):** O16 (`labour_rates.rates_entered`, a setting item) and `labour_rates` — an active
-  category with a rate at an active location, one still to come counting (Anto, 2026-11-25); neither blocks an
-  action after activation yet. `tests/setup_checklist_support.complete_checklist` completes both for an
+- **Checklist (Aftersales):** `labour_rates` — an active category with a rate at an active location, one still to
+  come counting (Anto, 2026-11-25) — is one of the items activation waits for (ADR-380 (10), KAN-1267); O16
+  (`labour_rates.rates_entered`, a setting item) is a reminder («Kann warten»). Neither blocks an action after
+  activation yet. `tests/setup_checklist_support.complete_checklist` completes both for an
   Aftersales Betrieb.
 - **A contact merge and a rename (KAN-831, ADR-232)** — composed in `app/labour_rate_agreement_merge.py`
   (contact sits above platform): `platform.labour_rate_agreements_on_contact_merged` moves the duplicate's rows

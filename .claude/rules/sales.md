@@ -1,22 +1,20 @@
 ---
 paths:
   - "app/sales/**"
-  - "tests/sales/test_sales_*.py"
+  - "tests/sales/**"
   - "tests/architecture/test_adr_047_no_shared_transaction.py"
   - "alembic/versions/sales/**"
-  - "tests/sales/test_kan9*.py"
 ---
 <!-- Maintainer note. PRD-Sales v2 (S-D10); ADR-041/046/047/049/050/051/052/057/063/065/083/086/088/098/109/135.
 KAN-615 (2026-11-13) cut it to the invariants: screens in sales-screens.md, reconciliation in
-sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to sales-contracts.md. Last verified against main@ddd3bda (2026-12-07). -->
+sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to sales-contracts.md. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Sales: offers, contracts, pricing, documents
 
 ## Events and boundaries
 - **ADR-047** (rule 12); the one ruled exception is number allocation (ADR-109, below).
-- **Contracts** — the two contract events (ADR-046), the purchase replica (ADR-052), the legacy
-  contract (ADR-050), how a contract starts, its buyer, its reopening, the purchase gate, its
-  completeness and a failed confirmation: `sales-contracts.md`.
+- **Contracts** — events (ADR-046), purchase replica (ADR-052), legacy contract (ADR-050), start,
+  buyer, reopening, gates, a failed confirmation: `sales-contracts.md`.
 - An offer and a contract on a stock car carry its stock number (rule 2's pair),
   copied once onto the deal, cleared with `stock_item_id`, carried to a contract and a copy; the
   car's name is Stock's, re-read at each freeze (KAN-1167). Every cross-context id on a Sales table is reconciled (`sales-reconciliation.md`).
@@ -27,9 +25,8 @@ sales-reconciliation.md; KAN-1138 (2026-12-15) moved the contract-only rules to 
   a draft's every write, and any offer's seller-only change, cancel and document, are 409
   `offer_has_contract`; an open offer's other writes hit the reason-less status 409 first. The
   contract is edited itself while pending (ADR-083).
-- **The deal row follows its deal's live entity** (`deal_projection.py`): the live contract while
-  there is one, else the offer (none once deleted); a cancelled contract hands the row back to its offer, a contract
-  without an offer keeps its own row. Generating a document re-projects it.
+- **The deal row follows its deal's live entity** (`deal_projection.py`): the live contract, else
+  the offer (a cancelled contract hands it back; none once deleted); a contract without an offer keeps its own row. A document re-projects it.
 - **A cancelled offer reopens** (ADR-269) to `status_before_cancel` (none: draft) **or is soft-deleted**
   (`deleted_at`: every offer read, documents too, is a 404; refused once a contract exists).
 - **Row locks offer → contract → deal**, after the contact's attach lock (ADR-135,
@@ -64,12 +61,14 @@ The contract's own lifecycle is `sales-contracts.md`; what binds offer code too:
   own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
   pricing inputs and line items, and a non-pending one refuses every write. **Never give the
   contract a second copy of a pricing rule.**
-- **Every offer and contract route that changes the row loads it `for_update`**, so the second
-  of two saves is a stale-version 409 — If-Match alone would let an edit
-  land after signing. A trade-in save is one transaction holding that lock to its commit
+- **Every offer and contract route that changes the row loads it `for_update`**: the second of two
+  saves is a stale-version 409 (If-Match alone would let an edit land after signing). A trade-in save is one transaction holding that lock to its commit
   (`test_sales_trade_in_lock.py`).
 - An edit publishes no event — except a deal starting to hold a configuration id, which publishes
   `sales.{offer,contract}.configuration_attached` in its own transaction (`vehicle-configurator.md`).
+- **Leasing figures** (`leasing_down_payment`, `_term_months`, `_km_per_year`): offer and contract
+  alike, bounds once in `LeasingFiguresUpdate`, edited through `deal_editing`, frozen with the
+  contract; a term makes the deal leasing (`deal_editing.financing_of`; ADR-330).
 - `TradeInRequest.contactId` is deprecated: ignored but for its 404 (Anto, KAN-562).
 - **ADR-065** — a credit block stops contract confirmation, not the offer; an address-less
   contact is gated at confirmation (D-20). Do-not-contact refuses the offer, a contract straight
@@ -88,9 +87,8 @@ Rendering, wording and sending: `sales-documents.md`.
   (`test_kan665_stock_options_four_languages.py`).
 
 ## Visibility and numbers
-- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: discount, margin, cost basis, trade-in purchase price null); **ADR-029** at the group boundary.
+- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: discount, margin, cost basis, trade-in purchase price null), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
 - Offer and contract numbers are working business keys; the gapless legal number is the
-  invoice's (ADR-032, `finance.md`). The contract's comes from Sales' own counter inside the
-  caller's transaction. **The offer's comes from the Betrieb's `offer` range** (ADR-109,
+  invoice's (ADR-032, `finance.md`). The contract's: Sales' own counter, in the caller's transaction. **The offer's comes from the Betrieb's `offer` range** (ADR-109,
   `platform.public.allocate_number`, inside the offer's transaction) alone: Sales' old `offer`
   counter is retired (KAN-540, ADR-159), so a yearly offer reset restarts at its start value.

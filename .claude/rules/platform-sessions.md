@@ -15,9 +15,10 @@ paths:
   - "tests/platform/test_identity_*.py"
   - "frontend/apps/dms/src/auth/**"
   - "frontend/apps/dms/src/components/ProtectedRoute.tsx"
+  - "tests/platform/test_kan1064_*.py"
 ---
 <!-- Maintainer note. Auth & Identity PRD v1.1 (sessions), D-A-36. Moved out of platform-identity.md by
-KAN-615 (app/main.py loads only this). Last verified against main@ddd3bda (2026-12-07). -->
+KAN-615 (app/main.py loads only this). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Sessions and the request guards
 
@@ -27,7 +28,7 @@ KAN-615 (app/main.py loads only this). Last verified against main@ddd3bda (2026-
 - One `session` row per login. `enforce_live_session` (app-level in `app/main.py`) 401s a revoked,
   idle or expired row — the absolute end is **the next midnight Europe/Zurich** — and touches the
   row at most once a minute, never for `X-DMS-Background` requests (an unattended tab still idles
-  out). Neither it nor the archive gate judges the cookie at the front door (`session_guard.is_front_door`: login, the MFA step, the password reset, invitation acceptance, logout) or outside `/v1/` (the SPA's files): an ended session's cookie never blocks a new sign-in, which replaces it (KAN-1064).
+  out). Neither it nor the archive gate judges the cookie at the front door (`session_guard.is_front_door`: login, the MFA step, the password reset, invitation acceptance, logout) or outside `/v1/` (the SPA's files): an ended session's cookie never blocks a new sign-in, which replaces it (KAN-1064, ADR-312).
 - Every session of the user is revoked by: suspension or deactivation, a change of roles, manager
   flag or membership (the claims live for the day), a password reset, an accepted invitation,
   staff `revoke-sessions` — each a `session_revoked` event.

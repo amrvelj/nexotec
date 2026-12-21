@@ -22,10 +22,11 @@ paths:
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/creditBlock*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/ContactRoles*"
   - "frontend/apps/dms/src/modules/contact/components/contact-detail/contactRoles*"
+  - "tests/contact/test_kan843_*.py"
 ---
 <!-- Maintainer note. Split from contact.md (KAN-810, 2026-11-26) when «Gesperrt» took it over its
 budget; the two sections moved as they were, with «Gesperrt» added to them. KAN-464 (Q1 2026-11-14 A, Q3), ADR-065, KAN-810, KAN-843.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Contacts — roles and blocks
 

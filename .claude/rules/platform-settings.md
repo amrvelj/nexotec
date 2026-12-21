@@ -21,7 +21,7 @@ paths:
 <!-- Maintainer note. ADR-214, ADR-216; Anto's rulings of 2026-11-24 on KAN-805 (restore for the store
 only, history read by every role, checklist settings declared after activation only notify, the
 per-location column while any location holds a value). Split out of platform-admin.md by KAN-805 PR-2.
-Last verified against main@ddd3bda (2026-12-07); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
+Last verified against main@e3ef324 (2026-12-21); O6/O7 and `divides` added by KAN-808 PR-1c; the multiple's
 screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly broken scope, stale slot, clear) by KAN-842. -->
 
 # The settings store (KAN-805) — built: store, API, checklist, copy, screen
@@ -79,7 +79,8 @@ screen hint and check by KAN-808 PR-2; the check made the store's exactly (newly
   its module, linked to `/administration/settings/<area>`, complete while **the Betrieb's own value**
   is in force (`setting_store.is_set_for_dealership`; a location's value overrides it, never stands
   in for it — a read without a location would answer «not set»; a value that no longer fits does
-  not count; ADR-216). It blocks only the `BlockedAction` its declaration names
+  not count; ADR-216). Activation never waits for a setting item: it is a reminder, «Kann warten» (ADR-380 (10),
+  KAN-1267). It blocks only the `BlockedAction` its declaration names
   (`platform.public.register_setting` refuses an unknown one at start-up); otherwise an active
   Betrieb is only notified by the daily regression job, whose notice carries `blocks` only for an
   item blocking one — the SPA then says the action is blocked (`body_blocked`; Anto, 2026-11-24).

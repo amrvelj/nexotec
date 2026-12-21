@@ -14,7 +14,7 @@ paths:
 ---
 <!-- Maintainer note. KAN-917 (the catalogue details), KAN-977, KAN-982, KAN-1013, KAN-1030; ADR-042, ADR-072, ADR-123,
 ADR-141, ADR-142, ADR-251. Given its note by KAN-1044 (drift audit 2026-12-07).
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Catalogue details: what a Betrieb loads when a car is opened
 
@@ -25,7 +25,8 @@ The master data, browse and codes: `vehicle-catalogue.md`.
   detail it has not stored — colours (with the variant), options, tyres, images, energy label — each
   its own `call_capability` block, savepoint **and commit**, each ending in a `VariantDetailState`:
   `present` (also an empty answer) · `not_in_contract` (403, or the option recorded as not granted:
-  nothing sent; re-asked once it goes) · `unavailable` (re-asked next open) · no row = never
+  nothing sent; re-asked once it goes; on screen a provider 403 (`ProviderNotEntitledError`) reads «Abfrage vom
+  Anbieter abgelehnt», a recorded refusal «Nicht in Ihrem Vertrag», KAN-933) · `unavailable` (re-asked next open) · no row = never
   asked. A failure spares the car and other details. Tyres and energy label need a Typenschein
   (the colour request may link one first); else nothing is sent or stored (ADR-251), and the read
   says why: `notLoaded` with the note `type_approval_required`, derived on read, never stored —
@@ -55,8 +56,10 @@ The master data, browse and codes: `vehicle-catalogue.md`.
   season code, size, rims), with the rim as delivered (`rims`, `rim_width`, `rim_size`,
   `rim_offset`) and `is_standard`; rows differing by gearbox alone are one row.
   `ConfigurationRead.catalogueTyreSpecs` reads the configuration's own Betrieb's rows.
-- Options carry the manufacturer code beside auto-i's key; relations (`contains` / `excludes` /
-  `price_in_combination_with`) are stored and shown, **never enforced** (ADR-072). The colour's
+- Options carry the manufacturer code beside auto-i's key; relations (`contains`, `excludes` and the rest of
+  `option_relation_type`, e.g. `price_in_combination_with`, `becomes_standard_with`) are stored and shown, **never
+  enforced** (ADR-072); a directed relation reads on its target's row with the source as subject, «A kostet mit
+  dieser Option CHF 400» (KAN-983, Anto option 1). The colour's
   name is shown as delivered; its type is the advisor's pick from the `colour_type` /
   `interior_colour_type` lists. A failure's class name never reaches the screen
   (`DetailStateNotice`); a detail the provider refused (400/422 — `present`, note
