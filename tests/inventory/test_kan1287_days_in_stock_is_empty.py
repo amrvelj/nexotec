@@ -6,7 +6,7 @@ import datetime as dt
 import uuid
 
 from app.core.base import utcnow
-from app.core.list_query import IS_EMPTY, NOT_YET_SERVED, by_name
+from app.core.list_query import IS_EMPTY, by_name, grid_schema
 from app.inventory.models.stock_item import LifecycleStatus
 from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS
 from tests.inventory.test_kan1204_list_query_sets_bounds_empty import _car, _listed
@@ -14,7 +14,8 @@ from tests.inventory.test_kan1204_list_query_sets_bounds_empty import _car, _lis
 
 def test_days_in_stock_offers_nur_leere():
     assert IS_EMPTY in by_name(STOCK_ITEM_COLUMNS)["daysInStock"].allowed_operators
-    assert ("number", IS_EMPTY) in NOT_YET_SERVED  # served once the kit's editor offers it (UIR-01 PR 3)
+    # Served since UIR-01 PR 3e (KAN-1204), when the kit's editor offers it.
+    assert IS_EMPTY in next(f for f in grid_schema(STOCK_ITEM_COLUMNS).fields if f.field == "daysInStock").operators
 
 
 def test_nur_leere_finds_the_pipeline_cars_and_no_car_on_the_lot(client, db_session):

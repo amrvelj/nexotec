@@ -72,7 +72,9 @@
       "unsetDefault": "Ne plus utiliser par défaut",
       "delete": "Supprimer",
       "deleteQuestion": "Supprimer la vue « {{name}} » ?"
-    }
+    },
+    "removeFilter": "Retirer le filtre : {{field}}",
+    "clearAllFilters": "Tout retirer"
   },
   "viewsAndFilters": {
     "viewsHeading": "Vues",

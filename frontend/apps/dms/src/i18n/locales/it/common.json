@@ -72,7 +72,9 @@
       "unsetDefault": "Rimuovi come predefinita",
       "delete": "Elimina",
       "deleteQuestion": "Eliminare la vista «{{name}}»?"
-    }
+    },
+    "removeFilter": "Rimuovi filtro: {{field}}",
+    "clearAllFilters": "Rimuovi tutti"
   },
   "viewsAndFilters": {
     "viewsHeading": "Viste",

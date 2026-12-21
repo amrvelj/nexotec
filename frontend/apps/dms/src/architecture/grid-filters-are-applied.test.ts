@@ -6,7 +6,14 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { builderConditionsForField, conditionsForField, type FilterFieldDef, type FilterPredicate } from '@nexotec/ui-kit'
+import {
+  builderConditionsForField,
+  conditionsForField,
+  editorConditionsForField,
+  isEditorOnlyCondition,
+  type FilterFieldDef,
+  type FilterPredicate,
+} from '@nexotec/ui-kit'
 import { applyGroupStockFilters, applyStockFilters, buildGroupStockFilterFields, buildStockFilterFields } from '../modules/stock/stockOptions'
 import {
   applyContactFilters,
@@ -188,19 +195,22 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
 }
 
 /**
- * KAN-1204 (ADR-397): the conditions ADR-377 (3) adds (a set, a day's bounds, «Nur leere») are carried
- * by a field and sent by its mapper; the one filter editor offers them (on the headings and in «Filter»
- * since UIR-01 PR 3d), but no list draws it yet, and the server serves none of them but an enum's set
- * (`NOT_YET_SERVED`) until PR 3e. A field carries exactly what is served; the screen (the Filter
- * Builder) offers all of it but the conditions named here (by type: a number's `between` is the Filter
- * Builder's, a date's the editor's), which PR 3e settles when it serves them.
+ * KAN-1204 (ADR-397): the conditions ADR-377 (3) adds (a set, a day's bounds, «Nur leere») are served
+ * since UIR-01 PR 3e (a text's set aside, `NOT_YET_SERVED`: the editor offers it only with values to
+ * tick). A field carries exactly what is served. Two screens offer it: the Filter Builder exactly the
+ * served conditions but the editor's own (`isEditorOnlyCondition`, named here: a list still on the
+ * builder offers those from a link or a saved view only, shown and removable, until it moves to the
+ * editor in UIR-02…04), and the kit's one filter editor every one of those (`editorConditionsForField`),
+ * so no served condition is one no screen offers.
  */
-const AWAITING_THE_EDITOR: ReadonlyArray<readonly [FilterFieldDef['type'], string]> = [['select', 'in']]
-
 function expectOffered(field: FilterFieldDef, served: string[], label: string): void {
   expect([...conditionsForField(field)].sort(), label).toEqual([...served].sort())
-  const awaiting = (op: string) => AWAITING_THE_EDITOR.some(([type, o]) => type === field.type && o === op)
-  expect([...builderConditionsForField(field)].sort(), `${label} (on screen)`).toEqual(served.filter((op) => !awaiting(op)).sort())
+  const editorOnly = served.filter((op) => isEditorOnlyCondition(field.type, op))
+  expect([...builderConditionsForField(field)].sort(), `${label} (Filter Builder)`).toEqual(
+    served.filter((op) => !editorOnly.includes(op)).sort(),
+  )
+  const editor = new Set<string>(editorConditionsForField(field))
+  expect(editorOnly.filter((op) => !editor.has(op)), `${label} (filter editor)`).toEqual([])
 }
 
 /** Every offered `field:condition` the mapper sends nothing for, or sends
@@ -349,7 +359,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     const schema = (gridSchemas as Record<string, GridSchemaRead>)['/v1/inventory/stock-items']
     const fields = buildStockFilterFields(t, schema)
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
-    // Every condition the endpoint serves is offered (an enum's set by no screen yet, `AWAITING_THE_EDITOR`).
+    // Every condition the endpoint serves is offered: by the Filter Builder or the one filter editor.
     for (const field of schema.fields) {
       expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
@@ -455,7 +465,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(fields.map((f) => f.id)).toEqual(schema.fields.map((f) => f.field))
     // KAN-1168 (Anto, 2026-12-15): the Kontrollschild is a filter like the others.
     expect(fields.map((f) => f.id)).toContain('plate')
-    // Every condition the endpoint serves is offered (an enum's set by no screen yet, `AWAITING_THE_EDITOR`).
+    // Every condition the endpoint serves is offered: by the Filter Builder or the one filter editor.
     for (const field of schema.fields) {
       expectOffered(fields.find((f) => f.id === field.field)!, field.operators, field.field)
     }
