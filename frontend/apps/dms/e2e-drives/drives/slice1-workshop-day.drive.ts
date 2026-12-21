@@ -206,6 +206,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
 
   await step(page, testInfo, 'Er setzt «Rechnungsbereit»: das Paket ist gespeichert und zeigt das Total des Auftrags', async () => {
     // KAN-1173: the header's «Rechnungsbereit» runs the tab's button.
+    await expect(mainButton).toHaveText('Rechnungsbereit')
     await mainButton.click()
     const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
     await expect(confirm.getByText(`Das Paket über ${orderTotal} wird erstellt.`, { exact: false })).toBeVisible()
@@ -224,7 +225,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await expect(badges.getByText('Abholbereit', { exact: true })).toBeVisible()
     // KAN-1173: the next step is the handover; «Antwort erfassen» is no longer in the header.
     await expect(mainButton).toHaveText('Fahrzeug übergeben')
-    await expect(orderHeader(main).button('Antwort erfassen')).toHaveCount(0)
+    await expect(main.getByRole('button', { name: 'Antwort erfassen' })).toHaveCount(0)
   })
 })
 

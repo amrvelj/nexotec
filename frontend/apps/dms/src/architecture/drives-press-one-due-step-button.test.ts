@@ -17,13 +17,21 @@ import type { DueStep } from '../modules/aftersales/serviceOrderDueStep'
 //
 // A drive presses one on purpose: the header's (`e2e-drives/support/orderHeader.ts`, the filled
 // button with its text asserted, or a header button by name), the tab's by its test id, or a
-// dialog's (a dialog's buttons are scoped to the dialog). Refused: `main.`, `page.` or
-// `page.getByRole('main').` followed by `getByRole('button', { name })` where that name would match
-// a due step's label — any quoting, with or without `exact`, or a pattern. A count of none
+// dialog's (a dialog's buttons are scoped to the dialog, and a dialog carries the same names, so
+// the guard cannot refuse every receiver as KAN-1272's did). Refused: `getByRole('button', { name })`
+// on a whole page — `page` or any other window the drives' `test` provides (read from
+// `support/drive.ts`), that window's `getByRole('main')` or `locator('main')`, `main`, or a name
+// the file gives such a lookup — where the name would match a due step's label: any quoting, with
+// or without `exact`, a pattern, spaces as Playwright normalises them. A count of none
 // (`toHaveCount(0)`) asserts absence in the whole page and stays allowed.
+//
+// What it does not see: a name that is no literal (`{ name }`, `new RegExp(…)`), a button found by
+// its text (`getByText`, `hasText`), and a whole page reached through a name it cannot follow
+// (a window passed on under another name). The review reads those.
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DRIVES = join(HERE, '..', '..', 'e2e-drives', 'drives')
+const SUPPORT = join(HERE, '..', '..', 'e2e-drives', 'support')
 const PAGE = join(HERE, '..', 'modules', 'aftersales', 'pages', 'ServiceOrderDetailPage.tsx')
 const LOCALES = join(HERE, '..', 'i18n', 'locales', 'de')
 
@@ -49,10 +57,33 @@ function german(key: string): string {
 
 const LABELS = Object.values(DUE_STEP_LABEL_KEYS).map(german)
 
-// The receiver (`main`, `page`, `page.getByRole('main')`), then `.getByRole('button', { … })`.
-const BUTTON_IN_PAGE =
-  /(?<![\w.)])(?:main|page|page\.getByRole\(\s*['"`]main['"`]\s*\))\s*\.getByRole\(\s*['"`]button['"`]\s*,\s*\{([^}]*)\}\s*\)/g
+/** The windows the drives' `test` provides: `page` and each `Page` of its `base.extend<{ … }>`. */
+export function windowsOf(driveSupport: string): string[] {
+  const declared = /base\.extend<\{([^}]*)\}>/.exec(driveSupport)?.[1] ?? ''
+  return ['page', ...[...declared.matchAll(/(\w+)\s*:\s*Page\b/g)].map((m) => m[1])]
+}
+
+const WINDOWS = windowsOf(readFileSync(join(SUPPORT, 'drive.ts'), 'utf8'))
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** A window's main region: `<window>.getByRole('main'…)` or `<window>.locator('main')`. */
+function mainOf(windows: string[]): string {
+  const window = `(?:${windows.map(escape).join('|')})`
+  return `${window}\\s*\\.\\s*(?:getByRole\\(\\s*['"\`]main['"\`][^)]*\\)|locator\\(\\s*['"\`]main['"\`]\\s*\\))`
+}
+
+/** Every receiver in this source that is a whole page: the windows, their main region, `main`, and
+ *  a name the source gives to one of these (`const desk = colleague.getByRole('main')`). */
+function wholePages(source: string, windows: string[]): string {
+  const direct = [mainOf(windows), ...windows.map(escape), 'main']
+  const named = new RegExp(`(?:const|let)\\s+(\\w+)\\s*=\\s*(?:${direct.join('|')})\\s*(?:[;\\n])`, 'g')
+  const aliases = [...source.matchAll(named)].map((m) => m[1])
+  return `(?:${[...direct, ...aliases.map(escape)].join('|')})`
+}
+
 const STRING_NAME = /name:\s*(['"`])((?:(?!\1).)*)\1/
+/** Playwright's accessible names compare with spaces collapsed and trimmed. */
+const normalised = (text: string) => text.replace(/\s+/g, ' ').trim()
 const PATTERN_NAME = /name:\s*\/((?:\\.|[^/\\])+)\/([a-z]*)/
 const EXACT = /exact:\s*true/
 
@@ -66,15 +97,20 @@ function matchesDueStep(options: string): string | null {
   }
   const text = STRING_NAME.exec(options)
   if (!text) return null
-  const name = text[2]
+  const name = normalised(text[2])
   const exact = EXACT.test(options)
   return LABELS.find((label) => (exact ? label === name : label.toLowerCase().includes(name.toLowerCase()))) ?? null
 }
 
 /** Each refused locator in a drive's source, as `<label>: <the locator's text>`. */
-export function ambiguousPresses(source: string): string[] {
+export function ambiguousPresses(source: string, windows: string[] = WINDOWS): string[] {
   const found: string[] = []
-  for (const match of source.matchAll(BUTTON_IN_PAGE)) {
+  // The receiver, not the tail of a longer name or call, then `.getByRole('button', { … })`.
+  const buttonInPage = new RegExp(
+    `(?<![\\w.)])${wholePages(source, windows)}\\s*\\.getByRole\\(\\s*['"\`]button['"\`]\\s*,\\s*\\{([^}]*)\\}\\s*\\)`,
+    'g',
+  )
+  for (const match of source.matchAll(buttonInPage)) {
     const label = matchesDueStep(match[1])
     if (label === null) continue
     const after = source.slice((match.index ?? 0) + match[0].length)
@@ -85,10 +121,14 @@ export function ambiguousPresses(source: string): string[] {
 }
 
 describe('drives press one due-step button on purpose (KAN-1272, KAN-1277)', () => {
-  const files = readdirSync(DRIVES).filter((name) => name.endsWith('.drive.ts'))
+  const files = [
+    ...readdirSync(DRIVES).filter((name) => name.endsWith('.drive.ts')).map((name) => join(DRIVES, name)),
+    ...readdirSync(SUPPORT).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts')).map((name) => join(SUPPORT, name)),
+  ]
 
-  it('finds the drives', () => {
-    expect(files.length).toBeGreaterThan(0)
+  it('finds the drives and the windows their test provides', () => {
+    expect(files.some((file) => file.endsWith('.drive.ts'))).toBe(true)
+    expect(WINDOWS).toEqual(['page', 'phone', 'colleague'])
   })
 
   it('names the labels the order header gives its due steps', () => {
@@ -98,7 +138,7 @@ describe('drives press one due-step button on purpose (KAN-1272, KAN-1277)', () 
   })
 
   it('no drive looks for one of them by its name in the whole page', () => {
-    const offenders = files.flatMap((name) => ambiguousPresses(readFileSync(join(DRIVES, name), 'utf8')).map((press) => `${name} · ${press}`))
+    const offenders = files.flatMap((file) => ambiguousPresses(readFileSync(file, 'utf8')).map((press) => `${file.split('e2e-drives/')[1]} · ${press}`))
     expect(offenders).toEqual([])
   })
 
@@ -111,6 +151,12 @@ describe('drives press one due-step button on purpose (KAN-1272, KAN-1277)', () 
       `main.getByRole('button', { name: /^Rechnungs/ })`,
       `main.getByRole('button', { name: 'antwort' })`,
       `main.getByRole('button', { name: 'Fahrzeug' })`,
+      `colleague.getByRole('button', { name: 'Qualitätskontrolle' })`,
+      `phone.getByRole('button', { name: 'Rechnungsbereit' })`,
+      `page.locator('main').getByRole('button', { name: 'Fahrzeug übergeben' })`,
+      `colleague.getByRole('main', {}).getByRole('button', { name: 'Antwort erfassen' })`,
+      `const desk = colleague.getByRole('main')\nawait desk.getByRole('button', { name: 'Rechnungsbereit' }).click()`,
+      `main.getByRole('button', { name: '  Fahrzeug  ist da ', exact: true })`,
     ]
     for (const source of refused) expect(ambiguousPresses(source), source).toHaveLength(1)
     const allowed = [
