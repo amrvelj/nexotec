@@ -1,6 +1,7 @@
 import { Alert, Button, Group, SegmentedControl, Stack, Text, Title } from '@mantine/core'
 import { PencilRuler } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { StickyActionFooter } from '@nexotec/ui-kit'
 import { CatalogueBrowseGrid } from '../catalogue/CatalogueBrowseGrid'
 import { IdentificationPanel, type IdentifiedStart } from './IdentificationPanel'
 import { configuratorModeOptions, type ConfiguratorMode } from '../../configurationOptions'
@@ -38,7 +39,9 @@ export function ConfiguratorFindPhase({
 }: ConfiguratorFindPhaseProps) {
   const { t } = useTranslation()
   return (
-    <Stack gap="lg" p="xl" maw={1100} mx="auto">
+    // ADR-378: the same process as phase 2, so its way out sits in the same bar, at the left
+    // (KAN-1208); finding the car is no act of its own, so the bar has no main action here.
+    <Stack gap="lg" p="xl" maw={1100} mx="auto" style={{ minHeight: '100%' }}>
       <Title order={3}>{t('configurator.find.title')}</Title>
 
       {allowedModes.length > 1 && (
@@ -83,11 +86,13 @@ export function ConfiguratorFindPhase({
       </Text>
       <CatalogueBrowseGrid mode={mode} onSelectVariant={startFromVariant} />
 
-      <Group justify="flex-end">
-        <Button variant="default" onClick={onClose}>
-          {t('common.cancel')}
-        </Button>
-      </Group>
+      <StickyActionFooter
+        exitAction={
+          <Button variant="subtle" onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+        }
+      />
     </Stack>
   )
 }

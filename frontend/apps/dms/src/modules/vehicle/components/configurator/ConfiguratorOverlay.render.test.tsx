@@ -280,13 +280,10 @@ describe('ConfiguratorOverlay', () => {
     // Anto, 2026-10-12 — nothing is sent until all five coded fields are
     // picked: the API refuses a manual create without them.
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.saveNew') }))
-    expect(
-      await screen.findByText(
-        i18n.t('configurator.spec.codedRequiredSaveError', {
-          fields: CODED_FIELDS.map((f) => i18n.t(f.labelKey)).join(', '),
-        }),
-      ),
-    ).toBeInTheDocument()
+    // KAN-1208: the process bar names them in red, as an alert.
+    expect(await within(document.querySelector<HTMLElement>('[data-process-bar]')!).findByRole('alert')).toHaveTextContent(
+      i18n.t('configurator.processBar.missing', { fields: CODED_FIELDS.map((f) => i18n.t(f.labelKey)).join(', ') }),
+    )
     expect(ctx.posted()).toHaveLength(0)
 
     await pickCodedFields()
