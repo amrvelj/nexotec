@@ -6,7 +6,7 @@ import { purple, radius, semantic, slate, slate25, white } from "../tokens";
 /**
  * KAN-809 (ADR: the kit's resource day grid) — one day as rows of resources
  * against a time axis: the planner's PL1. The kit draws, the caller decides:
- * every string arrives through props (the kit ships none, ui-i18n.md), every
+ * every string arrives through props (the kit ships none, ui-i18n-kit.md), every
  * time is a minute of the local day (0 = midnight; the caller converts its
  * instants), and what a click on an item does is the caller's.
  *

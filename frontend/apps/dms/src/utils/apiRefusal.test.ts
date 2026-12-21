@@ -404,15 +404,21 @@ describe('the blocking-condition banner knows every field the API names', () => 
   it('has a sentence for each field listing_conditions.py names a condition by', () => {
     const here = dirname(fileURLToPath(import.meta.url))
     const publishing = readFileSync(join(here, '..', '..', '..', '..', '..', 'app', 'inventory', 'services', 'listing_conditions.py'), 'utf-8')
-    const banner = readFileSync(join(here, '..', 'modules', 'stock', 'components', 'stock-detail', 'BlockingConditionBanner.tsx'), 'utf-8')
+    // KAN-1265 PR 2: the list moved out of BlockingConditionBanner.tsx; the banner and the car
+    // page's open points both read it here.
+    const banner = readFileSync(join(here, '..', 'modules', 'stock', 'components', 'stock-detail', 'blockingConditionText.ts'), 'utf-8')
     const named = [...publishing.matchAll(/BlockingCondition\(\s*field="([^"]+)"/g)].map((m) => m[1])
     const known = banner.match(/const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? ''
     expect(named.length).toBeGreaterThan(0)
+    expect(known, 'blockingConditionText.ts declares BLOCKING_FIELDS as this test reads it').not.toBe('')
     expect(named.filter((field) => !known.includes(`'${field}'`))).toEqual([])
     for (const field of named) {
       for (const [lang, bundle] of Object.entries({ de, en, fr, it: it_ })) {
         const sentence = (bundle.stockDetail.publishing.blockingCondition as Record<string, string>)[field]
         expect(typeof sentence, `${lang}: ${field}`).toBe('string')
+        // KAN-1265 PR 2: the car page's open points name each field on a chip, in the board's words.
+        const label = (bundle.stockDetail.openPoints.notPublished.field as Record<string, string>)[field]
+        expect(typeof label, `${lang}: ${field} (chip label)`).toBe('string')
       }
     }
   })
