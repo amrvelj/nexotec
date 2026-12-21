@@ -67,7 +67,7 @@
     "columns": "Colonne",
     "ownViews": {
       "actions": "Azioni per «{{name}}»",
-      "defaultView": "Vista predefinita",
+      "defaultName": "{{name}}, vista predefinita",
       "setDefault": "Imposta come predefinita",
       "unsetDefault": "Rimuovi come predefinita",
       "delete": "Elimina",

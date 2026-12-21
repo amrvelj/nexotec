@@ -238,9 +238,9 @@ describe("kit components show none of their former English defaults (KAN-364)", 
         />
       </MantineProvider>,
     );
-    expect(screen.getByRole("img", { name: "Vue par défaut" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mes occasions, vue par défaut, 7" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions pour « Mes occasions »" }));
-    expect(await screen.findByRole("button", { name: "Retirer le défaut" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ne plus utiliser par défaut" })).toBeInTheDocument();
     expect(englishLeft()).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Supprimer" }));
     expect(await screen.findByText("Supprimer la vue « Mes occasions » ?")).toBeInTheDocument();

@@ -66,9 +66,9 @@
     "columns": "Spalten",
     "ownViews": {
       "actions": "Aktionen für «{{name}}»",
-      "defaultView": "Standardansicht",
+      "defaultName": "{{name}}, Standardansicht",
       "setDefault": "Als Standard",
-      "unsetDefault": "Standard aufheben",
+      "unsetDefault": "Als Standard entfernen",
       "delete": "Löschen",
       "deleteQuestion": "Ansicht «{{name}}» löschen?"
     }

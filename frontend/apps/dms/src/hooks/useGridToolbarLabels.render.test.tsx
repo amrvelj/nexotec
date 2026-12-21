@@ -51,16 +51,16 @@ describe('useGridToolbarLabels (KAN-1204)', () => {
   it("KAN-1284: a user's own views, in the drawing's words, in all four languages", async () => {
     await i18n.loadLanguages(['fr', 'it', 'en'])
     const expected: Record<string, string[]> = {
-      de: ['Ansicht speichern', 'Name der Ansicht', 'Speichern', 'Aktionen für «Meine Occasionen»', 'Standardansicht', 'Als Standard', 'Standard aufheben', 'Löschen', 'Ansicht «Meine Occasionen» löschen?', 'Abbrechen'],
-      fr: ['Enregistrer la vue', 'Nom de la vue', 'Enregistrer', 'Actions pour « Meine Occasionen »', 'Vue par défaut', 'Par défaut', 'Retirer le défaut', 'Supprimer', 'Supprimer la vue « Meine Occasionen » ?', 'Annuler'],
-      it: ['Salva vista', 'Nome della vista', 'Salva', 'Azioni per «Meine Occasionen»', 'Vista predefinita', 'Imposta come predefinita', 'Rimuovi come predefinita', 'Elimina', 'Eliminare la vista «Meine Occasionen»?', 'Annulla'],
-      en: ['Save view', 'View name', 'Save', 'Actions for “Meine Occasionen”', 'Default view', 'Make default', 'Remove as default', 'Delete', 'Delete view “Meine Occasionen”?', 'Cancel'],
+      de: ['Ansicht speichern', 'Name der Ansicht', 'Speichern', 'Aktionen für «Meine Occasionen»', 'Meine Occasionen, Standardansicht', 'Als Standard', 'Als Standard entfernen', 'Löschen', 'Ansicht «Meine Occasionen» löschen?', 'Abbrechen'],
+      fr: ['Enregistrer la vue', 'Nom de la vue', 'Enregistrer', 'Actions pour « Meine Occasionen »', 'Meine Occasionen, vue par défaut', 'Définir par défaut', 'Ne plus utiliser par défaut', 'Supprimer', 'Supprimer la vue « Meine Occasionen » ?', 'Annuler'],
+      it: ['Salva vista', 'Nome della vista', 'Salva', 'Azioni per «Meine Occasionen»', 'Meine Occasionen, vista predefinita', 'Imposta come predefinita', 'Rimuovi come predefinita', 'Elimina', 'Eliminare la vista «Meine Occasionen»?', 'Annulla'],
+      en: ['Save view', 'View name', 'Save', 'Actions for “Meine Occasionen”', 'Meine Occasionen, default view', 'Set as default', 'Remove as default', 'Delete', 'Delete view “Meine Occasionen”?', 'Cancel'],
     }
     for (const [lng, words] of Object.entries(expected)) {
       await i18n.changeLanguage(lng)
       const O = labels().ownViews
       const name = 'Meine Occasionen'
-      expect([O.saveView, O.namePlaceholder, O.save, O.actions(name), O.defaultView, O.setDefault, O.unsetDefault, O.delete, O.deleteQuestion(name), O.cancel], lng).toEqual(words)
+      expect([O.saveView, O.namePlaceholder, O.save, O.actions(name), O.defaultName(name), O.setDefault, O.unsetDefault, O.delete, O.deleteQuestion(name), O.cancel], lng).toEqual(words)
     }
   })
 })

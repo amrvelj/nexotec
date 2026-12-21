@@ -32,7 +32,7 @@ export function useGridToolbarLabels(): GridToolbarLabels {
         namePlaceholder: t('common.viewsAndFilters.savePlaceholder'),
         save: t('common.save'),
         actions: (name: string) => t('common.gridToolbar.ownViews.actions', { name }),
-        defaultView: t('common.gridToolbar.ownViews.defaultView'),
+        defaultName: (name: string) => t('common.gridToolbar.ownViews.defaultName', { name }),
         setDefault: t('common.gridToolbar.ownViews.setDefault'),
         unsetDefault: t('common.gridToolbar.ownViews.unsetDefault'),
         delete: t('common.gridToolbar.ownViews.delete'),

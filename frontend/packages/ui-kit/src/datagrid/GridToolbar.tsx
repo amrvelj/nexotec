@@ -41,8 +41,8 @@ export interface GridToolbarOwnViewLabels {
   save: string;
   /** The «⋯» of an own tab, read out — «Aktionen für «Meine Occasionen»». */
   actions: (name: string) => string;
-  /** The ★'s accessible name — «Standardansicht». */
-  defaultView: string;
+  /** The default own tab, read out: its name and that it is the default — «Meine Occasionen, Standardansicht» (the ★ itself is silent). */
+  defaultName: (name: string) => string;
   setDefault: string;
   unsetDefault: string;
   delete: string;
@@ -153,6 +153,11 @@ export function GridToolbar({
   labels: L,
 }: GridToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  // After a deleted view's tab is gone (the next frame), the first tab takes the focus (KAN-1284).
+  const focusFirstTab = useCallback(() => {
+    requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLButtonElement>("[data-view-tab]")?.focus());
+  }, []);
   // The search box, not the bare field inside it, wears the focus ring (as the prototype's
   // `.gsearch:focus-within`): white while focused, the kit's ring around the whole box.
   const [searchFocused, setSearchFocused] = useState(false);
@@ -189,11 +194,11 @@ export function GridToolbar({
         backgroundColor: white,
       }}
     >
-      <div role="group" aria-label={L.views} style={{ display: "flex", flexWrap: "wrap", flex: "1 1 auto", minWidth: 0 }}>
+      <div ref={tabsRef} role="group" aria-label={L.views} style={{ display: "flex", flexWrap: "wrap", flex: "1 1 auto", minWidth: 0 }}>
         {views.map((view) => (
           <span key={view.id} style={{ display: "inline-flex", alignItems: "center", marginRight: 16 }}>
             <ViewTab view={view} active={view.id === activeViewId} onSelect={() => onSelectView(view.id)} labels={L} />
-            {ownViews && view.own && <OwnViewMenu view={view} ownViews={ownViews} labels={L.ownViews} />}
+            {ownViews && view.own && <OwnViewMenu view={view} ownViews={ownViews} labels={L.ownViews} afterDelete={focusFirstTab} />}
           </span>
         ))}
         {ownViews && <SaveViewButton onSave={ownViews.onSave} labels={L.ownViews} />}
@@ -274,12 +279,13 @@ export function GridToolbar({
 function ViewTab({ view, active, onSelect, labels: L }: { view: GridToolbarView; active: boolean; onSelect: () => void; labels: GridToolbarLabels }) {
   const count =
     view.count === undefined || view.count === null ? null : `${view.countIsEstimate ? "≥ " : ""}${formatNumber(view.count)}`;
+  const name = view.own && view.isDefault ? L.ownViews.defaultName(view.label) : null;
   return (
     <button
       type="button"
       data-view-tab={view.id}
       aria-pressed={active}
-      aria-label={count === null ? undefined : L.viewWithCount(view.label, count)}
+      aria-label={count === null ? (name ?? undefined) : L.viewWithCount(name ?? view.label, count)}
       onClick={onSelect}
       style={{
         display: "inline-flex",
@@ -300,8 +306,7 @@ function ViewTab({ view, active, onSelect, labels: L }: { view: GridToolbarView;
       {view.own && view.isDefault && (
         <Star
           size={12}
-          role="img"
-          aria-label={L.ownViews.defaultView}
+          aria-hidden="true"
           fill={semantic.warning.text}
           color={semantic.warning.text}
           style={{ marginRight: 4, flexShrink: 0 }}
@@ -384,7 +389,18 @@ function SaveViewButton({ onSave, labels: L }: { onSave: (name: string) => void;
 }
 
 /** The «⋯» right after an own tab (KAN-1284): «Als Standard» and «Löschen», which asks first. */
-function OwnViewMenu({ view, ownViews, labels: L }: { view: GridToolbarView; ownViews: GridToolbarOwnViews; labels: GridToolbarOwnViewLabels }) {
+function OwnViewMenu({
+  view,
+  ownViews,
+  labels: L,
+  afterDelete,
+}: {
+  view: GridToolbarView;
+  ownViews: GridToolbarOwnViews;
+  labels: GridToolbarOwnViewLabels;
+  /** The tab and this «⋯» go away with the view: focus goes back to the tabs, not to the page. */
+  afterDelete: () => void;
+}) {
   const [opened, setOpened] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -438,15 +454,16 @@ function OwnViewMenu({ view, ownViews, labels: L }: { view: GridToolbarView; own
           <div style={{ padding: 4 }}>
             <div style={{ fontSize: 13, color: slate[8], marginBottom: spacing.sm }}>{L.deleteQuestion(view.label)}</div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: spacing.xs }}>
-              <button type="button" onClick={close} style={{ ...toolbarButtonStyle(false), height: 28 }}>
+              {/* The safe answer takes the focus: Enter twice on «Löschen» never deletes. */}
+              <button type="button" autoFocus onClick={close} style={{ ...toolbarButtonStyle(false), height: 28 }}>
                 {L.cancel}
               </button>
               <button
                 type="button"
-                autoFocus
                 onClick={() => {
                   close();
                   ownViews.onDelete(view.id);
+                  afterDelete();
                 }}
                 style={{ ...toolbarButtonStyle(false), height: 28, color: semantic.destructive.text, borderColor: semantic.destructive.border }}
               >

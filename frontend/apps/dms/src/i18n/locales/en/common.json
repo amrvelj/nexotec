@@ -66,8 +66,8 @@
     "columns": "Columns",
     "ownViews": {
       "actions": "Actions for “{{name}}”",
-      "defaultView": "Default view",
-      "setDefault": "Make default",
+      "defaultName": "{{name}}, default view",
+      "setDefault": "Set as default",
       "unsetDefault": "Remove as default",
       "delete": "Delete",
       "deleteQuestion": "Delete view “{{name}}”?"

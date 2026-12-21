@@ -67,9 +67,9 @@
     "columns": "Colonnes",
     "ownViews": {
       "actions": "Actions pour « {{name}} »",
-      "defaultView": "Vue par défaut",
-      "setDefault": "Par défaut",
-      "unsetDefault": "Retirer le défaut",
+      "defaultName": "{{name}}, vue par défaut",
+      "setDefault": "Définir par défaut",
+      "unsetDefault": "Ne plus utiliser par défaut",
       "delete": "Supprimer",
       "deleteQuestion": "Supprimer la vue « {{name}} » ?"
     }
