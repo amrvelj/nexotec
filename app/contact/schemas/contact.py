@@ -132,12 +132,11 @@ _MAX_CONTACT_GROUPS = 20
 
 
 def _normalise_roles(value: list[ContactRole]) -> list[ContactRole]:
-    """KAN-464: a contact holds at least one role, each once (sorted)."""
+    """KAN-464: each role once (sorted). KAN-1280 (ADR-380 (4); Anto,
+    2026-12-21, A): a contact may hold none — a private seller in a purchase
+    is neither a customer nor a supplier."""
 
-    roles = sorted(set(value), key=lambda role: role.value)
-    if not roles:
-        raise ValueError("A contact holds at least one role.")
-    return roles
+    return sorted(set(value), key=lambda role: role.value)
 
 
 def _normalise_contact_groups(value: list[str]) -> list[str]:
@@ -438,8 +437,9 @@ class ContactCreate(CamelModel):
     next_follow_up: dt.date | None = None
     tags: list[str] = Field(default_factory=list)
     contact_groups: list[str] = Field(default_factory=list)
-    # KAN-464: the roles the new contact holds — at least one. Left out, it
-    # is a contact, as every create before roles was (no writer changes).
+    # KAN-464: the roles the new contact holds; KAN-1280: none is allowed.
+    # Left out, it is a customer, as every create before roles was (no
+    # writer changes).
     roles: list[ContactRole] = Field(default_factory=lambda: [ContactRole.CUSTOMER])
     notes: str | None = None
 
@@ -604,7 +604,8 @@ class ContactUpdate(CamelModel):
     # `contact_group_not_enabled`, leaving one out 422 `contact_group_read_only`.
     contact_groups: list[str] | None = None
     # KAN-464: the full set of the contact's roles (full replace, like
-    # `tags`), at least one; `null` is refused. Taking the `contact` role
+    # `tags`); KAN-1280: `[]` leaves the contact with none, `null` is
+    # refused (it names no set). Taking the `contact` role
     # away closes its fields (Q1): see services/roles.py.
     roles: list[ContactRole] | None = None
     notes: str | None = None
@@ -630,9 +631,9 @@ class ContactUpdate(CamelModel):
     @field_validator("roles")
     @classmethod
     def _clean_roles(cls, value: list[ContactRole] | None) -> list[ContactRole]:
-        # An explicit null would leave a contact with no role.
+        # An explicit null names no set of roles; `[]` is the empty one.
         if value is None:
-            raise ValueError("roles cannot be cleared — a contact holds at least one role.")
+            raise ValueError("roles cannot be null — send [] for a contact with no role.")
         return _normalise_roles(value)
 
     @field_validator(
