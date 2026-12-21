@@ -98,7 +98,8 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     renderTab('details')
 
     await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
-    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') }))
+    // The purchase card's button; the open point «Nicht eingekauft» above the tabs carries the same step (KAN-1265).
+    await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).at(-1)!)
     const dialog = await screen.findByRole('dialog')
     // The first match: the VAT-registered checkbox's label starts with the supplier's.
     const field = (key: string) =>
@@ -120,7 +121,8 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     renderTab('details')
 
     await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
-    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') }))
+    // The purchase card's button; the open point «Nicht eingekauft» above the tabs carries the same step (KAN-1265).
+    await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).at(-1)!)
     const dialog = await screen.findByRole('dialog')
     const field = (key: string) =>
       within(dialog).getAllByLabelText<HTMLInputElement>(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
