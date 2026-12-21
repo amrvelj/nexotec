@@ -77,10 +77,11 @@ describe('StockDetailPage — a car that has left stock (KAN-262)', () => {
     expect(await screen.findByText(new RegExp(LEFT_STOCK.de.reason))).toBeInTheDocument()
   })
 
-  it('a car still in stock keeps its lifecycle and reservation badges', async () => {
-    renderItem({ ...ITEM, leftStockAt: null })
+  // KAN-1265: the car page's purchase badge («Eingekauft») took the lifecycle badge's place.
+  it('a car still in stock keeps its purchase and reservation badges', async () => {
+    renderItem({ ...ITEM, leftStockAt: null, purchaseDate: '2026-03-02' })
 
-    expect(await screen.findByText(i18n.t('stockEnums.lifecycleStatus.in_stock'))).toBeInTheDocument()
+    expect(await screen.findByText(i18n.t('stockDetail.hero.state.bought'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('stockEnums.reservationState.none'))).toBeInTheDocument()
     expect(screen.queryByText(/Bestand verlassen am/)).not.toBeInTheDocument()
   })

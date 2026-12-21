@@ -61,7 +61,8 @@ describe('StockDetailPage — the Kontrollschild in the header (KAN-1129)', () =
   it('shows no plate for a car without one', async () => {
     renderItem({ ...ITEM, plate: null })
 
-    expect(await screen.findByText(i18n.t('stockEnums.lifecycleStatus.in_stock'))).toBeInTheDocument()
+    // KAN-1265: the header's badges are the car page's (CarBadges), drawn once the car has loaded.
+    expect(await screen.findByTestId('car-badges')).toHaveTextContent(i18n.t('stockEnums.reservationState.none'))
     expect(screen.queryByTestId('stock-header-plate')).toBeNull()
   })
 })
