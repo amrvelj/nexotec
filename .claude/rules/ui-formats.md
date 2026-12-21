@@ -12,7 +12,7 @@ paths:
   - "frontend/apps/dms/src/architecture/no-utc-calendar-day*"
   - "frontend/apps/dms/src/architecture/no-locale-number-format*"
 ---
-<!-- Maintainer note. ADR-076. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
+<!-- Maintainer note. ADR-076. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Money, numbers and dates on screen
 
@@ -28,7 +28,9 @@ paths:
 - **A date-only value** (a backend `dt.date`: birth date, purchase date, first registration, a
   plate's validity …) names a calendar day and renders through `formatDateOnly`; `formatDate` and
   `formatDateTime` are for timestamps, rendered in the browser's zone; a screen that must show the
-  Betrieb's own day (the planner, KAN-809) uses `wallClockIn(instant, timeZone)` (`utils/format.ts`).
+  Betrieb's own day (the planner, KAN-809) uses `wallClockIn(instant, timeZone)` (`utils/format.ts`). `formatDateTime` writes the UI/UX Specification's
+  «dd.MM.yyyy HH:mm» in every language, never Intl's joined form (KAN-1214; `utils/formatDateTime.kan1214.test.ts`); the
+  planner's and the workshop clock's own day use `zurichDateTime`.
   `src/architecture/date-only-fields-format.test.ts` judges a field by its name (`…Date`, `…Since`,
   `…FollowUp`, `expectedDelivery`, `vehicleFirstRegistration`) inside `formatDate`/`formatDateTime`,
   in ContactsListPage's `date('…', …)` helper, as a raw JSX child and as a grid cell returning the

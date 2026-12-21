@@ -282,7 +282,7 @@ describe('the suppliers — saving the current view (KAN-1181)', () => {
 })
 
 describe('the suppliers — the row menu (FR-UI-05, KAN-947)', () => {
-  it('holds «Öffnen», «Kontakt öffnen», then «In neuem Tab öffnen» and «Link kopieren»; the new tab opens the supplier', async () => {
+  it('holds «Öffnen», then «In neuem Tab öffnen» and «Link kopieren», then «Kontakt öffnen»; the new tab opens the supplier', async () => {
     const user = userEvent.setup()
     installFakeBackend([{ method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) }])
     renderList()

@@ -142,7 +142,8 @@ export interface DataGridProps<T> {
    * screen's overflow render from the identical definition. */
   rowActions?: (row: T) => RowMenuGroups;
   /** § FR-UI-05 (KAN-947) — given with `rowHref` and `rowActions`, every row menu's navigate group
-   * ends in «In neuem Tab öffnen» and «Link kopieren» for the row's `rowHref`. A grid adopts
+   * gains «In neuem Tab öffnen» and «Link kopieren» for the row's `rowHref`, straight after the
+   * grid's own first navigate item («Öffnen»; `RowMenu`). A grid adopts
    * them by passing the labels (`useRowMenuLinkLabels`). */
   rowMenuLinkLabels?: RowMenuLinkLabels;
   /** Activate a row by click or Enter — distinct from `rowHref`

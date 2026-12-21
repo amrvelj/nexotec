@@ -7,7 +7,7 @@ paths:
   - "scripts/backfill_valuation_contact_from_signed_contract.py"
 ---
 <!-- Maintainer note. Rule 10; ADR-066, ADR-074, ADR-107; KAN-928. Split out of valuation-trade-in.md by KAN-1044
-(drift audit 2026-12-07) for the full-stack sales scenario's byte budget. Last verified against main@ddd3bda (2026-12-07). -->
+(drift audit 2026-12-07) for the full-stack sales scenario's byte budget. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Trade-in reconciliation
 

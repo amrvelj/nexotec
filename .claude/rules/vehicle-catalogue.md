@@ -33,10 +33,11 @@ paths:
   - "frontend/apps/dms/src/modules/vehicle/components/MappingGapsQueue.tsx"
   - "tests/vehicle/test_kan98*.py"
   - "tests/vehicle/test_kan931_*.py"
+  - "tests/vehicle/test_kan461_catalogue_grid.py"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-013 as amended by ADR-075,
 ADR-042, ADR-044, ADR-072, ADR-111, ADR-112, ADR-123 and the identAPI test agreement's single-lookup
-rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@ddd3bda (2026-12-07). -->
+rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@e3ef324 (2026-12-21). -->
 
 # The catalogue: master data, browse, details, codes
 
@@ -93,7 +94,7 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
 - Filters on the tree's raw codes: a canonical code via `ProviderCodeMap` (unmapped = 422; an unknown
   facet code is a gap, not offered); free text over model and version. Since KAN-461 PR-4d every grid column
   sorts and filters over the tree through the list-query layer (`catalogue_grid.py`, `sort` and `filter=`;
-  `ui-grid-filters.md`); the older per-field `…Min`/`…Max` and coded parameters are retired (KAN-1250) —
+  ADR-391, `ui-grid-filters.md`); the older per-field `…Min`/`…Max` and coded parameters are retired (KAN-1250) —
   `filter=` is the one way, beside `q` and `yearMin`/`yearMax`. No CO₂, size class
   or euro norm (the tree has none); no «is not» on a coded field.
 - **States, never errors** (Anto): no connection → `notConfigured`, a 403 or `ident_basis` not

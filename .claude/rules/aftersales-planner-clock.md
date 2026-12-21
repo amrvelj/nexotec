@@ -11,7 +11,7 @@ paths:
 the order in the planner (KAN-812) and the technician's clock (KAN-814), summarising the Aftersales PRD
 page «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74,
 sections 3.3, 3.5, 3.8, 3.9. The slice page is binding; read the section behind a line before building.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Aftersales: the order in the planner, the clock
 
@@ -36,11 +36,12 @@ Last verified against main@ddd3bda (2026-12-07). -->
   …/no-show`, 409 `service_order_no_show_too_early` before the drop-off time, `…_car_here`, `…_already_marked`,
   `…_no_appointment`), ended by a new drop-off date, the reception or the cancellation (`no_shows.end_open`).
   «Verspätet», «Abholung gefährdet», «Abholung überfällig» and «fertig laut Plan» are worked out on read
-  (`appointment.marks`), never stored; D1's chips `arriving_today` and `pick_up_today` ask the times.
+  (`appointment.marks`), never stored; D1's chips (`service_order.CHIPS`; read the list there — `in_workshop` is every order whose stay has
+  not departed, any state, KAN-1248); `arriving_today` and `pick_up_today` ask the times.
 - **The clock (KAN-814, ADR-240; section 3.5, table 3.3; rulings 28, 46, 48; decisions 54, 56).**
   `service_order_clock`: order, job, position, the person (three-column pattern, refreshed by
   `aftersales.order_labels`), started, stopped, `stop_cause` (`by_person`, `next_start`, `position_done`,
-  `job_stopped`) and the **counted-time factor taken at the start** from `planning.public.person_of_user`
+  `job_stopped`, `added_at_desk`) and the **counted-time factor taken at the start** from `planning.public.person_of_user`
   (ruling 46; none → counted = clocked; `clocks.counted_minutes`). **One running clock per person and
   Betrieb**: the partial unique index `uq_service_order_clock_running_person`. `services/clocks.py`: start
   refuses a frozen order, a stopped job, a job not accepted, a text, a done position, a car not here (check

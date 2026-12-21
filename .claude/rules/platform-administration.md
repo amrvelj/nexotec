@@ -34,11 +34,14 @@ paths:
   - "frontend/apps/dms/src/components/publishing/**"
   - "frontend/apps/dms/src/components/dataExport/**"
   - "frontend/apps/dms/src/components/setup/**"
+  - "tests/platform/test_kan962_*.py"
+  - "tests/test_seed_test_betrieb_reset.py"
+  - "tests/architecture/test_test_dealership_archive_has_one_caller.py"
 ---
 <!-- Maintainer note. Dealer Administration D-A-01, D-A-06, D-A-21, D-A-34, D-A-38; ADR-156, ADR-165,
 ADR-174, ADR-175, ADR-180. Split out of platform-admin.md (and the status page out of
 platform-notifications.md) by KAN-751, 2026-11-18, for platform's `administration` sub-package
-(ADR-163) plus onboarding and the legal documents. Last verified against main@ddd3bda (2026-12-07). -->
+(ADR-163) plus onboarding and the legal documents. Last verified against main@e3ef324 (2026-12-21). -->
 
 # A Betrieb's lifecycle: onboarding, activation, copy, export, offboarding, status
 

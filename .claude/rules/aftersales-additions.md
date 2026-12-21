@@ -6,10 +6,12 @@ paths:
   - "app/aftersales/services/answers.py"
   - "tests/aftersales/test_kan1005_additions.py"
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/Additions*"
+  - "frontend/apps/dms/src/modules/aftersales/jobTitle.ts"
+  - "alembic/versions/aftersales/*_kan1005_additions.py"
 ---
 <!-- Maintainer note. KAN-1005 PR-6 (AS2-11 criteria 4–7); «Build slice 2 - parts, and the limit» v1.1, section 3.7
 https://app.notion.com/p/42b3e79334dd81feb743de0899e0f593; ruling 188 (D3 = A), Anto's D4 = B and follow-up A
-(2026-12-09); decision 166; ADR-332. Split out of aftersales.md (its byte budget). Last verified 2026-12-09. -->
+(2026-12-09); decision 166; ADR-332. Split out of aftersales.md (its byte budget). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Aftersales: the addition to an accepted job (KAN-1005 PR-6, ADR-332)
 

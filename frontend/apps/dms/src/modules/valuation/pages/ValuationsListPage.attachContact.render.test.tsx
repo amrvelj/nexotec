@@ -105,7 +105,7 @@ describe('ValuationsListPage — «Kontakt zuordnen» in the row menu (KAN-928)'
 })
 
 describe('ValuationsListPage — the row menu (FR-UI-05, KAN-947)', () => {
-  it('holds «Öffnen» and the detail\'s «Kontakt öffnen», «Fahrzeug öffnen», then «In neuem Tab öffnen» and «Link kopieren»', async () => {
+  it('holds «Öffnen», «In neuem Tab öffnen» and «Link kopieren», then the detail\'s «Kontakt öffnen» and «Fahrzeug öffnen»', async () => {
     const user = userEvent.setup()
     install({ contactId: 'c-9', contactLabel: 'Anna Keller', vehicleId: 'v-1' } as Partial<ValuationRead>)
     renderPage()

@@ -30,12 +30,13 @@ paths:
   - "tests/sales/test_kan928_contract_*.py"
   - "tests/sales/test_kan555_*.py"
   - "tests/sales/test_kan943_contract_*.py"
+  - "tests/sales/test_kan1176_*.py"
   - "app/finance/**"
 ---
 <!-- Maintainer note. PRD-Sales v2; ADR-046, ADR-050, ADR-052, ADR-347, ADR-361. Split out of sales.md by
 KAN-1138 (2026-12-15) for the full-stack sales scenario's budget: the rules only contract code (and Finance,
 which invoices contracts) needs. What binds offer code too (one live contract per offer, row locks, the
-pending/frozen contract, do-not-contact) stays in sales.md, which loads beside this file for every app/sales path. -->
+pending/frozen contract, do-not-contact) stays in sales.md, which loads beside this file for every app/sales path. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Sales: the contract's lifecycle
 
