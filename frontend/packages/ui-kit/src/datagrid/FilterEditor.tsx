@@ -363,10 +363,15 @@ function BoundsEditor({
   labels: FilterEditorLabels;
 }) {
   const [bounds, setBounds] = useState<[Bound, Bound]>(initial);
+  // Without a range (no `between`) a field holds one bound: typing one empties the other (ADR-102).
+  const [cleared, setCleared] = useState({ low: 0, high: 0 });
   const [low, high] = bounds;
   const inverted = low !== undefined && high !== undefined && low > high;
   const set = (which: "low" | "high", v: Bound) => {
-    const next: [Bound, Bound] = which === "low" ? [v, high] : [low, v];
+    const other = which === "low" ? "high" : "low";
+    const oneOnly = !conditions.between && v !== undefined && bounds[other === "low" ? 0 : 1] !== undefined;
+    const next: [Bound, Bound] = which === "low" ? [v, oneOnly ? undefined : high] : [oneOnly ? undefined : low, v];
+    if (oneOnly) setCleared((c) => ({ ...c, [other]: c[other] + 1 }));
     setBounds(next);
     if (next[0] !== undefined && next[1] !== undefined && next[0] > next[1]) return;
     onApply(next[0], next[1], which);
@@ -375,7 +380,7 @@ function BoundsEditor({
   const showHigh = Boolean(conditions.high || conditions.between);
   const input = (which: "low" | "high", label: string) =>
     kind === "date" ? (
-      <DayInput label={label} initial={which === "low" ? low : high} upper={which === "high"} onChange={(v) => set(which, v)} />
+      <DayInput key={`${which}-${cleared[which]}`} label={label} initial={which === "low" ? low : high} upper={which === "high"} onChange={(v) => set(which, v)} />
     ) : (
       <NumberBound field={field} label={label} value={which === "low" ? low : high} onChange={(v) => set(which, v)} />
     );
@@ -404,7 +409,11 @@ function BoundsEditor({
 function NumberBound({ field, label, value, onChange }: { field: FilterFieldDef; label: string; value: Bound; onChange: (v: Bound) => void }) {
   const shown = typeof value === "number" && Number.isFinite(value) ? value : "";
   const emit = (v: string | number) => onChange(typeof v === "number" && Number.isFinite(v) ? v : undefined);
-  const common = { "aria-label": label, placeholder: label, value: shown, onChange: emit, hideControls: true, size: "xs" as const, style: { flex: "1 1 0" } };
+  const on = shown !== "";
+  const common = {
+    "aria-label": label, placeholder: label, value: shown, onChange: emit, hideControls: true, size: "xs" as const,
+    style: { flex: "1 1 0" }, styles: { input: on ? { borderColor: purple[6] } : {} },
+  };
   return field.numberFormat === "chf" ? <ChfInput {...common} /> : <NumberInput {...common} thousandSeparator="'" decimalSeparator="." />;
 }
 

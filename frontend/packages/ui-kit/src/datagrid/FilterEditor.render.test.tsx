@@ -144,19 +144,30 @@ describe("FilterEditor — a number and a date: both bounds, «seulement les vid
     expect(last()).toMatchObject({ condition: "between", value: "2026-06-01", valueTo: "2026-06-30" });
   });
 
-  it("a field offers only its own bounds: no range without «between», a browser date's «ab» / «bis»", async () => {
+  it("a field without a range holds one bound: typing one empties the other (ADR-102)", async () => {
     const noRange: FilterFieldDef = { id: "y", label: "Année", type: "number", conditions: ["atLeast", "atMost"] };
     const last = host({ field: noRange });
     await userEvent.type(screen.getByLabelText("au moins"), "2019");
     await userEvent.type(screen.getByLabelText("au plus"), "2024");
     expect(last()).toMatchObject({ condition: "atMost", value: 2024 });
+    expect((screen.getByLabelText("au moins") as HTMLInputElement).value).toBe("");
+  });
+
+  it("a browser date's «ab» / «bis» (onOrAfter / onOrBefore), one at a time", async () => {
     const browser: FilterFieldDef = { id: "d", label: "Jour", type: "date", conditions: ["onOrAfter", "onOrBefore"] };
-    const last2 = host({ field: browser });
-    await userEvent.type(screen.getAllByLabelText("au moins").at(-1)!, "2026");
-    expect(last2()).toMatchObject({ condition: "onOrAfter", value: "2026-01-01" });
+    const last = host({ field: browser });
+    await userEvent.type(screen.getByLabelText("au moins"), "1.3.2026");
+    expect(last()).toMatchObject({ condition: "onOrAfter", value: "2026-03-01" });
+    await userEvent.type(screen.getByLabelText("au plus"), "30.6.2026");
+    expect(last()).toMatchObject({ condition: "onOrBefore", value: "2026-06-30" });
+    expect((screen.getByLabelText("au moins") as HTMLInputElement).value, "low box").toBe("");
+  });
+
+  it("a field with one bound shows that one only", () => {
     const atLeastOnly: FilterFieldDef = { id: "z", label: "km", type: "number", conditions: ["atLeast"] };
     host({ field: atLeastOnly });
-    expect(screen.getAllByLabelText("au plus")).toHaveLength(2);
+    expect(screen.getAllByLabelText("au moins")).toHaveLength(1);
+    expect(screen.queryByLabelText("au plus")).toBeNull();
   });
 
   it("a date takes dd.MM.yyyy or a year, and a half-typed day is not applied", () => {
