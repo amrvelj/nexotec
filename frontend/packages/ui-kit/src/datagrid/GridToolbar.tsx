@@ -94,8 +94,8 @@ const TOOLTIP_EVENTS = { hover: true, focus: true, touch: false };
  *
  * Row height offers compact and roomy: rows are one line at both (ADR-377 (6)), so roomy is the
  * `default` height and a stored `comfortable` reads as roomy. A user's own views are tabs after
- * the standard ones; saving, deleting or starring one is not on this line («Ansicht speichern»
- * is not ruled — KAN-1204, «Prototype and ticket»).
+ * the standard ones; saving, deleting or starring one is not on this line until KAN-1284 rules
+ * where they go (ADR-396 (4)). «Spalten» is the whole column chooser (ADR-396 (3)).
  */
 export function GridToolbar({
   views,
