@@ -147,6 +147,9 @@ class VariantsResult:
     # (amount, year) by variant id — shown where the stored variant has none
     # yet, never stored (the tree has no net/gross flag).
     tree_prices: dict[uuid.UUID, tuple[Decimal, int]] = field(default_factory=dict)
+    # KAN-1257 (Anto, 2026-12-21): the year each row ends as the grid filters and sorts it — its
+    # own end, else its generation's (KAN-989); None while still produced. Shown, never stored.
+    tree_end_years: dict[uuid.UUID, int | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -430,10 +433,12 @@ def browse_variants(
     masters = [catalogue_tree.to_master(row, brand=stored_brand, vehicle_kind_code=kind_code) for row in rows]
     variants = store_seen_variants(db, provider_code=provider.provider_code, masters=masters)
     prices = {variant.id: price for variant, row in zip(variants, rows, strict=True) if (price := catalogue_tree.latest_price(row))}
+    end_years = {variant.id: catalogue_tree.end_year(row) for variant, row in zip(variants, rows, strict=True)}
     db.commit()
     return VariantsResult(
         state=outcome.state, rows=variants, page=page,
         next_page=page + 1 if page * catalogue_tree.PAGE_SIZE < total else None, total=total, tree_prices=prices,
+        tree_end_years=end_years,
     )
 
 
