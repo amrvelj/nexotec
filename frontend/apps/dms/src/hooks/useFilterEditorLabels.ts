@@ -18,11 +18,13 @@ export function useFilterEditorLabels(): FilterEditorLabels {
         text: t('common.filterEditor.sortAscending.text'),
         number: t('common.filterEditor.sortAscending.number'),
         date: t('common.filterEditor.sortAscending.date'),
+        rank: t('common.filterEditor.sortAscending.rank'),
       },
       sortDescending: {
         text: t('common.filterEditor.sortDescending.text'),
         number: t('common.filterEditor.sortDescending.number'),
         date: t('common.filterEditor.sortDescending.date'),
+        rank: t('common.filterEditor.sortDescending.rank'),
       },
       values: t('common.filterEditor.values'),
       atLeast: t('common.filterEditor.atLeast'),
