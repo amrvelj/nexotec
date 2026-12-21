@@ -18,4 +18,4 @@ Wording unchanged. Last verified against main@99b4635 (2026-12-21). -->
   download with their labels. A saved filter's text is one translated template
   per condition, never field + condition + value glued in the kit. `kitLabels*.render.test.tsx`
   renders each in French and refuses any former English default.
-- Bundles, the missing-key marker and the form of address: `ui-i18n.md`.
+- Bundles and the missing-key marker: `ui-i18n.md`; the form of address: `ui-i18n-address.md`.

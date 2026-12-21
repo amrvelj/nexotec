@@ -1,4 +1,4 @@
-"""KAN-1282 / KAN-1279: three rule passages moved out of the full-stack sales scenario by audience.
+"""KAN-1282 / KAN-1279: rule passages moved out of the full-stack sales scenario by audience.
 
 Each moved ruling must still load on the files it governs (`rule_budget.Rule.loads_for`, as Claude Code
 reads the `paths` globs), exist in exactly one rule file, and stay out of the files an offer-workspace
@@ -29,10 +29,16 @@ MOVED = [
             "tests/valuation/test_valuation_contract_carry.py",
         ],
     ),
+    # Not moved (review of 2026-12-21): `trade_in.py` writes the carry rows for a pending contract.
     (
-        "valuation-trade-in-contract.md",
+        "valuation-trade-in.md",
         "**Valuation answers from its own `valuation_contract_carry` rows, never by asking Sales**",
-        ["app/sales/services/valuation_carry.py", "app/valuation/services/contract_carry.py"],
+        [
+            "app/sales/services/trade_in.py",
+            "app/sales/services/valuation_carry.py",
+            "app/sales/services/contract_reopen.py",
+            "app/valuation/services/contract_carry.py",
+        ],
     ),
     (
         "valuation-trade-in-contract.md",

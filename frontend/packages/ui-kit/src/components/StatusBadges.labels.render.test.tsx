@@ -13,7 +13,8 @@ import { SalesStatusBadge } from "./SalesStatusBadge";
 import { SalesTypeBadge } from "./SalesTypeBadge";
 import { ValuationStatusBadge } from "./ValuationStatusBadge";
 import { ServiceOrderStateBadge } from "./ServiceOrderStateBadge";
-import { CatalogueMatchBadge, VehicleStatusBadge } from "./VehicleStatusBadge";
+import { CatalogueMatchBadge } from "./CatalogueMatchBadge";
+import { VehicleStatusBadge } from "./VehicleStatusBadge";
 
 // KAN-110 / KAN-181 — a kit badge never carries a user-visible default
 // string: `label` is required and is the only text the badge renders. The
@@ -67,7 +68,7 @@ describe("status badges render only the label they are given", () => {
 });
 
 // KAN-947 — a vehicle's status speaks the shared status vocabulary: positive green, terminal slate,
-// blocking red; the catalogue match keeps the screens' purple / neutral.
+// blocking red; the catalogue match: matched positive, unverified neutral.
 describe("vehicle badges map each value to its tone", () => {
   it.each([
     ["active", "success"],
@@ -83,7 +84,7 @@ describe("vehicle badges map each value to its tone", () => {
   });
 
   it.each([
-    ["matched", "purple"],
+    ["matched", "success"],
     ["unverified", "slate"],
   ] as const)("CatalogueMatchBadge %s is %s", (status, tone) => {
     const { unmount } = render(<CatalogueMatchBadge status={status} label="x" />);

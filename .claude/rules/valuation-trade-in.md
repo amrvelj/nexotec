@@ -47,8 +47,12 @@ KAN-615. Last verified against main@e3ef324 (2026-12-21). -->
   valuation by the linked record, else by VIN (compared normalised). It counts as a trade-in
   (`priced_deal.has_trade_in`), so it becomes a pipeline item whose purchase booking creates the
   record (ADR-103).
-- **At confirmation, the carry rows and the signing's buyer hand-over** (ADR-047, ADR-066, ADR-131, KAN-928):
-  `valuation-trade-in-contract.md`.
+- **Valuation answers from its own `valuation_contract_carry` rows, never by asking Sales**
+  (ADR-131): Sales' calls write them (`sales/services/valuation_carry.py`) — pending before a
+  contract starting to carry it commits, and again when a contract cancelled before signing is
+  reopened (`contract_reopen.py`, KAN-928, ADR-347), signed after signing, released after a pending cancel or a
+  replacement; signed is final (ADR-066).
+- Confirmation and the signing's buyer hand-over: `valuation-trade-in-contract.md`.
 - **Stock's `valuationRef`** (ADR-074): Stock's own consumer writes it, never Sales (`events-stock-sales.md`).
 - **Nightly reconciliation of trade-ins** (reports, never repairs): `valuation-trade-in-reconciliation.md`.
 - A manual figure is marked manual wherever it renders (`valuation.md`).

@@ -25,19 +25,3 @@ export function VehicleStatusBadge({ status, label }: { status: VehicleStatus; l
     </Badge>
   );
 }
-
-/**
- * KAN-947 — whether a vehicle's record is matched to a catalogue variant (`CatalogueMatchStatus`),
- * as the kit's pill. The tones keep what the screens showed: matched in the brand purple, unverified
- * neutral.
- */
-export type CatalogueMatchStatus = "matched" | "unverified";
-
-const MATCH_TONE: Record<CatalogueMatchStatus, BadgeTone> = {
-  matched: "purple",
-  unverified: "slate",
-};
-
-export function CatalogueMatchBadge({ status, label }: { status: CatalogueMatchStatus; label: string }) {
-  return <Badge tone={MATCH_TONE[status]}>{label}</Badge>;
-}
