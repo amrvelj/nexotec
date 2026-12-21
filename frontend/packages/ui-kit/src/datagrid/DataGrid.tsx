@@ -165,6 +165,10 @@ export interface DataGridProps<T> {
    * hasn't adopted this yet are completely unaffected. */
   columnLayout?: ColumnLayoutState;
   onColumnLayoutChange?: (layout: ColumnLayoutState) => void;
+  /** The list's toolbar line (`GridToolbar`; ADR-377 (1), KAN-1204), drawn first on the grid's
+   * own card, above the headings. Omit on a grid that has none or keeps the old `ActionBar`
+   * above its card. */
+  toolbar?: ReactNode;
   labels: DataGridLabels;
   /** The grid's accessible name (its `role="table"`), in the UI language —
    * for a screen that holds more than one list, or names its list (a
@@ -211,6 +215,7 @@ export function DataGrid<T>({
   selection,
   columnLayout,
   onColumnLayoutChange,
+  toolbar,
   labels,
   ariaLabel,
   rowTone,
@@ -461,6 +466,7 @@ export function DataGrid<T>({
         overflow: "hidden",
       }}
     >
+      {toolbar}
       {refetching && <div className="dg-refetch-bar" aria-hidden="true" />}
       <div
         ref={scrollRef}

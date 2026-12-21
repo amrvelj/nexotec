@@ -53,6 +53,18 @@
     "moveUp": "{{label}} nach oben verschieben",
     "moveDown": "{{label}} nach unten verschieben"
   },
+  "gridToolbar": {
+    "views": "Ansichten",
+    "viewWithCount": "{{label}}, {{count}}",
+    "filter": "Filter",
+    "filterWithCount_one": "Filter, {{count}} gesetzt",
+    "filterWithCount_other": "Filter, {{count}} gesetzt",
+    "view": "Ansicht",
+    "rowHeight": "Zeilenhöhe",
+    "compact": "Kompakt",
+    "roomy": "Luftig",
+    "columns": "Spalten"
+  },
   "viewsAndFilters": {
     "viewsHeading": "Ansichten",
     "saveCurrentView": "Aktuelle Ansicht speichern als…",

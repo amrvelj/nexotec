@@ -1,0 +1,251 @@
+// @vitest-environment jsdom
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MantineProvider } from "@mantine/core";
+import { GridToolbar, type GridToolbarProps, type GridToolbarView } from "./GridToolbar";
+import { DataGrid } from "./DataGrid";
+import { defaultColumnLayout, type ColumnLayoutState } from "./columnLayout";
+import type { Density } from "./types";
+import { FR_DATA_GRID_LABELS, FR_GRID_TOOLBAR_LABELS } from "../test/frenchLabels";
+import { testTheme } from "../test/testTheme";
+
+// KAN-1204 (UIR-01 PR 2; ADR-377 (1)): the toolbar line of a list — the views as text tabs with
+// their counts, the search, «Filter» with its count, «Ansicht» (the page's switches, the row
+// height, the columns), then export and refresh at the right end; drawn first on the grid's card.
+
+const VIEWS: GridToolbarView[] = [
+  { id: "all", label: "Tout le stock", count: 12482 },
+  { id: "pipeline", label: "Pipeline", count: 10000, countIsEstimate: true },
+  { id: "mine", label: "Mes voitures" },
+];
+
+const REGISTRY = [
+  { id: "number", label: "Numéro", defaultVisible: true, locked: true },
+  { id: "make", label: "Marque", defaultVisible: true },
+  { id: "colour", label: "Couleur", defaultVisible: false },
+];
+
+type Overrides = Partial<GridToolbarProps> & { initialDensity?: Density; onLayout?: (layout: ColumnLayoutState) => void };
+
+function Toolbar({ initialDensity, onLayout, ...overrides }: Overrides) {
+  const [search, setSearch] = useState("");
+  const [density, setDensity] = useState<Density>(initialDensity ?? "default");
+  const [layout, setLayout] = useState(defaultColumnLayout(REGISTRY));
+  return (
+    <>
+      <GridToolbar
+        views={VIEWS}
+        activeViewId="all"
+        onSelectView={() => {}}
+        searchValue={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Rechercher dans le stock…"
+        density={density}
+        onDensityChange={setDensity}
+        columns={{
+          registry: REGISTRY,
+          layout,
+          onLayoutChange: (next) => {
+            setLayout(next);
+            onLayout?.(next);
+          },
+        }}
+        onRefresh={() => {}}
+        labels={FR_GRID_TOOLBAR_LABELS}
+        {...overrides}
+      />
+      <output data-testid="density">{density}</output>
+    </>
+  );
+}
+
+function renderToolbar(overrides: Overrides = {}) {
+  return render(
+    <MantineProvider theme={testTheme}>
+      <Toolbar {...overrides} />
+    </MantineProvider>,
+  );
+}
+
+const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe("GridToolbar — one line, in the order ADR-377 (1) gives (KAN-1204)", () => {
+  it("runs tabs, search, «Filter», «Ansicht», export, refresh", () => {
+    renderToolbar({
+      filter: { count: 0, panel: <div /> },
+      exportSlot: <button type="button">Exporter</button>,
+    });
+    const inOrder = [
+      screen.getByRole("button", { name: "Mes voitures" }),
+      screen.getByRole("textbox", { name: "Rechercher dans le stock…" }),
+      screen.getByRole("button", { name: "Filtre" }),
+      screen.getByRole("button", { name: "Affichage" }),
+      screen.getByRole("button", { name: "Exporter" }),
+      screen.getByRole("button", { name: "Actualiser" }),
+    ];
+    for (let i = 1; i < inOrder.length; i += 1) expect(follows(inOrder[i - 1], inOrder[i])).toBe(true);
+  });
+
+  it("draws no «Filter» on a grid without filters", () => {
+    renderToolbar();
+    expect(screen.queryByRole("button", { name: /^Filtre/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("GridToolbar — the views as text tabs with their counts", () => {
+  it("shows each count in Swiss form, a lower bound as «≥», and marks the current tab", async () => {
+    const onSelectView = vi.fn();
+    renderToolbar({ onSelectView });
+    const group = screen.getByRole("group", { name: "Vues" });
+    const all = within(group).getByRole("button", { name: "Tout le stock, 12'482" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveTextContent("Tout le stock12'482");
+    expect(within(group).getByRole("button", { name: "Pipeline, ≥ 10'000" })).toHaveAttribute("aria-pressed", "false");
+    // A view whose count the caller does not know shows none.
+    expect(within(group).getByRole("button", { name: "Mes voitures" })).toHaveTextContent(/^Mes voitures$/);
+
+    await userEvent.click(within(group).getByRole("button", { name: "Pipeline, ≥ 10'000" }));
+    expect(onSelectView).toHaveBeenCalledWith("pipeline");
+  });
+
+  it("marks no tab while the grid shows no view (a link's own filters)", () => {
+    renderToolbar({ activeViewId: null });
+    for (const tab of within(screen.getByRole("group", { name: "Vues" })).getAllByRole("button")) {
+      expect(tab).toHaveAttribute("aria-pressed", "false");
+    }
+  });
+});
+
+describe("GridToolbar — «Filter» with the count of filters set", () => {
+  it("reads its count out and opens the caller's panel", async () => {
+    renderToolbar({ filter: { count: 2, panel: <p>Liste des champs</p> } });
+    const button = screen.getByRole("button", { name: "Filtre, 2 définis" });
+    expect(button).toHaveTextContent("Filtre2");
+    await userEvent.click(button);
+    expect(await screen.findByText("Liste des champs")).toBeInTheDocument();
+  });
+
+  it("shows no count while no filter is set", () => {
+    renderToolbar({ filter: { count: 0, panel: <div /> } });
+    expect(screen.getByRole("button", { name: "Filtre" })).toHaveTextContent(/^Filtre$/);
+  });
+});
+
+describe("GridToolbar — «Ansicht»: the page's switches, the row height, the columns", () => {
+  it("holds them in that order", async () => {
+    renderToolbar({ switches: [{ id: "kpi", label: "Chiffres clés", hint: "Valeur du stock au-dessus de la liste", checked: true, onChange: () => {} }] });
+    await userEvent.click(screen.getByRole("button", { name: "Affichage" }));
+    const kpi = await screen.findByRole("switch", { name: /Chiffres clés/ });
+    const rowHeight = screen.getByRole("group", { name: "Hauteur des lignes" });
+    const columns = screen.getByRole("group", { name: "Colonnes" });
+    expect(follows(kpi, rowHeight)).toBe(true);
+    expect(follows(rowHeight, columns)).toBe(true);
+  });
+
+  it("turns a page's switch over", async () => {
+    const onChange = vi.fn();
+    renderToolbar({ switches: [{ id: "kpi", label: "Chiffres clés", checked: true, onChange }] });
+    await userEvent.click(screen.getByRole("button", { name: "Affichage" }));
+    const kpi = await screen.findByRole("switch", { name: "Chiffres clés" });
+    expect(kpi).toHaveAttribute("aria-checked", "true");
+    await userEvent.click(kpi);
+    expect(onChange).toHaveBeenCalledWith(false);
+  });
+
+  it("offers two row heights, compact and roomy; a stored «comfortable» reads as roomy", async () => {
+    renderToolbar({ initialDensity: "comfortable" });
+    await userEvent.click(screen.getByRole("button", { name: "Affichage" }));
+    const group = await screen.findByRole("group", { name: "Hauteur des lignes" });
+    expect(within(group).getAllByRole("button")).toHaveLength(2);
+    expect(within(group).getByRole("button", { name: "Aérée" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(group).getByRole("button", { name: "Compacte" })).toHaveAttribute("aria-pressed", "false");
+
+    await userEvent.click(within(group).getByRole("button", { name: "Compacte" }));
+    expect(screen.getByTestId("density")).toHaveTextContent("compact");
+    await userEvent.click(within(group).getByRole("button", { name: "Aérée" }));
+    expect(screen.getByTestId("density")).toHaveTextContent("default");
+  });
+
+  it("holds the column chooser: a column shown or hidden there changes the layout", async () => {
+    const onLayout = vi.fn();
+    renderToolbar({ onLayout });
+    await userEvent.click(screen.getByRole("button", { name: "Affichage" }));
+    const columns = await screen.findByRole("group", { name: "Colonnes" });
+    await userEvent.click(within(columns).getByRole("checkbox", { name: "Couleur" }));
+    expect(onLayout).toHaveBeenLastCalledWith(expect.objectContaining({ hidden: [] }));
+    expect(within(columns).getByRole("checkbox", { name: /Numéro/ })).toBeDisabled();
+  });
+
+  it("has no column section on a grid without a chooser", async () => {
+    renderToolbar({ columns: undefined });
+    await userEvent.click(screen.getByRole("button", { name: "Affichage" }));
+    await screen.findByRole("group", { name: "Hauteur des lignes" });
+    expect(screen.queryByRole("group", { name: "Colonnes" })).not.toBeInTheDocument();
+  });
+
+  it("takes the focus in when opened from the keyboard, and gives it back to «Ansicht» on Escape", async () => {
+    renderToolbar();
+    const button = screen.getByRole("button", { name: "Affichage" });
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    const menu = (await screen.findByRole("group", { name: "Hauteur des lignes" })).parentElement!.parentElement!;
+    // The menu is drawn in a portal at the end of the page: without taking the focus in, Tab
+    // from «Ansicht» would never reach it.
+    await vi.waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(screen.queryByRole("group", { name: "Hauteur des lignes" })).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+  });
+});
+
+describe("GridToolbar — the search and the Esc chain, as the old action bar (KAN-605, KAN-1101)", () => {
+  it("is focused on load; Escape clears a typed search first, then the selection", async () => {
+    const onClear = vi.fn();
+    renderToolbar({ selection: { count: 3, onClear } });
+    const search = screen.getByRole("textbox", { name: "Rechercher dans le stock…" });
+    expect(search).toHaveFocus();
+    expect(search).toHaveAttribute("data-shortcut", "search");
+
+    await userEvent.type(search, "golf");
+    await userEvent.keyboard("{Escape}");
+    expect(search).toHaveValue("");
+    expect(onClear).not.toHaveBeenCalled();
+
+    await userEvent.keyboard("{Escape}");
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DataGrid — the toolbar line sits first on the grid's own card", () => {
+  it("draws `toolbar` above the headings, inside the card", () => {
+    render(
+      <MantineProvider theme={testTheme}>
+        <DataGrid
+          columns={[{ id: "make", header: "Marque", accessorKey: "make" }]}
+          rows={[{ id: "1", make: "Škoda" }]}
+          getRowId={(row) => row.id}
+          sort={[]}
+          onSortChange={() => {}}
+          density="default"
+          loading={false}
+          fetchingNextPage={false}
+          hasNextPage={false}
+          onLoadMore={() => {}}
+          total={1}
+          totalIsEstimate={false}
+          isFiltered={false}
+          emptyState={{ icon: null, title: "Rien", description: "Aucun véhicule" }}
+          labels={FR_DATA_GRID_LABELS}
+          toolbar={<div data-testid="toolbar-line" />}
+        />
+      </MantineProvider>,
+    );
+    const line = screen.getByTestId("toolbar-line");
+    const table = screen.getByRole("table");
+    expect(follows(line, table)).toBe(true);
+    // The same card: the line and the table share the card as their nearest common box.
+    expect(line.parentElement).toBe(table.parentElement?.parentElement);
+  });
+});
