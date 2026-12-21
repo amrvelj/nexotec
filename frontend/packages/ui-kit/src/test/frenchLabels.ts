@@ -6,8 +6,9 @@ import type { ViewsAndFiltersLabels } from '../datagrid/ViewsAndFilters'
 import type { RepeatableRowGroupLabels } from '../components/RepeatableRowGroup'
 import type { ActionBarLabels } from '../datagrid/ActionBar'
 import type { FilterConditionLabels } from '../datagrid/filterPredicate'
-import type { DataGridLabels } from '../datagrid/DataGrid'
+import type { DataGridLabels, HeadingFilters } from '../datagrid/DataGrid'
 import type { GridToolbarLabels } from '../datagrid/GridToolbar'
+import type { GridFilterPanelLabels } from '../datagrid/GridFilterPanel'
 import type { FilterEditorLabels } from '../datagrid/FilterEditor'
 
 // One template per condition, word order included (KAN-415).
@@ -166,8 +167,8 @@ export const FR_FILTER_EDITOR_LABELS: FilterEditorLabels = {
   close: 'Fermer',
   back: 'Tous les champs',
   sort: 'Trier',
-  sortAscending: { text: 'A à Z', number: 'Plus petit', date: 'Plus ancien' },
-  sortDescending: { text: 'Z à A', number: 'Plus grand', date: 'Plus récent' },
+  sortAscending: { text: 'A à Z', number: 'Plus petit', date: 'Plus ancien', rank: 'Croissant' },
+  sortDescending: { text: 'Z à A', number: 'Plus grand', date: 'Plus récent', rank: 'Décroissant' },
   values: 'Valeurs',
   atLeast: 'au moins',
   atMost: 'au plus',
@@ -182,6 +183,16 @@ export const FR_FILTER_EDITOR_LABELS: FilterEditorLabels = {
   no: 'Non',
   removeFilter: 'Retirer le filtre',
   hideColumn: 'Masquer la colonne',
+}
+
+export const FR_GRID_FILTER_PANEL_LABELS: GridFilterPanelLabels = {
+  filterBy: 'Filtrer par',
+  filtered: (field) => `${field}, filtré`,
+}
+
+export const FR_HEADING_FILTER_LABELS: HeadingFilters['labels'] = {
+  open: (column) => `Filtrer, trier, masquer : ${column}`,
+  change: (column) => `Modifier le filtre : ${column}`,
 }
 
 export const FR_DATA_GRID_LABELS: DataGridLabels = {
