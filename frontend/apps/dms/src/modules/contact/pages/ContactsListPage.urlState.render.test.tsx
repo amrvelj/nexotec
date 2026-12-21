@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { contact, contactPage } from '../../../test/fixtures'
+import gridSchemas from '../../../api/gridSchemas.json'
 import { ContactsListPage } from './ContactsListPage'
 import { ContactDetailPage } from './ContactDetailPage'
 
@@ -23,6 +24,16 @@ function LocationProbe() {
 describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
   it('a pasted URL reproduces search, sort and filter on a fresh mount', async () => {
     const backend = installFakeBackend([
+      // KAN-1269: the header shows the URL's sort once the grid schema says the column sorts. Under
+      // the full lane's load the schema came after the search box and the test asserted too early;
+      // it answers late here on purpose, so the test always walks that path.
+      {
+        match: /^\/contacts\/grid-schema$/,
+        handler: async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100))
+          return gridSchemas['/v1/contacts']
+        },
+      },
       {
         match: /^\/contacts$/,
         handler: () => contactPage([contact({ id: 'c1', lastName: 'Aebi' }), contact({ id: 'c2', lastName: 'Zünd' })]),
@@ -45,12 +56,17 @@ describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
     // Search box is populated straight from the URL.
     expect(await screen.findByDisplayValue('Muster')).toBeInTheDocument()
 
-    // Sort indicator is on the name column (KAN-461 PR-2: it sorts by `name`).
-    const nameHeader = screen.getByRole('columnheader', { name: new RegExp(i18n.t('contactsList.columns.name'), 'i') })
-    expect(nameHeader).toHaveAttribute('aria-sort', 'ascending')
+    // Sort indicator is on the name column (KAN-461 PR-2: it sorts by `name`), once the schema
+    // has answered (KAN-1269: waited for, the header is read afresh on each try).
+    await waitFor(() =>
+      expect(screen.getByRole('columnheader', { name: new RegExp(i18n.t('contactsList.columns.name'), 'i') })).toHaveAttribute(
+        'aria-sort',
+        'ascending',
+      ),
+    )
 
     // The active filter is reflected on the one views-and-filters control.
-    expect(screen.getByText('1')).toBeInTheDocument()
+    expect(await screen.findByText('1')).toBeInTheDocument()
 
     // And, decisively: the fetch the screen issued carried every piece of
     // that pasted state through to the API.
