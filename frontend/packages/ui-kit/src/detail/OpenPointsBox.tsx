@@ -38,7 +38,7 @@ export interface OpenPointsBoxProps {
 }
 
 /**
- * ADR (KAN-1265 PR 2) — what a record still needs, at the top of its page,
+ * ADR-400 (KAN-1265 PR 2) — what a record still needs, at the top of its page,
  * each point with its step: an amber card whose header folds the rows away.
  * Folded, the header names the points in one line and the rows leave the
  * accessibility tree. Unlike `FoldableSection` (a form's section, its title
@@ -116,7 +116,7 @@ export interface OpenPointsDoneProps {
   action?: OpenPointAction;
 }
 
-/** ADR (KAN-1265 PR 2) — in place of the box when no point is open: a green line that does not fold. */
+/** ADR-400 (KAN-1265 PR 2) — in place of the box when no point is open: a green line that does not fold. */
 export function OpenPointsDone({ text, action }: OpenPointsDoneProps) {
   return (
     <div
