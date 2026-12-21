@@ -290,7 +290,7 @@
   "details": {
     "notInContract": {
       "title": "Nicht in Ihrem Vertrag",
-      "body": "auto-i-dat liefert diese Daten für Ihren Zugang nicht: die Option ist nicht lizenziert. Sobald eine Verbindungsprüfung die Option als lizenziert feststellt, werden sie beim nächsten Öffnen geladen."
+      "body": "auto-i-dat liefert diese Daten für Ihren Zugang nicht: die Option ist als nicht lizenziert eingetragen. Sobald sie als lizenziert eingetragen ist, werden sie beim nächsten Öffnen geladen."
     },
     "refused": {
       "title": "Abfrage vom Anbieter abgelehnt",
@@ -326,7 +326,7 @@
       "notLoaded": "Noch nicht geladen"
     },
     "notes": {
-      "entitlementAbsent": "Die Prüfung der Verbindung hat diese Option als nicht lizenziert festgestellt; auto-i-dat wurde nicht angefragt.",
+      "entitlementAbsent": "Diese Option ist als nicht lizenziert eingetragen; auto-i-dat wurde nicht angefragt.",
       "variantUnknownAtProvider": "auto-i-dat führt diese Variante nicht mehr; es gibt dazu nichts zu laden.",
       "energyLabelAmbiguous": "auto-i-dat nennt für dieses Jahr je nach Getriebe verschiedene Klassen; es wurde keine übernommen.",
       "providerRequestRefused": "auto-i-dat hat die Anfrage abgelehnt; «Neu laden» fragt erneut.",
