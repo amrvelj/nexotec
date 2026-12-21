@@ -290,7 +290,7 @@
   "details": {
     "notInContract": {
       "title": "Not in your contract",
-      "body": "auto-i-dat does not deliver this data for your account: the option is not licensed. Once a connection test finds the option licensed, it is loaded on the next open."
+      "body": "auto-i-dat does not deliver this data for your account: the option is recorded as not licensed. Once it is recorded as licensed, the data is loaded on the next open."
     },
     "refused": {
       "title": "Query refused by the provider",
@@ -326,7 +326,7 @@
       "notLoaded": "Not loaded yet"
     },
     "notes": {
-      "entitlementAbsent": "The connection test found this option unlicensed; auto-i-dat was not asked.",
+      "entitlementAbsent": "This option is recorded as not licensed; auto-i-dat was not asked.",
       "variantUnknownAtProvider": "auto-i-dat no longer lists this variant; there is nothing to load.",
       "energyLabelAmbiguous": "auto-i-dat names different classes for this year depending on the gearbox; none was taken over.",
       "providerRequestRefused": "auto-i-dat refused the request; “Reload” asks again.",
