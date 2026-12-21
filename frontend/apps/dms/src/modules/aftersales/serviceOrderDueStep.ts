@@ -55,9 +55,10 @@ export function dueStep(order: ServiceOrderRead): DueStep {
  */
 export function answerOpen(order: ServiceOrderRead): boolean {
   if (order.waitingForAnswer) return true
-  const live = order.jobs.filter((job) => !job.stopped)
-  if (live.some((job) => job.answerState === 'accepted')) return false
-  return live.some((job) => job.answerState === 'draft')
+  // Accepted counts stopped groups too: a stop «hours billed» keeps the group accepted, and the
+  // server's hold counts every live group (`billing.py`, `answers.py`).
+  if (order.jobs.some((job) => job.answerState === 'accepted')) return false
+  return order.jobs.some((job) => !job.stopped && job.answerState === 'draft')
 }
 
 /**
