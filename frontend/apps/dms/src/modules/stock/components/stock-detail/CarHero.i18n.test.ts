@@ -36,6 +36,7 @@ const RENDERED = [
   'facts.fuel',
   'facts.transmission',
   'facts.location',
+  'facts.onTheWay',
   'facts.daysInStock',
   'price.caption',
   'price.inclVat',
@@ -58,7 +59,7 @@ describe('the car page\'s top in four languages (KAN-1265)', () => {
 
   it('no language keeps another\'s words where they must differ', () => {
     const texts = Object.fromEntries(Object.entries(LANGUAGES).map(([lng, bundle]) => [lng, flatten(bundle.hero)]))
-    for (const key of ['noPhotos', 'state.notBought', 'price.none', 'price.change', 'facts.exWorks']) {
+    for (const key of ['noPhotos', 'state.notBought', 'price.none', 'price.change', 'facts.exWorks', 'facts.onTheWay']) {
       expect(new Set(Object.values(texts).map((t) => t[key])).size, key).toBe(4)
     }
   })

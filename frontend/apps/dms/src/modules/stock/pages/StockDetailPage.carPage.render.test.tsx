@@ -83,6 +83,14 @@ describe('StockDetailPage — the car page\'s top (KAN-1265)', () => {
     const hero = await screen.findByTestId('car-hero')
     expect(within(hero).getByTestId('car-hero-price-amount')).toHaveTextContent("CHF 52'900.00")
     expect(screen.getByTestId('stock-last-changed')).toHaveTextContent('Zuletzt geändert: 20.12.2026')
+    // One identity header: the name and the badges in the kit's header, the hero holds neither
+    // (the Details tab's «Identität» card keeps its own editable name below, as today).
+    const header = document.querySelector('[data-record-header]') as HTMLElement
+    expect(within(header).getByText('Škoda Kodiaq 2.0 TDI')).toBeInTheDocument()
+    expect(hero).not.toHaveTextContent('Škoda Kodiaq 2.0 TDI')
+    expect(hero).not.toHaveTextContent('S-001265')
+    expect(within(header).getByTestId('car-badges')).toHaveTextContent('OccasionEingekauft')
+    expect(within(hero).queryByTestId('car-badges')).not.toBeInTheDocument()
     // The hero comes before the tabs.
     const tabs = screen.getByRole('tablist')
     expect(hero.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

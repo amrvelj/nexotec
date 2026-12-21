@@ -369,7 +369,8 @@
       "fuel": "Fuel",
       "transmission": "Transmission",
       "location": "Location",
-      "daysInStock": "Days in stock"
+      "daysInStock": "Days in stock",
+      "onTheWay": "On its way"
     },
     "price": {
       "caption": "Selling price",

@@ -1,18 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../../test/fakeBackend'
+import { QueryClient } from '@tanstack/react-query'
+import { installFakeBackend, status } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
 import { CarHero } from './CarHero'
+import { CarBadges } from './CarBadges'
 
-// KAN-1265 (Anto's ruling of 21.12.2026): the car page's drawn top — photo,
-// name and S-number, the board's three badges then today's, six key facts and
-// the sale price box — for a bought car, an ordered one, a trade-in and a
-// published one.
+// KAN-1265 (Anto's ruling of 21.12.2026): the car page's drawn top — the
+// header's badges (the board's three, then today's) and the card under it with
+// the photo, six key facts and the sale price box — for a bought car, an
+// ordered one, a trade-in and a published one.
 
 const BOUGHT: StockItemRead = {
   id: 'st-1', stockNumber: 'S-000296', vehicleLabel: 'Škoda Kodiaq 2.0 TDI', vin: 'TMBJJ7NS5L8012345', vehicleId: 'veh-1',
@@ -47,25 +49,38 @@ function publishing(state: PublishingRead['state'], lastPublishedAt: string | nu
   } as PublishingRead
 }
 
+type MediaAnswer = MediaRead[] | (() => unknown)
+
 function renderHero(
   item: StockItemRead,
-  { media = [], listing = publishing('not_published', null), onChangePrice }: { media?: MediaRead[]; listing?: PublishingRead; onChangePrice?: () => void } = {},
+  { media = [], listing = publishing('not_published', null), onChangePrice, queryClient }: { media?: MediaAnswer; listing?: PublishingRead; onChangePrice?: () => void; queryClient?: QueryClient } = {},
 ) {
   installFakeBackend([
     ...CODED_REFERENCE_ROUTES,
-    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/media$`), handler: () => media },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/media$`), handler: typeof media === 'function' ? media : () => media },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/publishing/autoscout24$`), handler: () => listing },
     { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configurationRead({ fuelType: 'petrol', transmission: 'manual' }) },
   ])
-  renderWithProviders(<CarHero item={item} locale="de-CH" onChangePrice={onChangePrice} />)
+  renderWithProviders(
+    <>
+      <div data-testid="header-badges">
+        <CarBadges item={item} locale="de-CH" />
+      </div>
+      <CarHero item={item} locale="de-CH" onChangePrice={onChangePrice} />
+    </>,
+    { queryClient },
+  )
 }
+
+/** The badges as the header's row shows them, in order. */
+const badgeTexts = () => [...screen.getByTestId('car-badges').children].map((badge) => badge.textContent)
 
 const fact = (id: string) => screen.getByTestId(`car-hero-fact-${id}`)
 
 afterEach(() => cleanup())
 
 describe('CarHero — the car page\'s top (KAN-1265)', () => {
-  it('a bought used car: its first photo, name, badges, six facts and the price with «Preis ändern»', async () => {
+  it('a bought used car: its first photo, badges, six facts and the price with «Preis ändern»', async () => {
     const user = userEvent.setup()
     const onChangePrice = vi.fn()
     renderHero(BOUGHT, { media: PHOTOS, onChangePrice })
@@ -73,11 +88,11 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     const photo = await screen.findByRole('img', { name: 'Škoda Kodiaq 2.0 TDI' })
     expect(photo).toHaveAttribute('src', 'https://cdn.example.ch/kodiaq-1.jpg')
     expect(screen.getByTestId('car-hero-photo')).toHaveTextContent('2 Fotos')
-    expect(screen.getByRole('heading', { level: 1, name: 'Škoda Kodiaq 2.0 TDI' })).toBeInTheDocument()
-    expect(screen.getByTestId('car-hero-stock-number')).toHaveTextContent('S-000296')
+    // The name and S-number are the header's, never the card's again.
+    expect(screen.getByTestId('car-hero')).not.toHaveTextContent('Škoda Kodiaq')
+    expect(screen.getByTestId('car-hero')).not.toHaveTextContent('S-000296')
 
-    const badges = [...screen.getByTestId('car-hero-badges').children].map((badge) => badge.textContent)
-    expect(badges).toEqual(['Occasion', 'Eingekauft', i18n.t('stockEnums.reservationState.none')])
+    expect(badgeTexts()).toEqual(['Occasion', 'Eingekauft', i18n.t('stockEnums.reservationState.none')])
 
     expect(fact('firstRegistration')).toHaveTextContent('Erstinverkehrsetzung15.03.2021')
     expect(fact('odometer')).toHaveTextContent("Kilometer74'800 km")
@@ -96,18 +111,17 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     expect(onChangePrice).toHaveBeenCalledOnce()
   })
 
-  it('an ordered new car: «Nicht eingekauft», «Neuwagen», «ab Werk», no price and no photos', async () => {
+  it('an ordered new car: «Nicht eingekauft», «Neuwagen», «ab Werk», «Unterwegs», no price and no photos', async () => {
     renderHero(ORDERED, { onChangePrice: vi.fn() })
 
     expect(await screen.findByText('Noch keine Fotos')).toBeInTheDocument()
     expect(screen.queryByRole('img')).not.toBeInTheDocument()
-    const badges = [...screen.getByTestId('car-hero-badges').children].map((badge) => badge.textContent)
-    expect(badges).toEqual(['Neuwagen', 'Nicht eingekauft', i18n.t('stockEnums.reservationState.none')])
+    expect(badgeTexts()).toEqual(['Neuwagen', 'Nicht eingekauft', i18n.t('stockEnums.reservationState.none')])
     expect(fact('firstRegistration')).toHaveTextContent('ErstinverkehrsetzungNeuwagen')
     expect(fact('odometer')).toHaveTextContent('Kilometerab Werk')
     expect(fact('fuel')).toHaveTextContent('Treibstoff—')
     expect(fact('transmission')).toHaveTextContent('Getriebe—')
-    expect(fact('location')).toHaveTextContent('Standort—')
+    expect(fact('location')).toHaveTextContent('StandortUnterwegs')
     expect(fact('daysInStock')).toHaveTextContent('Standtage—')
 
     const price = screen.getByTestId('car-hero-price')
@@ -125,6 +139,34 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     expect(fact('firstRegistration')).toHaveTextContent('Erstinverkehrsetzung—')
   })
 
+  it('«Unterwegs» is the ordered car\'s alone: a used car or a trade-in not here yet says «—»', async () => {
+    renderHero({ ...ORDERED, condition: 'used' })
+    expect(await screen.findByTestId('car-hero-fact-location')).toHaveTextContent(/^Standort—$/)
+    cleanup()
+
+    // «Noch bei der Kundin, kommt am …» needs a handover date the read lacks (PR 8).
+    renderHero({ ...ORDERED, condition: 'used', pipelineRef: 'contract:c-1:trade_in' })
+    expect(await screen.findByTestId('car-hero-fact-location')).toHaveTextContent(/^Standort—$/)
+  })
+
+  it('claims «Noch keine Fotos» only once the photos were read: not while they load, not when the read fails', async () => {
+    let answer: (value: unknown) => void = () => {}
+    renderHero(ORDERED, { media: () => new Promise((resolve) => (answer = resolve)) })
+    const photo = await screen.findByTestId('car-hero-photo')
+    expect(photo).not.toHaveTextContent('Noch keine Fotos')
+    answer([])
+    await waitFor(() => expect(photo).toHaveTextContent('Noch keine Fotos'))
+    cleanup()
+
+    // The publishing routes answer 404 to a Betrieb without the sales module.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    renderHero(ORDERED, { queryClient, media: () => status(404, { error: { code: 'not_found', message: 'Not found' } }) })
+    const refused = await screen.findByTestId('car-hero-photo')
+    await waitFor(() => expect(queryClient.getQueryState(['stock-item', ORDERED.id, 'media'])?.status).toBe('error'))
+    expect(refused).not.toHaveTextContent('Noch keine Fotos')
+    expect(within(refused).queryByRole('img')).not.toBeInTheDocument()
+  })
+
   it('a trade-in is «Eintausch», before and after its purchase', async () => {
     renderHero({ ...ORDERED, condition: 'used', pipelineRef: 'contract:c-1:trade_in', tradeInVin: 'WVWZZZ1KZAW000001' })
     expect(await screen.findByText('Eintausch')).toBeInTheDocument()
@@ -132,28 +174,27 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     cleanup()
 
     renderHero({ ...BOUGHT, pipelineRef: 'contract:c-1:trade_in' })
-    const badges = await screen.findByTestId('car-hero-badges')
-    expect([...badges.children].map((badge) => badge.textContent).slice(0, 2)).toEqual(['Eintausch', 'Eingekauft'])
+    await screen.findByTestId('car-badges')
+    expect(badgeTexts().slice(0, 2)).toEqual(['Eintausch', 'Eingekauft'])
   })
 
   it('a published car: «Auf AutoScout24 seit …» after the purchase badge; an unpublished one has none', async () => {
     renderHero(BOUGHT, { listing: publishing('published', '2026-12-03T10:15:00Z') })
 
     expect(await screen.findByText('Auf AutoScout24 seit 03.12.2026')).toBeInTheDocument()
-    const badges = [...screen.getByTestId('car-hero-badges').children].map((badge) => badge.textContent)
-    expect(badges.slice(0, 3)).toEqual(['Occasion', 'Eingekauft', 'Auf AutoScout24 seit 03.12.2026'])
+    expect(badgeTexts().slice(0, 3)).toEqual(['Occasion', 'Eingekauft', 'Auf AutoScout24 seit 03.12.2026'])
     cleanup()
 
     renderHero(BOUGHT, { listing: publishing('not_published', '2026-12-03T10:15:00Z') })
-    await screen.findByTestId('car-hero-badges')
+    await screen.findByTestId('car-badges')
     await waitFor(() => expect(screen.getByTestId('car-hero-fact-fuel')).toHaveTextContent('Benzin'))
     expect(screen.queryByText(/AutoScout24/)).not.toBeInTheDocument()
   })
 
   it('keeps today\'s plate, reservation and left-stock badges after the board\'s three', async () => {
     renderHero({ ...BOUGHT, plate: 'ZH 123456', reservationState: 'reserved' })
-    const badges = await screen.findByTestId('car-hero-badges')
-    expect([...badges.children].map((badge) => badge.textContent)).toEqual([
+    await screen.findByTestId('car-badges')
+    expect(badgeTexts()).toEqual([
       'Occasion',
       'Eingekauft',
       'ZH 123456',
@@ -164,6 +205,11 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     renderHero({ ...BOUGHT, leftStockAt: '2026-12-18T12:00:00Z' })
     expect(await screen.findByText('Bestand verlassen am 18.12.2026')).toBeInTheDocument()
     expect(screen.queryByText(i18n.t('stockEnums.reservationState.none'))).not.toBeInTheDocument()
+    cleanup()
+
+    renderHero({ ...BOUGHT, lifecycleStatus: 'storno_pending' })
+    await screen.findByTestId('car-badges')
+    expect(badgeTexts().at(-1)).toBe(i18n.t('stockEnums.lifecycleStatus.storno_pending'))
   })
 
   it('speaks the UI language', async () => {
@@ -176,5 +222,25 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     } finally {
       await i18n.changeLanguage('de')
     }
+  })
+})
+
+// ui-formats.md: a date-only value names a calendar day — pinned west of Greenwich.
+describe('CarHero — the first registration keeps its day under Pacific/Honolulu', () => {
+  let tz: string | undefined
+  beforeAll(() => {
+    tz = process.env.TZ
+    process.env.TZ = 'Pacific/Honolulu'
+  })
+  afterAll(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
+  it('renders 2021-03-01 as 01.03.2021, never the day before', async () => {
+    renderHero({ ...BOUGHT, firstRegistrationDate: '2021-03-01', configurationId: null })
+
+    expect(await screen.findByTestId('car-hero-fact-firstRegistration')).toHaveTextContent('Erstinverkehrsetzung01.03.2021')
+    expect(screen.queryByText('28.02.2021')).not.toBeInTheDocument()
   })
 })

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import type { ConfigurationRead, StockItemRead, ValuationRead } from '../../../../api/types'
-import { isTradeInCar } from './tradeIn'
+import { isTradeInStockItem } from './tradeIn'
 
 export interface CarReadings {
   /** The car's configuration (its technical record), once read; null without one. */
@@ -36,7 +36,7 @@ export function useCarReadings(item: StockItemRead): CarReadings {
     queryKey: ['valuation', item.valuationRefId],
     queryFn: () => api.get<ValuationRead>(`/valuations/${item.valuationRefId}`),
     enabled:
-      isTradeInCar(item) &&
+      isTradeInStockItem(item) &&
       item.valuationRefId != null &&
       (item.configurationId == null || configurationQuery.isFetched) &&
       ((item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate) == null ||

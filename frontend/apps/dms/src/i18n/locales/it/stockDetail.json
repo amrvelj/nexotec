@@ -371,7 +371,8 @@
       "fuel": "Carburante",
       "transmission": "Cambio",
       "location": "Sede",
-      "daysInStock": "Giorni a magazzino"
+      "daysInStock": "Giorni a magazzino",
+      "onTheWay": "In arrivo"
     },
     "price": {
       "caption": "Prezzo di vendita",

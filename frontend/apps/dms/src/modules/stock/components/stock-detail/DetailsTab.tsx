@@ -22,7 +22,7 @@ import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
 import type { ConfigurationRead, StockItemRead, VehicleMdmDetailRead } from '../../../../api/types'
-import { isTradeInCar } from './tradeIn'
+import { isTradeInStockItem } from './tradeIn'
 import { useCarReadings } from './useCarReadings'
 import { purchaseBooked } from '../stockRowMenu'
 
@@ -167,8 +167,10 @@ export function DetailsTab({
     const booked = purchaseBooked(item)
     const onStockNow = item.leftStockAt == null
     if (requestedAction === 'editEffectivePrice') {
-      // The kit's inline editor opens from its value (a button by keyboard and
-      // pointer alike); it is pressed for the user and brought into view.
+      // A stopgap: the kit's inline editor opens from its value (a button by
+      // keyboard and pointer alike), found by the kit's own private
+      // `data-inline-editable` mark, pressed for the user and brought into
+      // view. KAN-1265 PR 3 replaces it with the price-in-place card.
       const value = effectivePriceRef.current?.querySelector<HTMLElement>('[data-inline-editable]')
       value?.scrollIntoView?.({ block: 'center' })
       value?.click()
@@ -218,7 +220,7 @@ export function DetailsTab({
     retry: false,
   })
   const shownVin = item.vin ?? item.tradeInVin ?? null
-  const isTradeIn = isTradeInCar(item)
+  const isTradeIn = isTradeInStockItem(item)
   const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
     item.effectivePrice != null
       ? { kind: 'effective', amount: item.effectivePrice }

@@ -14,6 +14,7 @@ import { isRefused } from '../../../../shared/refusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { DetailsTab, type DetailsTabAction } from './DetailsTab'
 import { CarHero } from './CarHero'
+import { CarBadges } from './CarBadges'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
@@ -350,6 +351,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         entityMark={<Warehouse size={24} />}
         title={item.vehicleLabel}
         businessKey={item.vin ? `${item.stockNumber} · ${item.vin}` : item.stockNumber}
+        // KAN-1265: the car page's badges, the board's three first, under the car's name.
+        badges={<CarBadges item={item} locale={locale} />}
         alternativeAction={rowMenu.alternative}
         primaryAction={rowMenu.primary}
         overflowActions={rowMenu.overflow}
@@ -361,8 +364,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         </Alert>
       )}
 
-      {/* KAN-1265: the drawn top — hero and sale price box — always visible above the tabs.
-          The badges moved here from the header; its actions stay (ADR-061, KAN-571). */}
+      {/* KAN-1265: the drawn top — photo, key facts and sale price box — always visible
+          above the tabs, under the header (name, S-number, badges, its actions: ADR-061). */}
       <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined} />
 
       <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />

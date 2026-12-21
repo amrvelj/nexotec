@@ -369,7 +369,8 @@
       "fuel": "Treibstoff",
       "transmission": "Getriebe",
       "location": "Standort",
-      "daysInStock": "Standtage"
+      "daysInStock": "Standtage",
+      "onTheWay": "Unterwegs"
     },
     "price": {
       "caption": "Verkaufspreis",
