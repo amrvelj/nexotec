@@ -14,10 +14,9 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app.integration.adapters import identapi_parse as parse
-from app.integration.models.call_log import IntegrationCallLog
 from app.vehicle.models.catalogue import ModelVariant
 from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.services import catalogue_details, catalogue_sync
@@ -106,10 +105,7 @@ def test_the_tree_is_read_never_asked_for_an_identification(client, db_session, 
 
     (candidate,) = result.variants
     assert candidate.model_year_to is None and _stored(db_session).model_year_to is None
-    trees_asked = db_session.scalar(
-        select(func.count()).select_from(IntegrationCallLog).where(IntegrationCallLog.capability == "fetch_catalogue_tree")
-    )
-    assert trees_asked == 0
+    assert s.fake.api_requests_to(TREE_PATH) == [], "no tree is asked for an identification"
 
     # A browse later stores the tree and fills the year the identification left empty.
     s.fake.api_bodies[TREE_PATH] = _tree()
@@ -134,7 +130,7 @@ def test_a_version_with_its_own_end_keeps_it(client, db_session, monkeypatch):
 
 
 def test_the_tree_of_another_vehicle_type_is_not_read(db_session, monkeypatch, client):
-    """The tree is found by provider, vehicle type and brand: a master of another type finds none."""
+    """The tree is found by provider, vehicle type and FzKey: a master of another type finds none."""
 
     s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _tree()}))
     _store_tree_only(client, s)
@@ -143,6 +139,16 @@ def test_the_tree_of_another_vehicle_type_is_not_read(db_session, monkeypatch, c
     db_session.commit()
 
     assert variant.model_year_to is None
+
+
+def test_the_tree_is_found_by_the_fz_key_whatever_the_brand_is_spelt(client, db_session, monkeypatch):
+    """The answer may spell the brand otherwise than the tree was asked (KAN-1283 review): the
+    FzKey, the provider's own key, finds the version all the same."""
+
+    catalog = fix.catalog_variant(brand="TESTMARKE AG")
+    _identified(client, db_session, monkeypatch, tree=_tree(), catalog=catalog)
+
+    assert _stored(db_session).model_year_to == GENERATION_END
 
 
 def test_the_option_list_asks_for_the_year_the_generation_ended(client, db_session, monkeypatch):

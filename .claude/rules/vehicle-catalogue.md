@@ -71,8 +71,8 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
   its re-fetch fails.
 - **A stored variant's end (`model_year_to`) is its own, else its generation's** (KAN-989; KAN-1283, Anto 2026-12-21):
-  a browsed row through `to_master`, an identified one from the brand tree stored for its brand and kind
-  (`catalogue_tree.stored_end_years`; the identAPI's catalogue answer names the version's own end only), never a
+  a browsed row through `to_master`, an identified one from a brand tree stored for its provider, kind and FzKey
+  (`catalogue_tree.stored_end_year`; the identAPI's catalogue answer names the version's own end only), never a
   provider request; without a stored tree it stays NULL until a browse fills it. The option list's model year, the
   valuation's cap and identification read it.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping

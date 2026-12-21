@@ -217,14 +217,14 @@ def store_seen_variants(
     a violation that survives them all is raised (KAN-593).
 
     A master with no end of its own takes its generation's from the stored brand tree
-    (`_with_tree_ends`, KAN-1283); a browse page's masters were read from that tree already
+    (`upsert_model_variant`, KAN-1283); a browse page's masters were read from that tree already
     (`ends_from_tree`), so it is not asked again."""
 
-    if not ends_from_tree:
-        masters = _with_tree_ends(db, provider_code=provider_code, masters=masters)
     variants: list[ModelVariant] = []
     for master in masters:
-        variants.append(_upsert_in_savepoints(db, provider_code=provider_code, master=master))
+        variants.append(
+            _upsert_in_savepoints(db, provider_code=provider_code, master=master, ends_from_tree=ends_from_tree)
+        )
     if variants:
         db.commit()
     return variants
@@ -235,11 +235,15 @@ def store_seen_variants(
 _CONCURRENT_UPSERT_ATTEMPTS: Final = 4
 
 
-def _upsert_in_savepoints(db: Session, *, provider_code: str, master: VariantMasterData) -> ModelVariant:
+def _upsert_in_savepoints(
+    db: Session, *, provider_code: str, master: VariantMasterData, ends_from_tree: bool
+) -> ModelVariant:
     for attempt in range(1, _CONCURRENT_UPSERT_ATTEMPTS + 1):
         try:
             with db.begin_nested():
-                return _upsert(db, provider_code=provider_code, master=master)
+                return upsert_model_variant(
+                    db, provider_code=provider_code, master=master, ends_from_tree=ends_from_tree
+                )
         except IntegrityError:
             if attempt == _CONCURRENT_UPSERT_ATTEMPTS:
                 raise
@@ -258,27 +262,20 @@ def find_variant_by_fz_key(db: Session, *, provider_code: str, fz_key: str) -> M
     return db.get(ModelVariant, ref.entity_id) if ref is not None else None
 
 
-def _with_tree_ends(db: Session, *, provider_code: str, masters: list[VariantMasterData]) -> list[VariantMasterData]:
-    """Each master with no end of its own, given the end the stored brand tree holds for it — its
-    generation's when the version has none (KAN-989; KAN-1283, Anto 2026-12-21, option 1): the
-    identAPI's catalogue answer names the version's own end only. The option list's model year,
-    the valuation's cap and identification all read the stored `model_year_to`. A version still
-    produced, or one whose tree is not stored, keeps none (fill-NULL fills it later)."""
+def upsert_model_variant(
+    db: Session, *, provider_code: str, master: VariantMasterData, ends_from_tree: bool = False
+) -> ModelVariant:
+    """One variant stored as `_upsert` says. A master with no end of its own takes the end the
+    stored brand tree holds for it — its generation's when the version has none (KAN-989;
+    KAN-1283, Anto 2026-12-21, option 1): the identAPI's catalogue answer names the version's own
+    end only. The option list's model year, the valuation's cap and identification all read the
+    stored `model_year_to`. A version still produced, or one whose tree is not stored, keeps none
+    (fill-NULL fills it later). A browsed master was read from the tree (`ends_from_tree`)."""
 
-    ends = catalogue_tree.stored_end_years(db, provider_code=provider_code, masters=masters)
-    return [
-        replace(master, model_year_to=ends[master.fz_key])
-        if master.model_year_to is None and master.fz_key in ends
-        else master
-        for master in masters
-    ]
-
-
-def upsert_model_variant(db: Session, *, provider_code: str, master: VariantMasterData) -> ModelVariant:
-    """One variant an identification or an open returned, stored as `_upsert` says, its end read
-    from the stored brand tree when the answer names none (`_with_tree_ends`, KAN-1283)."""
-
-    (master,) = _with_tree_ends(db, provider_code=provider_code, masters=[master])
+    if master.model_year_to is None and not ends_from_tree:
+        year = catalogue_tree.stored_end_year(db, provider_code=provider_code, master=master)
+        if year is not None:
+            master = replace(master, model_year_to=year)
     return _upsert(db, provider_code=provider_code, master=master)
 
 
