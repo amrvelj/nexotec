@@ -26,12 +26,12 @@ export interface CarOpenPointsProps {
   onSetPrice?: () => void
   /** «Fotos hinzufügen» — the tab that holds the photos; absent for a role that may not add them. */
   onAddPhotos?: () => void
-  /** «Publikation öffnen» — where a refused transfer says why; absent for a role that may not publish. */
+  /** «Publikation öffnen» — the tab that says why the last transfer failed (every role sees it). */
   onOpenPublishing?: () => void
   /** Whether the role may publish (`marketplace_publishing`). */
   canPublish: boolean
-  /** «Offerte erstellen» once nothing is open (`loading` while a deal is being
-   * created); absent where it may not be taken. */
+  /** «Offerte erstellen» once nothing is open (`loading` while the offer is
+   * being created); absent where it may not be taken. */
   createOffer?: OpenPointAction
 }
 
@@ -150,8 +150,10 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
   }
 
   if (listing && listing.state === 'published' && listing.transmissionStatus === 'failed') {
-    // Meant to be on AutoScout24 but refused there: not «bereit für den
-    // Verkauf». The reason (the provider's own words) is the Publikation tab's.
+    // Meant to be on AutoScout24, but the last transfer failed (no connection,
+    // our own check of the feed, a delivery error being retried): not «bereit
+    // für den Verkauf». An earlier transfer may still be live, so the point says
+    // only what is known; the reason is the Publikation tab's.
     points.push({
       id: 'publishFailed',
       title: t('stockDetail.openPoints.publishFailed.title'),

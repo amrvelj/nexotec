@@ -424,7 +424,7 @@
     },
     "publishFailed": {
       "title": "Pubblicazione non riuscita",
-      "description": "AutoScout24 non ha accettato l'annuncio. Il motivo è indicato in Pubblicazione.",
+      "description": "L'ultima trasmissione ad AutoScout24 non è riuscita. Il motivo è indicato in Pubblicazione.",
       "step": "Apri la pubblicazione"
     },
     "none": "Nessun punto aperto. Il veicolo è pronto per la vendita."

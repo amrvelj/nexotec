@@ -420,7 +420,7 @@
     },
     "publishFailed": {
       "title": "Publikation fehlgeschlagen",
-      "description": "AutoScout24 hat das Inserat nicht angenommen. Der Grund steht in der Publikation.",
+      "description": "Die letzte Übermittlung an AutoScout24 ist fehlgeschlagen. Der Grund steht in der Publikation.",
       "step": "Publikation öffnen"
     },
     "none": "Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf."

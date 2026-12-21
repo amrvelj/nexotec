@@ -424,7 +424,7 @@
     },
     "publishFailed": {
       "title": "Échec de la publication",
-      "description": "AutoScout24 n'a pas accepté l'annonce. La raison figure sous Publication.",
+      "description": "La dernière transmission à AutoScout24 a échoué. La raison figure sous Publication.",
       "step": "Ouvrir la publication"
     },
     "none": "Aucun point ouvert. Le véhicule est prêt pour la vente."

@@ -420,7 +420,7 @@
     },
     "publishFailed": {
       "title": "Publishing failed",
-      "description": "AutoScout24 did not accept the listing. The reason is shown under Publishing.",
+      "description": "The last transfer to AutoScout24 failed. The reason is shown under Publishing.",
       "step": "Open publishing"
     },
     "none": "No open points. The vehicle is ready for sale."

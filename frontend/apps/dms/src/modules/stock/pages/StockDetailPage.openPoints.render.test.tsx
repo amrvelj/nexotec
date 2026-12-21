@@ -228,14 +228,21 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     ])
   })
 
-  it('a listing AutoScout24 refused is an open point, not «bereit für den Verkauf»; its step opens the Publikation tab', async () => {
+  it('a listing whose last transfer failed is an open point, not «bereit für den Verkauf»; its step opens the Publikation tab, for every role', async () => {
     const user = userEvent.setup()
-    install({ media: PHOTO, publishing: { ...listing('published'), transmissionStatus: 'failed', lastTransmissionError: 'Kein Zugang' } })
+    // A failed transfer is ours to say (no connection here), never «AutoScout24 refused it».
+    install({
+      media: PHOTO,
+      publishing: { ...listing('published'), transmissionStatus: 'failed', lastTransmissionError: 'No autoscout24 connection configured for this dealership.' },
+      writable: [],
+    })
     renderPage()
 
     const region = await box()
     expect(rowsOf(region)).toEqual(['publishFailed'])
-    expect(row(region, 'publishFailed')).toHaveTextContent('Publikation fehlgeschlagen')
+    expect(row(region, 'publishFailed')).toHaveTextContent(
+      'Publikation fehlgeschlagenDie letzte Übermittlung an AutoScout24 ist fehlgeschlagen. Der Grund steht in der Publikation.',
+    )
     expect(screen.queryByText(/Keine offenen Punkte/)).not.toBeInTheDocument()
     await user.click(within(region).getByRole('button', { name: 'Publikation öffnen' }))
     await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true'))
@@ -300,7 +307,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(within(await screen.findByRole('status')).queryByRole('button')).not.toBeInTheDocument()
   })
 
-  it('«Offerte erstellen» on the green line waits, loading, while the offer is being created', async () => {
+  it('«Offerte erstellen» on the green line waits, loading, while the offer is being created; not for a contract', async () => {
     const user = userEvent.setup()
     install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/offers$/, handler: () => new Promise(() => {}) }] })
     renderPage()
@@ -309,6 +316,15 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     await user.click(step)
     // In flight: Mantine's loading (the one disable the forms ruling allows).
     await waitFor(() => expect(step).toHaveAttribute('data-loading', 'true'))
+    cleanup()
+
+    // The header's «Vertrag erstellen» in flight: the offer step does not spin for it.
+    const backend = install({ media: PHOTO, publishing: listing('published'), extra: [{ method: 'POST', match: /^\/sales\/contracts$/, handler: () => new Promise(() => {}) }] })
+    renderPage()
+    const offer = within(await screen.findByRole('status')).getByRole('button', { name: 'Offerte erstellen' })
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.actions.createContract') }))
+    await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts$/, 'POST')).toHaveLength(1))
+    expect(offer).not.toHaveAttribute('data-loading')
   })
 
   it('inside the offer workspace (embedded) the green line has no «Offerte erstellen»', async () => {
