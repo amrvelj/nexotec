@@ -194,7 +194,7 @@ export function OnboardingPage() {
   // ADR-378, KAN-1208 (Anto, 21.12.2026): «Betrieb aufnehmen» sits in the process bar on every
   // step, pale until every step is complete; pressed early the bar names the steps still open and
   // the page goes to the first of them, which says beside each field what it needs.
-  const openSteps = [...new Set(fields.filter((field) => !fieldOk[field]).map((field) => FIELD_STEP[field]))].sort()
+  const openSteps = [...new Set(fields.filter((field) => !fieldOk[field]).map((field) => FIELD_STEP[field]))].sort((a, b) => a - b)
   const openStepNames = openSteps.map((index) => steps[index].label).join(', ')
   const [guardStep, setGuardStep] = useState<number | null>(null)
   useEffect(() => {
@@ -212,7 +212,8 @@ export function OnboardingPage() {
     setSubmitting(true)
     setError(null)
     try {
-      // Every step's required fields were filled before «Weiter» left it (`missing.guard()`).
+      // Every step's required fields are filled: «Weiter» checked each step it left, and the bar's
+      // «Betrieb aufnehmen» calls this only once nothing is open on any step (`openSteps`).
       const body: OnboardingRequest = {
         group: form.groupMode === 'new' ? { newGroupName: form.newGroupName.trim() } : { dealerGroupId: form.dealerGroupId ?? '' },
         legalEntity: {

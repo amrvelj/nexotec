@@ -91,9 +91,14 @@ function importsFromTheKit(source: ts.SourceFile, name: string): boolean {
   )
 }
 
-/** The kit's bar, or the kit's process wizard, each imported by its name from `@nexotec/ui-kit`. */
+/** Both, where they apply: a process wizard is the kit's `Wizard`, and a bar the page renders or
+ * imports itself is the kit's `StickyActionFooter` — each by its own name from `@nexotec/ui-kit`. */
 function importsTheKitBar(source: ts.SourceFile): boolean {
-  return rendersAProcessWizard(source) ? importsFromTheKit(source, 'Wizard') : importsFromTheKit(source, 'StickyActionFooter')
+  const usesTheBar = jsxElements(source, 'StickyActionFooter').length > 0 || importsTheBarAnyName(source)
+  return (
+    (!rendersAProcessWizard(source) || importsFromTheKit(source, 'Wizard')) &&
+    (!usesTheBar || importsFromTheKit(source, 'StickyActionFooter'))
+  )
 }
 
 /** Why a `<Button>` is filled, or null when it names a variant that is not «filled». */
@@ -129,7 +134,7 @@ describe('process pages use the kit\'s process bar (KAN-1208, ADR-378)', () => {
 
   it('each renders the bar from the kit', () => {
     const local = Object.keys(PROCESS_PAGES).filter((file) => !importsTheKitBar(sourceOf(join(APP_ROOT, file))))
-    expect(local, 'import `StickyActionFooter` from @nexotec/ui-kit, under that name').toEqual([])
+    expect(local, 'import `StickyActionFooter` (and a process `Wizard`) from @nexotec/ui-kit, under its own name').toEqual([])
   })
 
   it('a process page draws no filled button of its own — the bar draws the main action', () => {
