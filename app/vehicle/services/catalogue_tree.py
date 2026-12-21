@@ -751,6 +751,17 @@ def _latest(history: list) -> int | None:
     return latest[1] if latest else None
 
 
+def end_year(row: CatalogueTreeVersion) -> int | None:
+    """The year a tree row's version ends, as the catalogue grid shows, filters and sorts it
+    (KAN-1257; Anto, 2026-12-21): its own end, else its generation's (KAN-989); None while it is
+    still produced («Laufend»). Shown on the browse row, never stored: the stored master's
+    `model_year_to` keeps the version's own end only (`to_master`)."""
+
+    if row.production_to:
+        return row.production_to // 100
+    return row.model_production_year_to or None
+
+
 def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) -> VariantMasterData:
     """A tree row as the master data `store_seen_variants` keeps (fill-NULL):
     what the tree carries, nothing it does not — no trim, CO₂ or euro norm,
@@ -759,8 +770,7 @@ def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) 
     `vehicle_kind_code` is the asked raw code the code map keys on."""
 
     year_from = row.production_from // 100 if row.production_from else row.model_production_year_from
-    # KAN-1257 (KAN-989): a version with no end of its own ends with its generation.
-    year_to = row.production_to // 100 if row.production_to else (row.model_production_year_to or None)
+    year_to = row.production_to // 100 if row.production_to else None
     return VariantMasterData(
         fz_key=row.fz_key,
         brand_code=row.brand_nr or "",

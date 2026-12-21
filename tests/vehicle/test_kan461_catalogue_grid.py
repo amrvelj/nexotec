@@ -15,10 +15,11 @@ from decimal import Decimal
 
 import pytest
 import sqlalchemy as sa
-from sqlalchemy import inspect
+from sqlalchemy import inspect, select
 
 from app.core.list_query import by_name
 from app.core.relative_dates import today_in_session_zone
+from app.vehicle.models.catalogue import ModelVariant
 from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot, CatalogueTreeVersion
 from app.vehicle.services import catalogue_tree
 from app.vehicle.services.catalogue_grid import (
@@ -46,6 +47,8 @@ def _this_year() -> int:
     """The session zone's year, read when a test runs (never at import: a run across New Year)."""
 
     return today_in_session_zone()[0].year
+
+
 _VERSIONS = pathlib.Path(__file__).resolve().parents[2] / "alembic" / "versions" / "vehicle"
 _postgres_only = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
@@ -391,6 +394,7 @@ def test_every_number_condition_keeps_exactly_the_rows_whose_cell_matches(wide, 
         "equals": lambda v: v == high, "greaterThan": lambda v: v > high, "lessThan": lambda v: v < high,
         "atLeast": lambda v: v >= high, "atMost": lambda v: v <= high, "between": lambda v: low <= v <= high,
     }[operator]
+
     def kept(cell) -> bool:
         if cell is None:
             # KAN-1257: a still-produced version («Laufend») ends in every year from this year on.
@@ -488,6 +492,15 @@ def test_a_version_without_an_end_of_its_own_ends_with_its_generation(client, db
     assert names("&sort=productionTo:asc") == ["Alt 1.6", "Neu 2.0"]
     assert names("&sort=productionTo:desc") == ["Neu 2.0", "Alt 1.6"]
     assert names(f"&yearMin={year}") == ["Neu 2.0"], "the year filter agrees (KAN-989)"
+
+    # Shown on the browse row, never stored: the stored variant keeps the version's own end (none),
+    # so what reads it — the option list's model year, the valuation's cap, identification — is
+    # unchanged by KAN-1257.
+    stored = db_session.scalar(select(ModelVariant).where(ModelVariant.name == "Alt 1.6"))
+    db_session.refresh(stored)
+    assert stored.model_year_to is None
+    opened = client.get(f"/v1/catalogue/variants/{stored.id}", headers=headers)
+    assert opened.status_code == 200 and opened.json()["modelYearTo"] is None, "a read outside the browse shows the stored one"
 
 
 def test_a_fraction_of_a_year_is_no_year_a_still_produced_version_reaches(grid):
