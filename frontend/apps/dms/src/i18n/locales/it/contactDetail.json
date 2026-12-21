@@ -181,6 +181,7 @@
     "mergedIntoVehicleTitle": "Conservato come cronologia da un’unione di veicoli — apra il veicolo",
     "upcoming": "dal {{date}}",
     "plannedNeverStarted": "Previsto, mai iniziato",
+    "openVehicle": "Apri il veicolo",
     "endEntry": "Termina voce",
     "endEntryError": "Impossibile terminare la voce.",
     "allView": "Tutti i veicoli"

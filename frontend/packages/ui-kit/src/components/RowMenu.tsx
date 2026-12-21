@@ -42,8 +42,10 @@ export interface RowMenuLinkLabels {
   linkCopied: string;
 }
 
-/** § FR-UI-05 (KAN-947) — the row's own URL. Given, the navigate group ends in «In neuem Tab
- * öffnen» and «Link kopieren», after the caller's own navigate items («Öffnen»). */
+/** § FR-UI-05 (KAN-947) — the row's own URL. Given, «In neuem Tab öffnen» and «Link kopieren» follow
+ * the caller's first navigate item, its «Öffnen» (the skeleton's «Open ↵ · Open in new tab · Copy
+ * link»), before any other navigate item such as «Kontakt öffnen» or «Präsentieren»; with no navigate
+ * item of the caller's, they form the group on their own. */
 export interface RowMenuLink {
   href: string;
   labels: RowMenuLinkLabels;
@@ -113,7 +115,11 @@ export function RowMenu({ groups, ariaLabel, trigger, link }: RowMenuProps) {
     : [];
   const sections = GROUP_ORDER.map((key) => {
     const own: MenuEntry[] = (groups[key] ?? []).map((action) => ({ ...action, key: action.label }));
-    return { key, actions: key === "navigate" ? [...own, ...linkEntries] : own, destructive: key === "destructive" };
+    return {
+      key,
+      actions: key === "navigate" ? [...own.slice(0, 1), ...linkEntries, ...own.slice(1)] : own,
+      destructive: key === "destructive",
+    };
   }).filter((section) => section.actions.length > 0);
 
   // § Keyboard, `E` (KAN-946): «edit the focused row / record» is this menu's action marked
