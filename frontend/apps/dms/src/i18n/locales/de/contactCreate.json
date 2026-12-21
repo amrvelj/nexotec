@@ -58,8 +58,7 @@
   "validation": {
     "individualNameRequired": "Geben Sie Vor- und Nachnamen der Privatperson ein.",
     "companyNameRequired": "Geben Sie den Namen der Firma ein.",
-    "contactPointRequired": "Fügen Sie mindestens eine Telefonnummer oder E-Mail-Adresse hinzu.",
-    "roleRequired": "Wählen Sie mindestens eine Rolle."
+    "contactPointRequired": "Fügen Sie mindestens eine Telefonnummer oder E-Mail-Adresse hinzu."
   },
   "errors": {
     "createFailed": "Der Kontakt konnte nicht erstellt werden. Prüfen Sie das Formular und versuchen Sie es erneut."
