@@ -93,6 +93,11 @@ const SPEC_REF_FIELDS = ALL_SPEC_FIELDS.filter((f) => f.kind === 'ref')
 
 const ALL_MODES: ConfiguratorMode[] = ['build', 'record']
 
+/** The coded fields a manual configuration still needs (Anto, 2026-10-12); a provider one's are
+ * the catalogue's and never missing. */
+const missingCodedFieldsOf = (draft: Draft) =>
+  draft.source === 'manual' ? CODED_FIELDS.filter((f) => draft.coded[f.key] == null) : []
+
 /**
  * The two-phase configurator (ADR-059 overlay, ADR-068 entity). Phase 1
  * gates phase 2 (options can't be offered before a car is known); nothing
@@ -326,16 +331,10 @@ export function ConfiguratorOverlay({
       setSection('specification') // where the field says why
       return
     }
-    if (draft.source === 'manual') {
-      // Anto, 2026-10-12 — a manual configuration needs all five coded
-      // fields; the API refuses a create without them (422
-      // `coded_fields_required`), so nothing is sent until they are picked.
-      const missing = CODED_FIELDS.filter((f) => draft.coded[f.key] == null)
-      if (missing.length > 0) {
-        setError(t('configurator.spec.codedRequiredSaveError', { fields: missing.map((f) => t(f.labelKey)).join(', ') }))
-        return
-      }
-    }
+    // Anto, 2026-10-12 — a manual configuration needs all five coded fields; the API refuses a
+    // create without them (422 `coded_fields_required`), so nothing is sent until they are picked.
+    // The process bar names them and does not call save() before (KAN-1208).
+    if (missingCodedFieldsOf(draft).length > 0) return
     const retired = [
       ...(draft.source === 'manual'
         ? CODED_FIELDS.filter((f) => codedValueRetiredOf(codedValues.data, f.listCode, draft.coded[f.key])).map((f) =>
@@ -711,8 +710,26 @@ export function ConfiguratorOverlay({
     return { id: section.id, cells }
   })
 
+  // ADR-378 (2), KAN-1208: the save is pale until the coded fields a manual configuration needs
+  // are picked, never disabled; pressed early the bar says which (grey «Noch offen: …», then red
+  // «Es fehlt noch: …») and takes the user to the first of them.
+  const missingCoded = missingCodedFieldsOf(draft).map((f) => t(f.labelKey)).join(', ')
+  const goToMissingCoded = () => {
+    setSection('specification')
+    // As save() does, a mileage below the last known one asks first; its field says why.
+    if (mode === 'record' && !mileageCheck.guard()) return
+    const first = missingCodedFieldsOf(draft)[0]
+    // The specification part may only now be mounted: look for the field once it is.
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>(`[data-coded-field="${first?.key}"]`)
+      field?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      field?.focus({ preventScroll: true })
+    })
+  }
+
   return (
-    <Stack gap="md" p="xl" pb={96}>
+    // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
+    <Stack gap="md" p="xl" style={{ minHeight: '100%' }}>
       <Group justify="space-between">
         <Title order={3}>
           {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
@@ -842,11 +859,22 @@ export function ConfiguratorOverlay({
       )}
 
       <StickyActionFooter
-        primaryAction={
-          <Button onClick={() => void save()} loading={saving}>
-            {configurationId ? t('configurator.save') : t('configurator.saveNew')}
+        // ADR-378 (1): the way out. Nothing is kept until the save, so it is «Abbrechen», which
+        // closes as the overlay's own close does (KAN-1208 moves buttons only: no new question).
+        exitAction={
+          <Button variant="subtle" onClick={onClose} disabled={saving}>
+            {t('common.cancel')}
           </Button>
         }
+        missingLabel={missingCoded ? t('configurator.processBar.stillOpen', { fields: missingCoded }) : null}
+        missingLabelPressed={missingCoded ? t('configurator.processBar.missing', { fields: missingCoded }) : null}
+        mainAction={{
+          label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
+          ready: missingCoded === '',
+          onClick: () => void save(),
+          onNotReady: goToMissingCoded,
+          loading: saving,
+        }}
       />
     </Stack>
   )

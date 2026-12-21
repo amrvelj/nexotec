@@ -1,0 +1,107 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../../i18n'
+import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { detailsPresent } from '../../test/catalogueDetails'
+import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
+import { CODED_REFERENCE_ROUTES, catalogueVariant, configurationRead, pickCodedFields } from '../../test/configuratorFixtures'
+import { CODED_FIELDS } from '../../configurationOptions'
+import { ConfiguratorOverlay } from './ConfiguratorOverlay'
+
+// KAN-1208 (UIR-05 PR 3; ADR-378) — the configurator's save sits in the kit's process bar:
+// «Abbrechen» at the left, the coded fields a manual configuration still needs in words, the save
+// at the far right — pale until they are picked, never disabled, and the only filled button.
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () =>
+        Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
+
+
+function install(): { posted: () => unknown[] } {
+  const posted: unknown[] = []
+  const routes: FakeRoute[] = [
+    { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => ({ items: [] }) },
+    { method: 'GET', match: /\/catalogue\/facets$/, handler: () => ({ browseAvailable: true, coded: {}, numeric: {} }) },
+    {
+      method: 'GET',
+      match: /\/catalogue\/variants$/,
+      handler: () => ({ items: [catalogueVariant()], nextCursor: null, total: 1, totalIsEstimate: false, browseAvailable: true }),
+    },
+    ...CODED_REFERENCE_ROUTES,
+    { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
+    {
+      method: 'POST',
+      match: /\/configurations$/,
+      handler: (req) => {
+        posted.push(req.body)
+        return { __status: 201, body: configurationRead({ source: 'manual', catalogueVariantId: null }) }
+      },
+    },
+  ]
+  installFakeBackend(routes)
+  return { posted: () => posted }
+}
+
+const bar = () => document.querySelector<HTMLElement>('[data-process-bar]')!
+const saveButton = () => screen.getByRole('button', { name: i18n.t('configurator.saveNew') })
+const allCoded = () => CODED_FIELDS.map((f) => i18n.t(f.labelKey)).join(', ')
+
+describe('ConfiguratorOverlay — the process bar (KAN-1208)', () => {
+  it('names the missing coded fields, pressed early says so in red and goes to the first, then saves once picked', async () => {
+    const user = userEvent.setup()
+    const ctx = install()
+    const onCommitted = vi.fn()
+    renderWithProviders(<ConfiguratorOverlay allowedModes={['build']} onCommitted={onCommitted} onClose={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: i18n.t('configurator.find.manual') }))
+    await screen.findByText(i18n.t('configurator.spec.groups.vehicleType'))
+
+    // Grey words while not ready; the save is pale, never disabled.
+    expect(bar()).toHaveTextContent(i18n.t('configurator.processBar.stillOpen', { fields: allCoded() }))
+    expect(saveButton()).toBeEnabled()
+    expect(saveButton()).toHaveAttribute('data-ready', 'false')
+
+    // Away from the specification, an early press brings the user back to the first missing field.
+    await user.click(screen.getByRole('tab', { name: i18n.t('configurator.sections.summary') }))
+    await user.click(saveButton())
+    expect(await within(bar()).findByRole('alert')).toHaveTextContent(i18n.t('configurator.processBar.missing', { fields: allCoded() }))
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-coded-field', CODED_FIELDS[0].key))
+    expect(ctx.posted()).toHaveLength(0)
+
+    await pickCodedFields()
+    expect(saveButton()).toHaveAttribute('data-ready', 'true')
+    expect(bar()).not.toHaveTextContent(i18n.t('configurator.processBar.stillOpen', { fields: '' }).trim())
+    await user.click(saveButton())
+    await waitFor(() => expect(ctx.posted()).toHaveLength(1))
+    await waitFor(() => expect(onCommitted).toHaveBeenCalled())
+  })
+
+  it('a provider configuration is ready at once; «Abbrechen» at the left closes; the save is the only filled button', async () => {
+    const user = userEvent.setup()
+    install()
+    const onClose = vi.fn()
+    renderWithProviders(
+      <ConfiguratorOverlay allowedModes={['build']} existing={configurationRead()} onCommitted={vi.fn()} onClose={onClose} />,
+    )
+    const save = await screen.findByRole('button', { name: i18n.t('configurator.save') })
+    expect(save).toHaveAttribute('data-ready', 'true')
+
+    const buttons = Array.from(bar().querySelectorAll('button'))
+    expect(buttons[0]).toHaveTextContent(i18n.t('common.cancel'))
+    expect(buttons[buttons.length - 1]).toBe(save)
+    const filled = Array.from(document.querySelectorAll('.mantine-Button-root[data-variant="filled"]'))
+    expect(filled).toEqual([save])
+
+    await user.click(buttons[0])
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
