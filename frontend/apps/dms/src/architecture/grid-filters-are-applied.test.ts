@@ -192,15 +192,15 @@ function samplePredicate(field: FilterFieldDef, condition: string): FilterPredic
  * by a field and sent by its mapper, but no screen offers them until UIR-01 PR 3b draws the one filter
  * editor; the server serves none of them but an enum's set until then (`NOT_YET_SERVED`). A field
  * carries exactly what is served; the screen (the Filter Builder) offers all of it but the conditions
- * named here, which PR 3b empties when the editor offers them.
+ * named here (by type: a number's `between` is the Filter Builder's, a date's the editor's), which PR 3b
+ * empties when the editor offers them.
  */
-const AWAITING_THE_EDITOR = ['in']
+const AWAITING_THE_EDITOR: ReadonlyArray<readonly [FilterFieldDef['type'], string]> = [['select', 'in']]
 
 function expectOffered(field: FilterFieldDef, served: string[], label: string): void {
   expect([...conditionsForField(field)].sort(), label).toEqual([...served].sort())
-  expect([...builderConditionsForField(field)].sort(), `${label} (on screen)`).toEqual(
-    served.filter((op) => !AWAITING_THE_EDITOR.includes(op)).sort(),
-  )
+  const awaiting = (op: string) => AWAITING_THE_EDITOR.some(([type, o]) => type === field.type && o === op)
+  expect([...builderConditionsForField(field)].sort(), `${label} (on screen)`).toEqual(served.filter((op) => !awaiting(op)).sort())
 }
 
 /** Every offered `field:condition` the mapper sends nothing for, or sends

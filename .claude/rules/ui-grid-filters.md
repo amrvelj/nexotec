@@ -46,7 +46,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   layer composes them from its `equals`, `after` and `before` — and offers `isEmpty` only by naming it in `operators`.
   **Applied, not yet served:** `grid_schema` leaves them out (`NOT_YET_SERVED`; an enum's set aside) until UIR-01 PR 3b's
   editor offers them and empties the set. The kit carries them since PR 3a (`FilterPredicate.values`, a date's bounds as ISO
-  days, `listQueryFilter` sends each; ADR-397); the older `FilterBuilder` neither offers nor edits them
+  days; the app's `listQueryFilter` sends each; ADR-397); the older `FilterBuilder` neither offers nor edits them
   (`builderConditionsForField`). The guard holds a field to what is served and the screen to it but `AWAITING_THE_EDITOR`.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
