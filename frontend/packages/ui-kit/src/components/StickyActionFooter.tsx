@@ -1,16 +1,29 @@
-import { useId, useState, type ReactNode } from "react";
-import { Button, Tooltip } from "@mantine/core";
+import { useId, useState, type ReactElement, type ReactNode } from "react";
+import { Button } from "@mantine/core";
 import { radius, semantic, shadow, slate, spacing, typography, white, zIndex } from "../tokens";
 
-/** ADR-378 (2): the process's one act. Pale until `ready`, never disabled:
- * pressed too early the bar says what is missing (its `missingLabelPressed`,
- * else its `missingLabel`, in red as an alert) and `onNotReady` takes the user there. */
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
 const PALE = 0.55;
 
+/** Words the bar shows: a string or an element (KAN-1208: «not ready» always says why). The type
+ * cannot refuse an empty string: a caller builds them from labels that are never empty. */
+export type ProcessWords = string | ReactElement;
+
+/** What stands in the way of the main action, in words (KAN-1208's design): grey `words` while
+ * not ready (e.g. «Noch offen: Kunde, Fahrzeug»), and once pressed too early `pressedWords` in
+ * red as an alert (e.g. «Es fehlt noch: Kunde, Fahrzeug»; omitted, `words` turn red). */
+export interface ProcessNotReady {
+  words: ProcessWords;
+  pressedWords?: ProcessWords;
+}
+
+/** ADR-378 (2): the process's one act. Pale until ready, never disabled: pressed too early the
+ * bar says what is missing and `onNotReady` takes the user there. */
 export interface ProcessMainAction {
   label: ReactNode;
-  ready: boolean;
+  /** `null` once nothing stands in the way; else what is in the way, in words (no `ready` flag
+   * beside them, so «not ready» cannot be written without words). */
+  notReady: ProcessNotReady | null;
   onClick: () => void;
   /** Called instead of `onClick` while not ready: scroll or focus to what is missing
    * (ADR-378 (2): «goes there» — required, so no process forgets it). */
@@ -26,25 +39,13 @@ export interface ProcessNextAction {
 
 export interface StickyActionFooterProps {
   /** ADR-378 (1): the way out at the left — «Abbrechen» or «Später weitermachen», the caller's
-   * own button (it asks its question itself when something was typed). */
-  exitAction?: ReactNode;
-  /** e.g. "Noch offen: Kunde, Fahrzeug" — what is still missing, in words, grey. Omit (or pass
-   * null) once nothing is missing. */
-  missingLabel?: ReactNode;
-  /** With `mainAction`: the words once the main action was pressed too early, e.g. "Es fehlt
-   * noch: Kunde, Fahrzeug" — shown in red as an alert (KAN-1208's design: grey «Noch offen» while
-   * not ready, red «Es fehlt noch» after an early press). Omitted, `missingLabel` turns red. */
-  missingLabelPressed?: ReactNode;
+   * own button (it asks its question itself when something was typed). Every process has one, so
+   * an element is required: `null` does not compile. */
+  exitAction: ReactElement;
   nextAction?: ProcessNextAction;
-  /** ADR-378: the process's main action, drawn by the bar (the only filled button). */
+  /** ADR-378: the process's main action, drawn by the bar (the only filled button). A step with
+   * no act of its own (finding the car before configuring it) has none. */
   mainAction?: ProcessMainAction;
-  /** Before ADR-378: the caller's own button at the right. Kept for the pages UIR-05's later
-   * pull requests move onto `mainAction`, one module each; not for a new process. */
-  primaryAction?: ReactNode;
-  /** KAN-368 (ADR-061: a disabled action says why) — with `primaryAction` only: the reason the
-   * caller's action is disabled when `missingLabel` does not name it, shown on hover; `null`
-   * while there is none. A `mainAction` is never disabled, so it needs none. */
-  primaryDisabledReason?: string | null;
 }
 
 /**
@@ -70,25 +71,17 @@ export interface StickyActionFooterProps {
  * scrolling under it includes positioned controls (NumberInput's spinners in
  * the configurator), which would otherwise paint over the bar.
  */
-export function StickyActionFooter({
-  exitAction,
-  missingLabel,
-  missingLabelPressed,
-  nextAction,
-  mainAction,
-  primaryAction,
-  primaryDisabledReason,
-}: StickyActionFooterProps) {
+export function StickyActionFooter({ exitAction, nextAction, mainAction }: StickyActionFooterProps) {
   const missingId = useId();
   // Pressed too early: the words become an alert, so a screen reader hears them too; each
   // press mounts it anew, so a second early press is announced again.
   const [announced, setAnnounced] = useState(0);
-  const hasMissing = missingLabel !== undefined && missingLabel !== null && missingLabel !== false;
-  const shownAsAlert = announced > 0 && hasMissing && mainAction !== undefined && !mainAction.ready;
+  const notReady = mainAction?.notReady ?? null;
+  const shownAsAlert = announced > 0 && notReady !== null;
 
   const pressMain = () => {
     if (!mainAction) return;
-    if (mainAction.ready) {
+    if (mainAction.notReady === null) {
       setAnnounced(0);
       mainAction.onClick();
       return;
@@ -116,21 +109,21 @@ export function StickyActionFooter({
         boxShadow: shadow.md,
       }}
     >
-      {exitAction !== undefined && <span style={{ flex: "0 0 auto" }}>{exitAction}</span>}
+      <span style={{ flex: "0 0 auto" }}>{exitAction}</span>
       <span
         key={shownAsAlert ? `alert-${announced}` : "words"}
         id={missingId}
         role={shownAsAlert ? "alert" : undefined}
         style={{
           // With words it claims a line of its own on a narrow window; without, it only fills.
-          flex: hasMissing ? "1 1 12rem" : "1 1 0",
+          flex: notReady !== null ? "1 1 12rem" : "1 1 0",
           minWidth: 0,
           fontSize: typography.body.size,
           color: shownAsAlert ? semantic.destructive.text : slate[5],
           fontWeight: shownAsAlert ? 600 : undefined,
         }}
       >
-        {shownAsAlert && missingLabelPressed !== undefined && missingLabelPressed !== null ? missingLabelPressed : missingLabel}
+        {notReady !== null && (shownAsAlert ? (notReady.pressedWords ?? notReady.words) : notReady.words)}
       </span>
       <span data-process-actions="" style={{ display: "inline-flex", alignItems: "center", gap: spacing.sm, marginLeft: "auto" }}>
         {nextAction && (
@@ -141,27 +134,16 @@ export function StickyActionFooter({
         {mainAction && (
           <Button
             variant="filled"
-            data-ready={mainAction.ready ? "true" : "false"}
+            data-ready={notReady === null ? "true" : "false"}
             loading={mainAction.loading}
             onClick={pressMain}
-            aria-describedby={hasMissing && !mainAction.ready ? missingId : undefined}
+            aria-describedby={notReady !== null ? missingId : undefined}
             // Pale, never disabled (ADR-378 (2)): it still takes the press and the focus.
-            style={mainAction.ready ? undefined : { opacity: PALE }}
+            style={notReady === null ? undefined : { opacity: PALE }}
           >
             {mainAction.label}
           </Button>
         )}
-        {primaryAction !== undefined &&
-          (primaryDisabledReason === undefined ? (
-            primaryAction
-          ) : (
-            // A disabled button fires no pointer events, so the tooltip anchors
-            // on a wrapper that does (as in DetailHeader). The wrapper stays while
-            // the reason comes and goes, so the action is never re-mounted.
-            <Tooltip label={primaryDisabledReason} disabled={!primaryDisabledReason}>
-              <span style={{ display: "inline-block" }}>{primaryAction}</span>
-            </Tooltip>
-          ))}
       </span>
     </div>
   );

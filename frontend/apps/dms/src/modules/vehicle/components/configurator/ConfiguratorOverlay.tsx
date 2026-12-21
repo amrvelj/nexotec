@@ -761,7 +761,7 @@ export function ConfiguratorOverlay({
     ? t('configurator.spec.retiredSaveError', { fields: retiredBlockers.map((b) => b.label).join(', ') })
     : ''
   const barWords = (openKey: 'stillOpen' | 'missing') =>
-    [openWords ? t(`configurator.processBar.${openKey}`, { fields: openWords }) : '', retiredWords].filter(Boolean).join(' ') || null
+    [openWords ? t(`configurator.processBar.${openKey}`, { fields: openWords }) : '', retiredWords].filter(Boolean).join(' ')
   const goToFirstBlocker = () => {
     const first = blockers[0]
     if (!first) return
@@ -918,11 +918,9 @@ export function ConfiguratorOverlay({
             {t('common.cancel')}
           </Button>
         }
-        missingLabel={barWords('stillOpen')}
-        missingLabelPressed={barWords('missing')}
         mainAction={{
           label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
-          ready: blockers.length === 0,
+          notReady: blockers.length > 0 ? { words: barWords('stillOpen'), pressedWords: barWords('missing') } : null,
           onClick: () => void save(),
           onNotReady: goToFirstBlocker,
           loading: saving,
