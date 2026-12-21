@@ -14,6 +14,10 @@
     "reset": "Recommencer",
     "submit": "Intégrer l'entreprise"
   },
+  "processBar": {
+    "stillOpen": "Encore ouvert : {{steps}}",
+    "missing": "Il manque encore : {{steps}}"
+  },
   "group": {
     "mode": "Groupe",
     "new": "Nouveau groupe (entreprise indépendante)",
