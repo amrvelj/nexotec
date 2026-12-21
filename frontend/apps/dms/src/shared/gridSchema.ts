@@ -78,6 +78,8 @@ export function listQueryFilter(predicate: FilterPredicate, fields: FilterFieldD
   if (predicate.condition === 'in') {
     const values = predicate.values ?? []
     if (values.length === 0) return null
+    // A set of only «(leer)» is «Nur leere» (ADR-397): an enum's empty list would read as no value.
+    if (values.length === 1 && values[0] === '') return `${predicate.fieldId}:isEmpty`
     return `${head}:${predicate.type === 'select' ? values.join(',') : JSON.stringify(values)}`
   }
   switch (predicate.type) {
