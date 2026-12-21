@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { DataGrid, type HeadingFilters } from "./DataGrid";
+import { FILTER_SIGN_Z, PINNED_HEADING_Z } from "./DataGridHeader";
 import { FilterEditor } from "./FilterEditor";
 import type { FilterFieldDef, FilterPredicate } from "./filterPredicate";
 import type { GridColumnDef, SortSpec } from "./types";
@@ -35,7 +36,7 @@ interface Row {
 }
 
 const columns: GridColumnDef<Row>[] = [
-  { id: "id", header: "NUMÉRO", cell: ({ row }) => row.original.id },
+  { id: "id", header: "NUMÉRO", cell: ({ row }) => row.original.id, meta: { pinned: "left" } },
   { id: "status", header: "STATUT", cell: ({ row }) => row.original.status, meta: { columnLabel: "Statut" } },
   { id: "km", header: "KM", cell: ({ row }) => row.original.km, meta: { align: "right" } },
   { id: "model", header: "MODÈLE", cell: ({ row }) => row.original.model },
@@ -114,7 +115,8 @@ function renderGrid(start?: FilterPredicate[]) {
   return { onSort, filters: () => latest };
 }
 
-const heading = (name: string) => screen.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+// Named by its label alone: the sign's name inside it is no part of the column's name.
+const heading = (name: string) => screen.getByRole("columnheader", { name });
 
 describe("DataGrid — a heading's filter sign (KAN-1204 PR 3d)", () => {
   it("puts a sign on each filterable heading only, named for its column", () => {
@@ -174,6 +176,23 @@ describe("DataGrid — a heading's filter sign (KAN-1204 PR 3d)", () => {
     await user.type(await screen.findByRole("textbox", { name: "Modèle contient" }), "golf");
     expect((screen.getByRole("textbox", { name: "Modèle contient" }) as HTMLInputElement).value).toBe("golf");
     expect(filters().find((p) => p.fieldId === "model")?.value).toBe("golf");
+  });
+
+  it("keeps its sign below the pinned headings, so a column scrolled under one never covers it (review of 5fd8fa1)", () => {
+    renderGrid();
+    expect(FILTER_SIGN_Z).toBeLessThan(PINNED_HEADING_Z);
+    expect(heading("NUMÉRO").style.zIndex).toBe(String(PINNED_HEADING_Z));
+    expect((within(heading("STATUT")).getByRole("button") as HTMLElement).style.zIndex).toBe(String(FILTER_SIGN_Z));
+  });
+
+  it("keeps Home and End on a button in the editor from moving the grid (review of 5fd8fa1)", async () => {
+    const user = userEvent.setup();
+    renderGrid();
+    await user.click(screen.getByRole("button", { name: "Filtrer, trier, masquer : Statut" }));
+    const close = await screen.findByRole("button", { name: "Fermer" });
+    // `false` would mean the grid took the key (its Home/End scroll calls preventDefault).
+    expect(fireEvent.keyDown(close, { key: "Home" })).toBe(true);
+    expect(fireEvent.keyDown(close, { key: "End" })).toBe(true);
   });
 
   it("puts the sign at the edge opposite the heading text, with room for it there", () => {

@@ -1,4 +1,4 @@
-import { createContext, memo, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Popover } from "@mantine/core";
 import { ChevronDown, ChevronsUpDown, ChevronUp, ListFilter } from "lucide-react";
 import { purple, slate, slate25, spacing } from "../tokens";
@@ -12,6 +12,11 @@ import type { SortSpec } from "./types";
 export const HEADER_PADDING_X = 28;
 /** The room a heading's filter sign takes beside its text (16px and its 3px inset, KAN-1204). */
 const FILTER_SIGN_ROOM = 19;
+/** A pinned heading's layer, above the headings that scroll under it (KAN-582). */
+export const PINNED_HEADING_Z = 3;
+/** A filter sign's layer: above its own heading's text, below every pinned heading, so the sign of
+ * a column scrolled under a pinned one never covers it or takes its click (review of 5fd8fa1). */
+export const FILTER_SIGN_Z = 1;
 
 /** The headings' filter signs (ADR-377 (2); KAN-1204, UIR-01 PR 3d). */
 export interface HeadingFilters {
@@ -105,6 +110,8 @@ export const HeaderCell = memo(function HeaderCell({
   const sortable = sortField !== undefined;
   // The filter sign takes room at the edge opposite the text, so it never covers the label.
   const hasSign = filterSignLabel !== undefined;
+  // The heading is named by its label alone, never by its sign's name inside it.
+  const labelId = useId();
   const signSide = align === "right" ? "Left" : "Right";
   useLayoutEffect(() => {
     const heading = headingRef.current;
@@ -131,6 +138,7 @@ export const HeaderCell = memo(function HeaderCell({
     <div
       ref={cellRef}
       role="columnheader"
+      aria-labelledby={hasSign ? labelId : undefined}
       aria-sort={ariaSort}
       data-pinned-edge={pinnedEdge}
       data-filtered={filtered || undefined}
@@ -139,7 +147,7 @@ export const HeaderCell = memo(function HeaderCell({
         position: pinned ? "sticky" : "relative",
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
         right: pinned === "right" ? 0 : undefined,
-        zIndex: pinned ? 3 : undefined,
+        zIndex: pinned ? PINNED_HEADING_Z : undefined,
         width: width ?? "1%",
         flex: width ? `0 0 ${width}px` : "1 1 0",
         minWidth: width ?? minWidth,
@@ -175,7 +183,7 @@ export const HeaderCell = memo(function HeaderCell({
           : undefined
       }
     >
-      <span ref={headingRef} data-heading-label="" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <span ref={headingRef} id={labelId} data-heading-label="" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
         {label}
         {sortField && (
           <>
@@ -259,6 +267,7 @@ function FilterSign({
             bottom: filtered ? 2 : 0,
             [side]: side === "right" ? 3 : 0,
             width: 16,
+            zIndex: FILTER_SIGN_Z,
             display: "flex",
             alignItems: "center",
             justifyContent: "center",

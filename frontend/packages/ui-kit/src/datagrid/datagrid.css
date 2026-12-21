@@ -50,7 +50,6 @@
    always while its column is filtered or its editor open. */
 .dg-filter-sign {
   opacity: 0;
-  z-index: 3;
 }
 
 .dg-th:hover .dg-filter-sign,
