@@ -92,6 +92,9 @@ function install(writable: string[] = WRITES, item: StockItemRead = ITEM) {
     { method: 'GET', match: /\/reference-data\/[a-z_]+$/, handler: () => ({ items: [], nextCursor: null }) },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => item },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => LEDGER },
+    // KAN-1265 PR 2: the photos and the listing the open points read.
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`), handler: () => ({ state: 'not_published', blockingConditions: [] }) },
     { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => CONFIGURATION },
     { method: 'GET', match: /^\/catalogue\/variants\/v1\/specification$/, handler: () => SPECIFICATION },
     { method: 'GET', match: /^\/sales\/offers$/, handler: () => page },
@@ -168,6 +171,9 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     // KAN-1265: the car page's top — its purchase badge, price box and last change — stays behind it.
     expect(within(present).queryByTestId('car-hero')).not.toBeInTheDocument()
     expect(within(present).queryByTestId('stock-last-changed')).not.toBeInTheDocument()
+    // KAN-1265 PR 2: so do the open points and the «Keine offenen Punkte» line (the page behind has them).
+    await waitFor(() => expect(document.querySelector('[data-open-points-box], [data-open-points-done]')).not.toBeNull())
+    expect(present.querySelector('[data-open-points-box], [data-open-points-done]')).toBeNull()
     for (const label of [
       i18n.t('stockDetail.hero.state.bought'),
       i18n.t('stockDetail.hero.price.change'),
@@ -177,6 +183,8 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
       i18n.t('stockDetail.commercial.title'),
       i18n.t('stockDetail.tabs.wagenbuch'),
       i18n.t('stockDetail.configuration.edit'),
+      i18n.t('stockDetail.openPoints.notPublished.title'),
+      i18n.t('stockDetail.openPoints.none'),
     ]) {
       expect(text).not.toContain(label)
     }

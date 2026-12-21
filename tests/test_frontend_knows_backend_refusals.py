@@ -29,7 +29,9 @@ APP = ROOT / "app"
 DMS_SRC = ROOT / "frontend" / "apps" / "dms" / "src"
 API_REFUSAL_TS = DMS_SRC / "utils" / "apiRefusal.ts"
 NOT_A_REFUSAL_JSON = DMS_SRC / "utils" / "notARefusalReasons.json"
-BANNER_TSX = DMS_SRC / "modules" / "stock" / "components" / "stock-detail" / "BlockingConditionBanner.tsx"
+# KAN-1265 PR 2: the field list moved out of BlockingConditionBanner.tsx; the banner and the car
+# page's open points both read it here.
+BLOCKING_FIELDS_TS = DMS_SRC / "modules" / "stock" / "components" / "stock-detail" / "blockingConditionText.ts"
 LISTING_CONDITIONS = APP / "inventory" / "services" / "listing_conditions.py"
 
 # The three literal forms apiRefusal.test.ts reads, verbatim (its REASON_LITERALS; a vitest case pins the two lists).
@@ -149,12 +151,18 @@ def test_the_send_routes_constant_named_reasons_are_read():
 def test_the_blocking_condition_banner_knows_every_field_the_api_names():
     named = re.findall(r'BlockingCondition\(\s*field="([^"]+)"', LISTING_CONDITIONS.read_text(encoding="utf-8"))
     assert named
-    banner = BANNER_TSX.read_text(encoding="utf-8")
+    banner = BLOCKING_FIELDS_TS.read_text(encoding="utf-8")
     known = re.search(r"const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)", banner)
-    assert known, "BlockingConditionBanner.tsx no longer declares BLOCKING_FIELDS as this test reads it"
+    assert known, "blockingConditionText.ts no longer declares BLOCKING_FIELDS as this test reads it"
     assert [field for field in named if f"'{field}'" not in known.group(1)] == [], "a field BLOCKING_FIELDS lacks"
     missing = []
     for language, bundle in read_bundles(DEFAULT_BUNDLES_DIR).items():
         sentences = bundle.get("stockDetail", {}).get("publishing", {}).get("blockingCondition", {})
         missing += [f"{language.value}: {field}" for field in named if not isinstance(sentences.get(field), str)]
     assert missing == [], "a blocking field without its sentence in stockDetail.publishing.blockingCondition"
+    # KAN-1265 PR 2: the car page's open points name each field on a chip, in the board's words.
+    unlabelled = []
+    for language, bundle in read_bundles(DEFAULT_BUNDLES_DIR).items():
+        labels = bundle.get("stockDetail", {}).get("openPoints", {}).get("notPublished", {}).get("field", {})
+        unlabelled += [f"{language.value}: {field}" for field in named if not isinstance(labels.get(field), str)]
+    assert unlabelled == [], "a blocking field without its chip label in stockDetail.openPoints.notPublished.field"

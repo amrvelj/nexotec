@@ -381,5 +381,52 @@
       "none": "ancora nessun prezzo di vendita",
       "change": "Modifica il prezzo"
     }
+  },
+  "openPoints": {
+    "title_one": "Un punto aperto",
+    "title_many": "{{count, number}} punti aperti",
+    "title_other": "{{count, number}} punti aperti",
+    "fold": "Comprimi",
+    "unfold": "Espandi",
+    "notBought": {
+      "title": "Non acquistato",
+      "takenIn": "Preso in carico il {{date}}. L'acquisto non è ancora registrato."
+    },
+    "noPrice": {
+      "title": "Nessun prezzo di vendita",
+      "description": "Senza prezzo niente offerta né annuncio.",
+      "step": "Imposta il prezzo di vendita"
+    },
+    "noPhotos": {
+      "title": "Nessuna foto",
+      "description": "Senza foto non c'è annuncio. La prima foto diventa l'immagine principale.",
+      "step": "Aggiungi foto"
+    },
+    "notPublished": {
+      "title": "Non pubblicato",
+      "conditions": "Cosa serve ad AutoScout24",
+      "notYet_one": "Non ancora possibile, manca: {{list}}.",
+      "notYet_many": "Non ancora possibile, mancano: {{list}}.",
+      "notYet_other": "Non ancora possibile, mancano: {{list}}.",
+      "field": {
+        "Lagerstatus": "In magazzino",
+        "Bilder": "Foto",
+        "Preis": "Prezzo di vendita",
+        "Aussenfarbe": "Colore esterno",
+        "Aufbau": "Carrozzeria",
+        "Kilometer": "Chilometraggio",
+        "InvSetzJahr": "Prima messa in circolazione",
+        "Energieetikette": "Etichetta energia",
+        "Marke": "Marca",
+        "Typ": "Tipo",
+        "VehicleType": "Genere di veicolo"
+      }
+    },
+    "publishFailed": {
+      "title": "Pubblicazione non riuscita",
+      "description": "L'ultima trasmissione ad AutoScout24 non è riuscita. Il motivo è indicato in Pubblicazione.",
+      "step": "Apri la pubblicazione"
+    },
+    "none": "Nessun punto aperto. Il veicolo è pronto per la vendita."
   }
 }
