@@ -104,6 +104,12 @@ reads that folder too.
   `tests/architecture/test_aftersales_slice2_checks.py`: a named drive must be there, and a check a drive
   shows must also have a test in `PROOFS`. A slice-2 ticket writes its drive and names it there (KAN-1010,
   criterion 6); the drives of tickets merged before the robot existed are written by KAN-1010 (PR-5).
+- On a workshop order, the header's filled button is the step that is due (KAN-1173), and a tab keeps
+  its own button of the same name. So a drive presses a step's button through `support/orderHeader.ts`
+  (the filled one, its text asserted, or a header button by name) or the tab's by its test id
+  (`jobs-add`, `quality-check-open`, `billing-confirm`). It never looks for one by the name alone in
+  the whole page: `src/architecture/drives-press-one-due-step-button.test.ts` refuses that for every
+  name the due step can carry (KAN-1272, KAN-1277).
 - What a drive cannot prove — time passing, two people at the same instant — stays in pytest on
   Postgres (ADR-011). No test is deleted because a drive covers the same ground.
 - No drive calls the identAPI of auto-i-dat; the test Betrieb holds no connection to it.

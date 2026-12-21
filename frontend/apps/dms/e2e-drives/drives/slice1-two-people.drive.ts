@@ -22,6 +22,7 @@
 // house, until the Betrieb's next reset (KAN-962).
 
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -61,7 +62,9 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
   })
 
   await step(page, testInfo, `Er nimmt «${PACKAGE}» aus dem Katalog, Laura Muster sagt ja, das Fahrzeug ist da`, async () => {
-    await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+    // KAN-1277: a new order's due step is its first group (KAN-950); «Positionen» names it too.
+    await expect(orderHeader(main).dueStep).toHaveText('Gruppe hinzufügen')
+    await orderHeader(main).dueStep.click()
     const group = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
     await group.getByLabel('Bezeichnung').fill(PACKAGE)
     await group.getByRole('button', { name: 'Hinzufügen' }).click()
@@ -74,14 +77,14 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     await position.getByRole('button', { name: 'Speichern' }).click()
     await expect(position).toBeHidden()
     await expect(main.getByRole('row', { name: new RegExp(LABOUR) })).toBeVisible()
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await orderHeader(main).button('Antwort erfassen').click()
     const answer = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await answer.getByLabel(`Antwort zu «${PACKAGE}»`).click()
     await page.getByRole('option', { name: 'Angenommen' }).click()
     await answer.getByRole('button', { name: 'Speichern' }).click()
     await expect(answer).toBeHidden()
     await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
-    await main.getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await orderHeader(main).button('Fahrzeug ist da').click()
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
