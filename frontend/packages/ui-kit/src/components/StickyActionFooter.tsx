@@ -5,7 +5,8 @@ import { radius, semantic, shadow, slate, spacing, typography, white, zIndex } f
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
 const PALE = 0.55;
 
-/** Words the bar shows: a string or an element, never empty (KAN-1208: «not ready» is never silent). */
+/** Words the bar shows: a string or an element (KAN-1208: «not ready» always says why). The type
+ * cannot refuse an empty string: a caller builds them from labels that are never empty. */
 export type ProcessWords = string | ReactElement;
 
 /** What stands in the way of the main action, in words (KAN-1208's design): grey `words` while
@@ -20,8 +21,8 @@ export interface ProcessNotReady {
  * bar says what is missing and `onNotReady` takes the user there. */
 export interface ProcessMainAction {
   label: ReactNode;
-  /** `null` once nothing stands in the way. Not ready always says why: there is no state of
-   * «not ready» without words. */
+  /** `null` once nothing stands in the way; else what is in the way, in words (no `ready` flag
+   * beside them, so «not ready» cannot be written without words). */
   notReady: ProcessNotReady | null;
   onClick: () => void;
   /** Called instead of `onClick` while not ready: scroll or focus to what is missing
@@ -38,8 +39,9 @@ export interface ProcessNextAction {
 
 export interface StickyActionFooterProps {
   /** ADR-378 (1): the way out at the left — «Abbrechen» or «Später weitermachen», the caller's
-   * own button (it asks its question itself when something was typed). Every process has one. */
-  exitAction: ReactNode;
+   * own button (it asks its question itself when something was typed). Every process has one, so
+   * an element is required: `null` does not compile. */
+  exitAction: ReactElement;
   nextAction?: ProcessNextAction;
   /** ADR-378: the process's main action, drawn by the bar (the only filled button). A step with
    * no act of its own (finding the car before configuring it) has none. */

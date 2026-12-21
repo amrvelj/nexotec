@@ -174,12 +174,14 @@ describe("StickyActionFooter — what does not compile (KAN-1208)", () => {
       <MantineProvider theme={testTheme}>
         {/* @ts-expect-error — every process has its way out at the left (ADR-378 (1)). */}
         <StickyActionFooter mainAction={{ ...main, notReady: null }} />
+        {/* @ts-expect-error — the way out is an element, never left out by a condition. */}
+        <StickyActionFooter exitAction={null} mainAction={{ ...main, notReady: null }} />
         {/* @ts-expect-error — «not ready» always says why. */}
-        <StickyActionFooter exitAction="Abbrechen" mainAction={{ ...main, notReady: {} }} />
+        <StickyActionFooter exitAction={<span>Abbrechen</span>} mainAction={{ ...main, notReady: {} }} />
         {/* @ts-expect-error — no `ready` flag beside the words: the words are the state. */}
-        <StickyActionFooter exitAction="Abbrechen" mainAction={{ ...main, ready: false, notReady: null }} />
+        <StickyActionFooter exitAction={<span>Abbrechen</span>} mainAction={{ ...main, ready: false, notReady: null }} />
         {/* @ts-expect-error — the old caller-drawn action is gone (UIR-05 moved every process). */}
-        <StickyActionFooter exitAction="Abbrechen" primaryAction={<button type="button">Speichern</button>} />
+        <StickyActionFooter exitAction={<span>Abbrechen</span>} primaryAction={<button type="button">Speichern</button>} />
       </MantineProvider>,
     );
     expect(screen.getAllByText("Abbrechen")).toHaveLength(3);

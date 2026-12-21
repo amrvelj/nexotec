@@ -27,7 +27,9 @@ import ts from 'typescript'
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-/** Every process in the code, with what it is (exit criterion 2: one module per pull request). */
+/** Every process on the bar, with what it is (exit criterion 2: one module per pull request). Not yet
+ * on it: setting up a Betrieb (`pages/OnboardingPage.tsx`, on the kit's `Wizard`) and the valuation's
+ * create page (`modules/valuation/pages/ValuationCreatePage.tsx`) — KAN-1208's later pull requests. */
 const PROCESS_PAGES: Record<string, string> = {
   'modules/sales/pages/OfferWorkspacePage.tsx': 'building an offer, ending in «Offerte generieren» (UIR-05 PR 2)',
   'modules/vehicle/components/configurator/ConfiguratorOverlay.tsx': 'configuring a car, ending in its save (UIR-05 PR 3)',
@@ -54,6 +56,17 @@ function jsxElements(source: ts.SourceFile, tag: string): (ts.JsxOpeningElement 
   }
   visit(source)
   return found
+}
+
+/** Whether the file imports the kit's bar at all, under any name (an alias would hide its tag). */
+function importsTheBarAnyName(source: ts.SourceFile): boolean {
+  return source.statements.some(
+    (s) =>
+      ts.isImportDeclaration(s) &&
+      s.importClause?.namedBindings !== undefined &&
+      ts.isNamedImports(s.importClause.namedBindings) &&
+      s.importClause.namedBindings.elements.some((e) => (e.propertyName ?? e.name).text === 'StickyActionFooter'),
+  )
 }
 
 /** The kit's bar, imported by that name from `@nexotec/ui-kit`. */
@@ -89,7 +102,12 @@ function filledBecause(source: ts.SourceFile, button: ts.JsxOpeningElement | ts.
 
 describe('process pages use the kit\'s process bar (KAN-1208, ADR-378)', () => {
   it('the process pages are exactly the files that render the bar', () => {
-    const rendering = files.filter((f) => jsxElements(sourceOf(f), 'StickyActionFooter').length > 0).map((f) => relative(APP_ROOT, f))
+    const rendering = files
+      .filter((f) => {
+        const source = sourceOf(f)
+        return jsxElements(source, 'StickyActionFooter').length > 0 || importsTheBarAnyName(source)
+      })
+      .map((f) => relative(APP_ROOT, f))
     expect(rendering.sort(), 'a page rendering the bar is a process: name it in PROCESS_PAGES; a listed page keeps its bar').toEqual(
       Object.keys(PROCESS_PAGES).sort(),
     )

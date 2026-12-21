@@ -62,7 +62,7 @@ links only https, http, mailto.
 left, `nextAction` («Weiter», outline), `mainAction` at the far right — pale while `notReady` holds its words (grey;
 `pressedWords`, red, after an early press), never disabled; an early press calls the required `onNotReady`. Sticky with
 `margin-top: auto`: a process page is a column filling the window. `process-pages-use-the-process-bar.test.ts` lists
-the process pages (no filled button of their own); a list or record page keeps its main action at the top right (ADR-061), a dialog its own footer.
+the process pages (no filled button of their own; nothing sticky by hand); a list or record page keeps its main action at the top right (ADR-061), a dialog its own footer.
 
 ## Where the code lives (ADR-161)
 
