@@ -100,19 +100,19 @@ describe('OfferWorkspace — Continue waits for a leasing edit still in its debo
     renderWorkspace()
 
     const continueButton = await screen.findByRole('button', { name: i18n.t('offerWorkspace.continue') })
-    expect(continueButton).toBeEnabled()
+    expect(continueButton).toHaveAttribute('data-ready', 'true')
 
     const input = await screen.findByRole('textbox', { name: i18n.t(field.label) })
     fireEvent.change(input, { target: { value: field.typed } })
     // Within the debounce the typed value is unsaved: Continue waits for it.
-    expect(continueButton).toBeDisabled()
+    expect(continueButton).toHaveAttribute('data-ready', 'false')
     fireEvent.click(continueButton)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(0)
 
     await waitFor(() => expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')[0].body).toMatchObject(field.patch)
-    await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toHaveAttribute('data-ready', 'true'))
 
     fireEvent.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') }))
     const dialog = await screen.findByRole('dialog')

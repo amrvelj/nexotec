@@ -111,7 +111,7 @@ describe('OfferWorkspace — a value that is not a number is never saved (KAN-48
     expect((discount as HTMLInputElement).value).toContain('-')
     expect(discount).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText(i18n.t('common.notYetANumber'))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toHaveAttribute('data-ready', 'false')
   })
 
   // KAN-493: «-200» is a number but a negative discount (the API's ge=0,
@@ -209,7 +209,7 @@ describe('OfferWorkspace — a negative figure is never sent (KAN-493)', () => {
     expect((field as HTMLInputElement).value).toMatch(/^-.*12$/) // CHF inputs read «-CHF 12»
     expect(field).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByText(i18n.t('common.notNegative'))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toBeDisabled()
+    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })).toHaveAttribute('data-ready', 'false')
   })
 
   it('in French, the reason is French', async () => {

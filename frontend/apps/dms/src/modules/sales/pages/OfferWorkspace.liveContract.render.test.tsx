@@ -65,19 +65,23 @@ afterEach(async () => {
 })
 
 describe('OfferWorkspace — an offer with a live contract is read-only (KAN-426)', () => {
-  it('names the contract, disables every container and Continue, and opens the contract', async () => {
+  it('names the contract, disables every container, keeps «Offerte generieren» pale, and opens the contract', async () => {
     const user = userEvent.setup()
     const backend = install(CONTRACTED)
     renderWorkspace()
 
-    expect(await screen.findByText(refusalText('V-000007'))).toBeInTheDocument()
+    // The banner and the process bar both name the contract.
+    expect(await screen.findAllByText(refusalText('V-000007'))).toHaveLength(2)
     expect(screen.getByRole('textbox', { name: i18n.t('offerWorkspace.leasing.termMonths') })).toBeDisabled()
     expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.tradeIn.add') })).toBeDisabled()
     expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.contact.search') })).toBeDisabled()
     const continueButton = screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })
-    expect(continueButton).toBeDisabled()
-    await user.hover(continueButton.parentElement as HTMLElement)
-    expect(await screen.findAllByText(refusalText('V-000007'))).toHaveLength(2)
+    expect(continueButton).toHaveAttribute('data-ready', 'false')
+    // Pale, never disabled (ADR-378, KAN-1208): pressed, the bar says it again and takes the focus
+    // to «Vertrag öffnen».
+    await user.click(continueButton)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.liveContract.openContract') })).toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.liveContract.openContract') }))
     expect(await screen.findByTestId('contract-page')).toHaveTextContent('/sales/contracts/k7')
