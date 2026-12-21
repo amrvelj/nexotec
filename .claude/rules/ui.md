@@ -58,11 +58,11 @@ Money is `CHF 12'500.00` through the kit's `ChfInput`, a date-only value renders
 `formatDateOnly` (`ui-formats.md`; architecture tests enforce both). A document body written as
 markdown renders through the kit's `DocumentText` (ADR-177): a subset, as React text, never HTML;
 links only https, http, mailto.
-**A process's actions sit in the kit's process bar** (ADR-378; `StickyActionFooter`, KAN-1208): `exitAction` at the
-left, `missingLabel` in words (grey; `missingLabelPressed`, red, after an early press), `nextAction` («Weiter», outline),
-`mainAction` at the far right — pale until `ready`, never disabled; an early press announces the words as an alert
-and calls the required `onNotReady`. Sticky with `margin-top: auto`: a process page is a column filling
-the window. The older `primaryAction` goes once UIR-05 moves every process (first: the offer workspace); a list or record page keeps its main action at the top right (ADR-061), a dialog its own footer.
+**A process's actions sit in the kit's process bar** (ADR-378; `StickyActionFooter`, KAN-1208): `exitAction` (required) at the
+left, `nextAction` («Weiter», outline), `mainAction` at the far right — pale while `notReady` holds its words (grey;
+`pressedWords`, red, after an early press), never disabled; an early press calls the required `onNotReady`. Sticky with
+`margin-top: auto`: a process page is a column filling the window. `process-pages-use-the-process-bar.test.ts` lists
+the process pages (no filled button of their own); a list or record page keeps its main action at the top right (ADR-061), a dialog its own footer.
 
 ## Where the code lives (ADR-161)
 

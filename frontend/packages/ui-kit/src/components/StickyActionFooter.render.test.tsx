@@ -19,7 +19,10 @@ describe("StickyActionFooter — stacks above the content scrolling under it (KA
     render(
       <MantineProvider theme={testTheme}>
         <NumberInput label="Leergewicht" defaultValue={1500} />
-        <StickyActionFooter missingLabel="Es fehlt noch: Kontakt" primaryAction={<button type="button">Speichern</button>} />
+        <StickyActionFooter
+          exitAction={<button type="button">Abbrechen</button>}
+          mainAction={{ label: "Speichern", notReady: null, onClick: () => {}, onNotReady: () => {} }}
+        />
       </MantineProvider>,
     );
 
@@ -28,51 +31,6 @@ describe("StickyActionFooter — stacks above the content scrolling under it (KA
     expect(footer.style.bottom).toBe("0px");
     expect(footer.style.zIndex).toBe(String(zIndex.stickyBar));
     expect(zIndex.stickyBar).toBeGreaterThan(0);
-  });
-});
-
-// KAN-368 (ADR-061) — a disabled primary action says why on hover, as
-// DetailHeader's disabled actions do; without a reason nothing wraps it.
-describe("StickyActionFooter — a disabled primary action says why (KAN-368)", () => {
-  it("shows the reason when the disabled action is hovered", async () => {
-    render(
-      <MantineProvider theme={testTheme}>
-        <StickyActionFooter
-          primaryAction={<button type="button" disabled>Weiter</button>}
-          primaryDisabledReason="Änderungen werden noch gespeichert."
-        />
-      </MantineProvider>,
-    );
-
-    await userEvent.hover(screen.getByRole("button", { name: "Weiter" }).parentElement as HTMLElement);
-
-    expect(await screen.findByText("Änderungen werden noch gespeichert.")).toBeInTheDocument();
-  });
-
-  it("keeps the same action element while the reason comes and goes", () => {
-    const footer = (reason: string | null) => (
-      <MantineProvider theme={testTheme}>
-        <StickyActionFooter primaryAction={<button type="button" disabled={!!reason}>Weiter</button>} primaryDisabledReason={reason} />
-      </MantineProvider>
-    );
-    const { rerender } = render(footer("Änderungen werden noch gespeichert."));
-    const before = screen.getByRole("button", { name: "Weiter" });
-
-    rerender(footer(null));
-
-    expect(screen.getByRole("button", { name: "Weiter" })).toBe(before);
-    expect(before).toBeEnabled();
-  });
-
-  it("renders the action unwrapped when the caller passes no reason", () => {
-    render(
-      <MantineProvider theme={testTheme}>
-        <StickyActionFooter primaryAction={<button type="button">Weiter</button>} />
-      </MantineProvider>,
-    );
-
-    // No tooltip wrapper: the action sits directly in the bar's actions group.
-    expect(screen.getByRole("button", { name: "Weiter" }).parentElement).toHaveAttribute("data-process-actions");
   });
 });
 
@@ -85,9 +43,8 @@ describe("StickyActionFooter — the process bar (ADR-378)", () => {
       <MantineProvider theme={testTheme}>
         <StickyActionFooter
           exitAction={<button type="button">Später weitermachen</button>}
-          missingLabel={ready ? null : "Es fehlt noch: Kunde"}
           nextAction={{ label: "Weiter", onClick: onNext }}
-          mainAction={{ label: "Offerte erstellen", ready, onClick, onNotReady }}
+          mainAction={{ label: "Offerte erstellen", notReady: ready ? null : { words: "Es fehlt noch: Kunde" }, onClick, onNotReady }}
         />
       </MantineProvider>
     );
@@ -143,9 +100,13 @@ describe("StickyActionFooter — the process bar (ADR-378)", () => {
     render(
       <MantineProvider theme={testTheme}>
         <StickyActionFooter
-          missingLabel="Noch offen: Kunde"
-          missingLabelPressed="Es fehlt noch: Kunde"
-          mainAction={{ label: "Offerte erstellen", ready: false, onClick: () => {}, onNotReady: () => {} }}
+          exitAction={<button type="button">Abbrechen</button>}
+          mainAction={{
+            label: "Offerte erstellen",
+            notReady: { words: "Noch offen: Kunde", pressedWords: "Es fehlt noch: Kunde" },
+            onClick: () => {},
+            onNotReady: () => {},
+          }}
         />
       </MantineProvider>,
     );
@@ -200,5 +161,37 @@ describe("StickyActionFooter — the process bar (ADR-378)", () => {
     render(bar({ onNext }));
     await userEvent.click(screen.getByRole("button", { name: "Weiter" }));
     expect(onNext).toHaveBeenCalledTimes(1);
+  });
+});
+
+// KAN-1208 (UIR-05 PR 4) — the shapes the bar refuses at compile time: a bar without its way out,
+// and a main action «not ready» without words, which would press silently. `tsc` checks these
+// (`@ts-expect-error` fails the build when the line compiles); the render only proves they run.
+describe("StickyActionFooter — what does not compile (KAN-1208)", () => {
+  it("needs a way out, and words whenever the main action is not ready", () => {
+    const main = { label: "Speichern", onClick: () => {}, onNotReady: () => {} };
+    render(
+      <MantineProvider theme={testTheme}>
+        {/* @ts-expect-error — every process has its way out at the left (ADR-378 (1)). */}
+        <StickyActionFooter mainAction={{ ...main, notReady: null }} />
+        {/* @ts-expect-error — «not ready» always says why. */}
+        <StickyActionFooter exitAction="Abbrechen" mainAction={{ ...main, notReady: {} }} />
+        {/* @ts-expect-error — no `ready` flag beside the words: the words are the state. */}
+        <StickyActionFooter exitAction="Abbrechen" mainAction={{ ...main, ready: false, notReady: null }} />
+        {/* @ts-expect-error — the old caller-drawn action is gone (UIR-05 moved every process). */}
+        <StickyActionFooter exitAction="Abbrechen" primaryAction={<button type="button">Speichern</button>} />
+      </MantineProvider>,
+    );
+    expect(screen.getAllByText("Abbrechen")).toHaveLength(3);
+  });
+
+  it("a step with no act of its own has only its way out", () => {
+    const { container } = render(
+      <MantineProvider theme={testTheme}>
+        <StickyActionFooter exitAction={<button type="button">Abbrechen</button>} />
+      </MantineProvider>,
+    );
+    const buttons = Array.from((container.querySelector("[data-process-bar]") as HTMLElement).querySelectorAll("button"));
+    expect(buttons.map((b) => b.textContent)).toEqual(["Abbrechen"]);
   });
 });
