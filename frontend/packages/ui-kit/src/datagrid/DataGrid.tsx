@@ -1,11 +1,11 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronDown, ChevronsUpDown, ChevronUp, CircleAlert } from "lucide-react";
+import { CircleAlert } from "lucide-react";
 import { purple, radius, semantic, slate, slate25, spacing, white } from "../tokens";
 import { RowMenu, type RowMenuGroups, type RowMenuLinkLabels } from "../components/RowMenu";
 import { formatNumber } from "../format/swissNumber";
-import { cycleSort } from "./sorting";
+import { HEADER_PADDING_X, HeaderCell, HeadingFiltersContext, type HeadingFilters } from "./DataGridHeader";
 import { GridCellContext } from "./cellContainment";
 import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
@@ -21,8 +21,8 @@ import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 const ACTION_COLUMN_WIDTH = 48;
 /** The narrowest an unsized column gets — unless its heading needs more. */
 const UNSIZED_MIN_WIDTH = 120;
-/** A header cell's horizontal padding (`spacing.md` on each side). */
-const HEADER_PADDING_X = 28;
+
+export type { HeadingFilters } from "./DataGridHeader";
 
 /** KAN-1158 — a column's measured minimum (its heading's width) and an unsized
  * left-pinned column's rendered width live in CSS custom properties on the
@@ -169,6 +169,9 @@ export interface DataGridProps<T> {
    * own card, above the headings. Omit on a grid that has none or keeps the old `ActionBar`
    * above its card. */
   toolbar?: ReactNode;
+  /** Each filterable heading's sign, opening the one filter editor for its column. Omit on a grid
+   * still on the Filter Builder. */
+  headingFilters?: HeadingFilters;
   labels: DataGridLabels;
   /** The grid's accessible name (its `role="table"`), in the UI language —
    * for a screen that holds more than one list, or names its list (a
@@ -216,6 +219,7 @@ export function DataGrid<T>({
   columnLayout,
   onColumnLayoutChange,
   toolbar,
+  headingFilters,
   labels,
   ariaLabel,
   rowTone,
@@ -488,6 +492,9 @@ export function DataGrid<T>({
             same semantics/accessibility without that conflict, the
             standard pattern for a virtualized table. */}
         <div role="table" aria-label={ariaLabel} aria-rowcount={total ?? rows.length} style={{ width: "100%", minWidth: tableMinWidth }}>
+          {/* The open heading editor reads the caller's latest filters through this context, so it
+              follows every edit while the memoised headings re-render only for what they show. */}
+          <HeadingFiltersContext.Provider value={headingFilters}>
           <div role="rowgroup" style={{ position: "sticky", top: 0, zIndex: 2 }}>
             {table.getHeaderGroups().map((headerGroup) => (
               <div role="row" key={headerGroup.id} style={{ display: "flex" }}>
@@ -509,6 +516,14 @@ export function DataGrid<T>({
                     );
                   }
                   const columnId = header.column.id;
+                  const name = meta?.columnLabel ?? (typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : columnId);
+                  const filtered = headingFilters?.filteredIds.has(columnId) ?? false;
+                  const signLabel =
+                    !isActions && headingFilters?.columnIds.has(columnId)
+                      ? filtered
+                        ? headingFilters.labels.change(name)
+                        : headingFilters.labels.open(name)
+                      : undefined;
                   return (
                     <HeaderCell
                       key={header.id}
@@ -527,12 +542,15 @@ export function DataGrid<T>({
                       minFloor={minFloor(columnId)}
                       widthVar={meta?.pinned === "left" && meta.width === undefined ? renderedWidthVar(columnId) : undefined}
                       onResize={columnLayout && onColumnLayoutChange ? resizeTo : undefined}
+                      filterSignLabel={signLabel}
+                      filtered={filtered}
                     />
                   );
                 })}
               </div>
             ))}
           </div>
+          </HeadingFiltersContext.Provider>
           {/* KAN-917: while loading, the rowgroup is as tall as its skeleton rows — at the
            * virtualizer's 0 px they hung in an empty band the user read as a blank grid. */}
           <div
@@ -710,195 +728,6 @@ export function DataGrid<T>({
         {fetchingNextPage && <span>{L.loadingMore}</span>}
       </div>
     </div>
-  );
-}
-
-const HeaderCell = memo(function HeaderCell({
-  columnId,
-  label,
-  sortField,
-  sort,
-  onSortChange,
-  pinned,
-  stickyLeft,
-  pinnedEdge,
-  align,
-  width,
-  minWidth,
-  minVar,
-  minFloor,
-  widthVar,
-  onResize,
-}: {
-  columnId: string;
-  label: ReactNode;
-  sortField?: string;
-  sort: SortSpec[];
-  onSortChange: (sort: SortSpec[]) => void;
-  pinned?: "left" | "right";
-  /** A left-pinned column's sticky offset: the widths of the left-pinned
-   * columns before it (KAN-582), a `calc()` while one of them is measured. */
-  stickyLeft?: number | string;
-  /** The inner edge of the pinned columns (KAN-940, datagrid.css). */
-  pinnedEdge?: "left" | "right";
-  align?: "left" | "right";
-  width?: number;
-  /** An unsized column's minimum (KAN-578): its `minVar`, the floor until measured. */
-  minWidth: string;
-  /** Where the header writes the width the label and sort indicator need,
-   * never less than `minFloor` (KAN-578, KAN-1158). */
-  minVar?: string;
-  minFloor: number;
-  /** Where the header writes its rendered width — an unsized left-pinned
-   * column's share of the next pinned column's offset (KAN-582). */
-  widthVar?: string;
-  /** Present only when the caller wired `columnLayout` +
-   * `onColumnLayoutChange` — renders the resize handle at all only then,
-   * since without it there's nowhere to persist the result. */
-  onResize?: (columnId: string, width: number) => void;
-}) {
-  const headingRef = useRef<HTMLSpanElement>(null);
-  const cellRef = useRef<HTMLDivElement>(null);
-  // KAN-1158 — a measurement goes to the table's custom property, never to
-  // React state: it re-lays the grid out without a second commit. Written in a
-  // layout effect, before the browser paints.
-  useLayoutEffect(() => {
-    const element = cellRef.current;
-    if (!element || !widthVar) return;
-    const measure = () => writeLength(element, widthVar, element.getBoundingClientRect().width);
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [widthVar]);
-  const sortIndex = sortField ? sort.findIndex((s) => s.field === sortField) : -1;
-  // Measured when what the heading shows changes — its label (a language
-  // switch), whether it is sortable at all (the indicator appears: a column on
-  // screen before the grid schema arrives, KAN-1223), the sort indicator and its
-  // ordinal — never on a scroll. A heading that measures 0 (hidden; every
-  // heading in jsdom) keeps the floor.
-  const ordinal = sort.length > 1 && sortIndex !== -1 ? sortIndex + 1 : 0;
-  const sortable = sortField !== undefined;
-  useLayoutEffect(() => {
-    const heading = headingRef.current;
-    if (heading && cellRef.current && minVar) {
-      writeLength(cellRef.current, minVar, Math.max(minFloor, Math.ceil(heading.scrollWidth + HEADER_PADDING_X)));
-    }
-  }, [label, sortable, sortIndex, ordinal, minVar, minFloor]);
-  const isSorted = sortIndex !== -1;
-  const direction = isSorted ? sort[sortIndex].direction : null;
-
-  const handleActivate = (additive: boolean) => {
-    if (!sortField) return;
-    onSortChange(cycleSort(sort, sortField, additive));
-  };
-
-  // § U-10: sortability is separate from visibility. Only a column with a
-  // `sortField` is sortable at all — everything else renders no sort
-  // affordance and no `aria-sort`, rather than an inert "none" that
-  // implies clicking might do something.
-  const ariaSort = !sortField ? undefined : isSorted ? (direction === "asc" ? "ascending" : "descending") : "none";
-
-  return (
-    <div
-      ref={cellRef}
-      role="columnheader"
-      aria-sort={ariaSort}
-      data-pinned-edge={pinnedEdge}
-      style={{
-        position: pinned ? "sticky" : "relative",
-        left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
-        right: pinned === "right" ? 0 : undefined,
-        zIndex: pinned ? 3 : undefined,
-        width: width ?? "1%",
-        flex: width ? `0 0 ${width}px` : "1 1 0",
-        minWidth: width ?? minWidth,
-        textAlign: align ?? "left",
-        padding: `${spacing.sm} ${spacing.md}`,
-        backgroundColor: slate25,
-        borderBottom: `1px solid ${slate[2]}`,
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: "0.7px",
-        textTransform: "uppercase",
-        color: slate[5],
-        whiteSpace: "nowrap",
-        cursor: sortField ? "pointer" : undefined,
-        userSelect: "none",
-      }}
-      tabIndex={sortField ? 0 : undefined}
-      onClick={sortField ? (e) => handleActivate(e.shiftKey) : undefined}
-      onKeyDown={
-        sortField
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                handleActivate(e.shiftKey);
-              }
-            }
-          : undefined
-      }
-    >
-      <span ref={headingRef} data-heading-label="" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-        {label}
-        {sortField && (
-          <>
-            {isSorted ? (
-              direction === "asc" ? (
-                <ChevronUp size={14} color={purple[6]} />
-              ) : (
-                <ChevronDown size={14} color={purple[6]} />
-              )
-            ) : (
-              <ChevronsUpDown size={14} color={slate[4]} />
-            )}
-            {sort.length > 1 && isSorted && (
-              <span style={{ fontSize: 9, fontWeight: 700, color: purple[6] }}>{sortIndex + 1}</span>
-            )}
-          </>
-        )}
-      </span>
-      {onResize && <ResizeHandle onResizeEnd={(resized) => onResize(columnId, resized)} />}
-    </div>
-  );
-});
-
-/** Sets a header's measured length on its table, when it changed (KAN-1158). */
-function writeLength(headerCell: HTMLElement, name: string, pixels: number) {
-  const table = headerCell.closest<HTMLElement>('[role="table"]');
-  const value = `${pixels}px`;
-  if (table && table.style.getPropertyValue(name) !== value) table.style.setProperty(name, value);
-}
-
-function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void }) {
-  const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    event.stopPropagation(); // never trigger the header's own sort click
-    const headerEl = event.currentTarget.parentElement;
-    const startWidth = headerEl?.getBoundingClientRect().width ?? 120;
-    const startX = event.clientX;
-    let currentWidth = startWidth;
-
-    const onMouseMove = (moveEvent: MouseEvent) => {
-      currentWidth = Math.max(60, startWidth + (moveEvent.clientX - startX));
-    };
-    const onMouseUp = () => {
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-      onResizeEnd(currentWidth);
-    };
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-  };
-
-  return (
-    <div
-      className="dg-resize-handle"
-      aria-hidden="true"
-      onMouseDown={onMouseDown}
-      onClick={(e) => e.stopPropagation()} // a resize drag's own trailing click must not also toggle sort
-    />
   );
 }
 

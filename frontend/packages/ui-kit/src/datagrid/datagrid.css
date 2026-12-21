@@ -46,6 +46,22 @@
   z-index: 4;
 }
 
+/* § A heading's filter sign (ADR-377 (2), KAN-1204): shown on hover and on keyboard focus, and
+   always while its column is filtered or its editor open. */
+.dg-filter-sign {
+  opacity: 0;
+}
+
+.dg-th:hover .dg-filter-sign,
+.dg-filter-sign:focus-visible,
+.dg-filter-sign[data-on] {
+  opacity: 1;
+}
+
+.dg-filter-field:hover {
+  background-color: var(--slate-1);
+}
+
 .dg-resize-handle:hover {
   background-color: var(--purple-3);
 }
