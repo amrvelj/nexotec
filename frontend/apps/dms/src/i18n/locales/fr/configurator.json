@@ -76,7 +76,6 @@
     "retired": "N'est plus disponible — choisissez une valeur actuelle",
     "yearMonthInvalid": "Saisir le mois au format MM.AAAA, p. ex. 04.2026.",
     "retiredSaveError": "N'est plus disponible : {{fields}}. Choisissez une valeur actuelle avant d'enregistrer.",
-    "codedRequiredSaveError": "À choisir avant d'enregistrer : {{fields}}.",
     "codedLocked": "Repris du catalogue — non modifiable.",
     "listUnavailable": "La liste n'a pas pu être chargée",
     "energyLabelValue": "{{category}} ({{year}})",
@@ -188,6 +187,10 @@
   },
   "save": "Enregistrer",
   "saveNew": "Enregistrer la configuration",
+  "processBar": {
+    "stillOpen": "Encore ouvert : {{fields}}",
+    "missing": "Il manque encore : {{fields}}"
+  },
   "saveError": "La configuration n'a pas pu être enregistrée.",
   "saveOptionsError": "La configuration a été enregistrée, mais ses options n'ont pas pu être enregistrées.",
   "identify": {
