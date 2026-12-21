@@ -76,6 +76,7 @@
       "search": "Search contacts",
       "create": "Create a new contact",
       "change": "Change",
+      "privateLabel": "{{name}} (private)",
       "useTradeInContact": "Use the trade-in contact: {{name}}",
       "roleWillBeAdded": "This contact is given the «Supplier» role when the purchase is recorded.",
       "roleFailed": "The «Supplier» role could not be given to the contact. Please try again.",

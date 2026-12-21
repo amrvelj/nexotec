@@ -7,7 +7,7 @@ import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { ConfigurationRead, ContactPage, ContactRead } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
-import { supplierLabel, supplierVatPrefill } from './supplierContact'
+import { needsSupplierRole, sellerRolesForType, supplierLabel, supplierVatPrefill } from './supplierContact'
 import { todayLocalIsoDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
@@ -100,6 +100,13 @@ interface RecordPurchaseDialogProps {
  * the server's rule); the user may change it, and the server audits the
  * override.
  *
+ * KAN-1262 (ADR-380 (4); Anto, 2026-12-10): a private seller stays a plain
+ * contact. Only a business is given the supplier role (`needsSupplierRole`);
+ * the inline create presets «Lieferant» for a business and no role for a
+ * private person (`sellerRolesForType`); search and the picked seller name a
+ * private person «(privat)». The trade-in's preselected contact (KAN-820)
+ * follows the same rule.
+ *
  * KAN-1261 (ADR-380 (3); Anto, 2026-12-10): from a supplier who charges VAT
  * the price is typed without VAT, so the field reads «Einkaufspreis ohne MWST»
  * while «Lieferant ist MWST-pflichtig» is ticked and «Einkaufspreis (bezahlt)»
@@ -162,7 +169,12 @@ export function RecordPurchaseDialog({
     }
   }, [opened, tradeInData, preselectedFor, supplier])
   const vatPrefill = supplier ? supplierVatPrefill(supplier) : null
-  const lacksSupplierRole = supplier != null && !(supplier.roles ?? []).includes('supplier')
+  const lacksSupplierRole = supplier != null && needsSupplierRole(supplier)
+  // KAN-1262: a private seller is named «(privat)», never offered as a supplier.
+  const sellerName = (contact: ContactRead) =>
+    contact.contactType === 'individual'
+      ? t('stockDetail.purchase.supplier.privateLabel', { name: supplierLabel(contact) })
+      : supplierLabel(contact)
 
   const pickSupplier = (contact: ContactRead) => {
     setSupplier(contact)
@@ -248,8 +260,9 @@ export function RecordPurchaseDialog({
     let contact = supplier
     try {
       // KAN-465: a contact picked without the supplier role gets it first —
-      // Contacts' own write, audited there; a retry finds it held.
-      if (contact && !(contact.roles ?? []).includes('supplier')) {
+      // Contacts' own write, audited there; a retry finds it held. KAN-1262:
+      // only a business; a private seller is booked as he is.
+      if (contact && needsSupplierRole(contact)) {
         contact = await api.patch<ContactRead>(
           `/contacts/${contact.id}`,
           { roles: [...(contact.roles ?? []), 'supplier'] },
@@ -344,7 +357,7 @@ export function RecordPurchaseDialog({
             {supplier ? (
               <Group gap="xs">
                 <Text size="sm" data-testid="purchase-supplier">
-                  {supplierLabel(supplier)} · {supplier.contactNumber}
+                  {sellerName(supplier)} · {supplier.contactNumber}
                 </Text>
                 <Button variant="subtle" size="xs" onClick={() => setSupplier(null)}>
                   {t('stockDetail.purchase.supplier.change')}
@@ -360,7 +373,7 @@ export function RecordPurchaseDialog({
                 </Button>
                 {tradeInContact.data && (
                   <Button variant="subtle" size="xs" onClick={() => pickSupplier(tradeInContact.data)}>
-                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: supplierLabel(tradeInContact.data) })}
+                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: sellerName(tradeInContact.data) })}
                   </Button>
                 )}
               </Group>
@@ -438,7 +451,7 @@ export function RecordPurchaseDialog({
       <Modal opened={pickerOpen} onClose={() => setPickerOpen(false)} title={t('stockDetail.purchase.supplier.search')}>
         <Picker
           rows={(search.data?.items ?? []).map(
-            (c: ContactRead): PickerRow => ({ id: c.id, identifier: c.contactNumber, label: supplierLabel(c) }),
+            (c: ContactRead): PickerRow => ({ id: c.id, identifier: c.contactNumber, label: sellerName(c) }),
           )}
           query={query}
           onQueryChange={setQuery}
@@ -463,7 +476,7 @@ export function RecordPurchaseDialog({
       <ContactCreateDialog
         opened={createOpen}
         onClose={() => setCreateOpen(false)}
-        initialRoles={['supplier']}
+        initialRoles={sellerRolesForType}
         onCreated={(contact) => {
           pickSupplier(contact)
           setCreateOpen(false)
