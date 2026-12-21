@@ -36,10 +36,14 @@ paths:
   - "frontend/apps/dms/src/pages/MailAdministrationPage*"
   - "frontend/apps/dms/src/pages/MailLinkCallbackPage*"
   - "frontend/apps/dms/src/pages/account/AccountMailboxPage*"
+  - "app/integration/services/webhook_guard.py"
+  - "app/integration/settings.py"
+  - "tests/integration/test_kan1137_*.py"
+  - "tests/cross_context/test_kan217_*.py"
 ---
 <!-- Maintainer note. ADR-187, ADR-191, ADR-195, ADR-196, ADR-197, ADR-198, ADR-199, ADR-204, ADR-205,
 ADR-209; Dealer Administration D-A-28, D-A-32, D-A-41, FR-A-35, FR-A-40–54. Written by KAN-800 (drift
-audit 2026-11-23, N2). Last verified against main@ddd3bda (2026-12-07). -->
+audit 2026-11-23, N2). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Integration: contact mail, messaging, Google Business Profile
 
@@ -75,7 +79,7 @@ The registry, the call log and the sandbox rule are `vehicle-gateway.md`; the se
   `integration_message_delivery` row per send** on its own session (ADR-047), failure included, and
   never raises after its refusals.
 
-## Delivery reports (KAN-217 PR-8; Anto 2026-12-11, Q1 option 2, Q2 option 1)
+## Delivery reports (KAN-217 PR-8; Anto 2026-12-11, Q1 option 2, Q2 option 1; ADR-350)
 - The only routes a provider calls (`api/messaging_webhooks.py`, `services/delivery_reports.py`).
   **Twilio**: each SMS names its own `StatusCallback` with a random one-time token in the query string
   (never logged, KAN-829); only its SHA-256 is on the delivery row, cleared at a final report; never

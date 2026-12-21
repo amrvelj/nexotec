@@ -16,10 +16,12 @@ paths:
   - "app/core/observability.py"
   - "scripts/*outbox*.py"
   - "app/core/idempotent_route.py"
+  - "app/core/unpublished_facts.py"
+  - "tests/cross_context/test_kan707_*.py"
 ---
 <!-- Maintainer note. Rules 4-6, 10, 12; ADR-006/046/047/081/084/107/126. Loads for every service
 file, so it holds the invariants only: worker and job detail is events-worker.md, Stock/Sales fact
-flows events-stock-sales.md (KAN-615). Last verified against main@ddd3bda (2026-12-07). -->
+flows events-stock-sales.md (KAN-615). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Events, outbox, consumers and reconciliation
 
@@ -57,5 +59,5 @@ flows events-stock-sales.md (KAN-615). Last verified against main@ddd3bda (2026-
   and a partial expression index (ADR-366); the merge's is KAN-1161.
 - **Outbox now, broker later** (ADR-006): the Postgres transport stays until a third
   independently deployed service exists.
-- Worker, daily jobs, label refreshes: `events-worker.md`. Stock ↔ Sales fact flows
-  (`commercial_changed`, the contract projection): `events-stock-sales.md`.
+- Worker, daily jobs, label refreshes: `events-worker.md`. Stock ↔ Sales fact flows (`commercial_changed`, the contract
+  projection): `events-stock-sales.md`.

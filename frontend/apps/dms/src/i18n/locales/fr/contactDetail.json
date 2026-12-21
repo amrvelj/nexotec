@@ -181,6 +181,7 @@
     "mergedIntoVehicleTitle": "Conservé comme historique lors d’une fusion de véhicules — ouvrir le véhicule",
     "upcoming": "à partir du {{date}}",
     "plannedNeverStarted": "Prévu, jamais commencé",
+    "openVehicle": "Ouvrir le véhicule",
     "endEntry": "Terminer l’entrée",
     "endEntryError": "L’entrée n’a pas pu être terminée.",
     "allView": "Tous les véhicules"

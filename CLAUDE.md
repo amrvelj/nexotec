@@ -12,9 +12,9 @@ right.
 
 - Rules true in **every** session. Rulings for one area
   live in `.claude/rules/` and load when you read a file there. Workflows are skills
-  (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`). Enforcement is hooks
+  (`/ticket`, `/verify`, `/spec-review`, `/architect`, `/drift-audit`, `/staging-nightly`). Enforcement is hooks
   that block — `.claude/README.md` explains each gate.
-- **No build status.** What is built is in the code; what is planned or open is in Notion
+- **No build status.** What is planned or open is in Notion
   (Build Sequence, Gap Analysis, Kanban). Status tables go stale, Notion's too:
   the code settles "built" / "not built".
 - These files are summaries and go stale: before building against a ruling they
@@ -40,13 +40,13 @@ same PR (the reviewer checks); otherwise file a Kanban ticket with the replaceme
   · `Authentication & Identity` https://app.notion.com/p/3e13e79334dd81e5ab31fe5d8b2ba8bd
   · `Integrations & API Credentials` https://app.notion.com/p/3b73e79334dd8122bea0daa6b2b92df8
 
-Otherwise read Notion only where these files leave a decision open. The
+Otherwise read Notion only where these files leave a decision open; the
 Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded by ADR-015.
 
 ## Commands
 
 - Once per checkout (main, worktree, every cloud session): `scripts/dev/bootstrap` — its own `.venv`,
-  `npm ci`, its own test database (and a cloud session's Postgres). PATH and `pytest` already point at this checkout's `.venv` and test database. Never call another checkout's `.venv` (its editable install runs that code).
+  `npm ci`, its own test database (and a cloud session's Postgres). PATH and `pytest` use that `.venv` and database. Never call another checkout's `.venv` (its editable install runs that code).
 - The check the push gate trusts: `scripts/dev/check` (lanes chosen from the diff;
   `--full` runs all; `--fast` is the SQLite lane and records nothing)
 - Tests: `pytest` — Postgres, the lane of record. One test: `pytest tests/<context>/test_x.py::test_name`
@@ -56,9 +56,9 @@ Target Architecture's "Roadmap to the target" table (Stages A–F) is superseded
   `npx vitest run` in `frontend/apps/dms` or `frontend/packages/ui-kit`
 - API types: `make generate-frontend-types` — `schema.d.ts` is generated, never edited or read whole: `scripts/dev/api-type <Name|/v1/path>`
 - Run it: the desktop preview (`.claude/launch.json`; stop Docker's `app` first, both want :8000), or `make up`
-- Gates: `scripts/dev/gate status` shows what the push and the hand-over still need
+- Gates: `scripts/dev/gate status`: what the push and the hand-over still need
 
-CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `pr-light` (`pr.yml`) per PR, drafts too, and the full suite nightly on `main` (`test.yml`; a red night opens an issue).
+CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `pr-light` (`pr.yml`) per PR, drafts too, the full suite nightly on `main` (`test.yml`; a red night opens an issue); `drives.yml` on staging per merge (no gate).
 
 ## How we work
 
@@ -79,7 +79,7 @@ CI (Route B): the merge gate is the session's `scripts/dev/check`; GitHub runs `
   fix, the reproduction that no longer reproduces; for work with no screen of its own, the
   nearest visible artefact. "None exists" is said in one line, never assumed. The hand-over
   gate enforces both.
-- Code work happens in a worktree or a cloud session. The main checkout stays on `main`, clean.
+- Code work happens in a worktree or a cloud session; the main checkout stays clean on `main`.
 - No secrets in the application database, only references into the secrets manager — except a user's
   own TOTP seed (`EncryptedString`, returned to that user once, at enrolment; ADR-099). Secrets are never logged (dev's mail log aside) and never returned otherwise.
 
@@ -108,7 +108,7 @@ Lowest layer first (ADR-131, ADR-211); peers: parts and inventory, aftersales an
 | `parts` | part master, stock, supplier data, purchase orders |
 | `sales` | offers and contracts, pricing build-up, trade-ins, the offer workspace, documents |
 | `aftersales` | service orders, the car's stay, labour (ADR-213) |
-| `finance` | *(stub)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
+| `finance` | *(slice 1; no table)* the ledger (Auftragsarten), invoices, payments, VAT return (ADR-272) |
 | `reporting` | projections from events (public stock) |
 | `compliance` | *(stub)* audit, revDSG, retention |
 
@@ -136,16 +136,16 @@ Stubs keep every context in the contract: never delete one or put its concerns e
    allow-lists (`get_group_read_or_404` in `app/core/tenancy.py` among them); a new one is an
    ADR plus an allowlist entry, never an ambient relaxation of the tenant filter.
 8. **Cross-cutting code lives in `app/core`**, written as if it were already an external
-   package — no imports back into any bounded context.
-9. **Postgres is the test database of record** (ADR-011). SQLite may run as a fast local lane;
-   it never counts as verification and never gates a merge.
+   package — no imports back into a bounded context.
+9. **Postgres is the test database of record** (ADR-011). SQLite may run as a fast local lane,
+   never counting as verification or gating a merge.
 10. **Distributed integrity is monitored, not assumed.** Nightly reconciliation, dead-letter
     queues with alerting, sync-age alarms — in v1, never "later".
 11. **No user-facing request needs more than two synchronous hops.** A third hop means a
-    projection is missing, not that a call should be added.
+    projection is missing, not a call to add.
 12. **A write spanning two contexts is a call with a compensating action, never a shared
-    transaction** (ADR-047) — each side commits its own work. It would work today because everything
-    shares one database; that is why it is forbidden. The import-linter cannot catch it; `test_adr_047_no_shared_transaction.py`
+    transaction** (ADR-047) — each side commits its own work. It would work today (one shared
+    database); that is why it is forbidden. The import-linter cannot catch it; `test_adr_047_no_shared_transaction.py`
     does (its ruled exceptions: `tests-architecture.md`). A contact merge reaches Sales only through `contact.merged`.
 
 ## Preserve verbatim — already correct, do not "improve"
@@ -158,7 +158,7 @@ Edits to these `app/core/` files ask Anto first, whichever tool makes them.
   (`concurrency.py`) · POST idempotency keys (`idempotency.py`) · cursor pagination with count
   threshold (`pagination.py`)
 - The error taxonomy (`errors.py`) — 400/401/403/404/409/422, one body shape · `CamelModel`,
-  camelCase JSON over snake_case Python (`schemas.py`) · the append-only audit log (`audit.py`; one rewrite: ADR-121)
+  camelCase JSON over snake_case Python (`schemas.py`) · the append-only audit log (`audit.py`; DB-enforced; ADR-121's one rewrite via `append_only.py`: ADR-364)
 - The outbox and consumer harness (`outbox*.py`, `consumer.py`, `processed_event_model.py`)
 - `EncryptedString` (`types.py`) + config that refuses to start without the key (`config.py`). Used by
   `contact.tax_id`, the integration call payload, `mfa_totp.secret` (ADR-099) and `push_subscription.p256dh`/`auth` (KAN-216; storage open with Anto)
@@ -183,4 +183,4 @@ Each line ends in the `.claude/rules/` file that holds the detail.
 ## Reference material outside the repository
 
 The Nexotec Drive folder — quote it: `"/Users/antomrvelj/Library/CloudStorage/GoogleDrive-mrvelj.anto@gmail.com/Meine Ablage/1. Persönlich/11. Arbeit/Anto/Nexotec"`:
-the UI prototype (`.claude/rules/ui.md`), auto-i-dat PDFs, dated reports. Opened only when a task names it; a cloud session cannot reach it — say so instead of guessing.
+the UI prototype (`.claude/rules/ui.md`), auto-i-dat PDFs, dated reports. Opened only when a task names it; a cloud session cannot reach it: say so, never guess.

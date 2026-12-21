@@ -8,7 +8,7 @@ paths:
   - "frontend/apps/dms/vite*.config.*"
   - "frontend/packages/ui-kit/vite*.config.*"
 ---
-<!-- Maintainer note. Moved out of tests.md and ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
+<!-- Maintainer note. Moved out of tests.md and ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Frontend tests
 
@@ -34,10 +34,5 @@ paths:
   it calls `await i18n.loadLanguages(lng)` first. Tests never start the runtime translations
   (no network); `runtimeTranslations.render.test.tsx` does, and resets them. Keys:
   `localeKeyParity.test.ts`.
-- **Layout lane (KAN-986):** shell behaviour that depends on real layout (sticky sidebar headings,
-  scrolling into view) is tested in Chromium, not jsdom: `frontend/apps/dms/e2e-layout/*.layout.ts`
-  (Playwright against the Vite dev server, `/v1/*` answered in the page by `e2e-layout/fixtures.ts`;
-  a layout test takes `test` from there, whose `page` fails the test on a page error, KAN-1218),
-  run by `npm run test:layout --prefix frontend/apps/dms`; `scripts/dev/check` runs it when
-  `ui-kit/src/shell/`, `src/layout/` or the lane changes (KAN-986). A new layout test is proved red
-  by breaking the layout it guards.
+- Behaviour that depends on real layout (sticky sidebar headings, scrolling into view) is tested in
+  Chromium, not jsdom — the layout lane; the recorded drives on staging: `tests-e2e.md`.

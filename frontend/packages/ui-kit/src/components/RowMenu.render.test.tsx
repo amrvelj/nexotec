@@ -144,6 +144,26 @@ describe("RowMenu link items", () => {
     expect(children).toEqual(["Öffnen", "In neuem Tab öffnen", "Link kopieren", "|", "Bearbeiten"]);
   });
 
+  it("follow the caller's first navigate item («Öffnen»), before its other navigate items", async () => {
+    const user = userEvent.setup();
+    const navigate = [
+      { label: "Öffnen", icon: null, onClick: () => {} },
+      { label: "Kontakt öffnen", icon: null, onClick: () => {} },
+      { label: "Präsentieren", icon: null, onClick: () => {} },
+    ];
+    wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={{ ...groups, navigate }} link={{ href: "/offers/42", labels: linkLabels }} />);
+    await user.click(screen.getByRole("button", { name: "Zeilenaktionen" }));
+    await screen.findByRole("menu");
+    expect(menuItemNames()).toEqual([
+      "Öffnen",
+      "In neuem Tab öffnen",
+      "Link kopieren",
+      "Kontakt öffnen",
+      "Präsentieren",
+      "Bearbeiten",
+    ]);
+  });
+
   it("form the navigate group on their own when the caller has none", async () => {
     const user = userEvent.setup();
     wrap(<RowMenu ariaLabel="Zeilenaktionen" groups={{ edit: groups.edit }} link={{ href: "/offers/42", labels: linkLabels }} />);

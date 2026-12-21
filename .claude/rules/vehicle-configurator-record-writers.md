@@ -12,7 +12,7 @@ paths:
 ---
 <!-- Maintainer note. KAN-862 (Anto, «record only»), ADR-242 (4), ADR-250. Moved out of
 vehicle-configurator-hosts.md by KAN-1051 (2026-12-07) so the full-stack sales scenario does not load it.
-Last verified against main@bf6b25e (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Configurator: the record-only writer, the workshop's guard, the VIN arriving
 

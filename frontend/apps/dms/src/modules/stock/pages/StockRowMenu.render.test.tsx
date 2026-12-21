@@ -115,11 +115,11 @@ describe('Stock — one row menu for list and detail (KAN-571)', () => {
     const detailItems = names(await screen.findByRole('menu'))
 
     expect(listItems[0]).toContain(i18n.t('stockList.rowActions.open'))
-    // FR-UI-05 (KAN-947): the list's navigate group ends in the row's two link items, after
-    // its own «Präsentieren»; the detail has none (it is the page the link names).
+    // FR-UI-05 (KAN-947): the row's two link items follow the list's «Öffnen» straight away,
+    // before the menu's own «Präsentieren»; the detail has none (it is the page the link names).
     const linkItems = [i18n.t('common.rowMenuLink.openInNewTab'), i18n.t('common.rowMenuLink.copyLink')]
-    expect(listItems.slice(2, 4)).toEqual(linkItems)
-    expect([listItems[1], ...listItems.slice(4)]).toEqual(detailItems)
+    expect(listItems.slice(1, 3)).toEqual(linkItems)
+    expect(listItems.slice(3)).toEqual(detailItems)
     const expected = [
       // KAN-927 (FR-I-23): the menu's own navigate group, after the list's «Öffnen».
       'stockDetail.present.action',

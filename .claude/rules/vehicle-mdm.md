@@ -44,10 +44,16 @@ paths:
   - "frontend/apps/dms/src/shared/party*"
   - "frontend/apps/dms/src/**/*nventoryChanged*"
   - "frontend/apps/dms/src/utils/vin.ts"
+  - "tests/vehicle/test_kan1129_*.py"
+  - "app/vehicle/services/stock_purchase_record.py"
+  - "scripts/*vehicle_record*.py"
+  - "tests/cross_context/test_*vehicle_record*.py"
+  - "tests/vehicle/test_kan461_vehicle_grid.py"
+  - "tests/vehicle/test_kan950_*.py"
 ---
-<!-- Maintainer note (stripped before Claude sees it). Summarises PRD-Vehicles, ADR-039 and ADR-043
-as amended, ADR-045, ADR-075, ADR-085, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160. Cut from vehicle.md by KAN-614 (2026-11-10) to
-the invariants. Last verified against main@ddd3bda (2026-12-07). -->
+<!-- Maintainer note. Summarises PRD-Vehicles, ADR-039 and ADR-043
+as amended, ADR-045, ADR-075, ADR-103, ADR-107, ADR-112, ADR-114, ADR-119, ADR-121, ADR-131, ADR-160, ADR-325, ADR-328, ADR-361 (superseding ADR-085). Cut from vehicle.md by KAN-614 (2026-11-10) to
+the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle master data (PRD-Vehicles)
 
@@ -55,7 +61,7 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
 - **VIN is mandatory in vehicle-mdm** — a pre-1981 car's chassis number aside: a record of its
   own kind, unique with its make (KAN-535, `inventory-purchase.md`). A pre-VIN car is a pipeline stock item in `inventory`
   (ADR-045), promoted on VIN arrival by `inventory/services/pipeline.py::promote_and_flush`
-  (idempotent per item; its one production caller is purchase booking, ADR-103).
+  (idempotent per item; called only by purchase booking, ADR-103).
 - **Another context turns a VIN into a record only through `vehicle.public.resolve_vehicle_mdm_by_vin`**
   (KAN-337, `services/vin_resolution.py`): Vehicle's own session, a lost insert race resolved to the
   winner's record (KAN-257), plain data back. No `app/` module outside `app/vehicle` names
@@ -64,7 +70,7 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   `app.core.validators.NormalisedVin` (stock create; then ISO 3779) or
   `NormalisedVinOrChassisNumber` (valuation, configuration, purchase booking, «VIN korrigieren»;
   KAN-535; trade-in, KAN-746); the SPA mirrors it (`utils/vin.ts`).
-  vehicle-mdm's own fields take `Vin`, which refuses an unnormalised value rather than fixing it.
+  vehicle-mdm's own fields take `Vin`, refusing an unnormalised value.
   The shared lookup and the list search normalise their query the same way; the lookup answers 404
   for a value that is no VIN — a read, never 422. A refused VIN is named on screen
   (`common.invalidVin`).
@@ -80,7 +86,7 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   (Anto, KAN-748 option A). A valuation's stored VIN is never edited.
 - **A licence plate is never an identifier** — Wechselschild, reassignment, cantonal changes.
   `vehicle_plate` is a child table with validity dates and a `plate_group_id`; an ambiguous lookup
-  shows a picker and never guesses.
+  shows a picker, never guesses.
 - Vehicle identity is global; everything licensed about it is not (`vehicle-gateway.md`).
 - **The shared identity lookup carries master data for every dealer** (ADR-043, ADR-112, ADR-075):
   `GET /v1/vehicle-mdm/lookup` answers `catalogueVariantId`, `listPrice` and `specification` for a
@@ -109,7 +115,7 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   (`test_vehicle_write_services_have_a_caller.py`).
 
 ## A bought stock car's record learns the car (KAN-949)
-- `vehicle.record_on_stock_purchase` consumes `inventory.pipeline_vehicle.vin_assigned` (payload since
+- `vehicle.record_on_stock_purchase` (ADR-325) consumes `inventory.pipeline_vehicle.vin_assigned` (payload since
   KAN-949, additive: `configurationId`, `odometerKm`; `services/stock_purchase_record.py`): links the
   item's configuration to the record (taking the record's VIN when it carries none; one linked to
   another car or naming another VIN is left alone; audited `linked_on_stock_purchase`,
@@ -122,17 +128,18 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   while a `vin_assigned` fact is unapplied.
 
 ## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
-- Plates are no restricted information: no per-user limit, no refusal, no withheld flag and **no
+- Plates are not restricted: no per-user limit, no refusal, no withheld flag and **no
   audit row** for a read. Every read of `VehiclePlate` lives in `services/plate.py` and names the
   caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions, the FR-V-12
   merge's re-pointing and reconciliation, hand out no plate); the plate routes read through it
   (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
   The Vehicles grid shows each car's current plate in the caller's group's register (Anto,
   2026-12-15, KAN-1168; ADR-039 as amended): `plate.current_plate_column`, a correlated expression,
-  and its filter's `current_plate_candidates` - never the register listed on its own.
+  and its filter's `current_plate_candidates` - never the register listed alone.
   Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
-  the caller's group): the workshop's phone, the billing package (`current_plate_for_billing_package`),
-  and the Stock grid and group stock row (KAN-1129 PR-4b, ADR-384: Stock binds its sort and filter per
+  the caller's group): the workshop's phone and job screen for every order's car (`technician_day`,
+  `workshop_read.job_read`; KAN-1129 PR-4c), the billing package (`current_plate_for_billing_package`), and
+  Stock's grid, item reads (the detail header) and group stock row (KAN-1129 PR-4b/4c, ADR-384: Stock binds its sort and filter per
   request from those values and stores no plate).
 
 ## Changes and audits
@@ -142,9 +149,8 @@ the invariants. Last verified against main@ddd3bda (2026-12-07). -->
   `vehicle.vehicle_mdm.summary_changed` in its own transaction whenever a field
   `vehicle.public.VehicleSummary` carries changes — and only then (a Stammnummer, a status, a first
   registration in the same year, a refused write publish nothing); payload `vehicleId`, `version`,
-  `changedFields` and the whole `summary`; `tenant_id` null (vehicle-mdm is global). After creation a
-  record's `catalogue_variant_id` is written only by KAN-949's
-  `vehicle.record_on_stock_purchase` and KAN-1089's backfill through the same write (below). Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
+  `changedFields` and the whole `summary`; `tenant_id` null (vehicle-mdm is global). After creation only
+  KAN-949's consumer and KAN-1089's backfill (below) write a record's `catalogue_variant_id`. Any new writer of a summary field calls `publish_summary_changed_if_changed` with the
   summary read before its write. **Ruled exception:** a brand rename publishes nothing; contacts'
   Vehicles tabs catch up by the nightly label refresh (Anto;
   `test_a_brand_rename_reaches_the_vehicles_tab_the_next_morning`).

@@ -44,14 +44,15 @@ paths:
   - "frontend/apps/dms/src/components/recovery/**"
   - "scripts/benchmark_argon2.py"
   - "WORKSHOP_TERMINAL_AUTH_DESIGN.md"
+  - "tests/platform/test_kan384_*.py"
 ---
 <!-- Maintainer note. Auth & Identity PRD v1.1; D-A-07…D-A-37; ADR-028/099/110/118. Cut from platform.md
-by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
+by KAN-614, 2026-11-10. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Identity and sign-in (Authentication & Identity; D-A-07…D-A-16, D-A-36)
 
 ## One minting path
-- Every session token is minted by `_mint_session` (`app/platform/identity/api/auth.py`): login, the MFA
+- Every session token is minted by `_mint_session` (`identity/api/auth.py`): login, the MFA
   step, invitation acceptance, switch-dealership. It refuses a suspended or deactivated user (401),
   authorises the target Betrieb from the home dealership plus `dealership_membership` rows — never
   the token's `memberships` claim (403) — and writes the `session` row the guard checks. No second
@@ -69,7 +70,7 @@ by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
 - Nexotec owns authentication (D-A-07). `LocalPasswordProvider` behind the `IdentityProvider` seam
   is the only implementation (D-A-08, D-A-11; Entra OIDC is [P3]).
 - **Every refusal is the same 401 body with the same argon2 work** (a dummy verify for an unknown
-  address) — never a reason-specific message (`tests/platform/test_identity_login_policy.py` counts the
+  address) — never a reason-specific message (`test_identity_login_policy.py` counts the
   verifies); a NUL character there is the same 401 (`platform-sessions.md`).
 - Per-account backoff from the third failure, soft lockout after `auth_lockout_failures` (a reset
   clears it); per-IP backoff on the **last** X-Forwarded-For entry, never the first. Wrong
@@ -79,7 +80,7 @@ by KAN-614, 2026-11-10. Last verified against main@ddd3bda (2026-12-07). -->
   lock; the front door (invitation acceptance, reset confirm) locks the user before it consumes its
   token; the account's MFA routes take `user_reads_service.get_own_user_for_update_or_404`, staff
   recovery `recovery.get_user_for_recovery_or_404`, the reset request `lock_user_for_login` (an
-  address changed meanwhile is answered like an unknown one). `tests/platform/test_platform_account_lock_order.py`.
+  address changed meanwhile is answered like an unknown one). `test_platform_account_lock_order.py`.
   A single-row write (logout, revoking one's own session, the guard's touch) takes no user lock.
 - `credential` holds the hash and the last five; **no other column may be password-shaped**
   (`test_no_password_credential_storage.py`; the terminal PIN's `device_technician_pin` is the one

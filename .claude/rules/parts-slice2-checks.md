@@ -10,6 +10,7 @@ paths:
   - "tests/architecture/test_every_purchase_is_a_purchase_order.py"
   - "tests/architecture/test_the_limit_is_one_function.py"
 ---
+<!-- Maintainer note. Split from parts.md by KAN-1245 (2026-12-20); the slice 2 page's section 7. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Parts: the index of slice 2's checks
 
