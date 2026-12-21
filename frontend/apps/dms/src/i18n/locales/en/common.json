@@ -104,7 +104,9 @@
       "before": "before",
       "after": "after",
       "onOrAfter": "on or after",
-      "onOrBefore": "on or before"
+      "onOrBefore": "on or before",
+      "in": "is one of",
+      "isEmpty": "Empty only"
     },
     "predicateText": {
       "contains": "{{field}}: contains {{value}}",
@@ -129,12 +131,16 @@
       "before": "{{field}}: before {{value}}",
       "after": "{{field}}: after {{value}}",
       "onOrAfter": "{{field}}: on or after {{value}}",
-      "onOrBefore": "{{field}}: on or before {{value}}"
+      "onOrBefore": "{{field}}: on or before {{value}}",
+      "in": "{{field}}: {{value}}",
+      "isEmpty": "{{field}}: empty"
     },
     "booleanTrue": "{{field}}: yes",
     "booleanFalse": "{{field}}: no",
     "dayCount": "Number of days",
     "invalidDayCount": "Enter a whole number of days from {{min, number}} to {{max, number}}.",
+    "selectedCount_one": "{{count, number}} selected",
+    "selectedCount_other": "{{count, number}} selected",
     "day": "Date",
     "rangeFrom": "from",
     "rangeTo": "to",

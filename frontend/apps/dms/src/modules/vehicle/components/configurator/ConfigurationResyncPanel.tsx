@@ -157,7 +157,7 @@ export function ConfigurationResyncPanel({ configurationId, version, onClose, on
               {missing.error('chosen')}
             </Text>
           )}
-          <Button size="xs" onClick={() => void apply()} loading={submitting}>
+          <Button size="xs" variant="light" onClick={() => void apply()} loading={submitting}>
             {t('configurator.resync.apply')}
           </Button>
         </Group>

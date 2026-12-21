@@ -76,7 +76,6 @@
     "retired": "No longer available — choose a current value",
     "yearMonthInvalid": "Enter the month as MM.YYYY, e.g. 04.2026.",
     "retiredSaveError": "No longer available: {{fields}}. Choose a current value before saving.",
-    "codedRequiredSaveError": "Choose before saving: {{fields}}.",
     "codedLocked": "From the catalogue — cannot be changed.",
     "listUnavailable": "The list could not be loaded",
     "energyLabelValue": "{{category}} ({{year}})",
@@ -188,6 +187,10 @@
   },
   "save": "Save",
   "saveNew": "Save configuration",
+  "processBar": {
+    "stillOpen": "Still open: {{fields}}",
+    "missing": "Still missing: {{fields}}"
+  },
   "saveError": "The configuration could not be saved.",
   "saveOptionsError": "The configuration was saved, but its options could not be saved.",
   "identify": {

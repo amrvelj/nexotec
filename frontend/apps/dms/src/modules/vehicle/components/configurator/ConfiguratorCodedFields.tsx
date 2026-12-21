@@ -31,6 +31,8 @@ export const CodedSelect = memo(function CodedSelect({ field, value, codedValues
   return (
     <Select
       label={t(field.labelKey)}
+      // KAN-1208: the process bar's early press focuses the first one still missing.
+      data-coded-field={field.key}
       data={codedOptionsOf(codedValues, labelField, field.listCode, value)}
       value={value}
       onChange={(v) => {
