@@ -177,8 +177,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   ]
   const [step, setStep] = useState(initialContactType ? 1 : 0)
   const [contactType, setContactType] = useState<ContactType>(initialContactType ?? 'individual')
-  // KAN-464: the roles the new contact holds — at least one; a contact
-  // unless the user chooses otherwise. Without the customer role the contact
+  // KAN-464: the roles the new contact holds — a customer unless the user
+  // chooses otherwise; KAN-1280: none is allowed (a private seller). Without the customer role the contact
   // has no lifecycle status of its own (Q1), so the field is not offered.
   // Q3: a user who may not give the customer role (inventory) creates
   // suppliers — the contact option is shown, not selectable.
@@ -301,10 +301,6 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
     }
     if (contactType === 'business' && !values.companyName.trim()) {
       setError(t('contactCreate.validation.companyNameRequired'))
-      return
-    }
-    if (roles.length === 0) {
-      setError(t('contactCreate.validation.roleRequired'))
       return
     }
     const hasContactPoint = phonesToSend.length > 0 || emailsToSend.length > 0

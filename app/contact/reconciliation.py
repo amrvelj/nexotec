@@ -235,21 +235,9 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
             & user_is_deactivated(Contact.advisor_id, correlate=Contact)
         ),
     ),
-    StateCheck(
-        # KAN-464 (rule 10): a contact holds at least one role — every write
-        # path keeps it so (create needs one, a PATCH cannot clear them, a
-        # merge moves them); a contact with none is one a writer missed.
-        label="contact holds no open contact_role",
-        source_model=Contact,
-        source_row_id_column=Contact.id,
-        where=lambda: (
-            (Contact.lifecycle_status != ContactLifecycleStatus.MERGED)
-            & ~select(ContactRoleAssignment.id)
-            .where(ContactRoleAssignment.contact_id == Contact.id, ContactRoleAssignment.valid_to.is_(None))
-            .correlate(Contact)
-            .exists()
-        ),
-    ),
+    # KAN-1280 (ADR-380 (4); Anto, 2026-12-21, A): a contact may hold no
+    # role, so KAN-464's «contact holds no open contact_role» is no finding
+    # any more; the check below still covers a contact with none.
     StateCheck(
         # KAN-464 (Q1, rule 10): a contact without the customer role carries
         # no customer field — no prospect/inactive status, no advisor, no

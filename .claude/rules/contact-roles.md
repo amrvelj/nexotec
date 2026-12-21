@@ -33,7 +33,9 @@ Last verified against main@e3ef324 (2026-12-21). -->
 ## Roles (KAN-464; Anto, 2026-10-26 one register, roles; Q1 2026-11-14 A)
 - `contact_role`: `customer` / `supplier`, one open row per role (`valid_to` closes it, never deleted);
   every contact that existed before was migrated with `customer`; a create without `roles` is a customer.
-  `services/roles.py`.
+  `services/roles.py`. **A contact may hold no role** (KAN-1280; Anto, 2026-12-21, A): create and PATCH take
+  `roles: []` (`null` is 422); it has no customer field; the grid's «Rollen» filter offers «Ohne Rolle»
+  (`roles:is:none`, a filter value only, `ContactRoleFilter`).
 - Lifecycle (prospect/active/inactive), credit block, «Gesperrt» and advisor are the **customer role's**: without it,
   stored `active` is neutral, no D-24 advisor, setting one is 422 `customer_role_required`; taking the
   role away resets them (audited), refused while credit-blocked (409 `customer_role_credit_blocked`).
@@ -43,7 +45,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   taking the role, a changed prospect/active/inactive on a contact (lifting do-not-contact included;
   setting it is every writer's), a changed advisor, the credit block, and a merge where either contact holds the role —
   else 403 `customer_role_not_permitted`, judged under the role rules' locks. Inventory creates
-  suppliers; one number sequence for every contact (Q2 A), labelled «Kontaktnummer». Anto confirmed the
+  suppliers, or contacts with no role (KAN-1280); one number sequence for every contact (Q2 A), labelled «Kontaktnummer». Anto confirmed the
   advisor, credit block, status and merge parts (2026-11-17, option 1: restrictive). The services'
   `may_write_customer_role` defaults to trusted for tests; every call in `app/` passes it
   (`test_kan464_contact_permissions.py`).
@@ -68,6 +70,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   read before such a merge is a 409, never an overwrite (`test_kan843_merge_carries_blocks.py`).
 - **`vatStatusConfirmed`**: `vatRegistered = false` is also the default, so a second checkbox says
   someone checked it; every row started unconfirmed; the purchase booking's supplier VAT prefill reads it (KAN-465).
-- **Ruled, not built (ADR-380 (4); Anto, 2026-12-10):** a private seller in a normal purchase stays a
-  plain contact; Inventory gives the supplier role to a business only (KAN-1262). Never propose the
+- **Ruled, half built (ADR-380 (4); Anto, 2026-12-10):** a private seller in a normal purchase stays a
+  plain contact — the contact side is built (KAN-1280); Inventory giving the supplier role to a business
+  only is not yet (KAN-1262). Never propose the
   supplier role for a private seller.
