@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Badge, Button, Group, Select, Stack } from '@mantine/core'
 import { CalendarX, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge as KitBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
+import { Badge as KitBadge, CatalogueMatchBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
@@ -247,9 +247,10 @@ export function IdentityTab({
           />
         </KeyValueRow>
         <KeyValueRow label={t('vehicleDetail.identity.matchStatus')}>
-          <Badge variant="light" color={vehicle.catalogueMatchStatus === 'matched' ? 'grape' : 'gray'}>
-            {t(`vehiclesList.matchStatus.${vehicle.catalogueMatchStatus}`)}
-          </Badge>
+          <CatalogueMatchBadge
+            status={vehicle.catalogueMatchStatus}
+            label={t(`vehiclesList.matchStatus.${vehicle.catalogueMatchStatus}`)}
+          />
         </KeyValueRow>
       </OverviewCard>
 

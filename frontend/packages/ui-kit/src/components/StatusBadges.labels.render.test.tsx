@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { Badge } from "./Badge";
 import { ConnectionStatusBadge } from "./ConnectionStatusBadge";
 import { LifecycleStatusBadge } from "./LifecycleStatusBadge";
 import { ValuationSourceBadge } from "./ValuationSourceBadge";
@@ -12,6 +13,7 @@ import { SalesStatusBadge } from "./SalesStatusBadge";
 import { SalesTypeBadge } from "./SalesTypeBadge";
 import { ValuationStatusBadge } from "./ValuationStatusBadge";
 import { ServiceOrderStateBadge } from "./ServiceOrderStateBadge";
+import { CatalogueMatchBadge, VehicleStatusBadge } from "./VehicleStatusBadge";
 
 // KAN-110 / KAN-181 — a kit badge never carries a user-visible default
 // string: `label` is required and is the only text the badge renders. The
@@ -54,9 +56,40 @@ describe("status badges render only the label they are given", () => {
     ["ValuationStatusBadge", () => <ValuationStatusBadge status="valid" label="Valide" />, "Valide", "Gültig"],
     // KAN-810 — never had a default; pinned so it never gains one.
     ["ServiceOrderStateBadge", () => <ServiceOrderStateBadge state="cancelled" label="Annulé" />, "Annulé", "Storniert"],
+    // KAN-947 — never had a default; pinned so it never gains one.
+    ["VehicleStatusBadge", () => <VehicleStatusBadge status="stolen" label="Volé" />, "Volé", "Gestohlen"],
+    ["CatalogueMatchBadge", () => <CatalogueMatchBadge status="unverified" label="Non confirmé" />, "Non confirmé", "Unbestätigt"],
   ])("%s: the French label, never the former default", (_name, ui, label, formerDefault) => {
     render(ui());
     expect(screen.getByText(label)).toBeInTheDocument();
     expect(screen.queryByText(formerDefault)).not.toBeInTheDocument();
+  });
+});
+
+// KAN-947 — a vehicle's status speaks the shared status vocabulary: positive green, terminal slate,
+// blocking red; the catalogue match keeps the screens' purple / neutral.
+describe("vehicle badges map each value to its tone", () => {
+  it.each([
+    ["active", "success"],
+    ["exported", "slate"],
+    ["scrapped", "slate"],
+    ["stolen", "destructive"],
+  ] as const)("VehicleStatusBadge %s is %s", (status, tone) => {
+    const { unmount } = render(<VehicleStatusBadge status={status} label="x" />);
+    const reference = render(<Badge tone={tone}>y</Badge>);
+    expect(screen.getByText("x").style.color).toBe(screen.getByText("y").style.color);
+    unmount();
+    reference.unmount();
+  });
+
+  it.each([
+    ["matched", "purple"],
+    ["unverified", "slate"],
+  ] as const)("CatalogueMatchBadge %s is %s", (status, tone) => {
+    const { unmount } = render(<CatalogueMatchBadge status={status} label="x" />);
+    const reference = render(<Badge tone={tone}>y</Badge>);
+    expect(screen.getByText("x").style.backgroundColor).toBe(screen.getByText("y").style.backgroundColor);
+    unmount();
+    reference.unmount();
   });
 });
