@@ -36,12 +36,16 @@ paths:
   - "frontend/apps/dms/src/shared/displayNames.ts"
   - "frontend/apps/dms/src/hooks/useAdvisorOptions.ts"
   - "frontend/packages/ui-kit/src/components/ContactTypeBadge.tsx"
+  - "app/core/blind_index.py"
+  - "app/core/encrypted_drift.py"
+  - "app/core/key_rotation.py"
+  - "tests/contact/test_kan819_*.py"
 ---
 <!-- Maintainer note. PRD-Contacts v2.2 (its §Conformance review, D-03…D-26); ADR-014, ADR-030,
 ADR-065, ADR-067, ADR-093; D-A-29. KAN-615 (2026-11-13) cut it to the invariants; vehicle parties,
 trade-in holders and merges are contact-vehicle-party.md, screens contact-screens.md (KAN-751).
 Frontend under src/modules/contact/ (KAN-636, ADR-161), listed by file: its vehicle-party and
-sales files belong to other rules. Last verified against main@ddd3bda (2026-12-07). -->
+sales files belong to other rules. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Contacts
 
@@ -56,7 +60,9 @@ sales files belong to other rules. Last verified against main@ddd3bda (2026-12-0
   (`app/core/key_rotation.py`, ADR-365), which recomputes it from the decrypted UID in the same statement.
   Search and the duplicate check match a whole UID in any spelling; a part finds nothing; while a rotation
   runs they match under either key. A nightly drift check samples every encrypted column and the
-  search key against its UID (`contact.encryption`, gauge `dms.encryption.drift_count`; ADR-322).
+  search key against its UID (`contact.encryption`, gauge `dms.encryption.drift_count`; ADR-322). The gauge
+  `dms.encryption.previous_key_set` is 1 while a previous key is still configured after a rotation; it alerts at 1
+  for 7 days (`app/core/reconciliation_gauges.py`, KAN-1163).
 - Sharing a contact between sister dealerships shares it between separate legal entities. The
   evidence record exists (`LegalBasis`, ADR-030, append-only; `enable_group_read` refuses without
   one); whether a real group may share data is the open legal question — raise it, never decide it.

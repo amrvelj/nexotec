@@ -4,6 +4,7 @@ paths:
   - "app/sales/services/trade_in_seller.py"
   - "app/sales/services/contract.py"
   - "app/sales/services/contract_compensation.py"
+  - "app/sales/services/contract_reopen.py"
   - "app/sales/services/valuation_carry.py"
   - "app/valuation/services/contract_carry.py"
   - "app/valuation/public.py"
@@ -24,7 +25,7 @@ paths:
   - "tests/valuation/test_kan970_*.py"
 ---
 <!-- Maintainer note. ADR-047, ADR-066, ADR-070, ADR-074; FR-S-08. Moved out of valuation.md by
-KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
+KAN-615. Last verified against main@e3ef324 (2026-12-21). -->
 
 # A valuation as a trade-in
 
@@ -42,7 +43,7 @@ KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
   pipeline item by it. A deal that already names its car keeps it.
 - **A VIN trade-in creates no vehicle-mdm record** (ADR-070, FR-S-08 amended): `set_trade_in` keeps
   `trade_in_vin`, only links the record vehicle-mdm holds, allocates no owner/keeper party (the car
-  shows on the contact's Vehicles tab once bought, `contact-vehicle-party.md`), and finds an existing valid
+  is on the contact's Vehicles tab once bought, `contact-vehicle-party.md`), and finds an existing valid
   valuation by the linked record, else by VIN (compared normalised). It counts as a trade-in
   (`priced_deal.has_trade_in`), so it becomes a pipeline item whose purchase booking creates the
   record (ADR-103).
@@ -57,7 +58,8 @@ KAN-615. Last verified against main@ddd3bda (2026-12-07). -->
   (ADR-066). **Only a signed deal uses a valuation.**
 - **Valuation answers from its own `valuation_contract_carry` rows, never by asking Sales**
   (ADR-131): Sales' calls write them (`sales/services/valuation_carry.py`) — pending before a
-  contract starting to carry it commits, signed after signing, released after a pending cancel or a
+  contract starting to carry it commits, and again when a contract cancelled before signing is
+  reopened (`contract_reopen.py`, KAN-928, ADR-347), signed after signing, released after a pending cancel or a
   replacement; signed is final (ADR-066).
 - **The signing hands the buyer over** (Anto, KAN-928): a signed contract's buyer becomes the contact of
   its trade-in valuation when it names none (`contract_carry.take_buyer_as_contact`, its own commit after the

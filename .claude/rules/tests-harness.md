@@ -8,9 +8,10 @@ paths:
   - "tests/test_postgres_test_isolation.py"
   - "tests/test_demo_models_off_production_base.py"
   - "tests/**/test_*migrat*.py"
+  - "tests/test_client_fixture_releases_its_engine.py"
 ---
 <!-- Maintainer note. ADR-011, ADR-130 (per-worker databases), ADR-301. Moved out of tests.md by KAN-615
-(2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
+(2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
 
 # The Postgres test harness
 
@@ -43,3 +44,7 @@ paths:
   the tests asking for a `migrated_database` fixture move; a session left in a transaction there fails the test too. A copy
   is built by the migrations: no `DemoBase` table, autovacuum on, and a table the migrations seeded may keep
   the template's planner statistics — a plan test runs its own `ANALYZE` there.
+- **A test's engine is released at teardown** (KAN-1140): the `client` fixture (`client_on`) overrides
+  `get_db`/`get_session_factory` with two module-level functions, never closures made per test (FastAPI caches
+  dependency callables); `release_engine` (the `engine` fixture's teardown) empties the ORM's per-dialect flush
+  caches (`tests/test_client_fixture_releases_its_engine.py`).

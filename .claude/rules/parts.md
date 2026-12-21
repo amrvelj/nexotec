@@ -16,7 +16,7 @@ paths:
 read the section behind a line before building against it. Its thirteen tickets (section 8):
 KAN-963, 964, 1006, 965, 1007, 966, 967, 1008, 968, 969, 1005, 1009, 1010, built in the order of
 «Depends on». Settings, master data and the starting sets: `parts-admin.md`.
-Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Parts (the article, the shelf, the parts store)
 
@@ -68,7 +68,7 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
   or with the sentence why it records no purchase. Behaviour: `parts-purchase.md`.
   **The limit is one function in Aftersales** (ruling 188): `test_the_limit_is_one_function.py` binds
   O8/O9 to `app/aftersales/services/addition_limit.py`; nothing in `parts` works it out. Both tests
-  say what they cannot prove before KAN-1006 and KAN-968.
+  say what they cannot prove (a table outside `parts_*`; the limit's callers, KAN-968).
 - **The tallies (ADR-260; section 3.11)** live in `tests/parts/tally/`: the pieces by place
   **and reference** (purchase order, line, return) and the average price per shelf article, kept by
   the test, never read from Nexotec's movements — no model, service, SQL or table name there, and a
@@ -115,7 +115,7 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
   articles and prices», and what Parts keeps about a supplier): read aftersales, parts, auditor,
   manager; write parts, manager. `parts_master_data` (groups, units, reasons): the manager writes.
   The technician is on none; purchase price and cost travel in one nested block that is null
-  without the right, and a sales price worked out from the purchase price is left out with it. The advisor still creates an article on demand, marked «new, not checked»
+  without the right, and under Werkstatt «ohne Preise» (`WORKSHOP_FIGURE`, ADR-370), and a sales price worked out from the purchase price is left out with it. The advisor still creates an article on demand, marked «new, not checked»
   (ruling 198).
 - **Supplier (ADR-262, ADR-267; section 3.2).** A **business** contact holding the role
   «supplier» (ruling 199; `contact.public.supplier_contact` / `list_supplier_businesses`, paged —
@@ -132,5 +132,5 @@ Last verified 2026-12-07 against KAN-963 PR 10's branch (main@ddd3bdaf merged in
   its row, read-only, and leaves the list. The shop's address is http(s) without a login in it.
   API names: `accountNumber` («Unsere Kundennummer»: no API name says «customer», ADR-210),
   `deliveryTimes`, `orderCutoff` («delivery note» is the Lieferschein). API
-  `/v1/dealerships/{id}/parts/suppliers` behind `aftersales` alone; `If-Match: 0` creates. The
+  `/v1/dealerships/{id}/parts/suppliers` behind `aftersales` alone (plus the Workshop read gate, ADR-348); `If-Match: 0` creates. The
   contact's role and Stock's purchase dialog are not Parts' to change.

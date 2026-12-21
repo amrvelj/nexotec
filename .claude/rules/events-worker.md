@@ -27,9 +27,11 @@ paths:
   - "tests/cross_context/test_kan1001_merge_chain_race.py"
   - "app/api/v1/outbox_drain.py"
   - "app/platform/identity/services/on_demand_delivery.py"
+  - "app/core/heap_freeze.py"
+  - "tests/core/test_kan1226_heap_freeze.py"
 ---
 <!-- Maintainer note. Moved out of events.md by KAN-615 (2026-11-13) so the broad file stays
-small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@ddd3bda (2026-12-07); planning's jobs added by KAN-808 PR-1b. -->
+small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@e3ef324 (2026-12-21); planning's jobs added by KAN-808 PR-1b. -->
 
 # The worker, daily jobs and label refreshes
 
@@ -43,6 +45,8 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@d
 - The worker reports ERROR lines to Sentry and exports the heartbeat's gauges over OTLP, each
   inert while its `DMS_*` variable is unset, as its own service `<DMS_OTEL_SERVICE_NAME>-worker`
   beside the web's (ADR-105).
+- **Each long-running process freezes its start-up heap once** (`app/core/heap_freeze.py::freeze_start_up_heap`, end of
+  the web's lifespan and of the worker's `run`; ADR-387, KAN-1226); a test entering the worker's `run` patches it out.
 - **No query string leaves the process** (KAN-829, revDSG): a search's `?q=` carries names, phones, e-mails, UIDs.
   `app/core/observability.py` scrubs it from uvicorn's access line (`QueryStringAccessLogFilter`, on the
   `uvicorn.access` logger whatever the start command), from every server span (`instrument_app`'s request hook)
@@ -73,7 +77,7 @@ small; ADR-047 addendum, ADR-081, ADR-105, ADR-107. Last verified against main@d
   read it again, repeat; locks only down the chain). Sales, Stock, Aftersales and Valuation's
   `contact.merged` consumers use it (`test_kan1001_merge_chain_race.py`); so does Parts', which
   locks the pair {duplicate, end} sorted and hands in `release` to give a moved end's pair back
-  (KAN-1035).
+  (`locked_end_of_chain(release=…)`, KAN-1035, ADR-317).
 - **One consumer orders itself** (ADR-232): `platform.labour_rate_agreements_on_contact_merged` waits for earlier
   `contact.merged` into the same contacts by reading `outbox_message`/`processed_event` (a tie to the Postgres
   transport); replay its dead letters oldest first. Not a pattern to copy without an ADR.

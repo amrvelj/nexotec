@@ -13,7 +13,7 @@ paths:
 ---
 <!-- Maintainer note. KAN-815, KAN-880, KAN-888, KAN-891, KAN-1103; section 3.6, D10, checks 32-34 and ruling 227 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74; ADR-244, ADR-346.
-Split out of `aftersales.md` for its byte budget (KAN-1103). Last verified against main@8d64545 (2026-12-10). -->
+Split out of `aftersales.md` for its byte budget (KAN-1103). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Aftersales: the quality check
 

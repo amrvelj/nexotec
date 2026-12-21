@@ -9,11 +9,11 @@ paths:
   - "frontend/apps/dms/src/**/*aluation*"
   - "frontend/apps/dms/src/modules/valuation/**"
   - "frontend/packages/ui-kit/src/components/Valuation*Badge.tsx"
-  - "tests/valuation/test_kan9*.py"
+  - "tests/valuation/test_kan*.py"
 ---
 <!-- Maintainer note. PRD-Vehicles (FR-V-09, FR-V-17); ADR-029, ADR-048 as amended, ADR-066, ADR-070, ADR-270.
 KAN-615 (2026-11-13) cut it to the invariants; what the confirmation, Sales and Stock do with a
-valuation is valuation-trade-in.md. Last verified against main@ddd3bda (2026-12-07). -->
+valuation is valuation-trade-in.md. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Valuations
 
@@ -24,7 +24,12 @@ valuation is valuation-trade-in.md. Last verified against main@ddd3bda (2026-12-
   references to the same record.
 - **Tenant-private even within a group** (ADR-029): a sister dealership never sees another's.
 - **A standalone application**: creatable with no contact, no offer and no vehicle in the
-  register; it carries a **validity period**. Licensed with `sales` (router-level gate, 404).
+  register; it carries a **validity period**. Licensed with `sales` (router-level gate, 404), then the Betrieb's
+  read setting for Bewertungen (`require_module_read(ReadModule.VALUATIONS)`, 403 for a role it
+  closes; ADR-348); a role reading Bewertungen, Lager or Verkauf «ohne Preise» gets the valuation's
+  figures as null (`VALUATION_FIGURE`; ADR-370, `platform-read-access.md`).
+- The configuration label is a three-column copy refreshed nightly by `valuation.configuration_labels`
+  (`services/configuration_label.py`), the Betrieb's own valuations only, no version bump (ADR-304).
 - **A vehicle carries a LIST of valuations** (ADR-048 as amended, ADR-066): the newest is current;
   older ones stay readable and are never edited or deleted (only `used_at` changes, and a contact
   is set once on a valuation naming none: by «Kontakt zuordnen» while unused and no open contract carries it, or by the signing,

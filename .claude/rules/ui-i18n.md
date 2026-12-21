@@ -20,7 +20,7 @@ paths:
   - "scripts/split_locale_bundles.py"
 ---
 <!-- Maintainer note. UI/UX Specification (i18n row), ADR-044; Anto's rulings on KAN-104, KAN-171,
-KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@ddd3bda (2026-12-07). -->
+KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21). -->
 
 # Translations (i18n)
 
@@ -47,20 +47,7 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   «Deutsch», «Français», «Italiano», «English» from the one list `i18n/languageEndonyms.ts`
   (`architecture/language-endonyms-one-list.test.ts`). The UI-language picker and the other
   per-language editors translate the names.
-- **An API refusal is shown in the UI language** (Anto, KAN-398), never `err.message` (the API's
-  English, for logs). The one helper is `utils/apiRefusal.ts::apiRefusalText(t, err,
-  fallbackKey)`: a body-less response is `common.requestFailed`; then a stale If-Match 409; a known
-  `details.reason` (`REASON_KEYS` — `apiRefusal.test.ts` and its backend twin
-  `tests/test_frontend_knows_backend_refusals.py` fail on a `"reason": "…"` in `app/` it does not
-  translate (a `NAME` constant, KAN-796; another value: `tests/refusal_reason_value_sites.json`,
-  KAN-801), unless `utils/notARefusalReasons.json` lists it (a log or event value, or a refusal
-  the SPA never gets) and where; the vitest file pins the twin, KAN-679/KAN-732; a details value
-  goes through `REASON_PARAMS`); a 403, 404 and schema 422 by status; anything else, a business
-  rule refused without a reason, is the screen's own key — so give it a `details.reason`. A screen with its own wording for a reason
-  (merge, contract confirmation, business data) keeps its helper.
-  `architecture/no-api-error-message-render.test.ts` refuses a `.message` render in the app and
-  the kit (its allow-list: `ConfiguratorOverlay`'s `HostCommitError`, `FormDialog`'s
-  existing-record notice, both built from `t(...)`).
+- **An API refusal is shown in the UI language** (Anto, KAN-398), never `err.message`: `ui-i18n-refusals.md`.
 - **One form of address per language** (Anto, 2026-12-09, KAN-1077): German «Sie», French «vous», Italian
   «Lei» — every full sentence or instruction that addresses the user («Ricarichi la pagina», «Scelga …»,
   possessive «suo»; «tu» too is gone; the courtesy forms in lower case inside a sentence — «lei», «le», «suo» —
@@ -75,6 +62,9 @@ KAN-343, KAN-398, KAN-750. Split out of ui.md by KAN-615 (2026-11-13). Last veri
   a quoted label or menu step in the infinitive, and «Cerchi …» on a label.
 - **DE, FR and IT person nouns use the generic masculine** (Anto, KAN-171; the spec's i18n row):
   "Verkaufsberater", "Conseiller de vente" — no slash, pair, parenthesis or point-médian form.
+- **One term, one wording** per language (UI/UX Spec glossary; a new wording goes there first): VAT is «MWST» /
+  «TVA» / «IVA» / «VAT», never «MwSt.» (`i18n/vatAbbreviation.test.ts`, KAN-1236); payment terms are
+  «Zahlungsbedingungen», never «Zahlungskonditionen» (`i18n/paymentTermsTerm.test.ts`, KAN-1253).
 - Canonical reference data is translated by us; provider option text is stored and rendered **as
   delivered**, never translated (ADR-044).
 - Bundle loading, runtime UI strings, a new user's starting language: `ui-i18n-runtime.md`.

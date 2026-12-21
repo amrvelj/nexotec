@@ -24,12 +24,17 @@ paths:
   - "frontend/apps/dms/src/pages/ReferenceDataPage*"
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/architecture/grid-filters*"
-  - "app/aftersales/services/order_grid.py"
-  - "app/vehicle/services/catalogue_grid.py"
+  - "app/**/services/*_grid.py"
+  - "tests/platform/test_kan461_user_grid.py"
+  - "app/core/updated_since.py"
+  - "app/integration/models/connection.py"
+  - "frontend/apps/dms/src/shared/useSearchParamsPatch*"
+  - "frontend/apps/dms/src/architecture/url-writes-compose*"
+  - "frontend/apps/dms/src/architecture/saved-view-is-applied*"
 ---
 <!-- Maintainer note. ADR-056, ADR-058, ADR-102, ADR-179. Split out of ui-grid.md by KAN-743
 (2026-11-17): what a grid with filters, views or URL state needs; every grid's rules stay there.
-Last verified against main@ddd3bda (2026-12-07). -->
+Last verified against main@e3ef324 (2026-12-21). -->
 
 # Grid filters, views and URL state
 
@@ -44,7 +49,8 @@ Last verified against main@ddd3bda (2026-12-07). -->
   `grid-filters-are-applied.test.ts` then holds the editor to every one.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
-  KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; more in PR-3…4) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. The workshop
+  KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; Vehicles since PR-3,
+  `vehicle/services/vehicle_grid.py`, ADR-340; the articles list, `parts/services/article_grid.py`; the rest below) takes filter fields, `sortableFields` and default visibility from the schema — never a hand list or `meta.sortField`. The workshop
   order list (KAN-848, KAN-858, `aftersales/services/order_grid.py`) does the same: filters from the schema, sent
   with `listQueryFilter`; its registry ∪ `SERVICE_ORDER_EXCLUDED_COLUMNS` is held to the model, as Stock's. Valuations too (KAN-461 PR-4a,
   `valuation/services/valuation_grid.py`): vehicle and status are deferred `grid_*` expressions, the status sorting by its
@@ -63,7 +69,11 @@ Last verified against main@ddd3bda (2026-12-07). -->
   parameter is read by `src/shared/filtersParam.ts::parseFiltersParam` alone (KAN-1241; malformed →
   no filters, a non-predicate entry dropped; `architecture/filters-param-has-one-reader.test.ts`);
   a grid sharing its page's URL with another keeps its own keys (`sessionSort`, `connectionsQ`,
-  `wagenbuchSort`; KAN-1240, KAN-1244, KAN-947).
+  `wagenbuchSort`; KAN-1240, KAN-1244, KAN-947). Every screen writes its URL through
+  `shared/useSearchParamsPatch` (KAN-1110), so two writes in one handler compose;
+  `architecture/url-writes-compose.test.ts` refuses the router's setter (its two exceptions are named there).
+- Saving a view applies it: a grid keeping an applied view id sets it from `useSavedViews().saveView`'s returned id
+  (`architecture/saved-view-is-applied.test.ts`, KAN-1181).
 - **ADR-058** — views and filters are **one control**, labelled with the current view. A
   user-defined filter is **one predicate** (field, operator, value), never a typed expression.
   Every filter is a chip (FR-UI-06).
@@ -87,7 +97,7 @@ Last verified against main@ddd3bda (2026-12-07). -->
 - A number filter's saved text is formatted by its `FilterFieldDef.numberFormat` (`grouped`, `chf`,
   `ungrouped` for a year), never guessed from the label; a `chf` field's value is entered through
   `ChfInput` and stored as a plain number.
-- **The catalogue grid is on the layer too** (KAN-461 PR-4d, `vehicle/services/catalogue_grid.py`): its registry is
+- **The catalogue grid is on the layer too** (KAN-461 PR-4d, ADR-391, `vehicle/services/catalogue_grid.py`): its registry is
   over the brand's stored tree (`CatalogueTreeVersion`), served at `/v1/catalogue/variants/grid-schema`; every column
   sorts and filters but the trim and the CO₂, which the tree does not carry (KAN-892, KAN-917). The coded columns are
   bound per request to the Betrieb's code map: a facet value goes out as `field:equals:<canonical code>`, unmapped is
@@ -95,3 +105,9 @@ Last verified against main@ddd3bda (2026-12-07). -->
   stored price once the car was opened). Its numbers offer the four inclusive conditions only, so a view saved with
   «grösser als» keeps meaning «mindestens» (KAN-458); the production year stays `yearMin`/`yearMax`. A stored sort on a
   column that does not sort is narrowed away like an unoffered predicate, never sent.
+- **A status-like column sorts by a rank**, never by its stored code: Providers › connections' «Status» (attention
+  first) and «Umgebung» (production first) are deferred `grid_*` expressions on `IntegrationConnection`
+  (`CONNECTION_STATUS_RANK`, `CONNECTION_ENVIRONMENT_RANK`; ADR-392, KAN-1243), as Valuations', Sales' and Users' status.
+- `updatedSince` is declared once, in `app/core/updated_since.py`: RFC 3339 with seconds and an offset (else 422), kept
+  where `updated_at` is at or after the instant; a sync resumes from its largest `updatedAt` minus a margin and drops
+  duplicates by id (ADR-306 (1), KAN-1054).
