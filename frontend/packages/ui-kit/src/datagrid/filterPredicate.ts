@@ -43,13 +43,13 @@ export interface FilterFieldDef {
 
 /** KAN-1204 (ADR-377 (3)): `in` is a set of values ticked (`FilterPredicate.values`); `isEmpty`
  * («Nur leere») carries no value. */
-export type TextCondition = "contains" | "equals" | "notEquals" | "in";
-export type SelectCondition = "is" | "isNot" | "in";
+export type TextCondition = "contains" | "equals" | "notEquals" | "in" | "isEmpty";
+export type SelectCondition = "is" | "isNot" | "in" | "isEmpty";
 /** `atLeast`/`atMost` are the inclusive bounds (≥ / ≤) an endpoint's
  * `…Min`/`…Max` range parameters apply; `greaterThan`/`lessThan` are strict.
  * A field offers only the ones its endpoint honours exactly (KAN-458). */
 export type NumberCondition = "equals" | "greaterThan" | "lessThan" | "atLeast" | "atMost" | "between" | "isEmpty";
-export type BooleanCondition = "is";
+export type BooleanCondition = "is" | "isEmpty";
 /**
  * The relative date conditions — a saved "changed in the last 30 days"
  * filter means the same thing every time it's opened.
@@ -117,10 +117,10 @@ export const CONDITIONS_BY_TYPE: Record<FilterFieldType, FilterCondition[]> = {
  * only by listing them in `conditions`, so a grid whose endpoint does not
  * apply them never offers them. */
 export const ALL_CONDITIONS_BY_TYPE: Record<FilterFieldType, FilterCondition[]> = {
-  text: ["contains", "equals", "notEquals", "in"],
-  select: ["is", "isNot", "in"],
+  text: ["contains", "equals", "notEquals", "in", "isEmpty"],
+  select: ["is", "isNot", "in", "isEmpty"],
   number: ["equals", "greaterThan", "lessThan", "atLeast", "atMost", "between", "isEmpty"],
-  boolean: ["is"],
+  boolean: ["is", "isEmpty"],
   date: [
     "today", "thisWeek", "thisMonth", "thisYear", "inTheLastDays", "moreThanDaysAgo",
     "on", "before", "after", "onOrAfter", "onOrBefore", "atLeast", "atMost", "between", "isEmpty",
@@ -146,14 +146,18 @@ export const MAX_SET_VALUES = 50;
 /** The longest text value a filter takes — the list-query layer's `MAX_TEXT_FILTER_LENGTH`. */
 export const MAX_TEXT_FILTER_LENGTH = 200;
 
-/** A set the endpoints accept: one to `MAX_SET_VALUES` distinct values, none of them empty or
- * longer than `MAX_TEXT_FILTER_LENGTH`. */
+/** A set's «(leer)»: its empty member keeps the records without a value beside the values ticked
+ * (ADR-397) — only on a field that offers «Nur leere» (`offeredPredicates`). */
+export const EMPTY_SET_VALUE = "";
+
+/** A set the endpoints accept: one to `MAX_SET_VALUES` distinct values, none longer than
+ * `MAX_TEXT_FILTER_LENGTH`; «(leer)» (`EMPTY_SET_VALUE`) at most once. */
 export function isValidSet(values: unknown): values is string[] {
   return (
     Array.isArray(values) &&
     values.length > 0 &&
     values.length <= MAX_SET_VALUES &&
-    values.every((v) => typeof v === "string" && v !== "" && v.length <= MAX_TEXT_FILTER_LENGTH) &&
+    values.every((v) => typeof v === "string" && v.length <= MAX_TEXT_FILTER_LENGTH) &&
     new Set(values).size === values.length
   );
 }
@@ -187,6 +191,8 @@ export interface FilterConditionLabels {
   booleanFalse: (field: string) => string;
   /** A set of more than two values in a saved filter's text: «3 gewählt» (KAN-1204). */
   selectedCount: (count: number) => string;
+  /** A set's empty member as a saved filter's text names it: «(leer)» (ADR-397). */
+  emptyValue: string;
   /** A calendar day (`YYYY-MM-DD`) as the user reads one — the app's
    * `formatDateOnly` (KAN-461's «am», «vor», «nach»). Omitted: dd.MM.yyyy. */
   formatDay?: (isoDay: string) => string;
@@ -283,8 +289,14 @@ export function offeredPredicates(predicates: FilterPredicate[], fields: FilterF
     if (field === undefined || field.type !== p.type) return false;
     if (!conditionsForField(field).includes(p.condition as FilterCondition)) return false;
     if (!hasCompleteValue(p)) return false;
-    // A select's set names only the field's own codes: the endpoint refuses any other (KAN-1204).
-    if (p.condition === "in" && field.options && !p.values!.every((v) => field.options!.some((o) => o.value === v))) return false;
+    // A select's set names only the field's own codes, and «(leer)» only where the field offers «Nur leere»:
+    // the endpoint refuses any other (KAN-1204).
+    if (p.condition === "in") {
+      const values = p.values!;
+      if (values.includes(EMPTY_SET_VALUE) && !conditionsForField(field).includes("isEmpty")) return false;
+      const codes = values.filter((v) => v !== EMPTY_SET_VALUE);
+      if (field.options && !codes.every((v) => field.options!.some((o) => o.value === v))) return false;
+    }
     if (taken.has(field.id)) return false;
     taken.add(field.id);
     return true;
@@ -364,6 +376,7 @@ export function resolveRelativeDateRange(condition: RelativeDateCondition, days:
  * the field's type does not know (a stale saved view) reads as the field's
  * label alone rather than as a raw condition value. */
 export function describePredicate(predicate: FilterPredicate, field: FilterFieldDef, labels: FilterConditionLabels): string {
+  if (predicate.condition === "isEmpty") return labels.predicateText.isEmpty({ field: field.label, value: "", days: 0 });
   if (predicate.type === "boolean") {
     return predicate.value ? labels.booleanTrue(field.label) : labels.booleanFalse(field.label);
   }
@@ -376,7 +389,11 @@ export function describePredicate(predicate: FilterPredicate, field: FilterField
   const one = predicate.type === "select" ? optionLabel : predicate.type === "number" ? number : predicate.type === "date" ? day : String;
   let value: string;
   if (condition === "isEmpty") value = "";
-  else if (condition === "in") value = setText((predicate.values ?? []).map((v) => (predicate.type === "select" ? optionLabel(v) : v)), labels.selectedCount);
+  else if (condition === "in")
+    value = setText(
+      (predicate.values ?? []).map((v) => (v === EMPTY_SET_VALUE ? labels.emptyValue : predicate.type === "select" ? optionLabel(v) : v)),
+      labels.selectedCount
+    );
   else if (condition === "between") value = `${one(predicate.value)} – ${one(predicate.valueTo)}`;
   else value = predicate.value === undefined || predicate.value === null ? "" : one(predicate.value);
   return labels.predicateText[condition]({ field: field.label, value, days: predicate.days ?? 0 });

@@ -146,6 +146,7 @@
     "selectedCount_one": "{{count, number}} sélectionnée",
     "selectedCount_other": "{{count, number}} sélectionnées",
     "selectedCount_many": "{{count, number}} sélectionnées",
+    "emptyValue": "(vide)",
     "day": "Date",
     "rangeFrom": "de",
     "rangeTo": "à",
