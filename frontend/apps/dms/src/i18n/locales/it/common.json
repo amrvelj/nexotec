@@ -154,6 +154,7 @@
     "selectedCount_one": "{{count, number}} selezionato",
     "selectedCount_other": "{{count, number}} selezionati",
     "selectedCount_many": "{{count, number}} selezionati",
+    "emptyValue": "(vuoto)",
     "day": "Data",
     "rangeFrom": "da",
     "rangeTo": "a",

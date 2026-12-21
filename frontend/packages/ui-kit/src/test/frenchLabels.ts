@@ -64,6 +64,7 @@ export const FR_CONDITION_LABELS: FilterConditionLabels = {
   booleanTrue: (field) => `${field} : oui`,
   booleanFalse: (field) => `${field} : non`,
   selectedCount: (count) => `${count} sélectionnées`,
+  emptyValue: '(vide)',
 }
 
 export const FR_FILTER_BUILDER_LABELS: FilterBuilderLabels = {

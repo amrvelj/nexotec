@@ -149,6 +149,7 @@
     "invalidDayCount": "Bitte eine ganze Zahl von Tagen zwischen {{min, number}} und {{max, number}} eingeben.",
     "selectedCount_one": "{{count, number}} gewählt",
     "selectedCount_other": "{{count, number}} gewählt",
+    "emptyValue": "(leer)",
     "day": "Datum",
     "rangeFrom": "von",
     "rangeTo": "bis",
