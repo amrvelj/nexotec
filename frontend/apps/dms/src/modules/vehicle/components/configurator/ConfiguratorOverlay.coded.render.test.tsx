@@ -186,9 +186,9 @@ describe('ConfiguratorOverlay — coded fields on a manual configuration (KAN-96
     expect(within(fuel.parentElement!).queryByRole('button', { hidden: true })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.save') }))
-    // KAN-1208: the process bar names it in red and takes the user to it.
+    // KAN-1208: the process bar says it in red, in the words the save always used, and takes the user to it.
     expect(await within(document.querySelector<HTMLElement>('[data-process-bar]')!).findByRole('alert')).toHaveTextContent(
-      i18n.t('configurator.processBar.missing', { fields: fuelLabel() }),
+      i18n.t('configurator.spec.retiredSaveError', { fields: fuelLabel() }),
     )
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-coded-field', 'fuelType'))
     expect(ctx.saved()).toHaveLength(0)
@@ -443,8 +443,8 @@ describe('ConfiguratorOverlay — spec reference fields (KAN-239)', () => {
     const field = await screen.findByRole('textbox', { name: label })
     await waitFor(() => expect(field).toHaveAccessibleDescription(i18n.t('configurator.spec.retired')))
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.save') }))
-    // KAN-1208: the process bar names it in red and takes the user to it.
-    expect(await within(document.querySelector<HTMLElement>('[data-process-bar]')!).findByRole('alert')).toHaveTextContent(i18n.t('configurator.processBar.missing', { fields: label }))
+    // KAN-1208: the process bar says it in red, in the words the save always used, and takes the user to it.
+    expect(await within(document.querySelector<HTMLElement>('[data-process-bar]')!).findByRole('alert')).toHaveTextContent(i18n.t('configurator.spec.retiredSaveError', { fields: label }))
     await waitFor(() => expect(document.activeElement).toHaveAttribute('data-spec-field', 'engineCycle'))
     expect(ctx.saved()).toHaveLength(0)
 

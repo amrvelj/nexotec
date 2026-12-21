@@ -114,4 +114,32 @@ describe('ConfiguratorOverlay — the process bar (KAN-1208)', () => {
     await user.click(buttons[0])
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  it('on a host that owns the VIN, an emptied VIN holds the save: the bar names it, an early press says why in the field', async () => {
+    const user = userEvent.setup()
+    install()
+    renderWithProviders(
+      <ConfiguratorOverlay
+        allowedModes={['build']}
+        existing={configurationRead({ vin: 'WVWZZZ1KZAW000001' })}
+        hostOwnsVin={{ correctVin: vi.fn(), hint: 'Über «VIN korrigieren»', clearRefused: 'Die VIN kann hier nicht geleert werden.' }}
+        onCommitted={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    const save = await screen.findByRole('button', { name: i18n.t('configurator.save') })
+    expect(save).toHaveAttribute('data-ready', 'true')
+    const vin = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.vehicleLink.vin')) })
+    await user.clear(vin)
+
+    expect(save).toHaveAttribute('data-ready', 'false')
+    expect(bar()).toHaveTextContent(i18n.t('configurator.processBar.stillOpen', { fields: i18n.t('configurator.vehicleLink.vin') }))
+    await user.click(screen.getByRole('tab', { name: i18n.t('configurator.sections.summary') }))
+    await user.click(save)
+    expect(await within(bar()).findByRole('alert')).toHaveTextContent(
+      i18n.t('configurator.processBar.missing', { fields: i18n.t('configurator.vehicleLink.vin') }),
+    )
+    expect(await screen.findByText('Die VIN kann hier nicht geleert werden.')).toBeInTheDocument()
+    await waitFor(() => expect(document.activeElement).toHaveAttribute('data-configurator-vin'))
+  })
 })

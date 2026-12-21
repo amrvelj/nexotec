@@ -353,6 +353,21 @@ export function ConfiguratorOverlay({
       : []),
   ]
 
+  // KAN-557: on a saved configuration whose host owns the VIN, an emptied VIN or a changed one
+  // that is no VIN (or, for a pre-1981 car, no chassis number) is refused before anything is sent:
+  // the refusal the VIN field shows, else null. The process bar counts it too (KAN-1208).
+  const hostVinRefusalOf = (d: Draft): string | null => {
+    const vinOwner = hostOwnsVin && configurationId !== null ? hostOwnsVin : null
+    if (!vinOwner || vinOwner.readOnlyReason) return null
+    if (d.vin.trim() === '' && savedVin) return vinOwner.clearRefused
+    const normaliseForHost = isChassisNumber(savedVin) ? normalisedVinOrChassisNumber : normalisedVin
+    const unchanged = d.vin === (savedVin ?? '') || normaliseForHost(d.vin) === (savedVin ?? null)
+    if (!unchanged && d.vin.trim() !== '' && normaliseForHost(d.vin) === null) {
+      return t(isChassisNumber(savedVin) ? 'stockDetail.vinCorrection.invalidChassisNumber' : 'common.invalidVin')
+    }
+    return null
+  }
+
   const save = async () => {
     if (!draft) return
     if (mode === 'record' && !mileageCheck.guard()) {
@@ -376,21 +391,15 @@ export function ConfiguratorOverlay({
     if (vinOwner && !vinOwner.readOnlyReason) {
       // KAN-535: a pre-1981 car bought under its chassis number takes a
       // corrected chassis number (or its real VIN) through the host too.
-      const normaliseForHost = isChassisNumber(savedVin) ? normalisedVinOrChassisNumber : normalisedVin
-      const unchanged = draft.vin === (savedVin ?? '') || normaliseForHost(draft.vin) === (savedVin ?? null)
-      if (draft.vin.trim() === '' && savedVin) {
-        setVinError(vinOwner.clearRefused)
+      const refusal = hostVinRefusalOf(draft)
+      if (refusal !== null) {
+        setVinError(refusal)
         setSection('specification') // where the field is
         return
       }
-      if (!unchanged && draft.vin.trim() !== '') {
-        vinForHost = normaliseForHost(draft.vin)
-        if (vinForHost === null) {
-          setVinError(t(isChassisNumber(savedVin) ? 'stockDetail.vinCorrection.invalidChassisNumber' : 'common.invalidVin'))
-          setSection('specification')
-          return
-        }
-      }
+      const normaliseForHost = isChassisNumber(savedVin) ? normalisedVinOrChassisNumber : normalisedVin
+      const unchanged = draft.vin === (savedVin ?? '') || normaliseForHost(draft.vin) === (savedVin ?? null)
+      if (!unchanged && draft.vin.trim() !== '') vinForHost = normaliseForHost(draft.vin)
     }
     setVinError(null)
     setSaving(true)
@@ -636,6 +645,8 @@ export function ConfiguratorOverlay({
         return [
           <TextInput
             key="vin"
+            // KAN-1208: the process bar's early press focuses it while the host refuses the VIN.
+            data-configurator-vin=""
             {...hint(
               t('configurator.vehicleLink.vin'),
               hostVin ? (hostVin.readOnlyReason ?? hostVin.hint) : t('configurator.vehicleLink.vinHint'),
@@ -729,9 +740,13 @@ export function ConfiguratorOverlay({
 
   // ADR-378 (2), KAN-1208: the save is pale until it would go through, never disabled: a mileage
   // the field refuses or that is lower and not confirmed, the coded fields a manual configuration
-  // still needs, a retired list value — in the order save() checks them. Pressed early the bar says
-  // which (grey «Noch offen: …», then red «Es fehlt noch: …») and takes the user to the first.
-  const blockers: { label: string; section: Section; selector: string | null; mileage?: true }[] = [
+  // still needs, a retired list value, a VIN the host refuses — in the order save() checks them.
+  // The bar says which in words (grey, then red after an early press: «Noch offen: …» / «Es fehlt
+  // noch: …», and a retired value in the words save() always used) and takes the user to the first.
+  type Blocker = { label: string; section: Section; selector: string | null; mileage?: true; vinRefusal?: string }
+  const hostVinRefusal = hostVinRefusalOf(draft)
+  const retiredBlockers: Blocker[] = retiredFieldsOf(draft)
+  const openBlockers: Blocker[] = [
     ...(mode === 'record' && mileageCheck.blocked
       ? [{ label: t('configurator.summary.mileage'), section: 'specification' as Section, selector: '[data-configurator-part="mileage"] input', mileage: true as const }]
       : []),
@@ -740,15 +755,26 @@ export function ConfiguratorOverlay({
       section: 'specification' as Section,
       selector: `[data-coded-field="${f.key}"]`,
     })),
-    ...retiredFieldsOf(draft),
+    ...(hostVinRefusal !== null
+      ? [{ label: t('configurator.vehicleLink.vin'), section: 'specification' as Section, selector: '[data-configurator-vin]', vinRefusal: hostVinRefusal }]
+      : []),
   ]
-  const blockerWords = blockers.map((b) => b.label).join(', ')
+  // The first to go to, in save()'s order: mileage, coded fields, retired values, the VIN.
+  const vinBlocker = openBlockers.find((b) => b.vinRefusal !== undefined)
+  const blockers: Blocker[] = [...openBlockers.filter((b) => b !== vinBlocker), ...retiredBlockers, ...(vinBlocker ? [vinBlocker] : [])]
+  const openWords = openBlockers.map((b) => b.label).join(', ')
+  const retiredWords = retiredBlockers.length
+    ? t('configurator.spec.retiredSaveError', { fields: retiredBlockers.map((b) => b.label).join(', ') })
+    : ''
+  const barWords = (openKey: 'stillOpen' | 'missing') =>
+    [openWords ? t(`configurator.processBar.${openKey}`, { fields: openWords }) : '', retiredWords].filter(Boolean).join(' ') || null
   const goToFirstBlocker = () => {
     const first = blockers[0]
     if (!first) return
     setSection(first.section)
     // The mileage field says why itself once its check was asked for.
     if (first.mileage) mileageCheck.guard()
+    if (first.vinRefusal !== undefined) setVinError(first.vinRefusal)
     const selector = first.selector
     if (!selector) return
     // The part may only now be mounted: look for the field once it is.
@@ -898,8 +924,8 @@ export function ConfiguratorOverlay({
             {t('common.cancel')}
           </Button>
         }
-        missingLabel={blockerWords ? t('configurator.processBar.stillOpen', { fields: blockerWords }) : null}
-        missingLabelPressed={blockerWords ? t('configurator.processBar.missing', { fields: blockerWords }) : null}
+        missingLabel={barWords('stillOpen')}
+        missingLabelPressed={barWords('missing')}
         mainAction={{
           label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
           ready: blockers.length === 0,
