@@ -4,7 +4,8 @@ ends with its generation (KAN-989), wherever it was stored from.
 - A browsed row stores the year through `catalogue_tree.to_master` (the KAN-1257 grid test checks
   it, `test_kan461_catalogue_grid.py`).
 - Identification's answer names the version's own end only, so an identified variant reads its
-  generation's end from the brand tree stored for its brand and vehicle type — no provider request.
+  generation's end from a brand tree stored for its provider, vehicle type and FzKey — no provider
+  request (fetching the tree when none is stored is KAN-1289).
 - What reads the stored end follows it: the option list asks the provider for that year, the
   valuation's model year is capped at it, and identification shows it.
 """
