@@ -138,15 +138,23 @@ export function ConfiguratorOverlay({
   const [error, setError] = useState<string | null>(null)
   // KAN-1286 (Anto, 21.12.2026): leaving with something typed asks «Eingaben verwerfen?». Typed means:
   // in the first step, an identification the host did not prefill; while configuring, a draft that
-  // differs from the one configuring began with, or last saved.
+  // differs from the one configuring began with, or last saved — and an identification typed in
+  // the first step still counts once it found the car, until a save (review of KAN-1286).
   const [savedDraftText, setSavedDraftText] = useState(() => draftText(existing ? draftFromRead(existing) : null))
+  const [identificationTyped, setIdentificationTyped] = useState(false)
+  const findTyped = vinInput.trim() !== '' && vinInput.trim() !== identificationPrefill.trim()
   const draftRef = useRef(draft)
   draftRef.current = draft
+  const findTypedRef = useRef(findTyped)
+  findTypedRef.current = findTyped
   const enteredPhase = useRef(phase)
   useEffect(() => {
     if (enteredPhase.current === phase) return
     enteredPhase.current = phase
-    if (phase === 'configure') setSavedDraftText(draftText(draftRef.current))
+    if (phase === 'configure') {
+      setSavedDraftText(draftText(draftRef.current))
+      setIdentificationTyped(findTypedRef.current)
+    }
   }, [phase])
   // KAN-950 (Anto, 2026-12-03): a `record` configuration's mileage is typed into the shared
   // mileage field — a «-» or a decimal refused there, and below the mileage this configuration
@@ -538,6 +546,8 @@ export function ConfiguratorOverlay({
         }
       }
 
+      // What was sent, with the VIN the host's correction wrote, is what is now saved.
+      let savedDraft: Draft = draft
       if (vinForHost !== null && vinOwner) {
         // The host's correction rewrites the configuration too (its VIN and
         // version): read it back before committing, so a later save sends
@@ -548,10 +558,12 @@ export function ConfiguratorOverlay({
         setSavedVin(config.vin)
         setLinkedVehicle(config.vehicleId ? { id: config.vehicleId, label: config.vehicleLabel } : null)
         setDraft((current) => (current ? { ...current, vin: config.vin ?? '' } : current))
+        savedDraft = { ...draft, vin: config.vin ?? '' }
       }
 
       // What is saved is no longer «typed»: leaving now asks nothing.
-      setSavedDraftText(draftText(draftRef.current))
+      setSavedDraftText(draftText(savedDraft))
+      setIdentificationTyped(false)
       await onCommitted(config)
     } catch (err) {
       // KAN-351 — a VIN the API refuses is said in the overlay's error, in
@@ -578,9 +590,7 @@ export function ConfiguratorOverlay({
   }, [draft, mode, specQuery.data])
 
   const typed =
-    phase === 'find' || draft === null
-      ? vinInput.trim() !== '' && vinInput.trim() !== identificationPrefill.trim()
-      : draftText(draft) !== savedDraftText
+    phase === 'find' || draft === null ? findTyped : identificationTyped || draftText(draft) !== savedDraftText
   const discard = useDiscardQuestion(typed, onClose)
   const leave = () => discard.leave(onClose)
 

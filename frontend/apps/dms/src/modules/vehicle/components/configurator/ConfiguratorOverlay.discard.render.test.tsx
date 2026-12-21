@@ -31,6 +31,8 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
+const SAVED_VIN = 'WVWZZZ1KZAW000002'
+
 function install() {
   installFakeBackend([
     {
@@ -68,6 +70,12 @@ function install() {
       method: 'GET',
       match: /\/configurations\/cfg-1\/resync$/,
       handler: () => [],
+    },
+    { method: 'GET', match: /\/configurations\/vehicle-link/, handler: () => ({ __status: 404, body: { code: 'not_found' } }) },
+    {
+      method: 'PATCH',
+      match: /\/configurations\/cfg-1(\/options)?$/,
+      handler: () => configurationRead({ vin: SAVED_VIN, version: 2 }),
     },
     ...CODED_REFERENCE_ROUTES,
     {
@@ -226,6 +234,40 @@ describe('ConfiguratorOverlay — «Eingaben verwerfen?» (KAN-1286)', () => {
         name: i18n.t('common.discardQuestion.title'),
       }),
     ).toBeInTheDocument()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  it('an identification typed in the first step still counts once it found the car (manual configuration)', async () => {
+    const { user, onClose } = await open()
+    await user.type(
+      await screen.findByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.find.idLabel')) }),
+      'WVWZZZ1KZAW000001',
+    )
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.find.manual') }))
+    await screen.findByText(i18n.t('configurator.spec.groups.vehicleType'))
+    await user.click(cancel())
+    expect(await screen.findByRole('dialog', { name: i18n.t('common.discardQuestion.title') })).toBeInTheDocument()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('nothing typed before «Manuell konfigurieren»: closes at once', async () => {
+    const { user, onClose } = await open()
+    await user.click(await screen.findByRole('button', { name: i18n.t('configurator.find.manual') }))
+    await screen.findByText(i18n.t('configurator.spec.groups.vehicleType'))
+    await user.click(cancel())
+    expect(question()).toBeNull()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('what was saved is no longer typed: after a save, «Abbrechen» closes at once', async () => {
+    const { user, onClose } = await open(configurationRead())
+    const save = await screen.findByRole('button', { name: i18n.t('configurator.save') })
+    await user.clear(vinField())
+    await user.type(vinField(), SAVED_VIN)
+    await user.click(save)
+    await waitFor(() => expect(save).not.toHaveAttribute('data-loading', 'true'))
+    await waitFor(() => expect(screen.queryByText(i18n.t('configurator.saveError'))).toBeNull())
+    await user.click(cancel())
+    expect(question()).toBeNull()
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
