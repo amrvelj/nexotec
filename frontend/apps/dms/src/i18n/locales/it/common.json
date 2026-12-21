@@ -152,6 +152,31 @@
     "rangeTo": "a",
     "invalidRange": "Il primo valore deve essere minore o uguale al secondo."
   },
+  "filterEditor": {
+    "close": "Chiudi",
+    "back": "Tutti i campi",
+    "sort": "Ordina",
+    "sortAscending": {
+      "text": "Dalla A alla Z",
+      "number": "Più piccolo",
+      "date": "Più vecchio"
+    },
+    "sortDescending": {
+      "text": "Dalla Z alla A",
+      "number": "Più grande",
+      "date": "Più recente"
+    },
+    "values": "Valori",
+    "atLeast": "almeno",
+    "atMost": "al massimo",
+    "rangeTo": "a",
+    "dateHint": "Data (GG.MM.AAAA) o solo l’anno.",
+    "contains": "contiene …",
+    "containsLabel": "{{field}} contiene",
+    "onlyEmpty": "Solo vuoti",
+    "removeFilter": "Rimuovi filtro",
+    "hideColumn": "Nascondi colonna"
+  },
   "overlay": {
     "close": "Chiudi"
   },
