@@ -190,9 +190,38 @@ describe('Valuation → new valuation (FR-C-14)', () => {
       { route: '/valuations/new' },
     )
 
-    await user.click(await screen.findByRole('button', { name: i18n.t('valuationCreate.configurator.skip') }))
+    // KAN-1208 (Anto, 21.12.2026): the way on without a configuration sits in the process bar of the
+    // first step, as its outline button after «Abbrechen» — not below the bar.
+    const skip = await screen.findByRole('button', { name: i18n.t('valuationCreate.configurator.skip') })
+    const bar = document.querySelector<HTMLElement>('[data-process-bar]')!
+    expect(bar).toContainElement(skip)
+    expect(skip).toHaveAttribute('data-variant', 'outline')
+    expect(Array.from(bar.querySelectorAll('button')).map((b) => b.textContent)).toEqual([
+      i18n.t('common.cancel'),
+      i18n.t('valuationCreate.configurator.skip'),
+    ])
+
+    await user.click(skip)
     const dialog = await screen.findByRole('dialog', { name: i18n.t('valuationCreate.title') })
     expect(within(dialog).queryByTestId('configuration-summary-card')).not.toBeInTheDocument()
+  })
+
+  it('does not offer the way on without a configuration while a car is being configured (KAN-1208)', async () => {
+    const user = userEvent.setup()
+    installFakeBackend(CATALOGUE)
+    renderWithProviders(
+      <Routes>
+        <Route path="/valuations/new" element={<ValuationCreatePage />} />
+      </Routes>,
+      { route: '/valuations/new' },
+    )
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('configurator.find.manual') }))
+    await screen.findByText(i18n.t('configurator.spec.groups.vehicleType'))
+    expect(screen.queryByRole('button', { name: i18n.t('valuationCreate.configurator.skip') })).not.toBeInTheDocument()
+    // «Zurück zur Auswahl» leads back to the step that offers it.
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.configure.back') }))
+    expect(await screen.findByRole('button', { name: i18n.t('valuationCreate.configurator.skip') })).toBeInTheDocument()
   })
 })
 
