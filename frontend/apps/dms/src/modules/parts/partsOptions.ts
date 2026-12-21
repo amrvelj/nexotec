@@ -95,16 +95,29 @@ export function pricesEnteredAt(area: AreaSettingsRead | undefined, locationId: 
   return choice === 'net' || choice === 'gross' ? choice : null
 }
 
-/** KAN-1268: the figure on the other side of a price typed on `side`, to the Rappen (half up) —
- * a preview only; the server works the kept figure out exactly (`core.money`). Null without a
- * VAT rate or a figure. */
+/** A decimal string or number as a whole count of `10^-places`, or null when it has more places
+ * or is no plain decimal. */
+function scaled(value: string | number, places: number): bigint | null {
+  const written = String(value).trim()
+  const match = /^(\d+)(?:\.(\d*))?$/.exec(written)
+  if (!match || (match[2] ?? '').length > places) return null
+  return BigInt(match[1] + (match[2] ?? '').padEnd(places, '0'))
+}
+
+/** KAN-1268: the figure on the other side of a price typed on `side`, in CHF to the Rappen, half
+ * up — worked out exactly as the server keeps it (`core.money.Price` and `to_rappen`), so the
+ * preview names the stored figure. Null without a VAT rate or a plain figure (at most four
+ * decimals, the rate at most two). */
 export function otherSide(amount: string | number, side: PriceEntry, vatRate: string | null | undefined): number | null {
-  const typed = typeof amount === 'number' ? amount : amount.trim() === '' ? NaN : Number(amount)
-  const rate = vatRate == null ? NaN : Number(vatRate)
-  if (!Number.isFinite(typed) || !Number.isFinite(rate)) return null
-  const factor = 1 + rate / 100
-  const other = side === 'net' ? typed * factor : typed / factor
-  return Math.round((other + Number.EPSILON) * 100) / 100
+  if (vatRate == null) return null
+  const typed = scaled(amount, 4)
+  const rate = scaled(vatRate, 2)
+  if (typed === null || rate === null) return null
+  // In Rappen: typed/10^4 CHF × (1 + rate/10^4) × 100, or ÷ for the net side.
+  const factor = 10000n + rate
+  const [num, den] = side === 'net' ? [typed * factor, 1000000n] : [typed * 10000n, factor * 100n]
+  const rappen = (2n * num + den) / (2n * den)
+  return Number(rappen) / 100
 }
 
 /** T11's text fields (KAN-1006 PR-2): every column but the figures and the date. */

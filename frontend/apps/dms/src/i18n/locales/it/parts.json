@@ -147,7 +147,7 @@
     "manualPrice": "Prezzo impostato a mano ({{entered}})",
     "listPriceName": "Prezzo di listino",
     "manualPriceName": "Prezzo impostato a mano",
-    "sideLabel": "Inserire {{price}}: al netto o IVA inclusa",
+    "sideLabel": "{{price}}: al netto o IVA inclusa",
     "keptAs": "Salvato come {{amount}} {{entered}}, come l'azienda registra i prezzi degli articoli.",
     "shelf": "Magazzino",
     "minimum": "Minimo",

@@ -284,6 +284,20 @@ def test_the_other_side_without_a_vat_rate_is_refused_and_a_price_without_a_side
     assert _rows(db_session, article["id"]) == [("manual", 1, Decimal("19.0000"), "gross")]
 
 
+def test_a_figure_worked_out_above_the_price_limit_is_refused_as_too_large(client, db_session, shop, seat):
+    """KAN-1268 review finding 4: the kept figure obeys the one rule for a price, so a net figure
+    whose gross no column holds is a 422 naming the field, never a database error."""
+
+    _vat(db_session, shop, "8.1")
+    article = a.create(client, shop)
+
+    refusal = a.change(client, shop, article, _prices(seat, entered="net", listPrice="99999999"), status=422)
+
+    assert refusal["error"]["details"]["reason"] == "parts_price_too_large"
+    assert refusal["error"]["details"]["field"] == "prices.0.listPrice"
+    assert _rows(db_session, article["id"]) == []
+
+
 def test_without_p7_prices_are_kept_with_vat(client, db_session, seat, shop):
     """KAN-1268 (ADR-380 (11)): P7 not set acts as «inkl. MWST», the one preset of Parts."""
 

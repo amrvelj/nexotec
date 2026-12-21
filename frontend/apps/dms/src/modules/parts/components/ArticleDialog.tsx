@@ -23,9 +23,8 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { useSettingArea } from '../../../components/settings/useSettings'
 import { apiRefusalText } from '../../../utils/apiRefusal'
-import { formatDate } from '../../../utils/format'
+import { formatCurrencyChf, formatDate } from '../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
-import { formatCurrencyChf } from '../../../utils/format'
 import { decimalOrNull, formatUnitPrice, otherSide, plainQuantity, priceToRappen, pricesEnteredAt } from '../partsOptions'
 
 interface ArticleDialogProps {

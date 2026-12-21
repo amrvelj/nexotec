@@ -167,6 +167,22 @@ describe('the article dialog (KAN-963, T4)', () => {
     })
   })
 
+  it('KAN-1268: a stored price opens on its stored side; flipping the side alone sends the figure again on the new side', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const { onSaved } = renderDialog(article())
+    const listSide = await screen.findByRole('radiogroup', { name: t('parts.dialog.sideLabel', { price: t('parts.dialog.listPriceName') }) })
+    expect((within(listSide).getByRole('radio', { name: t('parts.article.prices.entered.gross') }) as HTMLInputElement).checked).toBe(true)
+    await user.click(within(listSide).getByRole('radio', { name: t('parts.article.prices.entered.net') }))
+    // The stored CHF 14.90 now said to be net is kept as 16.11 with VAT (14.90 × 1.081 = 16.1069).
+    expect(screen.getByText(t('parts.dialog.keptAs', { amount: 'CHF 16.11', entered: t('parts.article.prices.entered.gross') }))).toBeTruthy()
+    await save(user)
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    const [patch] = backend.callsTo(new RegExp(`${P}/articles/article-1$`), 'PATCH')
+    expect(patch.body).toMatchObject({ prices: [{ locationId: 'location-1', listPrice: '14.90', listPriceEntered: 'net' }] })
+  })
+
   it('a stock article goes with its storage place; without the module Parts it cannot be chosen', async () => {
     const user = userEvent.setup()
     const backend = install()

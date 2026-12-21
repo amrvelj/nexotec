@@ -156,7 +156,7 @@ def prices_entered(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.U
     """P7 in force at this location (None: the Betrieb's own): whether list prices and prices set
     by hand are kept net or with VAT — «inkl. MWST» while the Betrieb has not set it (KAN-1268)."""
 
-    read = read_setting(db, dealership_id=dealership_id, location_id=location_id, key=PRICES_ENTERED_KEY)
+    read = read_setting(db, dealership_id=dealership_id, location_id=location_id, key="parts.prices_entered")
     return PriceEntry(str(read.effective))
 
 

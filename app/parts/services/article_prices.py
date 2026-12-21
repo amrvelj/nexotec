@@ -167,7 +167,9 @@ def _on_basis(
             details={"reason": "parts_vat_rate_not_set", "field": field_name},
         )
     typed = Price(amount=amount, entered=said, vat_rate=vat_rate)
-    return to_rappen(typed.net if basis is PriceEntry.NET else typed.gross), basis
+    kept = to_rappen(typed.net if basis is PriceEntry.NET else typed.gross)
+    # The figure kept obeys the one rule for a price as the typed one did (no column overflow).
+    return field_rules.check_price(kept, field=field_name), basis
 
 
 def set_prices(

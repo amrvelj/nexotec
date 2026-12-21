@@ -85,7 +85,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   «takes decimals» takes whole numbers. Price per unit `Numeric(12,4)` as typed; purchase prices are
   always net, list and hand prices keep the basis of P7 (ruling 189; preset «inkl. MWST», KAN-1268); a
   price typed on the other side (`listPriceEntered`/`manualPriceEntered`, else `entered`) is worked
-  out to P7's by `core.money`, once to the Rappen — never relabelled (no VAT rate: 409 `parts_vat_rate_not_set`). Prices are append-only rows per article, location and kind
+  out to P7's by `core.money`, once to the Rappen (ADR-399) — never relabelled (no VAT rate: 409 `parts_vat_rate_not_set`). Prices are append-only rows per article, location and kind
   (the architect's choice; decision 107 itself says a new price changes no existing line). The
   article is the aggregate (one version); «asked once» is a 409 with the figures until the request
   confirms. Search (decision 141): one folded `search_text`, plain `LIKE`.

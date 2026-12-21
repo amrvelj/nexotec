@@ -87,12 +87,14 @@ const SETTINGS = {
     {
       declaration: declaration('parts.prices_entered', {
         kind: 'choice',
-        whenNotSet: 'refuses',
+        // KAN-1268: preset «inkl. MWST», no checklist item.
+        whenNotSet: 'acts_as',
+        actsAs: { choice: 'gross' },
         minimum: null,
         maximum: null,
         unit: null,
         choices: ['net', 'gross'],
-        checklistItem: true,
+        checklistItem: false,
       }),
       dealership: notSet,
       locations: [],
@@ -355,6 +357,8 @@ describe('Verwaltung › Werkstatt › Teile (KAN-963)', () => {
     // P7 and the others: the shared rows of the settings store (KAN-805 criterion 6).
     expect(await screen.findByText(i18n.t('settings.keys.parts.prices_entered.label'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('settings.keys.parts.not_fitted_days.label'))).toBeInTheDocument()
+    // KAN-1268: P7 not set reads as its preset.
+    expect(screen.getByText(i18n.t('settings.notSet.actsAs', { value: i18n.t('settings.keys.parts.prices_entered.options.gross') }))).toBeInTheDocument()
 
     const units = await table('partsAdmin.units.title')
     const piece = within(units).getByRole('row', { name: (n) => n.includes('Stück') })
