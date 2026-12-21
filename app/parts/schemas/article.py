@@ -52,9 +52,13 @@ class PartsArticlePricesWrite(CamelModel):
     model_config = ConfigDict(extra="forbid")
 
     location_id: uuid.UUID
-    # What the screen showed for the list price and the price by hand (P7, ruling 189): the
-    # request is refused where the Betrieb keeps them differently now, never relabelled.
+    # The side the list price and the price by hand were typed on, net or with VAT (P7, ruling
+    # 189). A price typed on the other side than P7 at the location is kept on P7's side, worked
+    # out with the Betrieb's VAT rate and rounded once to the Rappen (KAN-1268) — never relabelled.
     entered: PriceEntry | None = None
+    # KAN-1268: the side of one price alone, where it differs from the other's; else `entered`.
+    list_price_entered: PriceEntry | None = None
+    manual_price_entered: PriceEntry | None = None
     # Always net.
     purchase_price: Amount | None = None
     list_price: Amount | None = None

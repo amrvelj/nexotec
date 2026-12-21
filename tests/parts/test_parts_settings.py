@@ -1,13 +1,12 @@
 """KAN-963: Parts' settings P1 to P7 (slice 2, section 5; ruling 189; ADR-258) — declared with
-the module `aftersales`, P7 a setup-checklist item that refuses while not set, the rest quiet,
-and read where the Betrieb or its location set them."""
+the module `aftersales`, P7 preset «inkl. MWST» and no checklist item (KAN-1268, ADR-380 (11)),
+the rest quiet, and read where the Betrieb or its location set them."""
 
 import uuid
 from decimal import Decimal
 
 import pytest
 
-from app.core.errors import ConflictError
 from app.core.money import PriceEntry
 from app.core.permissions import ModuleCode
 from app.parts.services import parts_settings as settings
@@ -62,14 +61,18 @@ def test_p1_to_p7_are_declared_as_parts_keys_of_the_module_aftersales():
         assert get_declaration(declaration.key) == declaration
         # ADR-258: the switch «Parts» is not the area — never the module `parts`.
         assert declaration.module == "aftersales"
-        # Nexotec ships no figure (section 5): nothing acts as a value.
+        if declaration is settings.PRICES_ENTERED:
+            continue
+        # Nexotec ships no figure (section 5): nothing but P7 acts as a value.
         assert declaration.acts_as is None and declaration.when_not_set is not WhenNotSet.ACTS_AS
 
 
-def test_p7_is_the_only_checklist_item_and_the_only_one_that_refuses():
+def test_p7_is_preset_with_vat_and_no_checklist_item():
+    """KAN-1268 (Anto, 2026-12-12; ADR-380 (11)): the one exception to «Nexotec ships no figure»."""
+
     p7 = settings.PRICES_ENTERED
-    assert (p7.kind, p7.when_not_set, p7.checklist_item, p7.checklist_blocks) == (
-        SettingKind.CHOICE, WhenNotSet.REFUSES, True, None,
+    assert (p7.kind, p7.when_not_set, p7.acts_as, p7.checklist_item, p7.checklist_blocks) == (
+        SettingKind.CHOICE, WhenNotSet.ACTS_AS, "gross", False, None,
     )
     assert p7.choices == ("net", "gross")
     for declaration in settings.PARTS_SETTINGS[1:]:
@@ -131,15 +134,13 @@ def test_every_declared_parts_key_is_one_of_the_seven_and_of_the_module_aftersal
 # --- the readers -------------------------------------------------------------------------------
 
 
-def test_not_set_every_quiet_setting_reads_as_none_and_p7_refuses(client, db_session):
+def test_not_set_every_quiet_setting_reads_as_none_and_p7_as_with_vat(client, db_session):
     dealership_id = _betrieb(client, db_session)
     location_id = store_support.add_location(db_session, dealership_id)
     at = {"dealership_id": dealership_id, "location_id": location_id}
 
-    assert settings.prices_entered_or_none(db_session, **at) is None
-    with pytest.raises(ConflictError) as refused:
-        settings.prices_entered(db_session, **at)
-    assert refused.value.details == {"reason": "parts_prices_entry_basis_not_set", "setting": "parts.prices_entered"}
+    # KAN-1268 (ADR-380 (11)): P7 is preset «inkl. MWST», the one exception to «no figure».
+    assert settings.prices_entered(db_session, **at) is PriceEntry.GROSS
     assert settings.order_shelf_name(db_session, **at, language="de") is None
     assert settings.not_fitted_days(db_session, **at) is None
     assert settings.list_price_old_months(db_session, **at) is None
@@ -209,16 +210,12 @@ def test_a_betrieb_with_the_switch_parts_and_without_aftersales_has_no_parts_set
     assert refused.status_code == 404, refused.text
 
 
-def test_p7_is_an_open_item_of_the_setup_checklist_until_the_betrieb_sets_it(client, db_session):
+def test_p7_is_no_item_of_the_setup_checklist(client, db_session):
+    """KAN-1268 criterion 2: preset, P7 holds nothing back and is not listed."""
+
     dealership_id = _betrieb(client, db_session)
     boss = s.headers_for(s.manager(client, db_session, dealership_id), dealership_id)
 
-    def item() -> dict:
-        checklist = client.get(f"/v1/dealerships/{dealership_id}/setup-checklist", headers=boss)
-        assert checklist.status_code == 200, checklist.text
-        [found] = [entry for entry in checklist.json()["items"] if entry["code"] == "parts.prices_entered"]
-        return found
-
-    assert item()["complete"] is False
-    _set(db_session, dealership_id, "parts.prices_entered", "gross")
-    assert item()["complete"] is True
+    checklist = client.get(f"/v1/dealerships/{dealership_id}/setup-checklist", headers=boss)
+    assert checklist.status_code == 200, checklist.text
+    assert "parts.prices_entered" not in {entry["code"] for entry in checklist.json()["items"]}
