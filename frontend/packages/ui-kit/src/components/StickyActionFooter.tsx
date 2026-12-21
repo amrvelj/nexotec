@@ -5,6 +5,14 @@ import { radius, semantic, shadow, slate, spacing, typography, white, zIndex } f
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
 const PALE = 0.55;
 
+/** A label longer than the bar is wide wraps onto a second line instead of being clipped (Mantine
+ * clips a button's label to one line): the bar's own buttons grow in height, never past the bar. */
+const WRAPPING_LABEL = {
+  root: { height: "auto", minHeight: "var(--button-height)", maxWidth: "100%" },
+  inner: { height: "auto" },
+  label: { whiteSpace: "normal", overflow: "visible", textAlign: "center", paddingBlock: spacing.xs },
+} as const;
+
 /** Words the bar shows: a string or an element (KAN-1208: «not ready» always says why). The type
  * cannot refuse an empty string: a caller builds them from labels that are never empty. */
 export type ProcessWords = string | ReactElement;
@@ -31,7 +39,9 @@ export interface ProcessMainAction {
   loading?: boolean;
 }
 
-/** ADR-378 (1): «Weiter», an outline button between the words and the main action. */
+/** ADR-378 (1): «Weiter», an outline button between the words and the main action — or, in a step
+ * with no act of its own, the host's way on (the valuation's «Ohne Konfigurator von Hand erfassen»;
+ * Anto, 21.12.2026). */
 export interface ProcessNextAction {
   label: ReactNode;
   onClick: () => void;
@@ -134,18 +144,19 @@ export function StickyActionFooter({ exitAction, backAction, nextAction, mainAct
         style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: spacing.sm, marginLeft: "auto", maxWidth: "100%" }}
       >
         {backAction && (
-          <Button variant="subtle" onClick={backAction.onClick}>
+          <Button variant="subtle" onClick={backAction.onClick} styles={WRAPPING_LABEL}>
             {backAction.label}
           </Button>
         )}
         {nextAction && (
-          <Button variant="outline" onClick={nextAction.onClick}>
+          <Button variant="outline" onClick={nextAction.onClick} styles={WRAPPING_LABEL}>
             {nextAction.label}
           </Button>
         )}
         {mainAction && (
           <Button
             variant="filled"
+            styles={WRAPPING_LABEL}
             data-ready={notReady === null ? "true" : "false"}
             loading={mainAction.loading}
             onClick={pressMain}
