@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -47,6 +48,19 @@ function open(props: Partial<FilterEditorProps> & { field: FilterFieldDef }) {
 
 const strip = (p: FilterPredicate | null) => (p ? { ...p, id: "x" } : p);
 
+/** The editor inside a host that hands every change back as the field's filter, as a grid does. */
+function Host(props: Omit<FilterEditorProps, "predicate" | "onChange" | "onClose" | "labels"> & { seen: (p: FilterPredicate | null) => void; start?: FilterPredicate }) {
+  const [p, setP] = useState<FilterPredicate | undefined>(props.start);
+  return (
+    <FilterEditor {...props} predicate={p} onChange={(n) => { props.seen(n); setP(n ?? undefined); }} onClose={() => {}} labels={FR_FILTER_EDITOR_LABELS} />
+  );
+}
+function host(props: Omit<Parameters<typeof Host>[0], "seen">) {
+  const seen = vi.fn();
+  render(<MantineProvider theme={testTheme}><Host {...props} seen={seen} /></MantineProvider>);
+  return () => seen.mock.calls.at(-1)?.[0] as FilterPredicate | null;
+}
+
 describe("FilterEditor — a set column (KAN-1204)", () => {
   it("ticks values into one set, «(vide)» among them where a value can be missing, counts beside them", async () => {
     const { last, rerender, onChange, onClose } = open({ field: STATUS, counts: { new: 12, used: 1200, [EMPTY_SET_VALUE]: 3 } });
@@ -83,7 +97,8 @@ describe("FilterEditor — a set column (KAN-1204)", () => {
 
   it("a text column with known values is a set too", async () => {
     const place: FilterFieldDef = { id: "place", label: "Site", type: "text", conditions: ["contains", "in"] };
-    const { last } = open({ field: place, values: [{ value: "Zurich, Altstetten", label: "Zurich, Altstetten", count: 4 }] });
+    const { last } = open({ field: place, values: [{ value: "Zurich, Altstetten", label: "Zurich, Altstetten" }], counts: { "Zurich, Altstetten": 4 } });
+    expect(screen.getByLabelText("Zurich, Altstetten").closest("label")!.textContent).toBe("Zurich, Altstetten4");
     await userEvent.click(screen.getByLabelText("Zurich, Altstetten"));
     expect(last()).toMatchObject({ condition: "in", values: ["Zurich, Altstetten"] });
   });
@@ -103,13 +118,54 @@ describe("FilterEditor — a number and a date: both bounds, «seulement les vid
     expect(screen.getByRole("alert").textContent).toBe(FR_FILTER_EDITOR_LABELS.invalidRange);
   });
 
+  it("typed left to right, «au moins» then «au plus» is one range; inverted is said and keeps the last valid filter", async () => {
+    const last = host({ field: KM });
+    await userEvent.type(screen.getByLabelText("au moins"), "10000");
+    await userEvent.type(screen.getByLabelText("au plus"), "20000");
+    expect(last()).toMatchObject({ condition: "between", value: 10000, valueTo: 20000 });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.clear(screen.getByLabelText("au plus"));
+    await userEvent.type(screen.getByLabelText("au plus"), "5");
+    expect(screen.getByRole("alert").textContent).toBe(FR_FILTER_EDITOR_LABELS.invalidRange);
+    expect(last()).toMatchObject({ condition: "atLeast", value: 10000 });
+    expect((screen.getByLabelText("au moins") as HTMLInputElement).value).toBe("10'000");
+  });
+
+  it("dates typed one after the other: a half-typed day applies no bound, and the box shows only what applies", async () => {
+    const last = host({ field: BOUGHT });
+    await userEvent.type(screen.getByLabelText("au moins"), "1.6.2026");
+    await userEvent.type(screen.getByLabelText("au plus"), "1.3.2026");
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(last()).toMatchObject({ condition: "atLeast", value: "2026-06-01" });
+    await userEvent.clear(screen.getByLabelText("au plus"));
+    await userEvent.type(screen.getByLabelText("au plus"), "30.6.");
+    expect(last()).toMatchObject({ condition: "atLeast", value: "2026-06-01" });
+    await userEvent.type(screen.getByLabelText("au plus"), "2026");
+    expect(last()).toMatchObject({ condition: "between", value: "2026-06-01", valueTo: "2026-06-30" });
+  });
+
+  it("a field offers only its own bounds: no range without «between», a browser date's «ab» / «bis»", async () => {
+    const noRange: FilterFieldDef = { id: "y", label: "Année", type: "number", conditions: ["atLeast", "atMost"] };
+    const last = host({ field: noRange });
+    await userEvent.type(screen.getByLabelText("au moins"), "2019");
+    await userEvent.type(screen.getByLabelText("au plus"), "2024");
+    expect(last()).toMatchObject({ condition: "atMost", value: 2024 });
+    const browser: FilterFieldDef = { id: "d", label: "Jour", type: "date", conditions: ["onOrAfter", "onOrBefore"] };
+    const last2 = host({ field: browser });
+    await userEvent.type(screen.getAllByLabelText("au moins").at(-1)!, "2026");
+    expect(last2()).toMatchObject({ condition: "onOrAfter", value: "2026-01-01" });
+    const atLeastOnly: FilterFieldDef = { id: "z", label: "km", type: "number", conditions: ["atLeast"] };
+    host({ field: atLeastOnly });
+    expect(screen.getAllByLabelText("au plus")).toHaveLength(2);
+  });
+
   it("a date takes dd.MM.yyyy or a year, and a half-typed day is not applied", () => {
     const { last, onChange } = open({ field: BOUGHT });
     fireEvent.change(screen.getByLabelText("au moins"), { target: { value: "1.3.2026" } });
     expect(last()).toMatchObject({ condition: "atLeast", value: "2026-03-01" });
-    const calls = onChange.mock.calls.length;
     fireEvent.change(screen.getByLabelText("au plus"), { target: { value: "31.02." } });
-    expect(onChange.mock.calls.length).toBe(calls);
+    expect(last()).toMatchObject({ condition: "atLeast", value: "2026-03-01" });
+    expect(onChange).toHaveBeenCalled();
     expect(screen.getByText(FR_FILTER_EDITOR_LABELS.dateHint)).toBeTruthy();
     expect(parseEditorDay("2026", true)).toBe("2026-12-31");
     expect(parseEditorDay("2026", false)).toBe("2026-01-01");
@@ -119,16 +175,16 @@ describe("FilterEditor — a number and a date: both bounds, «seulement les vid
   it("a day typed into a bound clears when the filter is removed from outside", () => {
     const day: FilterPredicate = { id: "d", fieldId: "bought", type: "date", condition: "atLeast", value: "2026-03-01" };
     const { rerender, onChange, onClose } = open({ field: BOUGHT, predicate: day });
-    const input = screen.getByLabelText("au moins") as HTMLInputElement;
-    expect(input.value).toBe("01.03.2026");
+    const input = () => screen.getByLabelText("au moins") as HTMLInputElement;
+    expect(input().value).toBe("01.03.2026");
     rerender(
       <MantineProvider theme={testTheme}>
         <FilterEditor field={BOUGHT} predicate={undefined} onChange={onChange} onClose={onClose} labels={FR_FILTER_EDITOR_LABELS} />
       </MantineProvider>
     );
-    expect(input.value).toBe("");
-    fireEvent.change(input, { target: { value: "1.3." } });
-    expect(input.value).toBe("1.3.");
+    expect(input().value).toBe("");
+    fireEvent.change(input(), { target: { value: "1.3." } });
+    expect(input().value).toBe("1.3.");
   });
 
   it("«seulement les vides» in the column's own words is its own condition", async () => {
@@ -171,7 +227,7 @@ describe("FilterEditor — sort, foot, keys", () => {
     const set: FilterPredicate = { id: "s", fieldId: "status", type: "select", condition: "in", values: ["new"] };
     const { last } = open({ field: BOUGHT, predicate: { ...set, fieldId: "bought", type: "date", condition: "isEmpty", values: undefined }, sort: { direction: "desc", onSort }, onHide });
     const [up, down] = screen.getAllByRole("button", { name: /Plus/ });
-    expect([up.textContent, down.textContent, down.getAttribute("aria-pressed")]).toEqual(["↑ Plus ancien", "↓ Plus récent", "true"]);
+    expect([up.textContent, down.textContent, down.getAttribute("aria-pressed")]).toEqual(["Plus ancien", "Plus récent", "true"]);
     await userEvent.click(up);
     expect(onSort).toHaveBeenCalledWith("asc");
     await userEvent.click(screen.getByRole("button", { name: "Retirer le filtre" }));
@@ -185,7 +241,7 @@ describe("FilterEditor — sort, foot, keys", () => {
     const { onClose } = open({ field: NOTE, onBack });
     fireEvent.keyDown(screen.getByLabelText("Note contient"), { key: "Escape" });
     expect(onClose).toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("button", { name: "‹ Tous les champs" }));
+    await userEvent.click(screen.getByRole("button", { name: "Tous les champs" }));
     expect(onBack).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(onClose).toHaveBeenCalledTimes(2);

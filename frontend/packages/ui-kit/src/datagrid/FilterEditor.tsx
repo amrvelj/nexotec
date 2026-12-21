@@ -1,6 +1,6 @@
-import { useEffect, useId, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { NumberInput } from "@mantine/core";
-import { X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, X } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { ChfInput } from "../format/ChfInput";
 import { formatNumber } from "../format/swissNumber";
@@ -13,12 +13,10 @@ import {
 } from "./filterPredicate";
 import type { SortDirection } from "./types";
 
-/** One value a set column offers to tick: a select's option, or a text column's known value. */
+/** One value a text column offers to tick (its known values); a select's come from its options. */
 export interface FilterEditorValue {
   value: string;
   label: string;
-  /** The records holding it, when the caller knows (the drawing shows it beside the value). */
-  count?: number;
 }
 
 export interface FilterEditorProps {
@@ -38,7 +36,8 @@ export interface FilterEditorProps {
   /** A text column's values to tick (a set field, ADR-377 (2)); a select's come from its options.
    * Without them a text column offers «enthält». */
   values?: FilterEditorValue[];
-  /** Counts beside a select's options, by value («(leer)» under `EMPTY_SET_VALUE`). */
+  /** The records holding each value, when the caller knows (the drawing shows them beside the
+   * values to tick), by value; «(leer)»'s under `EMPTY_SET_VALUE`. */
   counts?: Record<string, number>;
   labels: FilterEditorLabels;
 }
@@ -109,30 +108,31 @@ function base(field: FilterFieldDef, predicate: FilterPredicate | undefined) {
   return { id: predicate?.id ?? crypto.randomUUID(), fieldId: field.id, type: field.type };
 }
 
-/** The two bounds as one predicate (ADR-377 (3)): both → `between`, one → «mindestens» or
- * «höchstens», none → no filter. A first bound above the second keeps nothing back: `null`. */
-function boundsPredicate(
-  field: FilterFieldDef,
-  predicate: FilterPredicate | undefined,
-  low: number | string | undefined,
-  high: number | string | undefined
-): FilterPredicate | null {
-  const has = (v: unknown) => v !== undefined && v !== "";
-  if (has(low) && has(high)) {
-    if (low! > high!) return null;
-    return { ...base(field, predicate), condition: "between", value: low, valueTo: high };
-  }
-  if (has(low)) return { ...base(field, predicate), condition: "atLeast", value: low };
-  if (has(high)) return { ...base(field, predicate), condition: "atMost", value: high };
-  return null;
+type Bound = number | string | undefined;
+
+/** The conditions a field's two bounds take (ADR-102: only what the field offers): a list-query
+ * grid's `atLeast` / `atMost` / `between`, a date filtered in the browser's `onOrAfter` / `onOrBefore`. */
+function boundConditions(offered: readonly string[]) {
+  return {
+    low: offered.includes("atLeast") ? "atLeast" : offered.includes("onOrAfter") ? "onOrAfter" : null,
+    high: offered.includes("atMost") ? "atMost" : offered.includes("onOrBefore") ? "onOrBefore" : null,
+    between: offered.includes("between"),
+  };
 }
 
-function boundsOf(predicate: FilterPredicate | undefined): [unknown, unknown] {
+function boundsOf(predicate: FilterPredicate | undefined): [Bound, Bound] {
   if (!predicate) return [undefined, undefined];
-  if (predicate.condition === "between") return [predicate.value, predicate.valueTo];
-  if (predicate.condition === "atLeast") return [predicate.value, undefined];
-  if (predicate.condition === "atMost") return [undefined, predicate.value];
+  if (predicate.condition === "between") return [predicate.value as Bound, predicate.valueTo];
+  if (predicate.condition === "atLeast" || predicate.condition === "onOrAfter") return [predicate.value as Bound, undefined];
+  if (predicate.condition === "atMost" || predicate.condition === "onOrBefore") return [undefined, predicate.value as Bound];
   return [undefined, undefined];
+}
+
+/** What a predicate says, for telling a change from outside from the editor's own. */
+function sameFilter(a: FilterPredicate | null | undefined, b: FilterPredicate | null | undefined): boolean {
+  const key = (p: FilterPredicate | null | undefined) =>
+    p ? JSON.stringify([p.condition, p.value ?? null, p.valueTo ?? null, p.values ?? null]) : "";
+  return key(a) === key(b);
 }
 
 /**
@@ -150,37 +150,52 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
   const canBeEmpty = offered.includes("isEmpty");
   const kind = kindOf(field, values);
   const isEmptyNow = predicate?.condition === "isEmpty";
+  // The bounds are typed into drafts (a half-typed or inverted range applies nothing yet); a filter
+  // changed from outside, or removed or turned into «Nur leere» here, starts them afresh.
+  const [draftsKey, setDraftsKey] = useState(0);
+  const lastEmitted = useRef<FilterPredicate | null | undefined>(predicate);
+  useEffect(() => {
+    if (sameFilter(predicate, lastEmitted.current)) return;
+    lastEmitted.current = predicate;
+    setDraftsKey((k) => k + 1);
+  }, [predicate]);
+  const emit = (next: FilterPredicate | null, restartDrafts = false) => {
+    lastEmitted.current = next;
+    if (restartDrafts) setDraftsKey((k) => k + 1);
+    onChange(next);
+  };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Escape") return;
     e.stopPropagation();
     onClose();
   };
-  const toggleEmpty = (on: boolean) => onChange(on ? { ...base(field, predicate), condition: "isEmpty" } : null);
+  const toggleEmpty = (on: boolean) => emit(on ? { ...base(field, predicate), condition: "isEmpty" } : null, true);
   const emptyTick = (wording?: string) =>
     canBeEmpty && <Tick checked={isEmptyNow} onChange={toggleEmpty} label={wording ?? field.emptyLabel ?? L.onlyEmpty} />;
 
   let body: ReactNode = null;
   if (kind === "set") {
     const options: FilterEditorValue[] = [
-      ...(values ?? (field.options ?? []).map((o) => ({ value: o.value, label: o.label, count: counts?.[o.value] }))),
-      ...(canBeEmpty ? [{ value: EMPTY_SET_VALUE, label: L.emptyValue, count: counts?.[EMPTY_SET_VALUE] }] : []),
+      ...(values ?? (field.options ?? []).map((o) => ({ value: o.value, label: o.label }))),
+      ...(canBeEmpty ? [{ value: EMPTY_SET_VALUE, label: L.emptyValue }] : []),
     ];
     const ticked =
       predicate?.condition === "in"
         ? (predicate.values ?? [])
-        : predicate?.condition === "is" && typeof predicate.value === "string"
+        : (predicate?.condition === "is" || predicate?.condition === "equals") && typeof predicate.value === "string"
           ? [predicate.value]
           : isEmptyNow
             ? [EMPTY_SET_VALUE]
             : [];
     const toggle = (value: string) => {
       const next = ticked.includes(value) ? ticked.filter((v) => v !== value) : [...ticked, value];
-      if (next.length === 0) return onChange(null);
-      if (next.length === 1 && next[0] === EMPTY_SET_VALUE) return onChange({ ...base(field, predicate), condition: "isEmpty" });
-      if (offered.includes("in")) return onChange({ ...base(field, predicate), condition: "in", values: next });
-      // A field without sets holds one value: the last one ticked.
-      onChange({ ...base(field, predicate), condition: "is", value: next[next.length - 1] });
+      if (next.length === 0) return emit(null);
+      if (next.length === 1 && next[0] === EMPTY_SET_VALUE) return emit({ ...base(field, predicate), condition: "isEmpty" });
+      if (offered.includes("in")) return emit({ ...base(field, predicate), condition: "in", values: next });
+      // A field without sets holds one value, the last one ticked, under its own «is» («equals» for a text).
+      const one = field.type === "text" ? "equals" : "is";
+      if (offered.includes(one)) emit({ ...base(field, predicate), condition: one, value: next[next.length - 1] });
     };
     body = (
       <div role="group" aria-label={L.values} style={{ display: "flex", flexDirection: "column", maxHeight: 236, overflow: "auto" }}>
@@ -190,33 +205,37 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
             checked={ticked.includes(o.value)}
             onChange={() => toggle(o.value)}
             label={o.label}
-            count={o.count}
+            count={counts?.[o.value]}
           />
         ))}
       </div>
     );
   } else if (kind === "range" || kind === "date") {
-    const [low, high] = boundsOf(predicate);
-    const inverted = low !== undefined && high !== undefined && (low as number | string) > (high as number | string);
-    const set = (which: "low" | "high", v: number | string | undefined) => {
-      const next = boundsPredicate(field, predicate, which === "low" ? v : (low as never), which === "high" ? v : (high as never));
-      onChange(next);
-    };
     body = (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <BoundInput field={field} kind={kind} label={L.atLeast} value={low} upper={false} onChange={(v) => set("low", v)} />
-          <span aria-hidden style={{ color: slate[4] }}>
-            {L.rangeTo}
-          </span>
-          <BoundInput field={field} kind={kind} label={L.atMost} value={high} upper onChange={(v) => set("high", v)} />
-        </div>
-        {kind === "date" && <span style={{ fontSize: 11.5, color: slate[5] }}>{L.dateHint}</span>}
-        {inverted && (
-          <span role="alert" style={{ fontSize: 12, color: semantic.destructive.text }}>
-            {L.invalidRange}
-          </span>
-        )}
+        <BoundsEditor
+          key={draftsKey}
+          field={field}
+          kind={kind}
+          initial={boundsOf(predicate)}
+          conditions={boundConditions(offered)}
+          onApply={(low, high, lastEdited) => {
+            const c = boundConditions(offered);
+            const make = (condition: string, value: Bound, valueTo?: Bound) =>
+              ({ ...base(field, predicate), condition, value, ...(valueTo === undefined ? {} : { valueTo }) }) as FilterPredicate;
+            if (low !== undefined && high !== undefined) {
+              if (c.between) return emit(make("between", low, high));
+              // No range on this field: the bound typed last holds its one filter.
+              const which = lastEdited === "low" ? c.low : c.high;
+              if (which) emit(make(which, lastEdited === "low" ? low : high));
+              return;
+            }
+            if (low !== undefined && c.low) return emit(make(c.low, low));
+            if (high !== undefined && c.high) return emit(make(c.high, high));
+            if (low === undefined && high === undefined && predicate && predicate.condition !== "isEmpty") emit(null);
+          }}
+          labels={L}
+        />
         {emptyTick()}
       </div>
     );
@@ -224,7 +243,7 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
     const q = predicate?.condition === "contains" && typeof predicate.value === "string" ? predicate.value : "";
     body = (
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <input
+        {offered.includes("contains") && <input
           type="text"
           value={q}
           aria-label={L.containsLabel(field.label)}
@@ -232,24 +251,24 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
           autoComplete="off"
           onChange={(e) => {
             const value = e.target.value;
-            onChange(value.trim() ? { ...base(field, predicate), condition: "contains", value } : null);
+            emit(value.trim() ? { ...base(field, predicate), condition: "contains", value } : null);
           }}
           style={inputStyle(Boolean(q.trim()))}
-        />
+        />}
         {emptyTick()}
       </div>
     );
   } else {
     const current = isEmptyNow ? "empty" : predicate?.condition === "is" ? (predicate.value === false ? "no" : "yes") : null;
     const choose = (choice: "yes" | "no" | "empty") => {
-      if (current === choice) return onChange(null);
+      if (current === choice) return emit(null);
       if (choice === "empty") return toggleEmpty(true);
-      onChange({ ...base(field, predicate), condition: "is", value: choice === "yes" });
+      emit({ ...base(field, predicate), condition: "is", value: choice === "yes" });
     };
     body = (
       <div role="group" aria-label={L.values} style={{ display: "flex", flexDirection: "column" }}>
-        <Tick checked={current === "yes"} onChange={() => choose("yes")} label={L.yes} />
-        <Tick checked={current === "no"} onChange={() => choose("no")} label={L.no} />
+        {offered.includes("is") && <Tick checked={current === "yes"} onChange={() => choose("yes")} label={L.yes} />}
+        {offered.includes("is") && <Tick checked={current === "no"} onChange={() => choose("no")} label={L.no} />}
         {canBeEmpty && <Tick checked={current === "empty"} onChange={() => choose("empty")} label={L.emptyValue} />}
       </div>
     );
@@ -259,7 +278,8 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
     <div role="group" aria-labelledby={titleId} onKeyDown={onKeyDown} style={{ display: "flex", flexDirection: "column", gap: 10, width: 264 }}>
       {onBack && (
         <button type="button" onClick={onBack} style={{ ...linkStyle, alignSelf: "flex-start", fontSize: 12 }}>
-          ‹ {L.back}
+          <ChevronLeft size={13} aria-hidden style={{ verticalAlign: "-2px" }} />
+          {L.back}
         </button>
       )}
       <div style={{ display: "flex", alignItems: "center", gap: spacing.xs }}>
@@ -280,7 +300,8 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
               onClick={() => sort.onSort(d)}
               style={segmentStyle(sort.direction === d)}
             >
-              {d === "asc" ? `↑ ${L.sortAscending[sortKind(field)]}` : `↓ ${L.sortDescending[sortKind(field)]}`}
+              {d === "asc" ? <ArrowUp size={12} aria-hidden /> : <ArrowDown size={12} aria-hidden />}
+              {d === "asc" ? L.sortAscending[sortKind(field)] : L.sortDescending[sortKind(field)]}
             </button>
           ))}
         </div>
@@ -289,7 +310,7 @@ export function FilterEditor({ field, predicate, onChange, sort, onHide, onClose
       {(predicate || onHide) && (
         <div style={{ display: "flex", gap: 12, borderTop: `1px solid ${slate[1]}`, paddingTop: 8 }}>
           {predicate && (
-            <button type="button" onClick={() => onChange(null)} style={linkStyle}>
+            <button type="button" onClick={() => emit(null, true)} style={linkStyle}>
               {L.removeFilter}
             </button>
           )}
@@ -322,42 +343,76 @@ function Tick({ checked, onChange, label, count }: { checked: boolean; onChange:
   );
 }
 
-/** One bound: a number (a CHF amount through `ChfInput`, ui-grid-filters), or a day typed as
- * dd.MM.yyyy or a year. A day that is no day yet (half typed) is not applied. */
-function BoundInput({
+/** The two bounds as drafts: each applies once it is a number or a day (dd.MM.yyyy or a year,
+ * KAN-1204), a half-typed day applies no bound, and a first bound above the second is said in place
+ * and applies nothing, the last valid filter staying (ADR-377 (3)). Remounted (`key`) when the
+ * filter changes from outside. */
+function BoundsEditor({
   field,
   kind,
-  label,
-  value,
-  upper,
-  onChange,
+  initial,
+  conditions,
+  onApply,
+  labels,
 }: {
   field: FilterFieldDef;
   kind: "range" | "date";
-  label: string;
-  value: unknown;
-  upper: boolean;
-  onChange: (value: number | string | undefined) => void;
+  initial: [Bound, Bound];
+  conditions: ReturnType<typeof boundConditions>;
+  onApply: (low: Bound, high: Bound, lastEdited: "low" | "high") => void;
+  labels: FilterEditorLabels;
 }) {
-  if (kind === "date") {
-    return (
-      <DayInput label={label} value={value} upper={upper} onChange={onChange} />
+  const [bounds, setBounds] = useState<[Bound, Bound]>(initial);
+  const [low, high] = bounds;
+  const inverted = low !== undefined && high !== undefined && low > high;
+  const set = (which: "low" | "high", v: Bound) => {
+    const next: [Bound, Bound] = which === "low" ? [v, high] : [low, v];
+    setBounds(next);
+    if (next[0] !== undefined && next[1] !== undefined && next[0] > next[1]) return;
+    onApply(next[0], next[1], which);
+  };
+  const showLow = Boolean(conditions.low || conditions.between);
+  const showHigh = Boolean(conditions.high || conditions.between);
+  const input = (which: "low" | "high", label: string) =>
+    kind === "date" ? (
+      <DayInput label={label} initial={which === "low" ? low : high} upper={which === "high"} onChange={(v) => set(which, v)} />
+    ) : (
+      <NumberBound field={field} label={label} value={which === "low" ? low : high} onChange={(v) => set(which, v)} />
     );
-  }
+  return (
+    <>
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        {showLow && input("low", labels.atLeast)}
+        {showLow && showHigh && (
+          <span aria-hidden style={{ color: slate[4] }}>
+            {labels.rangeTo}
+          </span>
+        )}
+        {showHigh && input("high", labels.atMost)}
+      </div>
+      {kind === "date" && <span style={{ fontSize: 11.5, color: slate[5] }}>{labels.dateHint}</span>}
+      {inverted && (
+        <span role="alert" style={{ fontSize: 12, color: semantic.destructive.text }}>
+          {labels.invalidRange}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** A number bound; a CHF amount through `ChfInput` (ui-grid-filters). */
+function NumberBound({ field, label, value, onChange }: { field: FilterFieldDef; label: string; value: Bound; onChange: (v: Bound) => void }) {
   const shown = typeof value === "number" && Number.isFinite(value) ? value : "";
   const emit = (v: string | number) => onChange(typeof v === "number" && Number.isFinite(v) ? v : undefined);
   const common = { "aria-label": label, placeholder: label, value: shown, onChange: emit, hideControls: true, size: "xs" as const, style: { flex: "1 1 0" } };
   return field.numberFormat === "chf" ? <ChfInput {...common} /> : <NumberInput {...common} thousandSeparator="'" decimalSeparator="." />;
 }
 
-function DayInput({ label, value, upper, onChange }: { label: string; value: unknown; upper: boolean; onChange: (value: string | undefined) => void }) {
-  // The typed text is kept while it is no day yet; a bound changed from outside («Filter entfernen»,
-  // «Nur leere») replaces it.
-  const [text, setText] = useState(showDay(value));
-  useEffect(() => {
-    const day = isValidIsoDay(value) ? value : null;
-    setText((current) => (parseEditorDay(current, upper) === day ? current : showDay(value)));
-  }, [value, upper]);
+/** A day bound typed as dd.MM.yyyy or a year: the typed text is the editor's own; it applies the
+ * day it reads, or no bound while it reads none. */
+function DayInput({ label, initial, upper, onChange }: { label: string; initial: Bound; upper: boolean; onChange: (v: Bound) => void }) {
+  const [text, setText] = useState(showDay(initial));
+  const day = parseEditorDay(text, upper);
   return (
     <input
       type="text"
@@ -368,11 +423,9 @@ function DayInput({ label, value, upper, onChange }: { label: string; value: unk
       onChange={(e) => {
         const typed = e.target.value;
         setText(typed);
-        if (!typed.trim()) return onChange(undefined);
-        const day = parseEditorDay(typed, upper);
-        if (day) onChange(day);
+        onChange(parseEditorDay(typed, upper) ?? undefined);
       }}
-      style={{ ...inputStyle(isValidIsoDay(value)), flex: "1 1 0" }}
+      style={{ ...inputStyle(Boolean(day)), flex: "1 1 0" }}
     />
   );
 }
@@ -383,6 +436,10 @@ const linkStyle: CSSProperties = { ...plainButton, color: purple[7], fontWeight:
 function segmentStyle(on: boolean): CSSProperties {
   return {
     flex: "1 1 0",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
     height: 28,
     padding: "0 8px",
     borderRadius: radius.sm,
