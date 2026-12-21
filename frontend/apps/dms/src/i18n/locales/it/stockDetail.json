@@ -428,5 +428,27 @@
       "step": "Apri la pubblicazione"
     },
     "none": "Nessun punto aperto. Il veicolo è pronto per la vendita."
+  },
+  "priceInPlace": {
+    "titleSet": "Imposta il prezzo di vendita",
+    "titleChange": "Modifica il prezzo di vendita",
+    "field": "Prezzo di vendita IVA inclusa",
+    "save": "Salva il prezzo di vendita",
+    "marginLater": "Il margine appare non appena l'acquisto è registrato.",
+    "compareListPrice": "Per confronto: prezzo di listino {{price}}.",
+    "notPositive": "Inserisca un importo superiore a zero.",
+    "odd": {
+      "tooHigh": {
+        "listPrice": "Il prezzo è più del triplo del prezzo di listino ({{reference}}). Un errore di battitura?",
+        "purchasePrice": "Il prezzo è più del triplo del prezzo di acquisto ({{reference}}). Un errore di battitura?"
+      },
+      "tooLow": {
+        "listPrice": "Il prezzo è meno di un terzo di quanto indica il prezzo di listino ({{reference}}). Un errore di battitura?",
+        "purchasePrice": "Il prezzo è meno di un terzo di quanto indica il prezzo di acquisto ({{reference}}). Un errore di battitura?"
+      },
+      "outsideRange": "Il prezzo è fuori dalla fascia abituale da {{floor}} a {{ceiling}}. Un errore di battitura?"
+    },
+    "confirm": "Sì, il prezzo è corretto",
+    "saveFailed": "Non è stato possibile salvare il prezzo di vendita."
   }
 }

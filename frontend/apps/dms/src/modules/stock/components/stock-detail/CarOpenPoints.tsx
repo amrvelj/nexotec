@@ -22,7 +22,7 @@ export interface CarOpenPointsProps {
   /** «Einkauf erfassen»: the row menu's own action; absent for a role that may
    * not book it, or where the menu disables it (ADR-400 (3)). */
   recordPurchase?: OpenPointAction
-  /** «Verkaufspreis setzen»; absent for a role that may not write the price. */
+  /** «Verkaufspreis setzen» (opens the price in place); absent for a role that may not write the price. */
   onSetPrice?: () => void
   /** «Fotos hinzufügen» — the tab that holds the photos; absent for a role that may not add them. */
   onAddPhotos?: () => void
@@ -84,7 +84,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       id: 'noPrice',
       title: t('stockDetail.openPoints.noPrice.title'),
       description: t('stockDetail.openPoints.noPrice.description'),
-      // KAN-1265 PR 3 puts the price in place; until then today's editor.
+      // KAN-1265 PR 3: the step opens the price in place, above this box.
       action: onSetPrice && { label: t('stockDetail.openPoints.noPrice.step'), onClick: onSetPrice },
     })
   }

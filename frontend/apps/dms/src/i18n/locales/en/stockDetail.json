@@ -424,5 +424,27 @@
       "step": "Open publishing"
     },
     "none": "No open points. The vehicle is ready for sale."
+  },
+  "priceInPlace": {
+    "titleSet": "Set selling price",
+    "titleChange": "Change selling price",
+    "field": "Selling price incl. VAT",
+    "save": "Save selling price",
+    "marginLater": "The margin shows once the purchase is booked.",
+    "compareListPrice": "For comparison: list price {{price}}.",
+    "notPositive": "Please enter an amount above zero.",
+    "odd": {
+      "tooHigh": {
+        "listPrice": "The price is more than three times the list price ({{reference}}). A typo?",
+        "purchasePrice": "The price is more than three times the purchase price ({{reference}}). A typo?"
+      },
+      "tooLow": {
+        "listPrice": "The price is less than a third of what the list price ({{reference}}) says. A typo?",
+        "purchasePrice": "The price is less than a third of what the purchase price ({{reference}}) says. A typo?"
+      },
+      "outsideRange": "The price is outside the usual range of {{floor}} to {{ceiling}}. A typo?"
+    },
+    "confirm": "Yes, the price is right",
+    "saveFailed": "The selling price could not be saved."
   }
 }

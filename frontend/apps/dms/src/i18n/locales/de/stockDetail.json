@@ -424,5 +424,27 @@
       "step": "Publikation öffnen"
     },
     "none": "Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf."
+  },
+  "priceInPlace": {
+    "titleSet": "Verkaufspreis setzen",
+    "titleChange": "Verkaufspreis ändern",
+    "field": "Verkaufspreis inkl. MWST",
+    "save": "Verkaufspreis speichern",
+    "marginLater": "Die Marge zeigt sich, sobald der Einkauf gebucht ist.",
+    "compareListPrice": "Zum Vergleich: Listenpreis {{price}}.",
+    "notPositive": "Bitte einen Betrag über null eingeben.",
+    "odd": {
+      "tooHigh": {
+        "listPrice": "Der Preis ist mehr als dreimal so hoch wie der Listenpreis ({{reference}}). Ein Tippfehler?",
+        "purchasePrice": "Der Preis ist mehr als dreimal so hoch wie der Einkaufspreis ({{reference}}). Ein Tippfehler?"
+      },
+      "tooLow": {
+        "listPrice": "Der Preis ist weniger als ein Drittel von dem, was der Listenpreis ({{reference}}) sagt. Ein Tippfehler?",
+        "purchasePrice": "Der Preis ist weniger als ein Drittel von dem, was der Einkaufspreis ({{reference}}) sagt. Ein Tippfehler?"
+      },
+      "outsideRange": "Der Preis liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}. Ein Tippfehler?"
+    },
+    "confirm": "Ja, der Preis stimmt",
+    "saveFailed": "Der Verkaufspreis konnte nicht gespeichert werden."
   }
 }
