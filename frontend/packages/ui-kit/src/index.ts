@@ -77,4 +77,5 @@ export * from "./detail/EmptyFieldLabel";
 export * from "./detail/SpecGrid";
 export * from "./detail/ProgressiveDisclosure";
 export * from "./detail/FoldableSection";
+export * from "./detail/OpenPointsBox";
 export * from "./detail/FieldGrid";
