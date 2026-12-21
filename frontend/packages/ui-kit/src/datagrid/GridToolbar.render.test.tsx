@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { GridToolbar, type GridToolbarProps, type GridToolbarView } from "./GridToolbar";
@@ -270,5 +270,130 @@ describe("DataGrid — the toolbar line sits first on the grid's own card", () =
     expect(follows(line, table)).toBe(true);
     // The same card: the line and the table share the card as their nearest common box.
     expect(line.parentElement).toBe(table.parentElement?.parentElement);
+  });
+});
+
+// KAN-1284 (Anto, 21.12.2026, option 1): «+ Ansicht speichern» at the end of the tabs, a user's
+// own views as tabs after the standard ones (★ on the default), and on each own tab a «⋯» with
+// «Als Standard» and «Löschen», which asks before deleting. Standard views have no «⋯».
+describe("GridToolbar — a user's own views on the line (KAN-1284)", () => {
+  const OWN: GridToolbarView[] = [
+    { id: "all", label: "Tout le stock", count: 30 },
+    { id: "v1", label: "Mes occasions", count: 7, own: true, isDefault: true },
+    { id: "v2", label: "Sans photos", count: 2, own: true },
+  ];
+  const handlers = () => ({ onSave: vi.fn(), onSetDefault: vi.fn(), onDelete: vi.fn() });
+
+  it("puts «Enregistrer la vue» after the last tab, and none without `ownViews`", () => {
+    const { unmount } = renderToolbar({ views: OWN, ownViews: handlers() });
+    const tabs = screen.getByRole("group", { name: "Vues" });
+    const save = within(tabs).getByRole("button", { name: "Enregistrer la vue" });
+    const lastTab = tabs.querySelector('[data-view-tab="v2"]') as Element;
+    expect(follows(lastTab, save)).toBe(true);
+    unmount();
+    renderToolbar({ views: OWN });
+    expect(screen.queryByRole("button", { name: "Enregistrer la vue" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Actions pour « Mes occasions »" })).toBeNull();
+  });
+
+  it("asks for a name and saves the current view under it", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Enregistrer la vue" }));
+    const name = screen.getByRole("textbox", { name: "Nom de la vue" });
+    expect(name).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(h.onSave).not.toHaveBeenCalled();
+    await user.type(name, "  Leasing ouvert  {Enter}");
+    expect(h.onSave).toHaveBeenCalledWith("Leasing ouvert");
+    expect(screen.queryByRole("textbox", { name: "Nom de la vue" })).toBeNull();
+  });
+
+  it("marks the default own view with ★, read out as its name, and gives only own tabs a «⋯»", () => {
+    const { unmount } = renderToolbar({ views: OWN, ownViews: handlers() });
+    // The ★ is drawn, silent; the tab says it is the default, before its count.
+    const defaultTab = screen.getByRole("button", { name: "Mes occasions, vue par défaut, 7" });
+    expect(defaultTab.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Sans photos, 2" }).querySelector("svg")).toBeNull();
+    expect(screen.getByRole("button", { name: "Actions pour « Mes occasions »" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Actions pour « Sans photos »" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions pour « Tout le stock »" })).toBeNull();
+    unmount();
+    // Without a count the tab still says so.
+    renderToolbar({ views: [{ id: "v1", label: "Mes occasions", own: true, isDefault: true }], ownViews: handlers() });
+    expect(screen.getByRole("button", { name: "Mes occasions, vue par défaut" })).toBeInTheDocument();
+  });
+
+  it("«Définir par défaut» stars an own view; on the default one it is «Ne plus utiliser par défaut»", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Définir par défaut" }));
+    expect(h.onSetDefault).toHaveBeenCalledWith("v2");
+    await user.click(screen.getByRole("button", { name: "Actions pour « Mes occasions »" }));
+    await user.click(screen.getByRole("button", { name: "Ne plus utiliser par défaut" }));
+    expect(h.onSetDefault).toHaveBeenLastCalledWith(null);
+  });
+
+  it("«Supprimer» asks first; «Annuler» keeps the view, the second «Supprimer» deletes it", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(h.onDelete).not.toHaveBeenCalled();
+    expect(screen.getByText("Supprimer la vue « Sans photos » ?")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(h.onDelete).not.toHaveBeenCalled();
+    expect(screen.queryByText("Supprimer la vue « Sans photos » ?")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(h.onDelete).toHaveBeenCalledWith("v2");
+  });
+
+  it("the question gives «Annuler» the focus: Enter twice never deletes", async () => {
+    const user = userEvent.setup();
+    const h = handlers();
+    renderToolbar({ views: OWN, ownViews: h });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(screen.getByRole("button", { name: "Annuler" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(h.onDelete).not.toHaveBeenCalled();
+    expect(screen.queryByText("Supprimer la vue « Sans photos » ?")).toBeNull();
+  });
+
+  it("after a view is deleted, its tab is gone and the first tab has the focus", async () => {
+    const user = userEvent.setup();
+    function WithOwnViews() {
+      const [views, setViews] = useState(OWN);
+      return (
+        <Toolbar
+          views={views}
+          ownViews={{ onSave: () => {}, onSetDefault: () => {}, onDelete: (id) => setViews((v) => v.filter((x) => x.id !== id)) }}
+        />
+      );
+    }
+    render(
+      <MantineProvider theme={testTheme}>
+        <WithOwnViews />
+      </MantineProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    await user.click(screen.getByRole("button", { name: "Supprimer" }));
+    expect(screen.queryByRole("button", { name: "Sans photos, 2" })).toBeNull();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Tout le stock, 30" })).toHaveFocus());
+  });
+
+  it("opening an own tab's «⋯» does not select the tab", async () => {
+    const user = userEvent.setup();
+    const onSelectView = vi.fn();
+    renderToolbar({ views: OWN, ownViews: handlers(), onSelectView });
+    await user.click(screen.getByRole("button", { name: "Actions pour « Sans photos »" }));
+    expect(onSelectView).not.toHaveBeenCalled();
   });
 });
