@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Checkbox, Group, MultiSelect, Select, SimpleGrid, Stack, TagsInput, Text, Textarea, TextInput, UnstyledButton } from '@mantine/core'
+import { Checkbox, Group, MultiSelect, SegmentedControl, Select, Stack, TagsInput, Text, Textarea, TextInput } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useForm } from '@mantine/form'
 import { useTranslation } from 'react-i18next'
-import { Building2, User } from 'lucide-react'
 import {
   ChfInput,
+  FoldableSection,
   RepeatableRowGroup,
   Wizard,
-  purple,
-  slate,
   type RepeatableRowPatch,
   type RepeatableRowValue,
   type WizardStep,
@@ -60,6 +58,8 @@ import type {
   Salutation,
 } from '../../../api/types'
 import { fieldFormatText, refusalText } from '../../../utils/fieldRefusal'
+import { ApiError } from '../../../api/client'
+import { refusedField } from '../../../utils/apiRefusal'
 
 interface FormValues {
   language: Language
@@ -142,8 +142,8 @@ const EMPTY_VALUES: FormValues = {
 export interface ContactCreateFlowProps {
   onSuccess: (contact: ContactRead) => void;
   onCancel: () => void;
-  /** Pre-selects a type and skips straight to step 2 — e.g. an "Add
-   * business contact" entry point elsewhere in the app. */
+  /** The type the form opens with (the user may still change it) — e.g. an
+   * "Add business contact" entry point elsewhere in the app. */
   initialContactType?: ContactType;
   /** FR-04: "shows matches in a side panel with an 'open this contact
    * instead' action." Omit to hide the "Open instead" affordance (e.g.
@@ -156,28 +156,30 @@ export interface ContactCreateFlowProps {
   initialRoles?: ContactRole[] | ((contactType: ContactType) => ContactRole[]);
 }
 
+/** The fields in front of «Weitere Angaben» (KAN-1308): a schema refusal naming any other field
+ * opens the fold, so what it names is on screen. */
+const FRONT_FIELDS = new Set([
+  'contactType', 'salutation', 'firstName', 'lastName', 'companyName', 'legalForm', 'taxId',
+  'phones', 'phoneE164', 'phoneType', 'emails', 'emailAddress', 'emailType', 'language', 'roles',
+])
+
 /**
- * FR-03: "Two-step form. Step 1 chooses individual or business, which is
- * then immutable. Step 2 shows only the fields valid for [type]."
+ * KAN-1308 (Anto, 22.12.2026; FR-03): the new contact on one page. «Privatperson» / «Firma» is a
+ * choice at its top (changing it keeps what was typed), then what is always needed — salutation and
+ * name, or company, legal form and UID; phone and e-mail; correspondence language; roles — and every
+ * other field of the record folded under «Weitere Angaben», in the order of Contact 360's cards.
  *
- * This is the reusable container, not a page — it owns the wizard state,
- * validation, and the actual POST /contacts call, but takes onSuccess /
- * onCancel callbacks instead of navigating itself and renders no page-level
- * chrome (no Container/Title). That's deliberate: the "Add New Contact"
- * feature note says this process "should be reusable in different parts of
- * the DMS" — ContactCreatePage renders this full-page for /contacts/new,
- * and the same component can later be dropped into a Modal from e.g. a
- * future Offer-creation screen with different onSuccess/onCancel wiring,
- * with zero duplication of the two-step logic, validation, or the API call.
+ * This is the reusable container, not a page: it owns the form's state, its validation and the
+ * POST /contacts call, takes onSuccess / onCancel instead of navigating, and renders no page
+ * chrome, so every door (the list, a picker, an offer, a valuation, a purchase, a workshop order)
+ * opens the same form through `ContactCreateDialog`.
  */
 export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onOpenExisting, initialRoles }: ContactCreateFlowProps) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
-  const steps: WizardStep[] = [
-    { id: 'type', label: t('contactCreate.steps.type') },
-    { id: 'details', label: t('contactCreate.steps.details') },
-  ]
-  const [step, setStep] = useState(initialContactType ? 1 : 0)
+  // One page: a single step, so the kit's wizard draws no step line (KAN-1308).
+  const steps: WizardStep[] = [{ id: 'details', label: t('contactCreate.steps.details') }]
+  const [moreOpen, setMoreOpen] = useState(false)
   const [contactType, setContactType] = useState<ContactType>(initialContactType ?? 'individual')
   // KAN-464: the roles the new contact holds — a customer unless the user
   // chooses otherwise; KAN-1280: none is allowed (a private seller). Without the customer role the contact
@@ -287,14 +289,6 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
     }
   }, [debouncedDedupeSignal])
 
-  const handleNext = () => {
-    if (step === 0) {
-      setStep(1)
-      return
-    }
-    void handleSubmit()
-  }
-
   const handleSubmit = async () => {
     const values = form.values
     setError(null)
@@ -328,7 +322,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
       const payload: ContactCreateInput = {
         contactType,
         language: values.language,
-        salutation: values.salutation || null,
+        // A company has no salutation (ADR-380 (13)); one typed before the type was changed is not sent.
+        salutation: contactType === 'individual' ? values.salutation || null : null,
         preferredChannel: values.preferredChannel || null,
         phones: phonesToSend
           .map((p) => ({ phoneType: p.type as PhoneType, phoneE164: p.value, isPrimary: p.isPrimary, label: p.label ?? null })),
@@ -383,6 +378,9 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
       onSuccess(created)
     } catch (err) {
       setError(refusalText(t, err, 'contactCreate.errors.createFailed'))
+      // The refused field is under «Weitere Angaben»: open it, so the user sees what is named.
+      const field = err instanceof ApiError ? refusedField(err) : null
+      if (field && !FRONT_FIELDS.has(field)) setMoreOpen(true)
     } finally {
       setSubmitting(false)
     }
@@ -391,9 +389,9 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
   return (
     <Wizard
       steps={steps}
-      activeIndex={step}
-      onBack={() => setStep(0)}
-      onNext={handleNext}
+      activeIndex={0}
+      onBack={() => undefined}
+      onNext={() => void handleSubmit()}
       onCancel={onCancel}
       nextLabel={t('contactCreate.actions.next')}
       backLabel={t('contactCreate.actions.back')}
@@ -402,217 +400,219 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
       submitting={submitting}
       error={error}
     >
-      {step === 0 ? (
-        <SimpleGrid cols={2} spacing="md">
-          <TypeOption
-            icon={<User size={18} />}
-            label={t('contactCreate.type.individual.label')}
-            description={t('contactCreate.type.individual.description')}
-            selected={contactType === 'individual'}
-            onClick={() => setContactType('individual')}
-          />
-          <TypeOption
-            icon={<Building2 size={18} />}
-            label={t('contactCreate.type.business.label')}
-            description={t('contactCreate.type.business.description')}
-            selected={contactType === 'business'}
-            onClick={() => setContactType('business')}
-          />
-        </SimpleGrid>
-      ) : (
-        // KAN-951: the record's fields in the order of Contact 360's cards —
-        // the create form is the edit form (UI/UX Specification § Shared forms).
-        <Stack gap="sm">
-          {section('identity')}
-          {/* KAN-1206, ADR-380 (13): the salutation is the form's first field (a person's only;
-              a company has none), wherever the form is opened from. */}
-          {contactType === 'individual' ? (
-            <Select label={t('contactCreate.fields.salutation')} data={translatedSalutationOptions(t)} clearable {...form.getInputProps('salutation')} />
-          ) : null}
-          <Select {...hint(t('contactCreate.fields.correspondenceLanguage'), t('contactCreate.descriptions.correspondenceLanguage'))}
-            data={LANGUAGE_OPTIONS}
-            allowDeselect={false}
-            required
-            {...form.getInputProps('language')}
-          />
-          {contactType === 'individual' ? (
-            <>
-              <Group grow>
-                <TextInput label={t('contactCreate.fields.firstName')} required {...form.getInputProps('firstName')} />
-                <TextInput label={t('contactCreate.fields.lastName')} required {...form.getInputProps('lastName')} />
-              </Group>
-              {/* FR-17 — free text, rendered after the salutation in the letter opening. */}
-              <TextInput label={f('title')} {...form.getInputProps('title')} />
-              <Group grow>
-                <TextInput label={t('contactCreate.fields.birthDate')} type="date" {...form.getInputProps('birthDate')} />
-                {/* KAN-32 — chosen from the `country` reference list, not typed. */}
+      <Stack gap="sm">
+        {/* A choice, not a step: changing it keeps what was typed. */}
+        <SegmentedControl
+          aria-label={t('contactCreate.steps.type')}
+          value={contactType}
+          onChange={(next) => setContactType(next as ContactType)}
+          data={[
+            { value: 'individual', label: t('contactCreate.type.individual.label') },
+            { value: 'business', label: t('contactCreate.type.business.label') },
+          ]}
+        />
+        {contactType === 'individual' ? (
+          <>
+            {/* KAN-1206, ADR-380 (13): the salutation is the form's first field (a person's only;
+                a company has none), wherever the form is opened from. */}
+            <Select
+              label={t('contactCreate.fields.salutation')}
+              data={translatedSalutationOptions(t)}
+              clearable
+              data-autofocus
+              {...form.getInputProps('salutation')}
+            />
+            <Group grow>
+              <TextInput label={t('contactCreate.fields.firstName')} required {...form.getInputProps('firstName')} />
+              <TextInput label={t('contactCreate.fields.lastName')} required {...form.getInputProps('lastName')} />
+            </Group>
+          </>
+        ) : (
+          <>
+            <TextInput label={t('contactCreate.fields.companyName')} required data-autofocus {...form.getInputProps('companyName')} />
+            <Group grow>
+              <Select label={t('contactCreate.fields.legalForm')} data={translatedLegalFormOptions(t)} clearable {...form.getInputProps('legalForm')} />
+              <TextInput label={t('contactCreate.fields.uid')} placeholder={t('contactCreate.placeholders.uid')} {...form.getInputProps('taxId')} />
+            </Group>
+          </>
+        )}
+
+        {section('contactPoints')}
+        <ContactRowGroup
+          label={t('contactDetail.contactPoints.phoneNumbers')}
+          addLabel={t('contactDetail.contactPoints.addPhone')}
+          typeOptions={translatedPhoneTypeOptions(t)}
+          defaultType="mobile"
+          rows={phones}
+          handlers={phoneRowGroup}
+          describeError={describeRowError}
+          checkValue={(value) => contactPointValueFault('phone', value)}
+          onDraftChange={setPhoneDraft}
+          valueLabel={t('contactDetail.contactPoints.phoneValueColumn')}
+          renderValueEditor={(value, onChange) => (
+            // KAN-460 (option A): the dialog is too narrow for the full country select.
+            <PhoneInput compact label={t('contactDetail.phoneInput.country')} value={value} onChange={onChange} />
+          )}
+          valueEditorMinWidth={COMPACT_PHONE_INPUT_MIN_WIDTH}
+          t={t}
+        />
+        <ContactRowGroup
+          label={t('contactDetail.contactPoints.emailAddresses')}
+          addLabel={t('contactDetail.contactPoints.addEmail')}
+          typeOptions={translatedEmailTypeOptions(t)}
+          defaultType="personal"
+          rows={emails}
+          handlers={emailRowGroup}
+          describeError={describeRowError}
+          checkValue={(value) => contactPointValueFault('email', value)}
+          onDraftChange={setEmailDraft}
+          valueLabel={t('contactDetail.contactPoints.emailValueColumn')}
+          renderValueEditor={(value, onChange, autoFocus, name) => (
+            <TextInput size="xs" type="email" aria-label={name} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.currentTarget.value)} />
+          )}
+          // KAN-460: the phone group's width, so both groups share one column template and line up.
+          valueEditorMinWidth={COMPACT_PHONE_INPUT_MIN_WIDTH}
+          t={t}
+        />
+        {/* KAN-924: the rule is said at the field before the submit, and
+            marked there once a submit lacked both. */}
+        <Text
+          size="xs"
+          c={contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0 ? 'red' : 'dimmed'}
+          role={contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0 ? 'alert' : undefined}
+          data-testid="contact-point-rule"
+        >
+          {contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0
+            ? t('contactCreate.validation.contactPointRequired')
+            : t('contactCreate.contactPointRule')}
+        </Text>
+
+        {onOpenExisting && <DuplicateWarningPanel candidates={duplicates} onOpenExisting={onOpenExisting} />}
+
+        <Select {...hint(t('contactCreate.fields.correspondenceLanguage'), t('contactCreate.descriptions.correspondenceLanguage'))}
+          data={LANGUAGE_OPTIONS}
+          allowDeselect={false}
+          required
+          {...form.getInputProps('language')}
+        />
+        <MultiSelect
+          label={t('contactCreate.fields.roles')}
+          data={roleOptions}
+          value={roles}
+          onChange={(next) => setRoles(next as ContactRole[])}
+          required
+        />
+
+        <FoldableSection title={t('contactCreate.moreDetails')} sectionId="contact-create-more" open={moreOpen} onOpenChange={setMoreOpen}>
+          <Stack gap="sm">
+            {contactType === 'individual' ? (
+              <>
+                {section('identity')}
+                {/* FR-17 — free text, rendered after the salutation in the letter opening. */}
+                <TextInput label={f('title')} {...form.getInputProps('title')} />
+                <Group grow>
+                  <TextInput label={t('contactCreate.fields.birthDate')} type="date" {...form.getInputProps('birthDate')} />
+                  {/* KAN-32 — chosen from the `country` reference list, not typed. */}
+                  <Select
+                    label={t('contactCreate.fields.nationality')}
+                    data={countryOptions}
+                    searchable
+                    clearable
+                    comboboxProps={{ withinPortal: true }}
+                    {...form.getInputProps('nationality')}
+                  />
+                </Group>
+                {/* FR-17 — segmentation only, distinct from salutation, never inferred (D-22). */}
+                <Select label={f('gender')} data={translatedGenderOptions(t)} allowDeselect={false} {...form.getInputProps('gender')} />
+              </>
+            ) : null}
+            <Select label={t('contactCreate.fields.preferredChannel')} data={translatedPreferredChannelOptions(t)} clearable {...form.getInputProps('preferredChannel')} />
+
+            {section('status')}
+            {holdsCustomer && (
+              <Select label={t('contactCreate.fields.lifecycleStatus')} data={translatedLifecycleOptions(t)} {...form.getInputProps('lifecycleStatus')} />
+            )}
+            <Select label={t('contactCreate.fields.source')} data={translatedSourceOptions(t)} clearable {...form.getInputProps('source')} />
+            <Checkbox label={t('contactCreate.fields.marketingConsent')} {...form.getInputProps('marketingConsent', { type: 'checkbox' })} />
+
+            {section('commercialStanding')}
+            <Select label={f('paymentTerms')} data={translatedPaymentTermsOptions(t)} clearable {...form.getInputProps('paymentTerms')} />
+            <Group grow>
+              {/* Advisory only — surfaced, never enforced (FR-18 region 4). */}
+              <ChfInput label={f('creditLimit')} min={0} {...form.getInputProps('creditLimit')} />
+              <TextInput label={f('iban')} placeholder="CH93 0076 2011 6238 5295 7" {...form.getInputProps('iban')} />
+            </Group>
+            <Checkbox label={f('vatRegistered')} {...form.getInputProps('vatRegistered', { type: 'checkbox' })} />
+            <Checkbox label={f('vatStatusConfirmed')} {...form.getInputProps('vatStatusConfirmed', { type: 'checkbox' })} />
+
+            {section('relationship')}
+            {/* KAN-464 (Q1): the advisor is the customer role's. */}
+            {holdsCustomer && (
+              <Select
+                label={f('advisor')}
+                data={advisorOptions}
+                value={chosenAdvisor === undefined ? currentUserId : chosenAdvisor}
+                onChange={(next) => setChosenAdvisor(next)}
+                clearable
+                clearButtonProps={{ 'aria-label': t('common.clear') }}
+                searchable
+                comboboxProps={{ withinPortal: true }}
+              />
+            )}
+            <Group grow>
+              <TextInput label={f('contactSince')} type="date" {...form.getInputProps('contactSince')} />
+              <TextInput label={f('nextFollowUp')} type="date" {...form.getInputProps('nextFollowUp')} />
+            </Group>
+            <TextInput label={f('website')} placeholder="https://" {...form.getInputProps('website')} />
+            <Checkbox label={f('newsletter')} {...form.getInputProps('newsletter', { type: 'checkbox' })} />
+            <ContactGroupsPicker
+              label={f('contactGroups')}
+              value={form.values.contactGroups}
+              onChange={(next) => form.setFieldValue('contactGroups', next)}
+              withLabel
+            />
+            <TagsInput label={f('tags')} comboboxProps={{ withinPortal: true }} {...form.getInputProps('tags')} />
+            <Textarea label={f('notes')} autosize minRows={2} {...form.getInputProps('notes')} />
+
+            {section('address')}
+            <Checkbox label={t('contactCreate.fields.hasAddress')} {...form.getInputProps('hasAddress', { type: 'checkbox' })} />
+            {form.values.hasAddress && (
+              <Stack gap="sm">
+                {/* KAN-37: fills the five fields below from a Google Places pick; every field stays editable, line 2 is never touched. */}
+                <AddressSearchField
+                  country={form.values.country || 'CH'}
+                  onSelect={(address) =>
+                    form.setValues({
+                      street: address.street,
+                      houseNumber: address.houseNumber,
+                      postalCode: address.postalCode,
+                      locality: address.locality,
+                      country: address.country || form.values.country || 'CH',
+                    })
+                  }
+                />
+                <Group grow>
+                  <TextInput label={t('contactCreate.fields.street')} {...form.getInputProps('street')} />
+                  <TextInput label={t('contactCreate.fields.houseNumber')} {...form.getInputProps('houseNumber')} />
+                </Group>
+                <TextInput label={t('contactCreate.fields.line2')} {...form.getInputProps('line2')} />
+                <Group grow>
+                  <TextInput label={t('contactCreate.fields.postalCode')} {...form.getInputProps('postalCode')} />
+                  <TextInput label={t('contactCreate.fields.locality')} {...form.getInputProps('locality')} />
+                </Group>
                 <Select
-                  label={t('contactCreate.fields.nationality')}
+                  label={t('contactCreate.fields.country')}
                   data={countryOptions}
                   searchable
-                  clearable
+                  allowDeselect={false}
                   comboboxProps={{ withinPortal: true }}
-                  {...form.getInputProps('nationality')}
+                  {...form.getInputProps('country')}
                 />
-              </Group>
-              {/* FR-17 — segmentation only, distinct from salutation, never inferred (D-22). */}
-              <Select label={f('gender')} data={translatedGenderOptions(t)} allowDeselect={false} {...form.getInputProps('gender')} />
-            </>
-          ) : (
-            <>
-              <TextInput label={t('contactCreate.fields.companyName')} required {...form.getInputProps('companyName')} />
-              <Group grow>
-                <Select label={t('contactCreate.fields.legalForm')} data={translatedLegalFormOptions(t)} clearable {...form.getInputProps('legalForm')} />
-                <TextInput label={t('contactCreate.fields.uid')} placeholder={t('contactCreate.placeholders.uid')} {...form.getInputProps('taxId')} />
-              </Group>
-            </>
-          )}
-
-          {section('contactPoints')}
-          <ContactRowGroup
-            label={t('contactDetail.contactPoints.phoneNumbers')}
-            addLabel={t('contactDetail.contactPoints.addPhone')}
-            typeOptions={translatedPhoneTypeOptions(t)}
-            defaultType="mobile"
-            rows={phones}
-            handlers={phoneRowGroup}
-            describeError={describeRowError}
-            checkValue={(value) => contactPointValueFault('phone', value)}
-            onDraftChange={setPhoneDraft}
-            valueLabel={t('contactDetail.contactPoints.phoneValueColumn')}
-            renderValueEditor={(value, onChange) => (
-              // KAN-460 (option A): the dialog is too narrow for the full country select.
-              <PhoneInput compact label={t('contactDetail.phoneInput.country')} value={value} onChange={onChange} />
+              </Stack>
             )}
-            valueEditorMinWidth={COMPACT_PHONE_INPUT_MIN_WIDTH}
-            t={t}
-          />
-          <ContactRowGroup
-            label={t('contactDetail.contactPoints.emailAddresses')}
-            addLabel={t('contactDetail.contactPoints.addEmail')}
-            typeOptions={translatedEmailTypeOptions(t)}
-            defaultType="personal"
-            rows={emails}
-            handlers={emailRowGroup}
-            describeError={describeRowError}
-            checkValue={(value) => contactPointValueFault('email', value)}
-            onDraftChange={setEmailDraft}
-            valueLabel={t('contactDetail.contactPoints.emailValueColumn')}
-            renderValueEditor={(value, onChange, autoFocus, name) => (
-              <TextInput size="xs" type="email" aria-label={name} value={value} autoFocus={autoFocus} onChange={(e) => onChange(e.currentTarget.value)} />
-            )}
-            // KAN-460: the phone group's width, so both groups share one column template and line up.
-            valueEditorMinWidth={COMPACT_PHONE_INPUT_MIN_WIDTH}
-            t={t}
-          />
-          {/* KAN-924: the rule is said at the field before the submit, and
-              marked there once a submit lacked both. */}
-          <Text
-            size="xs"
-            c={contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0 ? 'red' : 'dimmed'}
-            role={contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0 ? 'alert' : undefined}
-            data-testid="contact-point-rule"
-          >
-            {contactPointMissing && phonesToSend.length === 0 && emailsToSend.length === 0
-              ? t('contactCreate.validation.contactPointRequired')
-              : t('contactCreate.contactPointRule')}
-          </Text>
-
-          {onOpenExisting && <DuplicateWarningPanel candidates={duplicates} onOpenExisting={onOpenExisting} />}
-
-          <Select label={t('contactCreate.fields.preferredChannel')} data={translatedPreferredChannelOptions(t)} clearable {...form.getInputProps('preferredChannel')} />
-
-          {section('status')}
-          <MultiSelect
-            label={t('contactCreate.fields.roles')}
-            data={roleOptions}
-            value={roles}
-            onChange={(next) => setRoles(next as ContactRole[])}
-            required
-          />
-          {holdsCustomer && (
-            <Select label={t('contactCreate.fields.lifecycleStatus')} data={translatedLifecycleOptions(t)} {...form.getInputProps('lifecycleStatus')} />
-          )}
-          <Select label={t('contactCreate.fields.source')} data={translatedSourceOptions(t)} clearable {...form.getInputProps('source')} />
-          <Checkbox label={t('contactCreate.fields.marketingConsent')} {...form.getInputProps('marketingConsent', { type: 'checkbox' })} />
-
-          {section('commercialStanding')}
-          <Select label={f('paymentTerms')} data={translatedPaymentTermsOptions(t)} clearable {...form.getInputProps('paymentTerms')} />
-          <Group grow>
-            {/* Advisory only — surfaced, never enforced (FR-18 region 4). */}
-            <ChfInput label={f('creditLimit')} min={0} {...form.getInputProps('creditLimit')} />
-            <TextInput label={f('iban')} placeholder="CH93 0076 2011 6238 5295 7" {...form.getInputProps('iban')} />
-          </Group>
-          <Checkbox label={f('vatRegistered')} {...form.getInputProps('vatRegistered', { type: 'checkbox' })} />
-          <Checkbox label={f('vatStatusConfirmed')} {...form.getInputProps('vatStatusConfirmed', { type: 'checkbox' })} />
-
-          {section('relationship')}
-          {/* KAN-464 (Q1): the advisor is the customer role's. */}
-          {holdsCustomer && (
-            <Select
-              label={f('advisor')}
-              data={advisorOptions}
-              value={chosenAdvisor === undefined ? currentUserId : chosenAdvisor}
-              onChange={(next) => setChosenAdvisor(next)}
-              clearable
-              clearButtonProps={{ 'aria-label': t('common.clear') }}
-              searchable
-              comboboxProps={{ withinPortal: true }}
-            />
-          )}
-          <Group grow>
-            <TextInput label={f('contactSince')} type="date" {...form.getInputProps('contactSince')} />
-            <TextInput label={f('nextFollowUp')} type="date" {...form.getInputProps('nextFollowUp')} />
-          </Group>
-          <TextInput label={f('website')} placeholder="https://" {...form.getInputProps('website')} />
-          <Checkbox label={f('newsletter')} {...form.getInputProps('newsletter', { type: 'checkbox' })} />
-          <ContactGroupsPicker
-            label={f('contactGroups')}
-            value={form.values.contactGroups}
-            onChange={(next) => form.setFieldValue('contactGroups', next)}
-            withLabel
-          />
-          <TagsInput label={f('tags')} comboboxProps={{ withinPortal: true }} {...form.getInputProps('tags')} />
-          <Textarea label={f('notes')} autosize minRows={2} {...form.getInputProps('notes')} />
-
-          {section('address')}
-          <Checkbox label={t('contactCreate.fields.hasAddress')} {...form.getInputProps('hasAddress', { type: 'checkbox' })} />
-          {form.values.hasAddress && (
-            <Stack gap="sm">
-              {/* KAN-37: fills the five fields below from a Google Places pick; every field stays editable, line 2 is never touched. */}
-              <AddressSearchField
-                country={form.values.country || 'CH'}
-                onSelect={(address) =>
-                  form.setValues({
-                    street: address.street,
-                    houseNumber: address.houseNumber,
-                    postalCode: address.postalCode,
-                    locality: address.locality,
-                    country: address.country || form.values.country || 'CH',
-                  })
-                }
-              />
-              <Group grow>
-                <TextInput label={t('contactCreate.fields.street')} {...form.getInputProps('street')} />
-                <TextInput label={t('contactCreate.fields.houseNumber')} {...form.getInputProps('houseNumber')} />
-              </Group>
-              <TextInput label={t('contactCreate.fields.line2')} {...form.getInputProps('line2')} />
-              <Group grow>
-                <TextInput label={t('contactCreate.fields.postalCode')} {...form.getInputProps('postalCode')} />
-                <TextInput label={t('contactCreate.fields.locality')} {...form.getInputProps('locality')} />
-              </Group>
-              <Select
-                label={t('contactCreate.fields.country')}
-                data={countryOptions}
-                searchable
-                allowDeselect={false}
-                comboboxProps={{ withinPortal: true }}
-                {...form.getInputProps('country')}
-              />
-            </Stack>
-          )}
-        </Stack>
-      )}
+          </Stack>
+        </FoldableSection>
+      </Stack>
     </Wizard>
   )
 }
@@ -748,41 +748,5 @@ function ContactRowGroup({
         checkValue={checkValue}
       />
     </Stack>
-  )
-}
-
-function TypeOption({
-  icon,
-  label,
-  description,
-  selected,
-  onClick,
-}: {
-  icon: ReactNode
-  label: string
-  description: string
-  selected: boolean
-  onClick: () => void
-}) {
-  return (
-    <UnstyledButton
-      onClick={onClick}
-      style={{
-        border: `1.5px solid ${selected ? purple[6] : slate[3]}`,
-        borderRadius: 10,
-        padding: 16,
-        backgroundColor: selected ? purple[0] : undefined,
-      }}
-    >
-      <Stack gap={4}>
-        <Group gap="xs">
-          {icon}
-          <Text fw={600}>{label}</Text>
-        </Group>
-        <Text size="sm" c="dimmed">
-          {description}
-        </Text>
-      </Stack>
-    </UnstyledButton>
   )
 }

@@ -255,10 +255,9 @@ describe('contact channels — create dialog (same RepeatableRowGroup, ADR-067)'
   // - `delay: null` drops user-event's setTimeout(0) after each keystroke
   //   (within noise on an idle machine).
   // The rest is the components' own re-render cost.
-  async function openCreateFlowAtStep2(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  async function openCreateFlow(): Promise<HTMLElement> {
     installFakeBackend([{ match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) }])
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     // The heading's parent is the phone block (heading + RepeatableRowGroup).
     const heading = await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
     return heading.parentElement as HTMLElement
@@ -288,7 +287,7 @@ describe('contact channels — create dialog (same RepeatableRowGroup, ADR-067)'
 
   it('the add row gives the phone editor its width, the compact one in the dialog (KAN-267, KAN-460)', async () => {
     const user = userEvent.setup({ delay: null })
-    const phoneBlock = await openCreateFlowAtStep2(user)
+    const phoneBlock = await openCreateFlow()
     await user.click(within(phoneBlock).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addPhone'), 'i') }))
 
     expect(columnTemplateOf(within(phoneBlock).getByLabelText(i18n.t('contactDetail.phoneInput.number')))).toBe(compactPhoneTemplate)
@@ -296,7 +295,7 @@ describe('contact channels — create dialog (same RepeatableRowGroup, ADR-067)'
 
   it('two mobiles and a work landline render; the mobile primary is marked and re-marking moves it in one interaction', async () => {
     const user = userEvent.setup({ delay: null })
-    const phoneBlock = await openCreateFlowAtStep2(user)
+    const phoneBlock = await openCreateFlow()
 
     // The first number is typed key by key. Each keystroke re-renders every
     // row in the group (the add-row draft is the group's state), so typing

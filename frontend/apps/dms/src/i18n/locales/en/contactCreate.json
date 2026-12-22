@@ -1,5 +1,6 @@
 {
   "title": "New contact",
+  "moreDetails": "More details",
   "steps": {
     "type": "Type",
     "details": "Details"

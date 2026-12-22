@@ -13,6 +13,10 @@ export interface FoldableSectionProps {
   /** A stable name for the section (`data-section`), for the caller's tests
    * and layout. */
   sectionId?: string;
+  /** KAN-1308: the caller holds the fold (with `onOpenChange`), so it can open the section itself:
+   * a form opens «Weitere Angaben» when a refused save names a field inside it. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -22,15 +26,19 @@ export interface FoldableSectionProps {
  * mounted, only hidden — a field's own state (a half-typed month) survives
  * folding, and what is not on screen is out of the accessibility tree.
  */
-export function FoldableSection({ title, children, defaultOpen = true, sectionId }: FoldableSectionProps) {
-  const [open, setOpen] = useState(defaultOpen);
+export function FoldableSection({ title, children, defaultOpen = true, sectionId, open: heldOpen, onOpenChange }: FoldableSectionProps) {
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const open = heldOpen ?? ownOpen;
   const contentId = useId();
   const Chevron = open ? ChevronDown : ChevronRight;
   return (
     <section data-section={sectionId} style={{ display: "flex", flexDirection: "column", gap: spacing.sm }}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOwnOpen(!open);
+          onOpenChange?.(!open);
+        }}
         aria-expanded={open}
         aria-controls={contentId}
         style={{

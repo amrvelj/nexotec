@@ -77,9 +77,22 @@ function installCreateBackend() {
   ])
 }
 
-async function advanceToDetails(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
+/** The form is one page (KAN-1308): it is there once its channel groups are. */
+async function formShown() {
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+}
+
+/** «Privatperson» / «Firma» is a choice at the top of the page, not a step. */
+async function chooseBusiness(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('radio', { name: i18n.t('contactCreate.type.business.label') }))
+}
+
+/** Every field but the few always needed is folded under «Weitere Angaben». */
+async function openMoreDetails(user: ReturnType<typeof userEvent.setup>) {
+  const more = screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  await user.click(more)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
 }
 
 afterEach(async () => {
@@ -94,11 +107,12 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
       installCreateBackend()
       const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-      // step 1 — the two type cards
-      expect(screen.getByText(i18n.t('contactCreate.type.individual.label'))).toBeInTheDocument()
-      expect(screen.getByText(i18n.t('contactCreate.type.business.label'))).toBeInTheDocument()
+      // the type choice at the top of the page (by role: «Firma» is a salutation too)
+      expect(screen.getByRole('radio', { name: i18n.t('contactCreate.type.individual.label') })).toBeInTheDocument()
+      expect(screen.getByRole('radio', { name: i18n.t('contactCreate.type.business.label') })).toBeInTheDocument()
 
-      await advanceToDetails(user)
+      await formShown()
+      await openMoreDetails(user)
       await user.click(screen.getByLabelText(i18n.t('contactCreate.fields.hasAddress')))
 
       expect(container.textContent).not.toMatch(MARKER)
@@ -118,8 +132,8 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
     installCreateBackend()
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-    await user.click(screen.getByText(i18n.t('contactCreate.type.business.label')))
-    await advanceToDetails(user)
+    await chooseBusiness(user)
+    await formShown()
 
     expect(screen.getByText(i18n.t('contactCreate.fields.companyName'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('contactCreate.fields.legalForm'))).toBeInTheDocument()
@@ -135,8 +149,8 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
     installCreateBackend()
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-    await user.click(screen.getByText(i18n.t('contactCreate.type.business.label')))
-    await advanceToDetails(user)
+    await chooseBusiness(user)
+    await formShown()
     await user.click(screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.legalForm') }))
 
     for (const label of ['SA', 'Sàrl', 'Entreprise individuelle', 'Association', 'Société coopérative', 'Autre']) {
@@ -145,17 +159,23 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
     expect(screen.queryByRole('option', { name: 'Einzelfirma' })).toBeNull()
   })
 
-  it('the numbered step header comes from the bundle, not a hardcoded const (exit criterion 2)', async () => {
+  it('the type choice and its two options come from the bundle, not a hardcoded const (exit criterion 2)', async () => {
     // The step labels used to be a module-level `const STEPS` of literal
-    // English. In `de` the first step is "Typ", proving it now resolves
-    // through t() — a hardcoded "Type" could never localise.
+    // English. The form is one page now (KAN-1308) and has no step header;
+    // the type is a choice at its top. In `de` the choice is named "Typ",
+    // proving it resolves through t() — a hardcoded "Type" could never localise.
     await i18n.changeLanguage('de')
     installCreateBackend()
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
     expect(i18n.t('contactCreate.steps.type')).toBe('Typ')
-    expect(screen.getByText('Typ')).toBeInTheDocument()
+    const choice = screen.getByRole('radiogroup', { name: 'Typ' })
+    expect(screen.queryByRole('radiogroup', { name: 'Type' })).toBeNull()
     expect(screen.queryByText('Type')).toBeNull()
+    expect(within(choice).getByRole('radio', { name: 'Privatperson' })).toBeChecked()
+    expect(within(choice).getByRole('radio', { name: 'Firma' })).not.toBeChecked()
+    expect(within(choice).queryByRole('radio', { name: en.contactCreate.type.individual.label })).toBeNull()
+    expect(within(choice).queryByRole('radio', { name: en.contactCreate.type.business.label })).toBeNull()
   })
 
   it('a submit-time validation message renders in the active language (exit criterion 4)', async () => {
@@ -164,7 +184,7 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
     installCreateBackend()
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-    await advanceToDetails(user)
+    await formShown()
     // no name, no contact point → submit surfaces the individual-name rule
     await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
 
@@ -185,7 +205,7 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
       <ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} onOpenExisting={() => {}} />,
     )
 
-    await advanceToDetails(user)
+    await formShown()
     // the dedupe effect fires off the last name; type it so a candidate returns
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
 
@@ -208,7 +228,7 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
     installCreateBackend()
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-    await advanceToDetails(userEvent.setup())
+    await formShown()
     // LANGUAGE_OPTIONS endonyms — fr UI seeds the Select to "Français"
     const langInput = container.querySelector<HTMLInputElement>('input[data-path="language"]')
     expect(langInput?.value).toBe('Français')
@@ -220,8 +240,8 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
     installCreateBackend()
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-    await user.click(screen.getByText(i18n.t('contactCreate.type.business.label')))
-    await advanceToDetails(user)
+    await chooseBusiness(user)
+    await formShown()
     await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.submit') }))
 
     const message = i18n.t('contactCreate.validation.companyNameRequired')
@@ -283,7 +303,7 @@ describe('ContactCreateFlow — one Idempotency-Key per submission (KAN-266)', (
     ])
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
 
-    await advanceToDetails(user)
+    await formShown()
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
     await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
@@ -349,7 +369,7 @@ describe('the create surface is a dialog (KAN-48, FR-05 / FR-20)', () => {
     )
 
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText(i18n.t('contactCreate.steps.type'))).toBeInTheDocument()
+    expect(within(dialog).getByRole('radiogroup', { name: i18n.t('contactCreate.steps.type') })).toBeInTheDocument()
 
     await user.click(within(dialog).getByRole('button', { name: i18n.t('contactCreate.actions.cancel') }))
     await screen.findByText('K-000042')
@@ -369,7 +389,7 @@ describe('the create surface is a dialog (KAN-48, FR-05 / FR-20)', () => {
       expect(src, `${rel} should mount ContactCreateDialog`).toContain('ContactCreateDialog')
       expect(src, `${rel} should not wrap ContactCreateFlow itself`).not.toMatch(/<ContactCreateFlow[\s/>]/)
     }
-    // and exactly one file defines the two-step wizard
+    // and exactly one file defines the form and its type choice
     expect(read('./ContactCreateFlow.tsx')).toMatch(/contactCreate\.steps\.type/)
   })
 })

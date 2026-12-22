@@ -90,8 +90,9 @@ describe('an inventory user and the customer role (KAN-464 Q3)', () => {
     ])
     const created = vi.fn()
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+    // The status is one of «Weitere Angaben» (KAN-1308): opened, so its absence is not the fold's.
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') }))
     await waitFor(() => expect(screen.queryByText(i18n.t('contactCreate.fields.lifecycleStatus'))).toBeNull())
 
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')

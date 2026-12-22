@@ -147,9 +147,10 @@ describe('creating a contact asks for its roles (KAN-464)', () => {
     ])
     const created = vi.fn()
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
-    expect(screen.getByText(i18n.t('contactCreate.fields.lifecycleStatus'))).toBeInTheDocument()
+    // The status is one of «Weitere Angaben» (KAN-1308).
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') }))
+    expect(screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.lifecycleStatus') })).toBeVisible()
 
     // Swap the customer role for the supplier role.
     const rolesInput = screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.roles') })
@@ -185,8 +186,8 @@ describe('a create that presets its roles (KAN-465)', () => {
     const { container } = renderWithProviders(
       <ContactCreateFlow onSuccess={created} onCancel={() => {}} initialRoles={['supplier']} />,
     )
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') }))
     expect(screen.queryByText(i18n.t('contactCreate.fields.lifecycleStatus'))).toBeNull()
 
     await user.type(container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Hans')
@@ -226,8 +227,9 @@ describe('a contact may hold no role (KAN-1280)', () => {
     ])
     const created = vi.fn()
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={created} onCancel={() => {}} />)
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') }))
+    expect(screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.lifecycleStatus') })).toBeVisible()
 
     // Untake the preset customer role: the contact then holds none.
     await user.click(screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.roles') }))
@@ -248,7 +250,7 @@ describe('a contact may hold no role (KAN-1280)', () => {
     expect(body).not.toHaveProperty('lifecycleStatus')
   })
 
-  // KAN-1262: the purchase presets the roles by the type chosen in step 1.
+  // KAN-1262: the purchase presets the roles by the type chosen at the top of the form.
   it.each([
     ['individual', [] as string[]],
     ['business', ['supplier']],
@@ -266,8 +268,7 @@ describe('a contact may hold no role (KAN-1280)', () => {
         initialRoles={(contactType) => (contactType === 'business' ? ['supplier'] : [])}
       />,
     )
-    await user.click(screen.getByText(i18n.t(`contactCreate.type.${type}.label`)))
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
+    await user.click(screen.getByRole('radio', { name: i18n.t(`contactCreate.type.${type}.label`) }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
 
     if (type === 'individual') {
