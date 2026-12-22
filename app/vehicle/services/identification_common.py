@@ -215,7 +215,7 @@ def ensure_generation_tree(
     granted asks nothing. A failed or refused fetch never fails the
     identification: the end stays empty, as without the tree, and the next
     identification waits before asking again (`identification_may_ask`: 15
-    minutes after a failure, a day after a refusal)."""
+    minutes after a failure, a day after this connection's own refusal)."""
 
     open_ended = [
         master for master in masters
@@ -233,7 +233,8 @@ def ensure_generation_tree(
         return
     master = open_ended[0]
     if not catalogue_tree.identification_may_ask(
-        db, provider_code=provider_code, vehicle_kind_code=master.vehicle_kind_code, brand=master.brand_display_name
+        db, connection=connection, provider_code=provider_code, vehicle_kind_code=master.vehicle_kind_code,
+        brand=master.brand_display_name,
     ):
         return
     try:

@@ -70,6 +70,7 @@ from app.integration.public import (
     ProviderNotEntitledError,
     VariantMasterData,
     call_capability,
+    refused_since,
 )
 from app.vehicle.models.catalogue_tree import CatalogueBrandList, CatalogueTreeSnapshot, CatalogueTreeVersion
 from app.vehicle.schemas.catalogue import CatalogueBrowseState
@@ -100,9 +101,9 @@ WAIT_FOR_OTHER: Final = 25.0
 RETRY_AFTER_FAILURE: Final = dt.timedelta(minutes=15)
 POLL_EVERY: Final = 0.5
 # KAN-1289: identification asks for a brand's missing tree, and runs far more often than a browse.
-# After its last fetch failed it waits `RETRY_AFTER_FAILURE`, after a refusal (403) a day, before
-# asking again (`identification_may_ask`), so a brand auto-i-dat will not give costs one counted
-# request a day, not one per identification. The browse keeps its own rule (`_backing_off`).
+# After the tree's last fetch failed it waits `RETRY_AFTER_FAILURE`; after its own connection's
+# request was refused (403), a day (`identification_may_ask`): a Betrieb whose request auto-i-dat
+# declines costs one counted request a day per brand, not one per identification. The browse keeps its own rule (`_backing_off`).
 IDENTIFICATION_RETRY_AFTER_REFUSAL: Final = dt.timedelta(days=1)
 
 TREE_PURPOSE: Final = "catalogue_tree"
@@ -333,11 +334,18 @@ def _wait_for_other(db: Session, *, find: Callable[[], _Row | None], since: dt.d
 # -- the brand tree ----------------------------------------------------------------------
 
 
-def identification_may_ask(db: Session, *, provider_code: str, vehicle_kind_code: str, brand: str) -> bool:
-    """Whether an identification may ask for this brand's tree now (KAN-1289): yes unless its last
-    attempt failed less than `RETRY_AFTER_FAILURE` ago, or was refused (403) less than
-    `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago. A fresh tree asks nothing anyway (`ensure_tree`)."""
+def identification_may_ask(
+    db: Session, *, connection: ConnectionRef, provider_code: str, vehicle_kind_code: str, brand: str
+) -> bool:
+    """Whether an identification may ask for this brand's tree now (KAN-1289). Not while the tree's
+    last fetch failed less than `RETRY_AFTER_FAILURE` ago (a provider failure is the provider's, so
+    it holds for every Betrieb: the shared snapshot row); not while this connection's own last tree
+    request was refused (403) less than `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago (its call log: one
+    Betrieb's refusal never stops another's fetch). A fresh tree asks nothing anyway (`ensure_tree`)."""
 
+    now = utcnow()
+    if refused_since(db, connection=connection, purpose=TREE_PURPOSE, since=now - IDENTIFICATION_RETRY_AFTER_REFUSAL):
+        return False
     row = db.scalar(
         select(CatalogueTreeSnapshot).where(
             CatalogueTreeSnapshot.provider_code == provider_code,
@@ -347,9 +355,9 @@ def identification_may_ask(db: Session, *, provider_code: str, vehicle_kind_code
     )
     if row is None or row.last_failure is None or row.last_failed_at is None:
         return True
-    refused = row.last_failure == ProviderNotEntitledError.__name__
-    wait = IDENTIFICATION_RETRY_AFTER_REFUSAL if refused else RETRY_AFTER_FAILURE
-    return utcnow() - row.last_failed_at >= wait
+    if row.last_failure == ProviderNotEntitledError.__name__:
+        return True  # another connection's refusal: this one asks (its own refusals are read above)
+    return now - row.last_failed_at >= RETRY_AFTER_FAILURE
 
 
 def ensure_tree(

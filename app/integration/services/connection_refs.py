@@ -32,8 +32,10 @@ import dataclasses
 import datetime as dt
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.integration.models.call_log import IntegrationCallLog
 from app.integration.models.connection import IntegrationConnection
 from app.integration.services import connections as connection_service
 
@@ -99,3 +101,23 @@ def valuation_granted(db: Session, *, connection: ConnectionRef) -> bool:
 
     connection_id = _own_connection_id(db, connection)
     return connection_id is not None and connection_service.valuation_granted(db, connection_id=connection_id)
+
+
+def refused_since(db: Session, *, connection: ConnectionRef, purpose: str, since: dt.datetime) -> bool:
+    """Whether the provider refused (HTTP 403) a request this connection sent under `purpose` at or
+    after `since` (KAN-1289). Read from the connection's own call log, so one Betrieb's refusal never
+    stands for another's: a 403 is that request declined, not a licence verdict (KAN-918)."""
+
+    return (
+        db.scalar(
+            select(IntegrationCallLog.id)
+            .where(
+                IntegrationCallLog.connection_id == connection.id,
+                IntegrationCallLog.purpose == purpose,
+                IntegrationCallLog.http_status == 403,
+                IntegrationCallLog.created_at >= since,
+            )
+            .limit(1)
+        )
+        is not None
+    )
