@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { AutoLeftOutContext } from "./autoLeftOut";
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleAlert } from "lucide-react";
@@ -272,6 +273,12 @@ export function DataGrid<T>({
     availableWidth,
   );
   if (autoLeftOut.size > 0) orderedColumns = orderedColumns.filter((c) => !autoLeftOut.has(columnIdOf(c)));
+  // KAN-1305: the toolbar's «Ansicht» learns which ones; one value per set of ids, not per render.
+  const autoLeftOutKey = [...autoLeftOut].sort().join("\n");
+  const autoLeftOutValue = useMemo<ReadonlySet<string>>(
+    () => new Set(autoLeftOutKey ? autoLeftOutKey.split("\n") : []),
+    [autoLeftOutKey],
+  );
 
   let allColumns: GridColumnDef<T>[] = orderedColumns;
   if (selection) {
@@ -492,7 +499,7 @@ export function DataGrid<T>({
         overflow: "hidden",
       }}
     >
-      {toolbar}
+      <AutoLeftOutContext.Provider value={autoLeftOutValue}>{toolbar}</AutoLeftOutContext.Provider>
       {refetching && <div className="dg-refetch-bar" aria-hidden="true" />}
       <div
         ref={scrollRef}

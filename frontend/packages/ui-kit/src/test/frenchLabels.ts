@@ -152,6 +152,7 @@ export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
       auto: 'Automatique : autant de colonnes que l’écran en contient.',
       own: 'Choix personnel. Les autres colonnes continuent de remplir la largeur libre.',
       reset: 'Revenir à l’automatique',
+      leftOut: 'ne tient pas',
     },
   },
   ownViews: {

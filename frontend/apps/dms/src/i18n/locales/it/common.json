@@ -55,7 +55,8 @@
     "automatic": {
       "auto": "Automatico: tante colonne quante ne entrano nello schermo.",
       "own": "Scelta personale. Le altre colonne continuano a riempire la larghezza libera.",
-      "reset": "Di nuovo automatico"
+      "reset": "Di nuovo automatico",
+      "leftOut": "non ci sta"
     }
   },
   "gridToolbar": {

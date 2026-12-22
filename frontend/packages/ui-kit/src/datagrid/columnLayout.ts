@@ -91,15 +91,36 @@ export function resolveColumnLayout(registry: ColumnRegistryEntry[], layout: Col
 }
 
 /** Switches a column off or on. An automatic column switched on is pinned on (`shown`): the
- * user's choice stays so, whatever the width (Anto, 22.12.2026); switched off, it leaves `shown`. */
-export function toggleColumnVisibility(layout: ColumnLayoutState, id: string, locked: boolean, auto = false): ColumnLayoutState {
+ * user's choice stays so, whatever the width (Anto, 22.12.2026); switched off, it leaves `shown`.
+ * `leftOut`: the width leaves this automatic column out now, so «Ansicht» shows it unticked and
+ * a tick pins it on (Anto, 22.12.2026, KAN-1305). */
+export function toggleColumnVisibility(
+  layout: ColumnLayoutState,
+  id: string,
+  locked: boolean,
+  auto = false,
+  leftOut = false,
+): ColumnLayoutState {
   if (locked) return layout; // a locked column ignores a hide request outright
-  const isHidden = layout.hidden.includes(id);
+  const inHidden = layout.hidden.includes(id);
+  const switchingOn = inHidden || (auto && leftOut);
   const shown = (layout.shown ?? []).filter((s) => s !== id);
   return {
     ...layout,
-    hidden: isHidden ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id],
-    ...(auto || layout.shown ? { shown: isHidden && auto ? [...shown, id] : shown } : {}),
+    hidden: inHidden ? layout.hidden.filter((h) => h !== id) : switchingOn ? layout.hidden : [...layout.hidden, id],
+    ...(auto || layout.shown ? { shown: switchingOn && auto ? [...shown, id] : shown } : {}),
+  };
+}
+
+/** A column preset applied: the columns it names shown, every other one hidden (locked ones
+ * never); the automatic columns it names are pinned on, earlier pins dropped (KAN-1305). */
+export function applyColumnPreset(registry: ColumnRegistryEntry[], layout: ColumnLayoutState, visibleIds: string[]): ColumnLayoutState {
+  const named = new Set(visibleIds);
+  const pins = registry.filter((c) => c.auto && named.has(c.id)).map((c) => c.id);
+  return {
+    ...layout,
+    hidden: registry.filter((c) => !named.has(c.id) && !c.locked).map((c) => c.id),
+    ...(pins.length > 0 || layout.shown ? { shown: pins } : {}),
   };
 }
 
