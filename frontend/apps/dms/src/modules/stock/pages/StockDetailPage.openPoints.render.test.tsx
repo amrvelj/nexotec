@@ -39,10 +39,12 @@ const COLOUR_MISSING: BlockingCondition = { field: 'Aussenfarbe', message: 'Kein
 const ALL_RIGHTS = ['stock_items', 'stock_acquisition', 'marketplace_publishing', 'sales_offers', 'sales_contracts']
 const PREFERENCE = /\/me\/preferences\/detail:stock\.openPoints$/
 
+/** A read as the server sends it: its checks' unmet ones are exactly its blocking list (PR 5). */
 function listing(state: PublishingRead['state'], blockingConditions: BlockingCondition[] = []): PublishingRead {
   return {
     id: 'pub-1', stockItemId: ID, channel: 'autoscout24', state, transmissionStatus: 'transmitted', lastPublishedAt: null,
-    lastAttemptedAt: null, lastTransmissionError: null, blockingConditions, bemerkungen: null, haendlerbemerkungen: null,
+    lastAttemptedAt: null, lastTransmissionError: null, blockingConditions,
+    listingChecks: blockingConditions.map((c) => ({ field: c.field, met: false })), bemerkungen: null, haendlerbemerkungen: null,
     pdfDocumentRef: null, youtubeUrl: null, zusatztitel: null, zustandsbeschreibung: null, version: 1,
   } as PublishingRead
 }
@@ -128,7 +130,8 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(row(region, 'noPhotos')).toHaveTextContent('Keine FotosOhne Fotos gibt es kein Inserat. Das erste Foto wird das Titelbild.')
     // The board's words, translated; the Publikation tab's sentence on hover.
     const chips = within(row(region, 'notPublished')).getAllByRole('listitem')
-    expect(chips.map((chip) => chip.textContent)).toEqual(['✗ Fotos', '✗ Aussenfarbe'])
+    // A new car also says it needs no first registration, as the board does.
+    expect(chips.map((chip) => chip.textContent)).toEqual(['✗ Fotos', '✗ Aussenfarbe', '✓ Neuwagen, keine Erstinverkehrsetzung nötig'])
     expect(chips[0]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
     // Publishing a pipeline car is still blocked on main (KAN-1264): no «Inserieren geht auch vor dem Einkauf».
     expect(region).not.toHaveTextContent('vor dem Einkauf')
@@ -232,7 +235,8 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
       { field: 'Lagerstatus', met: false }, { field: 'Bilder', met: false }, { field: 'Preis', met: false },
       { field: 'Aussenfarbe', met: true }, { field: 'Aufbau', met: true }, { field: 'Kilometer', met: true }, { field: 'Marke', met: true },
     ]
-    install({ item: ORDERED, publishing: { ...listing('not_published', [PHOTOS_MISSING]), listingChecks: checks } })
+    const unmet = checks!.filter((c) => !c.met).map((c) => ({ field: c.field, message: 'x' }))
+    install({ item: ORDERED, publishing: { ...listing('not_published', unmet), listingChecks: checks } })
     renderPage()
 
     const chips = within(row(await box(), 'notPublished')).getAllByRole('listitem')

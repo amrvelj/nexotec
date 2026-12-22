@@ -37,14 +37,10 @@ function boardRank(field: string): number {
  * The «Nicht publiziert» chips (KAN-1265 PR 5): every check the listing makes, met or
  * not (its unmet ones are exactly `blockingConditions`), in the board's order. A new
  * car, which AutoScout24 takes without a first registration (no such check), says so
- * where that check would stand, as the board does. A read without the checks (an older
- * backend) shows the missing ones alone.
+ * where that check would stand, as the board does.
  */
 function listingChips(t: TFunction, item: StockItemRead, listing: PublishingRead): ListingChip[] {
-  const checks = listing.listingChecks
-  if (checks == null || checks.length === 0) {
-    return listing.blockingConditions?.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: false })) ?? []
-  }
+  const checks = listing.listingChecks ?? []
   const ordered = [...checks].sort((a, b) => boardRank(a.field) - boardRank(b.field))
   const chips: ListingChip[] = ordered.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: c.met }))
   if (item.condition === 'new' && !checks.some((c) => c.field === 'InvSetzJahr')) {
@@ -168,7 +164,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
         <>
           {chips.length > 0 && (
             // The listing's checks in the board's words, translated (the marketplace's
-            // field is the key, ADR-062), in the server's order: ✓ met (green), ✗ missing
+            // field is the key, ADR-062), in the board's order: ✓ met (green), ✗ missing
             // (red, the Publikation tab's sentence on hover).
             <ul
               aria-label={t('stockDetail.openPoints.notPublished.conditions')}
