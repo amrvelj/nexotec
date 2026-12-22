@@ -27,6 +27,7 @@ from app.inventory.models.stock_item_publishing import (
     PublishingState,
     StockItemMedia,
     StockItemPublishing,
+    TransmissionStatus,
 )
 from app.inventory.schemas.publishing import ListingTextUpdate
 from app.inventory.services import website_listing
@@ -42,6 +43,37 @@ __all__ = ["compute_blocking_conditions", "marketplace_blocking_conditions"]
 
 
 _UNIQUE_CHANNEL_ROW_CONSTRAINT = "uq_stock_item_publishing_stock_item_id_channel"
+
+
+def find_publishing(db: Session, item: StockItem, channel: MarketplaceChannel) -> StockItemPublishing | None:
+    """KAN-1285: the channel's row as it stands, or None — a read, never a
+    write. The GET of a car's publishing state uses this; the row is created
+    by the first write that needs it (listing texts, publish, unpublish)."""
+
+    return db.scalar(
+        select(StockItemPublishing).where(
+            StockItemPublishing.stock_item_id == item.id, StockItemPublishing.channel == channel
+        )
+    )
+
+
+def unwritten_publishing(item: StockItem, channel: MarketplaceChannel) -> StockItemPublishing:
+    """KAN-1285: what a channel without a row reads as — not published,
+    nothing sent, no texts, version 1 (the version the first write's row is
+    inserted at, so an If-Match taken from this read is the one that write
+    accepts). Transient: never added to the session, so it writes nothing;
+    it has no id until a write creates the row."""
+
+    return StockItemPublishing(
+        id=None,
+        tenant_id=item.tenant_id,
+        stock_item_id=item.id,
+        channel=channel,
+        state=PublishingState.NOT_PUBLISHED,
+        transmission_status=TransmissionStatus.PENDING,
+        at_marketplace=False,
+        version=1,
+    )
 
 
 def get_or_create_publishing(db: Session, item: StockItem, channel: MarketplaceChannel) -> StockItemPublishing:
@@ -76,7 +108,8 @@ def _get_or_create(
     db: Session, item: StockItem, channel: MarketplaceChannel, stmt: Select[tuple[StockItemPublishing]]
 ) -> StockItemPublishing:
     """The channel's row, inserted on first use. Two first users (two first
-    GETs, two first PATCHes, a publish beside either) both miss the row and
+    PATCHes, a publish or an unpublish beside either; since KAN-1285 a GET
+    inserts nothing) both miss the row and
     both insert it: the second insert waits for the first and then violates
     `uq_stock_item_publishing_stock_item_id_channel` (KAN-457). The savepoint
     keeps the caller's transaction alive through that, and the re-read then
