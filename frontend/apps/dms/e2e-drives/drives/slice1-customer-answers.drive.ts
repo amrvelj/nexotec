@@ -17,6 +17,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -77,7 +78,7 @@ test('Der Kunde antwortet: ja, nein und eine Ergänzung', async ({ page }, testI
   })
 
   await step(page, testInfo, 'Laura Muster sagt am Schalter ja zu den Bremsen und nein zu den Wischern: ohne Notiz geht das Nein nicht', async () => {
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await orderHeader(main).button('Antwort erfassen').click()
     const dialog = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await expect(dialog.getByLabel('Antwort kam')).toHaveValue('am Schalter')
     await choose(page, dialog.getByLabel(`Antwort zu «${BRAKES}»`), 'Angenommen')
@@ -122,7 +123,7 @@ test('Der Kunde antwortet: ja, nein und eine Ergänzung', async ({ page }, testI
   })
 
   await step(page, testInfo, 'Er ruft Laura Muster an: sie sagt ja zur Ergänzung', async () => {
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await orderHeader(main).button('Antwort erfassen').click()
     const dialog = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await choose(page, dialog.getByLabel('Antwort kam'), 'per Telefon')
     // The brakes keep their yes; the addition waits and says what it costs more than accepted.
@@ -146,7 +147,8 @@ function jobCard(main: Locator, title: string): Locator {
 }
 
 async function addGroup(page: Page, main: Locator, name: string): Promise<void> {
-  await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+  // KAN-1277: «Positionen»'s own button, there whether or not the header names the step.
+  await main.getByTestId('jobs-add').click()
   const dialog = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
   await dialog.getByLabel('Bezeichnung').fill(name)
   await dialog.getByRole('button', { name: 'Hinzufügen' }).click()

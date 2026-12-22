@@ -328,7 +328,8 @@
     "outsideRange": "{{price}} se situe hors de la fourchette habituelle de {{floor}} à {{ceiling}}.",
     "farFrom": {
       "listPrice": "{{price}} s'écarte fortement du prix catalogue ({{reference}}) : plus du triple ou moins du tiers.",
-      "purchasePrice": "{{price}} s'écarte fortement du prix d'achat ({{reference}}) : plus du triple ou moins du tiers."
+      "purchasePrice": "{{price}} s'écarte fortement du prix d'achat ({{reference}}) : plus du triple ou moins du tiers.",
+      "valuation": "{{price}} s'écarte fortement de l'évaluation ({{reference}}) : plus du triple ou moins du tiers."
     },
     "reservedBy": "Ce véhicule est réservé par le contrat {{contract}}. Le contrat conserve son prix.",
     "reservedByUnnamed": "Ce véhicule est réservé par un contrat. Le contrat conserve son prix.",
@@ -428,5 +429,33 @@
       "step": "Ouvrir la publication"
     },
     "none": "Aucun point ouvert. Le véhicule est prêt pour la vente."
+  },
+  "priceInPlace": {
+    "titleSet": "Fixer le prix de vente",
+    "titleChange": "Modifier le prix de vente",
+    "field": "Prix de vente TVA incluse",
+    "save": "Enregistrer le prix de vente",
+    "marginLater": "La marge s'affiche dès que l'achat est comptabilisé.",
+    "compare": {
+      "listPrice": "À titre de comparaison : prix catalogue {{price}}.",
+      "purchasePrice": "À titre de comparaison : prix d'achat {{price}}.",
+      "valuation": "À titre de comparaison : évaluation {{price}}."
+    },
+    "notPositive": "Veuillez saisir un montant supérieur à zéro.",
+    "odd": {
+      "tooHigh": {
+        "listPrice": "Le prix dépasse le triple du prix catalogue ({{reference}}). Une faute de frappe ?",
+        "purchasePrice": "Le prix dépasse le triple du prix d'achat ({{reference}}). Une faute de frappe ?",
+        "valuation": "Le prix dépasse le triple de l'évaluation ({{reference}}). Une faute de frappe ?"
+      },
+      "tooLow": {
+        "listPrice": "Le prix est inférieur au tiers de ce qu'indique le prix catalogue ({{reference}}). Une faute de frappe ?",
+        "purchasePrice": "Le prix est inférieur au tiers de ce qu'indique le prix d'achat ({{reference}}). Une faute de frappe ?",
+        "valuation": "Le prix est inférieur au tiers de ce qu'indique l'évaluation ({{reference}}). Une faute de frappe ?"
+      },
+      "outsideRange": "Le prix se situe hors de la fourchette habituelle de {{floor}} à {{ceiling}}. Une faute de frappe ?"
+    },
+    "confirm": "Oui, le prix est correct",
+    "saveFailed": "Le prix de vente n'a pas pu être enregistré."
   }
 }

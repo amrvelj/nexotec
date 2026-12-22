@@ -752,14 +752,38 @@ def _latest(history: list) -> int | None:
 
 
 def end_year(row: CatalogueTreeVersion) -> int | None:
-    """The year a tree row's version ends, as the catalogue grid shows, filters and sorts it
-    (KAN-1257; Anto, 2026-12-21): its own end, else its generation's (KAN-989); None while it is
-    still produced («Laufend»). Shown on the browse row, never stored: the stored master's
-    `model_year_to` keeps the version's own end only (`to_master`)."""
+    """The year a tree row's version ends: its own end, else its generation's (KAN-989); None
+    while it is still produced («Laufend»). The catalogue grid shows, filters and sorts by it
+    (KAN-1257), and the stored master's `model_year_to` holds it (KAN-1283; Anto, 2026-12-21,
+    option 1): `to_master` for a browsed row, `stored_end_year` for an identified one."""
 
     if row.production_to:
         return row.production_to // 100
     return row.model_production_year_to or None
+
+
+def stored_end_year(db: Session, *, provider_code: str, master: VariantMasterData) -> int | None:
+    """The end year (`end_year`) a stored brand tree holds for a master's FzKey (KAN-1283), found
+    by provider, vehicle type and FzKey — the provider's own key, never the brand's spelling.
+    Identification's answer names the version's own end only, never its generation's: a version
+    whose generation ended reads its year here. One query over the stored trees, never a provider
+    request; None when no stored tree holds the key or the version is still produced."""
+
+    row = db.execute(
+        select(CatalogueTreeVersion.production_to, CatalogueTreeVersion.model_production_year_to)
+        .join(CatalogueTreeSnapshot, CatalogueTreeSnapshot.id == CatalogueTreeVersion.snapshot_id)
+        .where(
+            CatalogueTreeSnapshot.provider_code == provider_code,
+            CatalogueTreeSnapshot.vehicle_kind_code == master.vehicle_kind_code,
+            CatalogueTreeVersion.fz_key == master.fz_key,
+        )
+        .order_by(CatalogueTreeSnapshot.fetched_at.desc().nulls_last())
+        .limit(1)
+    ).first()
+    if row is None:
+        return None
+    production_to, generation_to = row
+    return production_to // 100 if production_to else (generation_to or None)
 
 
 def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) -> VariantMasterData:
@@ -770,7 +794,7 @@ def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) 
     `vehicle_kind_code` is the asked raw code the code map keys on."""
 
     year_from = row.production_from // 100 if row.production_from else row.model_production_year_from
-    year_to = row.production_to // 100 if row.production_to else None
+    year_to = end_year(row)
     return VariantMasterData(
         fz_key=row.fz_key,
         brand_code=row.brand_nr or "",

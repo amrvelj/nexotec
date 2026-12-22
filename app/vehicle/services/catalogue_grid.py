@@ -73,10 +73,11 @@ def _year(value: Any) -> ColumnElement[int]:
 
 
 # The years the cell shows: the start as `catalogue_tree.to_master` stores it — the version's own
-# (YYYYMM), else its model's first year; the end as `catalogue_tree.end_year` shows it on the row.
+# (YYYYMM), else its model's first year; the end as `catalogue_tree.end_year` gives it, which
+# `to_master` stores (KAN-1283).
 PRODUCTION_FROM = func.coalesce(_year(T.production_from) // 100, _year(T.model_production_year_from), type_=Integer)
 # KAN-1257 (Anto, 2026-12-21): a version with no end of its own ends with its generation (KAN-989),
-# here as in the browse row's cell (`catalogue_tree.end_year`), «Nur aktuelle Modelle» and the year filter.
+# here as in the stored variant (`catalogue_tree.end_year`, KAN-1283), «Nur aktuelle Modelle» and the year filter.
 PRODUCTION_TO = func.coalesce(_year(T.production_to) // 100, _year(T.model_production_year_to), type_=Integer)
 # «Laufend»: no end of its own nor its generation's — still produced. It counts as reaching any
 # year: it ends in every year from this year on, and it sorts as the latest end of all (last

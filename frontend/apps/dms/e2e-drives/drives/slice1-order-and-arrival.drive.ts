@@ -11,6 +11,7 @@
 //     a whole number of kilometres; the order then says the car is here.
 
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo) => {
@@ -58,7 +59,7 @@ test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo)
   const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
 
   await step(page, testInfo, 'Das Fahrzeug kommt: «-5» Kilometer werden nicht angenommen', async () => {
-    await page.getByRole('main').getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await orderHeader(page.getByRole('main')).button('Fahrzeug ist da').click()
     await arrival.getByLabel('Kilometerstand').fill('-5')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
     await expect(arrival.getByText('Nur ganze Kilometer ab 0')).toBeVisible()
@@ -74,7 +75,7 @@ test('Ein Auftrag entsteht, und das Fahrzeug ist da', async ({ page }, testInfo)
     const main = page.getByRole('main')
     const badge = main.getByText('Fahrzeug ist da', { exact: true }).locator('xpath=self::*[not(ancestor::button)]')
     await expect(badge).toBeVisible()
-    await expect(main.getByRole('button', { name: 'Fahrzeug ist da' })).toBeDisabled()
+    await expect(orderHeader(main).button('Fahrzeug ist da')).toBeDisabled()
   })
 
   await step(page, testInfo, 'Die Annahme zeigt den Kilometerstand und den Parkplatz', async () => {

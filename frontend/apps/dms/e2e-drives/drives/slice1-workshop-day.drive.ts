@@ -26,6 +26,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -41,7 +42,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
   // The badges under the order's title: the order's state, then the workshop's.
   const badges = main.getByText(`${vin} · Laura Muster`, { exact: true }).locator('xpath=../following-sibling::div[1]')
   // KAN-1173: the header's one filled button, the step that is due.
-  const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+  const mainButton = orderHeader(main).dueStep
   let orderNumber = ''
   let orderTotal = ''
 
@@ -71,7 +72,9 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
   })
 
   await step(page, testInfo, `Er legt die Gruppe «${PACKAGE}» an`, async () => {
-    await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+    // KAN-1277: a new order's due step is its first group (KAN-950); «Positionen» names it too.
+    await expect(orderHeader(main).dueStep).toHaveText('Gruppe hinzufügen')
+    await orderHeader(main).dueStep.click()
     const dialog = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
     await dialog.getByLabel('Bezeichnung').fill(PACKAGE)
     await dialog.getByRole('button', { name: 'Hinzufügen' }).click()
@@ -126,7 +129,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
     await expect(arrival).toBeHidden()
     await expect(badges.getByText('Fahrzeug ist da', { exact: true })).toBeVisible()
-    await expect(main.getByRole('button', { name: 'Fahrzeug ist da' })).toBeDisabled()
+    await expect(orderHeader(main).button('Fahrzeug ist da')).toBeDisabled()
   })
 
   await step(phone, testInfo, 'Der Techniker meldet sich am Handy an', async () => {
@@ -203,6 +206,7 @@ test('Ein Werkstatttag: vom Auftrag bis «Rechnungsbereit»', async ({ page, pho
 
   await step(page, testInfo, 'Er setzt «Rechnungsbereit»: das Paket ist gespeichert und zeigt das Total des Auftrags', async () => {
     // KAN-1173: the header's «Rechnungsbereit» runs the tab's button.
+    await expect(mainButton).toHaveText('Rechnungsbereit')
     await mainButton.click()
     const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
     await expect(confirm.getByText(`Das Paket über ${orderTotal} wird erstellt.`, { exact: false })).toBeVisible()
