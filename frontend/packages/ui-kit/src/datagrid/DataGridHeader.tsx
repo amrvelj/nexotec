@@ -17,6 +17,11 @@ export const PINNED_HEADING_Z = 3;
 /** A filter sign's layer: above its own heading's text, below every pinned heading, so the sign of
  * a column scrolled under a pinned one never covers it or takes its click (review of 5fd8fa1). */
 export const FILTER_SIGN_Z = 1;
+/** A heading's resize strip's layer (KAN-1297): above the next heading's filter sign, whose left
+ * edge it overlaps by 3px, and below every pinned heading, so the strip of a column scrolled under
+ * a pinned one never covers it or takes its pointer. A pinned heading's own strip lies inside that
+ * heading's layer and stays above what scrolls under it. Was `z-index: 4` in datagrid.css. */
+export const RESIZE_STRIP_Z = 2;
 
 /** The headings' filter signs (ADR-377 (2); KAN-1204, UIR-01 PR 3d). */
 export interface HeadingFilters {
@@ -329,6 +334,7 @@ function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void })
   return (
     <div
       className="dg-resize-handle"
+      style={{ zIndex: RESIZE_STRIP_Z }}
       aria-hidden="true"
       onMouseDown={onMouseDown}
       onClick={(e) => e.stopPropagation()} // a resize drag's own trailing click must not also toggle sort
