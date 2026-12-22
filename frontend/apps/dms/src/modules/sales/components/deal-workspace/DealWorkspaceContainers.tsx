@@ -448,6 +448,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
 export function DealTradeInContainer<D extends SalesPricedDealRead>({
   ownerType,
   deal,
+  patch,
   save,
 }: DealContainerProps<D>) {
   const { t } = useTranslation()
@@ -480,6 +481,15 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
     enabled: tradeInValuationId != null,
   })
 
+  // KAN-1260: the valuation stays in its own contact's name when the offer's customer is another
+  // (the partner's car, say); the card says so. Read from the valuation, so it follows a later
+  // change of the customer.
+  const valuationContact = tradeInValuationQuery.data
+  const valuationOfOtherContact =
+    ownerType === 'offer' && deal.tradeInValuationId && deal.contactId && valuationContact?.contactId && valuationContact.contactId !== deal.contactId
+      ? (valuationContact.contactLabel ?? null)
+      : null
+
   const openTradeInConfigurator = () =>
     overlay.push({
       key: `configurator-${ownerType}-trade-in`,
@@ -509,6 +519,12 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
       if (!updated) return
       valuationKey.renew()
       setTradeInConfiguration(null)
+      // KAN-1260 (Anto, 22.12.2026): an offer without a customer takes the valuation's; one that
+      // has a customer keeps its own. It is the contact card's own save, with its checks (a
+      // merged or do-not-contact contact is refused there, and the page says so).
+      if (ownerType === 'offer' && !updated.contactId && valuation.contactId) {
+        void patch({ contactId: valuation.contactId }).catch(reportedByHost)
+      }
     } catch (err) {
       // KAN-584 — the refusal's own reason (`trade_in_valuation_names_no_car`, a live
       // contract, …) through the one helper; the screen's sentence only as its fallback.
@@ -589,6 +605,11 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             <Text size="xs" c="dimmed">
               {t('offerWorkspace.tradeIn.fromExistingValuation')}
             </Text>
+          )}
+          {valuationOfOtherContact && (
+            <Alert color="yellow" variant="light" p="xs" data-testid="trade-in-other-contact">
+              {t('offerWorkspace.tradeIn.valuationOtherContact', { name: valuationOfOtherContact })}
+            </Alert>
           )}
         </Stack>
       ) : tradeInMode ? (

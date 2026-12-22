@@ -4,6 +4,12 @@
     "required": "Obligatoire",
     "optional": "Facultatif"
   },
+  "part": {
+    "rowLabel": "Parties de l’offre, dans l’ordre de votre choix",
+    "open": "à faire",
+    "done": "fait",
+    "optional": "Facultatif"
+  },
   "contact": {
     "emptyHint": "Aucun contact présélectionné — une offre porte le nom qui sera signé.",
     "emptyHintContract": "Pas encore d’acheteur — un contrat n’est confirmé qu’avec le contact qui le signe.",
@@ -55,6 +61,7 @@
   "tradeIn": {
     "value": "Offre de reprise",
     "fromExistingValuation": "Reprise d'une évaluation existante",
+    "valuationOtherContact": "L’évaluation est au nom de {{name}} et le reste, p. ex. le véhicule de la partenaire.",
     "vinLabel": "VIN",
     "vinPlaceholder": "p. ex. WVWZZZ1KZAW123456",
     "vinOrChassisNeedsConfiguration": "VIN non valide. S’il s’agit d’un véhicule doté d’un numéro de châssis au lieu d’un VIN (première mise en circulation avant 1981), saisissez-le via «Identifier et évaluer».",

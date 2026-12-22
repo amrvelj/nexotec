@@ -4,6 +4,12 @@
     "required": "Required",
     "optional": "Optional"
   },
+  "part": {
+    "rowLabel": "Parts of the offer, in any order",
+    "open": "open",
+    "done": "done",
+    "optional": "Optional"
+  },
   "contact": {
     "emptyHint": "No contact preselected — an offer carries the name that gets signed.",
     "emptyHintContract": "No buyer yet — a contract is confirmed only with the contact who signs it.",
@@ -55,6 +61,7 @@
   "tradeIn": {
     "value": "Trade-in offer",
     "fromExistingValuation": "Taken from an existing valuation",
+    "valuationOtherContact": "The valuation is in {{name}}'s name and stays so, e.g. the partner's car.",
     "vinLabel": "VIN",
     "vinPlaceholder": "e.g. WVWZZZ1KZAW123456",
     "vinOrChassisNeedsConfiguration": "Not a valid VIN. If the car has a chassis number instead of a VIN (first registered before 1981), record it through «Identify and value».",

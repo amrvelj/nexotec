@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, within } from '@testing-library/react'
+import { waitFor, within } from '@testing-library/react'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
@@ -90,8 +90,16 @@ function renderWorkspace() {
 
 // OverviewCard: outer card > [title row > [label, badge], children] — two
 // hops from the title text reach the card that holds the trade-in value.
-const tradeInCard = async () =>
-  (await screen.findByText(i18n.t('offerContainers.tradeIn'))).parentElement!.parentElement!
+// KAN-1260: the tile row above the cards names «Eintauschfahrzeug» too, so the title is looked up
+// inside the page's trade-in part.
+const tradeInCard = async () => {
+  const part = await waitFor(() => {
+    const element = document.querySelector<HTMLElement>('[data-offer-part="trade_in"]')
+    expect(element).not.toBeNull()
+    return element!
+  })
+  return within(part).getByText(i18n.t('offerContainers.tradeIn')).parentElement!.parentElement!
+}
 
 describe('OfferWorkspace — the trade-in value carries its source (KAN-101)', () => {
   it('marks a manual valuation as manual next to the trade-in value', async () => {

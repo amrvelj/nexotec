@@ -28,7 +28,7 @@ function shown(element: HTMLElement, container: ParentNode): boolean {
  * when it opens: the element its content marks `data-autofocus` (Mantine's
  * own convention, which its Modal's focus trap honours), else its first
  * field — not a field hint's icon beside its label — else its first
- * tabbable element: a choice such as the contact-type tiles, or a
+ * tabbable element: a choice such as the contact type's choice, or a
  * confirmation's first button.
  * `skip` leaves out the chrome around the content (a dialog's header with
  * its close button): the close button is never where a dialog starts, but

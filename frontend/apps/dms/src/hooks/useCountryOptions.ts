@@ -29,7 +29,7 @@ export function useCountryOptions(): {
   const query = useQuery({
     queryKey: ['reference-data', 'country', 'active'],
     // ~250 rows; it changes essentially never — one long-lived cache entry,
-    // shared by the create wizard and every contact detail screen.
+    // shared by the create form and every contact detail screen.
     queryFn: () => fetchActiveReferenceValues('country'),
     staleTime: 60 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,

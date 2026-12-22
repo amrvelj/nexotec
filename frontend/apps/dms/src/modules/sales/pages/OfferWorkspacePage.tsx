@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type ReactElement } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Loader, Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb } from '@nexotec/ui-kit'
+import { ProcessParts, RowMenu, StickyActionFooter, OverlayContent, useOverlay, useSetBreadcrumb, type ProcessPart, type ProcessPartState, type ProcessWords } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { OfferGenerateReviewModal } from '../components/OfferGenerateReviewModal'
 import {
@@ -23,6 +23,7 @@ import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
 import type { SalesOfferRead } from '../../../api/types'
 import { apiRefusalText } from '../../../utils/apiRefusal'
+import { formatCurrencyChf } from '../../../utils/format'
 import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChangedBanner'
 
 /**
@@ -34,6 +35,10 @@ import { VehicleChangedBanner } from '../components/deal-workspace/InventoryChan
  * (App.tsx routes both to the same URL — this page renders only while
  * editable).
  */
+// The parts the tile row shows, in the cards' order (KAN-1260).
+const OFFER_PARTS = ['contact', 'vehicle', 'pricing', 'trade_in'] as const
+type OfferPartId = (typeof OFFER_PARTS)[number]
+
 export function OfferWorkspacePage() {
   const { id } = useParams<{ id: string }>()
   if (!id) return null
@@ -206,17 +211,48 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   const saving = editPending
   // The parts still missing: grey «Noch offen: …» while not ready, red «Es fehlt noch: …» once
   // «Offerte generieren» was pressed too early (the ticket's design, 21.12.2026).
-  const missingParts = missing.map((m) => t(`offerContainers.${m.id === 'trade_in' ? 'tradeIn' : m.id}`)).join(', ')
-  const openWords = missing.length > 0 ? `${t('offerWorkspace.stillOpen')}: ${missingParts}` : null
-  const missingWords = missing.length > 0 ? `${t('offerWorkspace.missing')}: ${missingParts}` : null
-  const notReady: { words: string; pressedWords?: string; part: string | null } | null =
+  const partName = (id: string) => t(`offerContainers.${id === 'trade_in' ? 'tradeIn' : id}`)
+  // ADR-380 (2), KAN-1260: where a part stands, from the server's own container state — done once
+  // complete; else open when it holds «Offerte generieren» back, and «Freiwillig» when it may be
+  // left out (the trade-in; Anto, 22.12.2026). A done tile says what was chosen.
+  const partTile = (id: OfferPartId): ProcessPart => {
+    const container = (offer.containers ?? []).find((c) => c.id === id)
+    const state: ProcessPartState = container?.status === 'complete' ? 'done' : container?.requirement === 'required' ? 'open' : 'optional'
+    const chosen: Record<OfferPartId, string | null | undefined> = {
+      contact: offer.contactLabel,
+      vehicle: offer.vehicleLabel ?? offer.configurationLabel,
+      pricing: offer.grossPrice != null ? formatCurrencyChf(Number(offer.grossPrice)) : null,
+      trade_in: offer.tradeInLabel,
+    }
+    const detail = state === 'done' ? chosen[id] : state === 'optional' ? t('offerWorkspace.part.optional') : null
+    return { id, label: partName(id), state, stateLabel: t(`offerWorkspace.part.${state}`), detail: detail ?? undefined, onSelect: () => goToPart(id) }
+  }
+  // Each open part is a link that takes the user to it (KAN-1260, criterion 2).
+  const partLinks = (lead: string): ReactElement => (
+    <span data-testid="offer-open-parts">
+      {lead}:{' '}
+      {missing.map((m, index) => (
+        <Fragment key={m.id}>
+          {index > 0 && ', '}
+          <Anchor component="button" type="button" inherit underline="always" onClick={() => goToPart(m.id)}>
+            {partName(m.id)}
+          </Anchor>
+        </Fragment>
+      ))}
+    </span>
+  )
+  const openWords = missing.length > 0 ? partLinks(t('offerWorkspace.stillOpen')) : null
+  const missingWords = missing.length > 0 ? partLinks(t('offerWorkspace.missing')) : null
+  const withLead = (lead: string, words: ReactElement | null): ReactElement | string =>
+    words ? <span>{lead} {words}</span> : lead
+  const notReady: { words: ProcessWords; pressedWords?: ProcessWords; part: string | null } | null =
     liveContractText != null
       ? { words: liveContractText, part: 'live-contract' }
       : selectedContact?.lifecycleStatus === 'do_not_contact'
         ? {
             // The parts still missing are said too: settling the buyer does not hide them.
-            words: [t('offerWorkspace.continueDisabled.doNotContact'), openWords].filter(Boolean).join(' '),
-            pressedWords: [t('offerWorkspace.continueDisabled.doNotContact'), missingWords].filter(Boolean).join(' '),
+            words: withLead(t('offerWorkspace.continueDisabled.doNotContact'), openWords),
+            pressedWords: withLead(t('offerWorkspace.continueDisabled.doNotContact'), missingWords),
             part: 'contact',
           }
         : openWords && missingWords
@@ -334,6 +370,10 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
           <DealOwnerSelect deal={offer} disabled={readOnly} onChange={(ownerUserId) => patchOffer({ ownerUserId })} />
         </LockedWhile>
 
+        {/* ADR-380 (2), KAN-1260 (Anto, 22.12.2026): the parts at a glance, in the cards' order —
+            each shows whether it is open or done and jumps to its card. Leasing is no part. */}
+        <ProcessParts label={t('offerWorkspace.part.rowLabel')} parts={OFFER_PARTS.map(partTile)} />
+
         <div data-offer-part="contact" tabIndex={-1}>
           <DealContactContainer ownerType="offer" deal={offer} patch={patchOffer} onOpenContact={openContactOverlay} readOnly={readOnly} />
         </div>
@@ -345,7 +385,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
         </div>
         <LockedWhile readOnly={readOnly}>
           <Stack gap="lg">
-            <DealTradeInContainer {...containerProps} />
+            <div data-offer-part="trade_in" tabIndex={-1}>
+              <DealTradeInContainer {...containerProps} />
+            </div>
 
             {/* Leasing — S-D03 (KAN-943: the container the pending contract shares). */}
             <div data-offer-part="leasing" tabIndex={-1}>
