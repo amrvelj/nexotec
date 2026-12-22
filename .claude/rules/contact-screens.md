@@ -43,8 +43,8 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   `apiRefusalText`) and its four translations (the raising context's shard, `ui-i18n.md`) — `apiRefusal.test.ts` and
   `tests/test_frontend_knows_backend_refusals.py` fail otherwise. The merge and link surfaces
   (`MergeContactModal`, `shared/partyAllocationRefusal.ts`) map their own reasons first.
-- **Ruled, not built (ADR-380 (13)):** the short create form has the salutation at the top, not under
-  «Weitere Angaben» (KAN-1206).
+- **The salutation is the create form's first field** (ADR-380 (13), KAN-1206): a person's only, before the
+  correspondence language, wherever `ContactCreateFlow` opens.
 - **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer and the
   workshop order's parties (`aftersales/components/ContactChooseDialog.tsx`): number, name, postal code and locality
   per row; «Keine Treffer» only once a search answered; its create path opens the Contacts module's own
