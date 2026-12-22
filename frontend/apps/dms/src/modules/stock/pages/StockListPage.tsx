@@ -305,7 +305,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockLifecycleBadge status={row.original.lifecycleStatus} label={translatedStockLifecycleLabel(t, row.original.lifecycleStatus)} />
         ),
-        meta: { width: 112 },
+        meta: { width: 132 },
       },
       {
         id: 'reservationState',
@@ -320,7 +320,7 @@ export function StockListPage() {
         id: 'locationLabel',
         header: t('stockList.columns.location'),
         cell: ({ row }) => row.original.locationLabel ?? '—',
-        meta: { width: 96 },
+        meta: { width: 116 },
       },
       // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
       // to today, or to the day the car left stock; «—» for a pipeline car.
@@ -337,7 +337,7 @@ export function StockListPage() {
           ) : (
             '—'
           ),
-        meta: { align: 'right', width: 108 },
+        meta: { align: 'right', width: 128 },
       },
       {
         id: 'effectivePrice',
@@ -543,6 +543,8 @@ export function StockListPage() {
             {
               ...column,
               header: t('stockList.customerView.price'),
+              // Its heading is longer than the seller's «Effektivpreis».
+              meta: { ...column.meta, width: 196 },
               cell: ({ row }) =>
                 row.original.effectivePrice != null
                   ? formatCurrencyChf(Number(row.original.effectivePrice))

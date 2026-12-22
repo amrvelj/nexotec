@@ -60,18 +60,28 @@ async function automaticShown(page: Page): Promise<string[]> {
   return AUTOMATIC.filter((label) => headings.some((h) => h.trim().startsWith(label)))
 }
 
-/** Every heading and cell of the grid whose text is cut (wider than its box), by column. */
+/** Every heading and cell of the grid whose content does not fit its box, by its text. A cell
+ * clips (`overflow: hidden`), so its text is wider than it; a heading paints over its neighbour
+ * (`overflow: visible`), so its label and sort sign are measured against its own edges. */
 async function cut(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = []
-    for (const el of Array.from(document.querySelectorAll('[role="columnheader"], [role="cell"]'))) {
-      const box = el as HTMLElement
+    for (const box of Array.from(document.querySelectorAll<HTMLElement>('[role="columnheader"], [role="cell"]'))) {
+      const text = (box.textContent ?? '').trim()
+      // A cell without text (the row menu's, the selection's) holds no value to cut.
+      if (!text) continue
       const inner = Array.from(box.querySelectorAll<HTMLElement>('*')).concat(box)
-      if (inner.some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')) {
-        const text = (box.textContent ?? '').trim()
-        // A cell without text (the row menu's, a resize strip) holds no value to cut.
-        if (text) out.push(text.slice(0, 40))
+      let overflows = inner.some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')
+      if (box.getAttribute('role') === 'columnheader') {
+        const edge = box.getBoundingClientRect()
+        overflows ||= inner
+          .filter((e) => e !== box && getComputedStyle(e).position !== 'absolute' && e.getBoundingClientRect().width > 0)
+          .some((e) => {
+            const r = e.getBoundingClientRect()
+            return r.right > edge.right + 0.5 || r.left < edge.left - 0.5
+          })
       }
+      if (overflows) out.push(text.slice(0, 40))
     }
     return out
   })
@@ -120,6 +130,9 @@ test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page
   await page.getByRole('switch', { name: /Kennzahlen/ }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('group', { name: 'Kennzahlen' })).toHaveCount(0)
+  // The menu has closed (its fade included) before the screenshot.
+  await expect(page.getByRole('switch', { name: /Kennzahlen/ })).toBeHidden()
+  await page.waitForTimeout(400)
   await shot(page, 'kan1205-stock-list-figures-folded-1600')
 
   await page.getByRole('button', { name: 'Kundenansicht', exact: true }).click()
