@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { GridFilterPanelLabels, HeadingFilters } from '@nexotec/ui-kit'
+import type { DataGridLabels, GridFilterPanelLabels, HeadingFilters } from '@nexotec/ui-kit'
 
 /**
  * «Filter»'s field list (`GridFilterPanel`) in the user's UI language (ADR-377 (2), KAN-1204 PR 3d):
@@ -26,6 +26,18 @@ export function useHeadingFilterLabels(): HeadingFilters['labels'] {
       open: (column: string) => t('common.gridFilter.headingOpen', { column }),
       change: (column: string) => t('common.gridFilter.headingChange', { column }),
     }),
+    [t],
+  )
+}
+
+/** The new grid's footer names its sort, after the count (the drawing's «30 Fahrzeuge, sortiert
+ * nach Standtage ▼»; ADR-377): a list on the new grid adds it to its `DataGrid` labels as it moves
+ * (UIR-02…04), so no list changes before then. */
+export function useGridSortedByLabel(): NonNullable<DataGridLabels['sortedBy']> {
+  const { t } = useTranslation()
+  return useMemo(
+    () => (column: string, direction: 'asc' | 'desc') =>
+      t('common.gridFilter.sortedBy', { column, arrow: direction === 'asc' ? '▲' : '▼' }),
     [t],
   )
 }

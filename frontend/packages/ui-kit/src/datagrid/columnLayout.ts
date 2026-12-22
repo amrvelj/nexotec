@@ -9,6 +9,8 @@
  * wired in.
  */
 
+import type { GridColumnDef, GridColumnMeta } from "./types";
+
 export interface ColumnRegistryEntry {
   id: string;
   /** Plain-string display name for the panel's row — `header` on a
@@ -22,6 +24,9 @@ export interface ColumnRegistryEntry {
    * Re-asserted visible by `resolveColumnLayout` even against a stale
    * saved layout that predates the column becoming locked. */
   locked?: boolean;
+  /** Appears by itself as the width allows (`GridColumnMeta.auto`, ADR-377 (6)): visible by
+   * default, drawn only while it fits; the user's switching it off or on lies on top. */
+  auto?: boolean;
 }
 
 export interface ColumnLayoutState {
@@ -116,4 +121,75 @@ export function togglePinned(layout: ColumnLayoutState, id: string): ColumnLayou
 
 export function resetColumnLayout(registry: ColumnRegistryEntry[]): ColumnLayoutState {
   return defaultColumnLayout(registry);
+}
+
+/** The columns hidden by default: neither visible by default nor automatic. */
+function defaultHidden(registry: ColumnRegistryEntry[]): Set<string> {
+  return new Set(registry.filter((c) => !c.defaultVisible && !c.auto).map((c) => c.id));
+}
+
+/** Whether the user's own choice lies on top of the automatic columns (ADR-377 (6)): a column
+ * switched off that shows by default, or on that does not. Locked columns never count. */
+export function hasOwnColumnChoice(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): boolean {
+  const known = new Set(registry.filter((c) => !c.locked).map((c) => c.id));
+  const own = new Set(layout.hidden.filter((id) => known.has(id)));
+  const base = defaultHidden(registry);
+  return own.size !== base.size || [...own].some((id) => !base.has(id));
+}
+
+/** «Wieder automatisch»: the columns shown and hidden as by default again, order, widths and
+ * pins kept — only the user's on/off choice goes (ADR-377 (6)). */
+export function resetColumnChoice(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): ColumnLayoutState {
+  return { ...layout, hidden: [...defaultHidden(registry)] };
+}
+
+/** One column as `fitAutoColumns` weighs it: its width (a sized one's, else an unsized one's
+ * minimum) and, for an automatic column, its rank (1 first). */
+export interface FitColumn {
+  id: string;
+  width: number;
+  auto?: number;
+}
+
+/**
+ * The automatic columns that do not fit (ADR-377 (6), the drawing's `autoAt`): every other column
+ * is drawn; the automatic ones join by rank while the columns so far still fit in `available`
+ * pixels, and once one does not fit, it and every later-ranked one stay out (no column skips the
+ * queue). `available` unknown (no layout yet): none is left out.
+ */
+export function fitAutoColumns(columns: FitColumn[], available: number | null): Set<string> {
+  const out = new Set<string>();
+  if (available === null) return out;
+  let used = columns.filter((c) => c.auto === undefined).reduce((sum, c) => sum + c.width, 0);
+  const autos = columns.filter((c) => c.auto !== undefined).sort((a, b) => (a.auto ?? 0) - (b.auto ?? 0));
+  let full = false;
+  for (const c of autos) {
+    if (!full && used + c.width <= available) used += c.width;
+    else {
+      full = true;
+      out.add(c.id);
+    }
+  }
+  return out;
+}
+
+/** A column's id as the grid keys it. */
+export function columnIdOf<T>(column: GridColumnDef<T>): string {
+  return String(column.id ?? ("accessorKey" in column ? column.accessorKey : ""));
+}
+
+/** The registry a list's columns make (ADR-060): label, default visibility, locked, automatic —
+ * what `DataGrid`, the column chooser and the preference record share. */
+export function registryFromColumns<T>(columns: GridColumnDef<T>[]): ColumnRegistryEntry[] {
+  return columns.map((c) => {
+    const meta = c.meta as GridColumnMeta<T> | undefined;
+    const id = columnIdOf(c);
+    return {
+      id,
+      label: meta?.columnLabel ?? (typeof c.header === "string" ? c.header : id),
+      defaultVisible: meta?.defaultVisible ?? true,
+      locked: meta?.locked,
+      auto: meta?.auto !== undefined,
+    };
+  });
 }
