@@ -360,12 +360,12 @@ class StornoOutcome:
 def storno_purchase(
     db: Session, *, item: StockItem, data: PurchaseStornoRequest, actor_id: uuid.UUID | None
 ) -> StockItem:
-    """`storno_and_withdraw` for a caller that needs only the car."""
+    """`storno_and_name_listings` for a caller that needs only the car."""
 
-    return storno_and_withdraw(db, item=item, data=data, actor_id=actor_id).item
+    return storno_and_name_listings(db, item=item, data=data, actor_id=actor_id).item
 
 
-def storno_and_withdraw(
+def storno_and_name_listings(
     db: Session, *, item: StockItem, data: PurchaseStornoRequest, actor_id: uuid.UUID | None
 ) -> StornoOutcome:
     """FR-I-05 «Einkauf stornieren» (KAN-146; Anto, 2026-11-05). Reverses a
