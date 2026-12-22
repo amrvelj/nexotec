@@ -59,7 +59,7 @@ import type {
 } from '../../../api/types'
 import { fieldFormatText, refusalText } from '../../../utils/fieldRefusal'
 import { ApiError } from '../../../api/client'
-import { refusedField } from '../../../utils/apiRefusal'
+import { refusedBodyKey } from '../../../utils/apiRefusal'
 
 interface FormValues {
   language: Language
@@ -156,11 +156,10 @@ export interface ContactCreateFlowProps {
   initialRoles?: ContactRole[] | ((contactType: ContactType) => ContactRole[]);
 }
 
-/** The fields in front of «Weitere Angaben» (KAN-1308): a schema refusal naming any other field
- * opens the fold, so what it names is on screen. */
+/** The body fields in front of «Weitere Angaben» (KAN-1308): a schema refusal whose top-level
+ * field is any other (`addresses`, `iban`, `website`, …) opens the fold, so what it names is on screen. */
 const FRONT_FIELDS = new Set([
-  'contactType', 'salutation', 'firstName', 'lastName', 'companyName', 'legalForm', 'taxId',
-  'phones', 'phoneE164', 'phoneType', 'emails', 'emailAddress', 'emailType', 'language', 'roles',
+  'contactType', 'salutation', 'firstName', 'lastName', 'companyName', 'legalForm', 'taxId', 'phones', 'emails', 'language', 'roles',
 ])
 
 /**
@@ -379,7 +378,7 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
     } catch (err) {
       setError(refusalText(t, err, 'contactCreate.errors.createFailed'))
       // The refused field is under «Weitere Angaben»: open it, so the user sees what is named.
-      const field = err instanceof ApiError ? refusedField(err) : null
+      const field = err instanceof ApiError ? refusedBodyKey(err) : null
       if (field && !FRONT_FIELDS.has(field)) setMoreOpen(true)
     } finally {
       setSubmitting(false)
@@ -526,9 +525,8 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
                 <Select label={f('gender')} data={translatedGenderOptions(t)} allowDeselect={false} {...form.getInputProps('gender')} />
               </>
             ) : null}
-            <Select label={t('contactCreate.fields.preferredChannel')} data={translatedPreferredChannelOptions(t)} clearable {...form.getInputProps('preferredChannel')} />
-
             {section('status')}
+            <Select label={t('contactCreate.fields.preferredChannel')} data={translatedPreferredChannelOptions(t)} clearable {...form.getInputProps('preferredChannel')} />
             {holdsCustomer && (
               <Select label={t('contactCreate.fields.lifecycleStatus')} data={translatedLifecycleOptions(t)} {...form.getInputProps('lifecycleStatus')} />
             )}

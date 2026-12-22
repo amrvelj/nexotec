@@ -81,8 +81,15 @@ describe('«Neuer Kontakt» is one page (KAN-1308)', () => {
 
     await userEvent.setup().click(more())
     expect(more()).toHaveAttribute('aria-expanded', 'true')
-    expect(path(container, 'iban')).toBeVisible()
-    expect(path(container, 'title')).toBeVisible()
+    // Inside, the two-step form's order.
+    const inside = ['title', 'birthDate', 'nationality', 'gender', 'preferredChannel', 'lifecycleStatus', 'source', 'marketingConsent', 'paymentTerms', 'creditLimit', 'iban', 'vatRegistered', 'vatStatusConfirmed', 'contactSince', 'nextFollowUp', 'website', 'newsletter', 'tags', 'notes', 'hasAddress']
+      .map((name) => container.querySelector(`[data-path="${name}"]`))
+      .filter((field): field is Element => field !== null)
+    expect(inside.length).toBeGreaterThanOrEqual(18)
+    inside.forEach((field, index) => {
+      expect(field).toBeVisible()
+      if (index > 0) expect(before(inside[index - 1], field)).toBe(true)
+    })
   })
 
   it('a company: name, legal form and UID in front, no salutation; changing the type keeps what was typed', async () => {
@@ -197,14 +204,31 @@ describe('«Weitere Angaben» opens when a refused save names a field inside it 
     return container
   }
 
+  // The `loc` values are the API's own (ContactCreate): a field's validator names the field, an
+  // address row's names the row, a rule over the whole body (the same e-mail twice) names the body.
   it('opens for the IBAN, and says which field', async () => {
     const container = await submitRefused(['body', 'iban'], i18n.t('apiRefusal.fields.iban'))
     await waitFor(() => expect(more()).toHaveAttribute('aria-expanded', 'true'))
     expect(path(container, 'iban')).toBeVisible()
   })
 
+  it('opens for a refused address row (its postal code)', async () => {
+    await submitRefused(['body', 'addresses', 0], i18n.t('apiRefusal.invalid'))
+    await waitFor(() => expect(more()).toHaveAttribute('aria-expanded', 'true'))
+  })
+
   it('stays folded for a field in front', async () => {
     await submitRefused(['body', 'emails', 0, 'emailAddress'], i18n.t('apiRefusal.fields.emailAddress'))
+    expect(more()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('stays folded for a front row\'s own field (its label)', async () => {
+    await submitRefused(['body', 'phones', 0, 'label'], i18n.t('apiRefusal.invalid'))
+    expect(more()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('stays folded when the same e-mail stands twice (the body is refused, no field named)', async () => {
+    await submitRefused(['body'], i18n.t('apiRefusal.invalid'))
     expect(more()).toHaveAttribute('aria-expanded', 'false')
   })
 })

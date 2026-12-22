@@ -13,12 +13,10 @@
   },
   "type": {
     "individual": {
-      "label": "Privatperson",
-      "description": "Eine Privatperson — Name, Geburtsdatum, Nationalität."
+      "label": "Privatperson"
     },
     "business": {
-      "label": "Firma",
-      "description": "Eine Firma — Firmenname, Rechtsform, UID."
+      "label": "Firma"
     }
   },
   "fields": {

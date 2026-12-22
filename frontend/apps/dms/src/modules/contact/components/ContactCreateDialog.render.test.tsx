@@ -39,8 +39,6 @@ const MARKER = /⚠ MISSING I18N KEY/
 // DE/FR/IT translation would ever reproduce verbatim — their presence in a
 // non-English render means a key fell through to the `en` fallback.
 const ENGLISH_ONLY_PHRASES = [
-  en.contactCreate.type.individual.description,
-  en.contactCreate.type.business.description,
   en.contactCreate.fields.correspondenceLanguage,
   en.contactCreate.fields.firstName,
   en.contactCreate.fields.lastName,
@@ -267,7 +265,7 @@ describe('ContactCreateFlow — every string is translated (KAN-48, FR-13)', () 
       'contactCreate.validation.individualNameRequired',
       'contactCreate.validation.contactPointRequired',
       'contactCreate.errors.createFailed',
-      'contactCreate.type.individual.description',
+      'contactCreate.moreDetails',
       'contactCreate.duplicates.heading_one',
       'contactCreate.duplicates.exactMatch',
       'contactCreate.duplicates.openInstead',

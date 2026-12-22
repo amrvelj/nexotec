@@ -40,7 +40,7 @@ export interface WizardProcess {
   onNotReady: () => void;
 }
 
-// The step's first control in document order: a field, or a choice (the type tiles).
+// The step's first control in document order: a field, or a choice (a step of tiles).
 const FIRST_FIELD = [
   'input:not([type="hidden"]):not([disabled])',
   "select:not([disabled])",
