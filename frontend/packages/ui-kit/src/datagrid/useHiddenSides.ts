@@ -29,3 +29,23 @@ export function useHiddenSides(scrollRef: RefObject<HTMLDivElement | null>) {
   }, [measureHiddenSides, scrollRef]);
   return { hiddenSides, measureHiddenSides };
 }
+
+/** The grid's own width, in steps of 20 px (the drawing's `autoAt` steps), for the automatic
+ * columns (ADR-377 (6)); `null` until laid out (jsdom never is), when every column is drawn. */
+export function useAvailableWidth(scrollRef: RefObject<HTMLDivElement | null>, enabled: boolean): number | null {
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = scrollRef.current;
+    // Measured only on a grid with automatic columns: no other grid pays a render per 20 px.
+    if (!enabled || !element || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const w = element.clientWidth;
+      setWidth(w > 0 ? Math.floor(w / 20) * 20 : null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [scrollRef, enabled]);
+  return enabled ? width : null;
+}

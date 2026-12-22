@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultColumnLayout,
+  fitAutoColumns,
+  hasOwnColumnChoice,
+  registryFromColumns,
+  resetColumnChoice,
   reorderColumn,
   resizeColumn,
   resolveColumnLayout,
@@ -99,3 +103,82 @@ describe('togglePinned', () => {
     expect(unpinned.pinnedLeft).not.toContain('name')
   })
 })
+
+describe("automatic columns (ADR-377 (6), KAN-1204 PR 4b)", () => {
+  const cols = [
+    { id: "nr", width: 80 },
+    { id: "name", width: 200 },
+    { id: "colour", width: 100, auto: 2 },
+    { id: "gear", width: 70, auto: 3 },
+    { id: "km", width: 90, auto: 1 },
+  ];
+
+  it("joins the automatic columns by rank while they fit; the others are always drawn", () => {
+    expect([...fitAutoColumns(cols, 1000)]).toEqual([]);
+    // 280 fixed + km 90 = 370; + colour 100 = 470; gear 70 would make 540.
+    expect([...fitAutoColumns(cols, 500)].sort()).toEqual(["gear"]);
+    expect([...fitAutoColumns(cols, 300)].sort()).toEqual(["colour", "gear", "km"]);
+  });
+
+  it("never lets a later rank skip past one that did not fit", () => {
+    // km (90) fits in 380, colour (100) does not; gear (70) would fit but stays out behind it.
+    expect([...fitAutoColumns(cols, 380)].sort()).toEqual(["colour", "gear"]);
+  });
+
+  it("draws every column while the width is unknown", () => {
+    expect(fitAutoColumns(cols, null).size).toBe(0);
+  });
+
+  const registry: ColumnRegistryEntry[] = [
+    { id: "nr", label: "Nr.", defaultVisible: true, locked: true },
+    { id: "colour", label: "Farbe", defaultVisible: true, auto: true },
+    { id: "seller", label: "Gekauft von", defaultVisible: false },
+  ];
+
+  it("the user's own choice: a column switched off or on against the defaults, «Wieder automatisch» drops it", () => {
+    const base = defaultColumnLayout(registry);
+    expect(base.hidden).toEqual(["seller"]);
+    expect(hasOwnColumnChoice(registry, base)).toBe(false);
+    const off = toggleColumnVisibility(base, "colour", false);
+    expect(hasOwnColumnChoice(registry, off)).toBe(true);
+    const on = toggleColumnVisibility(base, "seller", false);
+    expect(hasOwnColumnChoice(registry, on)).toBe(true);
+    const moved = { ...off, widths: { colour: 120 }, order: ["colour", "nr", "seller"] };
+    expect(resetColumnChoice(registry, moved)).toEqual({ ...moved, hidden: ["seller"], shown: [] });
+    expect(hasOwnColumnChoice(registry, resetColumnChoice(registry, moved))).toBe(false);
+  });
+
+  it("an automatic column switched off and on again is pinned on; «Wieder automatisch» unpins it (Anto, 22.12.2026)", () => {
+    const base = defaultColumnLayout(registry);
+    const off = toggleColumnVisibility(base, "colour", false, true);
+    expect([off.hidden, off.shown]).toEqual([["seller", "colour"], []]);
+    const pinned = toggleColumnVisibility(off, "colour", false, true);
+    expect([pinned.hidden, pinned.shown]).toEqual([["seller"], ["colour"]]);
+    expect(hasOwnColumnChoice(registry, pinned)).toBe(true);
+    const reset = resetColumnChoice(registry, pinned);
+    expect([reset.hidden, reset.shown]).toEqual([["seller"], []]);
+    expect(hasOwnColumnChoice(registry, reset)).toBe(false);
+    // A column that is not automatic gains no pin, and a layout saved before keeps its shape.
+    expect("shown" in toggleColumnVisibility(base, "seller", false)).toBe(false);
+  });
+
+  it("an automatic column is shown by default even if marked not visible by default: one reading for the defaults and «Wieder automatisch»", () => {
+    const reg: ColumnRegistryEntry[] = [{ id: "colour", label: "Farbe", defaultVisible: false, auto: true }];
+    expect(defaultColumnLayout(reg).hidden).toEqual([]);
+    expect(hasOwnColumnChoice(reg, defaultColumnLayout(reg))).toBe(false);
+  });
+
+  it("registryFromColumns carries a column's automatic rank as `auto`", () => {
+    expect(
+      registryFromColumns([
+        { id: "nr", header: "Nr.", meta: { locked: true } },
+        { id: "colour", header: "Farbe", meta: { auto: 2 } },
+        { id: "seller", header: "Gekauft von", meta: { defaultVisible: false } },
+      ]),
+    ).toEqual([
+      { id: "nr", label: "Nr.", defaultVisible: true, locked: true },
+      { id: "colour", label: "Farbe", defaultVisible: true, locked: undefined, auto: true },
+      { id: "seller", label: "Gekauft von", defaultVisible: false, locked: undefined },
+    ]);
+  });
+});

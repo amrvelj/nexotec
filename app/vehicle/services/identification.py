@@ -80,6 +80,7 @@ from app.vehicle.services.identification_common import (
     _merge_candidates,
     _store_variants,
     _typenschein_result,
+    ensure_generation_tree,
 )
 from app.vehicle.services.identification_registered import (
     _built_vehicles_result,
@@ -161,7 +162,10 @@ def _identify_werkscode(
     )
     live: list[ModelVariant] = []
     if answer.answered and answer.provider_code is not None:
-        live = _store_variants(db, provider_code=answer.provider_code, masters=list(answer.value))
+        live = _store_variants(
+            db, tenant_id=tenant_id, actor_id=actor_id, provider_code=answer.provider_code,
+            masters=list(answer.value),
+        )
     stored = list(
         db.scalars(
             select(ModelVariant).where(ModelVariant.werkscode == werkscode).order_by(TextSortKey(ModelVariant.name), ModelVariant.id)
@@ -249,6 +253,9 @@ def propose_best_match(
     # visit links its Typenscheine and fills only NULL fields (KAN-83), so a
     # variant mirrored before KAN-42 gets its links here (KAN-190) — no
     # backfill ever asks a provider for them (KAN-485).
+    ensure_generation_tree(
+        db, tenant_id=tenant_id, actor_id=actor_id, provider_code=provider_code, masters=[result.vehicle]
+    )
     variant = upsert_model_variant(db, provider_code=provider_code, master=result.vehicle)
     db.commit()
 
