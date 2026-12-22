@@ -82,13 +82,11 @@ def test_the_grid_schema_serves_the_registry(client):
     ]
     # A day's bounds served since UIR-01 PR 3e (KAN-1204); never «Nur leere» on a NOT NULL column.
     assert fields["updatedAt"]["operators"][-6:] == ["on", "before", "after", "atLeast", "atMost", "between"]
+    # KAN-1205 (Anto, 22.12.2026, attended session): the car's facts, availability, money; «Geändert»
+    # left the set, the Kontrollschild shows by itself as the width allows (the list's `meta.auto`).
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
-        "stockNumber", "vehicleLabel", "condition", "lifecycleStatus", "reservationState", "odometerKm",
-        "effectivePrice", "updatedAt",
-        # KAN-739 (Anto, 2026-11-15): «Standort» is visible by default.
-        "locationLabel",
-        # KAN-1129 PR-4b (ADR-361; Anto, 2026-12-11): the Kontrollschild, as on the Vehicles grid.
-        "plate",
+        "stockNumber", "vehicleLabel", "condition", "firstRegistrationDate", "odometerKm", "exteriorColour",
+        "lifecycleStatus", "reservationState", "locationLabel", "daysInStock", "effectivePrice",
     }
 
 

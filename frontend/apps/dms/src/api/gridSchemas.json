@@ -2497,7 +2497,7 @@
         "type": "money"
       },
       {
-        "defaultVisible": true,
+        "defaultVisible": false,
         "field": "updatedAt",
         "labelKey": "stockList.columns.changed",
         "operators": [
@@ -2533,7 +2533,7 @@
         "type": "text"
       },
       {
-        "defaultVisible": true,
+        "defaultVisible": false,
         "field": "plate",
         "labelKey": "stockList.columns.plate",
         "operators": [
@@ -2603,7 +2603,7 @@
         "type": "enum"
       },
       {
-        "defaultVisible": false,
+        "defaultVisible": true,
         "field": "daysInStock",
         "labelKey": "stockList.columns.daysInStock",
         "operators": [
@@ -2793,7 +2793,7 @@
         "type": "text"
       },
       {
-        "defaultVisible": false,
+        "defaultVisible": true,
         "field": "exteriorColour",
         "labelKey": "stockList.columns.exteriorColour",
         "operators": [
@@ -2821,7 +2821,7 @@
         "type": "text"
       },
       {
-        "defaultVisible": false,
+        "defaultVisible": true,
         "field": "firstRegistrationDate",
         "labelKey": "stockList.columns.firstRegistrationDate",
         "operators": [

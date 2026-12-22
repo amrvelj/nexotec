@@ -27,6 +27,7 @@ from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import (
     PurchaseStornoRead,
+    StockFiguresRead,
     StockItemConditionChange,
     StockItemConfigurationAttach,
     StockItemCreateRequest,
@@ -43,6 +44,7 @@ from app.inventory.services.margin import car_margin_at
 from app.inventory.services.stock_grid import (
     DEFAULT_STOCK_ITEM_SORT,
     STOCK_ITEM_COLUMNS,
+    StockPlates,
     names_the_plate,
     read_stock_plates,
     stock_item_columns,
@@ -118,6 +120,30 @@ def _legacy_filters(
     return legacy
 
 
+_SEARCH_IN = (
+    "KAN-1205: where `q` looks — `all` (the default, as described under `q`) or `vehicle`, the car's "
+    "name and colour only («Kundenansicht»: the search finds nothing the screen does not show)."
+)
+
+
+def _parsed_with_plates(
+    db: Session, principal: Principal, filters: list[str], sort: str | None, limit: int, cursor: str | None
+) -> tuple[ListQuery, StockPlates | None]:
+    def parse(columns: Registry) -> ListQuery:
+        return parse_list_query(
+            columns, filters=filters, sort=sort, default_sort=DEFAULT_STOCK_ITEM_SORT, limit=limit, cursor=cursor
+        )
+
+    query = parse(STOCK_ITEM_COLUMNS)
+    # KAN-1129 PR-4b: a sort or filter by the Kontrollschild runs on the Betrieb's plates, read once
+    # from Vehicle (plain values) only when the request names it.
+    plates = None
+    if names_the_plate(query):
+        plates = read_stock_plates(db, tenant_id=principal.tenant_id, group_id=principal.group_id)
+        query = parse(stock_item_columns(plates))
+    return query, plates
+
+
 @router.get("/inventory/stock-items", response_model=StockItemPage)
 def list_stock_items(
     q: str | None = Query(
@@ -156,6 +182,7 @@ def list_stock_items(
     sort: str | None = Query(
         default=None, description="Any grid-schema field that sorts, e.g. 'listPrice:asc,updatedAt:desc'"
     ),
+    search_in: stock_list.SearchIn = Query(default="all", alias="searchIn", description=_SEARCH_IN),
     limit: int = Query(default=settings.pagination_default_limit, ge=1, le=settings.pagination_max_limit),
     cursor: str | None = Query(default=None),
     updated_since: UpdatedSince = None,
@@ -164,18 +191,7 @@ def list_stock_items(
 ):
     filters = [*_legacy_filters(lifecycle_status, condition, lifecycle_status_not, condition_not), *(filter or [])]
 
-    def parse(columns: Registry) -> ListQuery:
-        return parse_list_query(
-            columns, filters=filters, sort=sort, default_sort=DEFAULT_STOCK_ITEM_SORT, limit=limit, cursor=cursor
-        )
-
-    query = parse(STOCK_ITEM_COLUMNS)
-    # KAN-1129 PR-4b: a sort or filter by the Kontrollschild runs on the Betrieb's plates, read once
-    # from Vehicle (plain values) only when the request names it.
-    plates = None
-    if names_the_plate(query):
-        plates = read_stock_plates(db, tenant_id=principal.tenant_id, group_id=principal.group_id)
-        query = parse(stock_item_columns(plates))
+    query, plates = _parsed_with_plates(db, principal, filters, sort, limit, cursor)
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
         db,
         tenant_id=principal.tenant_id,
@@ -184,12 +200,44 @@ def list_stock_items(
         query=query,
         updated_since=updated_since,
         plates=plates,
+        search_in=search_in,
     )
     return StockItemPage(
         items=_stock_item_reads(db, list(rows), group_id=principal.group_id),
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
+    )
+
+
+@router.get("/inventory/stock-items/figures", response_model=StockFiguresRead)
+def get_stock_figures(
+    q: str | None = Query(default=None, description="As on the list: the same free text."),
+    filter: list[str] | None = Query(default=None, description="As on the list: the same predicates."),
+    search_in: stock_list.SearchIn = Query(default="all", alias="searchIn", description=_SEARCH_IN),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """KAN-1205 (UIR-02; Anto, 22.12.2026): the key figures above the stock list — the cars the list
+    holds with the same search and filters, counted and summed, never a page of them. Reads nothing
+    it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is."""
+
+    query, plates = _parsed_with_plates(db, principal, list(filter or []), None, 1, None)
+    figures = stock_list.stock_figures(
+        db,
+        tenant_id=principal.tenant_id,
+        group_id=principal.group_id,
+        q=q,
+        query=query,
+        plates=plates,
+        search_in=search_in,
+    )
+    return StockFiguresRead(
+        vehicles=figures.vehicles,
+        stock_value=figures.stock_value,
+        prices=figures.prices,
+        average_days_in_stock=figures.average_days_in_stock,
+        over_red_days=figures.over_red_days,
     )
 
 
