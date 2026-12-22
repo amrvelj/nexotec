@@ -16,6 +16,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -106,20 +107,20 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
   })
 
   await step(page, testInfo, 'Laura Muster sagt ja, das Fahrzeug kommt: ein zweites Mal kann es nicht ankommen', async () => {
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await orderHeader(main).button('Antwort erfassen').click()
     const answer = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await answer.getByLabel(`Antwort zu «${PACKAGE}»`).click()
     await page.getByRole('option', { name: 'Angenommen', exact: true }).click()
     await answer.getByRole('button', { name: 'Speichern' }).click()
     await expect(answer).toBeHidden()
-    await main.getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await orderHeader(main).button('Fahrzeug ist da').click()
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
     await expect(arrival).toBeHidden()
     await expect(badges.getByText('Fahrzeug ist da', { exact: true })).toBeVisible()
     // Check 23: a car that is here is not received a second time.
-    await expect(main.getByRole('button', { name: 'Fahrzeug ist da' })).toBeDisabled()
+    await expect(orderHeader(main).button('Fahrzeug ist da')).toBeDisabled()
     // Check 35: the reasons resolved are gone, the one left stays.
     await expect(stops.getByText('Die Arbeit ist nicht fertig.')).toBeVisible()
     await expect(stops.getByText('Keine Gruppe ist angenommen.')).toHaveCount(0)
@@ -137,7 +138,7 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await expect(badges.getByText('Arbeit erledigt', { exact: true })).toBeVisible()
     // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
     // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
-    const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+    const mainButton = orderHeader(main).dueStep
     await expect(mainButton).toHaveText('Qualitätskontrolle')
     await mainButton.click()
     const check = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
@@ -168,7 +169,8 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
 })
 
 async function addPackage(page: Page, main: Locator): Promise<void> {
-  await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+  // KAN-1277: «Positionen»'s own button, there whether or not the header names the step.
+  await main.getByTestId('jobs-add').click()
   const group = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
   await group.getByLabel('Bezeichnung').fill(PACKAGE)
   await group.getByRole('button', { name: 'Hinzufügen' }).click()

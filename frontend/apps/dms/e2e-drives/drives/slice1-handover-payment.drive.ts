@@ -18,6 +18,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -95,14 +96,14 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   })
 
   await step(page, testInfo, 'Sie sagt am Schalter ja, und das Fahrzeug kommt mit 42180 km', async () => {
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await orderHeader(main).button('Antwort erfassen').click()
     const answer = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await answer.getByLabel(`Antwort zu «${PACKAGE}»`).click()
     await page.getByRole('option', { name: 'Angenommen', exact: true }).click()
     await answer.getByRole('button', { name: 'Speichern' }).click()
     await expect(answer).toBeHidden()
     await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
-    await main.getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await orderHeader(main).button('Fahrzeug ist da').click()
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
@@ -129,7 +130,7 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   await step(page, testInfo, 'Er kontrolliert das Fahrzeug: bestanden', async () => {
     // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
     // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
-    const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+    const mainButton = orderHeader(main).dueStep
     await expect(mainButton).toHaveText('Qualitätskontrolle')
     await mainButton.click()
     const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
@@ -151,7 +152,9 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   })
 
   await step(page, testInfo, 'Er setzt «Rechnungsbereit»: das Fahrzeug wartet auf die Kundin', async () => {
-    await main.getByRole('button', { name: 'Rechnungsbereit' }).click()
+    // KAN-1277: the step is the order's main action, and «Verrechnung» names it too.
+    await expect(orderHeader(main).dueStep).toHaveText('Rechnungsbereit')
+    await orderHeader(main).dueStep.click()
     const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
     await confirm.getByRole('button', { name: 'Rechnungsbereit' }).click()
     await expect(confirm).toBeHidden()
@@ -160,7 +163,7 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   })
 
   await step(page, testInfo, 'Sie holt das Fahrzeug ab: ohne Betrag geht die Übergabe nicht', async () => {
-    await main.getByRole('button', { name: 'Fahrzeug übergeben' }).click()
+    await orderHeader(main).button('Fahrzeug übergeben').click()
     const dialog = page.getByRole('dialog', { name: 'Fahrzeug übergeben' })
     const total = dialog.getByText(new RegExp(`^Total inkl\\. MWST ${CHF} · Zahlungsbedingungen Bei Abholung$`))
     await expect(total).toBeVisible()
@@ -199,7 +202,7 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
     await dialog.getByRole('button', { name: 'Übergabe bestätigen' }).click()
     await expect(dialog).toBeHidden()
     await expect(badges.getByText('Übergeben', { exact: true })).toBeVisible()
-    await expect(main.getByRole('button', { name: 'Fahrzeug übergeben' })).toBeDisabled()
+    await expect(orderHeader(main).button('Fahrzeug übergeben')).toBeDisabled()
     await main.getByRole('tab', { name: 'Annahme' }).click()
     // Check 52: the amount, how, who took it and when.
     const payment = main.getByTestId('departure-payment')
@@ -211,7 +214,8 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
 })
 
 async function addPackage(page: Page, main: Locator): Promise<void> {
-  await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+  // KAN-1277: «Positionen»'s own button, there whether or not the header names the step.
+  await main.getByTestId('jobs-add').click()
   const group = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
   await group.getByLabel('Bezeichnung').fill(PACKAGE)
   await group.getByRole('button', { name: 'Hinzufügen' }).click()

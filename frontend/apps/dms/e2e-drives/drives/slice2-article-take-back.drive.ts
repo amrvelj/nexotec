@@ -27,6 +27,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -90,7 +91,9 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     const number = main.getByText(/^SA-\d{4}-\d{5}$/)
     await expect(number).toBeVisible()
     orderNumber = (await number.textContent())?.trim() ?? ''
-    await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+    // KAN-1277: a new order's due step is its first group (KAN-950); «Positionen» names it too.
+    await expect(orderHeader(main).dueStep).toHaveText('Gruppe hinzufügen')
+    await orderHeader(main).dueStep.click()
     const group = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
     await group.getByLabel('Bezeichnung').fill(PACKAGE)
     await group.getByRole('button', { name: 'Hinzufügen' }).click()
@@ -125,7 +128,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
   await step(page, testInfo, 'Laura Muster sagt am Schalter ja, und das Fahrzeug kommt mit 42180 km', async () => {
     await answer(page, main, PACKAGE, 'Angenommen')
     await expect(badges.getByText('Angenommen', { exact: true })).toBeVisible()
-    await main.getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await orderHeader(main).button('Fahrzeug ist da').click()
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await arrival.getByRole('button', { name: 'Fahrzeug ist da' }).click()
@@ -272,7 +275,7 @@ async function openArticleDialog(page: Page, card: Locator, articleNumber: strin
 }
 
 async function answer(page: Page, main: Locator, group: string, choice: string): Promise<void> {
-  await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+  await orderHeader(main).button('Antwort erfassen').click()
   const dialog = page.getByRole('dialog', { name: 'Antwort erfassen' })
   await choose(page, dialog.getByLabel(`Antwort zu «${group}»`), choice)
   await dialog.getByRole('button', { name: 'Speichern' }).click()
@@ -293,7 +296,7 @@ async function markDoneForTechnician(page: Page, main: Locator): Promise<void> {
 async function passQualityCheck(page: Page, main: Locator): Promise<void> {
   // KAN-1272: the header's filled button and the «Arbeit & Zeit» tab both read «Qualitätskontrolle»
   // since KAN-1173; the check is the order's main action here, so the drive presses the header's.
-  const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+  const mainButton = orderHeader(main).dueStep
   await expect(mainButton).toHaveText('Qualitätskontrolle')
   await mainButton.click()
   const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
@@ -303,7 +306,9 @@ async function passQualityCheck(page: Page, main: Locator): Promise<void> {
 }
 
 async function setReadyForBilling(page: Page, main: Locator): Promise<void> {
-  await main.getByRole('button', { name: 'Rechnungsbereit', exact: true }).click()
+  // KAN-1277: the step is the order's main action, and «Verrechnung» names it too.
+  await expect(orderHeader(main).dueStep).toHaveText('Rechnungsbereit')
+  await orderHeader(main).dueStep.click()
   const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
   await confirm.getByRole('button', { name: 'Rechnungsbereit' }).click()
   await expect(confirm).toBeHidden()

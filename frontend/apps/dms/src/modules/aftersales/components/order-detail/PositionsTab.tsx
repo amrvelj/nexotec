@@ -315,7 +315,8 @@ export function PositionsTab({ order, canWrite, frozen, onOrder, onReload, onAdd
         <Group>
           <Tooltip label={frozenReason} disabled={frozenReason === null}>
             <span>
-              <Button variant="default" leftSection={<Plus size={16} />} disabled={frozen} onClick={onAddJob}>
+              {/* KAN-1277: the header names this step too when it is due; a drive finds this one by its test id. */}
+              <Button variant="default" leftSection={<Plus size={16} />} disabled={frozen} onClick={onAddJob} data-testid="jobs-add">
                 {t('serviceOrder.actions.addJob')}
               </Button>
             </span>
