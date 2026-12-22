@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider, NumberInput } from "@mantine/core";
-import { StickyActionFooter } from "./StickyActionFooter";
+import { PROCESS_BAR_NO_FOOT, StickyActionFooter, processBarScrollArea } from "./StickyActionFooter";
 import { semantic, slate, zIndex } from "../tokens";
 import { testTheme } from "../test/testTheme";
 
@@ -28,9 +28,20 @@ describe("StickyActionFooter — stacks above the content scrolling under it (KA
 
     const footer = screen.getByRole("button", { name: "Speichern" }).closest("[data-process-bar]") as HTMLElement;
     expect(footer.style.position).toBe("sticky");
-    expect(footer.style.bottom).toBe("0px");
+    // KAN-1293: lower by the foot the scroll area names; with none named, 0.
+    expect(footer.style.bottom).toBe("calc(-1 * var(--process-bar-foot, 0px))");
     expect(footer.style.zIndex).toBe(String(zIndex.stickyBar));
     expect(zIndex.stickyBar).toBeGreaterThan(0);
+  });
+});
+
+// KAN-1293 — the shell's <main> has bottom padding, and a sticky bar stopped at its inner edge:
+// content showed in a strip beneath the bar. The bar sticks lower by the foot the scroll area
+// names. jsdom lays nothing out: `e2e-layout/processBarFoot.layout.ts` measures it in a browser.
+describe("StickyActionFooter — sticks to the real bottom of a padded scroll area (KAN-1293)", () => {
+  it("a scroll area names its bottom padding, and a nested one without padding names none", () => {
+    expect(processBarScrollArea(60)).toEqual({ "--process-bar-foot": "60px" });
+    expect(PROCESS_BAR_NO_FOOT).toEqual({ "--process-bar-foot": "0px" });
   });
 });
 
@@ -139,7 +150,7 @@ describe("StickyActionFooter — the process bar (ADR-378)", () => {
     const processBar = container.querySelector("[data-process-bar]") as HTMLElement;
     expect(processBar.style.marginTop).toBe("auto");
     expect(processBar.style.position).toBe("sticky");
-    expect(processBar.style.bottom).toBe("0px");
+    expect(processBar.style.bottom).toBe("calc(-1 * var(--process-bar-foot, 0px))");
   });
 
   it("acts once ready, and is no longer pale", async () => {
