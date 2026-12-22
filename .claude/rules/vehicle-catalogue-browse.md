@@ -16,7 +16,7 @@ paths:
   - "frontend/apps/dms/src/i18n/locales/*/catalogueBrowse.json"
 ---
 <!-- Maintainer note (stripped before Claude sees it). Split out of vehicle-catalogue.md by KAN-1303 (that file sat at
-its byte budget): ADR-112 as amended, KAN-892, KAN-917, KAN-932, KAN-981, KAN-989, KAN-1257, ADR-391.
+its byte budget): ADR-112 as amended, KAN-892, KAN-917, KAN-932, KAN-981, KAN-989, KAN-1257, ADR-391, KAN-1288.
 Last verified against main@4d5f9bf (2026-12-22). -->
 
 # Catalogue browse and the catalogue grid
@@ -54,3 +54,6 @@ The master data, single lookups and codes: `vehicle-catalogue.md`; details on op
   `state`. A `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767; a refused
   tree is `catalogueTree`): the query refused; the option only when recorded as not granted (title «Katalog nicht im Vertrag»), else
   none and the neutral title «Abfrage vom Anbieter abgelehnt» (Anto, 2026-11-19).
+- **«Nur leere»** (KAN-1288; ADR-377 (2)): «Baujahr von» offers it — a version with no start of its own whose model has
+  none shows no year. «Baujahr bis» does not: its empty end is «Laufend», which reaches every year from this year on
+  and is what «Nur aktuelle Modelle» lists.

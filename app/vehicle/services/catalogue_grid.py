@@ -42,7 +42,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, Integer, Text, and_, case, cast, func, null, or_, select
 
-from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
+from app.core.list_query import IS_EMPTY, OPERATORS_BY_TYPE, ColumnSpec, GridSchemaRead, Registry, grid_schema
 from app.core.relative_dates import today_in_session_zone
 from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot, CatalogueTreeVersion
 
@@ -207,11 +207,17 @@ def catalogue_variant_columns(binding: CodeBinding | None = None) -> Registry:
         ColumnSpec(
             "productionFrom", PRODUCTION_FROM, "number", _L + "productionFrom", default_visible=True,
             sort_column=PRODUCTION_FROM.label("grid_production_from"),
+            operators=OPERATORS_BY_TYPE["number"],
+            operators_reason="KAN-1288: every number condition, «Nur leere» included — a version with no start of "
+            "its own whose model has none either shows no year; the expression's IS NULL finds it",
         ),
         ColumnSpec(
             "productionTo", None, "number", _L + "productionTo", default_visible=True,
             sort_column=func.coalesce(PRODUCTION_TO, _STILL_PRODUCED_SORTS_AS, type_=Integer).label("grid_production_to"),
             filter_builder=_production_to_filter,
+            operators=tuple(op for op in OPERATORS_BY_TYPE["number"] if op != IS_EMPTY),
+            operators_reason="KAN-1288: no «Nur leere» — an empty end is «Laufend», which reaches every year from "
+            "this year on (KAN-1257), and «nur laufende» is «Nur aktuelle Modelle» (`currentOnly`) already",
         ),
         ColumnSpec(
             "typeApprovals", TYPE_APPROVALS, "text", _L + "typeApprovals",
