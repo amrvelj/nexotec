@@ -38,6 +38,7 @@ from app.vehicle.schemas.configuration import ConfigurationCreate
 from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import identification as svc
 from app.vehicle.services import identification_types, plate_lookup_cache
+from app.vehicle.services.catalogue_tree import TREE_PURPOSE
 from app.vehicle.services.identification_types import (
     IdentificationNote,
     IdentificationOutcome,
@@ -91,6 +92,15 @@ def _plate_calls(db, tenant_id) -> int:
 
 def _all_calls(db) -> int:
     return db.scalar(select(func.count()).select_from(IntegrationCallLog))
+
+
+def _tree_calls(db) -> int:
+    """KAN-1289: the brand tree an identification asks for once, when it stores a version with
+    no end of its own and no fresh tree is stored (Anto, «Fetch the tree»)."""
+
+    return db.scalar(
+        select(func.count()).select_from(IntegrationCallLog).where(IntegrationCallLog.purpose == TREE_PURPOSE)
+    )
 
 
 def _variant_sharing_type_approval(db, type_approval_number: str, name: str) -> ModelVariant:
@@ -252,7 +262,8 @@ def test_with_the_vin_option_a_vin_miss_is_one_vehicle_vin_call_and_the_variant(
     assert candidate.variant_name.startswith("Golf")
     assert result.observed.vin == DEMO_VIN and result.observed.type_approval_number == "2CD456"
     assert result.observed.stammnummer == "777888999" and result.notes == []
-    assert _vin_calls(db_session) == 1 and _all_calls(db_session) == 1
+    assert _vin_calls(db_session) == 1 and _tree_calls(db_session) == 1, "the VIN call, and the brand tree (KAN-1289)"
+    assert _all_calls(db_session) == 2
 
 
 def test_a_vin_the_provider_does_not_know_falls_through_with_the_vin_kept(db_session):
@@ -462,7 +473,7 @@ def test_a_stammnummer_resolves_against_mdm_first(db_session):
 
 
 @NEEDS_ITS_OWN_CONNECTION
-def test_a_stammnummer_is_a_live_vrn_lookup_that_names_the_variant_in_one_call(db_session):
+def test_a_stammnummer_is_a_live_vrn_lookup_that_names_the_variant_in_one_lookup(db_session):
     """KAN-547 (ADR-111): the identAPI identifies by `vrn`; the Vehicle Build
     answer carries the catalogue variant, so one call is the candidate."""
 
@@ -474,7 +485,8 @@ def test_a_stammnummer_is_a_live_vrn_lookup_that_names_the_variant_in_one_call(d
     assert result.outcome == IdentificationOutcome.VARIANTS
     assert [v.variant_name for v in result.variants] == ["Golf GTI 2.0 TSI DSG"]
     assert result.observed.type_approval_number == "2CD456" and result.observed.licence_plate is None
-    assert _all_calls(db_session) == calls + 1
+    assert _tree_calls(db_session) == 1, "the brand tree for the stored variant (KAN-1289)"
+    assert _all_calls(db_session) == calls + 2, "one VRN lookup, and the tree"
 
 
 @NEEDS_ITS_OWN_CONNECTION
@@ -528,7 +540,8 @@ def test_a_werkscode_is_a_live_lookup_merged_with_the_stored_variants(db_session
     calls = _all_calls(db_session)
     result = svc.identify(db_session, tenant_id=tenant_id, actor_id=None, query="VW20TSI")
     assert [v.variant_name for v in result.variants] == ["Golf GTI 2.0 TSI DSG"]
-    assert _all_calls(db_session) == calls + 1
+    assert _tree_calls(db_session) == 1, "the brand tree for the stored variant (KAN-1289)"
+    assert _all_calls(db_session) == calls + 2, "one Werkscode lookup, and the tree"
 
 
 # --- best match -----------------------------------------------------------
