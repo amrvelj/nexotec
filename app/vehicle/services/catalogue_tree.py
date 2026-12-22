@@ -105,6 +105,9 @@ POLL_EVERY: Final = 0.5
 # request was refused (403), a day (`identification_may_ask`): a Betrieb whose request auto-i-dat
 # declines costs one counted request a day per brand, not one per identification. The browse keeps its own rule (`_backing_off`).
 IDENTIFICATION_RETRY_AFTER_REFUSAL: Final = dt.timedelta(days=1)
+# The refused attempt's call-log row is written just before `_record_failure` stamps the snapshot
+# row; a 403 of this connection this close to the stamp is that brand's refusal.
+_REFUSAL_RECORDED_WITHIN: Final = dt.timedelta(minutes=1)
 
 TREE_PURPOSE: Final = "catalogue_tree"
 BRANDS_PURPOSE: Final = "catalogue_brands"
@@ -337,15 +340,17 @@ def _wait_for_other(db: Session, *, find: Callable[[], _Row | None], since: dt.d
 def identification_may_ask(
     db: Session, *, connection: ConnectionRef, provider_code: str, vehicle_kind_code: str, brand: str
 ) -> bool:
-    """Whether an identification may ask for this brand's tree now (KAN-1289). Not while the tree's
-    last fetch failed less than `RETRY_AFTER_FAILURE` ago (a provider failure is the provider's, so
-    it holds for every Betrieb: the shared snapshot row); not while this connection's own last tree
-    request was refused (403) less than `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago (its call log: one
-    Betrieb's refusal never stops another's fetch). A fresh tree asks nothing anyway (`ensure_tree`)."""
+    """Whether an identification may ask for this brand's tree now (KAN-1289), read from the brand's
+    shared snapshot row:
 
-    now = utcnow()
-    if refused_since(db, connection=connection, purpose=TREE_PURPOSE, since=now - IDENTIFICATION_RETRY_AFTER_REFUSAL):
-        return False
+    - its last fetch failed (no 403) less than `RETRY_AFTER_FAILURE` ago: not yet — a provider
+      failure is the provider's, for every Betrieb;
+    - its last fetch was refused (403) less than `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago: not yet
+      only when that refusal was this connection's own (its call log holds a 403 tree request from
+      the moment the row recorded it, `refused_since`) — one Betrieb's refusal never stops
+      another's fetch, and one brand's refusal never another brand's;
+    - else yes. A fresh tree asks nothing anyway (`ensure_tree`)."""
+
     row = db.scalar(
         select(CatalogueTreeSnapshot).where(
             CatalogueTreeSnapshot.provider_code == provider_code,
@@ -355,9 +360,15 @@ def identification_may_ask(
     )
     if row is None or row.last_failure is None or row.last_failed_at is None:
         return True
-    if row.last_failure == ProviderNotEntitledError.__name__:
-        return True  # another connection's refusal: this one asks (its own refusals are read above)
-    return now - row.last_failed_at >= RETRY_AFTER_FAILURE
+    now = utcnow()
+    if row.last_failure != ProviderNotEntitledError.__name__:
+        return now - row.last_failed_at >= RETRY_AFTER_FAILURE
+    if now - row.last_failed_at >= IDENTIFICATION_RETRY_AFTER_REFUSAL:
+        return True
+    own = refused_since(
+        db, connection=connection, purpose=TREE_PURPOSE, since=row.last_failed_at - _REFUSAL_RECORDED_WITHIN
+    )
+    return not own
 
 
 def ensure_tree(

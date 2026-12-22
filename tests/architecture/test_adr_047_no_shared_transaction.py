@@ -393,6 +393,7 @@ _READS = {
     "app.integration.public.vin_decode_granted",
     # KAN-552: the valuation's provider quote asks whether the `bewertung` option is granted; a SELECT only.
     "app.integration.public.valuation_granted",
+    "app.integration.public.refused_since",  # KAN-1289: reads the connection's own call log
     # KAN-928: the commercial changes Stock stated about a car since a time, from
     # its own published facts; a SELECT only.
     "app.inventory.public.commercial_changes_since",

@@ -15,7 +15,7 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.integration.models.call_log import IntegrationCallLog
+from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.models.entitlement import EntitlementSource, IntegrationEntitlement
 from app.integration.models.provider import IntegrationProvider
 from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot
@@ -258,3 +258,23 @@ def test_without_the_catalogue_option_the_best_match_asks_no_tree(db_session, mo
 
     assert s.fake.api_requests_to(TREE_PATH) == []
     assert _stored(db_session).model_year_to is None
+
+
+def test_a_refusal_of_one_brand_never_holds_back_another_brands_fetch(db_session, monkeypatch):
+    """The refusal wait is this connection's and this brand's (KAN-1289 review): a 403 the
+    connection got on another brand's tree leaves this brand's fetch alone."""
+
+    s = _setup(db_session, monkeypatch)
+    db_session.add(
+        IntegrationCallLog(
+            connection_id=s.connection.id, tenant_id=s.connection.tenant_id, capability="vehiclecatalog_brands",
+            status=CallStatus.ERROR, duration_ms=5, correlation_id=uuid.uuid4(), http_status=403,
+            purpose=catalogue_tree.TREE_PURPOSE,
+        )
+    )
+    db_session.commit()
+
+    _identify(db_session, s)
+
+    assert len(s.fake.api_requests_to(TREE_PATH)) == 1, "this brand's tree is asked"
+    assert _stored(db_session).model_year_to == GENERATION_END

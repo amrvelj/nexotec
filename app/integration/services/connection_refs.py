@@ -106,13 +106,17 @@ def valuation_granted(db: Session, *, connection: ConnectionRef) -> bool:
 def refused_since(db: Session, *, connection: ConnectionRef, purpose: str, since: dt.datetime) -> bool:
     """Whether the provider refused (HTTP 403) a request this connection sent under `purpose` at or
     after `since` (KAN-1289). Read from the connection's own call log, so one Betrieb's refusal never
-    stands for another's: a 403 is that request declined, not a licence verdict (KAN-918)."""
+    stands for another's: a 403 is that request declined, not a licence verdict (KAN-918). A reference
+    that does not name its Betrieb's row answers False, as for a connection never refused (KAN-711)."""
 
+    connection_id = _own_connection_id(db, connection)
+    if connection_id is None:
+        return False
     return (
         db.scalar(
             select(IntegrationCallLog.id)
             .where(
-                IntegrationCallLog.connection_id == connection.id,
+                IntegrationCallLog.connection_id == connection_id,
                 IntegrationCallLog.purpose == purpose,
                 IntegrationCallLog.http_status == 403,
                 IntegrationCallLog.created_at >= since,
