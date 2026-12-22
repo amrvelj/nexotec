@@ -20,6 +20,7 @@ export * from "./components/ConnectionStatusBadge";
 export * from "./components/StickyActionFooter";
 export * from "./components/DiscardQuestion";
 export * from "./components/StatRow";
+export * from "./components/KeyFigureLine";
 export * from "./components/Picker";
 export * from "./components/SearchPicker";
 export * from "./components/FormDialog";

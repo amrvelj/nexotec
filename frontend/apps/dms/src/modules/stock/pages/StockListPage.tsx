@@ -1,20 +1,25 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Anchor, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Anchor, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { ExternalLink, Warehouse } from 'lucide-react'
+import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
+import { ExternalLink, Presentation, Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
+  type FilterFieldDef,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  KeyFigureLine,
   offeredPredicates,
-  OverviewShellRegion,
+  registryFromColumns,
   type SavedView,
   type SortSpec,
   sortSpecFromQueryParam,
@@ -22,15 +27,17 @@ import {
   StockConditionBadge,
   StockLifecycleBadge,
   StockReservationBadge,
+  toggleColumnVisibility,
   useSetBreadcrumb,
-  ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { AgeingDot } from '../components/AgeingDot'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import {
@@ -40,6 +47,7 @@ import {
   translatedStockLifecycleLabel,
   translatedStockReservationLabel,
 } from '../stockOptions'
+import { stockViewOf, stockViews, type StockViewId } from '../stockViews'
 import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
 import { VIN_LENGTH } from '../../../utils/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
@@ -47,35 +55,65 @@ import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import { STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
 import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../components/stockRowMenu'
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
+import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
+import { useCustomerView } from '../components/useCustomerView'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
-import type { GridSchemaRead, StockItemPage, StockItemRead } from '../../../api/types'
+import type { GridSchemaRead, StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'inventory.stock.list'
-const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
+// KAN-1205: the drawing's «sortiert nach Standtage ▼», the longest on the lot first.
+const DEFAULT_SORT: SortSpec[] = [{ field: 'daysInStock', direction: 'desc' }]
+
+/** «Kundenansicht»'s columns (KAN-1205, screen 2 of the ticket, those the list has today): the car
+ * and its price, nothing internal — no purchase price, cost, margin, days, seller, remarks, listing
+ * state, plate or VIN. Its price column is named for the customer. */
+const CUSTOMER_COLUMNS = [
+  'stockNumber',
+  'vehicleLabel',
+  'condition',
+  'lifecycleStatus',
+  'firstRegistrationDate',
+  'odometerKm',
+  'exteriorColour',
+  'bodyStyle',
+  'locationLabel',
+  'effectivePrice',
+]
+/** «Kundenansicht» lists only cars for sale: a pipeline car is not yet (Anto, answer 2 «A»). */
+const FOR_SALE = 'lifecycleStatus:isNot:pipeline'
 
 export function StockListPage() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
+  const sortedBy = useGridSortedByLabel()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   useSetBreadcrumb([t('stockList.title')])
   const navigate = useNavigate()
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
+  const keyFigures = useStockKeyFiguresFold()
   // KAN-1107: every URL write patches the params; several in one handler compose.
   const [searchParams, updateUrl] = useSearchParamsPatch()
   // § ADR-056 — search, filters, sort AND scope live in the URL, so a group-
   // scope list can be bookmarked, shared and reloaded (KAN-152). Own scope
   // is the default and leaves no parameter.
   const scope: StockScope = searchParams.get('scope') === 'group' ? 'group' : 'own'
+  // KAN-1205: «Kundenansicht», never on the group's list (answer 5 «A»).
+  const [customerViewOn, setCustomerView] = useCustomerView()
+  const customerView = customerViewOn && scope === 'own'
 
   // KAN-461: the endpoint's served column registry — which fields filter,
   // under which conditions, which headers sort, which columns show by
@@ -88,7 +126,7 @@ export function StockListPage() {
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
 
-  const sort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
+  const storedSort = searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort
   // KAN-458: a predicate from the URL or a saved view that this grid does
   // not offer is neither sent nor shown as an active filter.
   const filterFields = useMemo(() => buildStockFilterFields(t, gridSchema), [t, gridSchema])
@@ -96,8 +134,11 @@ export function StockListPage() {
     () => parseFiltersParam(searchParams.get('filters')),
     [searchParams]
   )
-  const predicates = offeredPredicates(storedFilters, filterFields)
-
+  const offered = offeredPredicates(storedFilters, filterFields)
+  // «Kundenansicht» hides the internal views and filters: it lists every car for sale.
+  const predicates = customerView ? [] : offered
+  // …and sorts only by what it shows.
+  const sort = customerView ? storedSort.filter((s) => CUSTOMER_COLUMNS.includes(s.field)) : storedSort
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)
@@ -131,13 +172,18 @@ export function StockListPage() {
     [t, locale]
   )
   const offeredGroupSort = urlGroupSort.filter((s) => groupSortFields.has(s.field))
-  const groupSort = offeredGroupSort.length > 0 ? offeredGroupSort : DEFAULT_SORT
+  const groupSort = offeredGroupSort.length > 0 ? offeredGroupSort : [{ field: 'updatedAt', direction: 'desc' } as SortSpec]
   const setGroupSort = (next: SortSpec[]) => {
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
   }
 
   const setPredicates = (next: FilterPredicate[]) => {
     updateUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
+  }
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
   }
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
@@ -148,15 +194,25 @@ export function StockListPage() {
   }, [debouncedQuery])
 
   const sortParam = sortSpecToQueryParam(sort)
+  const searchIn = customerView ? 'vehicle' : 'all'
+  /** The list's search and filters as the endpoint takes them — the list, its figures and its views' counts. */
+  const listParams = (extra: FilterPredicate[] | null = predicates) => {
+    const params = new URLSearchParams()
+    if (debouncedQuery) params.set('q', debouncedQuery)
+    if (customerView) {
+      params.set('searchIn', 'vehicle')
+      params.append('filter', FOR_SALE)
+    }
+    if (extra) applyStockFilters(params, extra, filterFields)
+    return params
+  }
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['stock-items', GRID_KEY, debouncedQuery, sortParam, predicates],
+      queryKey: ['stock-items', GRID_KEY, debouncedQuery, sortParam, predicates, searchIn],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
-        const params = new URLSearchParams()
-        if (debouncedQuery) params.set('q', debouncedQuery)
+        const params = listParams()
         if (sortParam) params.set('sort', sortParam)
-        applyStockFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
         return api.get<StockItemPage>(`/inventory/stock-items?${params.toString()}`)
@@ -170,11 +226,34 @@ export function StockListPage() {
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
 
+  // KAN-1205 (answer 4 «A»): the key figures and the totals row over every car the list holds with
+  // its search and filters, from the server — the list loads 50 rows at a time. None in «Kundenansicht».
+  const { data: figures } = useQuery({
+    queryKey: ['stock-items', 'figures', debouncedQuery, predicates],
+    queryFn: () => api.get<StockFiguresRead>(`/inventory/stock-items/figures?${listParams().toString()}`),
+    enabled: scope === 'own' && gridSchema !== undefined && !customerView,
+  })
+
+  // KAN-1205 (answer 3 «A»): the standard views as tabs, each with its count over the whole stock.
+  const views = useMemo(() => stockViews(filterFields), [filterFields])
+  const viewCounts = useQueries({
+    queries: views.map((view) => ({
+      queryKey: ['stock-items', 'view-count', view.id],
+      queryFn: () => {
+        const params = new URLSearchParams()
+        applyStockFilters(params, view.predicates, filterFields)
+        params.set('limit', '1')
+        return api.get<StockItemPage>(`/inventory/stock-items?${params.toString()}`)
+      },
+      enabled: scope === 'own' && gridSchema !== undefined && !customerView,
+    })),
+  })
 
   // § ADR-060 — every persisted field is a column (KAN-461: the served
   // registry, app/inventory/services/stock_grid.py). Which ones show by
   // default and which sort come from the schema; this page says only how a
-  // value is drawn.
+  // value is drawn, in the order Anto chose (KAN-1205, 22.12.2026): the car's
+  // facts, then availability, then money.
   const columns: GridColumnDef<StockItemRead>[] = useMemo(() => {
     const yesNo = (value: boolean | null | undefined) => (value == null ? '—' : value ? t('common.yes') : t('common.no'))
     return [
@@ -182,20 +261,14 @@ export function StockListPage() {
         id: 'stockNumber',
         header: t('stockList.columns.stockNumber'),
         cell: ({ row }) => row.original.stockNumber,
-        meta: { pinned: 'left', mono: true, locked: true },
+        meta: { pinned: 'left', mono: true, locked: true, width: 96 },
       },
       {
         id: 'vehicleLabel',
         header: t('stockList.columns.vehicle'),
         cell: ({ row }) => <span style={{ fontWeight: 600 }}>{row.original.vehicleLabel}</span>,
-        meta: { locked: true, width: STOCK_VEHICLE_COLUMN_WIDTH, secondary: (row) => row.vin },
-      },
-      // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild in the group's register, Vehicle's value.
-      {
-        id: 'plate',
-        header: t('stockList.columns.plate'),
-        cell: ({ row }) => row.original.plate ?? '—',
-        meta: { mono: true },
+        // KAN-1205 (Anto, 22.12.2026): Lagernr. and Fahrzeug are frozen; the name takes the spare width.
+        meta: { locked: true, pinned: 'left', width: STOCK_VEHICLE_COLUMN_WIDTH, grow: true, secondary: (row) => row.vin },
       },
       {
         id: 'condition',
@@ -203,6 +276,26 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockConditionBadge condition={row.original.condition} label={translatedStockConditionLabel(t, row.original.condition)} />
         ),
+        meta: { width: 120 },
+      },
+      {
+        id: 'firstRegistrationDate',
+        header: t('stockList.columns.firstRegistrationDate'),
+        cell: ({ row }) => (row.original.firstRegistrationDate ? formatDateOnly(row.original.firstRegistrationDate, locale) : '—'),
+        meta: { width: 110 },
+      },
+      {
+        id: 'odometerKm',
+        header: t('stockList.columns.odometerKm'),
+        cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
+        meta: { width: 120, align: 'right' },
+      },
+      // KAN-461: the persisted fields the grid did not offer before.
+      {
+        id: 'exteriorColour',
+        header: t('stockList.columns.exteriorColour'),
+        cell: ({ row }) => row.original.exteriorColour ?? '—',
+        meta: { width: 140 },
       },
       {
         id: 'lifecycleStatus',
@@ -210,6 +303,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockLifecycleBadge status={row.original.lifecycleStatus} label={translatedStockLifecycleLabel(t, row.original.lifecycleStatus)} />
         ),
+        meta: { width: 120 },
       },
       {
         id: 'reservationState',
@@ -217,30 +311,77 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockReservationBadge state={row.original.reservationState} label={translatedStockReservationLabel(t, row.original.reservationState)} />
         ),
-      },
-      {
-        id: 'odometerKm',
-        header: t('stockList.columns.odometerKm'),
-        cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
-        meta: { align: 'right' },
-      },
-      {
-        id: 'effectivePrice',
-        header: t('stockList.columns.effectivePrice'),
-        cell: ({ row }) => (row.original.effectivePrice != null ? formatCurrencyChf(Number(row.original.effectivePrice)) : '—'),
-        meta: { align: 'right' },
-      },
-      {
-        id: 'updatedAt',
-        header: t('stockList.columns.changed'),
-        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
-        meta: { align: 'right' },
+        meta: { width: 120 },
       },
       // KAN-739: the location's name (rule 2's copy beside locationId).
       {
         id: 'locationLabel',
         header: t('stockList.columns.location'),
         cell: ({ row }) => row.original.locationLabel ?? '—',
+        meta: { width: 130 },
+      },
+      // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
+      // to today, or to the day the car left stock; «—» for a pipeline car.
+      {
+        id: 'daysInStock',
+        header: t('stockList.columns.daysInStock'),
+        // KAN-1205: with the traffic light on it (the Standtage-Ampel's colour).
+        cell: ({ row }) =>
+          row.original.daysInStock != null ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {row.original.ageingBucket && <AgeingDot bucket={row.original.ageingBucket} />}
+              {formatNumber(row.original.daysInStock)}
+            </span>
+          ) : (
+            '—'
+          ),
+        meta: { align: 'right', width: 110 },
+      },
+      {
+        id: 'effectivePrice',
+        header: t('stockList.columns.effectivePrice'),
+        cell: ({ row }) => (row.original.effectivePrice != null ? formatCurrencyChf(Number(row.original.effectivePrice)) : '—'),
+        meta: { width: 140, align: 'right' },
+      },
+      // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order (Marge joins
+      // first when it is a stock column); the user's own on/off lies on top.
+      {
+        id: 'bodyStyle',
+        header: t('stockList.columns.bodyStyle'),
+        cell: ({ row }) => row.original.bodyStyle ?? '—',
+        meta: { auto: 1, width: 130 },
+      },
+      {
+        id: 'listPrice',
+        header: t('stockList.columns.listPrice'),
+        cell: ({ row }) => (row.original.listPrice != null ? formatCurrencyChf(Number(row.original.listPrice)) : '—'),
+        meta: { auto: 2, width: 140, align: 'right' },
+      },
+      {
+        id: 'purchaseDate',
+        header: t('stockList.columns.purchaseDate'),
+        cell: ({ row }) => (row.original.purchaseDate ? formatDateOnly(row.original.purchaseDate, locale) : '—'),
+        meta: { auto: 3, width: 130 },
+      },
+      {
+        id: 'purchasePrice',
+        header: t('stockList.columns.purchasePrice'),
+        cell: ({ row }) => (row.original.purchasePrice != null ? formatCurrencyChf(Number(row.original.purchasePrice)) : '—'),
+        meta: { auto: 4, width: 140, align: 'right' },
+      },
+      // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild in the group's register, Vehicle's value.
+      {
+        id: 'plate',
+        header: t('stockList.columns.plate'),
+        cell: ({ row }) => row.original.plate ?? '—',
+        meta: { auto: 5, width: 130, mono: true },
+      },
+      // Every other column, one click away (ADR-060).
+      {
+        id: 'updatedAt',
+        header: t('stockList.columns.changed'),
+        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
+        meta: { align: 'right' },
       },
       // ADR-060: every persisted field is a column — VIN hidden by default
       // (already ride-alongs as vehicleLabel's secondary line above).
@@ -249,12 +390,6 @@ export function StockListPage() {
         header: t('stockList.columns.vin'),
         cell: ({ row }) => row.original.vin ?? '—',
         meta: { mono: true, fitChars: VIN_LENGTH },
-      },
-      {
-        id: 'listPrice',
-        header: t('stockList.columns.listPrice'),
-        cell: ({ row }) => (row.original.listPrice != null ? formatCurrencyChf(Number(row.original.listPrice)) : '—'),
-        meta: { align: 'right' },
       },
       // § ADR-060 — every persisted field is a column; a documented
       // subset (the ones above) is visible by default. These remaining
@@ -265,24 +400,10 @@ export function StockListPage() {
         header: t('stockList.columns.ageingBucket'),
         cell: ({ row }) => (row.original.ageingBucket ? <AgeingDot bucket={row.original.ageingBucket} /> : '—'),
       },
-      // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
-      // to today, or to the day the car left stock; «—» for a pipeline car.
-      {
-        id: 'daysInStock',
-        header: t('stockList.columns.daysInStock'),
-        cell: ({ row }) => (row.original.daysInStock != null ? formatNumber(row.original.daysInStock) : '—'),
-        meta: { align: 'right' },
-      },
       {
         id: 'basePrice',
         header: t('stockList.columns.basePrice'),
         cell: ({ row }) => (row.original.basePrice != null ? formatCurrencyChf(Number(row.original.basePrice)) : '—'),
-        meta: { align: 'right' },
-      },
-      {
-        id: 'purchasePrice',
-        header: t('stockList.columns.purchasePrice'),
-        cell: ({ row }) => (row.original.purchasePrice != null ? formatCurrencyChf(Number(row.original.purchasePrice)) : '—'),
         meta: { align: 'right' },
       },
       {
@@ -315,11 +436,6 @@ export function StockListPage() {
           ),
       },
       {
-        id: 'purchaseDate',
-        header: t('stockList.columns.purchaseDate'),
-        cell: ({ row }) => (row.original.purchaseDate ? formatDateOnly(row.original.purchaseDate, locale) : '—'),
-      },
-      {
         id: 'orderDate',
         header: t('stockList.columns.orderDate'),
         cell: ({ row }) => (row.original.orderDate ? formatDateOnly(row.original.orderDate, locale) : '—'),
@@ -340,22 +456,6 @@ export function StockListPage() {
         id: 'configurationLabel',
         header: t('stockList.columns.configuration'),
         cell: ({ row }) => row.original.configurationLabel ?? '—',
-      },
-      // KAN-461: the persisted fields the grid did not offer before.
-      {
-        id: 'exteriorColour',
-        header: t('stockList.columns.exteriorColour'),
-        cell: ({ row }) => row.original.exteriorColour ?? '—',
-      },
-      {
-        id: 'bodyStyle',
-        header: t('stockList.columns.bodyStyle'),
-        cell: ({ row }) => row.original.bodyStyle ?? '—',
-      },
-      {
-        id: 'firstRegistrationDate',
-        header: t('stockList.columns.firstRegistrationDate'),
-        cell: ({ row }) => (row.original.firstRegistrationDate ? formatDateOnly(row.original.firstRegistrationDate, locale) : '—'),
       },
       {
         id: 'inStockAt',
@@ -429,6 +529,32 @@ export function StockListPage() {
     ]
   }, [t, locale])
 
+  // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer and «auf Anfrage»
+  // where the car has none yet.
+  const customerColumns: GridColumnDef<StockItemRead>[] = useMemo(
+    () =>
+      CUSTOMER_COLUMNS.flatMap((id): GridColumnDef<StockItemRead>[] => {
+        const column = columns.find((c) => c.id === id)
+        if (!column) return []
+        if (id === 'effectivePrice') {
+          return [
+            {
+              ...column,
+              header: t('stockList.customerView.price'),
+              cell: ({ row }) =>
+                row.original.effectivePrice != null
+                  ? formatCurrencyChf(Number(row.original.effectivePrice))
+                  : t('stockList.customerView.priceOnRequest'),
+            } as GridColumnDef<StockItemRead>,
+          ]
+        }
+        // The VIN under the car's name goes too.
+        if (id === 'vehicleLabel') return [{ ...column, meta: { ...column.meta, secondary: undefined } }]
+        return [{ ...column, meta: { ...column.meta, auto: undefined } }]
+      }),
+    [columns, t]
+  )
+
   // KAN-461: default visibility is the served registry's — a column the
   // schema does not show by default is one click away.
   const defaultVisible = useMemo(
@@ -438,13 +564,9 @@ export function StockListPage() {
 
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      columns.map((c) => ({
-        id: String(c.id),
-        label: typeof c.header === 'string' ? c.header : String(c.id),
-        // The served schema decides (KAN-461); a column it does not know is hidden.
-        defaultVisible: defaultVisible.get(String(c.id)) ?? false,
-        locked: c.meta?.locked,
-      })),
+      // The served schema decides (KAN-461); a column it does not know is hidden. A column the list
+      // shows by itself as the width allows (`meta.auto`) is shown by default while it fits.
+      registryFromColumns(columns).map((entry) => ({ ...entry, defaultVisible: defaultVisible.get(entry.id) ?? false })),
     [columns, defaultVisible]
   )
   // A user with no saved layout sees the documented default subset, the
@@ -455,12 +577,8 @@ export function StockListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
 
   const isFiltered = debouncedQuery.length > 0 || predicates.length > 0
-  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('stockList.allStockView')
 
   // KAN-430: the intake writes a configuration and a stock item; a role
   // that may write neither is not offered it.
@@ -477,16 +595,181 @@ export function StockListPage() {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-    if (view.snapshot.filters) setPredicates(view.snapshot.filters)
+    setPredicates(view.snapshot.filters ?? [])
   }
+
+  // The tabs (ADR-377 (1)): the standard views, then the user's own (KAN-1284). The current one is
+  // the own view applied, else the standard view whose filters these are exactly.
+  const standardViewId: StockViewId | null = appliedViewId ? null : stockViewOf(predicates, views)
+  const toolbarViews: GridToolbarView[] = customerView
+    ? [{ id: 'all', label: t('stockList.views.all'), count: total, countIsEstimate: totalIsEstimate }]
+    : [
+        ...views.map((view, i) => {
+          const counted = viewCounts[i]?.data
+          return {
+            id: view.id,
+            label: t(`stockList.views.${view.labelKey}`),
+            count: counted?.total ?? null,
+            countIsEstimate: counted?.totalIsEstimate ?? false,
+          }
+        }),
+        ...savedViews.views.map((view) => ({ id: view.id, label: view.name, own: true, isDefault: view.isDefault })),
+      ]
+  const selectView = (id: string) => {
+    const standard = views.find((view) => view.id === id)
+    if (standard) {
+      setPredicates(standard.predicates)
+      setAppliedViewId(null)
+      return
+    }
+    const own = savedViews.views.find((view) => view.id === id)
+    if (own) applyView(own)
+  }
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const shown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const fieldsShown: FilterFieldDef[] = filterFields
+
+  // KAN-1205 (answer 4 «A»): five figures; «Lagerwert» is «–» for a role reading Bestand without prices.
+  const money = (value: string | null | undefined) => (value != null ? formatCurrencyChf(Number(value)) : '–')
+  const keyFigureLine = figures ? (
+    <KeyFigureLine
+      label={t('stockList.figures.label')}
+      figures={[
+        { label: t('stockList.figures.vehicles'), value: formatNumber(figures.vehicles) },
+        { label: t('stockList.figures.stockValue'), value: money(figures.stockValue) },
+        { label: t('stockList.figures.prices'), value: money(figures.prices) },
+        { label: t('stockList.figures.averageDays'), value: figures.averageDaysInStock != null ? formatNumber(figures.averageDaysInStock) : '–' },
+        { label: t('stockList.figures.overRed'), value: formatNumber(figures.overRedDays) },
+      ]}
+    />
+  ) : null
+  // The totals row: each figure under its own column (ADR-377 (7)).
+  const totals =
+    figures && !customerView && figures.vehicles > 0
+      ? {
+          label: t('stockList.totals.label'),
+          cells: {
+            stockNumber: t('stockList.totals.vehicles', { count: figures.vehicles }),
+            ...(figures.averageDaysInStock != null
+              ? { daysInStock: t('stockList.totals.averageDays', { days: figures.averageDaysInStock }) }
+              : {}),
+            effectivePrice: money(figures.prices),
+            ...(figures.stockValue != null ? { purchasePrice: money(figures.stockValue) } : {}),
+          },
+        }
+      : undefined
+
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={customerView ? 'all' : (appliedViewId ?? standardViewId)}
+      onSelectView={customerView ? () => {} : selectView}
+      ownViews={
+        customerView
+          ? undefined
+          : {
+              onSave: (name) =>
+                setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+              onSetDefault: savedViews.setDefaultView,
+              onDelete: (id) => {
+                savedViews.deleteView(id)
+                if (appliedViewId === id) setAppliedViewId(null)
+              },
+            }
+      }
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t(customerView ? 'stockList.customerView.searchPlaceholder' : 'stockList.searchPlaceholder')}
+      filter={
+        customerView
+          ? undefined
+          : {
+              count: predicates.length,
+              chips: gridFilterChips(predicates, fieldsShown, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+              onClearAll: () => {
+                setPredicates([])
+                setAppliedViewId(null)
+              },
+              panel: (close, fieldId) => (
+                <GridFilterPanel
+                  fields={fieldsShown}
+                  predicates={predicates}
+                  onClose={close}
+                  initialFieldId={fieldId}
+                  renderEditor={(id, nav) => renderEditor(id, nav)}
+                  labels={filterPanelLabels}
+                />
+              ),
+            }
+      }
+      switches={
+        customerView
+          ? undefined
+          : [
+              {
+                id: 'keyFigures',
+                label: t('stockList.figures.switch'),
+                hint: t('stockList.figures.switchHint'),
+                checked: keyFigures.shown,
+                onChange: keyFigures.setShown,
+              },
+            ]
+      }
+      density={density}
+      onDensityChange={setDensity}
+      columns={customerView ? undefined : { registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void refetch()}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   return (
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('stockList.title')}</Title>
         <Group gap="sm">
-          <ScopeSwitchMenu scope={scope} onScopeChange={setScope} />
-          {canAddVehicle && <AddToPipelineButton answersCreateRequest />}
+          {scope === 'own' && (
+            <Button
+              variant={customerView ? 'filled' : 'default'}
+              leftSection={<Presentation size={16} />}
+              onClick={() => setCustomerView(!customerView)}
+              aria-pressed={customerView}
+            >
+              {t(customerView ? 'stockList.customerView.end' : 'stockList.customerView.start')}
+            </Button>
+          )}
+          {!customerView && <ScopeSwitchMenu scope={scope} onScopeChange={setScope} />}
+          {!customerView && canAddVehicle && <AddToPipelineButton answersCreateRequest />}
         </Group>
       </Group>
 
@@ -501,152 +784,132 @@ export function StockListPage() {
           onFiltersChange={setPredicates}
         />
       ) : (
-      <OverviewShellRegion
-        header={<div />}
-        actionBar={
-          <ActionBar
-            labels={actionBarLabels}
-            searchValue={query}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('stockList.searchPlaceholder')}
+        <>
+          {customerView ? (
+            <Alert color="blue" variant="light" role="status" data-customer-view>
+              {t('stockList.customerView.notice')}
+            </Alert>
+          ) : (
+            keyFigures.shown && keyFigureLine
+          )}
+          <DataGrid<StockItemRead>
+            columns={customerView ? customerColumns : columns}
+            rows={rows}
+            getRowId={(row) => row.id}
+            sort={sort}
+            onSortChange={setSort}
+            sortableFields={sortableFields}
             density={density}
-            onDensityChange={setDensity}
-            onRefresh={() => refetch()}
-            refreshing={isRefetching}
-            filterSlot={
-              <ViewsAndFilters
-                labels={viewsAndFiltersLabels}
-                currentViewName={currentViewName}
-                views={savedViews.views}
-                onApplyView={applyView}
-                onSaveCurrentAsView={(name) =>
-                  setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-                }
-                onDeleteView={savedViews.deleteView}
-                onSetDefaultView={savedViews.setDefaultView}
-                fields={filterFields}
-                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-                predicates={predicates}
-                onPredicatesChange={(next) => {
-                  setPredicates(next)
-                  setAppliedViewId(null)
-                }}
-                onResetFilters={() => {
-                  setPredicates([])
-                  setAppliedViewId(null)
-                }}
-              />
+            toolbar={toolbar}
+            // «Kundenansicht»: nothing internal one click away — no link to the car's page, no row menu.
+            rowHref={customerView ? undefined : (row) => `/stock/${row.id}`}
+            rowMenuLinkLabels={customerView ? undefined : rowMenuLinkLabels}
+            linkComponent={Link}
+            // KAN-461: the list waits for the schema; until then it is loading,
+            // never «no cars». KAN-859: a failed schema read is the list's load
+            // error, and its retry reads the schema again.
+            loading={!schemaFailed && (isLoading || gridSchema === undefined)}
+            refetching={isRefetching && !isLoading}
+            fetchingNextPage={isFetchingNextPage}
+            hasNextPage={Boolean(hasNextPage)}
+            onLoadMore={() => fetchNextPage()}
+            error={isError || schemaFailed ? t('stockList.loadError') : null}
+            onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
+            total={total}
+            totalIsEstimate={totalIsEstimate}
+            isFiltered={isFiltered}
+            // «Kundenansicht» draws its fixed set, the user's layout untouched (ADR-092: no layout,
+            // every column given).
+            columnLayout={customerView ? undefined : columnLayout}
+            onColumnLayoutChange={customerView ? undefined : gridPrefs.setColumnLayout}
+            headingFilters={
+              customerView
+                ? undefined
+                : {
+                    columnIds: new Set(filterFields.map((f) => f.id)),
+                    filteredIds: new Set(predicates.map((p) => p.fieldId)),
+                    renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+                    labels: headingFilterLabels,
+                  }
             }
-            columnsSlot={
-              <ColumnConfigPanel
-                registry={columnRegistry}
-                layout={columnLayout}
-                onLayoutChange={gridPrefs.setColumnLayout}
-                labels={columnPanelLabels}
-              />
+            totals={totals}
+            labels={{ ...dataGridLabels, sortedBy }}
+            emptyState={{
+              icon: <Warehouse size={24} />,
+              title: t('stockList.emptyState.title'),
+              // KAN-511: a reader is not told to add a car it is not offered.
+              description: t(canAddVehicle ? 'stockList.emptyState.description' : 'stockList.emptyState.descriptionReadOnly'),
+              // KAN-463: the same intake as the header — the configurator.
+              action: canAddVehicle && !customerView ? <AddToPipelineButton /> : undefined,
+            }}
+            emptyFilteredState={{
+              icon: <Warehouse size={24} />,
+              title: t('stockList.emptyFilteredState.title'),
+              description: t('stockList.emptyFilteredState.description'),
+              action: (
+                <Button
+                  variant="default"
+                  onClick={() => {
+                    setQuery('')
+                    setPredicates([])
+                    setAppliedViewId(null)
+                  }}
+                >
+                  {t('stockList.emptyFilteredState.action')}
+                </Button>
+              ),
+            }}
+            rowActions={
+              customerView
+                ? undefined
+                : (row) => {
+                    // KAN-571 / ADR-061 — the SAME builder the stock detail's header
+                    // uses, so list and detail cannot drift apart. Every action needs
+                    // the detail's own state (its dialogs, the configurator, the deal
+                    // it starts), so the car opens right there at the action picked.
+                    const openAt = (action: StockOpenAction) => () =>
+                      navigate(`/stock/${row.id}`, { state: stockOpenState(action) })
+                    const menu = buildStockRowMenu(
+                      t,
+                      row,
+                      {
+                        createContract: openAt('createContract'),
+                        createOffer: openAt('createOffer'),
+                        recordPurchase: openAt('recordPurchase'),
+                        stornoPurchase: openAt('stornoPurchase'),
+                        changeCondition: openAt('changeCondition'),
+                        attachConfiguration: openAt('attachConfiguration'),
+                        editConfiguration: openAt('editConfiguration'),
+                        correctVin: openAt('correctVin'),
+                        present: openAt('present'),
+                      },
+                      {
+                        canCreateContract,
+                        canCreateOffer,
+                        canBookPurchase,
+                        canChangeCondition,
+                        canAttachConfiguration: canWriteStockItems && canWriteConfigurations,
+                        canEditConfiguration: canWriteConfigurations,
+                        canCorrectVin,
+                      },
+                      row.leftStockAt ? formatDate(row.leftStockAt, locale) : null,
+                    )
+                    return {
+                      ...menu.overflow,
+                      // «Öffnen» is the list's own; «Präsentieren» (KAN-927) is the menu's.
+                      navigate: [
+                        {
+                          label: t('stockList.rowActions.open'),
+                          icon: <ExternalLink size={16} />,
+                          onClick: () => navigate(`/stock/${row.id}`),
+                        },
+                        ...(menu.overflow.navigate ?? []),
+                      ],
+                    }
+                  }
             }
           />
-        }
-      >
-        <DataGrid<StockItemRead>
-          columns={columns}
-          rows={rows}
-          getRowId={(row) => row.id}
-          sort={sort}
-          onSortChange={setSort}
-          sortableFields={sortableFields}
-          density={density}
-          rowHref={(row) => `/stock/${row.id}`}
-          rowMenuLinkLabels={rowMenuLinkLabels}
-          linkComponent={Link}
-          // KAN-461: the list waits for the schema; until then it is loading,
-          // never «no cars». KAN-859: a failed schema read is the list's load
-          // error, and its retry reads the schema again.
-          loading={!schemaFailed && (isLoading || gridSchema === undefined)}
-          refetching={isRefetching && !isLoading}
-          fetchingNextPage={isFetchingNextPage}
-          hasNextPage={Boolean(hasNextPage)}
-          onLoadMore={() => fetchNextPage()}
-          error={isError || schemaFailed ? t('stockList.loadError') : null}
-          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-          total={total}
-          totalIsEstimate={totalIsEstimate}
-          isFiltered={isFiltered}
-          columnLayout={columnLayout}
-          onColumnLayoutChange={gridPrefs.setColumnLayout}
-          labels={dataGridLabels}
-          emptyState={{
-            icon: <Warehouse size={24} />,
-            title: t('stockList.emptyState.title'),
-            // KAN-511: a reader is not told to add a car it is not offered.
-            description: t(canAddVehicle ? 'stockList.emptyState.description' : 'stockList.emptyState.descriptionReadOnly'),
-            // KAN-463: the same intake as the header — the configurator.
-            action: canAddVehicle ? <AddToPipelineButton /> : undefined,
-          }}
-          emptyFilteredState={{
-            icon: <Warehouse size={24} />,
-            title: t('stockList.emptyFilteredState.title'),
-            description: t('stockList.emptyFilteredState.description'),
-            action: (
-              <Button
-                variant="default"
-                onClick={() => {
-                  setQuery('')
-                  setPredicates([])
-                  setAppliedViewId(null)
-                }}
-              >
-                {t('stockList.emptyFilteredState.action')}
-              </Button>
-            ),
-          }}
-          rowActions={(row) => {
-            // KAN-571 / ADR-061 — the SAME builder the stock detail's header
-            // uses, so list and detail cannot drift apart. Every action needs
-            // the detail's own state (its dialogs, the configurator, the deal
-            // it starts), so the car opens right there at the action picked.
-            const openAt = (action: StockOpenAction) => () =>
-              navigate(`/stock/${row.id}`, { state: stockOpenState(action) })
-            const menu = buildStockRowMenu(
-              t,
-              row,
-              {
-                createContract: openAt('createContract'),
-                createOffer: openAt('createOffer'),
-                recordPurchase: openAt('recordPurchase'),
-                stornoPurchase: openAt('stornoPurchase'),
-                changeCondition: openAt('changeCondition'),
-                attachConfiguration: openAt('attachConfiguration'),
-                editConfiguration: openAt('editConfiguration'),
-                correctVin: openAt('correctVin'),
-                present: openAt('present'),
-              },
-              {
-                canCreateContract,
-                canCreateOffer,
-                canBookPurchase,
-                canChangeCondition,
-                canAttachConfiguration: canWriteStockItems && canWriteConfigurations,
-                canEditConfiguration: canWriteConfigurations,
-                canCorrectVin,
-              },
-              row.leftStockAt ? formatDate(row.leftStockAt, locale) : null,
-            )
-            return {
-              ...menu.overflow,
-              // «Öffnen» is the list's own; «Präsentieren» (KAN-927) is the menu's.
-              navigate: [
-                {
-                  label: t('stockList.rowActions.open'),
-                  icon: <ExternalLink size={16} />,
-                  onClick: () => navigate(`/stock/${row.id}`),
-                },
-                ...(menu.overflow.navigate ?? []),
-              ],
-            }
-          }}
-        />
-      </OverviewShellRegion>
+        </>
       )}
     </Stack>
   )

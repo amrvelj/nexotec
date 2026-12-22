@@ -29,8 +29,14 @@ function routeWith(predicates: object[]): string {
   return `/stock?filters=${encodeURIComponent(JSON.stringify(predicates))}`
 }
 
-async function viewControl(): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: new RegExp(i18n.t('stockList.allStockView')) })
+/** KAN-1205: the toolbar's «Filter», named with the count of filters set. */
+async function filterCount(count: number): Promise<HTMLElement> {
+  return screen.findByRole('button', { name: count > 0 ? i18n.t('common.gridToolbar.filterWithCount', { count }) : i18n.t('common.gridToolbar.filter') })
+}
+
+/** The list's own read — not a tab's count (`limit=1`, KAN-1205). */
+function listCalls(backend: ReturnType<typeof installFakeBackend>) {
+  return backend.callsTo(/^\/inventory\/stock-items$/, 'GET').filter((call) => call.params.get('limit') !== '1')
 }
 
 describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
@@ -40,8 +46,8 @@ describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
       route: routeWith([{ id: 'p1', fieldId: 'listPrice', type: 'number', condition: 'between', value: 10000, valueTo: 20000 }]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/inventory\/stock-items$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/inventory\/stock-items$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const call = listCalls(backend).at(-1)!
     expect(call.params.getAll('filter')).toEqual(['listPrice:between:10000.00,20000.00'])
   })
 
@@ -53,11 +59,11 @@ describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
       route: routeWith([{ id: 'p1', fieldId: 'condition', type: 'select', condition: 'is', value: 'new' }]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/inventory\/stock-items$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/inventory\/stock-items$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const call = listCalls(backend).at(-1)!
     // KAN-461: one `filter` parameter per predicate, field:condition:value.
     expect(call.params.getAll('filter')).toEqual(['condition:is:new'])
-    expect((await viewControl()).textContent).toMatch(/(^|\D)1(\D|$)/)
+    expect(await filterCount(1)).toBeInTheDocument()
   })
 
   it('combines with the lifecycle filter', async () => {
@@ -70,8 +76,8 @@ describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
       ]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/inventory\/stock-items$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/inventory\/stock-items$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const call = listCalls(backend).at(-1)!
     expect(call.params.getAll('filter')).toEqual(['condition:is:used', 'lifecycleStatus:is:in_stock'])
   })
 
@@ -82,11 +88,11 @@ describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
       route: routeWith([{ id: 'p2', fieldId: 'fuelType', type: 'select', condition: 'is', value: 'petrol' }]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/inventory\/stock-items$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/inventory\/stock-items$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const call = listCalls(backend).at(-1)!
     expect(call.params.get('fuelType')).toBeNull()
     expect(call.params.getAll('filter')).toEqual([])
-    expect((await viewControl()).textContent).not.toMatch(/\d/)
+    expect(await filterCount(0)).toBeInTheDocument()
   })
 
   it('Zustand «ist nicht Occasion» is sent as condition:isNot and shown as active (KAN-476)', async () => {
@@ -96,10 +102,10 @@ describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
       route: routeWith([{ id: 'p1', fieldId: 'condition', type: 'select', condition: 'isNot', value: 'used' }]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/inventory\/stock-items$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/inventory\/stock-items$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const call = listCalls(backend).at(-1)!
     expect(call.params.getAll('filter')).toEqual(['condition:isNot:used'])
     expect(call.params.get('condition_not')).toBeNull()
-    expect((await viewControl()).textContent).toMatch(/1/)
+    expect(await filterCount(1)).toBeInTheDocument()
   })
 })

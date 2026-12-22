@@ -80,37 +80,34 @@ const STOCK_PAGE = {
 } as unknown as StockItemPage
 
 describe('kit components speak the UI language on the app\'s screens (KAN-364)', () => {
-  it('French UI: the Stock list\'s views-and-filters panel and its filter editor show their labels in French', async () => {
+  it('French UI: the Stock list\'s toolbar line, «Filtre» and its filter editor show their labels in French (KAN-1205)', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
     installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: () => STOCK_PAGE }])
     renderWithProviders(<StockListPage />, { route: '/stock' })
     await screen.findByText('ST-3640')
 
-    await user.click(screen.getByRole('button', { name: /Tous les véhicules/ }))
-    expect(await screen.findByText('Vues')).toBeInTheDocument()
-    expect(screen.getByText('Gérer les filtres')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' })).toBeInTheDocument()
-
+    // The standard views as tabs, and refresh.
+    expect(screen.getByRole('group', { name: 'Vues' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Tous/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Longtemps en stock/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Actualiser' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Modifier la densité des lignes' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' }))
-    expect(screen.getByRole('button', { name: 'Enregistrer la vue' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Nouveau filtre…' }))
-    // KAN-461: every column is a filter field now; pick the stock status.
-    await user.selectOptions(screen.getAllByRole('combobox')[0], 'lifecycleStatus')
-    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
-    expect(screen.getAllByRole('option', { name: 'est' }).length).toBeGreaterThan(0)
-    // KAN-476: «n'est pas» is offered again — Stock applies it (`…_not`) — and named in French.
-    expect(screen.getAllByRole('option', { name: "n'est pas" }).length).toBeGreaterThan(0)
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    expect(await screen.findByRole('button', { name: 'Modifier le filtre' })).toBeInTheDocument()
-    // KAN-415: the saved filter is French text, not "… is Pipeline".
-    expect(screen.getByText('Statut de stock : Pipeline')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Supprimer le filtre' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Réinitialiser' })).toBeInTheDocument()
+    // «Filtre»: the fields, then the one filter editor on the stock status.
+    await user.click(screen.getByRole('button', { name: 'Filtre' }))
+    expect(await screen.findByText('Filtrer par')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Statut de stock/ }))
+    expect(await screen.findByRole('button', { name: /Tous les champs/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: /^Pipeline/ }))
+    // KAN-415: the chip is French text, not "… is Pipeline".
+    expect(await screen.findByRole('button', { name: 'Retirer le filtre : Statut de stock' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Tout retirer' })).toBeInTheDocument()
+
+    // «Affichage»: the key figures' switch, the row height, the columns.
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'Affichage' }))
+    expect(await screen.findByRole('switch', { name: /Chiffres clés/ })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Hauteur des lignes' })).toBeInTheDocument()
 
     expect(englishOnScreen()).toEqual([])
   })
@@ -225,7 +222,8 @@ describe('the rest of the kit speaks the UI language on the app\'s screens (KAN-
     renderWithProviders(<StockListPage />, { route: '/stock' })
     await screen.findByText('ST-3640')
 
-    expect(screen.getByText('1 sur 1 affiché(s)')).toBeInTheDocument()
+    // KAN-1205: the footer names the sort after the count.
+    expect(screen.getByText(/^1 sur 1 affiché\(s\), trié par Jours en stock ▼/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Actions de la ligne' })).toBeInTheDocument()
     expect(englishOnScreen()).toEqual([])
   })

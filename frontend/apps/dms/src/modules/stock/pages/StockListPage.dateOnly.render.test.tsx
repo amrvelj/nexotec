@@ -41,11 +41,13 @@ const GROUP_ROW: StockItemGroupRead = {
 }
 const page = <T,>(items: T[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
 
+// KAN-1205: the columns are switched in the toolbar's «Ansicht»; one already shown stays so.
 async function showColumns(keys: string[]) {
-  await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+  await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
   for (const key of keys) {
     const label = i18n.t(`stockList.columns.${key}`)
-    await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(`^${label}$`, 'i') }))
+    const box = screen.getByRole('checkbox', { name: new RegExp(`^${label}`, 'i') }) as HTMLInputElement
+    if (!box.checked) await userEvent.click(box)
   }
 }
 

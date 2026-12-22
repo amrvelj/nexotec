@@ -65,5 +65,34 @@
     "own": "Magazzino proprio",
     "group": "Magazzino del gruppo"
   },
-  "addToPipelineError": "Non è stato possibile aggiungere il veicolo alla pipeline."
+  "addToPipelineError": "Non è stato possibile aggiungere il veicolo alla pipeline.",
+  "views": {
+    "all": "Tutti",
+    "purchaseOpen": "Acquisto aperto",
+    "noPrice": "Senza prezzo",
+    "longInStock": "A lungo in stock"
+  },
+  "figures": {
+    "label": "Indicatori",
+    "vehicles": "Veicoli",
+    "stockValue": "Valore di stock",
+    "prices": "Prezzi",
+    "averageDays": "Ø giorni",
+    "overRed": "Oltre 120 g.",
+    "switch": "Indicatori",
+    "switchHint": "La riga sopra la lista: numero, valore di stock, prezzi, giorni in stock."
+  },
+  "totals": {
+    "label": "Totali",
+    "vehicles": "{{count, number}} veic.",
+    "averageDays": "Ø {{days, number}}"
+  },
+  "customerView": {
+    "start": "Vista cliente",
+    "end": "Esci dalla vista cliente",
+    "notice": "Vista cliente: la lista mostra solo i veicoli in vendita e solo i dati per il cliente.",
+    "searchPlaceholder": "Cerca: modello, colore …",
+    "price": "Prezzo CHF (IVA incl.)",
+    "priceOnRequest": "su richiesta"
+  }
 }

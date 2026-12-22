@@ -65,5 +65,34 @@
     "own": "Own stock",
     "group": "Group stock"
   },
-  "addToPipelineError": "The vehicle could not be added to the pipeline."
+  "addToPipelineError": "The vehicle could not be added to the pipeline.",
+  "views": {
+    "all": "All",
+    "purchaseOpen": "Purchase open",
+    "noPrice": "No price",
+    "longInStock": "Long in stock"
+  },
+  "figures": {
+    "label": "Key figures",
+    "vehicles": "Vehicles",
+    "stockValue": "Stock value",
+    "prices": "Prices",
+    "averageDays": "Ø days",
+    "overRed": "Over 120 d.",
+    "switch": "Key figures",
+    "switchHint": "The line above the list: count, stock value, prices, days in stock."
+  },
+  "totals": {
+    "label": "Totals",
+    "vehicles": "{{count, number}} veh.",
+    "averageDays": "Ø {{days, number}}"
+  },
+  "customerView": {
+    "start": "Customer view",
+    "end": "End customer view",
+    "notice": "Customer view: the list shows only vehicles for sale and only details meant for the customer.",
+    "searchPlaceholder": "Search: model, colour …",
+    "price": "Price CHF (incl. VAT)",
+    "priceOnRequest": "on request"
+  }
 }

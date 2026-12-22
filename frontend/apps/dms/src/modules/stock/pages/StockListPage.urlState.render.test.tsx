@@ -155,9 +155,11 @@ describe('StockListPage — scope is part of the URL (ADR-056, KAN-152)', () => 
     ])
 
     renderAt('/stock')
-    await userEvent.click(await screen.findByRole('button', { name: new RegExp(i18n.t('stockList.allStockView')) }))
-    await userEvent.click(await screen.findByText('Nur an Lager'))
-    expect(await screen.findByRole('button', { name: /Nur an Lager/ })).toBeInTheDocument()
+    // KAN-1205: an own view is a tab of the toolbar line, after the standard views.
+    const ownTab = () => screen.getByRole('button', { name: /^Nur an Lager/ })
+    const allTab = () => screen.getByRole('button', { name: new RegExp(`^${i18n.t('stockList.views.all')}`) })
+    await userEvent.click(await screen.findByRole('button', { name: /^Nur an Lager/ }))
+    await waitFor(() => expect(ownTab()).toHaveAttribute('aria-pressed', 'true'))
 
     await userEvent.click(screen.getByRole('button', { name: i18n.t('stockList.scope.own') }))
     await userEvent.click(await screen.findByRole('menuitem', { name: i18n.t('stockList.scope.group') }))
@@ -165,10 +167,10 @@ describe('StockListPage — scope is part of the URL (ADR-056, KAN-152)', () => 
     await userEvent.click(screen.getByRole('button', { name: i18n.t('stockList.scope.group') }))
     await userEvent.click(await screen.findByRole('menuitem', { name: i18n.t('stockList.scope.own') }))
 
-    // Its filters were dropped on the way into group scope, so the control
-    // must not still name the view.
-    expect(await screen.findByRole('button', { name: new RegExp(i18n.t('stockList.allStockView')) })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Nur an Lager/ })).not.toBeInTheDocument()
+    // Its filters were dropped on the way into group scope, so the line
+    // must not still mark the view: «Alle» is current again.
+    await waitFor(() => expect(allTab()).toHaveAttribute('aria-pressed', 'true'))
+    expect(ownTab()).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('sorting the group grid is a server-side sort recorded in the URL', async () => {
@@ -228,7 +230,8 @@ describe('StockListPage — applying a saved view (KAN-1107)', () => {
       { route: '/stock?sort=stockNumber:asc' },
     )
 
-    await applySavedView(userEvent.setup(), i18n.t('stockList.allStockView'), 'Occasionen')
+    // KAN-1205: an own view is a tab of the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Occasionen/ }))
     await expectViewInUrl('listPrice:desc', [predicate])
   })
 

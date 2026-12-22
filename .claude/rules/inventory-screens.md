@@ -38,7 +38,7 @@ paths:
 - A configured car's name shows read-only with a hint. The purchase card and the row menu carry
   «Einkauf stornieren» (`PurchaseStornoDialog`), which asks about the return only on a trade-in's
   car. «Zustand ändern» is `ChangeConditionDialog` (`stock_condition`, If-Match): only along PRD-Stock K-11's path (new → demo, new → tagesz, demo ↔ tagesz; the read's `conditionChangeTargets`, defined once as `CONDITION_CHANGES`), with a required reason, audited `condition_changed` (KAN-926, `services/stock_item_condition.py`); else 422 `condition_change_not_allowed` / `condition_unchanged`. The stock PATCH never changes a condition (422 `condition_change_needs_reason`).
-- **«Kontrollschild»** (KAN-1129 PR-4b, ADR-384): default-visible on the Stock grid, Vehicle's current plate in the
+- **«Kontrollschild»** (KAN-1129 PR-4b, ADR-384): on the Stock grid by itself as the width allows (KAN-1205), Vehicle's current plate in the
   caller's group, never stored — each read asks `vehicle.public.current_plates`; a sort or filter by it binds the
   registry per request to the Betrieb's plates (`stock_grid.read_stock_plates`, `stock_item_columns`). The group
   stock row shows it, unsorted like the Betrieb; the stock detail header shows it as a badge (KAN-1129 PR-4c).
@@ -68,5 +68,11 @@ paths:
   Present mode shows none of it.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
-  published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264); the Stock list's
-  key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).
+  published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264).
+- **The Stock list on the new grid (KAN-1205, UIR-02; Anto, 22.12.2026):** columns in his order (car, availability,
+  money; Lagernr. and Fahrzeug frozen), the automatic ones Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis,
+  Kontrollschild; tabs Alle, Einkauf offen, Ohne Preis, Lange an Lager (from day 121; `stockViews.ts`) with counts; the key
+  figures and totals from `GET …/stock-items/figures` (the list's search and filters; «Lagerwert» a `STOCK_FIGURE`),
+  folded from «Ansicht» per user (`list:stock.keyFigures`). «Kundenansicht» (header button, session only, not in
+  Gruppenbestand): a fixed customer set, cars not in the pipeline, `searchIn=vehicle`, no figures, filters, row menu or link.
+  Group stock keeps its old toolbar for now.

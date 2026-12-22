@@ -52,7 +52,8 @@ describe('Stock grids — the «Fahrzeug» column opens wide enough for a car na
     await screen.findByText('S-000002')
     expect(STOCK_VEHICLE_COLUMN_WIDTH).toBeGreaterThanOrEqual(280)
     expect(vehicleCell().style.width).toBe(`${STOCK_VEHICLE_COLUMN_WIDTH}px`)
-    expect(vehicleCell().style.flex).toBe(`0 0 ${STOCK_VEHICLE_COLUMN_WIDTH}px`)
+    // KAN-1205: from that width it grows to share the spare width (`meta.grow`), never below it.
+    expect(vehicleCell().style.flex).toBe(`1 1 ${STOCK_VEHICLE_COLUMN_WIDTH}px`)
   })
 
   it('own stock: a width the user set wins over the default', async () => {
