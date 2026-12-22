@@ -324,6 +324,7 @@
     "back": "Back",
     "outsideRange": "{{price}} is outside the usual range of {{floor}} to {{ceiling}}.",
     "farFrom": {
+      "costBasis": "{{price}} is far from the cost basis ({{reference}}): more than three times or less than a third.",
       "listPrice": "{{price}} is far from the list price ({{reference}}): more than three times or less than a third.",
       "purchasePrice": "{{price}} is far from the purchase price ({{reference}}): more than three times or less than a third.",
       "valuation": "{{price}} is far from the valuation ({{reference}}): more than three times or less than a third."
@@ -376,7 +377,11 @@
       "caption": "Selling price",
       "inclVat": "incl. VAT",
       "none": "no selling price yet",
-      "change": "Change price"
+      "change": "Change price",
+      "costBasis": "Cost basis",
+      "margin": "Margin",
+      "open": "open",
+      "internal": "internal, never on a document the buyer receives"
     }
   },
   "openPoints": {
@@ -430,7 +435,12 @@
     "field": "Selling price incl. VAT",
     "save": "Save selling price",
     "marginLater": "The margin shows once the purchase is booked.",
+    "margin": "Margin {{amount}} ({{percent}} %)",
+    "marginPending": "Cost basis {{costBasis}}, the margin is being worked out",
+    "costBasisOnly": "Cost basis {{costBasis}}.",
+    "loss": "Below the cost basis: this sale makes a loss of {{loss}}. You can still save.",
     "compare": {
+      "costBasis": "For comparison: cost basis {{price}}.",
       "listPrice": "For comparison: list price {{price}}.",
       "purchasePrice": "For comparison: purchase price {{price}}.",
       "valuation": "For comparison: valuation {{price}}."
@@ -438,11 +448,13 @@
     "notPositive": "Please enter an amount above zero.",
     "odd": {
       "tooHigh": {
+        "costBasis": "The price is more than three times the cost basis ({{reference}}). A typo?",
         "listPrice": "The price is more than three times the list price ({{reference}}). A typo?",
         "purchasePrice": "The price is more than three times the purchase price ({{reference}}). A typo?",
         "valuation": "The price is more than three times the valuation ({{reference}}). A typo?"
       },
       "tooLow": {
+        "costBasis": "The price is less than a third of the cost basis ({{reference}}). A typo?",
         "listPrice": "The price is less than a third of the list price ({{reference}}). A typo?",
         "purchasePrice": "The price is less than a third of the purchase price ({{reference}}). A typo?",
         "valuation": "The price is less than a third of the valuation ({{reference}}). A typo?"

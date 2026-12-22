@@ -36,8 +36,10 @@ for the pricing and document files. Last verified against main@e3ef324 (2026-12-
   and «Zu bezahlen»; no `vat_rate`, no VAT line — never a guessed rate.
 - **Ruled, not built:** the VAT code of a sale comes from the customer type, with a rate per date (ADR-287,
   KAN-1011) — still no VAT mode on a vehicle, offer or contract; and a car's margin is the price **without** VAT
-  minus the cost without recoverable input tax, the net figure for the margin only (ADR-291, the finance specification). Today
-  `pricing.py` computes the margin on the gross price.
+  minus the cost without recoverable input tax, the net figure for the margin only (ADR-291, the finance specification).
+  **Built for the car page only** (KAN-1265 PR 4; Anto, 22.12.2026): Stock's `services/margin.py` (the stock read and its
+  margin preview). Offers and contracts keep `pricing.py`'s margin on the gross price until the finance specification
+  moves them (KAN-1043, closed Wont Do for that reason).
 - **The VAT line is computed on the full gross price, never on `payable`** (ADR-098): the trade-in
   pays part of the price, it does not reduce it (CHF 36,000 with a CHF 10,000 trade-in at 8.1 %
   prints CHF 2,697.50). A tax advisor confirmed it on 2026-11-03 (KAN-436). Generated documents

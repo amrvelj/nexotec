@@ -1,6 +1,7 @@
 """StockItem endpoints (WP-7 PR-1)."""
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -29,6 +30,7 @@ from app.inventory.schemas.stock_item import (
     StockItemConditionChange,
     StockItemConfigurationAttach,
     StockItemCreateRequest,
+    StockItemMarginRead,
     StockItemPage,
     StockItemRead,
     StockItemUpdate,
@@ -37,6 +39,7 @@ from app.inventory.schemas.stock_item import (
 from app.inventory.services import purchase as purchase_service
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services import stock_item_condition, stock_list
+from app.inventory.services.margin import car_margin_at
 from app.inventory.services.stock_grid import (
     DEFAULT_STOCK_ITEM_SORT,
     STOCK_ITEM_COLUMNS,
@@ -198,6 +201,29 @@ def get_stock_item(
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
     return _stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.get("/inventory/stock-items/{stock_item_id}/margin", response_model=StockItemMarginRead)
+def get_stock_item_margin(
+    stock_item_id: uuid.UUID,
+    price: Decimal = Query(
+        gt=0,
+        max_digits=12,
+        decimal_places=2,
+        description="The sale price typed on the car page, gross CHF incl. MWST (ADR-057).",
+    ),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """KAN-1265 PR 4: the price card's margin while the user types a sale price — computed where
+    the stock read's is (ADR-291 (4), `services/margin.py`), so the screen never works it out.
+    Reads nothing it writes; the same gates and the same withheld figures as the stock read."""
+
+    item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
+    figures = car_margin_at(db, item, price=price)
+    return StockItemMarginRead(
+        cost_basis=figures.cost_basis, margin=figures.margin, margin_percent=figures.margin_percent
+    )
 
 
 @router.patch("/inventory/stock-items/{stock_item_id}", response_model=StockItemRead)

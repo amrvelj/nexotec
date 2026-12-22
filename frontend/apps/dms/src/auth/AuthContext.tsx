@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api, ApiError, onUnauthorized } from '../api/client'
-import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, UserRead } from '../api/types'
+import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 
 interface AuthContextValue {
   user: UserRead | null
@@ -13,6 +13,11 @@ interface AuthContextValue {
   /** KAN-430: the permission-matrix rows this user may write in the active
    * dealership — read through `useCanWrite`. Presentation only. */
   writableCapabilities: string[]
+  /** KAN-872 (ADR-348): the modules this user reads in the active Betrieb, each with whether its
+   * private figures are shown («mit Preisen») — the manager and platform staff read every module
+   * with prices. Read through `useReadsWithPrices`. Presentation only: the API withholds the
+   * figures itself (ADR-370). */
+  readableModules: ReadableModule[]
   /** KAN-211: the manager flag of the ACTIVE Betrieb, as the session's token
    * carries it — never `user.isDealerManager`, the home Betrieb's flag. */
   isActiveDealershipManager: boolean
@@ -57,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [memberships, setMemberships] = useState<DealershipMembershipSummary[]>([])
   const [entitlements, setEntitlements] = useState<string[]>([])
   const [writableCapabilities, setWritableCapabilities] = useState<string[]>([])
+  const [readableModules, setReadableModules] = useState<ReadableModule[]>([])
   const [isActiveDealershipManager, setIsActiveDealershipManager] = useState(false)
   const [mayDeliverEventsOnDemand, setMayDeliverEventsOnDemand] = useState(false)
   const [mfaEnrolmentRequired, setMfaEnrolmentRequired] = useState(false)
@@ -70,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMemberships(res.memberships)
     setEntitlements(res.entitlements ?? [])
     setWritableCapabilities(res.writableCapabilities ?? [])
+    setReadableModules(res.readableModules ?? [])
     setIsActiveDealershipManager(res.isActiveDealershipManager ?? false)
     setMayDeliverEventsOnDemand(res.mayDeliverEventsOnDemand ?? false)
     setMfaEnrolmentRequired(res.mfaEnrolmentRequired ?? false)
@@ -84,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setIsActiveDealershipManager(false)
     setMayDeliverEventsOnDemand(false)
     setWritableCapabilities([])
+    setReadableModules([])
     setMfaEnrolmentRequired(false)
     setLegalAcceptanceDue(null)
     setLegalPromptDismissed(false)
@@ -155,6 +163,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         memberships,
         entitlements,
         writableCapabilities,
+        readableModules,
         isActiveDealershipManager,
         mayDeliverEventsOnDemand,
         mfaEnrolmentRequired,
