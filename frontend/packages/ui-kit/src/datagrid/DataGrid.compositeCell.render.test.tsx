@@ -111,10 +111,9 @@ describe("DataGrid composite cell on one line (KAN-573, KAN-577)", () => {
     expect(container.textContent).not.toContain("·");
   });
 
-  it("stacks at comfortable, as before", () => {
+  it("stays on one line at a stored «comfortable» too: rows are one line at both heights (ADR-377 (6), KAN-1204 PR 4a)", () => {
     const { container } = render(grid("comfortable"));
-    expect(container.querySelector('[data-composite="inline"]')).toBeNull();
-    expect(screen.getByText("Volkswagen Golf 1.5 eTSI Style").tagName).toBe("DIV");
-    expect(screen.getByText("WVWZZZCDZMW055401").tagName).toBe("DIV");
+    expect(container.querySelector('[data-composite="inline"]')).not.toBeNull();
+    expect(screen.getByText("Volkswagen Golf 1.5 eTSI Style").closest('[data-composite-part="primary"]')).not.toBeNull();
   });
 });

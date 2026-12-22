@@ -29,13 +29,13 @@ function renderBar(density: "compact" | "default" | "comfortable" = "default") {
 }
 
 describe("ActionBar tooltips (KAN-420)", () => {
-  it("hovering the density button shows the current density's name", async () => {
+  it("hovering the density button shows the current density's name; a stored «comfortable» reads as the roomy one (ADR-377 (6))", async () => {
     const user = userEvent.setup();
     renderBar("comfortable");
 
     await user.hover(screen.getByRole("button", { name: "Changer la densité des lignes" }));
 
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Densité : Confortable");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Densité : Standard");
   });
 
   it("focusing the density button from the keyboard shows it too", async () => {
@@ -68,5 +68,30 @@ describe("ActionBar tooltips (KAN-420)", () => {
     expect(button.style.backgroundColor).not.toBe("");
     await user.unhover(button);
     expect(button.style.backgroundColor).toBe("transparent");
+  });
+});
+
+describe("ActionBar — two row heights (ADR-377 (6), KAN-1204 PR 4a)", () => {
+  it("cycles compact ↔ default; a stored «comfortable» moves on as the roomy one", async () => {
+    const user = userEvent.setup();
+    const seen: string[] = [];
+    for (const density of ["compact", "default", "comfortable"] as const) {
+      const { unmount } = render(
+        <MantineProvider theme={testTheme}>
+          <ActionBar
+            searchValue=""
+            onSearchChange={() => {}}
+            searchPlaceholder="Rechercher"
+            density={density}
+            onDensityChange={(next) => seen.push(`${density}→${next}`)}
+            onRefresh={() => {}}
+            labels={FR_ACTION_BAR_LABELS}
+          />
+        </MantineProvider>,
+      );
+      await user.click(screen.getByRole("button", { name: "Changer la densité des lignes" }));
+      unmount();
+    }
+    expect(seen).toEqual(["compact→default", "default→compact", "comfortable→compact"]);
   });
 });
