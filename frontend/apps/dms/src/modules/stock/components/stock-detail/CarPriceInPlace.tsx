@@ -4,12 +4,17 @@
 // point's «Verkaufspreis setzen». It sends the same PATCH the Details tab's
 // Effektivpreis editor sends (`effectivePrice`, If-Match) and asks about an odd
 // price as that editor does (KAN-920, `pricePlausibility.ts`), in place: a
-// sentence and a tick, never a refusal.
+// sentence and a tick, never a refusal. PR 4: on a bought car the margin at the
+// typed price beside the buttons, the server's (ADR-291; `GET …/margin`), and the
+// board's amber line when the price is below the cost basis — saving still goes.
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Anchor, Button, Card, Checkbox, Group, Stack } from '@mantine/core'
+import { useDebouncedValue } from '@mantine/hooks'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ChfInput, purple, semantic, typography } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatCurrencyChf } from '../../../../utils/format'
 import {
@@ -20,7 +25,11 @@ import {
   type PriceReferenceKind,
 } from '../../pricePlausibility'
 import { purchaseBooked } from '../stockRowMenu'
-import type { StockItemRead } from '../../../../api/types'
+import { isLoss, marginParts, useMarginFiguresShown } from './carMargin'
+import type { StockItemMarginRead, StockItemRead } from '../../../../api/types'
+
+/** How long the typed amount rests before its margin is asked (the board: live as the user types). */
+export const MARGIN_PREVIEW_DEBOUNCE_MS = 300
 
 export interface CarPriceInPlaceProps {
   item: StockItemRead
@@ -34,11 +43,14 @@ export interface CarPriceInPlaceProps {
   focusRequest?: number
 }
 
-/** What the price is compared with: the Details tab's Effektivpreis candidates (KAN-920), then the
- * car's valuation reference, as the board falls back to «die Bewertung». The cost basis replaces the
- * purchase price once the server sends it (PR 4); a market value from auto-i-dat is not on the read. */
+/** What the price is compared with, in the board's order: the cost basis (PR 4, the server's),
+ * the list price, then the valuation reference («die Bewertung»). The purchase price stays a
+ * candidate after the list price for a reader shown the purchase price but not the cost basis
+ * (Verkauf «ohne Preise» withholds the margin's figures only); a market value from auto-i-dat is
+ * not on the read. */
 function reference(item: StockItemRead) {
-  const candidates: Array<[PriceReferenceKind, string | null]> = [
+  const candidates: Array<[PriceReferenceKind, string | null | undefined]> = [
+    ['costBasis', item.costBasis],
     ['listPrice', item.listPrice],
     ['purchasePrice', item.purchasePrice],
     ['valuation', item.valuationRefAmount],
@@ -93,8 +105,8 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
   const showInvalid = pressedInvalid && !valid
   const showUnchanged = pressedUnchanged && unchanged
   const asks: string[] = []
+  const odd = !showInvalid && !unchanged && valid ? oddPriceText(t, price, item) : null
   if (!showInvalid && !unchanged) {
-    const odd = valid ? oddPriceText(t, price, item) : null
     if (odd) asks.push(odd)
     // KAN-920: a price change on a car a contract reserves is asked about too (the contract keeps its price).
     if (item.reservationState === 'reserved') {
@@ -161,21 +173,43 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
     }
   }
 
-  // The board shows the margin beside the buttons once the car is bought. Cost basis
-  // and margin are the server's (ADR-254, ADR-291) and not on the stock read yet:
-  // KAN-1265 PR 4 brings them, so a bought car shows no line here until then — the
-  // screen never computes them.
+  // The board shows the margin beside the buttons once the car is bought: the server's
+  // (ADR-254, ADR-291 — the screen never computes it), asked for the typed amount once it
+  // rests. A reader without the margin's figures («ohne Preise») gets no line, as the hero.
   const bought = purchaseBooked(item)
+  const figuresShown = useMarginFiguresShown(item)
+  const showsMargin = bought && figuresShown
+  const typed = valid ? price.toFixed(2) : null
+  const [asked] = useDebouncedValue(typed, MARGIN_PREVIEW_DEBOUNCE_MS)
+  const preview = useQuery({
+    queryKey: ['stock-item', item.id, 'margin', asked],
+    queryFn: () => api.get<StockItemMarginRead>(`/inventory/stock-items/${item.id}/margin?price=${asked}`),
+    enabled: showsMargin && asked != null,
+  })
+  // Only the answer for the amount in the field counts: an older one is not this price's margin.
+  const answered = preview.isSuccess && asked === typed ? preview.data : null
+  const margin = answered ? marginParts(answered) : null
+  const loss = answered != null && isLoss(answered)
   // «Zum Vergleich»: the same reference the odd-price question uses.
   const ref = reference(item)
-  const beside = bought
-    ? null
-    : [
-        t('stockDetail.priceInPlace.marginLater'),
-        ref != null ? t(`stockDetail.priceInPlace.compare.${ref.kind}`, { price: formatCurrencyChf(ref.amount) }) : null,
-      ]
-        .filter(Boolean)
-        .join(' ')
+  let beside: string | null = null
+  if (!bought) {
+    beside = [
+      // Said only to a reader who will see the margin once the car is bought.
+      figuresShown ? t('stockDetail.priceInPlace.marginLater') : null,
+      ref != null ? t(`stockDetail.priceInPlace.compare.${ref.kind}`, { price: formatCurrencyChf(ref.amount) }) : null,
+    ]
+      .filter(Boolean)
+      .join(' ') || null
+  } else if (showsMargin && item.costBasis != null) {
+    const costBasis = formatCurrencyChf(item.costBasis)
+    beside = margin
+      ? t('stockDetail.priceInPlace.margin', margin)
+      : answered
+        ? // Answered without a margin (the Betrieb has no VAT rate): no promise it is coming.
+          t('stockDetail.priceInPlace.costBasisOnly', { costBasis })
+        : t('stockDetail.priceInPlace.marginPending', { costBasis })
+  }
 
   return (
     <Card
@@ -230,6 +264,15 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
           {showUnchanged && (
             <div role="status" style={{ color: typography.secondary.color, fontSize: typography.secondary.size, fontWeight: 600 }}>
               {t('common.noChanges')}
+            </div>
+          )}
+          {loss && !odd && answered?.margin != null && (
+            <div
+              role="status"
+              data-testid="car-price-in-place-loss"
+              style={{ color: semantic.warning.ink, fontSize: typography.secondary.size }}
+            >
+              {t('stockDetail.priceInPlace.loss', { loss: formatCurrencyChf(answered.margin.replace(/^-/, '')) })}
             </div>
           )}
           {asks.length > 0 && (

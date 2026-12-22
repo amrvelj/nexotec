@@ -42,6 +42,10 @@ const RENDERED = [
   'price.inclVat',
   'price.none',
   'price.change',
+  'price.costBasis',
+  'price.margin',
+  'price.open',
+  'price.internal',
 ]
 
 const LANGUAGES = { de, fr, it: itLocale, en } as unknown as Record<string, { hero: Tree }>
@@ -59,7 +63,7 @@ describe('the car page\'s top in four languages (KAN-1265)', () => {
 
   it('no language keeps another\'s words where they must differ', () => {
     const texts = Object.fromEntries(Object.entries(LANGUAGES).map(([lng, bundle]) => [lng, flatten(bundle.hero)]))
-    for (const key of ['noPhotos', 'state.notBought', 'price.none', 'price.change', 'facts.exWorks', 'facts.onTheWay']) {
+    for (const key of ['noPhotos', 'state.notBought', 'price.none', 'price.change', 'facts.exWorks', 'facts.onTheWay', 'price.open', 'price.internal']) {
       expect(new Set(Object.values(texts).map((t) => t[key])).size, key).toBe(4)
     }
   })

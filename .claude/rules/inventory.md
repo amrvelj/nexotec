@@ -19,9 +19,8 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/usePriceConfirmation.tsx"
 ---
 <!-- Maintainer note. PRD-Stock; ADR-045/049/052/054/055/057/062/070/074/087/103/116/117/174/179.
-KAN-615 (2026-11-13) cut it to the invariants: purchase and storno are inventory-purchase.md,
-reservations inventory-reservation.md, VINs inventory-vin-correction.md, screens
-inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
+KAN-615 (2026-11-13) cut it to the invariants: purchase/storno, reservations, VINs and screens
+have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Stock and inventory
 
@@ -67,7 +66,7 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   only — an id outside it matches nothing, no 403/404. The group's Betriebe and labels are
   platform's answer (`list_group_read_dealerships`, ADR-107), never a join.
 - **ADR-049** — full commercial visibility in the dealership by default, the technician aside
-  (KAN-869): a role reading Bestand «ohne Preise» gets each `STOCK_FIGURE` (and `VALUATION_FIGURE`)
+  (KAN-869): a role reading Bestand «ohne Preise» gets each `STOCK_FIGURE` (`VALUATION_FIGURE`, `MARGIN_FIGURE`)
   as null (ADR-370, `platform-read-access.md`); **ADR-029** at the group boundary.
 - **Licensed with `sales`** (D-A-04): every inventory router carries the gate (404, before any
   role check; `test_sales_routers_carry_entitlement_gate.py`), then Bestand's read setting
@@ -97,7 +96,7 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   The purchase dialog's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand. The margin's
   cost basis is Einstandspreis + every `landed_cost` line − fiktiver Vorsteuerabzug
-  (`get_stock_item_pricing` → `landedCostTotal`).
+  (`get_stock_item_pricing` → `landedCostTotal`); the car page's and its net margin: `services/margin.py`.
 - **Prices** (Anto, 2026-12-03, KAN-920): the server refuses only a price at or below zero (422
   `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
   purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are

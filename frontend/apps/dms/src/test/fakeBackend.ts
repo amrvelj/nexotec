@@ -92,6 +92,11 @@ export const ALL_ENTITLEMENTS = ['sales', 'aftersales', 'parts', 'finance', 'rep
 // about, so existing screen tests see every action; a test about a role
 // that may not shadows /auth/me.
 export const ALL_GATED_CAPABILITIES: string[] = [...GATED_CAPABILITIES]
+// KAN-872: likewise, the default session reads every module with prices, as the manager does; a
+// test about a reader «ohne Preise» shadows /auth/me.
+export const ALL_READABLE_MODULES = (['stock', 'sales', 'valuations', 'workshop', 'contacts', 'vehicles'] as const).map(
+  (module) => ({ module, withPrices: true }),
+)
 
 /** KAN-987: the default session, holding the active Betrieb's Betriebs-Admin flag — the session for
  * whom Verwaltung and every link into it are shown. A test passes it among its own routes, which
@@ -105,6 +110,7 @@ export const BETRIEBS_ADMIN_SESSION: FakeRoute = {
     memberships: [DEFAULT_DEALERSHIP],
     entitlements: ALL_ENTITLEMENTS,
     writableCapabilities: ALL_GATED_CAPABILITIES,
+    readableModules: ALL_READABLE_MODULES,
     isActiveDealershipManager: true,
   }),
 }
@@ -171,6 +177,7 @@ const INFRA_ROUTES: FakeRoute[] = [
       memberships: [DEFAULT_DEALERSHIP],
       entitlements: ALL_ENTITLEMENTS,
       writableCapabilities: ALL_GATED_CAPABILITIES,
+      readableModules: ALL_READABLE_MODULES,
     }),
   },
   { method: 'GET', match: /\/me\/preferences\//, handler: () => ({ payload: {} }) },
