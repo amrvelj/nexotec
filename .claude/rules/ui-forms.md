@@ -56,7 +56,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   Checkbox or Switch passes `{ descriptionId: useId() }` as the third argument. The icon
   (`common.fieldHintIcon`) joins the field's accessible name, so a role query matches the label as
   a prefix — `{ name: (n) => n.startsWith(label) }`, never an unescaped `RegExp` (labels contain
-  parentheses). Choice cards (the contact-type tiles) are not fields and keep their text.
+  parentheses). A choice card's own text (a tile's description) is not a field hint and stays.
 - **The kit's `Picker` is the entity-selection gesture** ("which contact?": a ranked list in a
   panel, a create path, autofocus). One field among others that picks a record created elsewhere
   from a server search («type, pause, pick a hit from a short table») is the kit's `SearchPicker`

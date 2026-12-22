@@ -50,3 +50,31 @@ describe("FieldGrid (KAN-923)", () => {
     expect(grid.style.gridTemplateColumns).toBe("repeat(auto-fill, minmax(200px, 1fr))");
   });
 });
+
+// KAN-1308: a caller that holds the fold can open it itself (a refused save naming a field inside).
+describe("FoldableSection held by its caller (KAN-1308)", () => {
+  it("follows `open`, and reports a press through `onOpenChange`", async () => {
+    const user = userEvent.setup();
+    const changes: boolean[] = [];
+    const view = (open: boolean) => (
+      <MantineProvider theme={testTheme}>
+        <FoldableSection title="Weitere Angaben" open={open} onOpenChange={(next) => changes.push(next)}>
+          <TextInput label="IBAN" />
+        </FoldableSection>
+      </MantineProvider>
+    );
+    const { rerender } = render(view(false));
+    const toggle = screen.getByRole("button", { name: "Weitere Angaben" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("textbox", { name: "IBAN" })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(changes).toEqual([true]);
+    // The caller decides: until it passes `open`, the section stays as it was.
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    rerender(view(true));
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("textbox", { name: "IBAN" })).toBeVisible();
+  });
+});

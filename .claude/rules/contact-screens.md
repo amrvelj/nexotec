@@ -31,7 +31,7 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   «Bearbeiten»**: every field is edited inline (Anto, KAN-468). The list's row menu opens the
   record with «Öffnen». A contact card offers `tel:` / `mailto:` links and marks the preferred
   channel.
-- **Address autocomplete** (ADR-101): the create wizard's address block and the detail's address
+- **Address autocomplete** (ADR-101): the create form's address block (under «Weitere Angaben») and the detail's address
   editor carry one `AddressSearchField` while the Betrieb's switch is on and the platform holds a
   Google key. A pick fills street, house number, postal code, locality and country; every field
   stays editable, line 2 is never touched, the canton stays derived (Google's
@@ -43,8 +43,11 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   `apiRefusalText`) and its four translations (the raising context's shard, `ui-i18n.md`) — `apiRefusal.test.ts` and
   `tests/test_frontend_knows_backend_refusals.py` fail otherwise. The merge and link surfaces
   (`MergeContactModal`, `shared/partyAllocationRefusal.ts`) map their own reasons first.
-- **The salutation is the create form's first field** (ADR-380 (13), KAN-1206): a person's only, before the
-  correspondence language, wherever `ContactCreateFlow` opens.
+- **A new contact is one page** (KAN-1308; Anto, 22.12.2026), wherever `ContactCreateFlow` opens: «Privatperson» / «Firma»
+  is a choice at its top (changing it keeps what was typed), then the salutation (a person's only, the first field:
+  ADR-380 (13), KAN-1206) and name, or company, legal form and UID; phone and e-mail; correspondence language; roles. Every
+  other field is under «Weitere Angaben», folded at first, opened by a refused save that names a field inside. No field
+  is dropped; what is required and what is sent are the two-step form's.
 - **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer and the
   workshop order's parties (`aftersales/components/ContactChooseDialog.tsx`): number, name, postal code and locality
   per row; «Keine Treffer» only once a search answered; its create path opens the Contacts module's own

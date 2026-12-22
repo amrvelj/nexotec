@@ -97,8 +97,9 @@ const field = (key: string) => screen.getByLabelText(i18n.t(`contactCreate.field
 
 async function openAddressBlock(user: ReturnType<typeof userEvent.setup>) {
   renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+  // The address block is folded under «Weitere Angaben» (KAN-1308).
+  await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') }))
   await user.click(screen.getByLabelText(i18n.t('contactCreate.fields.hasAddress')))
 }
 
