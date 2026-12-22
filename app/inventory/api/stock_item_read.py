@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.inventory.models.stock_item import StockItem
 from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.services import stock_item as stock_item_service
+from app.inventory.services.margin import car_margins
 from app.inventory.services.sales_contract import contract_numbers
 from app.vehicle.public import current_plates
 
@@ -21,6 +22,8 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
     KAN-1129 PR-4b (ADR-361): so is each car's current Kontrollschild, Vehicle's answer for the
     page's cars in the caller's group's register (`vehicle.public.current_plates`, one query,
     plain values; rule 2) — never stored on the item.
+    KAN-1265 PR 4 (ADR-254, ADR-291): so are each car's cost basis and margin (`services/margin.py`:
+    one query for the page's landed costs, one read of the Betrieb).
     """
 
     numbers = (
@@ -33,6 +36,7 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
         else {}
     )
     plates = current_plates(db, group_id=group_id, vehicle_ids=[i.vehicle_id for i in items if i.vehicle_id is not None])
+    margins = car_margins(db, items)
     return [
         StockItemRead.model_validate(item, from_attributes=True).model_copy(
             update={
@@ -41,6 +45,9 @@ def stock_item_reads(db: Session, items: list[StockItem], *, group_id: uuid.UUID
                     numbers.get(item.reserved_by_contract_id) if item.reserved_by_contract_id is not None else None
                 ),
                 "plate": plates.get(item.vehicle_id) if item.vehicle_id is not None else None,
+                "cost_basis": margins[item.id].cost_basis,
+                "margin": margins[item.id].margin,
+                "margin_percent": margins[item.id].margin_percent,
             }
         )
         for item in items

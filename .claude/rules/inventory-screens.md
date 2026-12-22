@@ -50,12 +50,23 @@ paths:
   before the photo and listing reads answer; a car that left stock and the present overlay show neither.
   The sale price is set in place (`CarPriceInPlace`, PR 3): «Preis ändern» and «Verkaufspreis setzen» open a card
   between the hero and the open points (`stock_items` only, never in present mode) that sends the Details tab's
-  `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: list price, purchase price, then the
-  valuation reference) or a reserved car asks a tick, an amount at or below zero or the price as it stands is said and
-  nothing is sent. While it is open its save is the page body's one filled button: the box's steps go outline (the
-  kit's `noFilledStep`, as the board draws it).
+  `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: the cost basis, the list price, the purchase
+  price — for a reader shown it but not the cost basis — then the valuation reference) or a reserved car asks a tick, an
+  amount at or below zero or the price as it stands is said and nothing is sent. While it is open its save is the page
+  body's one filled button: the box's steps go outline (the kit's `noFilledStep`, as the board draws it).
+- **Cost basis and margin on the car page (KAN-1265 PR 4; ADR-254, ADR-291; Anto, 22.12.2026: without VAT, as the
+  board):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
+  (`services/margin.py`, `MARGIN_FIGURE`) and, for a typed price, `GET /v1/inventory/stock-items/{id}/margin?price=`
+  (`StockItemMarginRead`; 422 for a price not above zero). The hero's price box shows «Kostenbasis» and «Marge»
+  (the amount alone, «CHF 4'625.34», red below zero; the percent is the price card's), «offen» while one is not known, and «intern, nie auf einem Kundendokument»; the price card
+  of a bought car the margin at the typed price (debounced 300 ms; «Kostenbasis CHF …, die Marge wird gleich gerechnet»
+  while it is asked) and, below the cost basis, the amber «Unter der Kostenbasis: …» — no tick, saving goes. The rows,
+  the footnote and those lines (and a car not bought's «Die Marge zeigt sich …») are drawn only for a session reading
+  Bestand and Verkauf «mit Preisen» (`readableModules`, `auth/useReadsWithPrices.ts`; `MARGIN_FIGURE`'s rule; the
+  manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
+  «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
+  Present mode shows none of it.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
-  cost basis and margin, the price asked against the cost basis and against a market value, which the stock read does
-  not carry, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
+  the price asked against a market value, which the stock read does not carry, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
   published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264); the Stock list's
   key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).

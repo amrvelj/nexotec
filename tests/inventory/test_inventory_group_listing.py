@@ -71,6 +71,8 @@ def test_group_listing_excludes_commercial_fields_by_name():
         "is_invoiceable",
         # WP-7 PR-9
         "base_price", "valuation_ref_id", "valuation_ref_amount", "valuation_ref_valued_at", "valuation_ref_source",
+        # KAN-1265 PR 4 (ADR-029): the car page's cost basis and margin stay with the legal entity.
+        "cost_basis", "margin", "margin_percent",
     }
     assert not (field_names & forbidden), f"Group projection leaks entity-private fields: {field_names & forbidden}"
     # And it genuinely is a distinct schema, not StockItemRead reused.

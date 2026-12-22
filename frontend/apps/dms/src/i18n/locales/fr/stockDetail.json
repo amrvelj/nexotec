@@ -327,6 +327,7 @@
     "back": "Retour",
     "outsideRange": "{{price}} se situe hors de la fourchette habituelle de {{floor}} à {{ceiling}}.",
     "farFrom": {
+      "costBasis": "{{price}} s'écarte fortement du prix de revient ({{reference}}) : plus du triple ou moins du tiers.",
       "listPrice": "{{price}} s'écarte fortement du prix catalogue ({{reference}}) : plus du triple ou moins du tiers.",
       "purchasePrice": "{{price}} s'écarte fortement du prix d'achat ({{reference}}) : plus du triple ou moins du tiers.",
       "valuation": "{{price}} s'écarte fortement de l'évaluation ({{reference}}) : plus du triple ou moins du tiers."
@@ -380,7 +381,11 @@
       "caption": "Prix de vente",
       "inclVat": "TVA incluse",
       "none": "pas encore de prix de vente",
-      "change": "Modifier le prix"
+      "change": "Modifier le prix",
+      "costBasis": "Prix de revient",
+      "margin": "Marge",
+      "open": "en suspens",
+      "internal": "interne, jamais sur un document remis à l'acheteur"
     }
   },
   "openPoints": {
@@ -436,7 +441,12 @@
     "field": "Prix de vente TVA incluse",
     "save": "Enregistrer le prix de vente",
     "marginLater": "La marge s'affiche dès que l'achat est comptabilisé.",
+    "margin": "Marge {{amount}} ({{percent}} %)",
+    "marginPending": "Prix de revient {{costBasis}}, la marge est en cours de calcul",
+    "costBasisOnly": "Prix de revient {{costBasis}}.",
+    "loss": "En dessous du prix de revient : cette vente entraîne une perte de {{loss}}. L'enregistrement reste possible.",
     "compare": {
+      "costBasis": "À titre de comparaison : prix de revient {{price}}.",
       "listPrice": "À titre de comparaison : prix catalogue {{price}}.",
       "purchasePrice": "À titre de comparaison : prix d'achat {{price}}.",
       "valuation": "À titre de comparaison : évaluation {{price}}."
@@ -444,11 +454,13 @@
     "notPositive": "Veuillez saisir un montant supérieur à zéro.",
     "odd": {
       "tooHigh": {
+        "costBasis": "Le prix dépasse le triple du prix de revient ({{reference}}). Une faute de frappe ?",
         "listPrice": "Le prix dépasse le triple du prix catalogue ({{reference}}). Une faute de frappe ?",
         "purchasePrice": "Le prix dépasse le triple du prix d'achat ({{reference}}). Une faute de frappe ?",
         "valuation": "Le prix dépasse le triple de l'évaluation ({{reference}}). Une faute de frappe ?"
       },
       "tooLow": {
+        "costBasis": "Le prix est inférieur au tiers de ce qu'indique le prix de revient ({{reference}}). Une faute de frappe ?",
         "listPrice": "Le prix est inférieur au tiers de ce qu'indique le prix catalogue ({{reference}}). Une faute de frappe ?",
         "purchasePrice": "Le prix est inférieur au tiers de ce qu'indique le prix d'achat ({{reference}}). Une faute de frappe ?",
         "valuation": "Le prix est inférieur au tiers de ce qu'indique l'évaluation ({{reference}}). Une faute de frappe ?"
