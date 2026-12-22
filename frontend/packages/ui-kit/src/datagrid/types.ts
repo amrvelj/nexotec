@@ -9,14 +9,27 @@ export interface SortSpec {
   direction: SortDirection;
 }
 
-/** "Three densities... persisted per user globally (not per grid — a user
- * who wants dense wants dense everywhere)" — FR-UI-03. */
+/** The row height, persisted per user globally (FR-UI-03). Rows are one line at both heights
+ * (ADR-377 (6); KAN-1204 PR 4a): `compact` and `default` («Kompakt», «Luftig»). A stored
+ * `comfortable`, from before, is drawn as `default` (`drawnDensity`). */
 export type Density = "compact" | "default" | "comfortable";
+
+/** The height a stored density is drawn at: `comfortable` as `default` (ADR-377 (6)). */
+export function drawnDensity(density: Density): "compact" | "default" {
+  return density === "compact" ? "compact" : "default";
+}
+
+/** A column's flex: a fixed width stays as it is; with `grow` it shares the spare width from that
+ * width up; an unsized column shares it from nothing (its measured minimum holds it open). */
+export function columnFlex(width: number | undefined, grow: boolean | undefined): string {
+  if (!width) return "1 1 0";
+  return grow ? `1 1 ${width}px` : `0 0 ${width}px`;
+}
 
 export const ROW_HEIGHT: Record<Density, number> = {
   compact: 32,
   default: 40,
-  comfortable: 56,
+  comfortable: 40,
 };
 
 export interface GridColumnMeta<T> {
@@ -32,6 +45,14 @@ export interface GridColumnMeta<T> {
   pinned?: "left" | "right";
   mono?: boolean;
   align?: "left" | "right";
+  /** The column appears by itself as the width allows, by this rank (1 first; ADR-377 (6)):
+   * shown by default while it fits, never pushing the frozen or fixed columns out; the user's
+   * own on/off choice lies on top (`ColumnLayoutState.hidden`). */
+  auto?: number;
+  /** With `width`: the column grows from that width to share the spare width with the other
+   * growing and unsized columns, so no empty band is left at the right (ADR-377 (6)); a fixed
+   * column never grows. Typically the name column. */
+  grow?: boolean;
   /** Pixel width for an ordinary (non-pinned-synthetic) column — set by a
    * user's own resize drag via `ColumnLayoutState.widths`, applied by
    * `DataGrid` on top of whatever a column def declares here at design
@@ -42,8 +63,8 @@ export interface GridColumnMeta<T> {
    * here and its column starts wide enough for it, whatever its heading.
    * A user's own width (`ColumnLayoutState.widths`) still wins. */
   fitChars?: number;
-  /** Second line under the primary cell content at `comfortable` density,
-   * inline with it at `default`, absent at `compact` (§ Composite cells). */
+  /** A second fact beside the primary cell content, on the same line as «Primary · secondary»
+   * at both heights (§ Composite cells; ADR-377 (6): rows are one line). */
   secondary?: (row: T) => ReactNode;
   /** Plain-string display name for `ColumnConfigPanel`'s row (`header` can
    * be a render function, unusable as list text). Falls back to the

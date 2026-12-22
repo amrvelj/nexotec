@@ -222,21 +222,20 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
   // KAN-577 (Anto, 2026-11-07, option A; UI/UX Specification § Composite
   // cells, FR-UI-03): compact inlines the secondary as default does — it is
   // never dropped. This test pinned the old drop until then.
-  it('the composite Contact cell shows mobile and email, stacks at comfortable, inlines both at compact', async () => {
+  it('the composite Contact cell shows mobile and email inline at both row heights (one line, ADR-377 (6), KAN-1204 PR 4a)', async () => {
     route([contact({ id: 'c1', phoneMobile: '+41 79 111 22 33', email: 'anna@bay.ch' })])
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
     await screen.findByText('+41 79 111 22 33')
-    expect(screen.getByText('anna@bay.ch')).toBeInTheDocument() // inline at default
+    expect(screen.getByText('anna@bay.ch').dataset.compositePart).toBe('secondary') // inline at default
 
     const cycleDensity = () => userEvent.click(screen.getByRole('button', { name: i18n.t('common.density.ariaLabel') }))
 
-    await cycleDensity() // default -> comfortable
+    await cycleDensity() // default -> compact
     expect(screen.getByText('+41 79 111 22 33')).toBeInTheDocument()
-    expect(screen.getByText('anna@bay.ch')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('anna@bay.ch').dataset.compositePart).toBe('secondary'))
 
-    await cycleDensity() // comfortable -> compact
-    expect(screen.getByText('+41 79 111 22 33')).toBeInTheDocument()
+    await cycleDensity() // compact -> default: two heights, no third
     await waitFor(() => expect(screen.getByText('anna@bay.ch').dataset.compositePart).toBe('secondary'))
   })
 

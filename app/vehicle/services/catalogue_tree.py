@@ -1,6 +1,6 @@
 """The catalogue tree cache (KAN-892; ADR-112 and ADR-023 as amended
 2026-12-01) — auto-i-dat's brand-level catalogue data, fetched because a user
-opened a browse, stored once for every Betrieb, refreshed when older than
+opened a browse or identified a car (KAN-1289), stored once for every Betrieb, refreshed when older than
 `FRESH_FOR`.
 
 Two caches, one rule (`_ensure`):
@@ -70,6 +70,7 @@ from app.integration.public import (
     ProviderNotEntitledError,
     VariantMasterData,
     call_capability,
+    refused_since,
 )
 from app.vehicle.models.catalogue_tree import CatalogueBrandList, CatalogueTreeSnapshot, CatalogueTreeVersion
 from app.vehicle.schemas.catalogue import CatalogueBrowseState
@@ -99,6 +100,14 @@ WAIT_FOR_OTHER: Final = 25.0
 # stored (asking is then the only way to get anything; the breaker bounds it).
 RETRY_AFTER_FAILURE: Final = dt.timedelta(minutes=15)
 POLL_EVERY: Final = 0.5
+# KAN-1289: identification asks for a brand's missing tree, and runs far more often than a browse.
+# After the tree's last fetch failed it waits `RETRY_AFTER_FAILURE`; after its own connection's
+# request was refused (403), a day (`identification_may_ask`): a Betrieb whose request auto-i-dat
+# declines costs one counted request a day per brand, not one per identification. The browse keeps its own rule (`_backing_off`).
+IDENTIFICATION_RETRY_AFTER_REFUSAL: Final = dt.timedelta(days=1)
+# The refused attempt's call-log row is written just before `_record_failure` stamps the snapshot
+# row; a 403 of this connection this close to the stamp is that brand's refusal.
+_REFUSAL_RECORDED_WITHIN: Final = dt.timedelta(minutes=1)
 
 TREE_PURPOSE: Final = "catalogue_tree"
 BRANDS_PURPOSE: Final = "catalogue_brands"
@@ -217,7 +226,8 @@ def _ensure(
     however young — and, like old data, still serves while that fetch fails.
 
     The claim commits the session: the caller has written nothing it would
-    not commit (the browse reads only). **Every claim ends** — stored, or
+    not commit (the browse reads only; identification asks before it stores,
+    `identification_common.ensure_generation_tree`). **Every claim ends** — stored, or
     recorded as failed — whatever goes wrong after it: a provider failure, an
     answer that is not the shape expected, a store that the database refuses
     (a value wider than its column). A failure that is no provider failure is
@@ -327,6 +337,41 @@ def _wait_for_other(db: Session, *, find: Callable[[], _Row | None], since: dt.d
 # -- the brand tree ----------------------------------------------------------------------
 
 
+def identification_may_ask(
+    db: Session, *, connection: ConnectionRef, provider_code: str, vehicle_kind_code: str, brand: str
+) -> bool:
+    """Whether an identification may ask for this brand's tree now (KAN-1289), read from the brand's
+    shared snapshot row:
+
+    - its last fetch failed (no 403) less than `RETRY_AFTER_FAILURE` ago: not yet — a provider
+      failure is the provider's, for every Betrieb;
+    - its last fetch was refused (403) less than `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago: not yet
+      only when that refusal was this connection's own (its call log holds a 403 tree request from
+      the minute before the row recorded it, `refused_since`) — one Betrieb's refusal never stops
+      another's fetch, and one brand's refusal never another brand's;
+    - else yes. A fresh tree asks nothing anyway (`ensure_tree`)."""
+
+    row = db.scalar(
+        select(CatalogueTreeSnapshot).where(
+            CatalogueTreeSnapshot.provider_code == provider_code,
+            CatalogueTreeSnapshot.vehicle_kind_code == vehicle_kind_code,
+            CatalogueTreeSnapshot.brand_key == brand_key(brand),
+        )
+    )
+    if row is None or row.last_failure is None or row.last_failed_at is None:
+        return True
+    now = utcnow()
+    if row.last_failure != ProviderNotEntitledError.__name__:
+        return now - row.last_failed_at >= RETRY_AFTER_FAILURE
+    if now - row.last_failed_at >= IDENTIFICATION_RETRY_AFTER_REFUSAL:
+        return True
+    own = refused_since(
+        db, connection=connection, purpose=TREE_PURPOSE,
+        since=row.last_failed_at - _REFUSAL_RECORDED_WITHIN, until=row.last_failed_at,
+    )
+    return not own
+
+
 def ensure_tree(
     db: Session,
     *,
@@ -338,8 +383,8 @@ def ensure_tree(
 ) -> TreeOutcome:
     """The stored tree of one brand and one vehicle type, fetched first when it
     is absent, older than `FRESH_FOR` or of an older request shape
-    (`TREE_SHAPE`) — at most one provider request. The caller has checked the brand (`catalogue_browse._check_scope`) and the
-    Betrieb's licence option (`ident_basis`) before."""
+    (`TREE_SHAPE`) — at most one provider request. The caller has checked the brand (`catalogue_browse._check_scope`;
+    identification passes the provider's own spelling) and the Betrieb's licence option (`ident_basis`) before."""
 
     wanted = brand_key(brand)
     if not wanted:

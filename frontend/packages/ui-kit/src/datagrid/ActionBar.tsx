@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type Keyboard
 import { Rows3, RefreshCw, Search } from "lucide-react";
 import { Tooltip } from "@mantine/core";
 import { purple, radius, slate, spacing, white } from "../tokens";
-import type { Density } from "./types";
+import { drawnDensity, type Density } from "./types";
 import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 export interface ActionBarProps {
@@ -48,7 +48,8 @@ export interface ActionBarLabels {
   refresh: string;
 }
 
-const DENSITY_ORDER: Density[] = ["compact", "default", "comfortable"];
+// Two heights, rows one line at both (ADR-377 (6)): a stored `comfortable` reads as `default`.
+const DENSITY_ORDER: Density[] = ["compact", "default"];
 // KAN-420: the icon-only buttons name themselves on keyboard focus too.
 const TOOLTIP_EVENTS = { hover: true, focus: true, touch: false };
 
@@ -83,7 +84,7 @@ export function ActionBar({
   }, []);
 
   const cycleDensity = () => {
-    const index = DENSITY_ORDER.indexOf(density);
+    const index = DENSITY_ORDER.indexOf(drawnDensity(density));
     onDensityChange(DENSITY_ORDER[(index + 1) % DENSITY_ORDER.length]);
   };
 
@@ -152,7 +153,7 @@ export function ActionBar({
       {filterSlot}
 
       <div style={{ display: "flex", alignItems: "center", gap: spacing.xs }}>
-        <Tooltip label={L.densityTooltip(L.density[density])} events={TOOLTIP_EVENTS}>
+        <Tooltip label={L.densityTooltip(L.density[drawnDensity(density)])} events={TOOLTIP_EVENTS}>
           <IconButton onClick={cycleDensity} aria-label={L.densityAriaLabel}>
             <Rows3 size={18} />
           </IconButton>

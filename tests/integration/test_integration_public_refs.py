@@ -6,6 +6,7 @@ when that row belongs to the Betrieb the reference names.
 """
 
 import dataclasses
+import datetime as dt
 import uuid
 from decimal import Decimal
 
@@ -250,3 +251,39 @@ def test_a_reference_to_a_platform_wide_connection_is_refused_like_a_deleted_one
     ):
         pass
     assert db_session.query(IntegrationCallLog).count() == 0
+
+
+def _refused_tree_request(db_session, connection: IntegrationConnection) -> None:
+    db_session.add(
+        IntegrationCallLog(
+            connection_id=connection.id, tenant_id=connection.tenant_id, capability="vehiclecatalog_brands",
+            status=CallStatus.ERROR, duration_ms=5, correlation_id=uuid.uuid4(), http_status=403,
+            purpose="catalogue_tree",
+        )
+    )
+    db_session.commit()
+
+
+def test_refused_since_answers_for_the_connections_own_refused_request(db_session):
+    """KAN-1289: identification waits a day after its own connection's refused tree request."""
+
+    connection = _connection(db_session, _provider(db_session), tenant_id=uuid.uuid4())
+    ref = public.ConnectionRef(id=connection.id, tenant_id=connection.tenant_id)
+    an_hour_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)
+    assert public.refused_since(db_session, connection=ref, purpose="catalogue_tree", since=an_hour_ago) is False
+
+    _refused_tree_request(db_session, connection)
+
+    assert public.refused_since(db_session, connection=ref, purpose="catalogue_tree", since=an_hour_ago) is True
+    assert public.refused_since(db_session, connection=ref, purpose="catalogue_brands", since=an_hour_ago) is False
+
+
+def test_refused_since_answers_for_another_betriebs_connection_as_for_an_unknown_one(db_session):
+    """KAN-711: a reference naming another Betrieb's connection learns nothing of its call log."""
+
+    foreign = _connection(db_session, _provider(db_session), tenant_id=uuid.uuid4())
+    _refused_tree_request(db_session, foreign)
+    forged = public.ConnectionRef(id=foreign.id, tenant_id=uuid.uuid4())
+    an_hour_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)
+
+    assert public.refused_since(db_session, connection=forged, purpose="catalogue_tree", since=an_hour_ago) is False

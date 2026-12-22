@@ -5,6 +5,8 @@ import { Columns3, GripVertical, Lock, Pin, PinOff, RotateCcw, Search } from "lu
 import { purple, radius, slate, spacing, white } from "../tokens";
 import {
   reorderColumn,
+  hasOwnColumnChoice,
+  resetColumnChoice,
   resetColumnLayout,
   toggleColumnVisibility,
   togglePinned,
@@ -41,6 +43,10 @@ export interface ColumnConfigPanelLabels {
   unpin: string;
   moveUp: (columnLabel: string) => string;
   moveDown: (columnLabel: string) => string;
+  /** A list with automatic columns (ADR-377 (6)): what the chooser says of them — «Automatisch:
+   * so viele Spalten, wie auf den Bildschirm passen.», once the user switched one «Eigene Auswahl.
+   * Die übrigen Spalten füllen weiter die freie Breite.» and «Wieder automatisch». */
+  automatic?: { auto: string; own: string; reset: string };
 }
 
 /**
@@ -129,7 +135,7 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
     () => ({
       toggleVisible: (entry) => {
         const { layout: current, onLayoutChange: change } = latest.current;
-        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked)));
+        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked), Boolean(entry.auto)));
       },
       togglePinned: (id) => {
         const { layout: current, onLayoutChange: change } = latest.current;
@@ -173,6 +179,10 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
           }}
         />
       </div>
+
+      {L.automatic && registry.some((c) => c.auto) && (
+        <AutomaticNote own={hasOwnColumnChoice(registry, layout)} onReset={() => onLayoutChange(resetColumnChoice(registry, layout))} labels={L.automatic} />
+      )}
 
       {presets && presets.length > 0 && (
         <div style={{ padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, display: "flex", flexWrap: "wrap", gap: spacing.xs }}>
@@ -351,3 +361,25 @@ const ColumnPanelRow = memo(function ColumnPanelRow({
     </div>
   );
 });
+
+/** The automatic columns' line (ADR-377 (6), the drawing's «Ansicht»): what is shown and, once the
+ * user switched a column, «Wieder automatisch» to drop that choice. */
+function AutomaticNote({ own, onReset, labels: L }: { own: boolean; onReset: () => void; labels: NonNullable<ColumnConfigPanelLabels["automatic"]> }) {
+  return (
+    <div
+      data-column-choice={own ? "own" : "auto"}
+      style={{ display: "flex", alignItems: "baseline", gap: spacing.sm, padding: spacing.sm, borderBottom: `1px solid ${slate[2]}`, fontSize: 12.5, color: slate[6] }}
+    >
+      <span style={{ flex: "1 1 auto" }}>{own ? L.own : L.auto}</span>
+      {own && (
+        <button
+          type="button"
+          onClick={onReset}
+          style={{ border: 0, background: "transparent", padding: 0, cursor: "pointer", color: purple[7], fontWeight: 600, fontSize: 12.5, whiteSpace: "nowrap" }}
+        >
+          {L.reset}
+        </button>
+      )}
+    </div>
+  );
+}

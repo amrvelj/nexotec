@@ -7,14 +7,14 @@ import { RowMenu, type RowMenuGroups, type RowMenuLinkLabels } from "../componen
 import { formatNumber } from "../format/swissNumber";
 import { HEADER_PADDING_X, HeaderCell, HeadingFiltersContext, type HeadingFilters } from "./DataGridHeader";
 import { GridCellContext } from "./cellContainment";
-import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
+import { columnIdOf, fitAutoColumns, registryFromColumns, resizeColumn, resolveColumnLayout, type ColumnLayoutState } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
 import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { SELECTION_COLUMN_WIDTH, SelectCell, SelectHeaderCell, SelectRowCheckbox } from "./DataGridSelection";
-import { useHiddenSides } from "./useHiddenSides";
+import { useAvailableWidth, useHiddenSides } from "./useHiddenSides";
 import { CELL_TEXT_ATTRIBUTE, showCutCellText } from "./cellTitle";
-import { ROW_HEIGHT, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
+import { columnFlex, ROW_HEIGHT, drawnDensity, type Density, type EmptyStateConfig, type GridColumnDef, type SortSpec } from "./types";
 import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 
@@ -70,7 +70,6 @@ const CELL_TEXT_FOCUS_ROOM: CSSProperties = { padding: 4, margin: -4 };
  * own inline content overflows: set only on the cell, around this block, it
  * never showed, and the text was cut mid-character. */
 const PLAIN_CELL_PRIMARY_STYLE: CSSProperties = { ...NO_WRAP_ELLIPSIS, ...CELL_TEXT_FOCUS_ROOM, fontSize: CELL_FONT_SIZE, color: slate[9] };
-const PLAIN_CELL_SECONDARY_STYLE: CSSProperties = { ...NO_WRAP_ELLIPSIS, ...CELL_TEXT_FOCUS_ROOM, fontSize: 12, color: slate[5] };
 
 /** …and the secondary takes what is left, shrinking to an ellipsis (to
  * zero width if need be) before the primary gives up anything. */
@@ -105,6 +104,9 @@ export interface DataGridLabels {
   loadingMore: string;
   retry: string;
   rowActionsLabel: string;
+  /** The footer's sort, after the count (the drawing: «30 Fahrzeuge, sortiert nach Standtage ▼»;
+   * ADR-377): given the sorted column's name and its direction. Omitted: the count alone. */
+  sortedBy?: (column: string, direction: "asc" | "desc") => string;
 }
 
 export interface DataGridProps<T> {
@@ -169,6 +171,10 @@ export interface DataGridProps<T> {
    * own card, above the headings. Omit on a grid that has none or keeps the old `ActionBar`
    * above its card. */
   toolbar?: ReactNode;
+  /** A list with sums (ADR-377 (7)): the totals row under the rows — its accessible name
+   * («Summen», the caller's) and each column's figure by column id («30 Fzg.», «Ø 51», a sum),
+   * formatted by the caller. Omit on a list without sums. */
+  totals?: { label: string; cells: Record<string, ReactNode> };
   /** Each filterable heading's sign, opening the one filter editor for its column. Omit on a grid
    * still on the Filter Builder. */
   headingFilters?: HeadingFilters;
@@ -219,6 +225,7 @@ export function DataGrid<T>({
   columnLayout,
   onColumnLayoutChange,
   toolbar,
+  totals,
   headingFilters,
   labels,
   ariaLabel,
@@ -229,23 +236,16 @@ export function DataGrid<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   // KAN-940 — which sides hide scrolled-out columns (useHiddenSides.ts).
   const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
-  const rowHeight = ROW_HEIGHT[density];
+  const availableWidth = useAvailableWidth(scrollRef, Boolean(columnLayout) && columns.some((c) => c.meta?.auto !== undefined));
+  // Two heights, one line at both (ADR-377 (6)).
+  const rowHeight = ROW_HEIGHT[drawnDensity(density)];
 
   // § Columns (ADR-060) — reorder/hide/resize/pin only ever applies on top
   // of the caller's own `columns`; a grid with no `columnLayout` renders
   // them exactly as given, unchanged from before this existed.
   let orderedColumns: GridColumnDef<T>[] = columns;
   if (columnLayout) {
-    const registry: ColumnRegistryEntry[] = columns.map((c) => {
-      const meta = c.meta as GridColumnMeta<T> | undefined;
-      const id = String(c.id ?? ("accessorKey" in c ? c.accessorKey : ""));
-      return {
-        id,
-        label: meta?.columnLabel ?? (typeof c.header === "string" ? c.header : id),
-        defaultVisible: meta?.defaultVisible ?? true,
-        locked: meta?.locked,
-      };
-    });
+    const registry = registryFromColumns(columns);
     const resolved = resolveColumnLayout(registry, columnLayout);
     const byId = new Map(columns.map((c) => [String(c.id ?? ("accessorKey" in c ? c.accessorKey : "")), c]));
     orderedColumns = resolved.visibleOrder
@@ -259,6 +259,25 @@ export function DataGrid<T>({
         return { ...c, meta: { ...c.meta, width: widthOverride ?? c.meta?.width, pinned: pinnedOverride } };
       });
   }
+
+  // ADR-377 (6): the automatic columns join by rank while they fit the grid's width; the frozen
+  // and fixed ones are always drawn, the user's own on/off is already applied above.
+  // Only on a grid with a column layout: there the user can switch a column back on (ADR-060);
+  // a grid without one draws every column (ADR-092).
+  const autoLeftOut = !columnLayout ? new Set<string>() : fitAutoColumns(
+    [
+      // An automatic column the user switched on is drawn whatever the width (Anto, 22.12.2026).
+      ...orderedColumns.map((c) => ({
+        id: columnIdOf(c),
+        width: c.meta?.width ?? UNSIZED_MIN_WIDTH,
+        auto: columnLayout?.shown?.includes(columnIdOf(c)) ? undefined : c.meta?.auto,
+      })),
+      ...(selection ? [{ id: "__select", width: SELECTION_COLUMN_WIDTH }] : []),
+      ...(rowActions ? [{ id: "__actions", width: ACTION_COLUMN_WIDTH }] : []),
+    ],
+    availableWidth,
+  );
+  if (autoLeftOut.size > 0) orderedColumns = orderedColumns.filter((c) => !autoLeftOut.has(columnIdOf(c)));
 
   let allColumns: GridColumnDef<T>[] = orderedColumns;
   if (selection) {
@@ -287,6 +306,15 @@ export function DataGrid<T>({
   });
 
   const tableRows = table.getRowModel().rows;
+
+  // The footer names the first sort (the drawing's «sortiert nach Standtage ▼»), when the caller
+  // gives the words.
+  const firstSort = sort[0];
+  const sortedColumn = firstSort ? columns.find((c) => columnIdOf(c) === firstSort.field || c.meta?.sortField === firstSort.field) : undefined;
+  const sortLine =
+    L.sortedBy && firstSort && sortedColumn
+      ? L.sortedBy(sortedColumn.meta?.columnLabel ?? (typeof sortedColumn.header === "string" ? sortedColumn.header : firstSort.field), firstSort.direction)
+      : null;
 
   // KAN-578 (Anto, 2026-11-07, option A) — a column without a width of its
   // own (`meta.width` or the user's) is never narrower than its heading, in
@@ -537,6 +565,7 @@ export function DataGrid<T>({
                       pinnedEdge={pinnedEdge(columnId)}
                       align={meta?.align}
                       width={isActions ? ACTION_COLUMN_WIDTH : meta?.width}
+                      grow={!isActions && meta?.grow}
                       minWidth={unsizedMinWidth(columnId)}
                       minVar={isActions ? undefined : minWidthVar(columnId)}
                       minFloor={minFloor(columnId)}
@@ -613,21 +642,20 @@ export function DataGrid<T>({
                           );
                         }
                         return (
-                          <Cell key={cell.id} ownClick={isActions} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} minWidth={unsizedMinWidth(cell.column.id)}>
+                          <Cell key={cell.id} ownClick={isActions} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(cell.column.id)} pinnedEdge={pinnedEdge(cell.column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(cell.column.id)}>
                             {isActions && rowActions ? (
                               <RowMenu
                                 groups={rowActions(row.original)}
                                 ariaLabel={L.rowActionsLabel}
                                 link={href && rowMenuLinkLabels ? { href, labels: rowMenuLinkLabels } : undefined}
                               />
-                            ) : density !== "comfortable" && meta?.secondary ? (
+                            ) : meta?.secondary ? (
                               // § Composite cells (UI/UX Specification, revised
-                              // 2026-08-16; FR-UI-03): at `compact` and
-                              // `default` the second fact sits on the SAME
-                              // line as the first, as «Primary · secondary»
-                              // in meta type — never dropped (KAN-577; before,
-                              // `compact` dropped it). Only `comfortable`
-                              // stacks them.
+                              // 2026-08-16; FR-UI-03): the second fact sits on the
+                              // SAME line as the first, as «Primary · secondary»
+                              // in meta type — never dropped (KAN-577), never
+                              // stacked: rows are one line at both heights
+                              // (ADR-377 (6), KAN-1204 PR 4a).
                               // The primary is the column's fact and keeps
                               // priority (KAN-573; Anto, 2026-11-07, option A):
                               // it takes its own width up to the whole cell and
@@ -639,14 +667,9 @@ export function DataGrid<T>({
                                 {flexRender(cell.column.columnDef.cell, cell.getContext())}
                               </InlineComposite>
                             ) : (
-                              <>
-                                <CellText style={PLAIN_CELL_PRIMARY_STYLE}>
-                                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                                </CellText>
-                                {density === "comfortable" && meta?.secondary && (
-                                  <CellText style={PLAIN_CELL_SECONDARY_STYLE}>{meta.secondary(row.original)}</CellText>
-                                )}
-                              </>
+                              <CellText style={PLAIN_CELL_PRIMARY_STYLE}>
+                                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                              </CellText>
                             )}
                           </Cell>
                         );
@@ -664,6 +687,28 @@ export function DataGrid<T>({
                 />
               ))}
           </div>
+          {totals && !loading && rows.length > 0 && (
+            // ADR-377 (7): a list with sums has a totals row — under the rows, held at the bottom
+            // of the scrolling area, each figure in its own column's cell.
+            <div role="rowgroup" data-dg-totals="" style={{ position: "sticky", bottom: 0, zIndex: 2 }}>
+              <div
+                role="row"
+                aria-label={totals.label}
+                style={{ display: "flex", alignItems: "center", minHeight: rowHeight, backgroundColor: slate25, borderTop: `1px solid ${slate[2]}`, fontWeight: 600 }}
+              >
+                {table.getVisibleLeafColumns().map((column) => {
+                  const meta = column.columnDef.meta as GridColumnDef<T>["meta"];
+                  const isActions = column.id === "__actions";
+                  if (column.id === "__select") return <SelectCell key={column.id} pinnedEdge={pinnedEdge(column.id)} background={slate25}>{null}</SelectCell>;
+                  return (
+                    <Cell key={column.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(column.id)} pinnedEdge={pinnedEdge(column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(column.id)} background={slate25}>
+                      {isActions ? null : <CellText style={PLAIN_CELL_PRIMARY_STYLE}>{totals.cells[column.id] ?? null}</CellText>}
+                    </Cell>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {error && (
@@ -724,6 +769,7 @@ export function DataGrid<T>({
             : total === null
               ? L.showing(rows.length)
               : L.showingOfTotal(rows.length, `${formatNumber(total)}${totalIsEstimate ? "+" : ""}`)}
+          {!loading && sortLine && `, ${sortLine}`}
         </span>
         {fetchingNextPage && <span>{L.loadingMore}</span>}
       </div>
@@ -760,7 +806,9 @@ function Cell({
   mono,
   align,
   width,
+  grow,
   minWidth,
+  background,
 }: {
   /** The row menu's cell: a click on it is never the row's (KAN-946). */
   ownClick?: boolean;
@@ -773,8 +821,12 @@ function Cell({
   mono?: boolean;
   align?: "left" | "right";
   width?: number;
+  /** A sized column that shares the spare width (`GridColumnMeta.grow`). */
+  grow?: boolean;
   /** An unsized column's minimum (KAN-578), the same as its header's. */
   minWidth: string;
+  /** A pinned cell's background (white in a row; the totals row's own colour). */
+  background?: string;
 }) {
   return (
     <div
@@ -785,9 +837,9 @@ function Cell({
         position: pinned ? "sticky" : undefined,
         left: pinned === "left" ? (stickyLeft ?? 0) : undefined,
         right: pinned === "right" ? 0 : undefined,
-        backgroundColor: pinned ? white : undefined,
+        backgroundColor: pinned ? (background ?? white) : undefined,
         width: width ?? "1%",
-        flex: width ? `0 0 ${width}px` : "1 1 0",
+        flex: columnFlex(width, grow),
         minWidth: width ?? minWidth,
         padding: `${spacing.sm} ${spacing.md}`,
         fontFamily: mono ? "ui-monospace, SF Mono, Menlo, monospace" : undefined,

@@ -52,7 +52,7 @@ export const SelectHeaderCell = memo(function SelectHeaderCell({
  * `spacing.sm spacing.md` and clips with `text-overflow: ellipsis`; in the
  * 40 px column the padding plus the checkbox overflowed it, and the browser
  * drew a stray «…» beside every row's checkbox. */
-export function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinnedEdge?: "left" | "right" }) {
+export function SelectCell({ children, pinnedEdge, background }: { children: ReactNode; pinnedEdge?: "left" | "right"; background?: string }) {
   return (
     <div
       role="cell"
@@ -61,7 +61,7 @@ export function SelectCell({ children, pinnedEdge }: { children: ReactNode; pinn
       style={{
         position: "sticky",
         left: 0,
-        backgroundColor: white,
+        backgroundColor: background ?? white,
         width: SELECTION_COLUMN_WIDTH,
         flex: `0 0 ${SELECTION_COLUMN_WIDTH}px`,
         minWidth: SELECTION_COLUMN_WIDTH,

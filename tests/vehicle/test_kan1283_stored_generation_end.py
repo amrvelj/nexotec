@@ -5,7 +5,7 @@ ends with its generation (KAN-989), wherever it was stored from.
   it, `test_kan461_catalogue_grid.py`).
 - Identification's answer names the version's own end only, so an identified variant reads its
   generation's end from a brand tree stored for its provider, vehicle type and FzKey — no provider
-  request (fetching the tree when none is stored is KAN-1289).
+  request; KAN-1289 fetches the tree when none is stored (`test_kan1289_identification_fetches_tree.py`).
 - What reads the stored end follows it: the option list asks the provider for that year, the
   valuation's model year is capped at it, and identification shows it.
 """
@@ -98,21 +98,15 @@ def test_an_identified_version_ends_with_its_generation_from_the_stored_tree(cli
     assert opened.json()["inProduction"] is False
 
 
-def test_the_tree_is_read_never_asked_for_an_identification(client, db_session, monkeypatch):
-    """Identification without a stored tree asks the provider nothing more: the end stays empty
-    until a browse stores it (fill-NULL)."""
+def test_a_tree_the_provider_does_not_give_leaves_the_end_empty(client, db_session, monkeypatch):
+    """Without a stored tree, identification asks for it once (KAN-1289, Anto 2026-12-21, «Fetch
+    the tree»); a provider that gives none leaves the end empty, never fails the identification."""
 
     s, result = _identified(client, db_session, monkeypatch, tree=None)
 
     (candidate,) = result.variants
+    assert len(s.fake.api_requests_to(TREE_PATH)) == 1, "the brand's tree is asked once (KAN-1289)"
     assert candidate.model_year_to is None and _stored(db_session).model_year_to is None
-    assert s.fake.api_requests_to(TREE_PATH) == [], "no tree is asked for an identification"
-
-    # A browse later stores the tree and fills the year the identification left empty.
-    s.fake.api_bodies[TREE_PATH] = _tree()
-    shown = client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=record", headers=_bearer(s.connection.tenant_id, s.user.id))
-    assert shown.status_code == 200 and [v["modelYearTo"] for v in shown.json()["items"]] == [GENERATION_END]
-    assert _stored(db_session).model_year_to == GENERATION_END
 
 
 def test_a_version_still_produced_keeps_no_end(client, db_session, monkeypatch):
