@@ -51,7 +51,12 @@
     "pin": "Fissa la colonna",
     "unpin": "Rimuovi il fissaggio",
     "moveUp": "Sposta {{label}} in alto",
-    "moveDown": "Sposta {{label}} in basso"
+    "moveDown": "Sposta {{label}} in basso",
+    "automatic": {
+      "auto": "Automatico: tante colonne quante ne entrano nello schermo.",
+      "own": "Scelta personale. Le altre colonne continuano a riempire la larghezza libera.",
+      "reset": "Di nuovo automatico"
+    }
   },
   "gridToolbar": {
     "views": "Viste",
@@ -193,7 +198,8 @@
     "filterBy": "Filtra per",
     "filtered": "{{field}}, filtrato",
     "headingOpen": "Filtra, ordina, nascondi: {{column}}",
-    "headingChange": "Modifica filtro: {{column}}"
+    "headingChange": "Modifica filtro: {{column}}",
+    "sortedBy": "ordinato per {{column}} {{arrow}}"
   },
   "overlay": {
     "close": "Chiudi"

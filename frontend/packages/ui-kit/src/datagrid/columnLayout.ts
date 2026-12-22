@@ -9,6 +9,8 @@
  * wired in.
  */
 
+import type { GridColumnDef, GridColumnMeta } from "./types";
+
 export interface ColumnRegistryEntry {
   id: string;
   /** Plain-string display name for the panel's row — `header` on a
@@ -22,6 +24,9 @@ export interface ColumnRegistryEntry {
    * Re-asserted visible by `resolveColumnLayout` even against a stale
    * saved layout that predates the column becoming locked. */
   locked?: boolean;
+  /** Appears by itself as the width allows (`GridColumnMeta.auto`, ADR-377 (6)): visible by
+   * default, drawn only while it fits; the user's switching it off or on lies on top. */
+  auto?: boolean;
 }
 
 export interface ColumnLayoutState {
@@ -35,6 +40,10 @@ export interface ColumnLayoutState {
   /** Columns the USER has pinned left, on top of whatever a column's own
    * `GridColumnMeta.pinned` already declares at design time. */
   pinnedLeft: string[];
+  /** Automatic columns the user switched on (Anto, 22.12.2026, KAN-1204 PR 4b): drawn always,
+   * the width no longer deciding for them («A column the user switches on or off stays so»). A
+   * layout saved before has none. */
+  shown?: string[];
 }
 
 export interface ResolvedColumnLayout {
@@ -48,7 +57,7 @@ export interface ResolvedColumnLayout {
 export function defaultColumnLayout(registry: ColumnRegistryEntry[]): ColumnLayoutState {
   return {
     order: registry.map((c) => c.id),
-    hidden: registry.filter((c) => !c.defaultVisible).map((c) => c.id),
+    hidden: [...defaultHidden(registry)],
     widths: {},
     pinnedLeft: [],
   };
@@ -81,12 +90,16 @@ export function resolveColumnLayout(registry: ColumnRegistryEntry[], layout: Col
   };
 }
 
-export function toggleColumnVisibility(layout: ColumnLayoutState, id: string, locked: boolean): ColumnLayoutState {
+/** Switches a column off or on. An automatic column switched on is pinned on (`shown`): the
+ * user's choice stays so, whatever the width (Anto, 22.12.2026); switched off, it leaves `shown`. */
+export function toggleColumnVisibility(layout: ColumnLayoutState, id: string, locked: boolean, auto = false): ColumnLayoutState {
   if (locked) return layout; // a locked column ignores a hide request outright
   const isHidden = layout.hidden.includes(id);
+  const shown = (layout.shown ?? []).filter((s) => s !== id);
   return {
     ...layout,
     hidden: isHidden ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id],
+    ...(auto || layout.shown ? { shown: isHidden && auto ? [...shown, id] : shown } : {}),
   };
 }
 
@@ -116,4 +129,77 @@ export function togglePinned(layout: ColumnLayoutState, id: string): ColumnLayou
 
 export function resetColumnLayout(registry: ColumnRegistryEntry[]): ColumnLayoutState {
   return defaultColumnLayout(registry);
+}
+
+/** The columns hidden by default: neither visible by default nor automatic (an automatic column
+ * is shown by default while it fits, whatever `defaultVisible` says; review of KAN-1204 PR 4b). */
+function defaultHidden(registry: ColumnRegistryEntry[]): Set<string> {
+  return new Set(registry.filter((c) => !c.defaultVisible && !c.auto).map((c) => c.id));
+}
+
+/** Whether the user's own choice lies on top of the automatic columns (ADR-377 (6)): a column
+ * switched off that shows by default, or on that does not. Locked columns never count. */
+export function hasOwnColumnChoice(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): boolean {
+  const known = new Set(registry.filter((c) => !c.locked).map((c) => c.id));
+  const own = new Set(layout.hidden.filter((id) => known.has(id)));
+  const base = defaultHidden(registry);
+  const pinned = (layout.shown ?? []).some((id) => known.has(id));
+  return pinned || own.size !== base.size || [...own].some((id) => !base.has(id));
+}
+
+/** «Wieder automatisch»: the columns shown and hidden as by default again, the automatic ones no
+ * longer pinned on; order, widths and pins kept — only the user's on/off choice goes (ADR-377 (6)). */
+export function resetColumnChoice(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): ColumnLayoutState {
+  return { ...layout, hidden: [...defaultHidden(registry)], shown: [] };
+}
+
+/** One column as `fitAutoColumns` weighs it: its width (a sized one's, else an unsized one's
+ * minimum) and, for an automatic column, its rank (1 first). */
+export interface FitColumn {
+  id: string;
+  width: number;
+  auto?: number;
+}
+
+/**
+ * The automatic columns that do not fit (ADR-377 (6), the drawing's `autoAt`): every other column
+ * is drawn; the automatic ones join by rank while the columns so far still fit in `available`
+ * pixels, and once one does not fit, it and every later-ranked one stay out (no column skips the
+ * queue). `available` unknown (no layout yet): none is left out.
+ */
+export function fitAutoColumns(columns: FitColumn[], available: number | null): Set<string> {
+  const out = new Set<string>();
+  if (available === null) return out;
+  let used = columns.filter((c) => c.auto === undefined).reduce((sum, c) => sum + c.width, 0);
+  const autos = columns.filter((c) => c.auto !== undefined).sort((a, b) => (a.auto ?? 0) - (b.auto ?? 0));
+  let full = false;
+  for (const c of autos) {
+    if (!full && used + c.width <= available) used += c.width;
+    else {
+      full = true;
+      out.add(c.id);
+    }
+  }
+  return out;
+}
+
+/** A column's id as the grid keys it. */
+export function columnIdOf<T>(column: GridColumnDef<T>): string {
+  return String(column.id ?? ("accessorKey" in column ? column.accessorKey : ""));
+}
+
+/** The registry a list's columns make (ADR-060): label, default visibility, locked, automatic —
+ * what `DataGrid`, the column chooser and the preference record share. */
+export function registryFromColumns<T>(columns: GridColumnDef<T>[]): ColumnRegistryEntry[] {
+  return columns.map((c) => {
+    const meta = c.meta as GridColumnMeta<T> | undefined;
+    const id = columnIdOf(c);
+    return {
+      id,
+      label: meta?.columnLabel ?? (typeof c.header === "string" ? c.header : id),
+      defaultVisible: meta?.defaultVisible ?? true,
+      locked: meta?.locked,
+      ...(meta?.auto !== undefined ? { auto: true } : {}),
+    };
+  });
 }
