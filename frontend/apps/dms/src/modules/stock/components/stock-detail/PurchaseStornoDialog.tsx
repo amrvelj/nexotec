@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Button, Checkbox, Group, Modal, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { FormDialog, semantic } from '@nexotec/ui-kit'
+import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
@@ -34,12 +34,10 @@ interface PurchaseStornoDialogProps {
  * as the purchase wrote it. Any other car is never asked (the API refuses it,
  * 422 `storno_return_not_trade_in`).
  *
- * KAN-766 (Anto, 2026-12-11): the storno takes the car off every marketplace
- * and the Betrieb's own website by itself; the answer names them
- * (`withdrawnFrom`) and a pop-up tells the user it was removed from
- * publication. Published nowhere, nothing more is said. A marketplace that
- * still shows the car because its connection is off (`stillShownOn`; Anto,
- * 2026-12-11, option B) is named with a warning in the same pop-up.
+ * KAN-1264 (Anto, 2026-12-22, option 1; ADR-380 (6), replacing KAN-766's
+ * withdrawal): a car not bought may be listed, so the storno leaves every
+ * listing as it is; the answer names where the car stays listed (`listedOn`)
+ * and a pop-up says so. Listed nowhere, nothing more is said.
  */
 
 // Brand names, the same in every language (ChannelPublishCard's own list).
@@ -58,8 +56,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
   const returnedHintId = useId()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [withdrawnFrom, setWithdrawnFrom] = useState<string[] | null>(null)
-  const [stillShownOn, setStillShownOn] = useState<string[]>([])
+  const [listedOn, setListedOn] = useState<string[] | null>(null)
   // KAN-266: a retried submit replays the first answer instead of a 409.
   const idempotency = useIdempotencyKey()
 
@@ -69,7 +66,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
       setReasonError(null)
       setReturnedToContact(false)
       setSubmitError(null)
-      setWithdrawnFrom(null)
+      setListedOn(null)
       idempotency.renew()
     }
   }, [opened, idempotency])
@@ -91,10 +88,7 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
       idempotency.renew()
       onStornoed(updated)
       onClose()
-      if (updated.withdrawnFrom.length > 0) {
-        setStillShownOn(updated.stillShownOn)
-        setWithdrawnFrom(updated.withdrawnFrom)
-      }
+      if (updated.listedOn.length > 0) setListedOn(updated.listedOn)
     } catch (err) {
       setSubmitError(apiRefusalText(t, err, 'stockDetail.purchase.storno.failed'))
     } finally {
@@ -102,10 +96,10 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
     }
   }
 
-  const channelNames = (withdrawnFrom ?? [])
+  const channelNames = (listedOn ?? [])
     .map((channel) =>
       channel === WEBSITE_CHANNEL
-        ? t('stockDetail.purchase.storno.withdrawnWebsite')
+        ? t('stockDetail.purchase.storno.stillListedWebsite')
         : (MARKETPLACE_NAMES[channel] ?? channel),
     )
     .join(', ')
@@ -161,26 +155,19 @@ export function PurchaseStornoDialog({ opened, onClose, item, onStornoed }: Purc
         </Stack>
       </FormDialog>
       <Modal
-        opened={withdrawnFrom !== null}
-        onClose={() => setWithdrawnFrom(null)}
-        title={t('stockDetail.purchase.storno.withdrawnTitle')}
+        opened={listedOn !== null}
+        onClose={() => setListedOn(null)}
+        title={t('stockDetail.purchase.storno.stillListedTitle')}
       >
         <Stack gap="md">
           <Text size="sm">
-            {t('stockDetail.purchase.storno.withdrawnBody', {
+            {t('stockDetail.purchase.storno.stillListedBody', {
               channels: channelNames,
             })}
           </Text>
-          {stillShownOn.length > 0 && (
-            <Text size="sm" c={semantic.warning.text} role="status">
-              {t('stockDetail.purchase.storno.withdrawnStillShown', {
-                channels: stillShownOn.map((channel) => MARKETPLACE_NAMES[channel] ?? channel).join(', '),
-              })}
-            </Text>
-          )}
           <Group justify="flex-end">
-            <Button onClick={() => setWithdrawnFrom(null)} data-autofocus>
-              {t('stockDetail.purchase.storno.withdrawnOk')}
+            <Button onClick={() => setListedOn(null)} data-autofocus>
+              {t('stockDetail.purchase.storno.stillListedOk')}
             </Button>
           </Group>
         </Stack>

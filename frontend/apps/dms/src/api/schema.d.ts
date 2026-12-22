@@ -18637,9 +18637,11 @@ export interface components {
         PublishingState: "not_published" | "published";
         /**
          * PurchaseStornoRead
-         * @description KAN-766 (Anto, 2026-12-11): what «Einkauf stornieren» answers — the
-         *     car as every stock-item route returns it, plus the channels the storno
-         *     took it off, so the screen tells the user it was removed from publication.
+         * @description What «Einkauf stornieren» answers: the car as every stock-item route
+         *     returns it, plus the channels it stays listed on. KAN-1264 (Anto,
+         *     2026-12-22, option 1; ADR-380 (6)): a car not bought may be listed, so the
+         *     storno leaves every listing as it is (it replaces KAN-766's withdrawal and
+         *     its `withdrawnFrom`/`stillShownOn`) and the screen says the car stays listed.
          */
         PurchaseStornoRead: {
             ageingBucket?: components["schemas"]["AgeingBucket"] | null;
@@ -18687,6 +18689,11 @@ export interface components {
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
             /** Listprice */
             listPrice: string | null;
+            /**
+             * Listedon
+             * @description The channels the car stays listed on after the storno, in this order: each marketplace it is published on (its channel code, e.g. `autoscout24`), then `website` when it is shown on the Betrieb's own website. Empty when it is listed nowhere.
+             */
+            listedOn: string[];
             /** Locationid */
             locationId: string | null;
             /** Locationlabel */
@@ -18727,11 +18734,6 @@ export interface components {
              * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
              */
             reservedByContractNumber?: string | null;
-            /**
-             * Stillshownon
-             * @description KAN-766 (Anto, 2026-12-11, option B): of `withdrawnFrom`'s marketplaces, those that still show the car — the marketplace holds the listing and the Betrieb's connection for it is switched off, so no feed can withdraw it there until the connection is on again. Empty in every other case.
-             */
-            stillShownOn: string[];
             /** Stocknumber */
             stockNumber: string;
             /**
@@ -18782,11 +18784,6 @@ export interface components {
             version: number;
             /** Vin */
             vin: string | null;
-            /**
-             * Withdrawnfrom
-             * @description The channels the storno took the car off, in this order: each marketplace it was published on (its channel code, e.g. `autoscout24`), then `website` when it was shown on the Betrieb's own website. Empty when it was published nowhere.
-             */
-            withdrawnFrom: string[];
         };
         /**
          * PurchaseStornoRequest
