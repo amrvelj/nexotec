@@ -29,5 +29,6 @@
   "condition_change_not_allowed": "Ce changement d'état n'est pas prévu. Seuls neuf → véhicule de démonstration, neuf → immatriculation journalière et véhicule de démonstration ↔ immatriculation journalière sont possibles.",
   "condition_change_needs_reason": "L'état se modifie via «Modifier l'état», avec un motif.",
   "price_not_positive": "Le prix doit être supérieur à CHF 0.",
-  "amount_negative": "Le montant ne peut pas être inférieur à CHF 0."
+  "amount_negative": "Le montant ne peut pas être inférieur à CHF 0.",
+  "last_mfk_date_in_future": "La dernière expertise ne peut pas être dans le futur."
 }

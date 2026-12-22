@@ -426,6 +426,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           locale={locale}
           onSaveField={saveField}
           onReload={reload}
+          canEditStockItem={canWriteStockItems}
           canRecordPurchase={canBookPurchase}
           canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
           canEditConfiguration={canWriteConfigurations}

@@ -33,6 +33,14 @@
     "fromTradeIn": "dalla permuta",
     "enterOdometer": "Inserisci il chilometraggio"
   },
+  "usedCar": {
+    "lastMfk": "Ultimo collaudo",
+    "previousOwners": "Proprietari precedenti",
+    "serviceBook": "Libretto dei servizi completo",
+    "internalNote": "Osservazione interna",
+    "previousOwnersInvalid": "Inserisca il numero di proprietari precedenti, un numero intero da 0 a 99.",
+    "internalNoteTooLong": "L'osservazione è troppo lunga: al massimo {{max, number}} caratteri."
+  },
   "commercial": {
     "title": "Commerciale",
     "listPrice": "Prezzo di listino",
