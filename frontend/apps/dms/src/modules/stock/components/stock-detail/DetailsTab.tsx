@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
 import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
 import { HostConfigurationCard } from '../../../vehicle'
@@ -26,10 +26,7 @@ import { isTradeInStockItem } from './tradeIn'
 import { useCarReadings } from './useCarReadings'
 import { purchaseBooked } from '../stockRowMenu'
 
-/** KAN-1265: `editEffectivePrice` is the car page's «Preis ändern» — until
- * the price-in-place card (a later pull request), it opens this tab's
- * Effektivpreis in its inline editor. */
-export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration' | 'editEffectivePrice'
+export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
 
 interface DetailsTabProps {
   item: StockItemRead
@@ -158,7 +155,6 @@ export function DetailsTab({
   const reservedReasonId = useId()
   const queryClient = useQueryClient()
   const attachConfiguration = useAttachConfiguration(item)
-  const effectivePriceRef = useRef<HTMLSpanElement>(null)
 
   // KAN-571 — the row menu's actions that open this tab's own dialogs.
   useEffect(() => {
@@ -166,15 +162,7 @@ export function DetailsTab({
     onRequestedActionHandled?.()
     const booked = purchaseBooked(item)
     const onStockNow = item.leftStockAt == null
-    if (requestedAction === 'editEffectivePrice') {
-      // A stopgap: the kit's inline editor opens from its value (a button by
-      // keyboard and pointer alike), found by the kit's own private
-      // `data-inline-editable` mark, pressed for the user and brought into
-      // view. KAN-1265 PR 3 replaces it with the price-in-place card.
-      const value = effectivePriceRef.current?.querySelector<HTMLElement>('[data-inline-editable]')
-      value?.scrollIntoView?.({ block: 'center' })
-      value?.click()
-    } else if (requestedAction === 'recordPurchase' && canRecordPurchase && !booked && onStockNow) {
+    if (requestedAction === 'recordPurchase' && canRecordPurchase && !booked && onStockNow) {
       setPurchaseDialogOpen(true)
     } else if (requestedAction === 'stornoPurchase' && canRecordPurchase && onPurchaseStornoed && booked && onStockNow) {
       setStornoDialogOpen(true)
@@ -394,23 +382,21 @@ export function DetailsTab({
             />
           </KeyValueRow>
           <KeyValueRow label={t('stockDetail.commercial.effectivePrice')}>
-            <span ref={effectivePriceRef} data-testid="stock-detail-effective-price">
-              <InlineEditField
-                value={item.effectivePrice != null ? formatCurrencyChf(Number(item.effectivePrice)) : ''}
-                editValue={item.effectivePrice ?? ''}
-                isEmpty={item.effectivePrice == null}
-                emptyLabel={t('common.notSet')}
-                editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
-                // KAN-923: an empty editable price shows its action, never a blank.
-                emptyAction={t('stockDetail.commercial.enterPrice')}
-                onSave={savePrice('effectivePrice')}
-                renderEditor={chfEditor}
-                describeError={describeError}
-                isConflict={isStaleVersion}
-                onReload={onReload}
-                reloadLabel={reloadLabel}
-              />
-            </span>
+            <InlineEditField
+              value={item.effectivePrice != null ? formatCurrencyChf(Number(item.effectivePrice)) : ''}
+              editValue={item.effectivePrice ?? ''}
+              isEmpty={item.effectivePrice == null}
+              emptyLabel={t('common.notSet')}
+              editLabel={t('common.editField', { field: t('stockDetail.commercial.effectivePrice') })}
+              // KAN-923: an empty editable price shows its action, never a blank.
+              emptyAction={t('stockDetail.commercial.enterPrice')}
+              onSave={savePrice('effectivePrice')}
+              renderEditor={chfEditor}
+              describeError={describeError}
+              isConflict={isStaleVersion}
+              onReload={onReload}
+              reloadLabel={reloadLabel}
+            />
           </KeyValueRow>
         </OverviewCard>
 

@@ -16,6 +16,7 @@ import { DetailsTab, type DetailsTabAction } from './DetailsTab'
 import { CarHero } from './CarHero'
 import { CarBadges } from './CarBadges'
 import { CarOpenPoints } from './CarOpenPoints'
+import { CarPriceInPlace } from './CarPriceInPlace'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
@@ -151,6 +152,15 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // KAN-927 (FR-I-23): «Präsentieren» — the car full screen for the customer.
   // Not persisted: every load opens the full detail.
   const [presenting, setPresenting] = useState(false)
+  // KAN-1265 PR 3: the price in place. Each opening mounts the card afresh, so it
+  // opens on the price as it stands and takes the focus; an opener pressed while it
+  // is open only gives the field the focus back, the draft stays.
+  const [priceCardOpen, setPriceCardOpen] = useState(false)
+  const [priceFocusRequest, setPriceFocusRequest] = useState(0)
+  const openPriceCard = () => {
+    if (priceCardOpen) setPriceFocusRequest((n) => n + 1)
+    else setPriceCardOpen(true)
+  }
 
   // KAN-307 — "Offerte erstellen": a bare offer, then the same PATCH the
   // workspace's stock picker sends. A retry after a failed POST replays the
@@ -368,7 +378,22 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
       {/* KAN-1265: the drawn top — photo, key facts and sale price box — always visible
           above the tabs, under the header (name, S-number, badges, its actions: ADR-061). */}
-      <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined} />
+      <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? openPriceCard : undefined} />
+
+      {/* KAN-1265 PR 3: the sale price set in place, between the top and the open points, for a
+          role that may write the stock item; never in present mode (its own screen over the page). */}
+      {/* Hidden, not unmounted, while presenting: a half-typed amount survives the customer's view. */}
+      {priceCardOpen && canWriteStockItems && (
+        <div hidden={presenting}>
+          <CarPriceInPlace
+            item={item}
+            onSave={saveField}
+            onReload={reload}
+            onClose={() => setPriceCardOpen(false)}
+            focusRequest={priceFocusRequest}
+          />
+        </div>
+      )}
 
       {/* KAN-1265: what the car still needs, each point with its step, above the tabs.
           «Einkauf erfassen» and «Offerte erstellen» are the row menu's own actions (ADR-061),
@@ -381,7 +406,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         item={item}
         locale={locale}
         recordPurchase={purchaseStep && !purchaseStep.disabled ? { label: purchaseStep.label, onClick: purchaseStep.onClick } : undefined}
-        onSetPrice={canWriteStockItems ? onDetails('editEffectivePrice') : undefined}
+        onSetPrice={canWriteStockItems ? openPriceCard : undefined}
+        editing={priceCardOpen && canWriteStockItems && !presenting}
         onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
         onOpenPublishing={() => setActiveTab('publishing')}
         canPublish={canPublish}

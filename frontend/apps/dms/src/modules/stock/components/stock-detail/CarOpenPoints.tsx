@@ -22,7 +22,7 @@ export interface CarOpenPointsProps {
   /** «Einkauf erfassen»: the row menu's own action; absent for a role that may
    * not book it, or where the menu disables it (ADR-400 (3)). */
   recordPurchase?: OpenPointAction
-  /** «Verkaufspreis setzen»; absent for a role that may not write the price. */
+  /** «Verkaufspreis setzen» (opens the price in place); absent for a role that may not write the price. */
   onSetPrice?: () => void
   /** «Fotos hinzufügen» — the tab that holds the photos; absent for a role that may not add them. */
   onAddPhotos?: () => void
@@ -33,6 +33,8 @@ export interface CarOpenPointsProps {
   /** «Offerte erstellen» once nothing is open (`loading` while a deal, offer or
    * contract, is being created); absent where it may not be taken. */
   createOffer?: OpenPointAction
+  /** The price card is open above the box: its save is the one filled button (the board), every step goes outline. */
+  editing?: boolean
 }
 
 /**
@@ -42,7 +44,7 @@ export interface CarOpenPointsProps {
  * way, neither the box nor the «Keine offenen Punkte» line shows; a refused
  * read (no sales module: 404) claims nothing, so it never ends in that line.
  */
-export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, createOffer }: CarOpenPointsProps) {
+export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, createOffer, editing = false }: CarOpenPointsProps) {
   const { t } = useTranslation()
   const fold = useOpenPointsFold()
   // The hero's and the Publikation tab's own reads (one cache each).
@@ -84,7 +86,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       id: 'noPrice',
       title: t('stockDetail.openPoints.noPrice.title'),
       description: t('stockDetail.openPoints.noPrice.description'),
-      // KAN-1265 PR 3 puts the price in place; until then today's editor.
+      // KAN-1265 PR 3: the step opens the price in place, above this box.
       action: onSetPrice && { label: t('stockDetail.openPoints.noPrice.step'), onClick: onSetPrice },
     })
   }
@@ -164,7 +166,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
 
   if (points.length === 0) {
     if (!mediaQuery.isSuccess || !publishingQuery.isSuccess) return null
-    return <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} />
+    return <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} noFilledStep={editing} />
   }
   return (
     <OpenPointsBox
@@ -173,6 +175,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       onToggle={fold.toggle}
       toggleLabel={t(fold.open ? 'stockDetail.openPoints.fold' : 'stockDetail.openPoints.unfold')}
       points={points}
+      noFilledStep={editing}
     />
   )
 }

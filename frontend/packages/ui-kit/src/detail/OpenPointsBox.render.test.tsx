@@ -48,6 +48,18 @@ describe("OpenPointsBox (KAN-1265 PR 2)", () => {
     expect(screen.getByRole("button", { name: "Publier" })).toHaveAttribute("data-variant", "outline");
   });
 
+  it("with noFilledStep every step is outline, the box's and the done line's (KAN-1265 PR 3: a form open above)", () => {
+    mount(
+      <>
+        <OpenPointsBox title="3 points ouverts" open onToggle={vi.fn()} toggleLabel="Replier" points={POINTS} noFilledStep />
+        <OpenPointsDone text="Aucun point ouvert." action={{ label: "Créer une offre", onClick: vi.fn() }} noFilledStep />
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "Fixer le prix" })).toHaveAttribute("data-variant", "outline");
+    expect(screen.getByRole("button", { name: "Ajouter des photos" })).toHaveAttribute("data-variant", "outline");
+    expect(screen.getByRole("button", { name: "Créer une offre" })).toHaveAttribute("data-variant", "outline");
+  });
+
   it("folds: the toggle says which way, the header names the points, the rows leave the accessibility tree", async () => {
     const user = userEvent.setup();
     mount(<Box />);

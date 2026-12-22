@@ -4,14 +4,16 @@
 // (422 `price_not_positive`); this rule lives only here, on screen.
 //
 // Implausible = more than 3× or less than ⅓ of the car's reference price —
-// its list price or its purchase price; with neither, below CHF 500 or above
-// CHF 1'000'000.
+// the first of the caller's candidates that holds one: the Details tab names its
+// list price and purchase price, the car page's price in place (KAN-1265) its
+// valuation reference too; with none, below CHF 500 or above CHF 1'000'000.
 
 export const PLAUSIBLE_FACTOR = 3
 export const PLAUSIBLE_FLOOR_CHF = 500
 export const PLAUSIBLE_CEILING_CHF = 1_000_000
 
-export type PriceReferenceKind = 'listPrice' | 'purchasePrice'
+// `valuation`: the stock item's valuation reference (the car page's price in place, KAN-1265).
+export type PriceReferenceKind = 'listPrice' | 'purchasePrice' | 'valuation'
 
 export interface PriceReference {
   kind: PriceReferenceKind
