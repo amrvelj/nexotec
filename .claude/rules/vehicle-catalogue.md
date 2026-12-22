@@ -37,9 +37,9 @@ paths:
 ---
 <!-- Maintainer note (stripped before Claude sees it). Summarises ADR-013 as amended by ADR-075,
 ADR-042, ADR-044, ADR-072, ADR-111, ADR-112, ADR-123 and the identAPI test agreement's single-lookup
-rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verified against main@e3ef324 (2026-12-21). -->
+rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614; browse and the catalogue grid split out to vehicle-catalogue-browse.md by KAN-1303. Last verified against main@e3ef324 (2026-12-21). -->
 
-# The catalogue: master data, browse, details, codes
+# The catalogue: master data, lookups, codes
 
 ## What is shared and what is not (ADR-013, ADR-075)
 - **Variant master data is global** (auto-i-dat's written permission): `Brand`, `ModelGroup`,
@@ -70,49 +70,19 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   ADR-112 amended); never without a brand, `extended` or a loop (guard 5). A tree stored under an
   older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
   its re-fetch fails.
-- **A stored variant's end (`model_year_to`) is its own, else its generation's** (KAN-989; KAN-1283, Anto):
-  a browsed row via `to_master`, an identified one from a stored tree by provider, kind and FzKey
-  (`catalogue_tree.stored_end_year`; the identAPI names the own end only), no provider request — NULL without a
-  stored tree until a browse, or KAN-1289's fetch. Option list year, valuation cap and identification read it.
+- **A stored variant's end (`model_year_to`) is its own, else its generation's** (KAN-989; KAN-1283, Anto 2026-12-21):
+  a browsed row through `to_master`, an identified one from a brand tree stored for its provider, kind and FzKey
+  (`catalogue_tree.stored_end_year`; the identAPI's catalogue answer names the version's own end only), never a
+  provider request; without a stored tree it stays NULL until a browse fills it — until KAN-1289, which has
+  identification fetch the tree when none is stored (Anto, 2026-12-21, «Fetch the tree»). The option list's model
+  year, the valuation's cap and identification read it.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
 
 ## Browse reads the stored brand tree (ADR-112 as amended, KAN-892)
-- `services/catalogue_browse.py` answers brands, model groups, a page of variants (25, ours) and
-  facet values from the cache above — «Nur aktuelle Modelle» (`currentOnly`, PRD NurNeue; KAN-932) narrows
-  all three to what is still produced (no end of its own nor its generation's, KAN-989), on by default in `build`, off in `record` (KAN-917); a model without the provider's group key is one group per name and first
-  year under a key of ours (`m-…`, `derived_model_group_key`; never stored on master data): zero provider requests while
-  fresh, one when absent or stale (`test_catalogue_browse_asks_the_provider_at_most_once.py`).
-  **The drill-down is model → generation → filters** (Anto, 2026-12-04; KAN-981): a model group is one
-  model in one generation and carries the model's name (`model`); the screen lists each model once,
-  its generations as chips with «Alle»; `model` (exact name, needs the brand, else 422
-  `brand_required`) scopes the page and the facets to every generation, `modelGroupKey` to
-  one; `yearMin`/`yearMax` keep a version produced in some year of the range (its own start and end,
-  else its model's; no end at all = still produced; no start = dropped once a year is asked); every
-  number filter offers «zwischen» (ADR-102), a year sent whole.
-  The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
-  price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
-- **«Baujahr bis»** in the catalogue grid (KAN-1257, Anto 2026-12-21; ADR-391): a version with no end of its own ends
-  with its generation (KAN-989) in the cell, the filter and the sort (`catalogue_tree.end_year`, stored as above). «Laufend» (no end of its own nor its generation's) ends in every
-  year from this year on: a condition keeps it when one of those years meets it; it sorts as the latest end.
-- A query without a brand or model group, a key that is no name, or an unknown kind or filter value
-  is the user's 422 **before the gateway** — no breaker charge, no call-log row.
-- Filters on the tree's raw codes: a canonical code via `ProviderCodeMap` (unmapped = 422; an unknown
-  facet code is a gap, not offered); free text over model and version. Since KAN-461 PR-4d every grid column
-  sorts and filters over the tree through the list-query layer (`catalogue_grid.py`, `sort` and `filter=`;
-  ADR-391, `ui-grid-filters.md`); the older per-field `…Min`/`…Max` and coded parameters are retired (KAN-1250) —
-  `filter=` is the one way, beside `q` and `yearMin`/`yearMax`. No CO₂, size class
-  or euro norm (the tree has none); no «is not» on a coded field.
-- **States, never errors** (Anto): no connection → `notConfigured`, a 403 or `ident_basis` not
-  granted → `notInContract`, failure or timeout with nothing stored → `unavailable` — each a 200 with
-  `state`. A `notInContract` answer carries `refusal {operation, licenceOption}` (KAN-767; a refused
-  tree is `catalogueTree`): the query refused; the option only when recorded as not granted (title «Katalog nicht im Vertrag»), else
-  none and the neutral title «Abfrage vom Anbieter abgelehnt» (Anto, 2026-11-19).
-- The demo provider needs the real code map copied (`scripts/seed_demo_provider_code_map.py`) or
-  every code is a gap. The script then resolves each open demo gap it has just mapped through
-  `catalogue_admin.resolve_gap` (no actor, its reason audited; KAN-649), filling what the gap left
-  NULL; re-run it after a deploy that seeds new `auto_i_dat` mappings.
+Browse, «Nur aktuelle Modelle», the drill-down, the catalogue grid's columns and filters, and its states:
+`vehicle-catalogue-browse.md`.
 
 ## Details load once per Betrieb when the car is opened (ADR-123)
 Detail states, the open's locks, «Neu laden», the energy label, tyres, options and colours:
@@ -144,6 +114,10 @@ Detail states, the open's locks, «Neu laden», the energy label, tyres, options
   each falling back to the delivered text — never a loud marker.
 - Typenschein ↔ variant is many-to-many (`type_approval_number` indexed, not unique; use
   `find_model_variants_by_type_approval`). Keep the provider's full image URL — no proxy.
+- The demo provider needs the real code map copied (`scripts/seed_demo_provider_code_map.py`) or
+  every code is a gap. The script then resolves each open demo gap it has just mapped through
+  `catalogue_admin.resolve_gap` (no actor, its reason audited; KAN-649), filling what the gap left
+  NULL; re-run it after a deploy that seeds new `auto_i_dat` mappings.
 
 ## Catalogue administration
 The mapping-gap queue is `/catalogue?tab=mapping-gaps`; brands are created and renamed on
