@@ -18726,8 +18726,18 @@ export interface components {
             id: string;
             /** Instockat */
             inStockAt: string | null;
+            /**
+             * Internalnote
+             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             */
+            internalNote?: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
+            /**
+             * Lastmfkdate
+             * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
+             */
+            lastMfkDate?: string | null;
             /** Leftstockat */
             leftStockAt: string | null;
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
@@ -18771,6 +18781,11 @@ export interface components {
              * @description KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's register, read from Vehicle on every read and never stored here; null for a car without one or without a vehicle record (a pipeline car).
              */
             plate?: string | null;
+            /**
+             * Previousownercount
+             * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
+             */
+            previousOwnerCount?: number | null;
             /** Purchasedate */
             purchaseDate: string | null;
             /** Purchaseinvoiceref */
@@ -18788,6 +18803,11 @@ export interface components {
              * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
              */
             reservedByContractNumber?: string | null;
+            /**
+             * Servicebookcomplete
+             * @description KAN-1263 «Serviceheft lückenlos»: true, false, or null when it is not known.
+             */
+            serviceBookComplete?: boolean | null;
             /** Stocknumber */
             stockNumber: string;
             /**
@@ -20845,12 +20865,32 @@ export interface components {
             effectivePrice?: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate?: string | null;
+            /**
+             * Internalnote
+             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             */
+            internalNote?: string | null;
+            /**
+             * Lastmfkdate
+             * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
+             */
+            lastMfkDate?: string | null;
             /** Listprice */
             listPrice?: string | null;
             /** Locationid */
             locationId?: string | null;
             /** Odometerkm */
             odometerKm?: number | null;
+            /**
+             * Previousownercount
+             * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
+             */
+            previousOwnerCount?: number | null;
+            /**
+             * Servicebookcomplete
+             * @description KAN-1263 «Serviceheft lückenlos»: true, false, or null when it is not known.
+             */
+            serviceBookComplete?: boolean | null;
             /**
              * Vehicleid
              * @description Ignored when `vin` is sent: the item's vehicle is the vehicle-mdm record its VIN resolves to (found, or created) when its purchase is booked. Without a `vin` it is refused (422 `vehicle_id_requires_vin`): a pipeline item has no vehicle until it is bought.
@@ -21000,8 +21040,18 @@ export interface components {
             id: string;
             /** Instockat */
             inStockAt: string | null;
+            /**
+             * Internalnote
+             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             */
+            internalNote?: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
+            /**
+             * Lastmfkdate
+             * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
+             */
+            lastMfkDate?: string | null;
             /** Leftstockat */
             leftStockAt: string | null;
             lifecycleStatus: components["schemas"]["LifecycleStatus"];
@@ -21040,6 +21090,11 @@ export interface components {
              * @description KAN-1129 PR-4b (ADR-361): the car's Kontrollschild current on the Swiss day in the caller's group's register, read from Vehicle on every read and never stored here; null for a car without one or without a vehicle record (a pipeline car).
              */
             plate?: string | null;
+            /**
+             * Previousownercount
+             * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
+             */
+            previousOwnerCount?: number | null;
             /** Purchasedate */
             purchaseDate: string | null;
             /** Purchaseinvoiceref */
@@ -21057,6 +21112,11 @@ export interface components {
              * @description KAN-920: that contract's number, from Stock's own projection of Sales' contracts (ADR-145) — what the stock screen names when a price change is asked on a reserved car. Null when the car is not reserved, or while the projection has not learnt the number yet.
              */
             reservedByContractNumber?: string | null;
+            /**
+             * Servicebookcomplete
+             * @description KAN-1263 «Serviceheft lückenlos»: true, false, or null when it is not known.
+             */
+            serviceBookComplete?: boolean | null;
             /** Stocknumber */
             stockNumber: string;
             /**
@@ -21120,12 +21180,32 @@ export interface components {
             exteriorColour?: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate?: string | null;
+            /**
+             * Internalnote
+             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             */
+            internalNote?: string | null;
+            /**
+             * Lastmfkdate
+             * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
+             */
+            lastMfkDate?: string | null;
             /** Listprice */
             listPrice?: string | null;
             /** Locationid */
             locationId?: string | null;
             /** Odometerkm */
             odometerKm?: number | null;
+            /**
+             * Previousownercount
+             * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
+             */
+            previousOwnerCount?: number | null;
+            /**
+             * Servicebookcomplete
+             * @description KAN-1263 «Serviceheft lückenlos»: true, false, or null when it is not known.
+             */
+            serviceBookComplete?: boolean | null;
             /** Vehiclelabel */
             vehicleLabel?: string | null;
         };

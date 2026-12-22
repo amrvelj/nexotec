@@ -119,4 +119,8 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**
   (`services/stock_grid.py`, ADR-179; `test_kan461_stock_grid.py` fails on a new one). «Standort» is a three-column copy of platform's location
   (`services/location_labels.py`, KAN-739).
+- **The used car's facts live on `stock_item`** (KAN-1263; Anto, 22.12.2026): `last_mfk_date` (never in the
+  future, 422), `previous_owner_count` (0–99), `service_book_complete` (null = unknown), `internal_note`.
+  Dealership-private (not in `StockItemGroupRead`), and they go nowhere outside the Betrieb — no event, listing,
+  website or marketplace — until ruled; no list column before KAN-1205.
 - Stock numbers are allocated per dealership in the caller's transaction.
