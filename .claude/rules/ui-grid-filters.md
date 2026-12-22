@@ -44,15 +44,16 @@ Last verified against main@e3ef324 (2026-12-21). -->
   only on a mapped column that is nullable — never on a NOT NULL one, Anto «A», nor a worked-out one unless its spec names it in
   `operators` and its builder or expression answers it, KAN-1287); a set's
   «(leer)» is its empty member (`EMPTY_SET_VALUE`, once, where «Nur leere» is offered). A bound drops a record without a
-  value; `notEquals`/`isNot` keep it. A derived column's `filter_builder` is never asked for a set or a day bound — the
-  layer composes them from its `equals`, `after` and `before` — and offers `isEmpty` only by naming it in `operators`.
-  **Applied, not yet served:** `grid_schema` leaves them out (`NOT_YET_SERVED`; an enum's set aside) until UIR-01 PR 3e
-  empties the set. The kit carries them since PR 3a/3b (`FilterPredicate.values`, a date's bounds as ISO
-  days, `isEmpty` on every kind; the app's `listQueryFilter` sends each; ADR-397); the older `FilterBuilder` neither offers nor edits them
-  (`builderConditionsForField`). The guard holds a field to what is served and the screen to it but `AWAITING_THE_EDITOR`.
+  value; `notEquals`/`isNot` keep it. A derived column's `filter_builder` is never asked for a set or a day bound (composed from its
+  `equals`, `after`, `before`).
+  **Served since UIR-01 PR 3e** but a text's set (`NOT_YET_SERVED`: offered only with values to tick, which no endpoint
+  gives); the kit carries them (`FilterPredicate.values`, a date's bounds as ISO days, `isEmpty`; `listQueryFilter`
+  sends each; ADR-397). The older `FilterBuilder` neither offers nor edits them (`builderConditionsForField`); the guard holds
+  a field to what is served, the builder to it but `isEditorOnlyCondition`, and the editor to those (`editorConditionsForField`).
   The one editor is the kit's `FilterEditor` (labels `useFilterEditorLabels`; a column's own «Nur …» is
   `FilterFieldDef.emptyLabel`; a rank-sorted one, `sortsByRank`, sorts «Aufsteigend»/«Absteigend», Anto); it opens from a
-  heading's sign (`DataGrid` `headingFilters`, its own Tab stop, never sorting) and «Filter» (`GridFilterPanel`; `hooks/useGridFilterLabels.ts`).
+  heading's sign (`DataGrid` `headingFilters`, its own Tab stop, never sorting) and «Filter» (`GridFilterPanel`; `hooks/useGridFilterLabels.ts`);
+  a chip (`gridFilterChips`, `GridToolbar` `filter.chips`) edits there.
 - **List-query layer** (ADR-179, `app/core/list_query.py`): one column registry per entity; `sort` and
   `filter=field:op[:value]` over it, 422 outside, served at `…/grid-schema` and generated into `src/api/gridSchemas.json` (`make generate-frontend-types`). A grid on it (Stock; Contacts since
   KAN-461 PR-2, ADR-321, its worked-out columns deferred `grid_*` expressions on `Contact`; Vehicles since PR-3,
@@ -108,7 +109,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   sorts and filters but the trim and the CO₂, which the tree does not carry (KAN-892, KAN-917). The coded columns are
   bound per request to the Betrieb's code map: a facet value goes out as `field:equals:<canonical code>`, unmapped is
   422, and they sort by the canonical code. The list price sorts and filters by the tree's latest one (the cell shows a
-  stored price once the car was opened); «Baujahr bis» and «Laufend»: `vehicle-catalogue.md` (KAN-1257, KAN-1283). Its numbers offer the four inclusive conditions only, so a view saved with
+  stored price once the car was opened); «Baujahr bis» and «Laufend»: `vehicle-catalogue.md` (KAN-1257, KAN-1283). Its numbers never offer «grösser/kleiner als»: a view saved with
   «grösser als» keeps meaning «mindestens» (KAN-458); the production year stays `yearMin`/`yearMax`. A stored sort on a
   column that does not sort is narrowed away like an unoffered predicate, never sent.
 - **A status-like column sorts by a rank**, never by its stored code: Providers › connections' «Status» (attention

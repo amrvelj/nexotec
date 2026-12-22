@@ -146,6 +146,30 @@ export function builderConditionsForField(field: FilterFieldDef): FilterConditio
   return conditionsForField(field).filter((c) => !isEditorOnlyCondition(field.type, c));
 }
 
+/** What the one filter editor (`FilterEditor`) lets a user set, by type, before the field narrows it:
+ * a select's values (one as `is`, more as `in`), a number's or a date's two bounds (a list-query
+ * date's `atLeast`/`atMost`/`between`, a browser-filtered one's `onOrAfter`/`onOrBefore`), a text's
+ * «enthält», a yes/no's Ja / Nein, and «Nur leere» on each. A text's set (`in`, `equals`) only with
+ * the values to tick, which the list hands it (`withValues`). */
+const EDITOR_CONDITIONS: Record<FilterFieldType, FilterCondition[]> = {
+  select: ["is", "in", "isEmpty"],
+  number: ["atLeast", "atMost", "between", "isEmpty"],
+  date: ["atLeast", "atMost", "between", "onOrAfter", "onOrBefore", "isEmpty"],
+  text: ["contains", "isEmpty"],
+  boolean: ["is", "isEmpty"],
+};
+
+/** The conditions the one filter editor offers for a field (KAN-1204, UIR-01 PR 3e): the field's
+ * own (`conditionsForField`) that the editor can set. */
+export function editorConditionsForField(field: FilterFieldDef, withValues = false): FilterCondition[] {
+  const can = new Set<FilterCondition>(EDITOR_CONDITIONS[field.type]);
+  if (field.type === "text" && withValues) {
+    can.add("in");
+    can.add("equals");
+  }
+  return conditionsForField(field).filter((c) => can.has(c));
+}
+
 /** The most values one set holds — the list-query layer's `MAX_SET_VALUES`. */
 export const MAX_SET_VALUES = 50;
 

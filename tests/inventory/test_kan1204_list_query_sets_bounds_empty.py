@@ -163,15 +163,16 @@ def test_nur_leere_is_not_offered_on_a_worked_out_expression():
     assert status.filter_builder is None and "isEmpty" not in status.allowed_operators
 
 
-def test_the_schema_serves_the_new_conditions_only_once_the_kit_offers_them():
-    """Applied now, served from UIR-01 PR 3: the SPA's guard holds every served condition to an
-    offered one, and the kit offers none of them yet."""
+def test_the_schema_serves_what_the_kit_editor_offers_and_holds_a_texts_set_back():
+    """Served since UIR-01 PR 3e: a date's bounds and «Nur leere», which the kit's one filter editor
+    offers. A text's set stays applied but unserved: the editor offers it only with the values to tick,
+    which no endpoint gives yet (ADR-397); an enum's set was served before."""
 
     served = {field.field: field.operators for field in grid_schema(STOCK_ITEM_COLUMNS).fields}
-    assert "in" not in served["locationLabel"] and "isEmpty" not in served["locationLabel"]
-    assert {"atLeast", "atMost", "between", "isEmpty"}.isdisjoint(served["purchaseDate"])
+    assert "in" not in served["locationLabel"] and "isEmpty" in served["locationLabel"]
+    assert {"atLeast", "atMost", "between", "isEmpty"} <= set(served["purchaseDate"])
     assert {"atLeast", "atMost", "between"} <= set(served["odometerKm"])  # served before KAN-1204
-    assert ("text", "in") in NOT_YET_SERVED
+    assert NOT_YET_SERVED == {("text", "in")}
 
 
 def test_a_derived_column_answers_the_new_conditions_through_its_own_builder():

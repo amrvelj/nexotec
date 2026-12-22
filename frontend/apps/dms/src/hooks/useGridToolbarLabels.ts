@@ -39,6 +39,9 @@ export function useGridToolbarLabels(): GridToolbarLabels {
         deleteQuestion: (name: string) => t('common.gridToolbar.ownViews.deleteQuestion', { name }),
         cancel: t('common.cancel'),
       },
+      // The chips line (KAN-1204 PR 3e), the drawing's words.
+      removeFilter: (field: string) => t('common.gridToolbar.removeFilter', { field }),
+      clearAllFilters: t('common.gridToolbar.clearAllFilters'),
     }
   }, [t, columnPanel])
 }

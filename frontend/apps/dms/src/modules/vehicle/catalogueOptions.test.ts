@@ -64,8 +64,14 @@ describe('applyCatalogueFilters', () => {
 
   it('the numbers offer the four inclusive conditions, never «grösser/kleiner als» (a saved one means «mindestens»)', () => {
     for (const field of FIELDS.filter((f) => f.type === 'number')) {
-      expect(field.conditions, field.id).toEqual(['equals', 'atLeast', 'atMost', 'between'])
+      // KAN-1204 PR 3e: «Nur leere» served too where a value can be missing (Anto «A», ADR-397) —
+      // never on the production years (KAN-1257's «Laufend»).
+      const bounds = (field.conditions ?? []).filter((c) => c !== 'isEmpty')
+      expect(bounds, field.id).toEqual(['equals', 'atLeast', 'atMost', 'between'])
     }
+    const withEmpty = FIELDS.filter((f) => f.conditions?.includes('isEmpty')).map((f) => f.id)
+    expect(withEmpty).not.toContain('productionFrom')
+    expect(withEmpty).not.toContain('productionTo')
     expect(FIELDS.map((f) => f.id)).not.toContain('trim')
     expect(FIELDS.map((f) => f.id)).not.toContain('co2Gkm')
   })

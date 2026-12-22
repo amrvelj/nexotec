@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
 import { FilterEditor, parseEditorDay, type FilterEditorProps } from "./FilterEditor";
-import { EMPTY_SET_VALUE, type FilterFieldDef, type FilterPredicate } from "./filterPredicate";
+import { ALL_CONDITIONS_BY_TYPE, EMPTY_SET_VALUE, editorConditionsForField, type FilterFieldDef, type FilterPredicate } from "./filterPredicate";
 import { FR_FILTER_EDITOR_LABELS } from "../test/frenchLabels";
 import { testTheme } from "../test/testTheme";
 
@@ -261,5 +261,76 @@ describe("FilterEditor — sort, foot, keys", () => {
     expect(onBack).toHaveBeenCalled();
     await userEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("FilterEditor — what it offers is what editorConditionsForField names (KAN-1204 PR 3e)", () => {
+  // The SPA's guard (grid-filters-are-applied.test.ts) holds every served condition to one a screen
+  // offers, through `editorConditionsForField`: here the editor itself is driven to each, so the two
+  // cannot drift apart.
+  type Step = (seen: () => FilterPredicate | null) => Promise<string | undefined> | string | undefined;
+  const conditionsReached = async (field: FilterFieldDef, steps: Step[], values?: FilterEditorProps["values"]) => {
+    const reached = new Set<string>();
+    for (const step of steps) {
+      cleanup();
+      const seen = host({ field, values });
+      const c = await step(seen);
+      if (c) reached.add(c);
+    }
+    return [...reached].sort();
+  };
+  const tick = (label: string) => async (seen: () => FilterPredicate | null) => {
+    await userEvent.click(screen.getByLabelText(label));
+    return seen()?.condition;
+  };
+  const ticks = (a: string, b: string) => async (seen: () => FilterPredicate | null) => {
+    await userEvent.click(screen.getByLabelText(a));
+    await userEvent.click(screen.getByLabelText(b));
+    return seen()?.condition;
+  };
+  const typeIn = (label: string, text: string) => (seen: () => FilterPredicate | null) => {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: text } });
+    return seen()?.condition;
+  };
+  const both = (lo: string, hi: string) => (seen: () => FilterPredicate | null) => {
+    fireEvent.change(screen.getByLabelText("au moins"), { target: { value: lo } });
+    fireEvent.change(screen.getByLabelText("au plus"), { target: { value: hi } });
+    return seen()?.condition;
+  };
+  const all = (type: FilterFieldDef["type"]): FilterFieldDef["conditions"] => ALL_CONDITIONS_BY_TYPE[type];
+
+  it("a select: one value, a set, «(vide)»", async () => {
+    const field = { ...STATUS, conditions: all("select") };
+    expect(await conditionsReached(field, [tick("Neuf"), tick("(vide)")])).toEqual(editorConditionsForField(field).filter((c) => c !== "is").sort());
+    const oneOnly = { ...STATUS, conditions: ["is", "isNot"] };
+    expect(await conditionsReached(oneOnly, [tick("Neuf")])).toEqual(editorConditionsForField(oneOnly).sort());
+  });
+
+  it("a number and a date: each bound, both, «Nur leere»; a browser-filtered date's day bounds", async () => {
+    for (const field of [{ ...KM, conditions: all("number") }, { ...BOUGHT, conditions: all("date") }]) {
+      const [lo, hi] = field.type === "date" ? ["01.03.2026", "31.03.2026"] : ["10", "20"];
+      const empty = field.emptyLabel ?? "Seulement les vides";
+      const reached = await conditionsReached(field, [typeIn("au moins", lo), typeIn("au plus", hi), both(lo, hi), tick(empty)]);
+      expect(reached, field.id).toEqual(editorConditionsForField(field).filter((c) => c !== "onOrAfter" && c !== "onOrBefore").sort());
+    }
+    const browserDate = { ...BOUGHT, conditions: ["onOrAfter", "onOrBefore", "isEmpty"] };
+    expect(await conditionsReached(browserDate, [typeIn("au moins", "01.03.2026"), typeIn("au plus", "31.03.2026"), tick("Seulement non achetés")])).toEqual(
+      editorConditionsForField(browserDate).sort()
+    );
+  });
+
+  it("a text: «contient», «Nur leere»; with values to tick, a set and one value", async () => {
+    const field = { ...NOTE, conditions: all("text") };
+    expect(await conditionsReached(field, [typeIn("Note contient", "x"), tick("Seulement les vides")])).toEqual(editorConditionsForField(field).sort());
+    const values = [{ value: "a", label: "Alpha" }, { value: "b", label: "Bêta" }];
+    expect(await conditionsReached(field, [ticks("Alpha", "Bêta"), tick("(vide)")], values)).toEqual(["in", "isEmpty"]);
+    const noSet = { ...NOTE, conditions: ["equals", "contains"] };
+    expect(await conditionsReached(noSet, [tick("Alpha")], values)).toEqual(["equals"]);
+    expect(editorConditionsForField(field, true)).toEqual(expect.arrayContaining(["in", "equals"]));
+  });
+
+  it("a yes/no: Oui / Non and «(vide)»", async () => {
+    const field = { ...VAT, conditions: all("boolean") };
+    expect(await conditionsReached(field, [tick("Oui"), tick("(vide)")])).toEqual(editorConditionsForField(field).sort());
   });
 });

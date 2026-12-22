@@ -71,7 +71,9 @@
       "unsetDefault": "Remove as default",
       "delete": "Delete",
       "deleteQuestion": "Delete view “{{name}}”?"
-    }
+    },
+    "removeFilter": "Remove filter: {{field}}",
+    "clearAllFilters": "Remove all"
   },
   "viewsAndFilters": {
     "viewsHeading": "Views",

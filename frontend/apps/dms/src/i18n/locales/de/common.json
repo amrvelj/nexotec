@@ -71,7 +71,9 @@
       "unsetDefault": "Als Standard entfernen",
       "delete": "Löschen",
       "deleteQuestion": "Ansicht «{{name}}» löschen?"
-    }
+    },
+    "removeFilter": "Filter entfernen: {{field}}",
+    "clearAllFilters": "Alle entfernen"
   },
   "viewsAndFilters": {
     "viewsHeading": "Ansichten",
