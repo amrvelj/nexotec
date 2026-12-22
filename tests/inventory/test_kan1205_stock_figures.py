@@ -139,7 +139,8 @@ def test_the_customer_views_search_looks_only_at_the_cars_name_and_colour(client
     # By name and by colour, in either search.
     assert found(q="golf", searchIn="vehicle") == {cars["fresh"]}
     assert found(q="delfingrau", searchIn="vehicle") == {cars["fresh"]}
-    # The stock number and the VIN are not on the customer's screen: that search finds nothing by them.
+    # «Kundenansicht» searches the car's name and colour only (the ticket's plan): never the VIN, which it
+    # hides, nor the stock number, which it shows but a customer would not type.
     assert found(q=stock_number) == {cars["fresh"]}
     assert found(q=stock_number, searchIn="vehicle") == set()
     assert found(q=vin[-8:]) == {cars["fresh"]}

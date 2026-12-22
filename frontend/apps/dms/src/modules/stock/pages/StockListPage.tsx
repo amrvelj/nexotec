@@ -277,27 +277,27 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockConditionBadge condition={row.original.condition} label={translatedStockConditionLabel(t, row.original.condition)} />
         ),
-        meta: { width: 108 },
+        meta: { width: 144 },
       },
       {
         id: 'firstRegistrationDate',
         // KAN-1205: the drawing's short heading; the column chooser and the filters keep the full name.
         header: t('stockList.columnsShort.firstRegistrationDate'),
         cell: ({ row }) => (row.original.firstRegistrationDate ? formatDateOnly(row.original.firstRegistrationDate, locale) : '—'),
-        meta: { width: 100, columnLabel: t('stockList.columns.firstRegistrationDate') },
+        meta: { width: 104, columnLabel: t('stockList.columns.firstRegistrationDate') },
       },
       {
         id: 'odometerKm',
         header: t('stockList.columnsShort.odometerKm'),
         cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
-        meta: { width: 100, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
+        meta: { width: 104, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
       },
       // KAN-461: the persisted fields the grid did not offer before.
       {
         id: 'exteriorColour',
         header: t('stockList.columns.exteriorColour'),
         cell: ({ row }) => row.original.exteriorColour ?? '—',
-        meta: { width: 104 },
+        meta: { width: 156 },
       },
       {
         id: 'lifecycleStatus',
@@ -305,7 +305,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockLifecycleBadge status={row.original.lifecycleStatus} label={translatedStockLifecycleLabel(t, row.original.lifecycleStatus)} />
         ),
-        meta: { width: 104 },
+        meta: { width: 112 },
       },
       {
         id: 'reservationState',
@@ -313,14 +313,14 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockReservationBadge state={row.original.reservationState} label={translatedStockReservationLabel(t, row.original.reservationState)} />
         ),
-        meta: { width: 104 },
+        meta: { width: 116 },
       },
       // KAN-739: the location's name (rule 2's copy beside locationId).
       {
         id: 'locationLabel',
         header: t('stockList.columns.location'),
         cell: ({ row }) => row.original.locationLabel ?? '—',
-        meta: { width: 90 },
+        meta: { width: 96 },
       },
       // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
       // to today, or to the day the car left stock; «—» for a pipeline car.
@@ -337,13 +337,13 @@ export function StockListPage() {
           ) : (
             '—'
           ),
-        meta: { align: 'right', width: 90 },
+        meta: { align: 'right', width: 108 },
       },
       {
         id: 'effectivePrice',
         header: t('stockList.columns.effectivePrice'),
         cell: ({ row }) => (row.original.effectivePrice != null ? formatCurrencyChf(Number(row.original.effectivePrice)) : '—'),
-        meta: { width: 130, align: 'right' },
+        meta: { width: 144, align: 'right' },
       },
       // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order (Marge joins
       // first when it is a stock column); the user's own on/off lies on top.
@@ -351,32 +351,32 @@ export function StockListPage() {
         id: 'bodyStyle',
         header: t('stockList.columns.bodyStyle'),
         cell: ({ row }) => row.original.bodyStyle ?? '—',
-        meta: { auto: 1, width: 110 },
+        meta: { auto: 1, width: 120 },
       },
       {
         id: 'listPrice',
         header: t('stockList.columns.listPrice'),
         cell: ({ row }) => (row.original.listPrice != null ? formatCurrencyChf(Number(row.original.listPrice)) : '—'),
-        meta: { auto: 2, width: 130, align: 'right' },
+        meta: { auto: 2, width: 148, align: 'right' },
       },
       {
         id: 'purchaseDate',
         header: t('stockList.columns.purchaseDate'),
         cell: ({ row }) => (row.original.purchaseDate ? formatDateOnly(row.original.purchaseDate, locale) : '—'),
-        meta: { auto: 3, width: 100 },
+        meta: { auto: 3, width: 140 },
       },
       {
         id: 'purchasePrice',
         header: t('stockList.columns.purchasePrice'),
         cell: ({ row }) => (row.original.purchasePrice != null ? formatCurrencyChf(Number(row.original.purchasePrice)) : '—'),
-        meta: { auto: 4, width: 130, align: 'right' },
+        meta: { auto: 4, width: 148, align: 'right' },
       },
       // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild in the group's register, Vehicle's value.
       {
         id: 'plate',
         header: t('stockList.columns.plate'),
         cell: ({ row }) => row.original.plate ?? '—',
-        meta: { auto: 5, width: 104, mono: true },
+        meta: { auto: 5, width: 148, mono: true },
       },
       // Every other column, one click away (ADR-060).
       {

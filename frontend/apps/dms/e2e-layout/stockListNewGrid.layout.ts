@@ -60,6 +60,29 @@ async function automaticShown(page: Page): Promise<string[]> {
   return AUTOMATIC.filter((label) => headings.some((h) => h.trim().startsWith(label)))
 }
 
+/** Every heading and cell of the grid whose text is cut (wider than its box), by column. */
+async function cut(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = []
+    for (const el of Array.from(document.querySelectorAll('[role="columnheader"], [role="cell"]'))) {
+      const box = el as HTMLElement
+      const inner = Array.from(box.querySelectorAll<HTMLElement>('*')).concat(box)
+      if (inner.some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')) {
+        const text = (box.textContent ?? '').trim()
+        // A cell without text (the row menu's, a resize strip) holds no value to cut.
+        if (text) out.push(text.slice(0, 40))
+      }
+    }
+    return out
+  })
+}
+
+/** Anto, 22.12.2026 («Whole values, small scroll»): no heading or value is cut; the car's name
+ * (with the VIN after it) is the one column that may end in «…». */
+async function cutValues(page: Page): Promise<string[]> {
+  return (await cut(page)).filter((text) => !CARS.some(([, label]) => text.startsWith(label)))
+}
+
 async function shot(page: Page, name: string) {
   if (process.env.KAN1205_SHOTS) await page.screenshot({ path: `${process.env.KAN1205_SHOTS}/${name}.png` })
 }
@@ -72,6 +95,7 @@ test('at a normal window the automatic columns stay out; Anto’s default set an
   await expect(page.getByRole('group', { name: 'Kennzahlen' })).toContainText('Fahrzeuge 6')
   expect(await automaticShown(page)).toEqual([])
   await expect(page.getByRole('columnheader', { name: /^Standtage/ })).toBeVisible()
+  expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-1600')
 })
 
@@ -83,6 +107,7 @@ test('at a wide window the automatic columns join, in Anto’s order', async ({ 
   await expect.poll(() => automaticShown(page)).toEqual(AUTOMATIC)
   await page.setViewportSize({ width: 2400, height: 900 })
   await expect.poll(async () => (await automaticShown(page)).length).toBeGreaterThan(0)
+  expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-2400')
 })
 
@@ -101,5 +126,6 @@ test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page
   await expect(page.getByText('Kundenansicht: Die Liste zeigt nur Fahrzeuge im Verkauf')).toBeVisible()
   await expect(page.getByText('S-000010')).toHaveCount(0)
   await expect(page.getByText('auf Anfrage')).toBeVisible()
+  expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-kundenansicht-1600')
 })

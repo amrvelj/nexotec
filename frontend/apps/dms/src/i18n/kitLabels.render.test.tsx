@@ -13,6 +13,7 @@ import { SalesDocumentsSection } from '../modules/sales/components/SalesDocument
 import { ValuationCreateDialog } from '../modules/valuation/components/ValuationCreateDialog'
 import { DetailsTab } from '../modules/stock/components/stock-detail/DetailsTab'
 import { DmsShell } from '../layout/DmsShell'
+import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPage'
 import { StockListPage } from '../modules/stock/pages/StockListPage'
 
 // KAN-364 — four kit components merged English defaults under optional
@@ -79,6 +80,16 @@ const STOCK_PAGE = {
   nextCursor: null, total: 1, totalIsEstimate: false,
 } as unknown as StockItemPage
 
+const VALUATION_PAGE = {
+  items: [{
+    id: 'val-3640', valuationNumber: 'B-003640', status: 'valid', source: 'manual', hasSignedContract: false,
+    contactId: null, contactLabel: null, vehicleId: null, vehicleMake: 'VW', vehicleModel: 'Golf', vehicleTrim: null,
+    vehicleVin: null, finalOffer: '12000.00', deductions: [], version: 1, validFrom: '2026-10-01',
+    validUntil: '2026-10-31', createdAt: NOW, updatedAt: NOW,
+  }],
+  nextCursor: null, total: 1, totalIsEstimate: false,
+}
+
 describe('kit components speak the UI language on the app\'s screens (KAN-364)', () => {
   it('French UI: the Stock list\'s toolbar line, «Filtre» and its filter editor show their labels in French (KAN-1205)', async () => {
     await i18n.changeLanguage('fr')
@@ -108,6 +119,40 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     await user.click(screen.getByRole('button', { name: 'Affichage' }))
     expect(await screen.findByRole('switch', { name: /Chiffres clés/ })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Hauteur des lignes' })).toBeInTheDocument()
+
+    expect(englishOnScreen()).toEqual([])
+  })
+
+  // KAN-1205: the old views-and-filters control left the stock list; it still serves Sales,
+  // Valuations, the workshop orders, Contacts and Parts until UIR-03/04, so its French is held here.
+  it('French UI: the Valuations list\'s views-and-filters panel and its filter builder show their labels in French', async () => {
+    await i18n.changeLanguage('fr')
+    const user = userEvent.setup()
+    installFakeBackend([{ match: /^\/valuations$/, handler: () => VALUATION_PAGE }])
+    renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
+    await screen.findByText('B-003640')
+
+    await user.click(screen.getByRole('button', { name: /Toutes les évaluations/ }))
+    expect(await screen.findByText('Vues')).toBeInTheDocument()
+    expect(screen.getByText('Gérer les filtres')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' })).toBeInTheDocument()
+
+    expect(screen.getByRole('button', { name: 'Actualiser' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Modifier la densité des lignes' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' }))
+    expect(screen.getByRole('button', { name: 'Enregistrer la vue' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Nouveau filtre…' }))
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'status')
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(screen.getAllByRole('option', { name: 'est' }).length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('button', { name: 'Modifier le filtre' })).toBeInTheDocument()
+    // KAN-415: the saved filter is French text, not "… is …".
+    expect(screen.getByText(/^Statut : /)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Supprimer le filtre' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réinitialiser' })).toBeInTheDocument()
 
     expect(englishOnScreen()).toEqual([])
   })

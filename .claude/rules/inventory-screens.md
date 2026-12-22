@@ -24,8 +24,8 @@ paths:
 - **One «Fahrzeug aufnehmen»** (header and empty state, `modules/stock/components/AddToPipelineButton.tsx`) opens
   the configurator with `build` and `record`; there is no hand-typed form.
 - **Group stock is a scope switch** (`ScopeSwitchMenu`, ADR-055); the dealership is a column, not
-  sortable (it lives on platform's table). `GroupStockGrid` offers «Betrieb ist / ist nicht» in its
-  own views-and-filters control (views saved under `inventory.stock.group`), the predicate in the URL
+  sortable (it lives on platform's table). `GroupStockGrid` offers «Betrieb ist / ist nicht» in «Filter»
+  on the toolbar line (its own views, saved under `inventory.stock.group`, as tabs; KAN-1205), the predicate in the URL
   beside `?scope=group`; a scope switch drops the filters either way (the grids filter on different
   fields).
 - **The VIN at purchase:** `RecordPurchaseDialog` prefills the configuration's VIN; on a car no
