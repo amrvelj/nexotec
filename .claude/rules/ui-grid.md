@@ -53,6 +53,8 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   renders every column (ADR-092).
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search, «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig = `compact`/`default`, a stored `comfortable` reads Luftig; `ColumnChooser`), export, refresh. Lists
+  Kompakt/Luftig; `ColumnChooser`), export, refresh. Lists
   move onto it in UIR-02…04; `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern».
+- **Rows** (ADR-377 (6), (7)): one line, two heights (`comfortable` draws as `default`); `meta.grow` shares
+  the spare width; sums: `DataGrid` `totals`.
 - Group stock is a scope switch, not a second grid with columns removed (`inventory.md`).

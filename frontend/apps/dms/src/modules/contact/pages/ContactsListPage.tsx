@@ -232,8 +232,8 @@ export function ContactsListPage() {
         header: t('contactsList.columns.name'),
         cell: ({ row }) => <span style={{ fontWeight: 600 }}>{contactName(row.original)}</span>,
         // § Composite cells (FR-17 as amended 2026-09-07) — name carries
-        // locality as its secondary: inline at `default` density, stacked
-        // at `comfortable`, inline again at `compact` (KAN-577). The `contact` column below
+        // locality as its secondary, inline at both row heights (KAN-577; one line,
+        // ADR-377 (6), KAN-1204 PR 4a). The `contact` column below
         // is the other composite cell; both use `meta.secondary`, the one
         // mechanism DataGrid already implements.
         meta: {
