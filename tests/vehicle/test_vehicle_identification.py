@@ -38,6 +38,7 @@ from app.vehicle.schemas.configuration import ConfigurationCreate
 from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import identification as svc
 from app.vehicle.services import identification_types, plate_lookup_cache
+from app.vehicle.services.catalogue_tree import TREE_PURPOSE
 from app.vehicle.services.identification_types import (
     IdentificationNote,
     IdentificationOutcome,
@@ -90,7 +91,13 @@ def _plate_calls(db, tenant_id) -> int:
 
 
 def _all_calls(db) -> int:
-    return db.scalar(select(func.count()).select_from(IntegrationCallLog))
+    """The identification's own provider calls. The brand tree an identification may fetch for a
+    discontinued version's generation end (KAN-1289, Anto «Fetch the tree») is its own ruled request,
+    counted by `test_kan1289_identification_fetches_tree.py`, so it is left out here."""
+
+    return db.scalar(
+        select(func.count()).select_from(IntegrationCallLog).where(IntegrationCallLog.purpose.is_distinct_from(TREE_PURPOSE))
+    )
 
 
 def _variant_sharing_type_approval(db, type_approval_number: str, name: str) -> ModelVariant:

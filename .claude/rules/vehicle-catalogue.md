@@ -63,7 +63,7 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   lookup asks for `page[number]=0` (KAN-1021; without a page number it is declined, KAN-1014).
 - **The brand tree and brand list** (KAN-892; auto-i-dat's mail, 2026-12-01; ADR-112/ADR-023
   amended) are stored once for every Betrieb (`catalogue_tree.py`, global): fetched on a user's
-  open, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
+  open or identification, never by a job, after 30 days again; claim and store under an advisory lock, fetch with no
   transaction open; any failure ends the claim, old data serves (15 min without asking); a 403'd
   fetch is `notInContract`; an empty tree or list is never stored. `fetch_catalogue_tree`: ONE
   brand and ONE vehicle type, one request, with `modelGeneration=true` (KAN-917, Anto 2026-12-02,
@@ -71,9 +71,9 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
   its re-fetch fails.
 - **A stored variant's end (`model_year_to`) is its own, else its generation's** (KAN-989; KAN-1283, Anto):
-  a browsed row via `to_master`, an identified one from a stored tree by provider, kind and FzKey
-  (`catalogue_tree.stored_end_year`; the identAPI names the own end only), no provider request — NULL without a
-  stored tree until a browse, or KAN-1289's fetch. Option list year, valuation cap and identification read it.
+  a browsed row via `to_master`, an identified one from its tree by provider, kind and FzKey (`stored_end_year`;
+  ADR-391). Identification fetches the brand's tree first (`ensure_generation_tree`,
+  KAN-1289): one request at most, none if fresh or the answer spans brands; a failure leaves it NULL.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.

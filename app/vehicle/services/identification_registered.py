@@ -425,7 +425,9 @@ def _built_vehicles_result(
     `plate` is the plate the advisor typed (a plate lookup), None otherwise."""
 
     masters = [v.variant for v in vehicles if v.variant is not None]
-    variants = _store_variants(db, provider_code=provider_code, masters=masters)  # in `masters` order
+    variants = _store_variants(  # in `masters` order
+        db, tenant_id=tenant_id, actor_id=actor_id, provider_code=provider_code, masters=masters
+    )
     by_fz_key = {master.fz_key: variant for master, variant in zip(masters, variants, strict=True)}
     _cache_plate_answer(db, tenant_id=tenant_id, plate=plate, vehicles=vehicles, by_fz_key=by_fz_key)
     return _registered_result(
