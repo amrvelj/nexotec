@@ -136,7 +136,8 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
 
     const filled = screen.getAllByRole('button').filter((b) => b.getAttribute('data-variant') === 'filled')
     expect(filled).toHaveLength(1)
-    // The header's due step, not a button of the tab.
+    // The header's due step (this order's car is not here yet: «Fahrzeug ist da»), not a button of the tab.
+    expect(filled[0]).toHaveAccessibleName(t('serviceOrder.arrival.title'))
     expect(screen.getByTestId('billing-tab')).not.toContainElement(filled[0])
   })
 
