@@ -51,7 +51,12 @@
     "pin": "Pin column",
     "unpin": "Unpin column",
     "moveUp": "Move {{label}} up",
-    "moveDown": "Move {{label}} down"
+    "moveDown": "Move {{label}} down",
+    "automatic": {
+      "auto": "Automatic: as many columns as fit the screen.",
+      "own": "Your own choice. The other columns still fill the free width.",
+      "reset": "Automatic again"
+    }
   },
   "gridToolbar": {
     "views": "Views",
@@ -188,7 +193,8 @@
     "filterBy": "Filter by",
     "filtered": "{{field}}, filtered",
     "headingOpen": "Filter, sort, hide: {{column}}",
-    "headingChange": "Change filter: {{column}}"
+    "headingChange": "Change filter: {{column}}",
+    "sortedBy": "sorted by {{column}} {{arrow}}"
   },
   "overlay": {
     "close": "Close"

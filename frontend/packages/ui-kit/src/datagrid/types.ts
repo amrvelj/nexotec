@@ -45,6 +45,10 @@ export interface GridColumnMeta<T> {
   pinned?: "left" | "right";
   mono?: boolean;
   align?: "left" | "right";
+  /** The column appears by itself as the width allows, by this rank (1 first; ADR-377 (6)):
+   * shown by default while it fits, never pushing the frozen or fixed columns out; the user's
+   * own on/off choice lies on top (`ColumnLayoutState.hidden`). */
+  auto?: number;
   /** With `width`: the column grows from that width to share the spare width with the other
    * growing and unsized columns, so no empty band is left at the right (ADR-377 (6)); a fixed
    * column never grows. Typically the name column. */

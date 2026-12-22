@@ -20,6 +20,12 @@ export function useColumnPanelLabels(): ColumnConfigPanelLabels {
       unpin: t('common.columnPanel.unpin'),
       moveUp: (label: string) => t('common.columnPanel.moveUp', { label }),
       moveDown: (label: string) => t('common.columnPanel.moveDown', { label }),
+      // ADR-377 (6), KAN-1204 PR 4b: shown only on a list with automatic columns.
+      automatic: {
+        auto: t('common.columnPanel.automatic.auto'),
+        own: t('common.columnPanel.automatic.own'),
+        reset: t('common.columnPanel.automatic.reset'),
+      },
     }),
     [t]
   )
