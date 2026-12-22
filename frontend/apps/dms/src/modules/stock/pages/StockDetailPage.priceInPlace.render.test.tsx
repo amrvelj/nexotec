@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeHandler, type FakeRoute } from '../../../test/fakeBackend'
 import type { PublishingRead, StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
+import { MARGIN_PREVIEW_DEBOUNCE_MS } from '../components/stock-detail/CarPriceInPlace'
 
 // KAN-1265 PR 3 (the board's «Fahrzeug · preis-setzen»): the sale price is set
 // in place, in a card between the car page's top and its open points, opened
@@ -40,9 +41,13 @@ interface Setup {
   writable?: string[]
   /** The PATCH's answer; by default the item with the body applied and the next version. */
   patch?: FakeHandler
+  /** PR 4: the margin preview's answer (`GET …/margin?price=`); none by default. */
+  margin?: FakeHandler
 }
 
-function install({ item = BOUGHT, writable = ALL_RIGHTS, patch }: Setup = {}) {
+const MARGIN_PATH = new RegExp(`^/inventory/stock-items/${ID}/margin$`)
+
+function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin }: Setup = {}) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let current = item
   const routes: FakeRoute[] = [
@@ -67,6 +72,7 @@ function install({ item = BOUGHT, writable = ALL_RIGHTS, patch }: Setup = {}) {
         patch ??
         ((req) => (current = { ...current, ...(req.body as Partial<StockItemRead>), version: current.version + 1 })),
     },
+    ...(margin ? [{ method: 'GET', match: MARGIN_PATH, handler: margin } satisfies FakeRoute] : []),
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/equipment$`), handler: () => ({ ausstattungCodes: [], extras: [], eigenschaften: [] }) },
@@ -279,7 +285,7 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
     await waitFor(() => expect(backend.callsTo(ITEM_PATH, 'PATCH')).toHaveLength(1))
   })
 
-  it('a car not bought says when the margin shows, with the list price to compare; a bought car shows no margin line yet', async () => {
+  it('a car not bought says when the margin shows, with the list price to compare; a reader without the figures gets no margin line', async () => {
     const user = userEvent.setup()
     install({ item: ORDERED })
     renderPage()
@@ -290,11 +296,15 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
     )
     cleanup()
 
-    install()
+    // BOUGHT carries no cost basis, as a reader «ohne Preise» receives it (PR 4): no line, nothing asked.
+    const backend = install()
     renderPage()
     region = await openFromHero(user)
+    await typeAmount(user, region, '49900')
+    await new Promise((resolve) => setTimeout(resolve, MARGIN_PREVIEW_DEBOUNCE_MS + 100))
     expect(within(region).queryByTestId('car-price-in-place-beside')).not.toBeInTheDocument()
     expect(region).not.toHaveTextContent('Marge')
+    expect(backend.callsTo(MARGIN_PATH)).toHaveLength(0)
   })
 
   it('a refused save is said in the card, a stale one with «Neu laden»', async () => {
@@ -410,5 +420,109 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
     await user.click(within(await openPoints()).getByRole('button', { name: T('stockDetail.openPoints.noPrice.step') }))
     expect(field(await card())).toHaveValue("CHF 49'900")
     await waitFor(() => expect(field(region)).toHaveFocus())
+  })
+})
+
+// KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): on a bought car the card shows the margin at
+// the typed price beside its buttons — the server's (`GET …/margin?price=`), asked once the amount
+// rests — and the board's amber line for a price below the cost basis; saving still goes. The cost
+// basis is the first reference an odd price is judged against.
+describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () => {
+  const FIGURES: StockItemRead = { ...BOUGHT, costBasis: '27500.00', margin: '21436.17', marginPercent: '43.8' }
+  // The server's answers by typed price (the screen never computes them).
+  const ANSWERS: Record<string, { costBasis: string; margin: string; marginPercent: string }> = {
+    '52900.00': { costBasis: '27500.00', margin: '21436.17', marginPercent: '43.8' },
+    '31900.00': { costBasis: '27500.00', margin: '2009.71', marginPercent: '6.8' },
+    '25000.00': { costBasis: '27500.00', margin: '-4373.27', marginPercent: '-18.9' },
+    '5000.00': { costBasis: '27500.00', margin: '-22874.65', marginPercent: '-494.6' },
+  }
+  const answer: FakeHandler = (req) => ANSWERS[req.params.get('price') ?? ''] ?? status(422, { error: { code: 'x', message: 'x' } })
+  const beside = (region: HTMLElement) => within(region).getByTestId('car-price-in-place-beside')
+
+  it('shows the margin at the price in the field, asked once the typing rests', async () => {
+    const user = userEvent.setup()
+    const backend = install({ item: FIGURES, margin: answer })
+    renderPage()
+
+    const region = await openFromHero(user)
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 21'436.17 (43.8 %)"))
+    await typeAmount(user, region, '31900')
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 2'009.71 (6.8 %)"))
+    // Asked for the amounts that rested, never for each keystroke («3», «31», …).
+    expect(new Set(backend.callsTo(MARGIN_PATH).map((c) => c.params.get('price')))).toEqual(new Set(['52900.00', '31900.00']))
+    expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
+  })
+
+  it('while the margin is on its way, or when it cannot be asked, says the cost basis and that it is coming', async () => {
+    const user = userEvent.setup()
+    install({ item: FIGURES, margin: () => new Promise(() => {}) })
+    renderPage()
+
+    let region = await openFromHero(user)
+    expect(beside(region)).toHaveTextContent("Kostenbasis CHF 27'500.00, die Marge wird gleich gerechnet")
+    await typeAmount(user, region, '31900')
+    await new Promise((resolve) => setTimeout(resolve, MARGIN_PREVIEW_DEBOUNCE_MS + 100))
+    expect(beside(region)).toHaveTextContent("Kostenbasis CHF 27'500.00, die Marge wird gleich gerechnet")
+    cleanup()
+
+    const backend = install({ item: FIGURES, margin: () => status(500, { error: { code: 'internal', message: 'x' } }) })
+    renderPage()
+    region = await openFromHero(user)
+    await waitFor(() => expect(backend.callsTo(MARGIN_PATH).length).toBeGreaterThan(0))
+    expect(beside(region)).toHaveTextContent("Kostenbasis CHF 27'500.00, die Marge wird gleich gerechnet")
+  })
+
+  it('never shows the margin of an earlier amount for the one in the field', async () => {
+    const user = userEvent.setup()
+    // The first price answers; the typed one's answer is still on its way.
+    install({ item: FIGURES, margin: (req) => (req.params.get('price') === '52900.00' ? ANSWERS['52900.00'] : new Promise(() => {})) })
+    renderPage()
+
+    const region = await openFromHero(user)
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 21'436.17 (43.8 %)"))
+    await typeAmount(user, region, '31900')
+    expect(beside(region)).toHaveTextContent("Kostenbasis CHF 27'500.00, die Marge wird gleich gerechnet")
+    await new Promise((resolve) => setTimeout(resolve, MARGIN_PREVIEW_DEBOUNCE_MS + 100))
+    expect(beside(region)).not.toHaveTextContent("21'436.17")
+  })
+
+  it('a price below the cost basis says the loss in amber, asks no tick, and saves', async () => {
+    const user = userEvent.setup()
+    const backend = install({ item: FIGURES, margin: answer })
+    renderPage()
+
+    const region = await openFromHero(user)
+    await typeAmount(user, region, '25000')
+    expect(await within(region).findByTestId('car-price-in-place-loss')).toHaveTextContent(
+      "Unter der Kostenbasis: dieser Verkauf bringt einen Verlust von CHF 4'373.27. Speichern geht trotzdem.",
+    )
+    expect(beside(region)).toHaveTextContent("Marge − CHF 4'373.27 (−18.9 %)")
+    expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
+    await user.click(saveButton(region))
+    await waitFor(() => expect(backend.callsTo(ITEM_PATH, 'PATCH').map((c) => c.body)).toEqual([{ effectivePrice: '25000.00' }]))
+  })
+
+  it('judges an odd price against the cost basis first, and then says that sentence alone', async () => {
+    const user = userEvent.setup()
+    install({ item: { ...FIGURES, listPrice: '54900.00' }, margin: answer })
+    renderPage()
+
+    const region = await openFromHero(user)
+    await typeAmount(user, region, '5000')
+    expect(within(region).getByTestId('car-price-in-place-ask')).toHaveTextContent(
+      "Der Preis ist weniger als ein Drittel von dem, was die Kostenbasis (CHF 27'500.00) sagt. Ein Tippfehler?",
+    )
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge − CHF 22'874.65 (−494.6 %)"))
+    // One message at a time: the question about the odd price, not the loss as well.
+    expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
+  })
+
+  it('a Betrieb without a VAT rate gets no margin: the cost basis alone, no promise', async () => {
+    const user = userEvent.setup()
+    install({ item: { ...FIGURES, margin: null, marginPercent: null }, margin: () => ({ costBasis: '27500.00', margin: null, marginPercent: null }) })
+    renderPage()
+
+    const region = await openFromHero(user)
+    await waitFor(() => expect(beside(region)).toHaveTextContent(/^Kostenbasis CHF 27'500\.00\.$/))
   })
 })

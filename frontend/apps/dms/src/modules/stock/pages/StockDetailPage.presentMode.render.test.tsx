@@ -48,6 +48,10 @@ const ITEM = {
   notionalInputTaxRate: '8.1',
   locationLabel: 'Halle Nord',
   valuationRefAmount: '19876.00',
+  // KAN-1265 PR 4: the car page's cost basis and margin.
+  costBasis: '20444.44',
+  margin: '6666.66',
+  marginPercent: '24.6',
   valuationRefSource: 'manual',
   inStockAt: '2026-03-02T10:00:00Z',
   version: 3,
@@ -162,6 +166,9 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
       "1'333.33", // notional input tax
       'Halle Nord', // location
       "19'876.00", // valuation
+      "20'444.44", // cost basis (KAN-1265 PR 4)
+      "6'666.66", // margin
+      '24.6 %',
       "777.00", // Wagenbuch
       'Werkstatt-Beleg 55',
       'Händlernotiz', // the configuration's note
@@ -170,6 +177,8 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     }
     // KAN-1265: the car page's top — its purchase badge, price box and last change — stays behind it.
     expect(within(present).queryByTestId('car-hero')).not.toBeInTheDocument()
+    // PR 4: the cost basis and margin are the page's behind it, never the presentation's.
+    expect(screen.getByTestId('car-hero-cost-basis')).toHaveTextContent("CHF 20'444.44")
     expect(within(present).queryByTestId('stock-last-changed')).not.toBeInTheDocument()
     // KAN-1265 PR 2: so do the open points and the «Keine offenen Punkte» line (the page behind has them).
     await waitFor(() => expect(document.querySelector('[data-open-points-box], [data-open-points-done]')).not.toBeNull())
@@ -178,6 +187,8 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
       i18n.t('stockDetail.hero.state.bought'),
       i18n.t('stockDetail.hero.price.change'),
       i18n.t('stockDetail.hero.price.inclVat'),
+      i18n.t('stockDetail.hero.price.costBasis'),
+      i18n.t('stockDetail.hero.price.internal'),
       i18n.t('stockDetail.hero.lastChanged', { date: '01.03.2026' }),
       i18n.t('stockDetail.purchase.title'),
       i18n.t('stockDetail.commercial.title'),

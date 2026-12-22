@@ -2,17 +2,18 @@
 // page, always visible as the design board draws it. The car's name, S-number
 // and badges are the detail header's (the kit's one identity header, ADR-061;
 // badges: CarBadges.tsx); this card under it holds the photo, the six key facts
-// and the sale price box. The open points and the six tabs follow in later
-// pull requests.
+// and the sale price box with the cost basis and the margin (PR 4). The six tabs
+// follow in later pull requests.
 import { useQuery } from '@tanstack/react-query'
 import { Anchor, AspectRatio, Box, Card, Center, Grid, Image, Paper, SimpleGrid, Stack } from '@mantine/core'
 import { Car } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge, slate, slate25, typography } from '@nexotec/ui-kit'
+import { Badge, semantic, slate, slate25, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { useReferenceLabelLookup } from '../../../vehicle'
 import { useCarReadings } from './useCarReadings'
+import { isLoss, marginFiguresShown, marginParts } from './carMargin'
 import type { MediaRead, StockItemRead } from '../../../../api/types'
 
 const FACT_LISTS = ['fuel_type', 'transmission'] as const
@@ -113,7 +114,7 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
           </SimpleGrid>
         </Grid.Col>
         <Grid.Col span={{ base: 12, lg: 3 }}>
-          <PriceBox effectivePrice={item.effectivePrice} onChangePrice={onChangePrice} />
+          <PriceBox item={item} onChangePrice={onChangePrice} />
         </Grid.Col>
       </Grid>
     </Card>
@@ -150,14 +151,20 @@ function HeroPhoto({ url, count, empty, alt }: { url: string | null; count: numb
 
 /**
  * The sale price: the Effektivpreis, the price the listing carries (a change
- * goes into the listing). Gross, incl. MWST (ADR-057). The board's Kostenbasis
- * and Marge rows, with their «intern» footnote, wait for server-computed
- * fields on the stock read (ADR-254, ADR-291; a later pull request): the
- * screen never computes them. Present mode (FR-I-23) renders none of this —
- * it is its own screen over the page.
+ * goes into the listing). Gross, incl. MWST (ADR-057). Under it the board's
+ * Kostenbasis and Marge rows with their «intern» footnote (KAN-1265 PR 4): the
+ * server's figures (ADR-254; ADR-291, the margin without VAT — Anto, 22.12.2026),
+ * never computed here; «offen» while one is not known (a car not bought, no sale
+ * price yet). A reader without the figures («ohne Preise», ADR-370) sees neither
+ * row nor the footnote. Present mode (FR-I-23) renders none of this — it is its
+ * own screen over the page.
  */
-function PriceBox({ effectivePrice, onChangePrice }: { effectivePrice: string | null; onChangePrice?: () => void }) {
+function PriceBox({ item, onChangePrice }: { item: StockItemRead; onChangePrice?: () => void }) {
   const { t } = useTranslation()
+  const { effectivePrice } = item
+  const margin = marginParts(item)
+  const row = { display: 'flex', justifyContent: 'space-between', gap: 'var(--mantine-spacing-sm)', width: '100%', fontSize: typography.secondary.size } as const
+  const figure = { fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: slate[9] } as const
   return (
     <Paper data-testid="car-hero-price" withBorder radius="md" p="md" style={{ backgroundColor: slate25 }}>
       <Stack gap="xs" align="flex-start">
@@ -180,6 +187,31 @@ function PriceBox({ effectivePrice, onChangePrice }: { effectivePrice: string | 
           <Anchor component="button" type="button" fz="sm" onClick={onChangePrice} data-car-hero-change-price>
             {t('stockDetail.hero.price.change')}
           </Anchor>
+        )}
+        {marginFiguresShown(item) && (
+          <>
+            <div
+              data-testid="car-hero-cost-basis"
+              style={{ ...row, marginTop: 'var(--mantine-spacing-xs)', paddingTop: 'var(--mantine-spacing-xs)', borderTop: `1px solid ${slate[2]}` }}
+            >
+              <span style={{ color: typography.meta.color }}>{t('stockDetail.hero.price.costBasis')}</span>
+              <span style={item.costBasis != null ? figure : { ...figure, color: typography.meta.color }}>
+                {item.costBasis != null ? formatCurrencyChf(item.costBasis) : t('stockDetail.hero.price.open')}
+              </span>
+            </div>
+            <div data-testid="car-hero-margin" style={row}>
+              <span style={{ color: typography.meta.color }}>{t('stockDetail.hero.price.margin')}</span>
+              <span
+                style={{
+                  ...figure,
+                  color: margin == null ? typography.meta.color : isLoss(item) ? semantic.destructive.text : semantic.success.text,
+                }}
+              >
+                {margin != null ? t('stockDetail.hero.price.marginValue', margin) : t('stockDetail.hero.price.open')}
+              </span>
+            </div>
+            <span style={{ fontSize: typography.meta.size, color: slate[4] }}>{t('stockDetail.hero.price.internal')}</span>
+          </>
         )}
       </Stack>
     </Paper>

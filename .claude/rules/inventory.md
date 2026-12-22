@@ -63,11 +63,11 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
 - **ADR-055 — group-readable stock is its own enumerated projection** (`StockItemGroupRead`), never
   the tenant grid with columns removed; `test_inventory_group_listing.py` asserts by name that
   prices, landed cost, notional input tax, purchase, supplier, invoicing and valuation fields are
-  absent (`listPrice` is deliberately present). The dealership filter narrows the group's own roster
+  absent, the car page's `costBasis`, `margin` and `marginPercent` too (`listPrice` is deliberately present). The dealership filter narrows the group's own roster
   only — an id outside it matches nothing, no 403/404. The group's Betriebe and labels are
   platform's answer (`list_group_read_dealerships`, ADR-107), never a join.
 - **ADR-049** — full commercial visibility in the dealership by default, the technician aside
-  (KAN-869): a role reading Bestand «ohne Preise» gets each `STOCK_FIGURE` (and `VALUATION_FIGURE`)
+  (KAN-869): a role reading Bestand «ohne Preise» gets each `STOCK_FIGURE` (and `VALUATION_FIGURE`; with Verkauf too, `MARGIN_FIGURE`)
   as null (ADR-370, `platform-read-access.md`); **ADR-029** at the group boundary.
 - **Licensed with `sales`** (D-A-04): every inventory router carries the gate (404, before any
   role check; `test_sales_routers_carry_entitlement_gate.py`), then Bestand's read setting
@@ -97,10 +97,12 @@ inventory-screens.md. Last verified against main@e3ef324 (2026-12-21). -->
   The purchase dialog's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand. The margin's
   cost basis is Einstandspreis + every `landed_cost` line − fiktiver Vorsteuerabzug
-  (`get_stock_item_pricing` → `landedCostTotal`).
+  (`get_stock_item_pricing` → `landedCostTotal`, from which Sales builds its own). The car page's is Stock's
+  (`services/margin.py`, KAN-1265 PR 4): the stock read's `costBasis` and its margin without VAT (ADR-291), at
+  the Betrieb's one `vat_rate` (ADR-287's rate per date is not built), none without a rate; a `MARGIN_FIGURE`.
 - **Prices** (Anto, 2026-12-03, KAN-920): the server refuses only a price at or below zero (422
   `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
-  purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are
+  purchase price (the car page's price card: the cost basis first), with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are
   asked on screen (`pricePlausibility.ts`, `usePriceConfirmation`), never refused.
   **There is no `vatTreatment`** (ADR-057; `test_no_vat_treatment_field.py`, and by name on the
   stock-item schemas in `test_inventory_purchase.py`).

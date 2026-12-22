@@ -5,15 +5,17 @@
 //
 // Implausible = more than 3× or less than ⅓ of the car's reference price —
 // the first of the caller's candidates that holds one: the Details tab names its
-// list price and purchase price, the car page's price in place (KAN-1265) its
-// valuation reference too; with none, below CHF 500 or above CHF 1'000'000.
+// list price and purchase price; the car page's price in place (KAN-1265) its
+// cost basis first (PR 4, the server's), then those two and its valuation
+// reference; with none, below CHF 500 or above CHF 1'000'000.
 
 export const PLAUSIBLE_FACTOR = 3
 export const PLAUSIBLE_FLOOR_CHF = 500
 export const PLAUSIBLE_CEILING_CHF = 1_000_000
 
-// `valuation`: the stock item's valuation reference (the car page's price in place, KAN-1265).
-export type PriceReferenceKind = 'listPrice' | 'purchasePrice' | 'valuation'
+// `valuation`: the stock item's valuation reference; `costBasis`: the car's cost basis
+// (ADR-254, the stock read's) — both the car page's price in place (KAN-1265).
+export type PriceReferenceKind = 'costBasis' | 'listPrice' | 'purchasePrice' | 'valuation'
 
 export interface PriceReference {
   kind: PriceReferenceKind

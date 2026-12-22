@@ -4788,6 +4788,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/margin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Item Margin
+         * @description KAN-1265 PR 4: the price card's margin while the user types a sale price — computed where
+         *     the stock read's is (ADR-291 (4), `services/margin.py`), so the screen never works it out.
+         *     Reads nothing it writes; the same gates and the same withheld figures as the stock read.
+         */
+        get: operations["get_stock_item_margin_v1_inventory_stock_items__stock_item_id__margin_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/media": {
         parameters: {
             query?: never;
@@ -18659,6 +18681,11 @@ export interface components {
             /** Configurationlabel */
             configurationLabel?: string | null;
             /**
+             * Costbasis
+             * @description The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure.
+             */
+            costBasis?: string | null;
+            /**
              * Createdat
              * Format: date-time
              */
@@ -18691,6 +18718,16 @@ export interface components {
             locationId: string | null;
             /** Locationlabel */
             locationLabel: string | null;
+            /**
+             * Margin
+             * @description ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure.
+             */
+            margin?: string | null;
+            /**
+             * Marginpercent
+             * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
+             */
+            marginPercent?: string | null;
             /** Notionalinputtaxamount */
             notionalInputTaxAmount: string | null;
             /** Notionalinputtaxapplicable */
@@ -20870,6 +20907,29 @@ export interface components {
             /** Vin */
             vin: string | null;
         };
+        /**
+         * StockItemMarginRead
+         * @description KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at
+         *     a typed sale price (ADR-291, computed where the stock read's is: `services/margin.py`). The same
+         *     figures, withheld the same way, as on the stock read.
+         */
+        StockItemMarginRead: {
+            /**
+             * Costbasis
+             * @description As `StockItemRead.costBasis`: null for a car not bought, and for a reader without the figure.
+             */
+            costBasis: string | null;
+            /**
+             * Margin
+             * @description The typed price without VAT at the Betrieb's VAT rate, minus `costBasis`; null without a cost basis or a VAT rate, and for a reader without the figure.
+             */
+            margin: string | null;
+            /**
+             * Marginpercent
+             * @description `margin` in percent of the price without VAT, to one decimal; null with `margin`.
+             */
+            marginPercent: string | null;
+        };
         /** StockItemPage */
         StockItemPage: {
             /** Items */
@@ -20899,6 +20959,11 @@ export interface components {
             configurationId?: string | null;
             /** Configurationlabel */
             configurationLabel?: string | null;
+            /**
+             * Costbasis
+             * @description The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure.
+             */
+            costBasis?: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -20932,6 +20997,16 @@ export interface components {
             locationId: string | null;
             /** Locationlabel */
             locationLabel: string | null;
+            /**
+             * Margin
+             * @description ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure.
+             */
+            margin?: string | null;
+            /**
+             * Marginpercent
+             * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
+             */
+            marginPercent?: string | null;
             /** Notionalinputtaxamount */
             notionalInputTaxAmount: string | null;
             /** Notionalinputtaxapplicable */
@@ -35749,6 +35824,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListingTextSuggestionRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stock_item_margin_v1_inventory_stock_items__stock_item_id__margin_get: {
+        parameters: {
+            query: {
+                /** @description The sale price typed on the car page, gross CHF incl. MWST (ADR-057). */
+                price: number | string;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemMarginRead"];
                 };
             };
             /** @description Validation Error */

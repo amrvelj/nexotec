@@ -326,6 +326,7 @@
     "back": "Zurück",
     "outsideRange": "{{price}} liegt ausserhalb des üblichen Bereichs von {{floor}} bis {{ceiling}}.",
     "farFrom": {
+      "costBasis": "{{price}} weicht stark von der Kostenbasis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
       "listPrice": "{{price}} weicht stark vom Listenpreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
       "purchasePrice": "{{price}} weicht stark vom Einkaufspreis ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel.",
       "valuation": "{{price}} weicht stark von der Bewertung ({{reference}}) ab: mehr als das Dreifache oder weniger als ein Drittel."
@@ -378,7 +379,12 @@
       "caption": "Verkaufspreis",
       "inclVat": "inkl. MWST",
       "none": "noch kein Verkaufspreis",
-      "change": "Preis ändern"
+      "change": "Preis ändern",
+      "costBasis": "Kostenbasis",
+      "margin": "Marge",
+      "open": "offen",
+      "internal": "intern, nie auf einem Kundendokument",
+      "marginValue": "{{amount}} ({{percent}} %)"
     }
   },
   "openPoints": {
@@ -432,7 +438,12 @@
     "field": "Verkaufspreis inkl. MWST",
     "save": "Verkaufspreis speichern",
     "marginLater": "Die Marge zeigt sich, sobald der Einkauf gebucht ist.",
+    "margin": "Marge {{amount}} ({{percent}} %)",
+    "marginPending": "Kostenbasis {{costBasis}}, die Marge wird gleich gerechnet",
+    "costBasisOnly": "Kostenbasis {{costBasis}}.",
+    "loss": "Unter der Kostenbasis: dieser Verkauf bringt einen Verlust von {{loss}}. Speichern geht trotzdem.",
     "compare": {
+      "costBasis": "Zum Vergleich: Kostenbasis {{price}}.",
       "listPrice": "Zum Vergleich: Listenpreis {{price}}.",
       "purchasePrice": "Zum Vergleich: Einkaufspreis {{price}}.",
       "valuation": "Zum Vergleich: Bewertung {{price}}."
@@ -440,11 +451,13 @@
     "notPositive": "Bitte einen Betrag über null eingeben.",
     "odd": {
       "tooHigh": {
+        "costBasis": "Der Preis ist mehr als dreimal so hoch wie die Kostenbasis ({{reference}}). Ein Tippfehler?",
         "listPrice": "Der Preis ist mehr als dreimal so hoch wie der Listenpreis ({{reference}}). Ein Tippfehler?",
         "purchasePrice": "Der Preis ist mehr als dreimal so hoch wie der Einkaufspreis ({{reference}}). Ein Tippfehler?",
         "valuation": "Der Preis ist mehr als dreimal so hoch wie die Bewertung ({{reference}}). Ein Tippfehler?"
       },
       "tooLow": {
+        "costBasis": "Der Preis ist weniger als ein Drittel von dem, was die Kostenbasis ({{reference}}) sagt. Ein Tippfehler?",
         "listPrice": "Der Preis ist weniger als ein Drittel von dem, was der Listenpreis ({{reference}}) sagt. Ein Tippfehler?",
         "purchasePrice": "Der Preis ist weniger als ein Drittel von dem, was der Einkaufspreis ({{reference}}) sagt. Ein Tippfehler?",
         "valuation": "Der Preis ist weniger als ein Drittel von dem, was die Bewertung ({{reference}}) sagt. Ein Tippfehler?"

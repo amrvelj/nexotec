@@ -123,7 +123,10 @@ def get_stock_item_pricing(db: Session, *, tenant_id: uuid.UUID, stock_item_id: 
     the stock item's single figure, now retired. Sales' margin takes
     Einstandspreis + landedCostTotal − credit as its cost basis. `notionalInputTaxAmount` is stored as a positive CREDIT
     amount; it is the caller's job (app.sales.services.pricing.build_up)
-    to subtract it from landed cost, never add it. Same visibility
+    to subtract it from landed cost, never add it. Stock's own cost basis for the
+    car page (KAN-1265 PR 4) is `services/margin.py::cost_basis`, over the same
+    landed-cost sum (`ledger.landed_cost_totals`); what Sales receives here is
+    unchanged. Same visibility
     posture as purchasePrice: entity-private (ADR-029), absent from
     StockItemGroupRead (tests/inventory/test_inventory_group_listing.py asserts
     this by name).

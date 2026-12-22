@@ -192,14 +192,30 @@ def landed_cost_total(db: Session, *, item: StockItem) -> Decimal:
     entries included (a storno nets the purchase's own out). CHF 0 when
     there is none."""
 
-    total = db.scalar(
-        select(func.coalesce(func.sum(StockItemLedger.amount), 0)).where(
-            StockItemLedger.tenant_id == item.tenant_id,
-            StockItemLedger.stock_item_id == item.id,
+    return landed_cost_totals(db, tenant_id=item.tenant_id, stock_item_ids=[item.id])[item.id]
+
+
+def landed_cost_totals(
+    db: Session, *, tenant_id: uuid.UUID, stock_item_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, Decimal]:
+    """`landed_cost_total` for a page of cars in one query (KAN-1265 PR 4: the stock read's cost
+    basis), by stock item id; every id asked is in the answer, CHF 0 when it has no line."""
+
+    totals: dict[uuid.UUID, Decimal] = dict.fromkeys(stock_item_ids, Decimal(0))
+    if not stock_item_ids:
+        return totals
+    rows = db.execute(
+        select(StockItemLedger.stock_item_id, func.sum(StockItemLedger.amount))
+        .where(
+            StockItemLedger.tenant_id == tenant_id,
+            StockItemLedger.stock_item_id.in_(stock_item_ids),
             StockItemLedger.category == LedgerCategory.LANDED_COST,
         )
-    )
-    return Decimal(total or 0)
+        .group_by(StockItemLedger.stock_item_id)
+    ).all()
+    for stock_item_id, total in rows:
+        totals[stock_item_id] = Decimal(total or 0)
+    return totals
 
 
 def reverse_purchase_entries(
