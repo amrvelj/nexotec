@@ -44,7 +44,7 @@ paths:
   stock row shows it, unsorted like the Betrieb; the stock detail header shows it as a badge (KAN-1129 PR-4c).
 - **The car page's top (KAN-1265, ADR-380 (8)):** badges, the hero (photo, six facts, the sale price) and
   the open points under it, the kit's `OpenPointsBox` (ADR-400): «Nicht eingekauft», «Kein Verkaufspreis»,
-  «Keine Fotos», «Nicht publiziert» (the listing's checks as chips in the board's words, ✓ met green, ✗ missing red, in the server's order: the reads' `listingChecks`, whose unmet ones are exactly `blockingConditions` — `listing_conditions.listing_checks`, `marketplace_listing_checks`, the website's `listing_checks`; PR 5) or
+  «Keine Fotos», «Nicht publiziert» (the listing's checks as chips in the board's words, ✓ met green, ✗ missing red, in the board's order (price, photos, colour, body, km, first registration; any other after, in the server's): the reads' `listingChecks`, whose unmet ones are exactly `blockingConditions` — `listing_conditions.listing_checks`, `marketplace_listing_checks`, the website's `listing_checks`; PR 5) or
   «Publikation fehlgeschlagen», each with its step, never disabled; open by default, the fold kept per user
   (`detail:stock.openPoints`); none open: «Keine offenen Punkte» with «Offerte erstellen». Nothing is claimed
   before the photo and listing reads answer; a car that left stock and the present overlay show neither.

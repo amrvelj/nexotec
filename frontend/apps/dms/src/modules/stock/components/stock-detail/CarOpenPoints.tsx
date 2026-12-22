@@ -23,9 +23,19 @@ interface ListingChip {
   met: boolean
 }
 
+/** The board's order of the chips (`needs`: Verkaufspreis, Fotos, Aussenfarbe, Karosserie,
+ * Kilometerstand, Erstinverkehrsetzung), by the server's field names; any other check
+ * follows in the server's order. */
+const BOARD_CHIP_ORDER = ['Preis', 'Bilder', 'Aussenfarbe', 'Aufbau', 'Kilometer', 'InvSetzJahr']
+
+function boardRank(field: string): number {
+  const rank = BOARD_CHIP_ORDER.indexOf(field)
+  return rank < 0 ? BOARD_CHIP_ORDER.length : rank
+}
+
 /**
  * The «Nicht publiziert» chips (KAN-1265 PR 5): every check the listing makes, met or
- * not, in the server's order (its unmet ones are exactly `blockingConditions`). A new
+ * not (its unmet ones are exactly `blockingConditions`), in the board's order. A new
  * car, which AutoScout24 takes without a first registration (no such check), says so
  * where that check would stand, as the board does. A read without the checks (an older
  * backend) shows the missing ones alone.
@@ -35,7 +45,8 @@ function listingChips(t: TFunction, item: StockItemRead, listing: PublishingRead
   if (checks == null || checks.length === 0) {
     return listing.blockingConditions?.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: false })) ?? []
   }
-  const chips: ListingChip[] = checks.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: c.met }))
+  const ordered = [...checks].sort((a, b) => boardRank(a.field) - boardRank(b.field))
+  const chips: ListingChip[] = ordered.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: c.met }))
   if (item.condition === 'new' && !checks.some((c) => c.field === 'InvSetzJahr')) {
     const after = chips.findIndex((c) => c.key === 'Kilometer')
     chips.splice(after < 0 ? chips.length : after + 1, 0, {

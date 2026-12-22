@@ -207,7 +207,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     }
   })
 
-  it('the listing\'s checks: ✓ met in green, ✗ missing in red, in the server\'s order (KAN-1265 PR 5)', async () => {
+  it('the listing\'s checks: ✓ met in green, ✗ missing in red, in the board\'s order whatever the server\'s (KAN-1265 PR 5)', async () => {
     const checks: PublishingRead['listingChecks'] = [
       { field: 'Bilder', met: false }, { field: 'Preis', met: true }, { field: 'Aussenfarbe', met: true },
       { field: 'Aufbau', met: true }, { field: 'Kilometer', met: true }, { field: 'InvSetzJahr', met: false },
@@ -217,14 +217,14 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
     const chips = within(row(await box(), 'notPublished')).getAllByRole('listitem')
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '✗ Fotos', '✓ Verkaufspreis', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand', '✗ Erstinverkehrsetzung',
+      '✓ Verkaufspreis', '✗ Fotos', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand', '✗ Erstinverkehrsetzung',
     ])
     // The kit's tones (tokens only): success for a met check, destructive for a missing one.
     const colour = (chip: HTMLElement) => (chip.firstElementChild as HTMLElement).style.color
-    expect(colour(chips[1])).toBe(colour(chips[2]))
-    expect(colour(chips[0])).not.toBe(colour(chips[1]))
-    expect(chips[0]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
-    expect(chips[1]).not.toHaveAttribute('title')
+    expect(colour(chips[0])).toBe(colour(chips[2]))
+    expect(colour(chips[1])).not.toBe(colour(chips[0]))
+    expect(chips[1]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
+    expect(chips[0]).not.toHaveAttribute('title')
   })
 
   it('a new car says where the first registration would stand that it needs none, as the board does', async () => {
@@ -237,8 +237,8 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
     const chips = within(row(await box(), 'notPublished')).getAllByRole('listitem')
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '✗ Am Lager', '✗ Fotos', '✗ Verkaufspreis', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand',
-      '✓ Neuwagen, keine Erstinverkehrsetzung nötig', '✓ Marke',
+      '✗ Verkaufspreis', '✗ Fotos', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand',
+      '✓ Neuwagen, keine Erstinverkehrsetzung nötig', '✗ Am Lager', '✓ Marke',
     ])
   })
 
