@@ -3,8 +3,9 @@ FR-A-27).
 
 Rules held here:
 - **Refused before it exists (FR-A-05):** listing a car on the website needs
-  what any listing needs (`listing_conditions.compute_blocking_conditions`: a car in
-  stock, photos, a price, …), a car that has not left stock, and a
+  what any listing needs (`listing_conditions.compute_blocking_conditions`:
+  photos, a price, …; a car not yet bought may be listed, KAN-1264), a car
+  that has not left stock, and a
   publishing profile the website channel accepts
   (`platform.public.publishing_profile_missing_items`). Each refusal names
   its item; the profile's carry a stable `code` the SPA renders in the
@@ -192,17 +193,6 @@ def unlist_from_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | N
     db.commit()
     db.refresh(row)
     return row
-
-
-def unlist_in_transaction(db: Session, *, item: StockItem, actor_id: uuid.UUID | None) -> bool:
-    """KAN-766: the car off the website inside the caller's transaction
-    (never commits) — the storno's own write. True when it was listed."""
-
-    row = get_listing(db, item, for_update=True)
-    if row is None or not row.is_listed:
-        return False
-    _unlist(db, item, row, actor_id)
-    return True
 
 
 def _unlist(db: Session, item: StockItem, row: StockItemWebsiteListing, actor_id: uuid.UUID | None) -> None:

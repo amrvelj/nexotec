@@ -7,8 +7,9 @@ canonical mapping).
 KAN-1265 PR 5: `listing_checks` yields every check that applies to the car,
 met or not — the car page draws them as ✓/✗ chips. The blocking conditions
 are its unmet checks, in its order (`unmet`), so the two can never disagree.
-A check that applies only while it fails (the pipeline's «Lagerstatus») is
-yielded only then.
+A check that applies only while it fails is yielded only then: the website's
+car that left stock and its publishing profile's missing items
+(`website_listing.py`); a car not yet bought has none since KAN-1264.
 """
 
 import dataclasses
@@ -16,7 +17,7 @@ import dataclasses
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.inventory.models.stock_item import LifecycleStatus, StockItem, StockItemCondition
+from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_publishing import StockItemMedia
 from app.inventory.schemas.publishing import BlockingCondition, ListingCheck
 from app.vehicle.public import has_current_energy_rating
@@ -50,9 +51,11 @@ def unmet(checks: list[Check]) -> list[BlockingCondition]:
 def listing_checks(db: Session, item: StockItem) -> list[Check]:
     checks: list[Check] = []
 
-    if item.lifecycle_status == LifecycleStatus.PIPELINE:
-        checks.append(Check(field="Lagerstatus", message="Eine Werksbestellung steht noch nicht am Lager.", met=False))
-
+    # KAN-1264 (ADR-380 (6); Anto, 2026-12-10): a car not yet bought (an
+    # ordered new car in pipeline) may be listed like any other, so the
+    # lifecycle is no condition. AS24i v34.0 §4.8.1 names no mandatory field a
+    # car without a VIN cannot fill (the chassis number is an additional field,
+    # §4.8.2, which the feed does not send).
     media_id = db.scalar(select(StockItemMedia.id).where(StockItemMedia.stock_item_id == item.id).limit(1))
     checks.append(Check(field="Bilder", message="Keine eigenen Fotografien vorhanden.", met=media_id is not None))
     checks.append(Check(field="Preis", message="Kein Effektivpreis hinterlegt.", met=item.effective_price is not None))

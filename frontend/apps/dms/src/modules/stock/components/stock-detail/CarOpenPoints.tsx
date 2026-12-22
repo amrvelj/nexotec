@@ -160,6 +160,8 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
     points.push({
       id: 'notPublished',
       title: t('stockDetail.openPoints.notPublished.title'),
+      // KAN-1264 (ADR-380 (6)): an unbought car may be listed; the board says so.
+      description: purchaseBooked(item) ? undefined : t('stockDetail.openPoints.notPublished.beforePurchase'),
       content: (
         <>
           {chips.length > 0 && (

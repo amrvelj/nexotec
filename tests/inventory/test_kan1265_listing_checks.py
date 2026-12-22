@@ -6,8 +6,8 @@ conditions»).
 - `listing_checks` yields every check that applies to the car: the photos,
   the price, the colour, the body, the km always; the first registration only
   for a car that is not new; the energy label only for a new car under
-  2000 km with a vehicle record; «Lagerstatus» only while it is in the
-  pipeline (a check that applies only while it fails).
+  2000 km with a vehicle record. A car not yet bought is checked like any
+  other (KAN-1264: the lifecycle is no condition).
 - The blocking conditions are exactly its unmet checks, in its order — on
   both reads, AutoScout24's (which adds the file's make, model and kind) and
   the website's (which adds a car that left stock and the publishing
@@ -137,13 +137,15 @@ def test_a_new_car_over_2000_km_has_no_energy_label_check(db_session):
     assert "InvSetzJahr" not in fields
 
 
-def test_a_pipeline_car_names_lagerstatus_first_and_only_as_unmet(db_session):
+def test_a_pipeline_car_is_checked_like_any_other(db_session):
+    # KAN-1264: a car not yet bought may be listed, so its lifecycle is no check.
     item = _pipeline_car(db_session, uuid.uuid4())
 
     checks = _pairs(listing_checks(db_session, item))
 
-    assert checks[0] == ("Lagerstatus", False)
-    assert compute_blocking_conditions(db_session, item)[0].field == "Lagerstatus"
+    assert checks[0][0] == "Bilder"
+    assert "Lagerstatus" not in [field for field, _ in checks]
+    assert "Lagerstatus" not in [c.field for c in compute_blocking_conditions(db_session, item)]
 
 
 def test_the_photos_are_asked_once(db_session, engine):

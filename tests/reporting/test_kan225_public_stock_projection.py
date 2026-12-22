@@ -185,6 +185,39 @@ def test_the_listing_conditions_refuse_the_website_too(db_session):
     assert [c["field"] for c in refused.value.details["blockingConditions"]] == ["Preis"]
 
 
+def test_a_car_not_yet_bought_is_shown_on_the_website_once_its_conditions_are_met(db_session):
+    """KAN-1264 (ADR-380 (6)): an ordered car in pipeline, not bought and
+    without a VIN, goes onto the website like any other — the lifecycle is no
+    listing condition."""
+    from decimal import Decimal
+
+    from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
+    from app.inventory.schemas.stock_item import StockItemCreate
+    from app.inventory.services.stock_item import create_stock_item
+    from tests.configuration_test_support import listing_configuration_id
+
+    dealership = website_ready_dealership(db_session)
+    item = create_stock_item(
+        db_session, tenant_id=dealership.id,
+        data=StockItemCreate(
+            vehicle_label="VW ID.4", condition=StockItemCondition.NEW,
+            configuration_id=listing_configuration_id(db_session, dealership.id),
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    item = update_stock_item(
+        db_session, item=item,
+        data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=10),
+        actor_id=uuid.uuid4(),
+    )
+    add_media(db_session, item=item, url="https://example.com/id4.jpg")
+
+    row = website_listing.list_on_website(db_session, item=item, actor_id=uuid.uuid4())
+
+    assert row.is_listed
+    assert item.lifecycle_status == LifecycleStatus.PIPELINE and item.purchase_price is None
+
+
 # --- stated, kept current, withdrawn --------------------------------------------------------
 
 

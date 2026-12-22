@@ -44,7 +44,8 @@ paths:
   stock row shows it, unsorted like the Betrieb; the stock detail header shows it as a badge (KAN-1129 PR-4c).
 - **The car page's top (KAN-1265, ADR-380 (8)):** badges, the hero (photo, six facts, the sale price) and
   the open points under it, the kit's `OpenPointsBox` (ADR-400): «Nicht eingekauft», «Kein Verkaufspreis»,
-  «Keine Fotos», «Nicht publiziert» (the listing's checks as chips in the board's words, ✓ met green, ✗ missing red, in the board's order (price, photos, colour, body, km, first registration; any other after, in the server's): the reads' `listingChecks`, whose unmet ones are exactly `blockingConditions` — `listing_conditions.listing_checks`, `marketplace_listing_checks`, the website's `listing_checks`; PR 5) or
+  «Keine Fotos», «Nicht publiziert» (the listing's checks as chips in the board's words, ✓ met green, ✗ missing red, in the board's order (price, photos, colour, body, km, first registration; any other after, in the server's): the reads' `listingChecks`, whose unmet ones are exactly `blockingConditions` — `listing_conditions.listing_checks`, `marketplace_listing_checks`, the website's `listing_checks`; PR 5; on a car not
+  bought it says «Inserieren geht auch vor dem Einkauf …»: KAN-1264, ADR-380 (6), no lifecycle condition) or
   «Publikation fehlgeschlagen», each with its step, never disabled; open by default, the fold kept per user
   (`detail:stock.openPoints`); none open: «Keine offenen Punkte» with «Offerte erstellen». Nothing is claimed
   before the photo and listing reads answer; a car that left stock and the present overlay show neither.
@@ -67,6 +68,5 @@ paths:
   «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
-  the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
-  published, so the pipeline blocking condition goes (`listing_conditions.py`, KAN-1264); the Stock list's
+  the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs); the Stock list's
   key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).

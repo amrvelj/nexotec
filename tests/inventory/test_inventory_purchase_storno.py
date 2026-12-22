@@ -22,7 +22,7 @@ from app.core.consumer import consume_once
 from app.core.errors import ConflictError
 from app.core.outbox_model import OutboxMessage
 from app.core.reconciliation import ReconciliationAlarm
-from app.inventory.models.stock_item import LifecycleStatus, StockItem
+from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_ledger import LedgerCategory, LedgerDirection, StockItemLedger
 from app.inventory.schemas.purchase import PurchaseStornoRequest
 from app.inventory.services.purchase import storno_purchase
@@ -31,8 +31,6 @@ from app.sales.consumers import handle_stock_item_purchased_message, handle_stoc
 from app.sales.models.stock_item_purchase import SalesStockItemPurchase
 from app.sales.services.contract import cancel_contract, confirm_contract, request_invoice
 from tests.inventory.test_inventory_purchase_promotes import VIN, _auth, _create, _events, _purchase, _token
-from tests.race_support import LOCK_WAIT_SECONDS
-from tests.sales.test_sales_contract_edit import _postgres_only_row_locks
 from tests.sales.test_sales_invoiceable_replica import (
     _contract_on,
     _dealership,
@@ -626,129 +624,41 @@ def _website_listed(db_session, item: dict) -> bool | None:
     )
 
 
-def test_storno_of_a_published_car_takes_it_off_the_marketplace_and_the_website_by_itself(client, db_session):
-    """KAN-766 (Anto, 2026-12-11, superseding KAN-747's refusal): a car the
-    Betrieb has not bought must not stay online, and the storno does it — every
-    marketplace it is published on is unpublished (the dealer's own write and
-    its `unpublished` fact, whose feed withdraws it there) and its website
-    listing withdrawn, in the storno's transaction; the answer names both so
-    the screen can tell the user, and the audit row records it."""
+def test_storno_of_a_published_car_leaves_its_listings_and_names_them(client, db_session):
+    """KAN-1264 (Anto, 2026-12-22, option 1; ADR-380 (6)): a car not bought
+    may be listed, so «Einkauf stornieren» leaves the marketplace and the
+    website as they are — no `unpublished` fact, no website change — and the
+    answer and the audit row name where the car stays listed, so the pop-up
+    can say it (replacing KAN-766's withdrawal)."""
     from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
 
     token = _token(client)
     item = _bought(client, db_session, token)
-    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED)
+    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
     _on_website(db_session, item)
 
     response = _storno(client, token, item)
 
     assert response.status_code == 200, response.text
-    assert response.json()["withdrawnFrom"] == ["autoscout24", "website"]
-    assert response.json()["lifecycleStatus"] == "pipeline"
-    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
-    assert _website_listed(db_session, item) is False
+    body = response.json()
+    assert body["listedOn"] == ["autoscout24", "website"]
+    assert "withdrawnFrom" not in body and "stillShownOn" not in body
+    assert body["lifecycleStatus"] == "pipeline"
+    assert _publishing_state(db_session, item) == PublishingState.PUBLISHED
+    assert _website_listed(db_session, item) is True
     events = _events(db_session, item["id"])
     assert events.count("inventory.stock_item.storno") == 1
-    assert events.count("inventory.stock_item.unpublished") == 1
-    assert events.count("inventory.stock_item.website_listing_changed") == 1
+    assert events.count("inventory.stock_item.unpublished") == 0
+    assert events.count("inventory.stock_item.website_listing_changed") == 0
     audit = db_session.scalar(
         select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(item["id"]), AuditEvent.action == "purchase_storno")
     )
-    assert audit.after["withdrawnFrom"] == ["autoscout24", "website"]
+    assert audit.after["listedOn"] == ["autoscout24", "website"]
+    assert "withdrawnFrom" not in audit.after
 
 
-def test_storno_of_a_car_the_marketplace_holds_goes_through_while_its_connection_is_on(client, db_session):
-    """KAN-766: the marketplace still shows the car (`at_marketplace`) and the
-    Betrieb's connection is enabled, so the feed can withdraw it — the storno
-    unpublishes it like any published car (the refusal is only for a
-    connection that is off)."""
-    from app.integration.models.connection import ConnectionStatus
-    from app.integration.models.secret_ref import IntegrationSecretRef, SecretSlot
-    from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
-    from tests.inventory.test_inventory_marketplace_transmission import _make_connection, _make_provider
-
-    token = _token(client)
-    item = _bought(client, db_session, token)
-    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
-    tenant_id = db_session.get(StockItem, uuid.UUID(item["id"])).tenant_id
-    connection = _make_connection(db_session, _make_provider(db_session), tenant_id=tenant_id)
-    db_session.add(
-        IntegrationSecretRef(
-            connection_id=connection.id, slot=SecretSlot.PASSWORD, secret_ref=f"infisical://{uuid.uuid4()}"
-        )
-    )
-    connection.status = ConnectionStatus.CONNECTED
-    db_session.commit()
-
-    response = _storno(client, token, item)
-
-    assert response.status_code == 200, response.text
-    assert response.json()["withdrawnFrom"] == ["autoscout24"]
-    assert response.json()["stillShownOn"] == []
-    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
-    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
-
-
-def test_storno_of_a_car_published_nowhere_names_no_channel(client, db_session):
-    token = _token(client)
-    item = _bought(client, db_session, token)
-
-    response = _storno(client, token, item)
-
-    assert response.status_code == 200, response.text
-    assert response.json()["withdrawnFrom"] == []
-    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 0
-
-
-def test_storno_goes_through_while_a_marketplace_holds_the_listing_and_its_connection_is_off(client, db_session):
-    """KAN-766 (Anto, 2026-12-11, option B): the marketplace still shows the
-    car (`at_marketplace`) and the Betrieb has no enabled connection, so no
-    feed can take it off there now. The storno is not refused: the listing is
-    unpublished here, the next feed attempt records it as not delivered
-    (KAN-718: `at_marketplace` stays, so reconciliation and offboarding still
-    see it), and the answer names the channel in `stillShownOn` for the
-    pop-up's warning."""
-    from app.inventory.models.stock_item_publishing import (
-        MarketplaceChannel,
-        PublishingState,
-        StockItemPublishing,
-        TransmissionStatus,
-    )
-    from app.inventory.services import marketplace_transmission
-
-    token = _token(client)
-    item = _bought(client, db_session, token)
-    _publication(db_session, item, MarketplaceChannel.AUTOSCOUT24, PublishingState.PUBLISHED, at_marketplace=True)
-    _on_website(db_session, item)
-
-    response = _storno(client, token, item)
-
-    assert response.status_code == 200, response.text
-    assert response.json()["withdrawnFrom"] == ["autoscout24", "website"]
-    assert response.json()["stillShownOn"] == ["autoscout24"]
-    assert _publishing_state(db_session, item) == PublishingState.NOT_PUBLISHED
-    assert _website_listed(db_session, item) is False
-    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 1
-    audit = db_session.scalar(
-        select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(item["id"]), AuditEvent.action == "purchase_storno")
-    )
-    assert audit.after["stillShownOn"] == ["autoscout24"]
-
-    stored = db_session.get(StockItem, uuid.UUID(item["id"]))
-    marketplace_transmission.assemble_and_transmit(
-        db_session, tenant_id=stored.tenant_id, channel=MarketplaceChannel.AUTOSCOUT24
-    )
-    db_session.expire_all()
-    row = db_session.scalar(select(StockItemPublishing).where(StockItemPublishing.stock_item_id == stored.id))
-    assert (row.state, row.transmission_status, row.at_marketplace) == (
-        PublishingState.NOT_PUBLISHED,
-        TransmissionStatus.FAILED,
-        True,
-    )
-
-
-def test_storno_of_a_car_unpublished_everywhere_goes_through(client, db_session):
-    """An unpublished channel row (the seller unpublished first) does not hold the storno."""
+def test_storno_of_a_car_listed_nowhere_names_no_channel(client, db_session):
+    """An unpublished channel row (the seller unpublished first) is not a listing."""
     from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState
 
     token = _token(client)
@@ -758,62 +668,18 @@ def test_storno_of_a_car_unpublished_everywhere_goes_through(client, db_session)
     response = _storno(client, token, item)
 
     assert response.status_code == 200, response.text
+    assert response.json()["listedOn"] == []
     assert _events(db_session, item["id"]).count("inventory.stock_item.storno") == 1
+    assert _events(db_session, item["id"]).count("inventory.stock_item.unpublished") == 0
 
 
-@_postgres_only_row_locks
-def test_a_publish_racing_a_storno_waits_for_it_and_is_then_refused(client, db_session, engine):
-    """KAN-747 (review): the publish route takes the item's row lock, as the
-    storno does, so it judges the car after a storno in progress — back in
-    pipeline, never published — instead of a pre-storno snapshot."""
-
-    import threading
-    import time
-
-    from sqlalchemy.orm import Session
-
-    from app.inventory.services import stock_item as stock_item_service
-
+def test_storno_of_a_car_shown_only_on_the_website_names_the_website(client, db_session):
     token = _token(client)
     item = _bought(client, db_session, token)
-    stored = db_session.get(StockItem, uuid.UUID(item["id"]))
-    tenant_id = stored.tenant_id
-    result: dict = {}
-    holding = Session(bind=engine)
-    try:
-        # A storno in progress: it holds the row lock from its first read to
-        # its commit (the service commits itself, so the test stands in for
-        # its open transaction with the change it makes to the lifecycle).
-        locked = stock_item_service.get_stock_item_for_update_or_404(holding, tenant_id, stored.id)
-        locked.lifecycle_status = LifecycleStatus.PIPELINE
-        locked.in_stock_at = None
-        holding.flush()
-        sender = threading.Thread(
-            target=lambda: result.update(
-                response=client.post(
-                    f"/v1/inventory/stock-items/{item['id']}/publishing/autoscout24/publish", headers=_auth(token)
-                )
-            )
-        )
-        sender.start()
-        time.sleep(0.8)
-        blocked_while_held = sender.is_alive()
-        holding.commit()
-        sender.join(LOCK_WAIT_SECONDS)
-    finally:
-        holding.close()
+    _on_website(db_session, item)
 
-    assert blocked_while_held, "the publish judged the car without waiting for the storno in progress"
-    response = result["response"]
-    assert response.status_code == 409, response.text
-    db_session.expire_all()
-    from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing
+    response = _storno(client, token, item)
 
-    assert (
-        db_session.scalar(
-            select(StockItemPublishing).where(
-                StockItemPublishing.stock_item_id == stored.id, StockItemPublishing.state == PublishingState.PUBLISHED
-            )
-        )
-        is None
-    )
+    assert response.status_code == 200, response.text
+    assert response.json()["listedOn"] == ["website"]
+    assert _website_listed(db_session, item) is True

@@ -133,8 +133,8 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     // A new car also says it needs no first registration, as the board does.
     expect(chips.map((chip) => chip.textContent)).toEqual(['✗ Fotos', '✗ Aussenfarbe', '✓ Neuwagen, keine Erstinverkehrsetzung nötig'])
     expect(chips[0]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
-    // Publishing a pipeline car is still blocked on main (KAN-1264): no «Inserieren geht auch vor dem Einkauf».
-    expect(region).not.toHaveTextContent('vor dem Einkauf')
+    // KAN-1264 (ADR-380 (6)): an unbought car may be listed, and its row says so.
+    expect(row(region, 'notPublished')).toHaveTextContent('Inserieren geht auch vor dem Einkauf, zum Beispiel für einen bestellten Wagen.')
 
     const variants = within(region).getAllByRole('button').filter((b) => b.hasAttribute('data-variant'))
     expect(variants.map((b) => [b.textContent, b.getAttribute('data-variant')])).toEqual([
@@ -155,6 +155,8 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     const region = await box()
     expect(region).toHaveAccessibleName('Ein offener Punkt')
     expect(rowsOf(region)).toEqual(['notPublished'])
+    // A bought car needs no word about listing before the purchase (KAN-1264).
+    expect(region).not.toHaveTextContent('vor dem Einkauf')
     expect(within(region).getByRole('button', { name: 'Auf AutoScout24 publizieren' })).toHaveAttribute('data-variant', 'filled')
   })
 
@@ -232,7 +234,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
   it('a new car says where the first registration would stand that it needs none, as the board does', async () => {
     const checks: PublishingRead['listingChecks'] = [
-      { field: 'Lagerstatus', met: false }, { field: 'Bilder', met: false }, { field: 'Preis', met: false },
+      { field: 'Bilder', met: false }, { field: 'Preis', met: false },
       { field: 'Aussenfarbe', met: true }, { field: 'Aufbau', met: true }, { field: 'Kilometer', met: true }, { field: 'Marke', met: true },
     ]
     const unmet = checks!.filter((c) => !c.met).map((c) => ({ field: c.field, message: 'x' }))
@@ -242,7 +244,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     const chips = within(row(await box(), 'notPublished')).getAllByRole('listitem')
     expect(chips.map((chip) => chip.textContent)).toEqual([
       '✗ Verkaufspreis', '✗ Fotos', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand',
-      '✓ Neuwagen, keine Erstinverkehrsetzung nötig', '✗ Am Lager', '✓ Marke',
+      '✓ Neuwagen, keine Erstinverkehrsetzung nötig', '✓ Marke',
     ])
   })
 

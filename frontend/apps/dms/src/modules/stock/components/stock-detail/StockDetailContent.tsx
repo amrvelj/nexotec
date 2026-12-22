@@ -228,8 +228,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   }
 
   // KAN-146: «Einkauf stornieren» answered with the item back in pipeline;
-  // its Wagenbuch gained the counter-entry. KAN-766: it also took the car off
-  // every marketplace and the website, so the Publikation tab reads them anew.
+  // its Wagenbuch gained the counter-entry. Its listings stay (KAN-1264), but
+  // the Publikation tab reads them anew after a write that changed the car.
   const purchaseStornoed = (updated: StockItemRead) => {
     queryClient.setQueryData(['stock-item', id], updated)
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })

@@ -54,18 +54,37 @@ def _make_ready_item(db_session, tenant_id):
     )
 
 
-def test_pipeline_item_is_blocked_with_the_marketplace_field_name(db_session):
+def test_an_ordered_car_not_yet_bought_is_published_once_its_conditions_are_met(db_session):
+    """KAN-1264 (ADR-380 (6); Anto, 2026-12-10): a car not yet bought (an
+    ordered new car in pipeline, no VIN) takes a sale price and is published
+    like any other — the lifecycle is no condition (the «Lagerstatus» one is
+    gone), only the per-channel facts are."""
+    from app.inventory.models.stock_item import LifecycleStatus
+
     tenant_id = uuid.uuid4()
     item = create_stock_item(
         db_session, tenant_id=tenant_id,
-        data=StockItemCreate(vehicle_label="Factory order", condition=StockItemCondition.NEW),
+        data=StockItemCreate(
+            vehicle_label="VW ID.4", condition=StockItemCondition.NEW,
+            configuration_id=listing_configuration_id(db_session, tenant_id),
+        ),
         actor_id=uuid.uuid4(),
     )
-    conditions = compute_blocking_conditions(db_session, item)
-    fields = {c.field for c in conditions}
-    assert "Lagerstatus" in fields
-    lagerstatus = next(c for c in conditions if c.field == "Lagerstatus")
-    assert lagerstatus.message == "Eine Werksbestellung steht noch nicht am Lager."
+    assert "Lagerstatus" not in {c.field for c in compute_blocking_conditions(db_session, item)}
+    item = update_stock_item(
+        db_session,
+        item=item,
+        data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=10),
+        actor_id=uuid.uuid4(),
+    )
+    add_media(db_session, item=item, url="https://example.com/photo1.jpg")
+    assert compute_blocking_conditions(db_session, item) == []
+
+    row = publish(db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24, actor_id=uuid.uuid4())
+
+    assert row.state == PublishingState.PUBLISHED
+    assert item.lifecycle_status == LifecycleStatus.PIPELINE
+    assert item.vin is None and item.purchase_price is None
 
 
 def test_no_photos_and_no_price_are_both_blocking(db_session):
