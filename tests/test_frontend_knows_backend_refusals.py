@@ -149,7 +149,8 @@ def test_the_send_routes_constant_named_reasons_are_read():
 
 
 def test_the_blocking_condition_banner_knows_every_field_the_api_names():
-    named = re.findall(r'BlockingCondition\(\s*field="([^"]+)"', LISTING_CONDITIONS.read_text(encoding="utf-8"))
+    # KAN-1265 PR 5: each condition is a `Check(field=…)`, its blocking condition derived from it.
+    named = re.findall(r'(?:BlockingCondition|Check)\(\s*field="([^"]+)"', LISTING_CONDITIONS.read_text(encoding="utf-8"))
     assert named
     banner = BLOCKING_FIELDS_TS.read_text(encoding="utf-8")
     known = re.search(r"const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)", banner)

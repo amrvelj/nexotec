@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Badge, Button, Group, Select, Stack } from '@mantine/core'
+import { Alert, Button, Group, Select, Stack } from '@mantine/core'
 import { CalendarX, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge as KitBadge, CatalogueMatchBadge, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, Picker, purple, RowMenu, OverlayContent, useOverlay } from '@nexotec/ui-kit'
@@ -260,7 +260,8 @@ export function IdentityTab({
           {[...currentParties, ...upcomingParties].map((p) => (
             <Group key={p.id} justify="space-between" wrap="nowrap">
               <Group gap={6}>
-                <Badge variant="light">{t(`vehicleDetail.parties.role.${p.role}`)}</Badge>
+                {/* KAN-947: a role is a type — the kit's purple pill (§ Badges and Status). */}
+                <KitBadge tone="purple">{t(`vehicleDetail.parties.role.${p.role}`)}</KitBadge>
                 {isUpcoming(p) && (
                   <KitBadge tone="informational">
                     {t('vehicleDetail.parties.upcoming', { date: formatDate(p.effectiveFrom, locale) })}
@@ -329,7 +330,7 @@ export function IdentityTab({
                 formerParties.map((p) => (
                   <Group key={p.id} justify="space-between" style={{ opacity: 0.6 }}>
                     <Group gap={6}>
-                      <Badge variant="outline">{t(`vehicleDetail.parties.role.${p.role}`)}</Badge>
+                      <KitBadge tone="slate">{t(`vehicleDetail.parties.role.${p.role}`)}</KitBadge>
                       {isPlannedNeverStarted(p) && <KitBadge tone="slate">{t('vehicleDetail.parties.plannedNeverStarted')}</KitBadge>}
                     </Group>
                     <button

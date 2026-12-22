@@ -64,6 +64,29 @@ MOVED = [
             "frontend/apps/dms/src/i18n/italianShortForm.test.ts",
         ],
     ),
+    # KAN-1303: browse and the catalogue grid out of vehicle-catalogue.md, which sat at its byte budget.
+    (
+        "vehicle-catalogue-browse.md",
+        "**The drill-down is model → generation → filters**",
+        [
+            "app/vehicle/services/catalogue_browse.py",
+            "app/vehicle/api/catalogue.py",
+            "tests/vehicle/test_catalogue_browse.py",
+            "tests/architecture/test_catalogue_browse_asks_the_provider_at_most_once.py",
+            "frontend/apps/dms/src/modules/vehicle/components/catalogue/CatalogueBrowseGrid.tsx",
+            "frontend/apps/dms/src/i18n/locales/de/catalogueBrowse.json",
+        ],
+    ),
+    (
+        "vehicle-catalogue-browse.md",
+        "**«Baujahr bis»** in the catalogue grid",
+        [
+            "app/vehicle/services/catalogue_grid.py",
+            "app/vehicle/services/catalogue_tree.py",
+            "tests/vehicle/test_kan461_catalogue_grid.py",
+            "frontend/apps/dms/src/modules/vehicle/catalogueOptions.ts",
+        ],
+    ),
 ]
 
 

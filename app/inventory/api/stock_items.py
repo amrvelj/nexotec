@@ -389,11 +389,10 @@ def storno_purchase(
 
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
-    outcome = purchase_service.storno_and_withdraw(db, item=item, data=body, actor_id=principal.user_id)
+    outcome = purchase_service.storno_and_name_listings(db, item=item, data=body, actor_id=principal.user_id)
     return PurchaseStornoRead(
         **_stock_item_read(db, outcome.item, group_id=principal.group_id).model_dump(),
-        withdrawn_from=outcome.withdrawn_from,
-        still_shown_on=outcome.still_shown_on,
+        listed_on=outcome.listed_on,
     )
 
 

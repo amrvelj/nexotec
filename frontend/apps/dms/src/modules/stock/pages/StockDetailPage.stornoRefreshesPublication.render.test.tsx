@@ -9,9 +9,9 @@ import { ALL_ENTITLEMENTS, installFakeBackend } from '../../../test/fakeBackend'
 import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 
-// KAN-766 (review): the storno takes the car off every marketplace and the
-// website, so the Publikation tab's reads are fetched anew — never a card that
-// still says «auf der Website» right after the pop-up said it was removed.
+// KAN-766 (review), kept by KAN-1264: after a storno the Publikation tab's
+// reads are fetched anew, so its cards say what the server holds once the
+// pop-up has said where the car stays listed.
 
 const ID = 'st-1'
 const ITEM = {
@@ -45,7 +45,7 @@ describe('StockDetailPage — «Einkauf stornieren» refreshes the publication r
       {
         method: 'POST',
         match: new RegExp(`^/inventory/stock-items/${ID}/purchase/storno$`),
-        handler: () => ({ ...ITEM, lifecycleStatus: 'pipeline', purchasePrice: null, version: 4, withdrawnFrom: ['website'], stillShownOn: [] }),
+        handler: () => ({ ...ITEM, lifecycleStatus: 'pipeline', purchasePrice: null, version: 4, listedOn: ['website'] }),
       },
     ])
     const user = userEvent.setup()
@@ -66,7 +66,7 @@ describe('StockDetailPage — «Einkauf stornieren» refreshes the publication r
     )
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: i18n.t('stockDetail.purchase.storno.submit') }))
 
-    await screen.findByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.withdrawnTitle') })
+    await screen.findByRole('dialog', { name: i18n.t('stockDetail.purchase.storno.stillListedTitle') })
     const keys = () => invalidated.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey))
     await waitFor(() => expect(keys()).toContain(JSON.stringify(['stock-item', ID, 'website-listing'])))
     // A prefix: every channel's read (['stock-item', id, 'publishing', channel]).

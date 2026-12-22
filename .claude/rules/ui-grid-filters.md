@@ -87,7 +87,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **ADR-102 — a grid shows only the filters it applies:** it narrows what it reads (URL, saved
   view) with the kit's `offeredPredicates` — an unoffered field or condition is neither sent nor
   shown; a view so narrowed shows the unsaved-changes dot, no tick
-  (`narrowPredicates`); on the toolbar, no tab (ADR-404). **A field holds one filter**, ranges included (the builder replaces it,
+  (`narrowPredicates`); toolbar: no tab (ADR-404). **A field holds one filter**, ranges included (the builder replaces it,
   offers no «duplicate»; a link or view with two keeps the first). A field offers only the
   conditions its endpoint applies exactly: inclusive `…Min`/`…Max` are «mindestens»/«höchstens», a
   select's «ist nicht» is its endpoint's exclusion, the catalogue's coded fields offer «ist» only
@@ -109,7 +109,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   sorts and filters but the trim and the CO₂, which the tree does not carry (KAN-892, KAN-917). The coded columns are
   bound per request to the Betrieb's code map: a facet value goes out as `field:equals:<canonical code>`, unmapped is
   422, and they sort by the canonical code. The list price sorts and filters by the tree's latest one (the cell shows a
-  stored price once the car was opened); «Baujahr bis» and «Laufend»: `vehicle-catalogue.md` (KAN-1257, KAN-1283). Its numbers never offer «grösser/kleiner als»: a view saved with
+  stored price once the car was opened); «Baujahr bis» and «Laufend»: `vehicle-catalogue-browse.md` (KAN-1257, KAN-1283). Its numbers never offer «grösser/kleiner als»: a view saved with
   «grösser als» keeps meaning «mindestens» (KAN-458); the production year stays `yearMin`/`yearMax`. A stored sort on a
   column that does not sort is narrowed away like an unoffered predicate, never sent.
 - **A status-like column sorts by a rank**, never by its stored code: Providers › connections' «Status» (attention
