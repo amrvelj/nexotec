@@ -13,7 +13,7 @@ import { api } from '../../../../api/client'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { useReferenceLabelLookup } from '../../../vehicle'
 import { useCarReadings } from './useCarReadings'
-import { isLoss, marginFiguresShown, marginParts } from './carMargin'
+import { isLoss, useMarginFiguresShown } from './carMargin'
 import type { MediaRead, StockItemRead } from '../../../../api/types'
 
 const FACT_LISTS = ['fuel_type', 'transmission'] as const
@@ -155,14 +155,14 @@ function HeroPhoto({ url, count, empty, alt }: { url: string | null; count: numb
  * Kostenbasis and Marge rows with their «intern» footnote (KAN-1265 PR 4): the
  * server's figures (ADR-254; ADR-291, the margin without VAT — Anto, 22.12.2026),
  * never computed here; «offen» while one is not known (a car not bought, no sale
- * price yet). A reader without the figures («ohne Preise», ADR-370) sees neither
- * row nor the footnote. Present mode (FR-I-23) renders none of this — it is its
+ * price yet). A reader of Bestand or Verkauf «ohne Preise» (ADR-370; the session's
+ * `readableModules`) sees neither row nor the footnote, on any car. Present mode (FR-I-23) renders none of this — it is its
  * own screen over the page.
  */
 function PriceBox({ item, onChangePrice }: { item: StockItemRead; onChangePrice?: () => void }) {
   const { t } = useTranslation()
   const { effectivePrice } = item
-  const margin = marginParts(item)
+  const shown = useMarginFiguresShown(item)
   const row = { display: 'flex', justifyContent: 'space-between', gap: 'var(--mantine-spacing-sm)', width: '100%', fontSize: typography.secondary.size } as const
   const figure = { fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: slate[9] } as const
   return (
@@ -188,7 +188,7 @@ function PriceBox({ item, onChangePrice }: { item: StockItemRead; onChangePrice?
             {t('stockDetail.hero.price.change')}
           </Anchor>
         )}
-        {marginFiguresShown(item) && (
+        {shown && (
           <>
             <div
               data-testid="car-hero-cost-basis"
@@ -204,10 +204,11 @@ function PriceBox({ item, onChangePrice }: { item: StockItemRead; onChangePrice?
               <span
                 style={{
                   ...figure,
-                  color: margin == null ? typography.meta.color : isLoss(item) ? semantic.destructive.text : semantic.success.text,
+                  color: item.margin == null ? typography.meta.color : isLoss(item) ? semantic.destructive.text : semantic.success.text,
                 }}
               >
-                {margin != null ? t('stockDetail.hero.price.marginValue', margin) : t('stockDetail.hero.price.open')}
+                {/* The amount alone, as the board's hero draws it; the percent is the price card's. */}
+                {item.margin != null ? formatCurrencyChf(item.margin) : t('stockDetail.hero.price.open')}
               </span>
             </div>
             <span style={{ fontSize: typography.meta.size, color: slate[4] }}>{t('stockDetail.hero.price.internal')}</span>

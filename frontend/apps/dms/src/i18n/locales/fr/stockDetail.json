@@ -385,8 +385,7 @@
       "costBasis": "Prix de revient",
       "margin": "Marge",
       "open": "en suspens",
-      "internal": "interne, jamais sur un document remis à l'acheteur",
-      "marginValue": "{{amount}} ({{percent}} %)"
+      "internal": "interne, jamais sur un document remis à l'acheteur"
     }
   },
   "openPoints": {

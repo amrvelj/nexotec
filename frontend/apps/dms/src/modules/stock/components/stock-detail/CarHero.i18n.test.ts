@@ -46,7 +46,6 @@ const RENDERED = [
   'price.margin',
   'price.open',
   'price.internal',
-  'price.marginValue',
 ]
 
 const LANGUAGES = { de, fr, it: itLocale, en } as unknown as Record<string, { hero: Tree }>
@@ -60,8 +59,6 @@ describe('the car page\'s top in four languages (KAN-1265)', () => {
     expect(hero.lastChanged).toContain('{{date}}')
     expect(hero.listedSince).toContain('{{date}}')
     expect(hero.photoCount_other).toContain('{{count, number}}')
-    expect(hero['price.marginValue']).toContain('{{amount}}')
-    expect(hero['price.marginValue']).toContain('{{percent}}')
   })
 
   it('no language keeps another\'s words where they must differ', () => {

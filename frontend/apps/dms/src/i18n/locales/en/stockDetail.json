@@ -383,8 +383,7 @@
       "costBasis": "Cost basis",
       "margin": "Margin",
       "open": "open",
-      "internal": "internal, never on a document the buyer receives",
-      "marginValue": "{{amount}} ({{percent}} %)"
+      "internal": "internal, never on a document the buyer receives"
     }
   },
   "openPoints": {

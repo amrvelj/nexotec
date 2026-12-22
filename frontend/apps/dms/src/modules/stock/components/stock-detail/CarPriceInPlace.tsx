@@ -25,7 +25,7 @@ import {
   type PriceReferenceKind,
 } from '../../pricePlausibility'
 import { purchaseBooked } from '../stockRowMenu'
-import { isLoss, marginFiguresShown, marginParts } from './carMargin'
+import { isLoss, marginParts, useMarginFiguresShown } from './carMargin'
 import type { StockItemMarginRead, StockItemRead } from '../../../../api/types'
 
 /** How long the typed amount rests before its margin is asked (the board: live as the user types). */
@@ -177,7 +177,8 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
   // (ADR-254, ADR-291 — the screen never computes it), asked for the typed amount once it
   // rests. A reader without the margin's figures («ohne Preise») gets no line, as the hero.
   const bought = purchaseBooked(item)
-  const showsMargin = bought && marginFiguresShown(item)
+  const figuresShown = useMarginFiguresShown(item)
+  const showsMargin = bought && figuresShown
   const typed = valid ? price.toFixed(2) : null
   const [asked] = useDebouncedValue(typed, MARGIN_PREVIEW_DEBOUNCE_MS)
   const preview = useQuery({
@@ -194,11 +195,12 @@ export function CarPriceInPlace({ item, onSave, onReload, onClose, focusRequest 
   let beside: string | null = null
   if (!bought) {
     beside = [
-      t('stockDetail.priceInPlace.marginLater'),
+      // Said only to a reader who will see the margin once the car is bought.
+      figuresShown ? t('stockDetail.priceInPlace.marginLater') : null,
       ref != null ? t(`stockDetail.priceInPlace.compare.${ref.kind}`, { price: formatCurrencyChf(ref.amount) }) : null,
     ]
       .filter(Boolean)
-      .join(' ')
+      .join(' ') || null
   } else if (showsMargin && item.costBasis != null) {
     const costBasis = formatCurrencyChf(item.costBasis)
     beside = margin

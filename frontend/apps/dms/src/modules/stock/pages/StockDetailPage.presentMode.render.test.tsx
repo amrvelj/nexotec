@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_READABLE_MODULES, installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { detailsPresent } from '../../vehicle/test/catalogueDetails'
 import type { CatalogueSpecificationRead, StockItemRead } from '../../../api/types'
@@ -82,6 +82,7 @@ function session(writableCapabilities: string[]): FakeRoute {
       memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
       entitlements: ALL_ENTITLEMENTS,
       writableCapabilities,
+      readableModules: ALL_READABLE_MODULES,
     }),
   }
 }

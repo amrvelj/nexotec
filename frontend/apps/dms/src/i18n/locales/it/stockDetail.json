@@ -385,8 +385,7 @@
       "costBasis": "Prezzo di costo",
       "margin": "Margine",
       "open": "in sospeso",
-      "internal": "interno, mai su un documento per l'acquirente",
-      "marginValue": "{{amount}} ({{percent}} %)"
+      "internal": "interno, mai su un documento per l'acquirente"
     }
   },
   "openPoints": {

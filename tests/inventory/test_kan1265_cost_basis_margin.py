@@ -13,12 +13,22 @@ HTTP, on Postgres.
 from __future__ import annotations
 
 import datetime as dt
+import re
 import uuid
 from decimal import Decimal
 
+from sqlalchemy import event
 from sqlalchemy.orm import sessionmaker
 
 from app.core.auth import AccessRole
+from app.core.permissions import (
+    CONFIGURABLE_READ_ROLES,
+    MARGIN_FIGURE,
+    ReadModule,
+    ReadSetting,
+    modules_without_prices,
+    readable_modules,
+)
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.models.stock_item_ledger import LedgerCategory
 from app.inventory.schemas.purchase import PurchaseStornoRequest, RecordPurchaseRequest
@@ -300,3 +310,66 @@ def test_the_margin_rounds_once_from_the_documents_price_without_vat():
         assert figures.margin_percent == Decimal(percent), basis
     assert margin_at(price=Decimal("25000.00"), basis=None, vat_rate=Decimal("8.1")).margin is None
     assert margin_at(price=None, basis=Decimal("1.00"), vat_rate=Decimal("8.1")).cost_basis == Decimal("1.00")
+
+
+def test_a_page_of_bought_cars_reads_the_landed_costs_and_the_betrieb_once(client, engine):
+    """One query for the page's landed costs and one read of the Betrieb, however many cars are
+    bought: five cost the cost basis and margin what one does."""
+
+    dealership_id = _betrieb(client, engine)
+    _set_vat_rate(engine, dealership_id, Decimal("8.10"))
+    headers = _headers(engine, dealership_id, I)
+    ledger = re.compile(r"\bFROM stock_item_ledger\b")
+    betrieb = re.compile(r"\bFROM dealership\b(?!_)")
+
+    def _counted() -> tuple[int, int, list[str]]:
+        statements: list[str] = []
+
+        def _record(_conn, _cursor, statement, *_args):
+            statements.append(statement)
+
+        event.listen(engine, "before_cursor_execute", _record)
+        try:
+            listed = client.get("/v1/inventory/stock-items?limit=50", headers=headers)
+        finally:
+            event.remove(engine, "before_cursor_execute", _record)
+        assert listed.status_code == 200, listed.text
+        margins = [row["margin"] for row in listed.json()["items"]]
+        return sum(bool(ledger.search(s)) for s in statements), sum(bool(betrieb.search(s)) for s in statements), margins
+
+    _car(engine, dealership_id)
+    one_ledger, one_betrieb, margins = _counted()
+    assert margins == ["4625.34"]
+    for _ in range(4):
+        _car(engine, dealership_id)
+    five_ledger, five_betrieb, margins = _counted()
+    assert margins == ["4625.34"] * 5
+
+    assert one_ledger == five_ledger == 1, "the page's landed costs in one query"
+    assert five_betrieb == one_betrieb, "one read of the Betrieb for the page, not one per car"
+
+
+def test_the_sessions_price_flags_agree_with_what_the_server_withholds_for_the_margin():
+    """The car page draws the cost basis and margin rows only for a session reading Bestand and
+    Verkauf «mit Preisen» (`readableModules`); the server withholds them by `MARGIN_FIGURE`. The two
+    rules agree for every role, the manager and platform staff, with and without a setting."""
+
+    margin_modules = {ReadModule.STOCK, ReadModule.SALES}
+    assert {m.value for m in margin_modules} == set(MARGIN_FIGURE.modules)
+    without = ReadSetting(may_read=True, with_prices=False)
+    closed = ReadSetting(may_read=False, with_prices=False)
+    cases = [(frozenset({AccessRole.PLATFORM_ADMIN}), False, {}), (frozenset({AccessRole.SALES}), True, {})]
+    for role in CONFIGURABLE_READ_ROLES:
+        cases.append((frozenset({role}), False, {}))
+        for module in margin_modules:
+            for cell in (without, closed):
+                cases.append((frozenset({role}), False, {(role, module): cell}))
+                cases.append((frozenset({role}), True, {(role, module): cell}))
+    for roles, manager, settings in cases:
+        session = readable_modules(roles=roles, is_dealer_manager=manager, settings=settings)
+        drawn = all(session.get(module) is True for module in margin_modules)
+        withheld = bool(modules_without_prices(roles=roles, is_dealer_manager=manager, settings=settings) & margin_modules)
+        assert drawn is not withheld, (roles, manager, settings)
+    # The manager and staff read every module with prices: their rows are always drawn.
+    for roles, manager in ((frozenset({AccessRole.PLATFORM_ADMIN}), False), (frozenset({AccessRole.SALES}), True)):
+        assert readable_modules(roles=roles, is_dealer_manager=manager) == dict.fromkeys(ReadModule, True)

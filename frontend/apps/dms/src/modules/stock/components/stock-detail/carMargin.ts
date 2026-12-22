@@ -2,6 +2,7 @@
 // the margin the server computes (the stock read's `costBasis`, `margin`, `marginPercent`, and the
 // price card's preview `GET …/margin`). The screen never computes either: it formats them.
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
+import { useReadsWithPrices } from '../../../../auth/useReadsWithPrices'
 import { purchaseBooked } from '../stockRowMenu'
 import type { StockItemRead } from '../../../../api/types'
 
@@ -12,14 +13,20 @@ export interface MarginFigures {
   marginPercent?: string | null
 }
 
+// The modules whose «ohne Preise» withholds the margin and its cost basis: `MARGIN_FIGURE` in
+// `app/core/permissions.py` (Bestand and Verkauf).
+const MARGIN_FIGURE_MODULES = ['stock', 'sales'] as const
+
 /**
- * Whether the reader is shown the margin's figures at all. A figure withheld from a reader
- * «ohne Preise» arrives as null (ADR-370); a bought car (told by its purchase date, never by a
- * price) always has a cost basis, so a bought car without one is a reader without the figures —
- * the screen then shows neither row, never «offen».
+ * Whether the reader is shown the margin's figures at all — whether their rows are drawn, never
+ * the figures themselves (the server withholds them, ADR-370). A reader of Bestand or Verkauf
+ * «ohne Preise» (the session's `readableModules`) sees no row, on a car bought or not; and a bought
+ * car (told by its purchase date) whose cost basis still arrives withheld — the setting changed
+ * since the session was read — draws none either, never «offen» for a figure that exists.
  */
-export function marginFiguresShown(item: Pick<StockItemRead, 'purchaseDate' | 'purchasePrice' | 'costBasis'>): boolean {
-  return !purchaseBooked(item) || item.costBasis != null
+export function useMarginFiguresShown(item: Pick<StockItemRead, 'purchaseDate' | 'purchasePrice' | 'costBasis'>): boolean {
+  const readsWithPrices = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
+  return readsWithPrices && (!purchaseBooked(item) || item.costBasis != null)
 }
 
 /** «20.0», «−8.1»: one decimal, the Swiss separator of every UI language (ADR-076), a real minus sign. */

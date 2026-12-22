@@ -44,4 +44,6 @@ paths:
   (`ColumnSpec(figure=…)`), and `app/core/list_query.py` refuses it while withheld (422
   `field_withheld`) — a sort, a bracketing filter and the cursor's sorted value would give it back.
 - The session's `readableModules` (module + price flag) sits beside `writableCapabilities`, which
-  drops a closed module's rows. It does not yet ask the entitlements (PR-4).
+  drops a closed module's rows. It does not yet ask the entitlements (PR-4). The SPA reads it through
+  `auth/useReadsWithPrices.ts` (presentation only: whether a private figure's row is drawn; first user the car page's
+  cost basis and margin, KAN-1265).

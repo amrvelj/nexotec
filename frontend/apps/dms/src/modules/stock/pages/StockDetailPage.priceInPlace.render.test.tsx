@@ -43,11 +43,15 @@ interface Setup {
   patch?: FakeHandler
   /** PR 4: the margin preview's answer (`GET …/margin?price=`); none by default. */
   margin?: FakeHandler
+  /** The session's modules (KAN-872); every one with prices by default. */
+  readableModules?: Array<{ module: string; withPrices: boolean }>
 }
+
+const WITH_PRICES = (['stock', 'sales', 'valuations', 'contacts', 'vehicles'] as const).map((module) => ({ module, withPrices: true }))
 
 const MARGIN_PATH = new RegExp(`^/inventory/stock-items/${ID}/margin$`)
 
-function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin }: Setup = {}) {
+function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin, readableModules = WITH_PRICES }: Setup = {}) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let current = item
   const routes: FakeRoute[] = [
@@ -60,6 +64,7 @@ function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin }: Setup 
         memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
         entitlements: ALL_ENTITLEMENTS,
         writableCapabilities: writable,
+        readableModules,
       }),
     },
     { method: 'GET', match: /\/me\/preferences\//, handler: () => ({ payload: {} }) },
@@ -515,6 +520,32 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     await waitFor(() => expect(beside(region)).toHaveTextContent("Marge − CHF 22'874.65 (−494.6 %)"))
     // One message at a time: the question about the odd price, not the loss as well.
     expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Bestand', 'stock'],
+    ['Verkauf', 'sales'],
+  ])('a reader of %s «ohne Preise» gets no margin line, no loss line and nothing asked', async (_name, withheld) => {
+    const user = userEvent.setup()
+    const readableModules = WITH_PRICES.map((read) => (read.module === withheld ? { ...read, withPrices: false } : read))
+    // Not bought: no «Die Marge zeigt sich …», only what the price is compared with.
+    let backend = install({ item: ORDERED, readableModules, margin: answer })
+    renderPage()
+    let region = await openFromOpenPoint(user)
+    await waitFor(() => expect(backend.callsTo(/\/auth\/me$/)).toHaveLength(1))
+    expect(beside(region)).toHaveTextContent(/^Zum Vergleich: Listenpreis CHF 52'900\.00\.$/)
+    cleanup()
+
+    // Bought: no line, no request, and a price below what the car cost says no loss — the session
+    // decides, even were a figure on the read (the server withholds them as well).
+    backend = install({ item: FIGURES, readableModules, margin: answer })
+    renderPage()
+    region = await openFromHero(user)
+    await typeAmount(user, region, '25000')
+    await new Promise((resolve) => setTimeout(resolve, MARGIN_PREVIEW_DEBOUNCE_MS + 100))
+    expect(within(region).queryByTestId('car-price-in-place-beside')).not.toBeInTheDocument()
+    expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
+    expect(backend.callsTo(MARGIN_PATH)).toHaveLength(0)
   })
 
   it('a Betrieb without a VAT rate gets no margin: the cost basis alone, no promise', async () => {

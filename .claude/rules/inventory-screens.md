@@ -58,10 +58,13 @@ paths:
   board):** the server's, never the screen's — the stock read's `costBasis`, `margin`, `marginPercent`
   (`services/margin.py`, `MARGIN_FIGURE`) and, for a typed price, `GET /v1/inventory/stock-items/{id}/margin?price=`
   (`StockItemMarginRead`; 422 for a price not above zero). The hero's price box shows «Kostenbasis» and «Marge»
-  («CHF 4'625.34 (20.0 %)»), «offen» while one is not known, and «intern, nie auf einem Kundendokument»; the price card
+  (the amount alone, «CHF 4'625.34», red below zero; the percent is the price card's), «offen» while one is not known, and «intern, nie auf einem Kundendokument»; the price card
   of a bought car the margin at the typed price (debounced 300 ms; «Kostenbasis CHF …, die Marge wird gleich gerechnet»
-  while it is asked) and, below the cost basis, the amber «Unter der Kostenbasis: …» — no tick, saving goes. A bought car
-  without a cost basis is a reader «ohne Preise»: no row, no line, never «offen» (`carMargin.ts::marginFiguresShown`).
+  while it is asked) and, below the cost basis, the amber «Unter der Kostenbasis: …» — no tick, saving goes. The rows,
+  the footnote and those lines (and a car not bought's «Die Marge zeigt sich …») are drawn only for a session reading
+  Bestand and Verkauf «mit Preisen» (`readableModules`, `auth/useReadsWithPrices.ts`; `MARGIN_FIGURE`'s rule; the
+  manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
+  «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry, the ✓ chips; KAN-1265's later PRs); an ordered car not yet bought may take a sale price and be
