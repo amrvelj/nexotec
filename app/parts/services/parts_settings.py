@@ -2,10 +2,11 @@
 and settings» 8.2; rulings 175 and 189; ADR-214, ADR-258) and their readers.
 
 - **P7** `parts.prices_entered`: the Betrieb keeps an article's list price and its price set
-  by hand net or with VAT (ruling 189: «one switch, as for labour rates»). Nexotec cannot
-  choose it for the Betrieb, so «not set» refuses — no list price and no price by hand can be
-  entered without it — and it is an item of the setup checklist. A purchase price is always
-  net and needs no P7.
+  by hand net or with VAT (ruling 189: «one switch, as for labour rates»). Not set, it acts as
+  «inkl. MWST» (Anto, 2026-12-12, ADR-380 (11), KAN-1268): prices of parts are usually typed
+  with VAT, so it is preset — the one exception to «Nexotec ships no figure» — and no item of
+  the setup checklist. The Betrieb changes it as before. A purchase price is always net and
+  needs no P7.
 - **P1** `parts.order_shelf_name`: what the location calls its order shelf. Quiet: the screen
   says «Auftragsregal» in its own language (a text is never shipped as a value, D-A-06).
 - **P2** `parts.not_fitted_days`: days after which an arrived part counts as «not fitted».
@@ -46,7 +47,6 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.core.errors import ConflictError
 from app.core.money import PriceEntry
 from app.platform.public import (
     SettingDeclaration,
@@ -72,10 +72,11 @@ PRICES_ENTERED = SettingDeclaration(
     key=PRICES_ENTERED_KEY,
     module=_MODULE,
     kind=SettingKind.CHOICE,
-    when_not_set=WhenNotSet.REFUSES,
+    # KAN-1268 (ADR-380 (11)): preset «inkl. MWST»; a basis, never a figure (D-A-06 forbids
+    # shipping an amount or a text, not a choice).
+    when_not_set=WhenNotSet.ACTS_AS,
+    acts_as=PriceEntry.GROSS.value,
     choices=(PriceEntry.NET.value, PriceEntry.GROSS.value),
-    # «On the setup checklist» (section 5), linked to /administration/settings/parts.
-    checklist_item=True,
 )
 ORDER_SHELF_NAME = SettingDeclaration(
     key=ORDER_SHELF_NAME_KEY,
@@ -151,25 +152,12 @@ def _whole(value: object) -> int | None:
     return int(value) if isinstance(value, Decimal) else None
 
 
-def prices_entered_or_none(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID | None) -> PriceEntry | None:
-    """P7 at this location (None: the Betrieb's own): whether list prices and prices set by
-    hand are kept net or with VAT, or None while it is not set — for a read that shows the gap."""
+def prices_entered(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID | None) -> PriceEntry:
+    """P7 in force at this location (None: the Betrieb's own): whether list prices and prices set
+    by hand are kept net or with VAT — «inkl. MWST» while the Betrieb has not set it (KAN-1268)."""
 
     read = read_setting(db, dealership_id=dealership_id, location_id=location_id, key="parts.prices_entered")
-    return PriceEntry(read.value) if read.is_set and isinstance(read.value, str) else None
-
-
-def prices_entered(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID | None) -> PriceEntry:
-    """P7 at this location; 409 `parts_prices_entry_basis_not_set` while it is not set (ruling 189): a list
-    price or a price by hand cannot be kept without knowing what the figure includes."""
-
-    basis = prices_entered_or_none(db, dealership_id=dealership_id, location_id=location_id)
-    if basis is None:
-        raise ConflictError(
-            "Whether article prices are kept net or with VAT is not set for this business.",
-            details={"reason": "parts_prices_entry_basis_not_set", "setting": PRICES_ENTERED_KEY},
-        )
-    return basis
+    return PriceEntry(str(read.effective))
 
 
 def order_shelf_name(db: Session, *, dealership_id: uuid.UUID, location_id: uuid.UUID, language: str) -> str | None:

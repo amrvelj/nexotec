@@ -13,6 +13,7 @@ import { FRANCHISE_TYPES } from '../businessOptions'
 import { GRANTABLE_ACCESS_ROLES, USER_ROLE_VALUES, accessRoleLabel, userRoleLabel } from '../userOptions'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
+import { useDiscardQuestion } from '../shared/useDiscardQuestion'
 
 /** The module entitlements Nexotec licenses (D-A-04; `ModuleCode`). */
 export const ONBOARDING_MODULES = ['sales', 'aftersales', 'parts', 'finance', 'reporting'] as const
@@ -208,6 +209,8 @@ export function OnboardingPage() {
     setGuardStep(openSteps[0])
   }
 
+  const discard = useDiscardQuestion(JSON.stringify(form) !== JSON.stringify(EMPTY) || groupSearch.trim() !== '')
+
   const submit = async () => {
     setSubmitting(true)
     setError(null)
@@ -301,6 +304,7 @@ export function OnboardingPage() {
           {t('onboarding.subtitle')}
         </Text>
       </div>
+      {discard.question}
       <Paper withBorder p="lg" radius="md" style={{ flex: '1 1 auto', display: 'flex', flexDirection: 'column' }}>
         <Wizard
           steps={steps}
@@ -310,13 +314,17 @@ export function OnboardingPage() {
             setStep((s) => Math.max(0, s - 1))
           }}
           onNext={next}
-          onCancel={() => {
-            resetMissing()
-            setForm(EMPTY)
-            setGroupSearch('')
-            setStep(0)
-            setError(null)
-          }}
+          // KAN-1286 (Anto, 21.12.2026): «Neu beginnen» asks «Eingaben verwerfen?» when something was
+          // typed, and once confirmed still only clears the form and returns to the first step.
+          onCancel={() =>
+            discard.leave(() => {
+              resetMissing()
+              setForm(EMPTY)
+              setGroupSearch('')
+              setStep(0)
+              setError(null)
+            })
+          }
           nextLabel={t('onboarding.actions.next')}
           backLabel={t('onboarding.actions.back')}
           cancelLabel={t('onboarding.actions.reset')}
