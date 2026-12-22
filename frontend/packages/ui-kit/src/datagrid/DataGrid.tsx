@@ -266,7 +266,12 @@ export function DataGrid<T>({
   // a grid without one draws every column (ADR-092).
   const autoLeftOut = !columnLayout ? new Set<string>() : fitAutoColumns(
     [
-      ...orderedColumns.map((c) => ({ id: columnIdOf(c), width: c.meta?.width ?? UNSIZED_MIN_WIDTH, auto: c.meta?.auto })),
+      // An automatic column the user switched on is drawn whatever the width (Anto, 22.12.2026).
+      ...orderedColumns.map((c) => ({
+        id: columnIdOf(c),
+        width: c.meta?.width ?? UNSIZED_MIN_WIDTH,
+        auto: columnLayout?.shown?.includes(columnIdOf(c)) ? undefined : c.meta?.auto,
+      })),
       ...(selection ? [{ id: "__select", width: SELECTION_COLUMN_WIDTH }] : []),
       ...(rowActions ? [{ id: "__actions", width: ACTION_COLUMN_WIDTH }] : []),
     ],

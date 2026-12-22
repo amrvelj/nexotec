@@ -56,5 +56,5 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   Kompakt/Luftig; `ColumnChooser`), export, refresh. Lists
   move onto it in UIR-02…04; `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern».
 - **Rows** (ADR-377 (6), (7)): one line, two heights (`comfortable` draws as `default`); `meta.grow` shares
-  the spare width; `meta.auto` (rank) shows as the width allows, the user's on/off on top (`hidden`); sums: `totals`.
+  the spare width; `meta.auto` (rank) shows as the width allows, the user's on/off on top (`hidden`; `shown` pins one on, Anto); sums: `totals`.
 - Group stock is a scope switch, not a second grid with columns removed (`inventory.md`).

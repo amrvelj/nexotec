@@ -135,7 +135,7 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
     () => ({
       toggleVisible: (entry) => {
         const { layout: current, onLayoutChange: change } = latest.current;
-        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked)));
+        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked), Boolean(entry.auto)));
       },
       togglePinned: (id) => {
         const { layout: current, onLayoutChange: change } = latest.current;

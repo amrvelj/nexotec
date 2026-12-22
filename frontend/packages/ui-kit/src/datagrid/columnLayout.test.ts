@@ -144,8 +144,22 @@ describe("automatic columns (ADR-377 (6), KAN-1204 PR 4b)", () => {
     const on = toggleColumnVisibility(base, "seller", false);
     expect(hasOwnColumnChoice(registry, on)).toBe(true);
     const moved = { ...off, widths: { colour: 120 }, order: ["colour", "nr", "seller"] };
-    expect(resetColumnChoice(registry, moved)).toEqual({ ...moved, hidden: ["seller"] });
+    expect(resetColumnChoice(registry, moved)).toEqual({ ...moved, hidden: ["seller"], shown: [] });
     expect(hasOwnColumnChoice(registry, resetColumnChoice(registry, moved))).toBe(false);
+  });
+
+  it("an automatic column switched off and on again is pinned on; «Wieder automatisch» unpins it (Anto, 22.12.2026)", () => {
+    const base = defaultColumnLayout(registry);
+    const off = toggleColumnVisibility(base, "colour", false, true);
+    expect([off.hidden, off.shown]).toEqual([["seller", "colour"], []]);
+    const pinned = toggleColumnVisibility(off, "colour", false, true);
+    expect([pinned.hidden, pinned.shown]).toEqual([["seller"], ["colour"]]);
+    expect(hasOwnColumnChoice(registry, pinned)).toBe(true);
+    const reset = resetColumnChoice(registry, pinned);
+    expect([reset.hidden, reset.shown]).toEqual([["seller"], []]);
+    expect(hasOwnColumnChoice(registry, reset)).toBe(false);
+    // A column that is not automatic gains no pin, and a layout saved before keeps its shape.
+    expect("shown" in toggleColumnVisibility(base, "seller", false)).toBe(false);
   });
 
   it("an automatic column is shown by default even if marked not visible by default: one reading for the defaults and «Wieder automatisch»", () => {

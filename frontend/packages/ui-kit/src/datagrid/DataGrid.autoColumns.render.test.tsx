@@ -116,6 +116,17 @@ describe("DataGrid — automatic columns (KAN-1204 PR 4b)", () => {
     expect(headings()).toEqual(["NR", "NAME", "KM", "SELLER"]);
   });
 
+  it("an automatic column the user switched on is drawn whatever the width (Anto, 22.12.2026)", () => {
+    // 280 for nr and name; at 400 km (rank 1) fits, colour (rank 2) does not …
+    gridWidth = 400;
+    const { unmount } = render(grid({ columnLayout: defaultColumnLayout(registry), onColumnLayoutChange: () => {} }));
+    expect(headings()).toEqual(["NR", "NAME", "KM"]);
+    unmount();
+    // … pinned on, colour is drawn and the automatic ones make room by rank around it.
+    render(grid({ columnLayout: { ...defaultColumnLayout(registry), shown: ["colour"] }, onColumnLayoutChange: () => {} }));
+    expect(headings()).toEqual(["NR", "NAME", "COLOUR"]);
+  });
+
   it("draws every column while the width is unknown, and on a grid without a column layout (ADR-092, ADR-060)", () => {
     gridWidth = 0;
     const { unmount } = render(grid({ columnLayout: defaultColumnLayout(registry), onColumnLayoutChange: () => {} }));
@@ -149,6 +160,10 @@ describe("ColumnChooser — the automatic columns' line (KAN-1204 PR 4b)", () =>
     expect(screen.getByText("Automatique : autant de colonnes que l’écran en contient.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Revenir à l’automatique" })).toBeNull();
     await user.click(screen.getByRole("checkbox", { name: /COLOUR/ }));
+    expect(screen.getByText(/Choix personnel/)).toBeTruthy();
+    // Switched on again, it is pinned on: still the user's own choice.
+    await user.click(screen.getByRole("checkbox", { name: /COLOUR/ }));
+    expect((screen.getByRole("checkbox", { name: /COLOUR/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/Choix personnel/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Revenir à l’automatique" }));
     expect(screen.getByText("Automatique : autant de colonnes que l’écran en contient.")).toBeTruthy();

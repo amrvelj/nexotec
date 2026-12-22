@@ -40,6 +40,10 @@ export interface ColumnLayoutState {
   /** Columns the USER has pinned left, on top of whatever a column's own
    * `GridColumnMeta.pinned` already declares at design time. */
   pinnedLeft: string[];
+  /** Automatic columns the user switched on (Anto, 22.12.2026, KAN-1204 PR 4b): drawn always,
+   * the width no longer deciding for them («A column the user switches on or off stays so»). A
+   * layout saved before has none. */
+  shown?: string[];
 }
 
 export interface ResolvedColumnLayout {
@@ -86,12 +90,16 @@ export function resolveColumnLayout(registry: ColumnRegistryEntry[], layout: Col
   };
 }
 
-export function toggleColumnVisibility(layout: ColumnLayoutState, id: string, locked: boolean): ColumnLayoutState {
+/** Switches a column off or on. An automatic column switched on is pinned on (`shown`): the
+ * user's choice stays so, whatever the width (Anto, 22.12.2026); switched off, it leaves `shown`. */
+export function toggleColumnVisibility(layout: ColumnLayoutState, id: string, locked: boolean, auto = false): ColumnLayoutState {
   if (locked) return layout; // a locked column ignores a hide request outright
   const isHidden = layout.hidden.includes(id);
+  const shown = (layout.shown ?? []).filter((s) => s !== id);
   return {
     ...layout,
     hidden: isHidden ? layout.hidden.filter((h) => h !== id) : [...layout.hidden, id],
+    ...(auto || layout.shown ? { shown: isHidden && auto ? [...shown, id] : shown } : {}),
   };
 }
 
@@ -135,13 +143,14 @@ export function hasOwnColumnChoice(registry: ColumnRegistryEntry[], layout: Colu
   const known = new Set(registry.filter((c) => !c.locked).map((c) => c.id));
   const own = new Set(layout.hidden.filter((id) => known.has(id)));
   const base = defaultHidden(registry);
-  return own.size !== base.size || [...own].some((id) => !base.has(id));
+  const pinned = (layout.shown ?? []).some((id) => known.has(id));
+  return pinned || own.size !== base.size || [...own].some((id) => !base.has(id));
 }
 
-/** «Wieder automatisch»: the columns shown and hidden as by default again, order, widths and
- * pins kept — only the user's on/off choice goes (ADR-377 (6)). */
+/** «Wieder automatisch»: the columns shown and hidden as by default again, the automatic ones no
+ * longer pinned on; order, widths and pins kept — only the user's on/off choice goes (ADR-377 (6)). */
 export function resetColumnChoice(registry: ColumnRegistryEntry[], layout: ColumnLayoutState): ColumnLayoutState {
-  return { ...layout, hidden: [...defaultHidden(registry)] };
+  return { ...layout, hidden: [...defaultHidden(registry)], shown: [] };
 }
 
 /** One column as `fitAutoColumns` weighs it: its width (a sized one's, else an unsized one's
