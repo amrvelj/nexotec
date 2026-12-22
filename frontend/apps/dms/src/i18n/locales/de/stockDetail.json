@@ -422,7 +422,8 @@
         "Marke": "Marke",
         "Typ": "Typ",
         "VehicleType": "Fahrzeugart"
-      }
+      },
+      "newCarNoFirstRegistration": "Neuwagen, keine Erstinverkehrsetzung nötig"
     },
     "publishFailed": {
       "title": "Publikation fehlgeschlagen",

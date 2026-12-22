@@ -36,7 +36,7 @@ from app.integration.public import marketplace_refuses_vehicle_kind
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import MarketplaceChannel
 from app.inventory.schemas.publishing import BlockingCondition
-from app.inventory.services.listing_conditions import compute_blocking_conditions
+from app.inventory.services.listing_conditions import Check, listing_checks, unmet
 from app.vehicle.public import (
     ConfigurationListingFacts,
     get_configuration_listing_facts,
@@ -100,20 +100,28 @@ def listing_identities(db: Session, items: Iterable[StockItem]) -> dict[uuid.UUI
     return identities
 
 
-def identity_blocking_conditions(identity: ListingIdentity, channel: MarketplaceChannel) -> list[BlockingCondition]:
-    """What the listing's identity lacks for this channel, by the field the
-    channel's file names (AS24i's, which drives the canonical mapping)."""
+def identity_checks(identity: ListingIdentity, channel: MarketplaceChannel) -> list[Check]:
+    """What the listing's identity needs for this channel, met or not, by the
+    field the channel's file names (AS24i's, which drives the canonical
+    mapping)."""
 
-    conditions: list[BlockingCondition] = []
-    if not identity.make:
-        conditions.append(BlockingCondition(field="Marke", message="Keine Marke hinterlegt."))
-    if not identity.model:
-        conditions.append(BlockingCondition(field="Typ", message="Kein Modell hinterlegt."))
-    if marketplace_refuses_vehicle_kind(channel.value, identity.vehicle_kind):
-        conditions.append(
-            BlockingCondition(field="VehicleType", message="Dieser Marktplatz nimmt diese Fahrzeugart nicht an.")
-        )
-    return conditions
+    return [
+        Check("Marke", "Keine Marke hinterlegt.", met=bool(identity.make)),
+        Check("Typ", "Kein Modell hinterlegt.", met=bool(identity.model)),
+        Check(
+            "VehicleType",
+            "Dieser Marktplatz nimmt diese Fahrzeugart nicht an.",
+            met=not marketplace_refuses_vehicle_kind(channel.value, identity.vehicle_kind),
+        ),
+    ]
+
+
+def marketplace_listing_checks(db: Session, item: StockItem, channel: MarketplaceChannel) -> list[Check]:
+    """Every check publishing the item to this channel makes, met or not:
+    what any listing needs, then what this channel's file needs (KAN-1265 PR 5)."""
+
+    identity = listing_identities(db, [item])[item.id]
+    return [*listing_checks(db, item), *identity_checks(identity, channel)]
 
 
 def marketplace_blocking_conditions(
@@ -122,5 +130,4 @@ def marketplace_blocking_conditions(
     """Everything that blocks publishing the item to this channel: what
     any listing needs, then what this channel's file needs."""
 
-    identity = listing_identities(db, [item])[item.id]
-    return [*compute_blocking_conditions(db, item), *identity_blocking_conditions(identity, channel)]
+    return unmet(marketplace_listing_checks(db, item, channel))

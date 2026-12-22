@@ -426,7 +426,8 @@
         "Marke": "Marca",
         "Typ": "Tipo",
         "VehicleType": "Genere di veicolo"
-      }
+      },
+      "newCarNoFirstRegistration": "Veicolo nuovo, nessuna prima immatricolazione necessaria"
     },
     "publishFailed": {
       "title": "Pubblicazione non riuscita",

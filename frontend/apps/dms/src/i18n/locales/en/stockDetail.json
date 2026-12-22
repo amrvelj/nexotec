@@ -422,7 +422,8 @@
         "Marke": "Make",
         "Typ": "Type",
         "VehicleType": "Vehicle type"
-      }
+      },
+      "newCarNoFirstRegistration": "New car, no first registration needed"
     },
     "publishFailed": {
       "title": "Publishing failed",

@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Badge, OpenPointsBox, OpenPointsDone, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { LIVE_QUERY } from '../../../../api/queryClient'
@@ -15,6 +16,36 @@ import { isTradeInStockItem } from './tradeIn'
 import { useChannelPublishing } from './useChannelPublishing'
 import { useOpenPointsFold } from './useOpenPointsFold'
 import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
+
+interface ListingChip {
+  key: string
+  label: string
+  met: boolean
+}
+
+/**
+ * The «Nicht publiziert» chips (KAN-1265 PR 5): every check the listing makes, met or
+ * not, in the server's order (its unmet ones are exactly `blockingConditions`). A new
+ * car, which AutoScout24 takes without a first registration (no such check), says so
+ * where that check would stand, as the board does. A read without the checks (an older
+ * backend) shows the missing ones alone.
+ */
+function listingChips(t: TFunction, item: StockItemRead, listing: PublishingRead): ListingChip[] {
+  const checks = listing.listingChecks
+  if (checks == null || checks.length === 0) {
+    return listing.blockingConditions?.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: false })) ?? []
+  }
+  const chips: ListingChip[] = checks.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: c.met }))
+  if (item.condition === 'new' && !checks.some((c) => c.field === 'InvSetzJahr')) {
+    const after = chips.findIndex((c) => c.key === 'Kilometer')
+    chips.splice(after < 0 ? chips.length : after + 1, 0, {
+      key: 'newCarNoFirstRegistration',
+      label: t('stockDetail.openPoints.notPublished.newCarNoFirstRegistration'),
+      met: true,
+    })
+  }
+  return chips
+}
 
 export interface CarOpenPointsProps {
   item: StockItemRead
@@ -115,6 +146,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
         setPublishing(false)
       }
     }
+    const chips = listingChips(t, item, listing)
     const message = pressedEarly && blocking.length > 0
       ? t('stockDetail.openPoints.notPublished.notYet', { count: blocking.length, list: blocking.map((c) => blockingConditionLabel(t, c.field)).join(', ') })
       : publishError
@@ -123,17 +155,17 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       title: t('stockDetail.openPoints.notPublished.title'),
       content: (
         <>
-          {blocking.length > 0 && (
-            // The conditions in the board's words, translated (the marketplace's
-            // field is the key, ADR-062), the Publikation tab's sentence on hover.
-            // The met ones (✓) wait for the server to report them (KAN-1265 PR 4).
+          {chips.length > 0 && (
+            // The listing's checks in the board's words, translated (the marketplace's
+            // field is the key, ADR-062), in the server's order: ✓ met (green), ✗ missing
+            // (red, the Publikation tab's sentence on hover).
             <ul
               aria-label={t('stockDetail.openPoints.notPublished.conditions')}
               style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}
             >
-              {blocking.map((condition, index) => (
-                <li key={`${condition.field}-${index}`} title={blockingConditionText(t, condition.field)}>
-                  <Badge tone="destructive">{`✗ ${blockingConditionLabel(t, condition.field)}`}</Badge>
+              {chips.map((chip, index) => (
+                <li key={`${chip.key}-${index}`} title={chip.met ? undefined : blockingConditionText(t, chip.key)}>
+                  <Badge tone={chip.met ? 'success' : 'destructive'}>{`${chip.met ? '✓' : '✗'} ${chip.label}`}</Badge>
                 </li>
               ))}
             </ul>
