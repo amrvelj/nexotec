@@ -18604,11 +18604,8 @@ export interface components {
             channel: components["schemas"]["MarketplaceChannel"];
             /** Haendlerbemerkungen */
             haendlerbemerkungen: string | null;
-            /**
-             * Id
-             * Format: uuid
-             */
-            id: string;
+            /** Id */
+            id: string | null;
             /** Lastattemptedat */
             lastAttemptedAt: string | null;
             /** Lastpublishedat */
