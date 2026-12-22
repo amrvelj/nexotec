@@ -115,13 +115,7 @@ def _page(cursor: str | None) -> int:
     return int(cursor)
 
 
-def _variant_read(
-    variant: ModelVariant,
-    *,
-    tree_price: tuple[Decimal, int] | None = None,
-    browse_row: bool = False,
-    tree_end_year: int | None = None,
-) -> CatalogueVariantRead:
+def _variant_read(variant: ModelVariant, *, tree_price: tuple[Decimal, int] | None = None) -> CatalogueVariantRead:
     """`tree_price` (KAN-892; Anto, 2026-12-01): the brand tree's latest list
     price, shown where the stored variant has none yet — never stored, its
     net/gross flag unknown (`isNet` null) until the car is opened."""
@@ -134,11 +128,6 @@ def _variant_read(
         )
     elif tree_price is not None:
         price = CatalogueVariantPrice(amount=tree_price[0], year=tree_price[1], is_net=None)
-    # KAN-1257: a browse row shows the year its tree row ends — its own end, else its generation's
-    # (KAN-989) — as the grid filters and sorts it; any other read shows the stored variant's.
-    year_to = variant.model_year_to
-    if browse_row and year_to is None:
-        year_to = tree_end_year
     return CatalogueVariantRead(
         id=variant.id,
         brand_id=group.brand_id,
@@ -147,8 +136,8 @@ def _variant_read(
         model_group_name=group.name,
         variant_name=variant.name,
         model_year_from=variant.model_year_from,
-        model_year_to=year_to,
-        in_production=year_to is None,
+        model_year_to=variant.model_year_to,
+        in_production=variant.model_year_to is None,
         vehicle_kind=variant.vehicle_kind,
         fuel_type=variant.fuel_type,
         body_style=variant.body_style,
@@ -286,12 +275,7 @@ def browse_variants(
         current_only=current_only,
     )
     return CatalogueVariantPage(
-        items=[
-            _variant_read(
-                v, tree_price=result.tree_prices.get(v.id), browse_row=True, tree_end_year=result.tree_end_years.get(v.id)
-            )
-            for v in result.rows
-        ],
+        items=[_variant_read(v, tree_price=result.tree_prices.get(v.id)) for v in result.rows],
         next_cursor=str(result.next_page) if result.next_page is not None else None,
         total=result.total,
         total_is_estimate=False,
