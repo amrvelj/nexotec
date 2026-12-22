@@ -16,7 +16,9 @@ export function processBarScrollArea(footPx: number): Record<string, string> {
 }
 
 /** For a scroll area nested inside one that named its foot: custom properties inherit, so a
- * nested area without bottom padding says so (the overlay layer, an overview region). */
+ * nested area without bottom padding says so (the overlay layer, an overview region). A new scroll
+ * area inside the shell's `<main>` that hosts a process bar must spread this, or the bar sits
+ * below that area's visible bottom by the shell's foot. */
 export const PROCESS_BAR_NO_FOOT: Record<string, string> = processBarScrollArea(0);
 
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
