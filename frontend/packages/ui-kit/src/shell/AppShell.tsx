@@ -4,9 +4,13 @@ import { BreadcrumbProvider, type BreadcrumbSegment } from "./BreadcrumbContext"
 import { Sidebar, type SidebarProps } from "./Sidebar";
 import { Topbar, type TopbarProps } from "./Topbar";
 import { handleShortcutKey } from "./shortcuts";
+import { processBarScrollArea } from "../components/StickyActionFooter";
 import { ShortcutSheet, type ShortcutSheetLabels } from "./ShortcutSheet";
 
 const AUTO_COLLAPSE_BREAKPOINT = 1280;
+
+/** The free strip under every page, in px: `<main>`'s bottom padding. */
+const MAIN_FOOT = 60;
 
 export interface AppShellProps {
   sidebar: Omit<SidebarProps, "collapsed" | "onToggleCollapsed">;
@@ -136,7 +140,9 @@ export function AppShell({
             style={{
               flex: 1,
               overflowY: "auto",
-              padding: `${spacing.xl} ${spacing.xl} 60px`,
+              padding: `${spacing.xl} ${spacing.xl} ${MAIN_FOOT}px`,
+              // KAN-1293: a process bar in here sticks to the window's bottom, not to this foot's inner edge.
+              ...processBarScrollArea(MAIN_FOOT),
             }}
           >
             {children}

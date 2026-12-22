@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { layout } from "../tokens";
+import { PROCESS_BAR_NO_FOOT } from "../components/StickyActionFooter";
 
 /** The docked region's height: the viewport minus the topbar, minus the
  * optional notice strip AppShell publishes as `--shell-notice-height`
@@ -52,7 +53,8 @@ export function OverviewShellRegion({ header, actionBar, children }: OverviewShe
         }}
       >
         <div style={{ flexShrink: 0 }}>{actionBar}</div>
-        <div style={{ flex: 1, minHeight: 0, overflow: "auto" }}>{children}</div>
+        {/* KAN-1293: a scroll area of its own, with no bottom padding for a process bar to cross. */}
+        <div style={{ flex: 1, minHeight: 0, overflow: "auto", ...PROCESS_BAR_NO_FOOT }}>{children}</div>
       </div>
     </div>
   );
