@@ -31,7 +31,9 @@ class ListingTextUpdate(CamelModel):
 
 
 class PublishingRead(CamelModel):
-    id: uuid.UUID
+    # KAN-1285: None while the channel has no row yet — the GET writes
+    # nothing, and the row (with its id) is created by the first write.
+    id: uuid.UUID | None
     stock_item_id: uuid.UUID
     channel: MarketplaceChannel
     state: PublishingState

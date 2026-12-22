@@ -534,6 +534,9 @@ def create_stock_item(
         if configuration_vin_differs(configuration.vin, data.vin):
             raise configuration_vin_differs_error()
         configuration_label = configuration.label
+    # KAN-1292: the name the car is created with — its configuration's label,
+    # else the text sent — is never blank.
+    refuse_blank_vehicle_label(configuration_label if configuration_label is not None else data.vehicle_label)
     if data.vin is not None:
         _check_vin_not_in_stock(db, tenant_id=tenant_id, vin=data.vin)
     if data.configuration_id is not None:
@@ -571,9 +574,23 @@ def create_stock_item(
     return item
 
 
+def refuse_blank_vehicle_label(label: str | None) -> None:
+    """KAN-1292: a stock car always has a name. `vehicle_label` is NOT NULL,
+    and a blank or whitespace-only text is no name either: refused at the
+    write (create and PATCH), as the column refuses null."""
+
+    if label is None or not label.strip():
+        raise UnprocessableEntityError(
+            "A stock vehicle's name (vehicleLabel) must not be blank.",
+            details={"reason": "vehicle_label_blank", "field": "vehicleLabel"},
+        )
+
+
 def update_stock_item(db: Session, *, item: StockItem, data: StockItemUpdate, actor_id: uuid.UUID | None) -> StockItem:
     changes = data.model_dump(exclude_unset=True)
     price_rules.refuse_stock_prices_not_positive(changes)  # KAN-920: implausible is asked on screen, never refused
+    if "vehicle_label" in changes:
+        refuse_blank_vehicle_label(changes["vehicle_label"])  # KAN-1292
     # ADR-117 (2), KAN-556: a configured car's name is its configuration's
     # label and follows it; a PATCH may resend it unchanged, never set another.
     if (

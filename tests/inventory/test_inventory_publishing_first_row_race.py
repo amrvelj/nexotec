@@ -6,8 +6,8 @@ the second insert waited for the first and then hit
 In the shape of `tests/cross_context/test_if_match_row_locks.py`: a session inserts the row
 and saves it (as the first of two concurrent requests would), the real route
 sent from a thread is still blocked after 0.8 s, and once the holder commits
-the route takes the holder's row — a stale If-Match is refused (409), a GET
-returns that row. Never a 500, and one row."""
+the route takes the holder's row — a stale If-Match is refused (409). A GET
+writes nothing since KAN-1285, so it never waits for that insert. Never a 500, and one row."""
 
 import threading
 import time
@@ -99,11 +99,38 @@ def test_two_first_listing_text_patches_are_one_save_and_one_409(client, db_sess
 
 
 @_postgres_only_row_locks
-def test_a_first_get_beside_a_first_insert_returns_that_row(client, db_session, engine):
+def test_a_first_get_beside_a_first_insert_waits_for_nothing_and_writes_nothing(client, db_session, engine):
+    """KAN-1285: the GET no longer inserts the row, so it neither waits for a
+    concurrent first insert nor races it: it reads what is committed (no row
+    yet: not published, version 1) and the holder's row stays the only one."""
+
     tenant_id, item = _item_without_publishing_row(db_session)
     path = f"/v1/inventory/stock-items/{item.id}/publishing/autoscout24"
 
-    blocked, result, held_id, _ = _race(engine, tenant_id, item, lambda: client.get(path, headers=_headers(tenant_id)))
+    blocked, result, _, _ = _race(engine, tenant_id, item, lambda: client.get(path, headers=_headers(tenant_id)))
+
+    assert not blocked
+    response = result["response"]
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] is None
+    assert response.json()["state"] == "not_published"
+    assert response.json()["version"] == 1
+    assert _rows(db_session, item) == 1
+
+
+@_postgres_only_row_locks
+def test_a_first_unpublish_beside_a_first_insert_takes_that_row(client, db_session, engine):
+    """KAN-1285 moved the GET off `get_or_create_publishing`; publish and unpublish still create
+    the row on first use through it, without a lock. An unpublish of a channel that has no row
+    yet, sent while another session inserts it, waits for that insert and then takes the winner's
+    row (the savepoint's IntegrityError recovery, KAN-457): never a 500, and one row."""
+
+    tenant_id, item = _item_without_publishing_row(db_session)
+    path = f"/v1/inventory/stock-items/{item.id}/publishing/autoscout24/unpublish"
+
+    blocked, result, held_id, _ = _race(
+        engine, tenant_id, item, lambda: client.post(path, json={"confirm": True}, headers=_headers(tenant_id))
+    )
 
     assert blocked
     response = result["response"]

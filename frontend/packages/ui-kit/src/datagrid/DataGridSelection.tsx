@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, type ReactNode } from "react";
 import { slate, slate25, white } from "../tokens";
+import { PINNED_HEADING_Z } from "./DataGridHeader";
 
 /** The selection column of the DataGrid (KAN-591): its header and body cells and the row's
  * checkbox. Split out of `DataGrid.tsx` along this seam (KAN-617's size ratchet, KAN-1178). */
@@ -31,7 +32,7 @@ export const SelectHeaderCell = memo(function SelectHeaderCell({
       style={{
         position: "sticky",
         left: 0,
-        zIndex: 3,
+        zIndex: PINNED_HEADING_Z,
         width: SELECTION_COLUMN_WIDTH,
         flex: `0 0 ${SELECTION_COLUMN_WIDTH}px`,
         display: "flex",

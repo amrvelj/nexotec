@@ -351,6 +351,8 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-253 — «Verwendung aufheben».
       'valuation_not_used',
       'vehicle_label_follows_configuration',
+      // KAN-1292 — a stock car's name is never blank.
+      'vehicle_label_blank',
       'vehicle_left_stock',
       'vehicle_not_purchased',
       'vin_already_in_stock',

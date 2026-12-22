@@ -245,32 +245,55 @@ async function setValue(field: ReturnType<Page['getByLabel']>, value: string, ti
 }
 
 /** KAN-1255: the parts a native date or time field is drawn with, in the order the browser draws
- * them - read from Chromium's accessibility tree, where each part of `<input type="date">` or
- * `type="time"` is a spin button with its value (the parts sit in the browser's own closed shadow
- * tree, which no script reaches). `label` is the field's accessible name. A Swiss German field
- * gives `[20, 12, 2026]` for 20.12.2026 and `[1, 50]` for 01:50; a US one `[12, 20, 2026]` and
- * `[1, 50, 1]`, the last being AM/PM. */
-export async function nativeFieldParts(page: Page, label: string): Promise<number[]> {
+ * them. A Swiss German field gives `[20, 12, 2026]` for 20.12.2026 and `[1, 50]` for 01:50; a US one
+ * `[12, 20, 2026]` and `[1, 50, 'AM']`. A numeric part is a number, the AM/PM part its text.
+ *
+ * KAN-1298: the parts are read from the field's own drawing, the browser's user-agent shadow tree
+ * (each part an element whose `pseudo` is `-webkit-datetime-edit-<part>-field`, holding the text
+ * drawn), over the DevTools protocol's DOM domain with `pierce` - no page script reaches that tree.
+ * Until KAN-1298 they were read from the accessibility tree (`Accessibility.getFullAXTree`, a
+ * spin button per part). On drives.yml's runner (ubuntu-26.04, `npx playwright install chromium`)
+ * that tree held no spin buttons under the field - «no native date or time field named «Datum
+ * Beginn»» on every run since PR 619 - while the runner's own screenshot of the same page showed
+ * «20.12.2026» and «01:50», and a cloud session's Chromium of the same build gave them. The
+ * drawing is what a person sees, so it is what this proves. `label` is the field's accessible
+ * name (exact). */
+export async function nativeFieldParts(page: Page, label: string): Promise<(number | string)[]> {
+  // By its accessible name, as Playwright's role query computes it (a required field's «*» is
+  // aria-hidden and not part of it; the label's text is), and only a native date or time input.
+  const field = page
+    .getByRole('textbox', { name: label, exact: true })
+    .and(page.locator('input[type="date"], input[type="time"]'))
+  if ((await field.count()) === 0) throw new Error(`no native date or time field named «${label}» is on the page`)
+  const marker = `native-field-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  await field.first().evaluate((element, mark) => element.setAttribute('data-native-field-parts', mark), marker)
   const cdp = await page.context().newCDPSession(page)
   try {
-    const { nodes } = (await cdp.send('Accessibility.getFullAXTree')) as {
-      nodes: { nodeId: string; role?: { value?: string }; name?: { value?: string }; value?: { value?: unknown }; childIds?: string[] }[]
-    }
-    const byId = new Map(nodes.map((node) => [node.nodeId, node]))
-    const fields = nodes.filter((node) => node.name?.value === label && node.role?.value !== 'StaticText' && node.role?.value !== 'LabelText')
-    for (const field of fields) {
-      const parts: number[] = []
-      const walk = (id: string) => {
-        const node = byId.get(id)
-        if (!node) return
-        if (node.role?.value === 'spinbutton') parts.push(Number(node.value?.value))
-        for (const child of node.childIds ?? []) walk(child)
+    const { root } = (await cdp.send('DOM.getDocument', { depth: 0 })) as { root: { nodeId: number } }
+    const { nodeId } = (await cdp.send('DOM.querySelector', {
+      nodeId: root.nodeId,
+      selector: `[data-native-field-parts="${marker}"]`,
+    })) as { nodeId: number }
+    type DomNode = { nodeType: number; nodeValue?: string; attributes?: string[]; children?: DomNode[]; shadowRoots?: DomNode[] }
+    const { node } = (await cdp.send('DOM.describeNode', { nodeId, depth: -1, pierce: true })) as { node: DomNode }
+    const parts: (number | string)[] = []
+    const text = (item: DomNode): string =>
+      item.nodeType === 3 ? (item.nodeValue ?? '') : [...(item.shadowRoots ?? []), ...(item.children ?? [])].map(text).join('')
+    const walk = (item: DomNode) => {
+      const attributes = item.attributes ?? []
+      const pseudo = attributes[attributes.indexOf('pseudo') + 1]
+      if (attributes.includes('pseudo') && /^-webkit-datetime-edit-\w+-field$/.test(pseudo ?? '')) {
+        const drawn = text(item).trim()
+        parts.push(/^\d+$/.test(drawn) ? Number(drawn) : drawn)
+        return
       }
-      for (const child of field.childIds ?? []) walk(child)
-      if (parts.length > 0) return parts
+      for (const child of [...(item.shadowRoots ?? []), ...(item.children ?? [])]) walk(child)
     }
-    throw new Error(`no native date or time field named «${label}» is on the page`)
+    walk(node)
+    if (parts.length === 0) throw new Error(`the field «${label}» draws no date or time parts`)
+    return parts
   } finally {
     await cdp.detach()
+    await field.first().evaluate((element) => element.removeAttribute('data-native-field-parts'))
   }
 }
