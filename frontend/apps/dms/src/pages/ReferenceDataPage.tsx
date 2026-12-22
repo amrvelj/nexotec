@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
 import { Alert, Badge, Button, Card, Group, Select, Stack, Text, TextInput, Title, Tooltip } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CircleAlert, Check, Languages, Pencil, ShieldCheck } from 'lucide-react'
+import { Check, Languages, Pencil, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
   ColumnConfigPanel,
@@ -172,14 +172,18 @@ export function ReferenceDataPage() {
         header: '',
         cell: ({ row }) =>
           referenceRowLanguageErrors(row.original).size > 0 ? (
+            // ADR-377 (7), KAN-1304: calm cells — the missing language is said in words in the
+            // warning colour, in the row's own status cell; the row itself is never tinted.
             <Tooltip label={missingTip} position="left" withArrow>
-              <CircleAlert size={16} color={semantic.destructive.text} aria-label={missingTip} />
+              <Text span size="sm" c={semantic.warning.text}>
+                {t('referenceData.missingShort')}
+              </Text>
             </Tooltip>
           ) : (
             <Check size={16} color={semantic.success.text} aria-hidden="true" />
           ),
         meta: {
-          width: 64,
+          width: 150,
           columnLabel: t('referenceData.columns.status'),
           sortField: 'status',
           sortValue: (value) => referenceRowLanguageErrors(value).size,
@@ -312,7 +316,6 @@ export function ReferenceDataPage() {
             emptyState={{ icon: <Languages size={24} />, title: t('referenceData.empty'), description: '' }}
             emptyFilteredState={{ icon: <Languages size={24} />, title: t('referenceData.emptyFiltered'), description: '' }}
             rowActions={canWrite ? rowMenu : undefined}
-            rowTone={(value) => (referenceRowLanguageErrors(value).size > 0 ? 'destructive' : undefined)}
             columnLayout={columnLayout}
             onColumnLayoutChange={gridPrefs.setColumnLayout}
           />
