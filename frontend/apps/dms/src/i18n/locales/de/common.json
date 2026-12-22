@@ -55,7 +55,8 @@
     "automatic": {
       "auto": "Automatisch: so viele Spalten, wie auf den Bildschirm passen.",
       "own": "Eigene Auswahl. Die übrigen Spalten füllen weiter die freie Breite.",
-      "reset": "Wieder automatisch"
+      "reset": "Wieder automatisch",
+      "leftOut": "passt nicht"
     }
   },
   "gridToolbar": {
