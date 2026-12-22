@@ -506,3 +506,40 @@ def test_a_fraction_of_a_year_is_no_year_a_still_produced_version_reaches(grid):
     assert grid.names(f"&filter=productionTo:equals:{year}.5") == []
     assert grid.names(f"&filter=productionTo:between:{year}.2,{year}.8") == []
     assert grid.names(f"&filter=productionTo:between:{year}.2,{year + 1}") == [BASIS, QUATTRO]
+
+
+def _startless_tree() -> dict:
+    """«Ohne» is a model with no first year, its version with no start of its own; «Mit» has both."""
+
+    return fix.tree_body(fix.tree_brand(models=[
+        {"model": "Ohne", "modelFr": None, "modelGroupKey": "104992", "productionYearFrom": "0000",
+         "productionYearTo": "0000", "versions": [_v("01919003", "Ohne 1.0", productionFrom="000000", productionTo="000000")]},
+        {"model": "Mit", "modelFr": None, "modelGroupKey": "104993", "productionYearFrom": "2018",
+         "productionYearTo": "0000", "versions": [_v("01919004", "Mit 1.4", productionFrom="201806", productionTo="202212")]},
+    ]))
+
+
+def test_baujahr_von_offers_nur_leere_and_baujahr_bis_says_why_it_does_not(client, db_session, monkeypatch):
+    """KAN-1288 (ADR-377 (2), KAN-1287): «Baujahr von» can be empty — neither the version nor its model
+    names a start — and offers «Nur leere». «Baujahr bis» does not: its empty end is «Laufend», which
+    «Nur aktuelle Modelle» already lists (KAN-1257)."""
+
+    s = _connected(db_session, monkeypatch, FakeAutoi(api_bodies={TREE_PATH: _startless_tree()}))
+    headers = _bearer(s.connection.tenant_id, s.user.id)
+
+    def get(query: str):
+        return client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=record{query}", headers=headers)
+
+    fields = {f["field"]: f for f in client.get("/v1/catalogue/variants/grid-schema", headers=headers).json()["fields"]}
+    assert "isEmpty" in fields["productionFrom"]["operators"]
+    assert "isEmpty" not in fields["productionTo"]["operators"]
+    assert set(fields["productionTo"]["operators"]) == {"equals", "greaterThan", "lessThan", "atLeast", "atMost", "between"}
+
+    answer = get("&filter=productionFrom:isEmpty")
+    assert answer.status_code == 200, answer.text
+    assert [v["variantName"] for v in answer.json()["items"]] == ["Ohne 1.0"]
+    assert answer.json()["items"][0]["modelYearFrom"] is None, "the cell shows no year"
+
+    refused = get("&filter=productionTo:isEmpty")
+    assert refused.status_code == 422
+    assert refused.json()["error"]["details"]["reason"] == "operator_not_allowed"

@@ -22,9 +22,10 @@ vi.mock("@tanstack/react-virtual", () => ({
   },
 }));
 
-// KAN-516 — the administration lists moved onto the grid keep what their
-// tables showed: a list named by its screen (a standard-text category), and
-// a reference value missing a language tinted as a whole row.
+// KAN-516 — a list named by its screen (a standard-text category).
+// KAN-1304 — calm rows (ADR-377 (7)): the kit tints no row. KAN-516's `rowTone`
+// (a reference value missing a language on the destructive surface) is gone; the
+// row says so in words in its own status cell.
 
 interface Row {
   id: string;
@@ -33,7 +34,7 @@ interface Row {
 
 const columns: GridColumnDef<Row>[] = [{ id: "id", header: "CODE", cell: ({ row }) => row.original.id }];
 
-function renderGrid(props: { ariaLabel?: string; rowTone?: (row: Row) => "destructive" | undefined }) {
+function renderGrid(props: { ariaLabel?: string; [extra: string]: unknown }) {
   render(
     <MantineProvider theme={testTheme}>
       <DataGrid<Row>
@@ -63,21 +64,19 @@ function renderGrid(props: { ariaLabel?: string; rowTone?: (row: Row) => "destru
 
 const rowOf = (text: string) => screen.getByText(text).closest('[role="row"]') as HTMLElement;
 
-describe("DataGrid — accessible name and row tone (KAN-516)", () => {
+describe("DataGrid — accessible name and calm rows", () => {
   it("names the table with the caller's label", () => {
     renderGrid({ ariaLabel: "Documents" });
     const table = screen.getByRole("table", { name: "Documents" });
     expect(within(table).getByText("petrol")).toBeInTheDocument();
   });
 
-  it("tints only the rows the caller marks, with the semantic surface", () => {
-    renderGrid({ rowTone: (row) => (row.complete ? undefined : "destructive") });
-    expect(rowOf("petrol").style.backgroundColor).toBe(semantic.destructive.surface);
-    expect(rowOf("diesel").style.backgroundColor).toBe("");
-  });
-
-  it("tints nothing without a rowTone", () => {
-    renderGrid({});
-    expect(rowOf("petrol").style.backgroundColor).toBe("");
+  it("tints no row, whatever a caller passes (ADR-377 (7))", () => {
+    // The removed prop, passed as an old caller would: the kit no longer reads it.
+    renderGrid({ rowTone: (row: Row) => (row.complete ? undefined : "destructive") });
+    for (const code of ["petrol", "diesel"]) {
+      expect(rowOf(code).style.backgroundColor).toBe("");
+      expect(rowOf(code).style.backgroundColor).not.toBe(semantic.destructive.surface);
+    }
   });
 });
