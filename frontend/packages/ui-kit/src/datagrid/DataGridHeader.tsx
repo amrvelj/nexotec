@@ -3,7 +3,7 @@ import { Popover } from "@mantine/core";
 import { ChevronDown, ChevronsUpDown, ChevronUp, ListFilter } from "lucide-react";
 import { purple, slate, slate25, spacing } from "../tokens";
 import { cycleSort } from "./sorting";
-import type { SortSpec } from "./types";
+import { columnFlex, type SortSpec } from "./types";
 
 // A grid's column headings (`DataGrid`): sorting, the measured minimum (KAN-1158), resizing and the
 // filter sign (KAN-1204). Split from DataGrid.tsx along this seam (KAN-617).
@@ -51,6 +51,7 @@ export const HeaderCell = memo(function HeaderCell({
   pinnedEdge,
   align,
   width,
+  grow,
   minWidth,
   minVar,
   minFloor,
@@ -72,6 +73,8 @@ export const HeaderCell = memo(function HeaderCell({
   pinnedEdge?: "left" | "right";
   align?: "left" | "right";
   width?: number;
+  /** A sized column that shares the spare width (`GridColumnMeta.grow`). */
+  grow?: boolean;
   /** An unsized column's minimum (KAN-578): its `minVar`, the floor until measured. */
   minWidth: string;
   /** Where the header writes the width the label and sort indicator need,
@@ -154,7 +157,7 @@ export const HeaderCell = memo(function HeaderCell({
         right: pinned === "right" ? 0 : undefined,
         zIndex: pinned ? PINNED_HEADING_Z : undefined,
         width: width ?? "1%",
-        flex: width ? `0 0 ${width}px` : "1 1 0",
+        flex: columnFlex(width, grow),
         minWidth: width ?? minWidth,
         textAlign: align ?? "left",
         padding: `${spacing.sm} ${spacing.md}`,
@@ -215,7 +218,7 @@ export const HeaderCell = memo(function HeaderCell({
           side={align === "right" ? "left" : "right"}
         />
       )}
-      {onResize && <ResizeHandle onResizeEnd={(resized) => onResize(columnId, resized)} />}
+      {onResize && <ResizeHandle basis={grow ? width : undefined} onResizeEnd={(resized) => onResize(columnId, resized)} />}
     </div>
   );
 });
@@ -310,12 +313,15 @@ function writeLength(headerCell: HTMLElement, name: string, pixels: number) {
   if (table && table.style.getPropertyValue(name) !== value) table.style.setProperty(name, value);
 }
 
-function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void }) {
+/** `basis`: a growing column's own width (`meta.grow`). Its drag moves that width, never the grown
+ * one on screen: stored, a screen's spare width would stay in the user's layout on every screen
+ * (ADR-060; review of KAN-1204 PR 4a). */
+function ResizeHandle({ basis, onResizeEnd }: { basis?: number; onResizeEnd: (width: number) => void }) {
   const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation(); // never trigger the header's own sort click
     const headerEl = event.currentTarget.parentElement;
-    const startWidth = headerEl?.getBoundingClientRect().width ?? 120;
+    const startWidth = basis ?? headerEl?.getBoundingClientRect().width ?? 120;
     const startX = event.clientX;
     let currentWidth = startWidth;
 

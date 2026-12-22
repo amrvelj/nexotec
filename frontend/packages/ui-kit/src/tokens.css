@@ -137,8 +137,9 @@ html[data-density="compact"] {
 html[data-density="default"] {
   --row-h: 40px;  --cell-pad-y: 9px;  --cell-pad-x: 14px;
 }
+/* Rows are one line at two heights (ADR-377 (6)): a stored «comfortable» is the default height. */
 html[data-density="comfortable"] {
-  --row-h: 56px;  --cell-pad-y: 14px; --cell-pad-x: 14px;
+  --row-h: 40px;  --cell-pad-y: 9px;  --cell-pad-x: 14px;
 }
 
 /* prefers-reduced-motion: transitions drop to 0ms, sidebar snaps. */
