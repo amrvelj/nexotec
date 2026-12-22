@@ -254,7 +254,7 @@ async function setValue(field: ReturnType<Page['getByLabel']>, value: string, ti
  * Until KAN-1298 they were read from the accessibility tree (`Accessibility.getFullAXTree`, a
  * spin button per part). On drives.yml's runner (ubuntu-26.04, `npx playwright install chromium`)
  * that tree held no spin buttons under the field - «no native date or time field named «Datum
- * Beginn»» on every run since PR #619 - while the runner's own screenshot of the same page showed
+ * Beginn»» on every run since PR 619 - while the runner's own screenshot of the same page showed
  * «20.12.2026» and «01:50», and a cloud session's Chromium of the same build gave them. The
  * drawing is what a person sees, so it is what this proves. `label` is the field's accessible
  * name (exact). */

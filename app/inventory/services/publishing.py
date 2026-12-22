@@ -108,7 +108,8 @@ def _get_or_create(
     db: Session, item: StockItem, channel: MarketplaceChannel, stmt: Select[tuple[StockItemPublishing]]
 ) -> StockItemPublishing:
     """The channel's row, inserted on first use. Two first users (two first
-    GETs, two first PATCHes, a publish beside either) both miss the row and
+    PATCHes, a publish or an unpublish beside either; since KAN-1285 a GET
+    inserts nothing) both miss the row and
     both insert it: the second insert waits for the first and then violates
     `uq_stock_item_publishing_stock_item_id_channel` (KAN-457). The savepoint
     keeps the caller's transaction alive through that, and the re-read then

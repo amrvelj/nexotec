@@ -116,3 +116,25 @@ def test_a_first_get_beside_a_first_insert_waits_for_nothing_and_writes_nothing(
     assert response.json()["state"] == "not_published"
     assert response.json()["version"] == 1
     assert _rows(db_session, item) == 1
+
+
+@_postgres_only_row_locks
+def test_a_first_unpublish_beside_a_first_insert_takes_that_row(client, db_session, engine):
+    """KAN-1285 moved the GET off `get_or_create_publishing`; publish and unpublish still create
+    the row on first use through it, without a lock. An unpublish of a channel that has no row
+    yet, sent while another session inserts it, waits for that insert and then takes the winner's
+    row (the savepoint's IntegrityError recovery, KAN-457): never a 500, and one row."""
+
+    tenant_id, item = _item_without_publishing_row(db_session)
+    path = f"/v1/inventory/stock-items/{item.id}/publishing/autoscout24/unpublish"
+
+    blocked, result, held_id, _ = _race(
+        engine, tenant_id, item, lambda: client.post(path, json={"confirm": True}, headers=_headers(tenant_id))
+    )
+
+    assert blocked
+    response = result["response"]
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == str(held_id)
+    assert response.json()["zusatztitel"] == "Anna's title"
+    assert _rows(db_session, item) == 1

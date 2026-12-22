@@ -33,7 +33,7 @@ export interface DealSaveQueue<D> {
  * `pending` replaces KAN-288's in-flight counter on the contract page:
  * Confirm waits while it is above zero.
  */
-export function useDealSaveQueue<D extends { id: string; version: number }>(
+export function useDealSaveQueue<D extends { id: string | null; version: number }>(
   getDeal: () => D | undefined,
   onSaved: (deal: D) => void
 ): DealSaveQueue<D> {
@@ -53,8 +53,11 @@ export function useDealSaveQueue<D extends { id: string; version: number }>(
       // A refetch that left before the last save landed can put an older
       // copy back in the cache; never send a version below the one the
       // server last returned to us for this deal.
+      // KAN-1285: a record read before its first write has no id yet (a car's publishing row,
+      // created by its first save): such a copy is this record before that save, never another.
       const last = lastSaved.current
-      const current = last && last.id === cached.id && last.version > cached.version ? last : cached
+      const sameRecord = last !== undefined && (cached.id === null || last.id === cached.id)
+      const current = last && sameRecord && last.version > cached.version ? last : cached
       const updated = await send(current)
       lastSaved.current = updated
       onSavedRef.current(updated)
