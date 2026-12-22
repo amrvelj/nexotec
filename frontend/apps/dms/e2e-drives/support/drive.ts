@@ -256,10 +256,14 @@ async function setValue(field: ReturnType<Page['getByLabel']>, value: string, ti
  * that tree held no spin buttons under the field - «no native date or time field named «Datum
  * Beginn»» on every run since PR #619 - while the runner's own screenshot of the same page showed
  * «20.12.2026» and «01:50», and a cloud session's Chromium of the same build gave them. The
- * drawing is what a person sees, so it is what this proves. `label` is the field's label (exact),
- * as `getByLabel` finds it. */
+ * drawing is what a person sees, so it is what this proves. `label` is the field's accessible
+ * name (exact). */
 export async function nativeFieldParts(page: Page, label: string): Promise<(number | string)[]> {
-  const field = page.getByLabel(label, { exact: true }).and(page.locator('input[type="date"], input[type="time"]'))
+  // By its accessible name, as Playwright's role query computes it (a required field's «*» is
+  // aria-hidden and not part of it; the label's text is), and only a native date or time input.
+  const field = page
+    .getByRole('textbox', { name: label, exact: true })
+    .and(page.locator('input[type="date"], input[type="time"]'))
   if ((await field.count()) === 0) throw new Error(`no native date or time field named «${label}» is on the page`)
   const marker = `native-field-${Date.now()}-${Math.random().toString(36).slice(2)}`
   await field.first().evaluate((element, mark) => element.setAttribute('data-native-field-parts', mark), marker)
