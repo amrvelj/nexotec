@@ -4,6 +4,7 @@ import { radius, shadow, slate, spacing, white, zIndex } from "../tokens";
 import { closeAllEntries, popEntry, pushEntry } from "./overlayStack";
 import { escapeBelongsToAPopupInside } from "./escapeOwnership";
 import { initialFocusTarget } from "./initialFocus";
+import { PROCESS_BAR_NO_FOOT } from "../components/StickyActionFooter";
 
 /** The layer's close button: its distance from the corner and its size, in px. */
 const CLOSE_BUTTON_INSET = 16;
@@ -225,6 +226,8 @@ export function OverlayProvider({
             zIndex: zIndex.overlay + index,
             backgroundColor: white,
             overflow: "auto",
+            // KAN-1293: a scroll area of its own, with no bottom padding for a process bar to cross.
+            ...PROCESS_BAR_NO_FOOT,
           }}
         >
           {/* Same fixed-corner convention as PresentMode's own exit

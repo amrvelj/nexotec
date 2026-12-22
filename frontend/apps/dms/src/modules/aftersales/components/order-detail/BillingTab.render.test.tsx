@@ -121,6 +121,26 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  // KAN-1300 (nightly staging run, 2026-12-22): the tab's «Rechnungsbereit» had no variant and so was
+  // filled like the header's due step — two buttons claimed to be the next step. It is outlined, as
+  // «Qualitätskontrolle» is on «Arbeit & Zeit»; it keeps its place and test id and stays pressable
+  // (the test above presses it with a stop open).
+  it('on «Verrechnung» the one filled step button is the header\'s; the tab\'s «Rechnungsbereit» is outlined', async () => {
+    renderTab(billing({ stops: [{ reason: 'service_order_billing_time_not_chosen', message: 'x', jobIds: [], positionIds: ['pos-1'] }] }))
+
+    const confirm = await screen.findByTestId('billing-confirm')
+    expect(confirm).toHaveAttribute('data-variant', 'default')
+    expect(confirm).toBeEnabled()
+    // Still says what is missing, above it.
+    expect(screen.getByTestId('billing-stops')).toBeInTheDocument()
+
+    const filled = screen.getAllByRole('button').filter((b) => b.getAttribute('data-variant') === 'filled')
+    expect(filled).toHaveLength(1)
+    // The header's due step (this order's car is not here yet: «Fahrzeug ist da»), not a button of the tab.
+    expect(filled[0]).toHaveAccessibleName(t('serviceOrder.arrival.title'))
+    expect(screen.getByTestId('billing-tab')).not.toContainElement(filled[0])
+  })
+
   it('a typed time without minutes says so beside the field and sends nothing', async () => {
     const backend = renderTab(billing())
     const user = userEvent.setup()
