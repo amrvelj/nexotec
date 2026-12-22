@@ -42,7 +42,8 @@ from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.models.stock_item_publishing import StockItemMedia
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.schemas.publishing import BlockingCondition
-from app.inventory.services.listing_conditions import compute_blocking_conditions
+from app.inventory.services.listing_conditions import Check, unmet
+from app.inventory.services.listing_conditions import listing_checks as any_listing_checks
 from app.inventory.services.stock_item_events import stock_item_event
 from app.platform.public import publishing_profile_missing_items
 
@@ -136,19 +137,24 @@ def _state(db: Session, item: StockItem, row: StockItemWebsiteListing) -> None:
     )
 
 
-def blocking_conditions(db: Session, item: StockItem) -> list[BlockingCondition]:
-    conditions = list(compute_blocking_conditions(db, item))
+def listing_checks(db: Session, item: StockItem) -> list[Check]:
+    """KAN-1265 PR 5: every check listing the car on the website makes: what
+    any listing needs, then the website's own — the car still in stock and
+    the publishing profile's items. Both apply only while they fail: a car
+    that left stock has no page to show, and platform names only the
+    profile's missing items (`publishing_profile_missing_items`), never the
+    ones already set."""
+
+    checks = list(any_listing_checks(db, item))
     if item.left_stock_at is not None:
-        conditions.append(BlockingCondition(field="Lagerstatus", message="left_stock", code="vehicle_left_stock"))
+        checks.append(Check("Lagerstatus", "left_stock", met=False, code="vehicle_left_stock"))
     for missing in publishing_profile_missing_items(db, dealership_id=item.tenant_id, channel="website"):
-        conditions.append(
-            BlockingCondition(
-                field="publishingProfile",
-                message=missing.location_name or "",
-                code=missing.code,
-            )
-        )
-    return conditions
+        checks.append(Check("publishingProfile", missing.location_name or "", met=False, code=missing.code))
+    return checks
+
+
+def blocking_conditions(db: Session, item: StockItem) -> list[BlockingCondition]:
+    return unmet(listing_checks(db, item))
 
 
 def list_on_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | None) -> StockItemWebsiteListing:

@@ -14637,6 +14637,21 @@ export interface components {
             authorizeUrl: string;
         };
         /**
+         * ListingCheck
+         * @description KAN-1265 PR 5: one condition the listing needs, met or not — the car
+         *     page's ✓/✗ chip. `field` (and `code`) are the BlockingCondition's own
+         *     keys; the unmet checks are exactly the read's `blocking_conditions`, in
+         *     the same order.
+         */
+        ListingCheck: {
+            /** Code */
+            code?: string | null;
+            /** Field */
+            field: string;
+            /** Met */
+            met: boolean;
+        };
+        /**
          * ListingTextSuggestionRead
          * @description A suggestion only: nothing was stored or published. The user takes it
          *     into the description and edits it.
@@ -18634,6 +18649,8 @@ export interface components {
             lastPublishedAt: string | null;
             /** Lasttransmissionerror */
             lastTransmissionError: string | null;
+            /** Listingchecks */
+            listingChecks?: components["schemas"]["ListingCheck"][];
             /** Pdfdocumentref */
             pdfDocumentRef: string | null;
             state: components["schemas"]["PublishingState"];
@@ -23228,6 +23245,8 @@ export interface components {
             isListed: boolean;
             /** Listedat */
             listedAt: string | null;
+            /** Listingchecks */
+            listingChecks?: components["schemas"]["ListingCheck"][];
             /**
              * Stockitemid
              * Format: uuid

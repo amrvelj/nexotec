@@ -424,7 +424,8 @@
         "Marke": "Marque",
         "Typ": "Type",
         "VehicleType": "Genre de véhicule"
-      }
+      },
+      "newCarNoFirstRegistration": "Véhicule neuf, pas de première mise en circulation nécessaire"
     },
     "publishFailed": {
       "title": "Échec de la publication",

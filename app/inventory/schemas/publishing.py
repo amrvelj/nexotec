@@ -21,6 +21,17 @@ class BlockingCondition(CamelModel):
     code: str | None = None
 
 
+class ListingCheck(CamelModel):
+    """KAN-1265 PR 5: one condition the listing needs, met or not — the car
+    page's ✓/✗ chip. `field` (and `code`) are the BlockingCondition's own
+    keys; the unmet checks are exactly the read's `blocking_conditions`, in
+    the same order."""
+
+    field: str
+    met: bool
+    code: str | None = None
+
+
 class ListingTextUpdate(CamelModel):
     zusatztitel: str | None = None
     bemerkungen: str | None = None
@@ -48,6 +59,7 @@ class PublishingRead(CamelModel):
     last_transmission_error: str | None
     last_attempted_at: dt.datetime | None
     blocking_conditions: list[BlockingCondition] = Field(default_factory=list)
+    listing_checks: list[ListingCheck] = Field(default_factory=list)
     version: int
 
 
@@ -57,6 +69,7 @@ class WebsiteListingRead(CamelModel):
     listed_at: dt.datetime | None
     unlisted_at: dt.datetime | None
     blocking_conditions: list[BlockingCondition] = Field(default_factory=list)
+    listing_checks: list[ListingCheck] = Field(default_factory=list)
     version: int
 
 

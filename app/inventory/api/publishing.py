@@ -35,6 +35,8 @@ from app.inventory.services import listing_suggestion
 from app.inventory.services import publishing as publishing_service
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services import website_listing as website_listing_service
+from app.inventory.services.listing_conditions import unmet
+from app.inventory.services.listing_identity import marketplace_listing_checks
 from app.vehicle.public import get_vehicle_equipment
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
@@ -46,8 +48,11 @@ router = APIRouter(tags=["inventory"], route_class=IdempotentRoute, dependencies
 def _publishing_read(db: Session, item: StockItem, row: StockItemPublishing) -> PublishingRead:
     base = PublishingRead.model_validate(row, from_attributes=True)
     # KAN-925: per channel — a channel may refuse what another takes.
-    conditions = publishing_service.marketplace_blocking_conditions(db, item, row.channel)
-    return base.model_copy(update={"blocking_conditions": conditions})
+    # KAN-1265 PR 5: one computation, so the blocking list is exactly the unmet checks.
+    checks = marketplace_listing_checks(db, item, row.channel)
+    return base.model_copy(
+        update={"blocking_conditions": unmet(checks), "listing_checks": [check.as_read() for check in checks]}
+    )
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/publishing/{channel}", response_model=PublishingRead)
@@ -208,12 +213,14 @@ def remove_media(
 
 def _website_read(db: Session, item: StockItem) -> WebsiteListingRead:
     row = website_listing_service.read_listing(db, item)
+    checks = website_listing_service.listing_checks(db, item)
     return WebsiteListingRead(
         stock_item_id=item.id,
         is_listed=row.is_listed,
         listed_at=row.listed_at,
         unlisted_at=row.unlisted_at,
-        blocking_conditions=website_listing_service.blocking_conditions(db, item),
+        blocking_conditions=unmet(checks),
+        listing_checks=[check.as_read() for check in checks],
         version=row.version,
     )
 
