@@ -55,7 +55,8 @@
     "automatic": {
       "auto": "Automatic: as many columns as fit the screen.",
       "own": "Your own choice. The other columns still fill the free width.",
-      "reset": "Automatic again"
+      "reset": "Automatic again",
+      "leftOut": "doesn't fit"
     }
   },
   "gridToolbar": {
