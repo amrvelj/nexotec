@@ -8,6 +8,7 @@
   "required": "Campo obbligatorio",
   "missingTip": "Questa riga non può essere salvata finché manca una lingua.",
   "missingTipReadOnly": "In questa riga manca una lingua.",
+  "missingShort": "Lingua mancante",
   "readOnly": "Nexotec gestisce questi elenchi per tutte le aziende. Può consultarli qui, ma non modificarli.",
   "maintainedBy": "Gestito da Nexotec",
   "columns": {

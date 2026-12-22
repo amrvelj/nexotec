@@ -8,6 +8,7 @@
   "required": "Required",
   "missingTip": "This row cannot be saved while a language is missing.",
   "missingTipReadOnly": "A language is missing in this row.",
+  "missingShort": "Language missing",
   "readOnly": "Nexotec maintains these lists for every business. You can view them here, but not change them.",
   "maintainedBy": "Maintained by Nexotec",
   "columns": {
