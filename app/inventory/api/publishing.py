@@ -17,6 +17,7 @@ from app.core.permissions import (
     require_write,
 )
 from app.db import get_db
+from app.inventory.api.stock_item_read import stock_item_read
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import MarketplaceChannel, StockItemPublishing
 from app.inventory.schemas.publishing import (
@@ -31,7 +32,8 @@ from app.inventory.schemas.publishing import (
     UnpublishRequest,
     WebsiteListingRead,
 )
-from app.inventory.services import listing_suggestion
+from app.inventory.schemas.stock_item import StockItemRead
+from app.inventory.services import listing_suggestion, not_for_listing
 from app.inventory.services import publishing as publishing_service
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services import website_listing as website_listing_service
@@ -265,3 +267,48 @@ def unpublish_from_website(
     check_version(website_listing_service.read_listing(db, item).version, if_match, entity_name="WebsiteListing")
     website_listing_service.unlist_from_website(db, item=item, actor_id=principal.user_id)
     return _website_read(db, item)
+
+
+# --- «Nicht inserieren» (KAN-1265 PR 5) ----------------------------------------------------------
+
+
+@router.post(
+    "/inventory/stock-items/{stock_item_id}/not-for-listing",
+    response_model=StockItemRead,
+    description=(
+        "KAN-1265 PR 5 «Nicht inserieren» (Anto, 22.12.2026): one choice per car covering every listing "
+        "(AutoScout24 and the Betrieb's website); publishing the car on any channel clears it. If-Match on the "
+        "stock item. 409 `not_for_listing_while_listed` (`details.channels`) while the car is on a listing. "
+        "A car already marked is answered as it stands."
+    ),
+)
+def mark_not_for_listing(
+    stock_item_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("marketplace_publishing")),
+    db: Session = Depends(get_db),
+):
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    check_version(item.version, if_match, entity_name="StockItem")
+    item = not_for_listing.mark_not_for_listing(db, item=item, actor_id=principal.user_id)
+    return stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.delete(
+    "/inventory/stock-items/{stock_item_id}/not-for-listing",
+    response_model=StockItemRead,
+    description=(
+        "KAN-1265 PR 5 «Rückgängig»: the car may be listed again. If-Match on the stock item; answers the car "
+        "(200). A car not marked is answered as it stands."
+    ),
+)
+def undo_not_for_listing(
+    stock_item_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("marketplace_publishing")),
+    db: Session = Depends(get_db),
+):
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    check_version(item.version, if_match, entity_name="StockItem")
+    item = not_for_listing.undo_not_for_listing(db, item=item, actor_id=principal.user_id)
+    return stock_item_read(db, item, group_id=principal.group_id)

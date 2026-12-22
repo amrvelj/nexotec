@@ -55,6 +55,9 @@ EXPECTED_CAPABILITY: dict[tuple[str, str], str] = {
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/media"): "marketplace_publishing",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/media/reorder"): "marketplace_publishing",
     ("DELETE", "/v1/inventory/stock-items/{stock_item_id}/media/{media_id}"): "marketplace_publishing",
+    # KAN-1265 PR 5: «Nicht inserieren» and its undo, on the publishing row.
+    ("POST", "/v1/inventory/stock-items/{stock_item_id}/not-for-listing"): "marketplace_publishing",
+    ("DELETE", "/v1/inventory/stock-items/{stock_item_id}/not-for-listing"): "marketplace_publishing",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/reservations"): "stock_reservation",
     ("POST", "/v1/inventory/reservations/{reservation_id}/release"): "stock_reservation",
 }

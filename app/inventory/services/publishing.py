@@ -30,7 +30,7 @@ from app.inventory.models.stock_item_publishing import (
     TransmissionStatus,
 )
 from app.inventory.schemas.publishing import ListingTextUpdate
-from app.inventory.services import website_listing
+from app.inventory.services import not_for_listing, website_listing
 from app.inventory.services.listing_conditions import compute_blocking_conditions
 from app.inventory.services.listing_identity import marketplace_blocking_conditions
 from app.inventory.services.stock_item_events import stock_item_event
@@ -208,6 +208,8 @@ def publish(
     row.last_published_at = utcnow()
     row.updated_by = actor_id
     row.version += 1
+    # KAN-1265 PR 5 (Anto, 22.12.2026): publishing withdraws «Nicht inserieren», audited, here.
+    not_for_listing.clear_by_publishing(db, item=item, channel=channel.value, actor_id=actor_id)
     db.flush()
 
     publish_event(

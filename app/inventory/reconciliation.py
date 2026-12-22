@@ -28,7 +28,12 @@ from app.inventory.models.stock_item_publishing import PublishingState, StockIte
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.services.feed_window import CAP as FEED_WINDOW_CAP
 from app.inventory.services.feed_window import OVERDUE as FEED_OVERDUE
-from app.platform.public import actor_reference_checks, dealership_reference_check, location_reference_check
+from app.platform.public import (
+    actor_reference_checks,
+    dealership_reference_check,
+    location_reference_check,
+    user_reference_check,
+)
 from app.sales.public import contract_differs_from_projection, contract_reference_check, unprojected_contract_check
 from app.valuation.public import valuation_final_offer_differs, valuation_reference_check
 from app.vehicle.public import (
@@ -354,6 +359,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_model=StockItem,
         source_row_id_column=StockItem.id,
         where=lambda: valuation_final_offer_differs(StockItem.valuation_ref_id, amount=StockItem.valuation_ref_amount),
+    ),
+    user_reference_check(
+        # KAN-1265 PR 5: who chose «Nicht inserieren»; null while the car is not marked.
+        label="stock_item.not_for_listing_by -> user.id",
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        source_fk_column=StockItem.not_for_listing_by,
+        nullable=True,
     ),
     *actor_reference_checks(*ACTOR_TABLES),
 ]

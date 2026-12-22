@@ -411,6 +411,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
         onOpenPublishing={() => setActiveTab('publishing')}
         canPublish={canPublish}
+        onReload={reload}
         createOffer={
           !embedded && salesEntitled && rowMenu.alternative
             ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating !== null }

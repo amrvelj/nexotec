@@ -366,6 +366,7 @@
       "notBought": "Pas acheté"
     },
     "listedSince": "Sur AutoScout24 depuis le {{date}}",
+    "notForListing": "Ne sera pas mis en annonce",
     "facts": {
       "firstRegistration": "1re mise en circulation",
       "newCar": "Véhicule neuf",
@@ -428,6 +429,14 @@
         "VehicleType": "Genre de véhicule"
       },
       "newCarNoFirstRegistration": "Véhicule neuf, pas de première mise en circulation nécessaire"
+    },
+    "notForListing": {
+      "mark": "Ne pas mettre en annonce",
+      "line": "Ne sera pas mis en annonce ({{name}}, {{when}}).",
+      "lineNoName": "Ne sera pas mis en annonce ({{when}}).",
+      "today": "aujourd'hui",
+      "undo": "Annuler",
+      "failed": "Le choix n'a pas pu être enregistré."
     },
     "publishFailed": {
       "title": "Échec de la publication",

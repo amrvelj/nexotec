@@ -41,6 +41,7 @@ from app.inventory.models.stock_item import ReservationState, StockItem
 from app.inventory.models.stock_item_publishing import StockItemMedia
 from app.inventory.models.website_listing import StockItemWebsiteListing
 from app.inventory.schemas.publishing import BlockingCondition
+from app.inventory.services import not_for_listing
 from app.inventory.services.listing_conditions import Check, unmet
 from app.inventory.services.listing_conditions import listing_checks as any_listing_checks
 from app.inventory.services.stock_item_events import stock_item_event
@@ -176,6 +177,8 @@ def list_on_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | None)
         row.listed_at = utcnow()
     row.updated_by = actor_id
     row.version += 1
+    # KAN-1265 PR 5 (Anto, 22.12.2026): listing the car withdraws «Nicht inserieren», audited, here.
+    not_for_listing.clear_by_publishing(db, item=item, channel=not_for_listing.WEBSITE_CHANNEL, actor_id=actor_id)
     _state(db, item, row)
     db.commit()
     db.refresh(row)

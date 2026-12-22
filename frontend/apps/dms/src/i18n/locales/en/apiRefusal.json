@@ -7,5 +7,8 @@
     "iban": "IBAN: enter a valid IBAN – country code, two check digits and account number, e.g. CH93 0076 2011 6238 5295 7 (a Swiss IBAN has 21 characters).",
     "emailAddress": "Email address: enter a complete address with @ and a domain, e.g. name@example.ch.",
     "phoneE164": "Phone number: enter the whole number with its area code, e.g. 079 123 45 67 – 7 to 15 digits with the country code."
+  },
+  "channel": {
+    "website": "Own website"
   }
 }

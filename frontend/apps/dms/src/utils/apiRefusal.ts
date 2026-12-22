@@ -496,6 +496,8 @@ const REASON_KEYS: Record<string, string> = {
       'vin_belongs_to_other_vehicle',
       // KAN-735 — an unpublish the marketplace would never receive.
       'marketplace_connection_disabled',
+      // KAN-1265 PR 5 — «Nicht inserieren» on a car that is listed.
+      'not_for_listing_while_listed',
       // KAN-723 — a VIN a merged duplicate still carries.
       'vin_names_merged_vehicle',
       'vin_correction_left_stock',

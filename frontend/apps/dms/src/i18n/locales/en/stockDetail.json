@@ -364,6 +364,7 @@
       "notBought": "Not purchased"
     },
     "listedSince": "On AutoScout24 since {{date}}",
+    "notForListing": "Will not be listed",
     "facts": {
       "firstRegistration": "First registration",
       "newCar": "New car",
@@ -424,6 +425,14 @@
         "VehicleType": "Vehicle type"
       },
       "newCarNoFirstRegistration": "New car, no first registration needed"
+    },
+    "notForListing": {
+      "mark": "Do not list",
+      "line": "Will not be listed ({{name}}, {{when}}).",
+      "lineNoName": "Will not be listed ({{when}}).",
+      "today": "today",
+      "undo": "Undo",
+      "failed": "The choice could not be saved."
     },
     "publishFailed": {
       "title": "Publishing failed",

@@ -4862,6 +4862,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/not-for-listing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Not For Listing
+         * @description KAN-1265 PR 5 «Nicht inserieren» (Anto, 22.12.2026): one choice per car covering every listing (AutoScout24 and the Betrieb's website); publishing the car on any channel clears it. If-Match on the stock item. 409 `not_for_listing_while_listed` (`details.channels`) while the car is on a listing. A car already marked is answered as it stands.
+         */
+        post: operations["mark_not_for_listing_v1_inventory_stock_items__stock_item_id__not_for_listing_post"];
+        /**
+         * Undo Not For Listing
+         * @description KAN-1265 PR 5 «Rückgängig»: the car may be listed again. If-Match on the stock item; answers the car (200). A car not marked is answered as it stands.
+         */
+        delete: operations["undo_not_for_listing_v1_inventory_stock_items__stock_item_id__not_for_listing_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/options": {
         parameters: {
             query?: never;
@@ -18745,6 +18769,12 @@ export interface components {
              * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
              */
             marginPercent?: string | null;
+            /** Notforlistingat */
+            notForListingAt?: string | null;
+            /** Notforlistingby */
+            notForListingBy?: string | null;
+            /** Notforlistingbylabel */
+            notForListingByLabel?: string | null;
             /** Notionalinputtaxamount */
             notionalInputTaxAmount: string | null;
             /** Notionalinputtaxapplicable */
@@ -21024,6 +21054,12 @@ export interface components {
              * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
              */
             marginPercent?: string | null;
+            /** Notforlistingat */
+            notForListingAt?: string | null;
+            /** Notforlistingby */
+            notForListingBy?: string | null;
+            /** Notforlistingbylabel */
+            notForListingByLabel?: string | null;
             /** Notionalinputtaxamount */
             notionalInputTaxAmount: string | null;
             /** Notionalinputtaxapplicable */
@@ -36033,6 +36069,80 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_not_for_listing_v1_inventory_stock_items__stock_item_id__not_for_listing_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+                /** @description Optional. A fresh value (a UUID) per form submission, reused only when retrying that same submission. A retry gets the original response. The same key with a different request, or while the first request is still being processed, is a 409. Keys are kept for at least 24 hours. A key shaped like the server's own (`<context>.<action>:…`, e.g. `sales.contract.confirm:…`) is a 422. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_not_for_listing_v1_inventory_stock_items__stock_item_id__not_for_listing_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemRead"];
+                };
             };
             /** @description Validation Error */
             422: {

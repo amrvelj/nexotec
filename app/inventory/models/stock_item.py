@@ -373,6 +373,18 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # filtering WHERE left_stock_at IS NULL, never a 4th lifecycle value.
     left_stock_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
+    # KAN-1265 PR 5 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
+    # listing (AutoScout24 and the Betrieb's website). Set by the dealer's mark, cleared by its
+    # undo and by publishing the car on any channel (`services/not_for_listing.py`), each audited.
+    # Who marked it: the user id and the name as it stood — a record of its moment, never
+    # refreshed (ADR-386's pattern, as the contract's `invoice_requested_by`). All three null
+    # while the car is not marked.
+    not_for_listing_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    not_for_listing_by: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the platform context (User.id). No DB-level FK."
+    )
+    not_for_listing_by_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
     # WP-7 PR-9 (FR-I-22) — the base price a factory-option list adds on
     # top of. listPrice = basePrice + Σ options[].price when any options
     # exist; the plain typed-value listPrice above stands alone for the
