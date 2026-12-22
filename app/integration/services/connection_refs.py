@@ -103,9 +103,11 @@ def valuation_granted(db: Session, *, connection: ConnectionRef) -> bool:
     return connection_id is not None and connection_service.valuation_granted(db, connection_id=connection_id)
 
 
-def refused_since(db: Session, *, connection: ConnectionRef, purpose: str, since: dt.datetime) -> bool:
+def refused_since(
+    db: Session, *, connection: ConnectionRef, purpose: str, since: dt.datetime, until: dt.datetime | None = None
+) -> bool:
     """Whether the provider refused (HTTP 403) a request this connection sent under `purpose` at or
-    after `since` (KAN-1289). Read from the connection's own call log, so one Betrieb's refusal never
+    after `since` — and at or before `until`, when given (KAN-1289). Read from the connection's own call log, so one Betrieb's refusal never
     stands for another's: a 403 is that request declined, not a licence verdict (KAN-918). A reference
     that does not name its Betrieb's row answers False, as for a connection never refused (KAN-711)."""
 
@@ -120,6 +122,7 @@ def refused_since(db: Session, *, connection: ConnectionRef, purpose: str, since
                 IntegrationCallLog.purpose == purpose,
                 IntegrationCallLog.http_status == 403,
                 IntegrationCallLog.created_at >= since,
+                *([IntegrationCallLog.created_at <= until] if until is not None else []),
             )
             .limit(1)
         )

@@ -278,3 +278,30 @@ def test_a_refusal_of_one_brand_never_holds_back_another_brands_fetch(db_session
 
     assert len(s.fake.api_requests_to(TREE_PATH)) == 1, "this brand's tree is asked"
     assert _stored(db_session).model_year_to == GENERATION_END
+
+
+def test_a_later_refusal_on_another_brand_never_holds_back_this_brands_fetch(db_session, monkeypatch):
+    """Betrieb A is refused this brand's tree; Betrieb B, refused another brand's tree later,
+    still asks this brand's: only B's own 403 within the minute this brand's row recorded counts."""
+
+    a = _setup(db_session, monkeypatch, tree_status=403)
+    _identify(db_session, a)
+    _age_last_failure(db_session, dt.timedelta(hours=2))
+
+    a.fake.api_status.pop(TREE_PATH)
+    provider = db_session.scalar(select(IntegrationProvider))
+    connection_b = fx.make_connection(db_session, provider, tenant_id=uuid.uuid4(), secrets=a.secrets)
+    user_b = fx.make_user(db_session, tenant_id=connection_b.tenant_id, email="b2.kan1289@example.test")
+    db_session.add(
+        IntegrationCallLog(
+            connection_id=connection_b.id, tenant_id=connection_b.tenant_id, capability="vehiclecatalog_brands",
+            status=CallStatus.ERROR, duration_ms=5, correlation_id=uuid.uuid4(), http_status=403,
+            purpose=catalogue_tree.TREE_PURPOSE,
+        )
+    )
+    db_session.commit()
+
+    _identify(db_session, _Betrieb(a.fake, connection_b, user_b))
+
+    assert len(a.fake.api_requests_to(TREE_PATH)) == 2, "Betrieb B asks this brand's tree"
+    assert _stored(db_session).model_year_to == GENERATION_END

@@ -347,7 +347,7 @@ def identification_may_ask(
       failure is the provider's, for every Betrieb;
     - its last fetch was refused (403) less than `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago: not yet
       only when that refusal was this connection's own (its call log holds a 403 tree request from
-      the moment the row recorded it, `refused_since`) — one Betrieb's refusal never stops
+      the minute before the row recorded it, `refused_since`) — one Betrieb's refusal never stops
       another's fetch, and one brand's refusal never another brand's;
     - else yes. A fresh tree asks nothing anyway (`ensure_tree`)."""
 
@@ -366,7 +366,8 @@ def identification_may_ask(
     if now - row.last_failed_at >= IDENTIFICATION_RETRY_AFTER_REFUSAL:
         return True
     own = refused_since(
-        db, connection=connection, purpose=TREE_PURPOSE, since=row.last_failed_at - _REFUSAL_RECORDED_WITHIN
+        db, connection=connection, purpose=TREE_PURPOSE,
+        since=row.last_failed_at - _REFUSAL_RECORDED_WITHIN, until=row.last_failed_at,
     )
     return not own
 
