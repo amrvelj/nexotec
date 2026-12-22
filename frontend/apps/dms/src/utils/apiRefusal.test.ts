@@ -407,7 +407,8 @@ describe('the blocking-condition banner knows every field the API names', () => 
     // KAN-1265 PR 2: the list moved out of BlockingConditionBanner.tsx; the banner and the car
     // page's open points both read it here.
     const banner = readFileSync(join(here, '..', 'modules', 'stock', 'components', 'stock-detail', 'blockingConditionText.ts'), 'utf-8')
-    const named = [...publishing.matchAll(/BlockingCondition\(\s*field="([^"]+)"/g)].map((m) => m[1])
+    // KAN-1265 PR 5: each condition is a `Check(field=…)`, its blocking condition derived from it.
+    const named = [...publishing.matchAll(/(?:BlockingCondition|Check)\(\s*field="([^"]+)"/g)].map((m) => m[1])
     const known = banner.match(/const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? ''
     expect(named.length).toBeGreaterThan(0)
     expect(known, 'blockingConditionText.ts declares BLOCKING_FIELDS as this test reads it').not.toBe('')

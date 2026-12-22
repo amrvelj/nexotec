@@ -106,11 +106,10 @@
       "leftStock": "Not possible: the vehicle has left stock.",
       "returnedToContact": "The car goes back to the contact",
       "returnedToContactHint": "The contact who traded it in becomes its owner and keeper again. Unticked, their vehicle history stays as the purchase recorded it.",
-      "withdrawnTitle": "Removed from publication",
-      "withdrawnBody": "The purchase is cancelled. The vehicle was removed from publication: {{channels}}.",
-      "withdrawnOk": "OK",
-      "withdrawnWebsite": "own website",
-      "withdrawnStillShown": "{{channels}} still shows the vehicle because the connection is switched off. Switch it on again under Administration › Integrations so that the listing is withdrawn there."
+      "stillListedTitle": "The vehicle stays listed",
+      "stillListedBody": "The purchase is cancelled. The vehicle stays listed: {{channels}}.",
+      "stillListedOk": "OK",
+      "stillListedWebsite": "own website"
     },
     "missing": {
       "supplier": "Choose a supplier.",
@@ -154,7 +153,6 @@
     "blockingBannerTitle_one": "{{count, number}} item is blocking publication",
     "blockingBannerTitle_other": "{{count, number}} items are blocking publication",
     "blockingCondition": {
-      "Lagerstatus": "A factory order is not in stock yet.",
       "Bilder": "No photos of your own yet.",
       "Preis": "No effective price set.",
       "Aussenfarbe": "No colour set.",
@@ -407,11 +405,11 @@
     },
     "notPublished": {
       "title": "Not published",
+      "beforePurchase": "Listing is possible before the purchase too, for example for an ordered car.",
       "conditions": "What AutoScout24 needs",
       "notYet_one": "Not possible yet, missing: {{list}}.",
       "notYet_other": "Not possible yet, missing: {{list}}.",
       "field": {
-        "Lagerstatus": "In stock",
         "Bilder": "Photos",
         "Preis": "Selling price",
         "Aussenfarbe": "Exterior colour",
@@ -422,7 +420,8 @@
         "Marke": "Make",
         "Typ": "Type",
         "VehicleType": "Vehicle type"
-      }
+      },
+      "newCarNoFirstRegistration": "New car, no first registration needed"
     },
     "publishFailed": {
       "title": "Publishing failed",

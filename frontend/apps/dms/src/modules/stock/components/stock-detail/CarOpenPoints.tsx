@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Badge, OpenPointsBox, OpenPointsDone, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { LIVE_QUERY } from '../../../../api/queryClient'
@@ -15,6 +16,43 @@ import { isTradeInStockItem } from './tradeIn'
 import { useChannelPublishing } from './useChannelPublishing'
 import { useOpenPointsFold } from './useOpenPointsFold'
 import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
+
+interface ListingChip {
+  key: string
+  label: string
+  met: boolean
+}
+
+/** The board's order of the chips (`needs`: Verkaufspreis, Fotos, Aussenfarbe, Karosserie,
+ * Kilometerstand, Erstinverkehrsetzung), by the server's field names; any other check
+ * follows in the server's order. */
+const BOARD_CHIP_ORDER = ['Preis', 'Bilder', 'Aussenfarbe', 'Aufbau', 'Kilometer', 'InvSetzJahr']
+
+function boardRank(field: string): number {
+  const rank = BOARD_CHIP_ORDER.indexOf(field)
+  return rank < 0 ? BOARD_CHIP_ORDER.length : rank
+}
+
+/**
+ * The «Nicht publiziert» chips (KAN-1265 PR 5): every check the listing makes, met or
+ * not (its unmet ones are exactly `blockingConditions`), in the board's order. A new
+ * car, which AutoScout24 takes without a first registration (no such check), says so
+ * where that check would stand, as the board does.
+ */
+function listingChips(t: TFunction, item: StockItemRead, listing: PublishingRead): ListingChip[] {
+  const checks = listing.listingChecks ?? []
+  const ordered = [...checks].sort((a, b) => boardRank(a.field) - boardRank(b.field))
+  const chips: ListingChip[] = ordered.map((c) => ({ key: c.field, label: blockingConditionLabel(t, c.field), met: c.met }))
+  if (item.condition === 'new' && !checks.some((c) => c.field === 'InvSetzJahr')) {
+    const after = chips.findIndex((c) => c.key === 'Kilometer')
+    chips.splice(after < 0 ? chips.length : after + 1, 0, {
+      key: 'newCarNoFirstRegistration',
+      label: t('stockDetail.openPoints.notPublished.newCarNoFirstRegistration'),
+      met: true,
+    })
+  }
+  return chips
+}
 
 export interface CarOpenPointsProps {
   item: StockItemRead
@@ -115,25 +153,28 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
         setPublishing(false)
       }
     }
+    const chips = listingChips(t, item, listing)
     const message = pressedEarly && blocking.length > 0
       ? t('stockDetail.openPoints.notPublished.notYet', { count: blocking.length, list: blocking.map((c) => blockingConditionLabel(t, c.field)).join(', ') })
       : publishError
     points.push({
       id: 'notPublished',
       title: t('stockDetail.openPoints.notPublished.title'),
+      // KAN-1264 (ADR-380 (6)): an unbought car may be listed; the board says so.
+      description: purchaseBooked(item) ? undefined : t('stockDetail.openPoints.notPublished.beforePurchase'),
       content: (
         <>
-          {blocking.length > 0 && (
-            // The conditions in the board's words, translated (the marketplace's
-            // field is the key, ADR-062), the Publikation tab's sentence on hover.
-            // The met ones (✓) wait for the server to report them (KAN-1265 PR 4).
+          {chips.length > 0 && (
+            // The listing's checks in the board's words, translated (the marketplace's
+            // field is the key, ADR-062), in the board's order: ✓ met (green), ✗ missing
+            // (red, the Publikation tab's sentence on hover).
             <ul
               aria-label={t('stockDetail.openPoints.notPublished.conditions')}
               style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}
             >
-              {blocking.map((condition, index) => (
-                <li key={`${condition.field}-${index}`} title={blockingConditionText(t, condition.field)}>
-                  <Badge tone="destructive">{`✗ ${blockingConditionLabel(t, condition.field)}`}</Badge>
+              {chips.map((chip, index) => (
+                <li key={`${chip.key}-${index}`} title={chip.met ? undefined : blockingConditionText(t, chip.key)}>
+                  <Badge tone={chip.met ? 'success' : 'destructive'}>{`${chip.met ? '✓' : '✗'} ${chip.label}`}</Badge>
                 </li>
               ))}
             </ul>
