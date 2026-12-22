@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { QueryClient } from '@tanstack/react-query'
-import { installFakeBackend, status } from '../../../../test/fakeBackend'
+import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
 import { CarHero } from './CarHero'
@@ -53,9 +53,38 @@ type MediaAnswer = MediaRead[] | (() => unknown)
 
 function renderHero(
   item: StockItemRead,
-  { media = [], listing = publishing('not_published', null), onChangePrice, queryClient }: { media?: MediaAnswer; listing?: PublishingRead; onChangePrice?: () => void; queryClient?: QueryClient } = {},
+  {
+    media = [],
+    listing = publishing('not_published', null),
+    onChangePrice,
+    queryClient,
+    readableModules,
+  }: {
+    media?: MediaAnswer
+    listing?: PublishingRead
+    onChangePrice?: () => void
+    queryClient?: QueryClient
+    /** The session's modules (KAN-872); every module with prices by default, as the manager's. */
+    readableModules?: Array<{ module: string; withPrices: boolean }>
+  } = {},
 ) {
-  installFakeBackend([
+  const backend = installFakeBackend([
+    ...(readableModules
+      ? [
+          {
+            method: 'GET',
+            match: /\/auth\/me$/,
+            handler: () => ({
+              user: { id: 'u-1', firstName: 'Fia', lastName: 'Finanz', email: 'fia@example.ch', accessRoles: ['finance'], isDealerManager: false },
+              activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG', status: 'active' },
+              memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG', status: 'active' }],
+              entitlements: ['sales'],
+              writableCapabilities: [],
+              readableModules,
+            }),
+          } satisfies FakeRoute,
+        ]
+      : []),
     ...CODED_REFERENCE_ROUTES,
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/media$`), handler: typeof media === 'function' ? media : () => media },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/publishing/autoscout24$`), handler: () => listing },
@@ -70,6 +99,7 @@ function renderHero(
     </>,
     { queryClient },
   )
+  return backend
 }
 
 /** The badges as the header's row shows them, in order. */
@@ -105,8 +135,10 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
     expect(price).toHaveTextContent('Verkaufspreis')
     expect(within(price).getByTestId('car-hero-price-amount')).toHaveTextContent("CHF 52'900.00")
     expect(price).toHaveTextContent('inkl. MWST')
-    // Cost basis and margin wait for the server's fields (a later pull request).
+    // The purchase price is no figure of the box. BOUGHT carries no cost basis, as a reader
+    // «ohne Preise» receives it (PR 4): neither the cost basis nor the margin row.
     expect(price).not.toHaveTextContent("29'050.00")
+    expect(within(price).queryByTestId('car-hero-cost-basis')).not.toBeInTheDocument()
     await user.click(within(price).getByRole('button', { name: 'Preis ändern' }))
     expect(onChangePrice).toHaveBeenCalledOnce()
   })
@@ -219,6 +251,99 @@ describe('CarHero — the car page\'s top (KAN-1265)', () => {
       expect(await screen.findByText('Pas encore de photos')).toBeInTheDocument()
       expect(screen.getByTestId('car-hero-price')).toHaveTextContent('pas encore de prix de vente')
       expect(fact('odometer')).toHaveTextContent("sortie d'usine")
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+})
+
+// KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): under the price, the server's cost basis and
+// margin without VAT, «offen» while not known, «intern, nie auf einem Kundendokument» — and nothing of
+// it for a reader without the figures.
+describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
+  const FIGURES: StockItemRead = { ...BOUGHT, costBasis: '27500.00', margin: '21436.17', marginPercent: '43.8' }
+  const NOT_BOUGHT: StockItemRead = { ...ORDERED, costBasis: null, margin: null, marginPercent: null }
+  const rows = async () => ({
+    basis: await screen.findByTestId('car-hero-cost-basis'),
+    margin: screen.getByTestId('car-hero-margin'),
+  })
+  const WITH_PRICES = (['stock', 'sales', 'valuations', 'contacts', 'vehicles'] as const).map((module) => ({ module, withPrices: true }))
+  const without = (...modules: string[]) =>
+    WITH_PRICES.map((read) => (modules.includes(read.module) ? { ...read, withPrices: false } : read))
+  /** The session is read and the hero has drawn what it draws for it. */
+  const sessionRead = async (backend: ReturnType<typeof installFakeBackend>) => {
+    await waitFor(() => expect(backend.callsTo(/\/auth\/me$/)).toHaveLength(1))
+    await screen.findByTestId('car-hero-price-amount')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+
+  it('a bought car with a sale price: the cost basis, the margin\'s amount, the footnote', async () => {
+    renderHero(FIGURES)
+
+    const { basis, margin } = await rows()
+    expect(basis).toHaveTextContent("KostenbasisCHF 27'500.00")
+    // The board's hero shows the amount alone; the percent is the price card's.
+    expect(margin).toHaveTextContent(/^MargeCHF 21'436\.17$/)
+    expect(screen.getByTestId('car-hero-price')).toHaveTextContent('intern, nie auf einem Kundendokument')
+    expect(screen.getByTestId('car-hero-price')).toHaveTextContent("CHF 52'900.00")
+  })
+
+  it('a margin below zero reads with the minus sign', async () => {
+    renderHero({ ...FIGURES, effectivePrice: '20000.00', costBasis: '20000.00', margin: '-1498.61', marginPercent: '-8.1' })
+
+    expect((await rows()).margin).toHaveTextContent(/^Marge− CHF 1'498\.61$/)
+  })
+
+  it('«offen» while a figure is not known: a car not bought, a bought car without a sale price', async () => {
+    renderHero(NOT_BOUGHT)
+    expect((await rows()).basis).toHaveTextContent('Kostenbasisoffen')
+    expect((await rows()).margin).toHaveTextContent('Margeoffen')
+    expect(screen.getByTestId('car-hero-price')).toHaveTextContent('intern, nie auf einem Kundendokument')
+    cleanup()
+
+    renderHero({ ...FIGURES, effectivePrice: null, margin: null, marginPercent: null })
+    expect((await rows()).basis).toHaveTextContent("KostenbasisCHF 27'500.00")
+    expect((await rows()).margin).toHaveTextContent('Margeoffen')
+  })
+
+  it.each([
+    ['Bestand', ['stock']],
+    ['Verkauf', ['sales']],
+  ])('a reader of %s «ohne Preise» sees neither row nor the footnote, on a car not bought or bought', async (_name, modules) => {
+    // The bought car as the server sends it to such a reader (nulls), and with its figures: the
+    // session decides whether rows are drawn, the server what they hold.
+    for (const item of [NOT_BOUGHT, { ...FIGURES, costBasis: null, margin: null, marginPercent: null }, FIGURES]) {
+      const backend = renderHero(item, { readableModules: without(...modules) })
+      await sessionRead(backend)
+      const price = screen.getByTestId('car-hero-price')
+      expect(within(price).queryByTestId('car-hero-cost-basis')).not.toBeInTheDocument()
+      expect(within(price).queryByTestId('car-hero-margin')).not.toBeInTheDocument()
+      expect(price).not.toHaveTextContent('offen')
+      expect(price).not.toHaveTextContent('intern, nie auf einem Kundendokument')
+      cleanup()
+    }
+  })
+
+  it('a session reading Bestand and Verkauf with prices — the manager\'s and staff\'s, as the server sends it — sees them', async () => {
+    renderHero(NOT_BOUGHT, { readableModules: [{ module: 'stock', withPrices: true }, { module: 'sales', withPrices: true }] })
+    expect((await rows()).basis).toHaveTextContent('Kostenbasisoffen')
+  })
+
+  it('a bought car whose cost basis arrives withheld draws no row, even when the session read prices', async () => {
+    // The Betrieb's setting changed since the session was read: the server withholds, the page follows.
+    const backend = renderHero({ ...FIGURES, purchasePrice: null, costBasis: null, margin: null, marginPercent: null })
+    await sessionRead(backend)
+    expect(screen.queryByTestId('car-hero-cost-basis')).not.toBeInTheDocument()
+    expect(screen.getByTestId('car-hero-price')).not.toHaveTextContent('offen')
+  })
+
+  it('speaks the UI language', async () => {
+    await i18n.changeLanguage('fr')
+    try {
+      renderHero(FIGURES)
+      expect((await rows()).basis).toHaveTextContent("Prix de revientCHF 27'500.00")
+      expect((await rows()).margin).toHaveTextContent("MargeCHF 21'436.17")
+      expect(screen.getByTestId('car-hero-price')).toHaveTextContent("interne, jamais sur un document remis à l'acheteur")
     } finally {
       await i18n.changeLanguage('de')
     }

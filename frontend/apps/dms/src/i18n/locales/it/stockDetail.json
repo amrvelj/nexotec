@@ -327,6 +327,7 @@
     "back": "Indietro",
     "outsideRange": "{{price}} è fuori dalla fascia abituale da {{floor}} a {{ceiling}}.",
     "farFrom": {
+      "costBasis": "{{price}} si discosta molto dal prezzo di costo ({{reference}}): più del triplo o meno di un terzo.",
       "listPrice": "{{price}} si discosta molto dal prezzo di listino ({{reference}}): più del triplo o meno di un terzo.",
       "purchasePrice": "{{price}} si discosta molto dal prezzo di acquisto ({{reference}}): più del triplo o meno di un terzo.",
       "valuation": "{{price}} si discosta molto dalla valutazione ({{reference}}): più del triplo o meno di un terzo."
@@ -380,7 +381,11 @@
       "caption": "Prezzo di vendita",
       "inclVat": "IVA inclusa",
       "none": "ancora nessun prezzo di vendita",
-      "change": "Modifica il prezzo"
+      "change": "Modifica il prezzo",
+      "costBasis": "Prezzo di costo",
+      "margin": "Margine",
+      "open": "in sospeso",
+      "internal": "interno, mai su un documento per l'acquirente"
     }
   },
   "openPoints": {
@@ -436,7 +441,12 @@
     "field": "Prezzo di vendita IVA inclusa",
     "save": "Salva il prezzo di vendita",
     "marginLater": "Il margine appare non appena l'acquisto è registrato.",
+    "margin": "Margine {{amount}} ({{percent}} %)",
+    "marginPending": "Prezzo di costo {{costBasis}}, il margine è in fase di calcolo",
+    "costBasisOnly": "Prezzo di costo {{costBasis}}.",
+    "loss": "Sotto il prezzo di costo: questa vendita comporta una perdita di {{loss}}. È comunque possibile salvare.",
     "compare": {
+      "costBasis": "Per confronto: prezzo di costo {{price}}.",
       "listPrice": "Per confronto: prezzo di listino {{price}}.",
       "purchasePrice": "Per confronto: prezzo di acquisto {{price}}.",
       "valuation": "Per confronto: valutazione {{price}}."
@@ -444,11 +454,13 @@
     "notPositive": "Inserisca un importo superiore a zero.",
     "odd": {
       "tooHigh": {
+        "costBasis": "Il prezzo è più del triplo del prezzo di costo ({{reference}}). Un errore di battitura?",
         "listPrice": "Il prezzo è più del triplo del prezzo di listino ({{reference}}). Un errore di battitura?",
         "purchasePrice": "Il prezzo è più del triplo del prezzo di acquisto ({{reference}}). Un errore di battitura?",
         "valuation": "Il prezzo è più del triplo della valutazione ({{reference}}). Un errore di battitura?"
       },
       "tooLow": {
+        "costBasis": "Il prezzo è meno di un terzo di quanto indica il prezzo di costo ({{reference}}). Un errore di battitura?",
         "listPrice": "Il prezzo è meno di un terzo di quanto indica il prezzo di listino ({{reference}}). Un errore di battitura?",
         "purchasePrice": "Il prezzo è meno di un terzo di quanto indica il prezzo di acquisto ({{reference}}). Un errore di battitura?",
         "valuation": "Il prezzo è meno di un terzo di quanto indica la valutazione ({{reference}}). Un errore di battitura?"

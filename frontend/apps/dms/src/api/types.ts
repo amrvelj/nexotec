@@ -67,6 +67,9 @@ export type PlatformStaffCreate = Schemas['PlatformStaffCreate']
 export type PlatformStaffRevoked = Schemas['PlatformStaffRevoked']
 export type DealershipMembershipSummary = Schemas['DealershipMembershipSummary']
 export type LoginResponse = Schemas['LoginResponse']
+// KAN-872 (ADR-348): a module the session reads, and whether «mit Preisen».
+export type ReadModule = Schemas['ReadModule']
+export type ReadableModule = Schemas['ReadableModule']
 // KAN-196 — the identity front door and My account › Security
 export type LoginRequest = Schemas['LoginRequest']
 export type LoginStepResponse = Schemas['LoginStepResponse']
@@ -355,6 +358,8 @@ export type StockItemCondition = Schemas['StockItemCondition']
 export type AgeingBucket = Schemas['AgeingBucket']
 export type StockItemRead = Schemas['StockItemRead']
 export type PurchaseStornoRead = Schemas['PurchaseStornoRead']
+// KAN-1265 PR 4: the price card's margin preview for a typed price.
+export type StockItemMarginRead = Schemas['StockItemMarginRead']
 export type StockItemCreateRequest = Schemas['StockItemCreateRequest']
 export type StockItemConfigurationAttach = Schemas['StockItemConfigurationAttach']
 export type StockItemGroupRead = Schemas['StockItemGroupRead']
