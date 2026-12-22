@@ -24,7 +24,7 @@ from pydantic import Field, ValidationInfo, computed_field, field_validator, mod
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
-from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
+from app.core.permissions import MARGIN_FIGURE, STOCK_FIGURE, VALUATION_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVin, NormalisedVinOrChassisNumber
 from app.inventory.models.stock_item import (
@@ -283,6 +283,27 @@ class StockItemRead(CamelModel):
     # left stock; null for a pipeline car. Computed on read like `ageingBucket`
     # (services/stock_item.py::compute_days_in_stock).
     days_in_stock: int | None = None
+    # KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): computed on read like `ageingBucket`
+    # (services/margin.py, the one place), never stored; private figures, withheld from a reader of
+    # Bestand or Verkauf «ohne Preise» (ADR-370). Not on the group read (ADR-029).
+    cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        default=None,
+        description=(
+            "The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver "
+            "Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure."
+        ),
+    )
+    margin: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        default=None,
+        description=(
+            "ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. "
+            "Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure."
+        ),
+    )
+    margin_percent: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        default=None,
+        description="`margin` in percent of the sale price without VAT, to one decimal; null with `margin`.",
+    )
     version: int
     created_at: dt.datetime
     updated_at: dt.datetime
@@ -294,6 +315,25 @@ class StockItemRead(CamelModel):
         from the one the car has — the dialog offers only these."""
 
         return condition_change_targets(self.condition)
+
+
+class StockItemMarginRead(CamelModel):
+    """KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at
+    a typed sale price (ADR-291, computed where the stock read's is: `services/margin.py`). The same
+    figures, withheld the same way, as on the stock read."""
+
+    cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        description="As `StockItemRead.costBasis`: null for a car not bought, and for a reader without the figure."
+    )
+    margin: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        description=(
+            "The typed price without VAT at the Betrieb's VAT rate, minus `costBasis`; null without a cost basis or "
+            "a VAT rate, and for a reader without the figure."
+        )
+    )
+    margin_percent: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        description="`margin` in percent of the price without VAT, to one decimal; null with `margin`."
+    )
 
 
 class PurchaseStornoRead(StockItemRead):

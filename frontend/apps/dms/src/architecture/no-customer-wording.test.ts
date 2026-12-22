@@ -57,6 +57,9 @@ const ALLOWED_STRINGS: Record<string, [string, Language[]]> = {
   // API calls it `accountNumber` (ADR-210). The garage is the customer here, not a contact.
   'parts:supplier.accountNumber': ["the garage's number at the supplier", ALL],
   'parts:supplier.accountNumberInline': ["the garage's number at the supplier", ALL],
+  // KAN-1265 PR 4: the design board's own words under the car page's cost basis and margin,
+  // «intern, nie auf einem Kundendokument» — the paper the buyer receives, not the contact register.
+  'stockDetail:hero.price.internal': ['the board\'s «Kundendokument»: the paper the buyer receives', ['de']],
   // OAuth vocabulary («Client-ID», «client secret»), French uses the same word.
   'integrationEnums:configKey.clientId': ['OAuth client', ['fr']],
   'integrationEnums:secretSlot.client_secret': ['OAuth client', ['fr']],
