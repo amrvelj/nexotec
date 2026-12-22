@@ -34,7 +34,13 @@ import { runVin } from '../support/records'
 const PACKAGE = 'Bremsbeläge vorne ersetzen'
 const LABOUR = 'Bremsbeläge und Bremsscheiben vorne ersetzen'
 const ADDITION = `Ergänzung 1: ${PACKAGE}`
-const LIST_PRICE = '24.50'
+// KAN-1299: the list price is typed net, chosen on purpose with the dialog's switch, while P7 keeps
+// it «inkl. MWST» (its preset, KAN-1268, ADR-399). At the seed's 8.1 % (VAT_RATE there) CHF 30.00
+// net is CHF 32.43 with VAT exactly, so no rounding stands between the side typed, the side kept
+// and the order's net figures: CHF 30.00 a piece, CHF 60.00 for two.
+const LIST_PRICE = '30.00'
+const LIST_PRICE_KEPT = '32.43'
+const TWO_NET = '60.00'
 const DONE_FOR_REASON = 'Hat am Abend vergessen, «Fertig» zu tippen.'
 const TAKE_BACK_REASON = 'Die Kundin möchte bei der Abholung ein drittes Wischerblatt.'
 const WHEN = String.raw`\d{2}\.\d{2}\.\d{4},? \d{2}:\d{2}`
@@ -56,7 +62,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await signIn(page, 'manager')
   })
 
-  await step(page, testInfo, `Im Teilestamm erfasst er den Artikel «${articleName}»: pro Stück, Listenpreis CHF ${LIST_PRICE} netto`, async () => {
+  await step(page, testInfo, `Im Teilestamm erfasst er den Artikel «${articleName}»: pro Stück, Listenpreis CHF ${LIST_PRICE} netto eingegeben, gespeichert inkl. MWST`, async () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Teile', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Artikel', exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Neuer Artikel' }).first().click()
@@ -65,7 +71,15 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await dialog.getByRole('textbox', { name: 'Bezeichnung', exact: true }).fill(articleName)
     await choose(page, dialog.getByRole('textbox', { name: 'Einheit', exact: true }), 'Stück')
     await expect(dialog.getByRole('textbox', { name: 'Art', exact: true })).toHaveValue('Ohne Lagerführung')
+    // P7 presets the side «inkl. MWST»; he types this price net, so he says so on the switch first.
+    const listSide = dialog.getByRole('radiogroup', { name: 'Listenpreis eingeben: netto oder inkl. MWST' })
+    await expect(listSide.getByRole('radio', { name: 'inkl. MWST', exact: true })).toBeChecked()
+    await listSide.getByText('netto', { exact: true }).click()
+    await expect(listSide.getByRole('radio', { name: 'netto', exact: true })).toBeChecked()
     await dialog.getByRole('textbox', { name: 'Listenpreis (netto)', exact: true }).fill(LIST_PRICE)
+    await expect(
+      dialog.getByText(`Gespeichert als CHF ${LIST_PRICE_KEPT} inkl. MWST, wie der Betrieb Artikelpreise erfasst.`, { exact: true }),
+    ).toBeVisible()
     await dialog.getByRole('button', { name: 'Speichern' }).click()
     await expect(dialog).toBeHidden()
     await expect(main.getByText(articleName, { exact: true })).toBeVisible()
@@ -105,11 +119,13 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await expect(jobCard(main, PACKAGE).getByRole('row', { name: new RegExp(LABOUR) })).toBeVisible()
   })
 
-  await step(page, testInfo, 'Dazu kommen zwei Wischerblätter: er sucht den Artikel nach seiner Nummer, der Preis kommt vom Listenpreis', async () => {
+  await step(page, testInfo, 'Dazu kommen zwei Wischerblätter: er sucht den Artikel nach seiner Nummer, der Preis kommt vom Listenpreis, so wie er gespeichert ist (inkl. MWST)', async () => {
     const position = await openArticleDialog(page, jobCard(main, PACKAGE), articleNumber)
     await expect(position.getByRole('textbox', { name: 'Bezeichnung' })).toHaveValue(articleName)
     await expect(position.getByRole('textbox', { name: 'Einheit', exact: true })).toHaveValue('Stück')
-    await expect(position.getByText('Vorschlag: Listenpreis (netto)', { exact: true })).toBeVisible()
+    // The proposal names the side the list price is kept on; the net figure is worked out from it.
+    await expect(position.getByText('Vorschlag: Listenpreis (inkl. MWST)', { exact: true })).toBeVisible()
+    await expect(position.getByRole('textbox', { name: /^Preis je Einheit, inkl\. MWST/ })).toHaveValue(`CHF ${LIST_PRICE_KEPT}`)
     await expect(position.getByRole('textbox', { name: /^Preis je Einheit, netto/ })).toHaveValue(`CHF ${LIST_PRICE}`)
     await position.getByRole('textbox', { name: /^Menge/ }).fill('2')
     await position.getByRole('button', { name: 'Speichern' }).click()
@@ -119,7 +135,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await expect(row.getByText(`Art.-Nr. ${articleNumber}`, { exact: true })).toBeVisible()
     await expect(row.getByText('2 Stück', { exact: true })).toBeVisible()
     await expect(row.getByText(`CHF ${LIST_PRICE}`, { exact: true })).toBeVisible()
-    await expect(row.getByText('CHF 49.00', { exact: true })).toBeVisible()
+    await expect(row.getByText(`CHF ${TWO_NET}`, { exact: true })).toBeVisible()
   })
 
   await step(page, testInfo, 'Laura Muster sagt am Schalter ja, und das Fahrzeug kommt mit 42180 km', async () => {
@@ -166,7 +182,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await expect(main.getByRole('alert', { name: 'Rechnungsbereit' }).getByText(/Version 1\./)).toBeVisible()
     await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
     // The package holds the article line with its amount.
-    await expect(packageLine(main, articleName)).toContainText('CHF 49.00')
+    await expect(packageLine(main, articleName)).toContainText(`CHF ${TWO_NET}`)
     const versions = main.getByTestId('billing-version')
     await expect(versions).toHaveCount(1)
     await expect(versions.first().getByText('Version 1', { exact: true })).toBeVisible()
@@ -245,7 +261,7 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await main.getByRole('tab', { name: /^Teile/ }).click()
     const lines = main.getByRole('row', { name: new RegExp(articleNumber) })
     await expect(lines).toHaveCount(2)
-    await expect(lines.filter({ hasText: '2 Stück' }).getByText('CHF 49.00', { exact: true })).toBeVisible()
+    await expect(lines.filter({ hasText: '2 Stück' }).getByText(`CHF ${TWO_NET}`, { exact: true })).toBeVisible()
     await expect(lines.filter({ hasText: '1 Stück' }).getByText(`CHF ${LIST_PRICE}`, { exact: true }).first()).toBeVisible()
   })
 })
