@@ -207,5 +207,10 @@
     "belowLast": "Tiefer als der letzte bekannte Stand von {{last}}.",
     "confirmLower": "Ja, {{km}} übernehmen",
     "confirmMissing": "Bestätigen Sie den tieferen Stand oder korrigieren Sie ihn."
+  },
+  "discardQuestion": {
+    "title": "Eingaben verwerfen?",
+    "discard": "Verwerfen",
+    "keep": "Weiter bearbeiten"
   }
 }

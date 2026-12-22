@@ -44,6 +44,35 @@ interface OverlayContextValue {
 
 const OverlayContext = createContext<OverlayContextValue | null>(null);
 
+/** KAN-1286 (ADR-401) — a layer's content may be asked before the layer's own close button or Escape closes
+ * it: `() => true` lets it close; `false` keeps it open, the content having taken over (it asks
+ * whether to discard what was typed, and closes itself once the user agrees). A `pop()` the content
+ * calls itself is never asked. */
+export type OverlayCloseGuard = () => boolean;
+
+interface OverlayLayerValue {
+  setGuard: (guard: OverlayCloseGuard | null) => void;
+}
+
+const OverlayLayerContext = createContext<OverlayLayerValue | null>(null);
+
+/**
+ * KAN-1286 — registers `guard` for the overlay layer this component renders in, asked before the
+ * layer's close button or Escape closes it. Outside an overlay (the same screen rendered inline on a
+ * page) it does nothing. Pass `null` while there is nothing to ask about.
+ */
+export function useOverlayCloseGuard(guard: OverlayCloseGuard | null): void {
+  const layer = useContext(OverlayLayerContext);
+  const latest = useRef(guard);
+  latest.current = guard;
+  const active = guard !== null;
+  useEffect(() => {
+    if (!layer || !active) return;
+    layer.setGuard(() => (latest.current ? latest.current() : true));
+    return () => layer.setGuard(null);
+  }, [layer, active]);
+}
+
 /**
  * § ADR-059 — The Overlay. "Opening a record from inside a process renders
  * it as an overlay on top, not a navigation. Losing a half-built offer is
@@ -78,6 +107,32 @@ export function OverlayProvider({
     });
   }, []);
 
+  // KAN-1286: the guards the layers' content registered, by layer key; asked only by the layer's
+  // own close button and Escape.
+  const guards = useRef(new Map<string, OverlayCloseGuard>());
+  const layerValues = useRef(new Map<string, OverlayLayerValue>());
+  const layerValue = (key: string): OverlayLayerValue => {
+    let value = layerValues.current.get(key);
+    if (!value) {
+      value = {
+        setGuard: (guard) => {
+          if (guard) guards.current.set(key, guard);
+          else guards.current.delete(key);
+        },
+      };
+      layerValues.current.set(key, value);
+    }
+    return value;
+  };
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
+  const requestCloseTop = useCallback(() => {
+    const top = stackRef.current[stackRef.current.length - 1];
+    const guard = top ? guards.current.get(top.key) : undefined;
+    if (guard && !guard()) return;
+    pop();
+  }, [pop]);
+
   const closeAll = useCallback(() => {
     setStack((current) => {
       const { closedInOrder } = closeAllEntries(current);
@@ -108,6 +163,11 @@ export function OverlayProvider({
     focusedLayers.current.forEach((key) => {
       if (!open.has(key)) focusedLayers.current.delete(key);
     });
+    [guards.current, layerValues.current].forEach((byKey) =>
+      Array.from(byKey.keys()).forEach((key) => {
+        if (!open.has(key)) byKey.delete(key);
+      }),
+    );
     const layer = topLayerRef.current;
     if (topKey === null || !layer || focusedLayers.current.has(topKey)) return;
     focusedLayers.current.add(topKey);
@@ -132,7 +192,7 @@ export function OverlayProvider({
       if (event.key !== "Escape" || event.isComposing) return;
       const claimed = ownedByPopup || event.defaultPrevented;
       ownedByPopup = false;
-      if (!claimed) pop();
+      if (!claimed) requestCloseTop();
     };
     window.addEventListener("keydown", onKeyDownCapture, { capture: true });
     window.addEventListener("keydown", onKeyDown);
@@ -140,7 +200,7 @@ export function OverlayProvider({
       window.removeEventListener("keydown", onKeyDownCapture, { capture: true });
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [stack.length, pop]);
+  }, [stack.length, requestCloseTop]);
 
   return (
     <OverlayContext.Provider value={{ stack, push, pop, closeAll }}>
@@ -173,7 +233,7 @@ export function OverlayProvider({
           <button
             ref={index === stack.length - 1 ? topCloseRef : undefined}
             type="button"
-            onClick={pop}
+            onClick={requestCloseTop}
             aria-label={closeLabel}
             style={{
               position: "fixed",
@@ -195,7 +255,7 @@ export function OverlayProvider({
           >
             <X size={16} />
           </button>
-          {entry.content}
+          <OverlayLayerContext.Provider value={layerValue(entry.key)}>{entry.content}</OverlayLayerContext.Provider>
         </div>
       ))}
     </OverlayContext.Provider>
