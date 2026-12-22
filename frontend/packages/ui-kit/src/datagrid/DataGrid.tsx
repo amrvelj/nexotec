@@ -183,11 +183,6 @@ export interface DataGridProps<T> {
    * for a screen that holds more than one list, or names its list (a
    * category tab's label). Omit where the page's heading names the grid. */
   ariaLabel?: string;
-  /** A row that needs attention as a whole — a reference value missing a
-   * language (KAN-516): its background is the semantic destructive surface,
-   * explained by the row's own status cell. A selected row keeps the
-   * selection colour. Omit for a grid whose rows carry no tone. */
-  rowTone?: (row: T) => "destructive" | undefined;
 }
 
 /**
@@ -229,7 +224,6 @@ export function DataGrid<T>({
   headingFilters,
   labels,
   ariaLabel,
-  rowTone,
 }: DataGridProps<T>) {
   const L = labels;
   const Link = linkComponent;
@@ -615,11 +609,9 @@ export function DataGrid<T>({
                         width: "100%",
                         height: virtualRow.size,
                         transform: `translateY(${virtualRow.start}px)`,
-                        backgroundColor: isSelected
-                          ? purple[0]
-                          : rowTone?.(row.original) === "destructive"
-                            ? semantic.destructive.surface
-                            : undefined,
+                        // ADR-377 (7), KAN-1304: calm rows — only the selection colours a row; a row
+                        // that needs attention says so in words in its own status cell.
+                        backgroundColor: isSelected ? purple[0] : undefined,
                       }}
                       href={href}
                       Link={Link}
