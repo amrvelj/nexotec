@@ -236,7 +236,7 @@ export function DataGrid<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   // KAN-940 — which sides hide scrolled-out columns (useHiddenSides.ts).
   const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
-  const availableWidth = useAvailableWidth(scrollRef);
+  const availableWidth = useAvailableWidth(scrollRef, Boolean(columnLayout) && columns.some((c) => c.meta?.auto !== undefined));
   // Two heights, one line at both (ADR-377 (6)).
   const rowHeight = ROW_HEIGHT[drawnDensity(density)];
 
@@ -262,7 +262,9 @@ export function DataGrid<T>({
 
   // ADR-377 (6): the automatic columns join by rank while they fit the grid's width; the frozen
   // and fixed ones are always drawn, the user's own on/off is already applied above.
-  const autoLeftOut = fitAutoColumns(
+  // Only on a grid with a column layout: there the user can switch a column back on (ADR-060);
+  // a grid without one draws every column (ADR-092).
+  const autoLeftOut = !columnLayout ? new Set<string>() : fitAutoColumns(
     [
       ...orderedColumns.map((c) => ({ id: columnIdOf(c), width: c.meta?.width ?? UNSIZED_MIN_WIDTH, auto: c.meta?.auto })),
       ...(selection ? [{ id: "__select", width: SELECTION_COLUMN_WIDTH }] : []),

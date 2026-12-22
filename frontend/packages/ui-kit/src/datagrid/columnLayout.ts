@@ -53,7 +53,7 @@ export interface ResolvedColumnLayout {
 export function defaultColumnLayout(registry: ColumnRegistryEntry[]): ColumnLayoutState {
   return {
     order: registry.map((c) => c.id),
-    hidden: registry.filter((c) => !c.defaultVisible).map((c) => c.id),
+    hidden: [...defaultHidden(registry)],
     widths: {},
     pinnedLeft: [],
   };
@@ -123,7 +123,8 @@ export function resetColumnLayout(registry: ColumnRegistryEntry[]): ColumnLayout
   return defaultColumnLayout(registry);
 }
 
-/** The columns hidden by default: neither visible by default nor automatic. */
+/** The columns hidden by default: neither visible by default nor automatic (an automatic column
+ * is shown by default while it fits, whatever `defaultVisible` says; review of KAN-1204 PR 4b). */
 function defaultHidden(registry: ColumnRegistryEntry[]): Set<string> {
   return new Set(registry.filter((c) => !c.defaultVisible && !c.auto).map((c) => c.id));
 }
@@ -189,7 +190,7 @@ export function registryFromColumns<T>(columns: GridColumnDef<T>[]): ColumnRegis
       label: meta?.columnLabel ?? (typeof c.header === "string" ? c.header : id),
       defaultVisible: meta?.defaultVisible ?? true,
       locked: meta?.locked,
-      auto: meta?.auto !== undefined,
+      ...(meta?.auto !== undefined ? { auto: true } : {}),
     };
   });
 }

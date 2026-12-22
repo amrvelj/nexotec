@@ -148,6 +148,12 @@ describe("automatic columns (ADR-377 (6), KAN-1204 PR 4b)", () => {
     expect(hasOwnColumnChoice(registry, resetColumnChoice(registry, moved))).toBe(false);
   });
 
+  it("an automatic column is shown by default even if marked not visible by default: one reading for the defaults and «Wieder automatisch»", () => {
+    const reg: ColumnRegistryEntry[] = [{ id: "colour", label: "Farbe", defaultVisible: false, auto: true }];
+    expect(defaultColumnLayout(reg).hidden).toEqual([]);
+    expect(hasOwnColumnChoice(reg, defaultColumnLayout(reg))).toBe(false);
+  });
+
   it("registryFromColumns carries a column's automatic rank as `auto`", () => {
     expect(
       registryFromColumns([
@@ -156,9 +162,9 @@ describe("automatic columns (ADR-377 (6), KAN-1204 PR 4b)", () => {
         { id: "seller", header: "Gekauft von", meta: { defaultVisible: false } },
       ]),
     ).toEqual([
-      { id: "nr", label: "Nr.", defaultVisible: true, locked: true, auto: false },
+      { id: "nr", label: "Nr.", defaultVisible: true, locked: true },
       { id: "colour", label: "Farbe", defaultVisible: true, locked: undefined, auto: true },
-      { id: "seller", label: "Gekauft von", defaultVisible: false, locked: undefined, auto: false },
+      { id: "seller", label: "Gekauft von", defaultVisible: false, locked: undefined },
     ]);
   });
 });

@@ -33,7 +33,10 @@ beforeEach(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      constructor(private readonly cb: () => void) {}
+      private readonly cb: () => void;
+      constructor(cb: () => void) {
+        this.cb = cb;
+      }
       observe() {
         this.cb();
       }
@@ -106,8 +109,19 @@ describe("DataGrid — automatic columns (KAN-1204 PR 4b)", () => {
     expect(headings()).toEqual(["NR", "NAME", "GEAR", "KM", "SELLER"]);
   });
 
-  it("draws every column while the width is unknown (no layout yet)", () => {
+  it("a column switched on is drawn under width pressure; the automatic ones make room by rank", () => {
+    // nr 80 + name 200 + seller 120 = 400 always; km (rank 1) 90 fits in 500, colour does not.
+    gridWidth = 500;
+    render(grid({ columnLayout: { ...defaultColumnLayout(registry), hidden: [] }, onColumnLayoutChange: () => {} }));
+    expect(headings()).toEqual(["NR", "NAME", "KM", "SELLER"]);
+  });
+
+  it("draws every column while the width is unknown, and on a grid without a column layout (ADR-092, ADR-060)", () => {
     gridWidth = 0;
+    const { unmount } = render(grid({ columnLayout: defaultColumnLayout(registry), onColumnLayoutChange: () => {} }));
+    expect(headings()).toEqual(["NR", "NAME", "COLOUR", "GEAR", "KM"]);
+    unmount();
+    gridWidth = 300;
     render(grid());
     expect(headings()).toEqual(["NR", "NAME", "COLOUR", "GEAR", "KM", "SELLER"]);
   });
