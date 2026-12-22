@@ -510,6 +510,13 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   // save, with its checks: a contact it refuses (merged, do-not-contact) is not taken, the
   // trade-in stays, and the card says so. Both ways a valuation is attached come through here —
   // one just made («Identifizieren und bewerten») and the one the server finds for a VIN (FR-S-08).
+  // A refused take-over is said until the offer has a contact; it does not come back when that
+  // contact is taken off again.
+  const hasContact = Boolean(deal.contactId)
+  useEffect(() => {
+    if (hasContact) setTradeInError(null)
+  }, [hasContact])
+
   const takeValuationContact = async (updated: D, attached?: ValuationRead) => {
     if (ownerType !== 'offer' || updated.contactId || !updated.tradeInValuationId) return
     // A valuation that cannot be read brings no contact: the trade-in stands, the contact stays open.

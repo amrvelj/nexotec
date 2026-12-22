@@ -151,15 +151,15 @@ const tile = (row: HTMLElement, id: PartId) => row.querySelector<HTMLElement>(`[
 const card = (id: PartId) => document.querySelector<HTMLElement>(`[data-offer-part="${id}"]`)!
 const tradeInNote = () => screen.queryByTestId('trade-in-other-contact')
 
-/** Every subset of the three required parts, each with the order its parts were done in mind:
- * the page reads states, so a subset stands for every order that leads to it. */
-const SUBSETS: PartId[][] = [0, 1, 2, 3, 4, 5, 6, 7].map((bits) => REQUIRED.filter((_, index) => bits & (1 << index)))
+/** Every subset of the four parts (16): the page reads states, so a subset stands for every
+ * order that leads to it. */
+const SUBSETS: PartId[][] = Array.from({ length: 16 }, (_, bits) => PARTS.filter((_part, index) => bits & (1 << index)))
 
 describe('OfferWorkspace — the parts of an offer in any order (KAN-1260, ADR-380 (2))', () => {
   it.each(SUBSETS.map((done) => [done.join('+') || 'none', done] as const))(
     'done: %s — the tiles say where each part stands, and the bar links exactly the open ones',
     async (_name, done) => {
-      installOffer(offerWithDone(done))
+      installOffer(offerWithDone(done), [{ match: /^\/valuations\/val-42$/, handler: () => valuation() }])
       renderWorkspace()
 
       const row = await tileRow()
@@ -168,7 +168,8 @@ describe('OfferWorkspace — the parts of an offer in any order (KAN-1260, ADR-3
       expect(tiles.map((t) => t.getAttribute('data-part'))).toEqual(PARTS)
       expect(tiles.map((t) => t.getAttribute('data-part-state'))).toEqual([
         ...REQUIRED.map((id) => (done.includes(id) ? 'done' : 'open')),
-        'optional',
+        // The trade-in is done or «Freiwillig», never open: it never holds the offer back.
+        done.includes('trade_in') ? 'done' : 'optional',
       ])
       // The row is above the cards.
       expect(row.compareDocumentPosition(card('contact')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
