@@ -2,7 +2,7 @@
   "title": "Offerte erstellen",
   "requirement": {
     "required": "Erforderlich",
-    "optional": "Optional"
+    "optional": "Freiwillig"
   },
   "part": {
     "rowLabel": "Teile der Offerte, in beliebiger Reihenfolge",
