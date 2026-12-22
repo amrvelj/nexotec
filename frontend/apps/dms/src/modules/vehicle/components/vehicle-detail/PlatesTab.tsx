@@ -1,4 +1,5 @@
-import { Badge, Button, Group, Loader, Stack, Table } from '@mantine/core'
+import { Button, Group, Loader, Stack, Table } from '@mantine/core'
+import { Badge } from '@nexotec/ui-kit'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -59,7 +60,7 @@ export function PlatesTab({ plates, loading, onRecord, onEnd }: PlatesTabProps) 
             <Table.Td>{formatDateOnly(p.validFrom, locale)}</Table.Td>
             <Table.Td>{p.validTo ? formatDateOnly(p.validTo, locale) : <em>{t('vehicleDetail.plates.current')}</em>}</Table.Td>
             <Table.Td>
-              {p.isInterchangeable && <Badge variant="light" color="grape">{t('vehicleDetail.plates.wechselschild')}</Badge>}
+              {p.isInterchangeable && <Badge tone="purple">{t('vehicleDetail.plates.wechselschild')}</Badge>}
             </Table.Td>
             <Table.Td>
               {(p.validTo === null || p.validTo >= today) && (

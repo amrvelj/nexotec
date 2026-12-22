@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Badge, Loader } from '@mantine/core'
+import { Alert, Loader } from '@mantine/core'
 import { Car } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
+  Badge,
   CatalogueMatchBadge,
   DetailHeader,
   DetailTabs,
@@ -325,15 +326,14 @@ export function VehicleDetailPage() {
           <>
             {/* KAN-1129 (ADR-361): the car's current Kontrollschild, shown where the car is. */}
             {vehicle.currentPlate && (
-              <Badge
-                variant="outline"
-                color="dark"
+              // KAN-947: the kit's pill, as the stock detail header draws the same plate (KAN-1129).
+              <span
                 data-testid="vehicle-header-plate"
                 aria-label={`${t('vehicleDetail.header.currentPlate')} ${vehicle.currentPlate}`}
                 title={t('vehicleDetail.header.currentPlate')}
               >
-                {vehicle.currentPlate}
-              </Badge>
+                <Badge tone="slate">{vehicle.currentPlate}</Badge>
+              </span>
             )}
             <VehicleStatusBadge status={vehicle.vehicleStatus} label={t(`vehiclesList.status.${vehicle.vehicleStatus}`)} />
             <CatalogueMatchBadge

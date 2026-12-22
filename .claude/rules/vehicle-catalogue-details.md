@@ -18,7 +18,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Catalogue details: what a Betrieb loads when a car is opened
 
-The master data, browse and codes: `vehicle-catalogue.md`.
+The master data and codes: `vehicle-catalogue.md`; browse: `vehicle-catalogue-browse.md`.
 
 ## Details load once per Betrieb when the car is opened (ADR-123)
 - `services/catalogue_details.py`: the specification read asks the Betrieb's provider for every

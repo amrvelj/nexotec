@@ -97,8 +97,11 @@ describe('ReferenceDataPage — who is offered the writes (KAN-471)', () => {
 
     renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
 
-    expect(await screen.findByLabelText(i18n.t('referenceData.missingTipReadOnly'))).toBeInTheDocument()
-    expect(screen.queryByLabelText(i18n.t('referenceData.missingTip'))).not.toBeInTheDocument()
+    // KAN-1304: the status cell says it in words; its tooltip explains, for a reader without saving.
+    const words = await screen.findByText(i18n.t('referenceData.missingShort'))
+    await userEvent.setup().hover(words)
+    expect(await screen.findByText(i18n.t('referenceData.missingTipReadOnly'))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('referenceData.missingTip'))).not.toBeInTheDocument()
     expect(screen.getByText(i18n.t('referenceData.required'))).toBeInTheDocument()
   })
 
