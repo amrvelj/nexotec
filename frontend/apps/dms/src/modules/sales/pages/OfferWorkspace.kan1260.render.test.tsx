@@ -448,13 +448,23 @@ describe('OfferWorkspace — the valuation the server finds for a VIN brings its
   type Refusal = ReturnType<typeof status>
 
   /** A backend that keeps the offer: the VIN form's POST writes the trade-in — with the valuation
-   * the server found for the VIN, or none —, the PATCH the contact unless `refusePatch` answers. */
+   * the server found for the VIN, or none —, the PATCH the contact unless `refusePatch` answers
+   * (it sees the body, so it can refuse one contact and take another). The contact search finds
+   * Anna Keller, a contact no valuation names. */
   function installVinAttachable(
     initial: SalesOfferRead,
-    found: { valuationId: string | null; valuation?: Partial<ValuationRead> | Refusal; refusePatch?: () => Refusal },
+    found: {
+      valuationId: string | null
+      valuation?: Partial<ValuationRead> | Refusal
+      refusePatch?: (body: { contactId?: string | null }) => Refusal | null
+    },
   ) {
     let current = initial
+    const anna = contact({ id: 'cust-3', contactNumber: 'K-000003', firstName: 'Anna', lastName: 'Keller' })
+    const labels: Record<string, string> = { 'cust-2': 'Petra Muster', 'cust-3': 'Anna Keller' }
     return installFakeBackend([
+      { method: 'GET', match: /^\/contacts$/, handler: () => ({ items: [anna], nextCursor: null }) },
+      { method: 'GET', match: /^\/contacts\/cust-3$/, handler: () => anna },
       {
         method: 'GET',
         match: /^\/valuations\/val-42$/,
@@ -482,13 +492,14 @@ describe('OfferWorkspace — the valuation the server finds for a VIN brings its
         method: 'PATCH',
         match: /^\/sales\/offers\/o1$/,
         handler: (req) => {
-          if (found.refusePatch) return found.refusePatch()
           const body = req.body as { contactId?: string | null }
+          const refusal = found.refusePatch?.(body)
+          if (refusal) return refusal
           current = {
             ...current,
             version: current.version + 1,
             contactId: body.contactId ?? null,
-            contactLabel: body.contactId === 'cust-2' ? 'Petra Muster' : null,
+            contactLabel: body.contactId ? (labels[body.contactId] ?? null) : null,
             containers: (current.containers ?? []).map((c) => (c.id === 'contact' ? { ...c, status: body.contactId ? 'complete' : 'not_started' } : c)),
           }
           return current
@@ -630,6 +641,52 @@ describe('OfferWorkspace — the valuation the server finds for a VIN brings its
     // Refused once, never retried (the save queue's rule).
     expect(offerPatches(backend)).toHaveLength(1)
     expect(screen.getByTestId('trade-in-contact-not-taken')).toBeInTheDocument()
+  })
+
+  it('a refused take-over does not come back when a contact is chosen and taken off again', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(['vehicle', 'pricing']), {
+      valuationId: 'val-42',
+      valuation: { contactId: 'cust-2', contactLabel: 'Petra Muster' },
+      // Only the valuation's contact is refused; another one, and taking it off, are saved.
+      refusePatch: (body) =>
+        body.contactId === 'cust-2'
+          ? status(409, {
+              error: {
+                code: 'conflict',
+                message: 'Contact K-000002 is marked do-not-contact.',
+                details: { reason: 'contact_do_not_contact', contactNumber: 'K-000002' },
+              },
+            })
+          : null,
+    })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+    expect(await screen.findByTestId('trade-in-contact-not-taken')).toBeInTheDocument()
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+
+    // The user chooses another contact in the contact card: said no longer.
+    await user.click(within(card('contact')).getByRole('button', { name: k('offerWorkspace.contact.search') }))
+    const dialog = await screen.findByRole('dialog', { name: k('offerWorkspace.contact.search') })
+    await user.type(within(dialog).getByPlaceholderText(k('offerWorkspace.contact.search')), 'Keller')
+    await user.click(await within(dialog).findByText('Anna Keller'))
+    await waitFor(() => expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'done'))
+    expect(tile(row, 'contact')).toHaveTextContent('Anna Keller')
+    expect(offerPatches(backend).map((call) => call.body)).toEqual([{ contactId: 'cust-2' }, { contactId: 'cust-3' }])
+    await waitFor(() => expect(notTaken()).toBeNull())
+
+    // «Kontakt entfernen»: the contact is open again, and the old refusal does not come back.
+    expect(k('offerWorkspace.contact.remove')).toBe('Kontakt entfernen')
+    await user.click(await within(card('contact')).findByRole('button', { name: k('offerWorkspace.contact.remove') }))
+    await waitFor(() => expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open'))
+    expect(offerPatches(backend)).toHaveLength(3)
+    expect(offerPatches(backend)[2].body).toEqual({ contactId: null })
+    expect(await within(card('contact')).findByRole('button', { name: k('offerWorkspace.contact.search') })).toBeEnabled()
+    // The trade-in is still attached: the card that would say it is the one on screen.
+    expect(within(card('trade_in')).getByText('VW Golf 1.5 TSI')).toBeInTheDocument()
+    expect(screen.queryByTestId('trade-in-contact-not-taken')).toBeNull()
   })
 
   it('a refusal that names no reason is said in the card’s own sentence', async () => {
