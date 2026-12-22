@@ -27,7 +27,7 @@ def test_a_trade_in_valued_first_keeps_its_contact_when_the_customer_is_chosen_a
     valuation.contact_id, valuation.contact_label = owner.id, "Laura Meier"
     db_session.commit()
 
-    # The trade-in first: an offer that names no customer yet takes the valuation.
+    # The trade-in first: the valuation becomes the trade-in of an offer that names no customer yet.
     offer = create_offer(db_session, tenant_id=dealership.id, actor_id=uuid.uuid4())
     offer = attach_trade_in_valuation(db_session, deal=offer, valuation_id=valuation.id, actor_id=uuid.uuid4())
     assert offer.contact_id is None
@@ -45,6 +45,8 @@ def test_a_trade_in_valued_first_keeps_its_contact_when_the_customer_is_chosen_a
         assert stored.contact_id == owner.id and stored.contact_label == "Laura Meier"
 
     # And taken off again: still the valuation's own contact.
-    offer = update_offer(db_session, offer=offer, group_id=group_id, data=OfferUpdate(contact_id=None), actor_id=uuid.uuid4())
+    offer = update_offer(
+        db_session, offer=offer, group_id=group_id, data=OfferUpdate(contact_id=None), actor_id=uuid.uuid4()
+    )
     assert offer.contact_id is None and offer.trade_in_valuation_id == valuation.id
     assert _stored(db_session, valuation.id).contact_id == owner.id

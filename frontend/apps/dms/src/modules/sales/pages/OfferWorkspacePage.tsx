@@ -217,7 +217,9 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
   // left out (the trade-in; Anto, 22.12.2026). A done tile says what was chosen.
   const partTile = (id: OfferPartId): ProcessPart => {
     const container = (offer.containers ?? []).find((c) => c.id === id)
-    const state: ProcessPartState = container?.status === 'complete' ? 'done' : container?.requirement === 'required' ? 'open' : 'optional'
+    // A part the server did not report counts by what it is: only the trade-in may be left out.
+    const required = (container?.requirement ?? (id === 'trade_in' ? 'optional' : 'required')) === 'required'
+    const state: ProcessPartState = container?.status === 'complete' ? 'done' : required ? 'open' : 'optional'
     const chosen: Record<OfferPartId, string | null | undefined> = {
       contact: offer.contactLabel,
       vehicle: offer.vehicleLabel ?? offer.configurationLabel,

@@ -5,7 +5,7 @@
     "optional": "Facoltativo"
   },
   "part": {
-    "rowLabel": "Parti dell’offerta, nell’ordine che preferite",
+    "rowLabel": "Parti dell’offerta, in qualsiasi ordine",
     "open": "da fare",
     "done": "fatto",
     "optional": "Facoltativo"
@@ -62,6 +62,7 @@
     "value": "Offerta di permuta",
     "fromExistingValuation": "Ripreso da una valutazione esistente",
     "valuationOtherContact": "La valutazione è intestata a {{name}} e resta tale, p. es. il veicolo della partner.",
+    "contactNotTaken": "Non è stato possibile riprendere il contatto della valutazione come contatto dell’offerta. Scelga il contatto.",
     "vinLabel": "VIN",
     "vinPlaceholder": "es. WVWZZZ1KZAW123456",
     "vinOrChassisNeedsConfiguration": "VIN non valido. Se il veicolo ha un numero di telaio invece del VIN (prima immatricolazione prima del 1981), lo registri tramite «Identifica e valuta».",

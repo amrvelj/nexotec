@@ -62,6 +62,7 @@
     "value": "Eintauschangebot",
     "fromExistingValuation": "Aus bestehender Bewertung übernommen",
     "valuationOtherContact": "Die Bewertung lautet auf {{name}} und bleibt so, z. B. das Fahrzeug der Partnerin.",
+    "contactNotTaken": "Der Kontakt der Bewertung konnte nicht als Kontakt der Offerte übernommen werden. Wählen Sie den Kontakt selbst.",
     "vinLabel": "VIN",
     "vinPlaceholder": "z. B. WVWZZZ1KZAW123456",
     "vinOrChassisNeedsConfiguration": "Keine gültige VIN. Ist es ein Fahrzeug mit Fahrgestellnummer statt VIN (Erstinverkehrsetzung vor 1981), erfassen Sie es über «Identifizieren und bewerten».",

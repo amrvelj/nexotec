@@ -505,6 +505,23 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
       ),
     })
 
+  // KAN-1260 (Anto, 22.12.2026): an offer without a customer takes the customer of the valuation
+  // that became its trade-in; one that has a customer keeps its own. It is the contact card's own
+  // save, with its checks: a contact it refuses (merged, do-not-contact) is not taken, the
+  // trade-in stays, and the card says so. Both ways a valuation is attached come through here —
+  // one just made («Identifizieren und bewerten») and the one the server finds for a VIN (FR-S-08).
+  const takeValuationContact = async (updated: D, attached?: ValuationRead) => {
+    if (ownerType !== 'offer' || updated.contactId || !updated.tradeInValuationId) return
+    // A valuation that cannot be read brings no contact: the trade-in stands, the contact stays open.
+    const valuation = attached ?? (await api.get<ValuationRead>(`/valuations/${updated.tradeInValuationId}`).catch(() => null))
+    if (!valuation?.contactId) return
+    try {
+      await patch({ contactId: valuation.contactId })
+    } catch (err) {
+      setTradeInError(apiRefusalText(t, err, 'offerWorkspace.tradeIn.contactNotTaken'))
+    }
+  }
+
   const attachTradeInValuation = async (valuation: ValuationRead) => {
     setTradeInError(null)
     try {
@@ -519,12 +536,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
       if (!updated) return
       valuationKey.renew()
       setTradeInConfiguration(null)
-      // KAN-1260 (Anto, 22.12.2026): an offer without a customer takes the valuation's; one that
-      // has a customer keeps its own. It is the contact card's own save, with its checks (a
-      // merged or do-not-contact contact is refused there, and the page says so).
-      if (ownerType === 'offer' && !updated.contactId && valuation.contactId) {
-        void patch({ contactId: valuation.contactId }).catch(reportedByHost)
-      }
+      await takeValuationContact(updated, valuation)
     } catch (err) {
       // KAN-584 — the refusal's own reason (`trade_in_valuation_names_no_car`, a live
       // contract, …) through the one helper; the screen's sentence only as its fallback.
@@ -545,7 +557,9 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
         ...tradeInKey.headers([path, body]),
       })
     )
-    if (updated) tradeInKey.renew()
+    if (!updated) return
+    tradeInKey.renew()
+    await takeValuationContact(updated)
   }
 
   // KAN-746 — a value of a chassis number's shape that is no VIN, refused
@@ -611,6 +625,8 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
               {t('offerWorkspace.tradeIn.valuationOtherContact', { name: valuationOfOtherContact })}
             </Alert>
           )}
+          {/* A take-over the contact card's save refused is said here, until a contact is chosen. */}
+          {tradeInError && !deal.contactId && <Alert color="red" py="xs" data-testid="trade-in-contact-not-taken">{tradeInError}</Alert>}
         </Stack>
       ) : tradeInMode ? (
         <Stack gap="xs">

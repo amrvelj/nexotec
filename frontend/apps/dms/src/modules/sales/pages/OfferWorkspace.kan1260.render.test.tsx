@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
 import { configurationRead } from '../../vehicle/test/configuratorFixtures'
 import { nameValuationCar } from '../../valuation/test/nameValuationCar'
@@ -185,6 +185,15 @@ describe('OfferWorkspace — the parts of an offer in any order (KAN-1260, ADR-3
       }
     },
   )
+
+  it('a part the server did not report counts by what it is: contact, vehicle and pricing open, the trade-in «Freiwillig»', async () => {
+    installOffer(offerAt(1, { containers: [] }))
+    renderWorkspace()
+
+    const row = await tileRow()
+    expect(PARTS.map((id) => tile(row, id).getAttribute('data-part-state'))).toEqual(['open', 'open', 'open', 'optional'])
+    expect(tile(row, 'trade_in').querySelector('[data-part-detail]')?.textContent).toBe(k('offerWorkspace.part.optional'))
+  })
 
   it('the trade-in first: its tile is done and names the car, the other three are open, and the bar never names it', async () => {
     installOffer(offerWithDone(['trade_in']), [{ match: /^\/valuations\/val-42$/, handler: () => valuation() }])
@@ -429,6 +438,231 @@ describe('OfferWorkspace — a valuation brings its contact to an offer that has
     await valueATradeIn(user)
 
     await waitFor(() => expect(tile(row, 'trade_in')).toHaveAttribute('data-part-state', 'done'))
+    expect(offerPatches(backend)).toHaveLength(0)
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+  })
+})
+
+describe('OfferWorkspace — the valuation the server finds for a VIN brings its contact too (KAN-1260, FR-S-08)', () => {
+  type Refusal = ReturnType<typeof status>
+
+  /** A backend that keeps the offer: the VIN form's POST writes the trade-in — with the valuation
+   * the server found for the VIN, or none —, the PATCH the contact unless `refusePatch` answers. */
+  function installVinAttachable(
+    initial: SalesOfferRead,
+    found: { valuationId: string | null; valuation?: Partial<ValuationRead> | Refusal; refusePatch?: () => Refusal },
+  ) {
+    let current = initial
+    return installFakeBackend([
+      {
+        method: 'GET',
+        match: /^\/valuations\/val-42$/,
+        handler: () => (found.valuation && '__status' in found.valuation ? found.valuation : valuation(found.valuation)),
+      },
+      {
+        method: 'POST',
+        match: /^\/sales\/offers\/o1\/trade-in$/,
+        handler: (req) => {
+          const body = req.body as { vin: string; vehicleLabel: string }
+          current = {
+            ...current,
+            ...TRADE_IN,
+            tradeInVin: body.vin,
+            tradeInLabel: body.vehicleLabel,
+            tradeInValuationId: found.valuationId,
+            ...(found.valuationId ? {} : { tradeInValue: null, tradeInPurchasePrice: null, payable: null }),
+            version: current.version + 1,
+            containers: (current.containers ?? []).map((c) => (c.id === 'trade_in' ? { ...c, status: 'complete' } : c)),
+          }
+          return current
+        },
+      },
+      {
+        method: 'PATCH',
+        match: /^\/sales\/offers\/o1$/,
+        handler: (req) => {
+          if (found.refusePatch) return found.refusePatch()
+          const body = req.body as { contactId?: string | null }
+          current = {
+            ...current,
+            version: current.version + 1,
+            contactId: body.contactId ?? null,
+            contactLabel: body.contactId === 'cust-2' ? 'Petra Muster' : null,
+            containers: (current.containers ?? []).map((c) => (c.id === 'contact' ? { ...c, status: body.contactId ? 'complete' : 'not_started' } : c)),
+          }
+          return current
+        },
+      },
+      { method: 'GET', match: /^\/sales\/offers\/o1$/, handler: () => current },
+      ...shared,
+    ])
+  }
+
+  /** «Eintauschfahrzeug hinzufügen», the VIN and the label typed, «Speichern». */
+  async function addTradeInByVin(user: ReturnType<typeof userEvent.setup>) {
+    const tradeIn = within(card('trade_in'))
+    await user.click(await tradeIn.findByRole('button', { name: k('offerWorkspace.tradeIn.add') }))
+    await user.type(tradeIn.getByLabelText(k('offerWorkspace.tradeIn.vinLabel'), { exact: false }), 'WVWZZZ1KZAW654321')
+    await user.type(tradeIn.getByLabelText(k('offerWorkspace.tradeIn.labelLabel'), { exact: false }), 'VW Golf 1.5 TSI')
+    await user.click(tradeIn.getByRole('button', { name: k('common.save') }))
+  }
+
+  type Backend = ReturnType<typeof installVinAttachable>
+  const offerPatches = (backend: Backend) => backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')
+  const vinPosts = (backend: Backend) => backend.callsTo(/^\/sales\/offers\/o1\/trade-in$/, 'POST')
+  const valuationReads = (backend: Backend) => backend.callsTo(/^\/valuations\/val-42$/, 'GET')
+  const notTaken = () => screen.queryByTestId('trade-in-contact-not-taken')
+
+  it('an offer without a contact takes the found valuation’s: exactly one PATCH, after the POST', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(['vehicle', 'pricing']), {
+      valuationId: 'val-42',
+      valuation: { contactId: 'cust-2', contactLabel: 'Petra Muster' },
+    })
+    renderWorkspace()
+
+    const row = await tileRow()
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+    await addTradeInByVin(user)
+
+    await waitFor(() => expect(offerPatches(backend)).toHaveLength(1))
+    expect(vinPosts(backend)).toHaveLength(1)
+    expect(vinPosts(backend)[0].body).toEqual({ vin: 'WVWZZZ1KZAW654321', plate: null, canton: null, vehicleLabel: 'VW Golf 1.5 TSI' })
+    const [patch] = offerPatches(backend)
+    expect(patch.body).toEqual({ contactId: 'cust-2' })
+    // After the POST, with the version the POST returned.
+    expect(backend.calls.indexOf(patch)).toBeGreaterThan(backend.calls.indexOf(vinPosts(backend)[0]))
+    expect(patch.headers.get('If-Match')).toBe('2')
+
+    await waitFor(() => expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'done'))
+    expect(tile(row, 'contact')).toHaveTextContent('Petra Muster')
+    expect(tile(row, 'trade_in')).toHaveAttribute('data-part-state', 'done')
+    expect(screen.queryByTestId('offer-open-parts')).not.toBeInTheDocument()
+    expect(notTaken()).not.toBeInTheDocument()
+    expect(tradeInNote()).not.toBeInTheDocument()
+    // Still one: nothing sent it a second time.
+    expect(offerPatches(backend)).toHaveLength(1)
+  })
+
+  it('an offer with a contact keeps it: no PATCH, and the card says in whose name the valuation is', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(REQUIRED), {
+      valuationId: 'val-42',
+      valuation: { contactId: 'cust-2', contactLabel: 'Petra Muster' },
+    })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+
+    await waitFor(() => expect(vinPosts(backend)).toHaveLength(1))
+    const note = await screen.findByTestId('trade-in-other-contact')
+    expect(note.textContent).toBe(k('offerWorkspace.tradeIn.valuationOtherContact', { name: 'Petra Muster' }))
+    expect(offerPatches(backend)).toHaveLength(0)
+    expect(tile(row, 'contact')).toHaveTextContent('Hans Muster')
+    expect(notTaken()).not.toBeInTheDocument()
+  })
+
+  it('a VIN the server finds no valuation for brings no contact: no valuation read, no PATCH', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(['vehicle', 'pricing']), { valuationId: null })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+
+    await waitFor(() => expect(tile(row, 'trade_in')).toHaveAttribute('data-part-state', 'done'))
+    expect(within(card('trade_in')).getByText('VW Golf 1.5 TSI')).toBeInTheDocument()
+    expect(valuationReads(backend)).toHaveLength(0)
+    expect(offerPatches(backend)).toHaveLength(0)
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+    expect(notTaken()).not.toBeInTheDocument()
+  })
+
+  it('a found valuation naming no contact brings none: no PATCH, the contact stays open', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(['vehicle', 'pricing']), { valuationId: 'val-42', valuation: { contactId: null } })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+
+    await waitFor(() => expect(valuationReads(backend).length).toBeGreaterThan(0))
+    await within(card('trade_in')).findByText(k('valuationSource.manual'))
+    expect(offerPatches(backend)).toHaveLength(0)
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+    expect(notTaken()).not.toBeInTheDocument()
+  })
+
+  it('a contact the offer refuses is not taken: the trade-in card says so, the trade-in stays, the contact stays open', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(['vehicle', 'pricing']), {
+      valuationId: 'val-42',
+      valuation: { contactId: 'cust-2', contactLabel: 'Petra Muster' },
+      refusePatch: () =>
+        status(409, {
+          error: {
+            code: 'conflict',
+            message: 'Contact K-000002 is marked do-not-contact.',
+            details: { reason: 'contact_do_not_contact', contactNumber: 'K-000002' },
+          },
+        }),
+    })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+
+    const said = await screen.findByTestId('trade-in-contact-not-taken')
+    expect(card('trade_in').contains(said)).toBe(true)
+    // The refusal's own reason, in the UI language — never the server's English sentence.
+    expect(said.textContent).toBe(k('apiRefusal.reasons.contact_do_not_contact', { contactNumber: 'K-000002' }))
+    expect(said.textContent).toContain('K-000002')
+    expect(offerPatches(backend)).toHaveLength(1)
+    expect(offerPatches(backend)[0].body).toEqual({ contactId: 'cust-2' })
+
+    // The trade-in is attached and shown; the contact is still to be chosen.
+    expect(within(card('trade_in')).getByText('VW Golf 1.5 TSI')).toBeInTheDocument()
+    await waitFor(() => expect(tile(row, 'trade_in')).toHaveAttribute('data-part-state', 'done'))
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+    expect(within(within(processBar()).getByTestId('offer-open-parts')).getAllByRole('button').map((b) => b.textContent)).toEqual([partName('contact')])
+    // Refused once, never retried (the save queue's rule).
+    expect(offerPatches(backend)).toHaveLength(1)
+    expect(screen.getByTestId('trade-in-contact-not-taken')).toBeInTheDocument()
+  })
+
+  it('a refusal that names no reason is said in the card’s own sentence', async () => {
+    const user = userEvent.setup()
+    installVinAttachable(offerWithDone(['vehicle', 'pricing']), {
+      valuationId: 'val-42',
+      valuation: { contactId: 'cust-2', contactLabel: 'Petra Muster' },
+      refusePatch: () => status(409, { error: { code: 'conflict', message: 'Refused.' } }),
+    })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+
+    const said = await screen.findByTestId('trade-in-contact-not-taken')
+    expect(said.textContent).toBe(k('offerWorkspace.tradeIn.contactNotTaken'))
+    expect(within(card('trade_in')).getByText('VW Golf 1.5 TSI')).toBeInTheDocument()
+    expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
+  })
+
+  it('a valuation that cannot be read brings no contact: no PATCH, nothing said, the trade-in stands', async () => {
+    const user = userEvent.setup()
+    const backend = installVinAttachable(offerWithDone(['vehicle', 'pricing']), {
+      valuationId: 'val-42',
+      valuation: status(404, { error: { code: 'not_found', message: 'Valuation not found.' } }),
+    })
+    renderWorkspace()
+
+    const row = await tileRow()
+    await addTradeInByVin(user)
+
+    // The trade-in is attached; a «not found» sentence here would read as if it were gone.
+    expect(await within(card('trade_in')).findByText('VW Golf 1.5 TSI')).toBeInTheDocument()
+    expect(screen.queryByTestId('trade-in-contact-not-taken')).toBeNull()
     expect(offerPatches(backend)).toHaveLength(0)
     expect(tile(row, 'contact')).toHaveAttribute('data-part-state', 'open')
   })

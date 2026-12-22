@@ -62,6 +62,7 @@
     "value": "Offre de reprise",
     "fromExistingValuation": "Reprise d'une évaluation existante",
     "valuationOtherContact": "L’évaluation est au nom de {{name}} et le reste, p. ex. le véhicule de la partenaire.",
+    "contactNotTaken": "Le contact de l’évaluation n’a pas pu être repris comme contact de l’offre. Choisissez le contact vous-même.",
     "vinLabel": "VIN",
     "vinPlaceholder": "p. ex. WVWZZZ1KZAW123456",
     "vinOrChassisNeedsConfiguration": "VIN non valide. S’il s’agit d’un véhicule doté d’un numéro de châssis au lieu d’un VIN (première mise en circulation avant 1981), saisissez-le via «Identifier et évaluer».",
