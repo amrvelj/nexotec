@@ -12,7 +12,7 @@ for every Betrieb — global like the variant master data (ADR-075), no
 - `CatalogueBrandList` — one per (provider, vehicle type): the brand list,
   cached the same way (Anto, 2026-12-01).
 
-Fetched only because a user opened a browse, never by a job, refreshed when
+Fetched only because a user opened a browse or identified a car (KAN-1289), never by a job, refreshed when
 older than 30 days (`services/catalogue_tree.py`). What they hold is provider
 data: it never leaves the application except through the browse it serves.
 """

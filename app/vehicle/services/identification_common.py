@@ -213,7 +213,9 @@ def ensure_generation_tree(
     an end must share one vehicle type and one brand, else none is asked and
     their ends fill on a later browse. A Betrieb whose catalogue option is not
     granted asks nothing. A failed or refused fetch never fails the
-    identification: the end stays empty, as without the tree."""
+    identification: the end stays empty, as without the tree, and the next
+    identification waits before asking again (`identification_may_ask`: 15
+    minutes after a failure, a day after a refusal)."""
 
     open_ended = [
         master for master in masters
@@ -230,6 +232,10 @@ def ensure_generation_tree(
     if entitlement is not None and not entitlement.granted:
         return
     master = open_ended[0]
+    if not catalogue_tree.identification_may_ask(
+        db, provider_code=provider_code, vehicle_kind_code=master.vehicle_kind_code, brand=master.brand_display_name
+    ):
+        return
     try:
         catalogue_tree.ensure_tree(
             db, connection=connection, provider_code=provider_code, actor_id=actor_id,

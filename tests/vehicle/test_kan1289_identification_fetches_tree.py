@@ -9,14 +9,21 @@ tree is fresh; none when the version has its own end; none when the answer spans
 
 from __future__ import annotations
 
-from app.vehicle.services import catalogue_details
+import datetime as dt
+
+from sqlalchemy import select
+
+from app.vehicle.models.catalogue_tree import CatalogueTreeSnapshot
+from app.vehicle.services import catalogue_details, catalogue_tree
 from app.vehicle.services import identification as identification_service
 from app.vehicle.services.identification_types import IdentificationOutcome
 from tests import identapi_fixtures as fix
 from tests.colour_tyre_code_map_support import seed_colour_tyre_code_map
 from tests.identapi_support import FakeAutoi
 from tests.vehicle.test_catalogue_browse import (
+    BRAND,
     TREE_PATH,
+    _bearer,
     _connected,
     _fresh_adapter_state,  # noqa: F401 - the autouse fixture that resets the adapter after each test
 )
@@ -95,6 +102,65 @@ def test_a_failed_tree_fetch_never_fails_the_identification(db_session, monkeypa
 def test_a_refused_tree_fetch_never_fails_the_identification(db_session, monkeypatch):
     s = _setup(db_session, monkeypatch, tree_status=403)
 
+    (candidate,) = _identify(db_session, s).variants
+
+    assert len(s.fake.api_requests_to(TREE_PATH)) == 1, "the tree was asked, and refused"
+    assert candidate.model_year_to is None
+
+
+def _age_last_failure(db_session, by: dt.timedelta) -> None:
+    for row in db_session.scalars(select(CatalogueTreeSnapshot)).all():
+        db_session.refresh(row)
+        row.last_failed_at = row.last_failed_at - by
+        row.last_attempt_at = row.last_attempt_at - by
+    db_session.commit()
+
+
+def test_after_a_refusal_identification_waits_a_day_before_asking_again(db_session, monkeypatch):
+    """A brand auto-i-dat will not give costs one counted request a day, not one per identification."""
+
+    s = _setup(db_session, monkeypatch, tree_status=403)
+    _identify(db_session, s)
+    _identify(db_session, s)
+    assert len(s.fake.api_requests_to(TREE_PATH)) == 1, "refused: not asked again within the day"
+
+    _age_last_failure(db_session, catalogue_tree.IDENTIFICATION_RETRY_AFTER_REFUSAL)
+    _identify(db_session, s)
+    assert len(s.fake.api_requests_to(TREE_PATH)) == 2, "a day later it is asked again"
+
+
+def test_after_a_failure_identification_waits_before_asking_again(db_session, monkeypatch):
+    s = _setup(db_session, monkeypatch, tree_status=503)
+    _identify(db_session, s)
+    asked = len(s.fake.api_requests_to(TREE_PATH))
+    _identify(db_session, s)
+    assert len(s.fake.api_requests_to(TREE_PATH)) == asked, "failed: not asked again within 15 minutes"
+
+    _age_last_failure(db_session, catalogue_tree.RETRY_AFTER_FAILURE)
+    s.fake.api_status.pop(TREE_PATH)
+    _identify(db_session, s)
+    assert len(s.fake.api_requests_to(TREE_PATH)) == asked + 1, "after the wait it is asked, and answers"
+    assert _stored(db_session).model_year_to == GENERATION_END, "the end the first visit left empty is filled"
+
+
+def test_after_a_failed_fetch_a_browse_fills_the_end(client, db_session, monkeypatch):
+    s = _setup(db_session, monkeypatch, tree_status=503)
+    _identify(db_session, s)
+    assert _stored(db_session).model_year_to is None
+
+    s.fake.api_status.pop(TREE_PATH)
+    shown = client.get(f"/v1/catalogue/variants?brand={BRAND}&mode=record", headers=_bearer(s.connection.tenant_id, s.user.id))
+    assert shown.status_code == 200, shown.text
+    assert _stored(db_session).model_year_to == GENERATION_END
+
+
+def test_an_unexpected_error_around_the_tree_never_fails_the_identification(db_session, monkeypatch):
+    s = _setup(db_session, monkeypatch)
+
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(catalogue_tree, "ensure_tree", boom)
     (candidate,) = _identify(db_session, s).variants
 
     assert candidate.model_year_to is None

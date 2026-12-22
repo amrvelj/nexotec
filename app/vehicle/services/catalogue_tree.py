@@ -1,6 +1,6 @@
 """The catalogue tree cache (KAN-892; ADR-112 and ADR-023 as amended
 2026-12-01) — auto-i-dat's brand-level catalogue data, fetched because a user
-opened a browse, stored once for every Betrieb, refreshed when older than
+opened a browse or identified a car (KAN-1289), stored once for every Betrieb, refreshed when older than
 `FRESH_FOR`.
 
 Two caches, one rule (`_ensure`):
@@ -99,6 +99,11 @@ WAIT_FOR_OTHER: Final = 25.0
 # stored (asking is then the only way to get anything; the breaker bounds it).
 RETRY_AFTER_FAILURE: Final = dt.timedelta(minutes=15)
 POLL_EVERY: Final = 0.5
+# KAN-1289: identification asks for a brand's missing tree, and runs far more often than a browse.
+# After its last fetch failed it waits `RETRY_AFTER_FAILURE`, after a refusal (403) a day, before
+# asking again (`identification_may_ask`), so a brand auto-i-dat will not give costs one counted
+# request a day, not one per identification. The browse keeps its own rule (`_backing_off`).
+IDENTIFICATION_RETRY_AFTER_REFUSAL: Final = dt.timedelta(days=1)
 
 TREE_PURPOSE: Final = "catalogue_tree"
 BRANDS_PURPOSE: Final = "catalogue_brands"
@@ -217,7 +222,8 @@ def _ensure(
     however young — and, like old data, still serves while that fetch fails.
 
     The claim commits the session: the caller has written nothing it would
-    not commit (the browse reads only). **Every claim ends** — stored, or
+    not commit (the browse reads only; identification asks before it stores,
+    `identification_common.ensure_generation_tree`). **Every claim ends** — stored, or
     recorded as failed — whatever goes wrong after it: a provider failure, an
     answer that is not the shape expected, a store that the database refuses
     (a value wider than its column). A failure that is no provider failure is
@@ -327,6 +333,25 @@ def _wait_for_other(db: Session, *, find: Callable[[], _Row | None], since: dt.d
 # -- the brand tree ----------------------------------------------------------------------
 
 
+def identification_may_ask(db: Session, *, provider_code: str, vehicle_kind_code: str, brand: str) -> bool:
+    """Whether an identification may ask for this brand's tree now (KAN-1289): yes unless its last
+    attempt failed less than `RETRY_AFTER_FAILURE` ago, or was refused (403) less than
+    `IDENTIFICATION_RETRY_AFTER_REFUSAL` ago. A fresh tree asks nothing anyway (`ensure_tree`)."""
+
+    row = db.scalar(
+        select(CatalogueTreeSnapshot).where(
+            CatalogueTreeSnapshot.provider_code == provider_code,
+            CatalogueTreeSnapshot.vehicle_kind_code == vehicle_kind_code,
+            CatalogueTreeSnapshot.brand_key == brand_key(brand),
+        )
+    )
+    if row is None or row.last_failure is None or row.last_failed_at is None:
+        return True
+    refused = row.last_failure == ProviderNotEntitledError.__name__
+    wait = IDENTIFICATION_RETRY_AFTER_REFUSAL if refused else RETRY_AFTER_FAILURE
+    return utcnow() - row.last_failed_at >= wait
+
+
 def ensure_tree(
     db: Session,
     *,
@@ -338,8 +363,8 @@ def ensure_tree(
 ) -> TreeOutcome:
     """The stored tree of one brand and one vehicle type, fetched first when it
     is absent, older than `FRESH_FOR` or of an older request shape
-    (`TREE_SHAPE`) — at most one provider request. The caller has checked the brand (`catalogue_browse._check_scope`) and the
-    Betrieb's licence option (`ident_basis`) before."""
+    (`TREE_SHAPE`) — at most one provider request. The caller has checked the brand (`catalogue_browse._check_scope`;
+    identification passes the provider's own spelling) and the Betrieb's licence option (`ident_basis`) before."""
 
     wanted = brand_key(brand)
     if not wanted:
