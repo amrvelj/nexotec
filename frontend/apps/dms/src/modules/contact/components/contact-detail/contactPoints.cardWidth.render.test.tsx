@@ -81,10 +81,9 @@ describe('contact points on the contact screen take its full width (KAN-460, opt
 })
 
 describe('the create dialog uses the compact country select (KAN-460, option A)', () => {
-  async function openPhoneBlock(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+  async function openPhoneBlock(): Promise<HTMLElement> {
     installFakeBackend([{ match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) }])
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     const heading = await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
     return heading.parentElement as HTMLElement
   }
@@ -92,7 +91,7 @@ describe('the create dialog uses the compact country select (KAN-460, option A)'
   it('at 560 px the add row stacks with its labels, and the country reads «🇨🇭 +41» while the list names every country', async () => {
     fakeGroupWidth(560)
     const user = userEvent.setup({ delay: null })
-    const phoneBlock = await openPhoneBlock(user)
+    const phoneBlock = await openPhoneBlock()
     await user.click(within(phoneBlock).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addPhone'), 'i') }))
 
     const number = within(phoneBlock).getByRole('textbox', { name: i18n.t('contactDetail.phoneInput.number') })

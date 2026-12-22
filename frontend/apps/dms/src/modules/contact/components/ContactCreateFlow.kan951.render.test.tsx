@@ -16,7 +16,7 @@ import { OverviewTab } from './contact-detail/OverviewTab'
 
 
 /**
- * The flow's own «Weiter» / «Kontakt erstellen» by its label (KAN-1116): a role
+ * The flow's own «Kontakt erstellen» by its label (KAN-1116): a role
  * query walks the whole form's accessibility tree, about 90 ms a time here.
  */
 function flowButton(label: string): HTMLButtonElement {
@@ -60,19 +60,17 @@ function installCreateBackend(post: (body: unknown) => unknown = (body) => ({ id
   ])
 }
 
-async function toDetails(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(flowButton(i18n.t('contactCreate.actions.next')))
+/** The form is one page (KAN-1308): it is there once its channel groups are. */
+async function atDetails() {
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
 }
 
-/**
- * Step 2 as these tests start it (KAN-1116): the flow opened on an individual,
- * as an «Add» with a type does (`initialContactType`), so no test pays for
- * step 1 and its «Weiter». Step 1 → 2 itself is walked by the focus test and
- * the dialog's width test (kan951).
- */
-async function atDetails() {
-  await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+/** Every field but the few always needed is folded under «Weitere Angaben» (KAN-1308). */
+async function openMoreDetails(user: ReturnType<typeof userEvent.setup>) {
+  const more = screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  await user.click(more)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
 }
 
 async function fillName(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
@@ -221,6 +219,7 @@ describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () 
     const backend = installCreateBackend()
     const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={created} onCancel={() => {}} />)
     await fillName(user, container)
+    await openMoreDetails(user)
     await enter(user, screen.getByLabelText(i18n.t('contactDetail.overview.fields.title')), 'Dr.')
     await enter(user, screen.getByLabelText(i18n.t('contactDetail.overview.fields.website')), 'muster.ch')
     await enter(user, screen.getByLabelText(i18n.t('contactDetail.overview.fields.iban')), 'CH93 0076 2011 6238 5295 7')
@@ -246,12 +245,12 @@ describe('ContactCreateFlow — the create form is the edit form (KAN-951)', () 
   })
 })
 
-describe('ContactCreateFlow — step 2 opens on its first field (KAN-951)', () => {
+describe('ContactCreateFlow — the form opens on its first field (KAN-951)', () => {
   it('puts the focus on the first field, not on «Kontakt erstellen»', async () => {
-    const user = userEvent.setup()
     installCreateBackend()
-    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await toDetails(user)
+    // In its dialog, as every door opens it: the dialog places the focus (KAN-946).
+    renderWithProviders(<ContactCreateDialog opened onClose={() => {}} onCreated={() => {}} />)
+    await atDetails()
 
     const submit = flowButton(i18n.t('contactCreate.actions.submit'))
     await waitFor(() => expect(document.activeElement).not.toBe(submit))
@@ -262,29 +261,38 @@ describe('ContactCreateFlow — step 2 opens on its first field (KAN-951)', () =
 })
 
 describe('ContactCreateFlow — the salutation is the first field (KAN-1206, ADR-380 (13))', () => {
-  it('a person: the salutation comes before the correspondence language and the names', async () => {
+  it('a person: the salutation comes before the names, and the correspondence language after the e-mail addresses', async () => {
     const user = userEvent.setup()
     installCreateBackend()
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await toDetails(user)
+    await atDetails()
 
-    const all = screen.getAllByRole('textbox')
     const salutation = screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.salutation') })
-    expect(all[0]).toBe(salutation)
+    expect(screen.getAllByRole('textbox')[0]).toBe(salutation)
+    // With an e-mail row open, the order of the fields on the page (KAN-1308).
+    const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
+    await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
+    const email = within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') })
+    const all = screen.getAllByRole('textbox')
     const language = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.correspondenceLanguage')) })
     const firstName = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.firstName')) })
-    expect(all.indexOf(salutation)).toBeLessThan(all.indexOf(language))
+    expect(all[0]).toBe(salutation)
     expect(all.indexOf(salutation)).toBeLessThan(all.indexOf(firstName))
+    expect(all.indexOf(salutation)).toBeLessThan(all.indexOf(language))
+    expect(all.indexOf(email)).toBeGreaterThan(all.indexOf(firstName))
+    expect(all.indexOf(language)).toBeGreaterThan(all.indexOf(email))
   })
 
-  it('a company has no salutation: its first field stays the correspondence language', async () => {
+  it('a company has no salutation: its first field is the company name', async () => {
     installCreateBackend()
     renderWithProviders(<ContactCreateFlow initialContactType="business" onSuccess={() => {}} onCancel={() => {}} />)
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
 
     expect(screen.queryByRole('textbox', { name: i18n.t('contactCreate.fields.salutation') })).toBeNull()
+    const companyName = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.companyName')) })
+    expect(screen.getAllByRole('textbox')[0]).toBe(companyName)
     const language = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.correspondenceLanguage')) })
-    expect(screen.getAllByRole('textbox')[0]).toBe(language)
+    expect(screen.getAllByRole('textbox').indexOf(language)).toBeGreaterThan(0)
   })
 })
 
@@ -297,7 +305,7 @@ describe('ContactCreateDialog — a saved channel row stays on one line (KAN-951
     const user = userEvent.setup()
     installCreateBackend()
     renderWithProviders(<ContactCreateDialog opened onClose={() => {}} onCreated={() => {}} />)
-    await toDetails(user)
+    await atDetails()
     const emails = channelGroup(i18n.t('contactDetail.contactPoints.emailAddresses'))
     await user.click(within(emails).getByRole('button', { name: new RegExp(i18n.t('contactDetail.contactPoints.addEmail'), 'i') }))
     await enter(user, within(emails).getByRole('textbox', { name: i18n.t('contactDetail.contactPoints.emailValueColumn') }), 'anna@example.ch')

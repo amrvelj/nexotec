@@ -40,7 +40,7 @@ export interface WizardProcess {
   onNotReady: () => void;
 }
 
-// The step's first control in document order: a field, or a choice (the type tiles).
+// The step's first control in document order: a field, or a choice (a step of tiles).
 const FIRST_FIELD = [
   'input:not([type="hidden"]):not([disabled])',
   "select:not([disabled])",
@@ -92,7 +92,8 @@ export function Wizard({
   return (
     // As a process the wizard fills its column, so the bar sits at the window's bottom (ADR-378).
     <div style={{ display: "flex", flexDirection: "column", gap: spacing.xl, ...(process ? { flex: "1 1 auto" } : {}) }} onKeyDown={onKeyDown}>
-      <div style={{ display: "flex", alignItems: "center" }}>
+      {/* KAN-1308: a form of one page has no step line. */}
+      {steps.length > 1 && <div style={{ display: "flex", alignItems: "center" }}>
         {steps.map((step, index) => {
           const isCompleted = index < activeIndex;
           const isActive = index === activeIndex;
@@ -135,7 +136,7 @@ export function Wizard({
             </div>
           );
         })}
-      </div>
+      </div>}
 
       <div ref={contentRef}>{children}</div>
 

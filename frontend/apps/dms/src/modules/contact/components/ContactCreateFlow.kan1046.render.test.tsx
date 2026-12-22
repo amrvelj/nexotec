@@ -9,7 +9,7 @@ import { ContactCreateFlow } from './ContactCreateFlow'
 
 
 /**
- * The flow's own «Weiter» / «Kontakt erstellen» by its label (KAN-1116): a role
+ * The flow's own «Kontakt erstellen» by its label (KAN-1116): a role
  * query walks the whole form's accessibility tree, about 90 ms a time here.
  */
 function flowButton(label: string): HTMLButtonElement {
@@ -48,16 +48,19 @@ function installCreateBackend() {
   ])
 }
 
-/**
- * Step 2 as these tests start it (KAN-1116): the flow opened on an individual,
- * as an «Add» with a type does (`initialContactType`), so no test pays for
- * step 1 and its «Weiter». Step 1 → 2 itself is walked in
- * ContactCreateFlow.kan951.render.test.tsx.
- */
+/** The one-page form (KAN-1308), opened on an individual, with its name filled in. */
 async function toDetails(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
   await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
   await enter(user, container.querySelector<HTMLInputElement>('input[data-path="firstName"]')!, 'Anna')
   await enter(user, container.querySelector<HTMLInputElement>('input[data-path="lastName"]')!, 'Muster')
+}
+
+/** Every field but the few always needed is folded under «Weitere Angaben» (KAN-1308). */
+async function openMoreDetails(user: ReturnType<typeof userEvent.setup>) {
+  const more = screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') })
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+  await user.click(more)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
 }
 
 function emailGroup(): HTMLElement {
@@ -103,6 +106,7 @@ describe('ContactCreateFlow — the advisor can be cleared (KAN-1046, D-24)', ()
     const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={created} onCancel={() => {}} />)
     await toDetails(user, container)
     await saveEmail(user, 'anna@example.ch')
+    await openMoreDetails(user)
 
     const advisor = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactDetail.overview.fields.advisor')) })
     expect(advisor).toHaveValue('Test Advisor')
@@ -122,6 +126,7 @@ describe('ContactCreateFlow — the contact-groups label is its field\'s (KAN-10
     installCreateBackend()
     const { container } = renderWithProviders(<ContactCreateFlow initialContactType="individual" onSuccess={() => {}} onCancel={() => {}} />)
     await toDetails(user, container)
+    await openMoreDetails(user)
 
     const label = i18n.t('contactDetail.overview.fields.contactGroups')
     const field = await screen.findByRole('textbox', { name: label })

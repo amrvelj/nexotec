@@ -43,32 +43,38 @@ async function open(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('a dialog opens on its first field, never on its close button (KAN-946)', () => {
-  it('«Neuer Kontakt» opens on its first choice, the «Privatperson» tile', async () => {
+  // KAN-1308: the form is one page; the type is a choice above the fields, not where the dialog opens.
+  it('«Neuer Kontakt» opens on its first field, a person\'s salutation', async () => {
     const user = userEvent.setup()
     installFakeBackend([{ match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) }])
     renderWithProviders(
       <Opener>{(opened, close) => <ContactCreateDialog opened={opened} onClose={close} onCreated={() => {}} />}</Opener>,
     )
     const dialog = await open(user)
-    const tile = within(dialog).getByText(i18n.t('contactCreate.type.individual.label')).closest('button')
-    await waitFor(() => expect(document.activeElement).toBe(tile))
+    const salutation = within(dialog).getByRole('textbox', { name: i18n.t('contactCreate.fields.salutation') })
+    await waitFor(() => expect(document.activeElement).toBe(salutation))
+    expect(within(dialog).getByRole('radio', { name: i18n.t('contactCreate.type.individual.label') })).toBeChecked()
     expect(document.activeElement).not.toBe(closeButton())
   })
 
-  it('«Neuer Kontakt» with a preset type opens on its first field', async () => {
+  it('«Neuer Kontakt» with a preset type opens on that type\'s first field, a company\'s name', async () => {
     const user = userEvent.setup()
     installFakeBackend([{ match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) }])
     renderWithProviders(
       <Opener>
         {(opened, close) => (
-          <ContactCreateDialog opened={opened} onClose={close} onCreated={() => {}} initialContactType="individual" />
+          <ContactCreateDialog opened={opened} onClose={close} onCreated={() => {}} initialContactType="business" />
         )}
       </Opener>,
     )
     const dialog = await open(user)
-    await waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'))
-    const fields = dialog.querySelectorAll('input:not([type="hidden"]), textarea')
-    expect(document.activeElement).toBe(fields[0])
+    const companyName = within(dialog).getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.companyName')) })
+    await waitFor(() => expect(document.activeElement).toBe(companyName))
+    expect(within(dialog).getByRole('radio', { name: i18n.t('contactCreate.type.business.label') })).toBeChecked()
+    // The first field of the form: only the type choice's radios stand before it.
+    const fields = dialog.querySelectorAll('input:not([type="hidden"]):not([type="radio"]), textarea')
+    expect(fields[0]).toBe(companyName)
+    expect(document.activeElement).not.toBe(closeButton())
   })
 
   it('«Neuer Auftrag» opens in its search, «Kontrollschild, Kontakt, VIN, Marke oder Modell»', async () => {

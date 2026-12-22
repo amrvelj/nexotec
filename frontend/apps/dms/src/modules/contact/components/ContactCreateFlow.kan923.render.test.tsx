@@ -32,7 +32,6 @@ describe('«Neuer Kontakt» — the channel helper texts wait for a row (KAN-923
       const user = userEvent.setup()
       installCreateBackend()
       const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-      await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
       await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
 
       // Not on screen, not even for assistive technology, and no column
