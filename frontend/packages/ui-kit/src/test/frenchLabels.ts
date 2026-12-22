@@ -161,6 +161,8 @@ export const FR_GRID_TOOLBAR_LABELS: GridToolbarLabels = {
     deleteQuestion: (name) => `Supprimer la vue « ${name} » ?`,
     cancel: 'Annuler',
   },
+  removeFilter: (field) => `Retirer le filtre : ${field}`,
+  clearAllFilters: 'Tout retirer',
 }
 
 export const FR_FILTER_EDITOR_LABELS: FilterEditorLabels = {

@@ -70,6 +70,10 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   ADR-112 amended); never without a brand, `extended` or a loop (guard 5). A tree stored under an
   older request shape (`tree_shape` < `TREE_SHAPE`) is stale whatever its age, still served while
   its re-fetch fails.
+- **A stored variant's end (`model_year_to`) is its own, else its generation's** (KAN-989; KAN-1283, Anto):
+  a browsed row via `to_master`, an identified one from a stored tree by provider, kind and FzKey
+  (`catalogue_tree.stored_end_year`; the identAPI names the own end only), no provider request — NULL without a
+  stored tree until a browse, or KAN-1289's fetch. Option list year, valuation cap and identification read it.
 - A sync visit fills a variant's NULL fields and never overwrites a set one; resolving a mapping
   gap fills what the gap left NULL — on variants, provider configurations (never an advisor's value
   or an override, never a host's frozen snapshot), options, colours and tyres, per tenant.
@@ -90,8 +94,7 @@ rule (KAN-485, ADR-023 as amended), cut from vehicle.md by KAN-614. Last verifie
   The filtered list, model-group list and distinct facets (refused to external clients) are retired. A shown row is stored once (`store_seen_variants`, fill-NULL, **no
   price**: the tree's latest list price is shown, `isNet` null, stored on open — Anto).
 - **«Baujahr bis»** in the catalogue grid (KAN-1257, Anto 2026-12-21; ADR-391): a version with no end of its own ends
-  with its generation (KAN-989) in the browse row's cell (`catalogue_tree.end_year`, shown, never stored: the stored
-  variant keeps its own end), the filter and the sort. «Laufend» (no end of its own nor its generation's) ends in every
+  with its generation (KAN-989) in the cell, the filter and the sort (`catalogue_tree.end_year`, stored as above). «Laufend» (no end of its own nor its generation's) ends in every
   year from this year on: a condition keeps it when one of those years meets it; it sorts as the latest end.
 - A query without a brand or model group, a key that is no name, or an unknown kind or filter value
   is the user's 422 **before the gateway** — no breaker charge, no call-log row.

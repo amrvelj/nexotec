@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { purple, radius, slate } from "../tokens";
-import type { FilterFieldDef, FilterPredicate } from "./filterPredicate";
+import { describePredicate, type FilterConditionLabels, type FilterFieldDef, type FilterPredicate } from "./filterPredicate";
+import type { GridFilterChip } from "./GridToolbar";
 
 export interface GridFilterPanelProps {
   /** The fields to filter by, in the list's order. */
@@ -12,6 +13,8 @@ export interface GridFilterPanelProps {
   renderEditor: (fieldId: string, nav: { onBack: () => void; onClose: () => void }) => ReactNode;
   /** Closes «Filter»'s popover. */
   onClose: () => void;
+  /** The field whose editor shows first (a chip clicked, `GridToolbar` hands it); omitted: the list. */
+  initialFieldId?: string | null;
   labels: GridFilterPanelLabels;
 }
 
@@ -29,8 +32,8 @@ export interface GridFilterPanelLabels {
  * column heading, with «‹ Alle Felder» back, which returns the focus to the field picked. Passed as
  * `GridToolbar`'s `filter.panel`.
  */
-export function GridFilterPanel({ fields, predicates, renderEditor, onClose, labels: L }: GridFilterPanelProps) {
-  const [picked, setPicked] = useState<string | null>(null);
+export function GridFilterPanel({ fields, predicates, renderEditor, onClose, initialFieldId, labels: L }: GridFilterPanelProps) {
+  const [picked, setPicked] = useState<string | null>(initialFieldId ?? null);
   const listRef = useRef<HTMLDivElement>(null);
   const returnTo = useRef<string | null>(null);
   useEffect(() => {
@@ -94,4 +97,20 @@ export function GridFilterPanel({ fields, predicates, renderEditor, onClose, lab
       ))}
     </div>
   );
+}
+
+/** The chips line's chips (`GridToolbar`'s `filter.chips`): one per filter set on a field the grid
+ * offers, in the fields' order, its text `describePredicate`'s in the user's words. */
+export function gridFilterChips(
+  predicates: FilterPredicate[],
+  fields: FilterFieldDef[],
+  conditionLabels: FilterConditionLabels,
+  onRemove: (fieldId: string) => void,
+): GridFilterChip[] {
+  return fields.flatMap((field) => {
+    const predicate = predicates.find((p) => p.fieldId === field.id);
+    return predicate
+      ? [{ fieldId: field.id, label: describePredicate(predicate, field, conditionLabels), field: field.label, onRemove: () => onRemove(field.id) }]
+      : [];
+  });
 }

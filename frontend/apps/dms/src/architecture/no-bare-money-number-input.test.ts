@@ -142,6 +142,8 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/contact/components/ContactCreateFlow.tsx',
         'components/publishing/ProfileSections.tsx',
         'modules/stock/components/stock-detail/DetailsTab.tsx',
+        // KAN-1265 PR 3: the car page's sale price, set in place.
+        'modules/stock/components/stock-detail/CarPriceInPlace.tsx',
         'modules/stock/components/stock-detail/RecordCostDialog.tsx',
         'modules/stock/components/stock-detail/RecordPurchaseDialog.tsx',
         'modules/valuation/components/ValuationCreateDialog.tsx',

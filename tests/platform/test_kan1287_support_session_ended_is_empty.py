@@ -4,7 +4,7 @@ even before the nightly job closes it (KAN-786). Over HTTP, on Postgres."""
 
 import datetime as dt
 
-from app.core.list_query import IS_EMPTY, NOT_YET_SERVED
+from app.core.list_query import IS_EMPTY, grid_schema
 from app.platform.identity.services.support_session_grid import (
     DEALERSHIP_SUPPORT_SESSION_COLUMNS,
     SUPPORT_SESSION_COLUMNS,
@@ -24,7 +24,8 @@ def test_ended_offers_nur_leere_and_the_bound_registry_keeps_it():
     for registry in (SUPPORT_SESSION_COLUMNS, DEALERSHIP_SUPPORT_SESSION_COLUMNS, support_session_columns(now=dt.datetime.now(dt.UTC), platform_wide=True)):
         ended = next(spec for spec in registry if spec.api_name == "endedAt")
         assert IS_EMPTY in ended.allowed_operators
-    assert ("datetime", IS_EMPTY) in NOT_YET_SERVED  # served once the kit's editor offers it (UIR-01 PR 3)
+        # Served since UIR-01 PR 3e (KAN-1204), when the kit's editor offers it.
+        assert IS_EMPTY in next(f for f in grid_schema(registry).fields if f.field == "endedAt").operators
 
 
 def test_nur_leere_finds_the_running_session_only(client, scene):  # noqa: F811

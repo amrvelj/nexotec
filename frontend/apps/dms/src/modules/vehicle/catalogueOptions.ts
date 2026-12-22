@@ -35,7 +35,8 @@ const YEAR_FIELD = 'year'
 
 /** A coded field offers one value («ist»; there is no «ist nicht»), sent as the registry's
  * `equals` on its canonical code (KAN-461 PR-4d). A number offers «gleich», «mindestens»,
- * «höchstens» and «zwischen», inclusive — not the schema's «grösser/kleiner als»: a view
+ * «höchstens» and «zwischen», inclusive, and «Nur leere» where served (Anto «A», KAN-1204) —
+ * not the schema's «grösser/kleiner als»: a view
  * saved before KAN-458 says those and meant the inclusive bounds (ADR-102, one filter per
  * field, ranges included). */
 const CODED_CONDITIONS = ['is']

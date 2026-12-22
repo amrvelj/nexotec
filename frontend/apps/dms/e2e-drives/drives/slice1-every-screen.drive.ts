@@ -19,6 +19,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, nativeFieldParts, signIn, step, test } from '../support/drive'
+import { orderHeader } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -65,7 +66,9 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const number = main.getByText(/^SA-\d{4}-\d{5}$/)
     await expect(number).toBeVisible()
     orderNumber = (await number.textContent())?.trim() ?? ''
-    await main.getByRole('button', { name: 'Gruppe hinzufügen' }).first().click()
+    // KAN-1277: a new order's due step is its first group (KAN-950); «Positionen» names it too.
+    await expect(orderHeader(main).dueStep).toHaveText('Gruppe hinzufügen')
+    await orderHeader(main).dueStep.click()
     const group = page.getByRole('dialog', { name: 'Gruppe hinzufügen' })
     await group.getByLabel('Bezeichnung').fill(PACKAGE)
     await group.getByRole('button', { name: 'Hinzufügen' }).click()
@@ -87,7 +90,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await position.getByRole('button', { name: 'Speichern' }).click()
     await expect(position).toBeHidden()
     await expect(main.getByRole('row', { name: new RegExp(LABOUR) })).toBeVisible()
-    await main.getByRole('button', { name: 'Antwort erfassen' }).click()
+    await orderHeader(main).button('Antwort erfassen').click()
     const dialog = page.getByRole('dialog', { name: 'Antwort erfassen' })
     await dialog.getByLabel(`Antwort zu «${PACKAGE}»`).click()
     await page.getByRole('option', { name: 'Angenommen' }).click()
@@ -117,7 +120,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     const book = page.getByRole('dialog', { name: `Einplanen: ${PACKAGE}` })
     await book.getByRole('button', { name: 'Abbrechen' }).click()
     await expect(book).toBeHidden()
-    await main.getByRole('button', { name: 'Fahrzeug ist da' }).click()
+    await orderHeader(main).button('Fahrzeug ist da').click()
     const arrival = page.getByRole('dialog', { name: 'Fahrzeug ist da' })
     await arrival.getByLabel('Kilometerstand').fill('42180')
     await expect(arrival.getByRole('button', { name: 'Fahrzeug ist da' })).toBeEnabled()
@@ -178,7 +181,7 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await expect(correct).toBeHidden()
     // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
     // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
-    const mainButton = main.locator('[data-record-header] button[data-variant="filled"]')
+    const mainButton = orderHeader(main).dueStep
     await expect(mainButton).toHaveText('Qualitätskontrolle')
     await mainButton.click()
     await expect(page.getByRole('dialog', { name: 'Qualitätskontrolle' })).toBeVisible()
@@ -196,7 +199,8 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
   })
 
   await step(page, testInfo, 'D11 «Rechnungsbereit» bestätigen', async () => {
-    await main.getByRole('button', { name: 'Rechnungsbereit' }).click()
+    // KAN-1277: D11 is the tab «Verrechnung», which is open; the header names the step too.
+    await main.getByTestId('billing-confirm').click()
     await expect(page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })).toBeVisible()
   })
 

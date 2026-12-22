@@ -73,14 +73,15 @@ def test_the_grid_schema_serves_the_registry(client):
     assert set(fields) == set(SPECS)
     assert fields["listPrice"] == {
         "field": "listPrice", "type": "money",
-        # KAN-1204: what is applied but served only from UIR-01 PR 3 is left out (`NOT_YET_SERVED`).
+        # KAN-1204: what is applied but not yet served is left out (`NOT_YET_SERVED`: a text's set).
         "operators": [op for op in OPERATORS_BY_TYPE["money"] if ("money", op) not in NOT_YET_SERVED], "sortable": True,
         "labelKey": "stockList.columns.listPrice", "defaultVisible": False, "options": None,
     }
     assert fields["condition"]["options"] == [
         {"value": code.value, "labelKey": f"stockEnums.condition.{code.value}"} for code in StockItemCondition
     ]
-    assert fields["updatedAt"]["operators"][-3:] == ["on", "before", "after"]
+    # A day's bounds served since UIR-01 PR 3e (KAN-1204); never «Nur leere» on a NOT NULL column.
+    assert fields["updatedAt"]["operators"][-6:] == ["on", "before", "after", "atLeast", "atMost", "between"]
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
         "stockNumber", "vehicleLabel", "condition", "lifecycleStatus", "reservationState", "odometerKm",
         "effectivePrice", "updatedAt",

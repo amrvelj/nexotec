@@ -177,7 +177,7 @@ function PriceBox({ effectivePrice, onChangePrice }: { effectivePrice: string | 
           {t(effectivePrice != null ? 'stockDetail.hero.price.inclVat' : 'stockDetail.hero.price.none')}
         </span>
         {effectivePrice != null && onChangePrice && (
-          <Anchor component="button" type="button" fz="sm" onClick={onChangePrice}>
+          <Anchor component="button" type="button" fz="sm" onClick={onChangePrice} data-car-hero-change-price>
             {t('stockDetail.hero.price.change')}
           </Anchor>
         )}

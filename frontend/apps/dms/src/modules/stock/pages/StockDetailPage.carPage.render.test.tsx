@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -10,9 +10,8 @@ import type { StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 
 // KAN-1265 (Anto's ruling of 21.12.2026): the car page's top sits above
-// today's tabs; «Preis ändern» opens today's Effektivpreis editor until the
-// price-in-place card (a later pull request); the page says when the car was
-// last changed. The header keeps its actions (ADR-061, KAN-571).
+// today's tabs; «Preis ändern» opens the price in place (PR 3); the page says
+// when the car was last changed. The header keeps its actions (ADR-061, KAN-571).
 
 const ID = 'st-1265'
 const ITEM: StockItemRead = {
@@ -98,7 +97,7 @@ describe('StockDetailPage — the car page\'s top (KAN-1265)', () => {
     expect(screen.getByRole('button', { name: i18n.t('stockDetail.actions.createOffer') })).toBeInTheDocument()
   })
 
-  it('«Preis ändern» opens the Effektivpreis in its editor, from another tab too', async () => {
+  it('«Preis ändern» opens the price in place, on the tab the user is on (KAN-1265 PR 3)', async () => {
     const user = userEvent.setup()
     install(['stock_items'])
     renderPage(`/stock/${ID}?tab=publishing`)
@@ -106,12 +105,12 @@ describe('StockDetailPage — the car page\'s top (KAN-1265)', () => {
     const hero = await screen.findByTestId('car-hero')
     await user.click(within(hero).getByRole('button', { name: i18n.t('stockDetail.hero.price.change') }))
 
-    await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true'))
-    const field = await screen.findByTestId('stock-detail-effective-price')
-    const editor = await within(field).findByRole('textbox')
-    // KAN-168: the editor opens grouped, with CHF, on the saved price, and takes the focus.
+    const card = await screen.findByRole('region', { name: i18n.t('stockDetail.hero.price.caption') })
+    const editor = within(card).getByRole('textbox', { name: i18n.t('stockDetail.priceInPlace.field') })
+    // KAN-168: grouped, with CHF, on the saved price, and it takes the focus.
     expect(editor).toHaveValue("CHF 52'900")
     expect(editor).toHaveFocus()
+    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('a role that may not write the stock item gets no «Preis ändern»', async () => {

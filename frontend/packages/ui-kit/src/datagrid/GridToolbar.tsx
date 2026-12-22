@@ -1,6 +1,6 @@
-import { forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, forwardRef, useCallback, useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref } from "react";
 import { Popover, Tooltip } from "@mantine/core";
-import { ListFilter, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, Star } from "lucide-react";
+import { ListFilter, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, Star, X } from "lucide-react";
 import { focusRing, purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
 import { formatNumber } from "../format/swissNumber";
 import { escapeBelongsToAPopupInside, useEscapeClosesPanel } from "../shell/escapeOwnership";
@@ -75,8 +75,15 @@ export interface GridToolbarProps {
   searchPlaceholder: string;
 
   /** «Filter» with the count of filters set. Its popover holds `panel` (`GridFilterPanel`: the
-   * fields, each opening the one filter editor), given the popover's close. Omitted: no filters. */
-  filter?: { count: number; panel: ReactNode | ((close: () => void) => ReactNode) };
+   * fields, each opening the one filter editor), given the popover's close and the field a chip
+   * opened it on. `chips`: the chips line under the toolbar, one per filter set, drawn only while
+   * one is (ADR-377 (2)). Omitted: no filters. */
+  filter?: {
+    count: number;
+    panel: ReactNode | ((close: () => void, fieldId: string | null) => ReactNode);
+    chips?: GridFilterChip[];
+    onClearAll?: () => void;
+  };
 
   /** «Ansicht»: the page's own switches first, then the row height, then the column chooser
    * (omitted: the grid has none). */
@@ -93,6 +100,16 @@ export interface GridToolbarProps {
   /** As the old action bar (KAN-1101): Escape on an empty search clears the grid's selection. */
   selection?: { count: number; onClear: () => void };
   labels: GridToolbarLabels;
+}
+
+/** One chip of the chips line: a filter set, its text in the user's words (`describePredicate`). */
+export interface GridFilterChip {
+  fieldId: string;
+  /** «Status: Verfügbar, Reserviert». */
+  label: string;
+  /** The field's name, for the chip's ✕ — «Filter entfernen: Status». */
+  field: string;
+  onRemove: () => void;
 }
 
 /** Every string the toolbar shows or announces, translated by the caller — the kit ships no
@@ -114,6 +131,10 @@ export interface GridToolbarLabels {
   refresh: string;
   columnChooser: ColumnChooserProps["labels"];
   ownViews: GridToolbarOwnViewLabels;
+  /** A chip's ✕ — «Filter entfernen: Status». */
+  removeFilter: (field: string) => string;
+  /** The chips line's end — «Alle entfernen». */
+  clearAllFilters: string;
 }
 
 // KAN-420: an icon-only button names itself on keyboard focus too.
@@ -154,6 +175,27 @@ export function GridToolbar({
 }: GridToolbarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
+  // «Filter»'s popover, opened by its button or on a chip's field (the chip edits its filter).
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [filterField, setFilterField] = useState<string | null>(null);
+  // Each opening draws the panel afresh: a chip clicked while «Filter» is open (or still closing)
+  // shows its own field's editor, never the panel's previous one (review of 2877e4b).
+  const [filterOpening, setFilterOpening] = useState(0);
+  const openFilter = useCallback((fieldId: string | null) => {
+    setFilterField(fieldId);
+    setFilterOpening((n) => n + 1);
+    setFilterOpen(true);
+  }, []);
+  const onFilterOpenedChange = useCallback((o: boolean) => (o ? openFilter(null) : setFilterOpen(false)), [openFilter]);
+  const filterButtonRef = useRef<HTMLButtonElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  // After a chip is removed, the focus goes to the chip now in its place, or to «Filter» when none is left.
+  const focusAfterRemoval = useCallback((index: number) => {
+    requestAnimationFrame(() => {
+      const left = chipsRef.current?.querySelectorAll<HTMLButtonElement>("[data-chip-edit]") ?? [];
+      (left.length > 0 ? left[Math.min(index, left.length - 1)] : filterButtonRef.current)?.focus();
+    });
+  }, []);
   // After a deleted view's tab is gone (the next frame), the first tab takes the focus (KAN-1284).
   const focusFirstTab = useCallback(() => {
     requestAnimationFrame(() => tabsRef.current?.querySelector<HTMLButtonElement>("[data-view-tab]")?.focus());
@@ -178,7 +220,9 @@ export function GridToolbar({
     selection.onClear();
   };
 
+  const chips = filter?.chips ?? [];
   return (
+    <>
     <div
       data-grid-toolbar=""
       onKeyDown={onLineKeyDown}
@@ -260,7 +304,18 @@ export function GridToolbar({
         />
       </label>
 
-      {filter && <FilterButton count={filter.count} panel={filter.panel} labels={L} />}
+      {filter && (
+        <FilterButton
+          buttonRef={filterButtonRef}
+          count={filter.count}
+          panel={filter.panel}
+          opened={filterOpen}
+          onOpenedChange={onFilterOpenedChange}
+          fieldId={filterField}
+          opening={filterOpening}
+          labels={L}
+        />
+      )}
 
       <ViewMenu switches={switches} density={density} onDensityChange={onDensityChange} columns={columns} labels={L} />
 
@@ -272,8 +327,88 @@ export function GridToolbar({
       </Tooltip>
       </div>
     </div>
+    {chips.length > 0 && (
+      <ChipsLine
+        ref={chipsRef}
+        chips={chips}
+        onEdit={openFilter}
+        onRemoved={focusAfterRemoval}
+        onClearAll={
+          filter?.onClearAll &&
+          (() => {
+            filter.onClearAll?.();
+            focusAfterRemoval(0);
+          })
+        }
+        labels={L}
+      />
+    )}
+    </>
   );
 }
+
+/**
+ * The chips line under the toolbar (ADR-377 (2); the drawing's `gChips`), drawn only while a filter is
+ * set: one chip per filter, its text a click that opens the filter's editor in «Filter», its ✕
+ * removing it («Filter entfernen: Status»), then «Alle entfernen».
+ */
+const ChipsLine = forwardRef<
+  HTMLDivElement,
+  { chips: GridFilterChip[]; onEdit: (fieldId: string) => void; onRemoved: (index: number) => void; onClearAll?: () => void; labels: GridToolbarLabels }
+>(function ChipsLine({ chips, onEdit, onRemoved, onClearAll, labels: L }, ref) {
+  return (
+    <div
+      ref={ref}
+      data-grid-filter-chips=""
+      style={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        gap: 6,
+        padding: "6px 12px",
+        borderBottom: `1px solid ${slate[2]}`,
+        backgroundColor: white,
+      }}
+    >
+      {chips.map((chip, index) => (
+        <span
+          key={chip.fieldId}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            height: 24,
+            border: `1px solid ${purple[2]}`,
+            borderRadius: radius.sm,
+            backgroundColor: purple[0],
+            overflow: "hidden",
+          }}
+        >
+          <button type="button" data-chip-edit="" onClick={() => onEdit(chip.fieldId)} style={{ ...chipButton, color: purple[9], fontSize: 12, fontWeight: 500, padding: "0 4px 0 8px" }}>
+            {chip.label}
+          </button>
+          <button
+            type="button"
+            aria-label={L.removeFilter(chip.field)}
+            onClick={() => {
+              chip.onRemove();
+              onRemoved(index);
+            }}
+            style={{ ...chipButton, color: purple[7], padding: "0 7px 0 3px" }}
+          >
+            <X size={11} aria-hidden="true" />
+          </button>
+        </span>
+      ))}
+      {onClearAll && (
+        <button type="button" onClick={onClearAll} style={{ ...chipButton, height: 24, color: purple[7], fontWeight: 600, fontSize: 12.5, padding: "0 4px" }}>
+          {L.clearAllFilters}
+        </button>
+      )}
+    </div>
+  );
+});
+
+const chipButton = { display: "inline-flex", alignItems: "center", height: 24, border: 0, background: "transparent", cursor: "pointer" } as const;
 
 /** A view as a text tab: its name and, when known, its count. */
 function ViewTab({ view, active, onSelect, labels: L }: { view: GridToolbarView; active: boolean; onSelect: () => void; labels: GridToolbarLabels }) {
@@ -495,15 +630,36 @@ function OwnViewMenu({
 }
 
 /** «Filter» with the count of filters set; its popover holds the caller's panel. */
-function FilterButton({ count, panel, labels: L }: { count: number; panel: NonNullable<GridToolbarProps["filter"]>["panel"]; labels: GridToolbarLabels }) {
-  const [opened, setOpened] = useState(false);
+function FilterButton({
+  buttonRef,
+  count,
+  panel,
+  opened,
+  onOpenedChange,
+  fieldId,
+  opening,
+  labels: L,
+}: {
+  buttonRef: Ref<HTMLButtonElement>;
+  count: number;
+  panel: NonNullable<GridToolbarProps["filter"]>["panel"];
+  opened: boolean;
+  onOpenedChange: (opened: boolean) => void;
+  /** The field a chip opened the popover on, its editor shown at once; `null`: the field list. */
+  fieldId: string | null;
+  /** Counts the openings: the panel is drawn afresh for each. */
+  opening: number;
+  labels: GridToolbarLabels;
+}) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const close = useCallback(() => setOpened(false), []);
+  const setOpened = (next: boolean | ((o: boolean) => boolean)) => onOpenedChange(typeof next === "function" ? next(opened) : next);
+  const close = useCallback(() => onOpenedChange(false), [onOpenedChange]);
   useEscapeClosesPanel(opened, close, dropdownRef);
   return (
     <Popover opened={opened} onChange={setOpened} position="bottom-end" shadow="md" width={280} trapFocus returnFocus withinPortal>
       <Popover.Target>
         <button
+          ref={buttonRef}
           type="button"
           aria-label={count > 0 ? L.filterWithCount(count) : undefined}
           onClick={() => setOpened((o) => !o)}
@@ -533,7 +689,7 @@ function FilterButton({ count, panel, labels: L }: { count: number; panel: NonNu
         </button>
       </Popover.Target>
       <Popover.Dropdown ref={dropdownRef} style={{ padding: spacing.sm }}>
-        {typeof panel === "function" ? panel(close) : panel}
+        <Fragment key={opening}>{typeof panel === "function" ? panel(close, fieldId) : panel}</Fragment>
       </Popover.Dropdown>
     </Popover>
   );

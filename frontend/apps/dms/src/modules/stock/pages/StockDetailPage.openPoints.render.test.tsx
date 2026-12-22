@@ -271,7 +271,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(await screen.findByText('Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf.')).toBeInTheDocument()
   })
 
-  it('each step opens where its work is: the photos\' tab, the purchase dialog, the price\'s editor', async () => {
+  it('each step opens where its work is: the photos\' tab, the purchase dialog, the price in place', async () => {
     const user = userEvent.setup()
     install({ item: ORDERED })
     renderPage()
@@ -287,9 +287,10 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     install({ item: { ...BOUGHT, effectivePrice: null } })
     renderPage(`/stock/${ID}?tab=publishing`)
     await user.click(within(await box()).getByRole('button', { name: 'Verkaufspreis setzen' }))
-    await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true'))
-    const field = await screen.findByTestId('stock-detail-effective-price')
-    expect(await within(field).findByRole('textbox')).toHaveFocus()
+    // KAN-1265 PR 3: on the page, above the box, on the tab the user is on.
+    const card = await screen.findByRole('region', { name: i18n.t('stockDetail.hero.price.caption') })
+    expect(within(card).getByRole('textbox', { name: i18n.t('stockDetail.priceInPlace.field') })).toHaveFocus()
+    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('none left: the green line with «Offerte erstellen»; without it for a role that may not create offers', async () => {
