@@ -676,7 +676,7 @@ export function DataGrid<T>({
                 {table.getVisibleLeafColumns().map((column) => {
                   const meta = column.columnDef.meta as GridColumnDef<T>["meta"];
                   const isActions = column.id === "__actions";
-                  if (column.id === "__select") return <SelectCell key={column.id} pinnedEdge={pinnedEdge(column.id)}>{null}</SelectCell>;
+                  if (column.id === "__select") return <SelectCell key={column.id} pinnedEdge={pinnedEdge(column.id)} background={slate25}>{null}</SelectCell>;
                   return (
                     <Cell key={column.id} pinned={isActions ? "right" : meta?.pinned} stickyLeft={stickyLeftOffsets.get(column.id)} pinnedEdge={pinnedEdge(column.id)} mono={meta?.mono} align={meta?.align} width={isActions ? ACTION_COLUMN_WIDTH : meta?.width} grow={!isActions && meta?.grow} minWidth={unsizedMinWidth(column.id)} background={slate25}>
                       {isActions ? null : <CellText style={PLAIN_CELL_PRIMARY_STYLE}>{totals.cells[column.id] ?? null}</CellText>}

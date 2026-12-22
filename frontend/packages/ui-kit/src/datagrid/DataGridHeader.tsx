@@ -213,7 +213,7 @@ export const HeaderCell = memo(function HeaderCell({
           side={align === "right" ? "left" : "right"}
         />
       )}
-      {onResize && <ResizeHandle onResizeEnd={(resized) => onResize(columnId, resized)} />}
+      {onResize && <ResizeHandle basis={grow ? width : undefined} onResizeEnd={(resized) => onResize(columnId, resized)} />}
     </div>
   );
 });
@@ -308,12 +308,15 @@ function writeLength(headerCell: HTMLElement, name: string, pixels: number) {
   if (table && table.style.getPropertyValue(name) !== value) table.style.setProperty(name, value);
 }
 
-function ResizeHandle({ onResizeEnd }: { onResizeEnd: (width: number) => void }) {
+/** `basis`: a growing column's own width (`meta.grow`). Its drag moves that width, never the grown
+ * one on screen: stored, a screen's spare width would stay in the user's layout on every screen
+ * (ADR-060; review of KAN-1204 PR 4a). */
+function ResizeHandle({ basis, onResizeEnd }: { basis?: number; onResizeEnd: (width: number) => void }) {
   const onMouseDown = (event: React.MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation(); // never trigger the header's own sort click
     const headerEl = event.currentTarget.parentElement;
-    const startWidth = headerEl?.getBoundingClientRect().width ?? 120;
+    const startWidth = basis ?? headerEl?.getBoundingClientRect().width ?? 120;
     const startX = event.clientX;
     let currentWidth = startWidth;
 

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { DataGrid, type DataGridProps } from "./DataGrid";
-import { ROW_HEIGHT, type GridColumnDef } from "./types";
+import type { GridColumnDef } from "./types";
+import type { ColumnLayoutState } from "./columnLayout";
 import { FR_DATA_GRID_LABELS } from "../test/frenchLabels";
 
 // KAN-1204 PR 4a (ADR-377 (6), (7)): one-line rows at two heights; narrow fixed widths with the
@@ -62,8 +63,27 @@ function grid(props: Partial<DataGridProps<Car>> = {}) {
 const cellsOf = (row: HTMLElement) => within(row).getAllByRole("cell") as HTMLElement[];
 
 describe("DataGrid — rows, widths and totals (KAN-1204 PR 4a)", () => {
-  it("draws a stored «comfortable» at the roomy one-line height", () => {
-    expect(ROW_HEIGHT.comfortable).toBe(ROW_HEIGHT.default);
+  it("draws a stored «comfortable» at the roomy one-line height, compact lower", () => {
+    const heightOf = (density: "compact" | "default" | "comfortable") => {
+      const { unmount } = render(grid({ density }));
+      const h = (screen.getAllByRole("row")[1] as HTMLElement).style.height;
+      unmount();
+      return h;
+    };
+    expect([heightOf("compact"), heightOf("default"), heightOf("comfortable")]).toEqual(["32px", "40px", "40px"]);
+  });
+
+  it("a drag on a growing column moves its own width, never the grown one on screen (review of 4adbc21, ADR-060)", () => {
+    const layout: ColumnLayoutState = { order: ["id", "name", "days"], hidden: [], widths: {}, pinnedLeft: [] };
+    const onColumnLayoutChange = vi.fn();
+    render(grid({ columnLayout: layout, onColumnLayoutChange }));
+    const heading = screen.getByRole("columnheader", { name: /VÉHICULE/ });
+    // Grown on a wide screen: 1'268 px on screen for its own 180.
+    heading.getBoundingClientRect = () => ({ width: 1268 }) as DOMRect;
+    fireEvent.mouseDown(heading.querySelector(".dg-resize-handle")!, { clientX: 500 });
+    fireEvent.mouseMove(window, { clientX: 510 });
+    fireEvent.mouseUp(window);
+    expect(onColumnLayoutChange).toHaveBeenLastCalledWith(expect.objectContaining({ widths: { name: 190 } }));
   });
 
   it("keeps a fixed width fixed and lets a growing column share the spare width from its own", () => {
@@ -83,6 +103,18 @@ describe("DataGrid — rows, widths and totals (KAN-1204 PR 4a)", () => {
     expect(totals.closest("[data-dg-totals]")).not.toBeNull();
     // The figures line up under their columns: the same widths as the rows'.
     expect(cellsOf(totals).map((c) => c.style.flex)).toEqual(["0 0 72px", "1 1 180px", "0 0 56px"]);
+  });
+
+  it("draws the totals row's selection cell in the row's own colour", () => {
+    render(
+      grid({
+        totals: { label: "Totaux", cells: {} },
+        selection: { selectedIds: new Set(), onSelectionChange: () => {}, selectAllLabel: "Tout", selectRowLabel: () => "Ligne" },
+      }),
+    );
+    const [select] = cellsOf(screen.getByRole("row", { name: "Totaux" }));
+    expect(select.style.backgroundColor).not.toBe("rgb(255, 255, 255)");
+    expect(select.style.backgroundColor).not.toBe("");
   });
 
   it("draws no totals row on a list without sums, nor while loading or empty", () => {
