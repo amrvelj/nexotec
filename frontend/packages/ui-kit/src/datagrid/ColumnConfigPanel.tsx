@@ -1,9 +1,11 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@mantine/core";
 import { useEscapeClosesPanel } from "../shell/escapeOwnership";
 import { Columns3, GripVertical, Lock, Pin, PinOff, RotateCcw, Search } from "lucide-react";
 import { purple, radius, slate, spacing, white } from "../tokens";
+import { AutoLeftOutContext } from "./autoLeftOut";
 import {
+  applyColumnPreset,
   reorderColumn,
   hasOwnColumnChoice,
   resetColumnChoice,
@@ -45,8 +47,9 @@ export interface ColumnConfigPanelLabels {
   moveDown: (columnLabel: string) => string;
   /** A list with automatic columns (ADR-377 (6)): what the chooser says of them — «Automatisch:
    * so viele Spalten, wie auf den Bildschirm passen.», once the user switched one «Eigene Auswahl.
-   * Die übrigen Spalten füllen weiter die freie Breite.» and «Wieder automatisch». */
-  automatic?: { auto: string; own: string; reset: string };
+   * Die übrigen Spalten füllen weiter die freie Breite.» and «Wieder automatisch»; beside a column
+   * the width leaves out now, unticked, «passt nicht» (Anto, 22.12.2026, KAN-1305). */
+  automatic?: { auto: string; own: string; reset: string; leftOut: string };
 }
 
 /**
@@ -114,6 +117,7 @@ export interface ColumnChooserProps {
 export function ColumnChooser({ registry, layout, onLayoutChange, presets, labels: L, listMaxHeight = 320 }: ColumnChooserProps) {
   const [query, setQuery] = useState("");
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const leftOutIds = useContext(AutoLeftOutContext);
   const byId = new Map(registry.map((c) => [c.id, c]));
   const visibleQuery = query.trim().toLowerCase();
   const orderedEntries = layout.order
@@ -133,9 +137,9 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
   });
   const rowActions = useMemo<ColumnPanelRowActions>(
     () => ({
-      toggleVisible: (entry) => {
+      toggleVisible: (entry, leftOut) => {
         const { layout: current, onLayoutChange: change } = latest.current;
-        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked), Boolean(entry.auto)));
+        change(toggleColumnVisibility(current, entry.id, Boolean(entry.locked), Boolean(entry.auto), leftOut));
       },
       togglePinned: (id) => {
         const { layout: current, onLayoutChange: change } = latest.current;
@@ -190,12 +194,7 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
             <button
               key={preset.label}
               type="button"
-              onClick={() =>
-                onLayoutChange({
-                  ...layout,
-                  hidden: registry.filter((c) => !preset.visibleIds.includes(c.id) && !c.locked).map((c) => c.id),
-                })
-              }
+              onClick={() => onLayoutChange(applyColumnPreset(registry, layout, preset.visibleIds))}
               style={{
                 border: `1px solid ${slate[2]}`,
                 borderRadius: radius.full,
@@ -218,6 +217,7 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
             key={entry.id}
             entry={entry}
             hidden={layout.hidden.includes(entry.id)}
+            leftOut={Boolean(L.automatic && entry.auto && leftOutIds.has(entry.id))}
             pinned={layout.pinnedLeft.includes(entry.id)}
             first={index === 0}
             last={index === orderedEntries.length - 1}
@@ -253,7 +253,7 @@ export function ColumnChooser({ registry, layout, onLayoutChange, presets, label
 }
 
 interface ColumnPanelRowActions {
-  toggleVisible: (entry: ColumnRegistryEntry) => void;
+  toggleVisible: (entry: ColumnRegistryEntry, leftOut: boolean) => void;
   togglePinned: (id: string) => void;
   move: (id: string, direction: -1 | 1) => void;
   dragStart: (id: string) => void;
@@ -267,6 +267,7 @@ interface ColumnPanelRowActions {
 const ColumnPanelRow = memo(function ColumnPanelRow({
   entry,
   hidden,
+  leftOut,
   pinned,
   first,
   last,
@@ -277,6 +278,8 @@ const ColumnPanelRow = memo(function ColumnPanelRow({
 }: {
   entry: ColumnRegistryEntry;
   hidden: boolean;
+  /** Automatic, shown by default, but the width leaves it out now (KAN-1305). */
+  leftOut: boolean;
   pinned: boolean;
   first: boolean;
   last: boolean;
@@ -309,8 +312,13 @@ const ColumnPanelRow = memo(function ColumnPanelRow({
       </span>
 
       <label style={{ display: "flex", alignItems: "center", gap: spacing.xs, flex: 1, minWidth: 0, fontSize: 13, color: slate[7] }}>
-        <input type="checkbox" checked={!hidden} disabled={entry.locked} onChange={() => actions.toggleVisible(entry)} />
+        <input type="checkbox" checked={!hidden && !leftOut} disabled={entry.locked} onChange={() => actions.toggleVisible(entry, leftOut)} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.label}</span>
+        {leftOut && L.automatic && (
+          <span data-left-out style={{ flexShrink: 0, fontSize: 11, color: slate[4], whiteSpace: "nowrap" }}>
+            {L.automatic.leftOut}
+          </span>
+        )}
         {entry.locked && (
           <span title={L.lockedTooltip} aria-label={L.lockedTooltip} style={{ display: "flex", color: slate[4] }}>
             <Lock size={14} />

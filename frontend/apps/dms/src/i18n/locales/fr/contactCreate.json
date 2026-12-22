@@ -1,5 +1,6 @@
 {
   "title": "Nouveau contact",
+  "moreDetails": "Autres informations",
   "steps": {
     "type": "Type",
     "details": "Détails"
@@ -12,12 +13,10 @@
   },
   "type": {
     "individual": {
-      "label": "Particulier",
-      "description": "Un particulier — nom, date de naissance, nationalité."
+      "label": "Particulier"
     },
     "business": {
-      "label": "Entreprise",
-      "description": "Une entreprise — raison sociale, forme juridique, UID."
+      "label": "Entreprise"
     }
   },
   "fields": {

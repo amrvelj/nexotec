@@ -46,8 +46,7 @@ test('Was abgelehnt wird: der Schalter versucht, was nicht geht', async ({ page 
     await page.getByRole('navigation').getByRole('link', { name: 'Kontakte', exact: true }).click()
     await page.getByRole('button', { name: 'Neuer Kontakt' }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Neuer Kontakt' })
-    await dialog.getByRole('button', { name: /^Privatperson/ }).click()
-    await dialog.getByRole('button', { name: 'Weiter' }).click()
+    // KAN-1308: one page, «Privatperson» is the type it opens with.
     await dialog.getByLabel('Vorname').fill('Rolf')
     await dialog.getByLabel('Nachname').fill(lastName)
     await dialog.getByRole('button', { name: '+ E-Mail hinzufügen' }).click()
