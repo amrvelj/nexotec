@@ -235,8 +235,11 @@ describe('the rest of the kit speaks the UI language on the app\'s screens (KAN-
     installFakeBackend([{ match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) }])
     renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
 
-    expect(await screen.findByRole('button', { name: 'Suivant' })).toBeInTheDocument()
+    // One page (KAN-1308): the footer holds cancel and submit, no «Suivant» / «Précédent».
+    expect(await screen.findByRole('button', { name: 'Créer le contact' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Suivant' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Précédent' })).toBeNull()
     expect(englishOnScreen()).toEqual([])
   })
 
