@@ -493,14 +493,12 @@ def test_a_version_without_an_end_of_its_own_ends_with_its_generation(client, db
     assert names("&sort=productionTo:desc") == ["Neu 2.0", "Alt 1.6"]
     assert names(f"&yearMin={year}") == ["Neu 2.0"], "the year filter agrees (KAN-989)"
 
-    # Shown on the browse row, never stored: the stored variant keeps the version's own end (none),
-    # so what reads it — the option list's model year, the valuation's cap, identification — is
-    # unchanged by KAN-1257.
+    # Stored too (KAN-1283, Anto 2026-12-21, option 1): every read of the variant shows the same end.
     stored = db_session.scalar(select(ModelVariant).where(ModelVariant.name == "Alt 1.6"))
     db_session.refresh(stored)
-    assert stored.model_year_to is None
+    assert stored.model_year_to == 2019
     opened = client.get(f"/v1/catalogue/variants/{stored.id}", headers=headers)
-    assert opened.status_code == 200 and opened.json()["modelYearTo"] is None, "a read outside the browse shows the stored one"
+    assert opened.status_code == 200 and opened.json()["modelYearTo"] == 2019
 
 
 def test_a_fraction_of_a_year_is_no_year_a_still_produced_version_reaches(grid):
