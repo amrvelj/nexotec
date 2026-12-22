@@ -2,6 +2,25 @@ import { useId, useState, type ReactElement, type ReactNode } from "react";
 import { Button } from "@mantine/core";
 import { radius, semantic, shadow, slate, spacing, typography, white, zIndex } from "../tokens";
 
+/** KAN-1293 — the scroll area the bar sticks in may have bottom padding (the shell's `<main>`),
+ * and a sticky element stops at that padding's inner edge, not at the window's bottom: the page's
+ * content then showed in a strip beneath the bar. A scroll area with such padding names its height
+ * in this custom property (`processBarScrollArea`), and the bar sticks that much lower: flush with
+ * the area's real bottom edge. Unset — an overlay, the phone shell, a test — it is `bottom: 0`. */
+const FOOT = "var(--process-bar-foot, 0px)";
+
+/** What a scroll area with bottom padding puts in its `style`, so a process bar inside it sticks
+ * to the area's real bottom edge (KAN-1293): the padding's height in px. */
+export function processBarScrollArea(footPx: number): Record<string, string> {
+  return { "--process-bar-foot": `${footPx}px` };
+}
+
+/** For a scroll area nested inside one that named its foot: custom properties inherit, so a
+ * nested area without bottom padding says so (the overlay layer, an overview region). A new scroll
+ * area inside the shell's `<main>` that hosts a process bar must spread this, or the bar sits
+ * below that area's visible bottom by the shell's foot. */
+export const PROCESS_BAR_NO_FOOT: Record<string, string> = processBarScrollArea(0);
+
 /** How pale the main action is until ready: still legible, plainly not the moment yet. */
 const PALE = 0.55;
 
@@ -79,6 +98,12 @@ export interface StickyActionFooterProps {
  * bar does. On a narrow window the words wrap onto their own line above the
  * buttons.
  *
+ * KAN-1293 — where the scroll area has bottom padding (the shell's `<main>`),
+ * the bar sticks lower by that padding, so while a long process scrolls it is
+ * flush with the window's bottom and no content shows beneath it. It never
+ * leaves its own column: at the end of the scroll, and on a short page, it
+ * sits where it always sat, at the bottom of the page above the free strip.
+ *
  * WP-8 PR-2 introduced it as the generation workspace's bottom bar; KAN-305 —
  * it carries its own stacking level (`zIndex.stickyBar`): the content
  * scrolling under it includes positioned controls (NumberInput's spinners in
@@ -108,7 +133,7 @@ export function StickyActionFooter({ exitAction, backAction, nextAction, mainAct
       data-process-bar=""
       style={{
         position: "sticky",
-        bottom: 0,
+        bottom: `calc(-1 * ${FOOT})`,
         marginTop: "auto",
         zIndex: zIndex.stickyBar,
         display: "flex",

@@ -609,7 +609,10 @@ export function BillingTab({
 
       {editable && (
         <Group justify="flex-end">
+          {/* KAN-1300: outlined, as «Qualitätskontrolle» is on «Arbeit & Zeit» — the page's one filled
+              step button is the header's due step (KAN-1173, ADR-061). */}
           <Button
+            variant="default"
             leftSection={<ReceiptText size={16} />}
             loading={busy === 'ready' && !confirmOpen}
             ref={confirmButton}

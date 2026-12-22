@@ -255,8 +255,36 @@ describe('ContactCreateFlow — step 2 opens on its first field (KAN-951)', () =
 
     const submit = flowButton(i18n.t('contactCreate.actions.submit'))
     await waitFor(() => expect(document.activeElement).not.toBe(submit))
+    // KAN-1206, ADR-380 (13): a person's first field is the salutation.
+    const salutation = screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.salutation') })
+    expect(document.activeElement).toBe(salutation)
+  })
+})
+
+describe('ContactCreateFlow — the salutation is the first field (KAN-1206, ADR-380 (13))', () => {
+  it('a person: the salutation comes before the correspondence language and the names', async () => {
+    const user = userEvent.setup()
+    installCreateBackend()
+    renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
+    await toDetails(user)
+
+    const all = screen.getAllByRole('textbox')
+    const salutation = screen.getByRole('textbox', { name: i18n.t('contactCreate.fields.salutation') })
+    expect(all[0]).toBe(salutation)
     const language = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.correspondenceLanguage')) })
-    expect(document.activeElement).toBe(language)
+    const firstName = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.firstName')) })
+    expect(all.indexOf(salutation)).toBeLessThan(all.indexOf(language))
+    expect(all.indexOf(salutation)).toBeLessThan(all.indexOf(firstName))
+  })
+
+  it('a company has no salutation: its first field stays the correspondence language', async () => {
+    installCreateBackend()
+    renderWithProviders(<ContactCreateFlow initialContactType="business" onSuccess={() => {}} onCancel={() => {}} />)
+    await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
+
+    expect(screen.queryByRole('textbox', { name: i18n.t('contactCreate.fields.salutation') })).toBeNull()
+    const language = screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('contactCreate.fields.correspondenceLanguage')) })
+    expect(screen.getAllByRole('textbox')[0]).toBe(language)
   })
 })
 

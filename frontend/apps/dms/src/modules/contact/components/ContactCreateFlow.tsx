@@ -424,6 +424,11 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
         // the create form is the edit form (UI/UX Specification § Shared forms).
         <Stack gap="sm">
           {section('identity')}
+          {/* KAN-1206, ADR-380 (13): the salutation is the form's first field (a person's only;
+              a company has none), wherever the form is opened from. */}
+          {contactType === 'individual' ? (
+            <Select label={t('contactCreate.fields.salutation')} data={translatedSalutationOptions(t)} clearable {...form.getInputProps('salutation')} />
+          ) : null}
           <Select {...hint(t('contactCreate.fields.correspondenceLanguage'), t('contactCreate.descriptions.correspondenceLanguage'))}
             data={LANGUAGE_OPTIONS}
             allowDeselect={false}
@@ -432,7 +437,6 @@ export function ContactCreateFlow({ onSuccess, onCancel, initialContactType, onO
           />
           {contactType === 'individual' ? (
             <>
-              <Select label={t('contactCreate.fields.salutation')} data={translatedSalutationOptions(t)} clearable {...form.getInputProps('salutation')} />
               <Group grow>
                 <TextInput label={t('contactCreate.fields.firstName')} required {...form.getInputProps('firstName')} />
                 <TextInput label={t('contactCreate.fields.lastName')} required {...form.getInputProps('lastName')} />
