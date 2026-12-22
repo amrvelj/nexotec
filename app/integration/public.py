@@ -143,6 +143,7 @@ from app.integration.services.connection_refs import (
     EntitlementState,
     get_enabled_connection,
     get_entitlement,
+    refused_since,
     valuation_granted,
     vin_decode_granted,
 )
@@ -257,6 +258,7 @@ __all__ = [
     "refresh_dealership_labels",
     "refresh_location_labels",
     "refuse_unless_allowed",
+    "refused_since",
     "register_mail_grant_revokers",
     "resolve_adapter",
     "resolve_sender",

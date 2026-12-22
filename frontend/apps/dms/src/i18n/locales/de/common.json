@@ -51,7 +51,12 @@
     "pin": "Spalte fixieren",
     "unpin": "Fixierung aufheben",
     "moveUp": "{{label}} nach oben verschieben",
-    "moveDown": "{{label}} nach unten verschieben"
+    "moveDown": "{{label}} nach unten verschieben",
+    "automatic": {
+      "auto": "Automatisch: so viele Spalten, wie auf den Bildschirm passen.",
+      "own": "Eigene Auswahl. Die übrigen Spalten füllen weiter die freie Breite.",
+      "reset": "Wieder automatisch"
+    }
   },
   "gridToolbar": {
     "views": "Ansichten",
@@ -188,7 +193,8 @@
     "filterBy": "Filtern nach",
     "filtered": "{{field}}, gefiltert",
     "headingOpen": "Filtern, sortieren, ausblenden: {{column}}",
-    "headingChange": "Filter ändern: {{column}}"
+    "headingChange": "Filter ändern: {{column}}",
+    "sortedBy": "sortiert nach {{column}} {{arrow}}"
   },
   "overlay": {
     "close": "Schliessen"

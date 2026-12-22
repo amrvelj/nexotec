@@ -7,14 +7,14 @@ import { RowMenu, type RowMenuGroups, type RowMenuLinkLabels } from "../componen
 import { formatNumber } from "../format/swissNumber";
 import { HEADER_PADDING_X, HeaderCell, HeadingFiltersContext, type HeadingFilters } from "./DataGridHeader";
 import { GridCellContext } from "./cellContainment";
-import { resizeColumn, resolveColumnLayout, type ColumnLayoutState, type ColumnRegistryEntry } from "./columnLayout";
+import { columnIdOf, fitAutoColumns, registryFromColumns, resizeColumn, resolveColumnLayout, type ColumnLayoutState } from "./columnLayout";
 import { EmptyState, SkeletonRow, SKELETON_ROWS } from "./DataGridPlaceholders";
 import "./datagrid.css";
 import { Row, useRowKeys, type LinkLike } from "./DataGridRow";
 import { SELECTION_COLUMN_WIDTH, SelectCell, SelectHeaderCell, SelectRowCheckbox } from "./DataGridSelection";
-import { useHiddenSides } from "./useHiddenSides";
+import { useAvailableWidth, useHiddenSides } from "./useHiddenSides";
 import { CELL_TEXT_ATTRIBUTE, showCutCellText } from "./cellTitle";
-import { columnFlex, ROW_HEIGHT, drawnDensity, type Density, type EmptyStateConfig, type GridColumnDef, type GridColumnMeta, type SortSpec } from "./types";
+import { columnFlex, ROW_HEIGHT, drawnDensity, type Density, type EmptyStateConfig, type GridColumnDef, type SortSpec } from "./types";
 import { escapeBelongsToAPopupInside } from "../shell/escapeOwnership";
 
 
@@ -104,6 +104,9 @@ export interface DataGridLabels {
   loadingMore: string;
   retry: string;
   rowActionsLabel: string;
+  /** The footer's sort, after the count (the drawing: «30 Fahrzeuge, sortiert nach Standtage ▼»;
+   * ADR-377): given the sorted column's name and its direction. Omitted: the count alone. */
+  sortedBy?: (column: string, direction: "asc" | "desc") => string;
 }
 
 export interface DataGridProps<T> {
@@ -233,6 +236,7 @@ export function DataGrid<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   // KAN-940 — which sides hide scrolled-out columns (useHiddenSides.ts).
   const { hiddenSides, measureHiddenSides } = useHiddenSides(scrollRef);
+  const availableWidth = useAvailableWidth(scrollRef, Boolean(columnLayout) && columns.some((c) => c.meta?.auto !== undefined));
   // Two heights, one line at both (ADR-377 (6)).
   const rowHeight = ROW_HEIGHT[drawnDensity(density)];
 
@@ -241,16 +245,7 @@ export function DataGrid<T>({
   // them exactly as given, unchanged from before this existed.
   let orderedColumns: GridColumnDef<T>[] = columns;
   if (columnLayout) {
-    const registry: ColumnRegistryEntry[] = columns.map((c) => {
-      const meta = c.meta as GridColumnMeta<T> | undefined;
-      const id = String(c.id ?? ("accessorKey" in c ? c.accessorKey : ""));
-      return {
-        id,
-        label: meta?.columnLabel ?? (typeof c.header === "string" ? c.header : id),
-        defaultVisible: meta?.defaultVisible ?? true,
-        locked: meta?.locked,
-      };
-    });
+    const registry = registryFromColumns(columns);
     const resolved = resolveColumnLayout(registry, columnLayout);
     const byId = new Map(columns.map((c) => [String(c.id ?? ("accessorKey" in c ? c.accessorKey : "")), c]));
     orderedColumns = resolved.visibleOrder
@@ -264,6 +259,25 @@ export function DataGrid<T>({
         return { ...c, meta: { ...c.meta, width: widthOverride ?? c.meta?.width, pinned: pinnedOverride } };
       });
   }
+
+  // ADR-377 (6): the automatic columns join by rank while they fit the grid's width; the frozen
+  // and fixed ones are always drawn, the user's own on/off is already applied above.
+  // Only on a grid with a column layout: there the user can switch a column back on (ADR-060);
+  // a grid without one draws every column (ADR-092).
+  const autoLeftOut = !columnLayout ? new Set<string>() : fitAutoColumns(
+    [
+      // An automatic column the user switched on is drawn whatever the width (Anto, 22.12.2026).
+      ...orderedColumns.map((c) => ({
+        id: columnIdOf(c),
+        width: c.meta?.width ?? UNSIZED_MIN_WIDTH,
+        auto: columnLayout?.shown?.includes(columnIdOf(c)) ? undefined : c.meta?.auto,
+      })),
+      ...(selection ? [{ id: "__select", width: SELECTION_COLUMN_WIDTH }] : []),
+      ...(rowActions ? [{ id: "__actions", width: ACTION_COLUMN_WIDTH }] : []),
+    ],
+    availableWidth,
+  );
+  if (autoLeftOut.size > 0) orderedColumns = orderedColumns.filter((c) => !autoLeftOut.has(columnIdOf(c)));
 
   let allColumns: GridColumnDef<T>[] = orderedColumns;
   if (selection) {
@@ -292,6 +306,15 @@ export function DataGrid<T>({
   });
 
   const tableRows = table.getRowModel().rows;
+
+  // The footer names the first sort (the drawing's «sortiert nach Standtage ▼»), when the caller
+  // gives the words.
+  const firstSort = sort[0];
+  const sortedColumn = firstSort ? columns.find((c) => columnIdOf(c) === firstSort.field || c.meta?.sortField === firstSort.field) : undefined;
+  const sortLine =
+    L.sortedBy && firstSort && sortedColumn
+      ? L.sortedBy(sortedColumn.meta?.columnLabel ?? (typeof sortedColumn.header === "string" ? sortedColumn.header : firstSort.field), firstSort.direction)
+      : null;
 
   // KAN-578 (Anto, 2026-11-07, option A) — a column without a width of its
   // own (`meta.width` or the user's) is never narrower than its heading, in
@@ -746,6 +769,7 @@ export function DataGrid<T>({
             : total === null
               ? L.showing(rows.length)
               : L.showingOfTotal(rows.length, `${formatNumber(total)}${totalIsEstimate ? "+" : ""}`)}
+          {!loading && sortLine && `, ${sortLine}`}
         </span>
         {fetchingNextPage && <span>{L.loadingMore}</span>}
       </div>
