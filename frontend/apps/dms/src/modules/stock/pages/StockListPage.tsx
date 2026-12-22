@@ -10,7 +10,6 @@ import {
   DataGrid,
   defaultColumnLayout,
   FilterEditor,
-  type FilterFieldDef,
   type FilterPredicate,
   type GridColumnDef,
   GridFilterPanel,
@@ -52,7 +51,7 @@ import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilo
 import { VIN_LENGTH } from '../../../utils/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
-import { STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
+import { STOCK_LIST_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
 import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../components/stockRowMenu'
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
 import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
@@ -78,6 +77,8 @@ const CUSTOMER_COLUMNS = [
   'vehicleLabel',
   'condition',
   'lifecycleStatus',
+  // The drawing's customer status names «Reserviert» (answer 2 «A»: today's two columns).
+  'reservationState',
   'firstRegistrationDate',
   'odometerKm',
   'exteriorColour',
@@ -268,7 +269,7 @@ export function StockListPage() {
         header: t('stockList.columns.vehicle'),
         cell: ({ row }) => <span style={{ fontWeight: 600 }}>{row.original.vehicleLabel}</span>,
         // KAN-1205 (Anto, 22.12.2026): Lagernr. and Fahrzeug are frozen; the name takes the spare width.
-        meta: { locked: true, pinned: 'left', width: STOCK_VEHICLE_COLUMN_WIDTH, grow: true, secondary: (row) => row.vin },
+        meta: { locked: true, pinned: 'left', width: STOCK_LIST_VEHICLE_COLUMN_WIDTH, grow: true, secondary: (row) => row.vin },
       },
       {
         id: 'condition',
@@ -276,26 +277,27 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockConditionBadge condition={row.original.condition} label={translatedStockConditionLabel(t, row.original.condition)} />
         ),
-        meta: { width: 120 },
+        meta: { width: 108 },
       },
       {
         id: 'firstRegistrationDate',
-        header: t('stockList.columns.firstRegistrationDate'),
+        // KAN-1205: the drawing's short heading; the column chooser and the filters keep the full name.
+        header: t('stockList.columnsShort.firstRegistrationDate'),
         cell: ({ row }) => (row.original.firstRegistrationDate ? formatDateOnly(row.original.firstRegistrationDate, locale) : '—'),
-        meta: { width: 110 },
+        meta: { width: 100, columnLabel: t('stockList.columns.firstRegistrationDate') },
       },
       {
         id: 'odometerKm',
-        header: t('stockList.columns.odometerKm'),
+        header: t('stockList.columnsShort.odometerKm'),
         cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
-        meta: { width: 120, align: 'right' },
+        meta: { width: 100, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
       },
       // KAN-461: the persisted fields the grid did not offer before.
       {
         id: 'exteriorColour',
         header: t('stockList.columns.exteriorColour'),
         cell: ({ row }) => row.original.exteriorColour ?? '—',
-        meta: { width: 140 },
+        meta: { width: 104 },
       },
       {
         id: 'lifecycleStatus',
@@ -303,7 +305,7 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockLifecycleBadge status={row.original.lifecycleStatus} label={translatedStockLifecycleLabel(t, row.original.lifecycleStatus)} />
         ),
-        meta: { width: 120 },
+        meta: { width: 104 },
       },
       {
         id: 'reservationState',
@@ -311,14 +313,14 @@ export function StockListPage() {
         cell: ({ row }) => (
           <StockReservationBadge state={row.original.reservationState} label={translatedStockReservationLabel(t, row.original.reservationState)} />
         ),
-        meta: { width: 120 },
+        meta: { width: 104 },
       },
       // KAN-739: the location's name (rule 2's copy beside locationId).
       {
         id: 'locationLabel',
         header: t('stockList.columns.location'),
         cell: ({ row }) => row.original.locationLabel ?? '—',
-        meta: { width: 130 },
+        meta: { width: 90 },
       },
       // KAN-926 (PRD-Stock FR-I-14): whole days on the lot, derived on read —
       // to today, or to the day the car left stock; «—» for a pipeline car.
@@ -335,13 +337,13 @@ export function StockListPage() {
           ) : (
             '—'
           ),
-        meta: { align: 'right', width: 110 },
+        meta: { align: 'right', width: 90 },
       },
       {
         id: 'effectivePrice',
         header: t('stockList.columns.effectivePrice'),
         cell: ({ row }) => (row.original.effectivePrice != null ? formatCurrencyChf(Number(row.original.effectivePrice)) : '—'),
-        meta: { width: 140, align: 'right' },
+        meta: { width: 130, align: 'right' },
       },
       // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order (Marge joins
       // first when it is a stock column); the user's own on/off lies on top.
@@ -349,32 +351,32 @@ export function StockListPage() {
         id: 'bodyStyle',
         header: t('stockList.columns.bodyStyle'),
         cell: ({ row }) => row.original.bodyStyle ?? '—',
-        meta: { auto: 1, width: 130 },
+        meta: { auto: 1, width: 110 },
       },
       {
         id: 'listPrice',
         header: t('stockList.columns.listPrice'),
         cell: ({ row }) => (row.original.listPrice != null ? formatCurrencyChf(Number(row.original.listPrice)) : '—'),
-        meta: { auto: 2, width: 140, align: 'right' },
+        meta: { auto: 2, width: 130, align: 'right' },
       },
       {
         id: 'purchaseDate',
         header: t('stockList.columns.purchaseDate'),
         cell: ({ row }) => (row.original.purchaseDate ? formatDateOnly(row.original.purchaseDate, locale) : '—'),
-        meta: { auto: 3, width: 130 },
+        meta: { auto: 3, width: 100 },
       },
       {
         id: 'purchasePrice',
         header: t('stockList.columns.purchasePrice'),
         cell: ({ row }) => (row.original.purchasePrice != null ? formatCurrencyChf(Number(row.original.purchasePrice)) : '—'),
-        meta: { auto: 4, width: 140, align: 'right' },
+        meta: { auto: 4, width: 130, align: 'right' },
       },
       // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild in the group's register, Vehicle's value.
       {
         id: 'plate',
         header: t('stockList.columns.plate'),
         cell: ({ row }) => row.original.plate ?? '—',
-        meta: { auto: 5, width: 130, mono: true },
+        meta: { auto: 5, width: 104, mono: true },
       },
       // Every other column, one click away (ADR-060).
       {
@@ -601,6 +603,12 @@ export function StockListPage() {
   // The tabs (ADR-377 (1)): the standard views, then the user's own (KAN-1284). The current one is
   // the own view applied, else the standard view whose filters these are exactly.
   const standardViewId: StockViewId | null = appliedViewId ? null : stockViewOf(predicates, views)
+  // ADR-102: an own view whose filters the grid narrowed is not the one shown — no tab is current.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
   const toolbarViews: GridToolbarView[] = customerView
     ? [{ id: 'all', label: t('stockList.views.all'), count: total, countIsEstimate: totalIsEstimate }]
     : [
@@ -656,7 +664,6 @@ export function StockListPage() {
       />
     )
   }
-  const fieldsShown: FilterFieldDef[] = filterFields
 
   // KAN-1205 (answer 4 «A»): five figures; «Lagerwert» is «–» for a role reading Bestand without prices.
   const money = (value: string | null | undefined) => (value != null ? formatCurrencyChf(Number(value)) : '–')
@@ -691,7 +698,7 @@ export function StockListPage() {
   const toolbar = (
     <GridToolbar
       views={toolbarViews}
-      activeViewId={customerView ? 'all' : (appliedViewId ?? standardViewId)}
+      activeViewId={customerView ? 'all' : appliedViewId ? ownViewId : standardViewId}
       onSelectView={customerView ? () => {} : selectView}
       ownViews={
         customerView
@@ -714,14 +721,14 @@ export function StockListPage() {
           ? undefined
           : {
               count: predicates.length,
-              chips: gridFilterChips(predicates, fieldsShown, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+              chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
               onClearAll: () => {
                 setPredicates([])
                 setAppliedViewId(null)
               },
               panel: (close, fieldId) => (
                 <GridFilterPanel
-                  fields={fieldsShown}
+                  fields={filterFields}
                   predicates={predicates}
                   onClose={close}
                   initialFieldId={fieldId}
@@ -838,7 +845,7 @@ export function StockListPage() {
               icon: <Warehouse size={24} />,
               title: t('stockList.emptyState.title'),
               // KAN-511: a reader is not told to add a car it is not offered.
-              description: t(canAddVehicle ? 'stockList.emptyState.description' : 'stockList.emptyState.descriptionReadOnly'),
+              description: t(canAddVehicle && !customerView ? 'stockList.emptyState.description' : 'stockList.emptyState.descriptionReadOnly'),
               // KAN-463: the same intake as the header — the configurator.
               action: canAddVehicle && !customerView ? <AddToPipelineButton /> : undefined,
             }}
@@ -851,6 +858,8 @@ export function StockListPage() {
                   variant="default"
                   onClick={() => {
                     setQuery('')
+                    // «Kundenansicht» applies none of the seller's filters: they wait for its end.
+                    if (customerView) return
                     setPredicates([])
                     setAppliedViewId(null)
                   }}

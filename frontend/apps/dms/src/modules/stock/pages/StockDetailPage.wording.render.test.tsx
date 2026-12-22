@@ -84,14 +84,15 @@ describe('StockDetailPage — one term per field, in every language (KAN-924)', 
 
 describe('StockListPage — the mileage carries its unit, as on the detail (KAN-924)', () => {
   for (const lng of ['de', 'fr', 'it', 'en'] as const) {
-    it(`shows «48'500 km» under «${EXPECTED[lng].mileage}» (${lng})`, async () => {
+    it(`shows «48'500 km» in the mileage column (${lng})`, async () => {
       await i18n.changeLanguage(lng)
       installFakeBackend([
         { match: /^\/inventory\/stock-items$/, handler: () => ({ items: [ITEM], nextCursor: null, total: 1, totalIsEstimate: false }) },
       ])
       renderWithProviders(<StockListPage />, { route: '/stock' })
       expect(await screen.findByText("48'500 km")).toBeInTheDocument()
-      expect(screen.getByRole('columnheader', { name: new RegExp(EXPECTED[lng].mileage, 'i') })).toBeInTheDocument()
+      // KAN-1205: the list's heading is the drawing's short «km»; its full name stays the column's.
+      expect(screen.getByRole('columnheader', { name: new RegExp(`^${i18n.t('stockList.columnsShort.odometerKm')}`, 'i') })).toBeInTheDocument()
     })
   }
 })

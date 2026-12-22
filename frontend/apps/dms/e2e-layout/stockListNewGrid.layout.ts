@@ -1,0 +1,105 @@
+import { expect, type Page } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
+
+// KAN-1205 (UIR-02): the stock list on the new grid in a real browser. jsdom lays nothing out, so
+// whether the columns the list shows by itself (Karosserie, Listenpreis, Einkaufsdatum,
+// Einkaufspreis, Kontrollschild; Anto, 22.12.2026) leave a normal window and join a wide one is
+// proved here. `KAN1205_SHOTS=<dir>` also writes the ticket's screenshots (exit criterion 5).
+
+const NOW = '2026-12-22T09:00:00Z'
+const CARS: [string, string, string, number, string | null, string | null, string, number | null, string][] = [
+  ['S-000006', 'VW Golf VIII 1.5 eTSI Style DSG', 'used', 42300, '27900.00', 'Delfingrau Metallic', 'in_stock', 12, 'Limousine'],
+  ['S-000007', 'Audi A4 Avant 40 TDI quattro', 'used', 61000, '31900.00', 'Mythosschwarz', 'in_stock', 133, 'Kombi'],
+  ['S-000008', 'Škoda Octavia Combi RS 2.0 TSI', 'used', 38200, null, 'Race-Blau', 'in_stock', 64, 'Kombi'],
+  ['S-000009', 'Cupra Formentor VZ 2.0 TSI 4Drive', 'demo', 8900, '45900.00', 'Graphene Grey', 'in_stock', 21, 'SUV'],
+  ['S-000010', 'VW ID.4 Pro Performance', 'new', 10, '49990.00', 'Mondsteingrau', 'pipeline', null, 'SUV'],
+  ['S-000011', 'Seat Leon ST FR 1.5 eTSI', 'tagesz', 120, '33500.00', 'Desire Red', 'in_stock', 151, 'Kombi'],
+]
+
+function row([stockNumber, vehicleLabel, condition, km, price, colour, lifecycle, days, body]: (typeof CARS)[number], i: number) {
+  return {
+    id: `s${i}`, stockNumber, vehicleLabel, vin: `WVWZZZCDZMW12345${i}`, vehicleId: null, condition, conditionChangeTargets: [],
+    lifecycleStatus: lifecycle, reservationState: i === 1 ? 'reserved' : 'none',
+    ageingBucket: days === null ? null : days > 120 ? 'red' : days > 60 ? 'amber' : 'green', daysInStock: days, odometerKm: km,
+    listPrice: '42700.00', effectivePrice: price, basePrice: null, bodyStyle: body, exteriorColour: colour,
+    firstRegistrationDate: lifecycle === 'pipeline' ? null : '2021-03-15', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
+    locationId: null, locationLabel: i % 2 ? 'Bern' : 'Thun', notionalInputTaxAmount: null, notionalInputTaxApplicable: false,
+    notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null, pipelineRef: null,
+    purchaseDate: lifecycle === 'pipeline' ? null : '2026-12-01', purchaseInvoiceRef: null,
+    purchasePrice: lifecycle === 'pipeline' ? null : '21500.00', supplierIsVatRegistered: true, supplierContactId: null,
+    supplierLabel: 'Test Lieferant AG', valuationRefAmount: null, valuationRefId: null, valuationRefSource: null,
+    valuationRefValuedAt: null, plate: lifecycle === 'pipeline' ? null : `ZH 12052${i}`, createdAt: NOW, updatedAt: NOW, version: 1,
+  }
+}
+const ROWS = CARS.map(row)
+
+async function serveStock(page: Page) {
+  await serveStaffSession(page)
+  await page.route('**/v1/inventory/stock-items?**', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const filters = params.getAll('filter')
+    const items = ROWS.filter((r) =>
+      filters.every((f) =>
+        f === 'lifecycleStatus:isNot:pipeline' ? r.lifecycleStatus !== 'pipeline'
+          : f === 'effectivePrice:isEmpty' ? r.effectivePrice === null
+            : f === 'purchaseDate:isEmpty' ? r.purchaseDate === null
+              : f === 'daysInStock:atLeast:121' ? (r.daysInStock ?? 0) >= 121
+                : true,
+      ),
+    )
+    return route.fulfill({ json: { items: params.get('limit') === '1' ? [] : items, nextCursor: null, total: items.length, totalIsEstimate: false } })
+  })
+  await page.route('**/v1/inventory/stock-items/figures**', (route) =>
+    route.fulfill({ json: { vehicles: 6, stockValue: '107500.00', prices: '189190.00', averageDaysInStock: 76, overRedDays: 2 } }),
+  )
+}
+
+const AUTOMATIC = ['Karosserie', 'Listenpreis', 'Einkaufsdatum', 'Einkaufspreis', 'Kontrollschild']
+async function automaticShown(page: Page): Promise<string[]> {
+  const headings = await page.getByRole('columnheader').allTextContents()
+  return AUTOMATIC.filter((label) => headings.some((h) => h.trim().startsWith(label)))
+}
+
+async function shot(page: Page, name: string) {
+  if (process.env.KAN1205_SHOTS) await page.screenshot({ path: `${process.env.KAN1205_SHOTS}/${name}.png` })
+}
+
+test('at a normal window the automatic columns stay out; Anto’s default set and the key figures show', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serveStock(page)
+  await page.goto('/stock')
+  await expect(page.getByText('S-000006')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Kennzahlen' })).toContainText('Fahrzeuge 6')
+  expect(await automaticShown(page)).toEqual([])
+  await expect(page.getByRole('columnheader', { name: /^Standtage/ })).toBeVisible()
+  await shot(page, 'kan1205-stock-list-1600')
+})
+
+test('at a wide window the automatic columns join, in Anto’s order', async ({ page }) => {
+  await page.setViewportSize({ width: 2800, height: 900 })
+  await serveStock(page)
+  await page.goto('/stock')
+  await expect(page.getByText('S-000006')).toBeVisible()
+  await expect.poll(() => automaticShown(page)).toEqual(AUTOMATIC)
+  await page.setViewportSize({ width: 2400, height: 900 })
+  await expect.poll(async () => (await automaticShown(page)).length).toBeGreaterThan(0)
+  await shot(page, 'kan1205-stock-list-2400')
+})
+
+test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serveStock(page)
+  await page.goto('/stock')
+  await expect(page.getByText('S-000006')).toBeVisible()
+  await page.getByRole('button', { name: 'Ansicht', exact: true }).click()
+  await page.getByRole('switch', { name: /Kennzahlen/ }).click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('group', { name: 'Kennzahlen' })).toHaveCount(0)
+  await shot(page, 'kan1205-stock-list-figures-folded-1600')
+
+  await page.getByRole('button', { name: 'Kundenansicht', exact: true }).click()
+  await expect(page.getByText('Kundenansicht: Die Liste zeigt nur Fahrzeuge im Verkauf')).toBeVisible()
+  await expect(page.getByText('S-000010')).toHaveCount(0)
+  await expect(page.getByText('auf Anfrage')).toBeVisible()
+  await shot(page, 'kan1205-stock-list-kundenansicht-1600')
+})

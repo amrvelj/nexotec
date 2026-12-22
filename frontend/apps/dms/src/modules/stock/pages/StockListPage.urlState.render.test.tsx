@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import type { StockItemGroupPage, StockItemGroupRead, StockItemPage } from '../../../api/types'
@@ -210,8 +210,9 @@ describe('StockListPage — scope is part of the URL (ADR-056, KAN-152)', () => 
     const cursors = backend.callsTo(/^\/inventory\/groups\/mine\/stock-items$/, 'GET').map((c) => c.params.get('cursor'))
     expect(cursors).toEqual([null, 'cursor-2'])
 
-    // The footer counts against the server's total, not the loaded rows.
-    expect(screen.getByText(i18n.t('common.showingOfTotal', { count: 2, total: '120' }))).toBeInTheDocument()
+    // The footer counts against the server's total, not the loaded rows (KAN-1205: then names the sort).
+    const showing = i18n.t('common.showingOfTotal', { count: 2, total: '120' })
+    expect(screen.getByText((text) => text.startsWith(showing))).toBeInTheDocument()
   })
 })
 
@@ -250,7 +251,8 @@ describe('StockListPage — applying a saved view (KAN-1107)', () => {
       { route: '/stock?scope=group&sort=stockNumber:asc' },
     )
 
-    await applySavedView(userEvent.setup(), i18n.t('stockList.allGroupStockView'), 'Süd')
+    // KAN-1205: the group grid's own views are tabs of the toolbar line too.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Süd/ }))
     await expectViewInUrl('vin:desc', [predicate])
   })
 })

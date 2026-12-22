@@ -4,8 +4,6 @@
   "searchPlaceholder": "N° de stock, VIN, véhicule, numéro matricule, plaque…",
   "loadError": "Impossible de charger le stock.",
   "groupLoadError": "Impossible de charger le stock du groupe.",
-  "allStockView": "Tous les véhicules",
-  "allGroupStockView": "Tous les véhicules du groupe",
   "columns": {
     "stockNumber": "N° de stock",
     "vehicle": "Véhicule",
@@ -94,5 +92,9 @@
     "searchPlaceholder": "Rechercher : modèle, couleur …",
     "price": "Prix CHF (TVA incl.)",
     "priceOnRequest": "sur demande"
+  },
+  "columnsShort": {
+    "firstRegistrationDate": "1re MEC",
+    "odometerKm": "km"
   }
 }

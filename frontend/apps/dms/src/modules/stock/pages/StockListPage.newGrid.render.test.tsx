@@ -94,7 +94,8 @@ describe('StockListPage on the new grid (KAN-1205)', () => {
     await screen.findByText('S-000006')
 
     const headings = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
-    const key = (k: string) => i18n.t(`stockList.columns.${k}`)
+    const key = (k: string) =>
+      i18n.t(k === 'firstRegistrationDate' || k === 'odometerKm' ? `stockList.columnsShort.${k}` : `stockList.columns.${k}`)
     const expected = [
       'stockNumber', 'vehicle', 'condition', 'firstRegistrationDate', 'odometerKm', 'exteriorColour', 'lifecycleStatus',
       'reservationState', 'location', 'daysInStock', 'effectivePrice', 'bodyStyle', 'listPrice', 'purchaseDate', 'purchasePrice', 'plate',

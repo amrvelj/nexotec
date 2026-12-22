@@ -109,6 +109,9 @@ def list_stock_items(
     )
 
 
+_CENT = Decimal("0.01")
+
+
 @dataclasses.dataclass(frozen=True)
 class StockFigures:
     """The key figures above the stock list (KAN-1205, UIR-02; Anto, 22.12.2026, answer 4 «A»):
@@ -157,8 +160,8 @@ def stock_figures(
     days = [max((now - arrived).days, 0) for arrived in arrivals if arrived is not None]
     return StockFigures(
         vehicles=sums[0],
-        stock_value=Decimal(sums[1]),
-        prices=Decimal(sums[2]),
+        stock_value=Decimal(sums[1]).quantize(_CENT),
+        prices=Decimal(sums[2]).quantize(_CENT),
         average_days_in_stock=round(sum(days) / len(days)) if days else None,
         over_red_days=sums[3],
     )

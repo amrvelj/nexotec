@@ -8,3 +8,10 @@
  * `columnLayout.widths` override `meta.width`).
  */
 export const STOCK_VEHICLE_COLUMN_WIDTH = 300
+
+
+/** KAN-1205 (Anto, 22.12.2026, «Fahrzeug starts at 240 px»): the own stock list on the new grid
+ * starts its «Fahrzeug» narrower than KAN-578's 300 px, so his eleven default columns fit a 1600 px
+ * window with every other value whole; the name grows from here into any spare width, and a long
+ * one ends in «…» with its full text on hover. The group grid keeps 300 px. */
+export const STOCK_LIST_VEHICLE_COLUMN_WIDTH = 240

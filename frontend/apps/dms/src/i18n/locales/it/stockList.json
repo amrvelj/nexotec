@@ -4,8 +4,6 @@
   "searchPlaceholder": "N. di magazzino, VIN, veicolo, numero di matricola, targa…",
   "loadError": "Impossibile caricare lo stock.",
   "groupLoadError": "Impossibile caricare lo stock del gruppo.",
-  "allStockView": "Tutti i veicoli",
-  "allGroupStockView": "Tutti i veicoli del gruppo",
   "columns": {
     "stockNumber": "N. di magazzino",
     "vehicle": "Veicolo",
@@ -94,5 +92,9 @@
     "searchPlaceholder": "Cerca: modello, colore …",
     "price": "Prezzo CHF (IVA incl.)",
     "priceOnRequest": "su richiesta"
+  },
+  "columnsShort": {
+    "firstRegistrationDate": "1ª immatr.",
+    "odometerKm": "km"
   }
 }

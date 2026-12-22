@@ -88,7 +88,7 @@ def test_the_figures_follow_the_lists_filters_and_search(client, engine):
     }
     # Nothing found: zeros, and no average.
     assert _figures(client, headers, q="Ferrari") == {
-        "vehicles": 0, "stockValue": "0", "prices": "0", "averageDaysInStock": None, "overRedDays": 0,
+        "vehicles": 0, "stockValue": "0.00", "prices": "0.00", "averageDaysInStock": None, "overRedDays": 0,
     }
     # The list's refusals hold here too.
     assert client.get(FIGURES, headers=headers, params={"filter": "nope:is:x"}).status_code == 422
@@ -106,6 +106,9 @@ def test_lagerwert_is_withheld_from_a_reader_of_bestand_ohne_preise(client, engi
     figures = _figures(client, reader)
     assert figures["stockValue"] is None
     assert figures["vehicles"] == 4 and figures["prices"] == "74000.00"
+    # Nor can the reader narrow the figures by the purchase price it may not see (ADR-370).
+    refused = client.get(FIGURES, headers=reader, params={"filter": "purchasePrice:atLeast:12000"})
+    assert refused.status_code == 422, refused.text
 
 
 def test_another_betriebs_cars_are_never_counted(client, engine):

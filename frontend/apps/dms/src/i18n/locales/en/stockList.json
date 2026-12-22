@@ -4,8 +4,6 @@
   "searchPlaceholder": "Stock no., VIN, vehicle, Stammnummer, plate…",
   "loadError": "Failed to load stock.",
   "groupLoadError": "Failed to load group stock.",
-  "allStockView": "All stock",
-  "allGroupStockView": "All group stock",
   "columns": {
     "stockNumber": "Stock no.",
     "vehicle": "Vehicle",
@@ -94,5 +92,9 @@
     "searchPlaceholder": "Search: model, colour …",
     "price": "Price CHF (incl. VAT)",
     "priceOnRequest": "on request"
+  },
+  "columnsShort": {
+    "firstRegistrationDate": "1st reg.",
+    "odometerKm": "km"
   }
 }
