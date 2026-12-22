@@ -25,6 +25,7 @@ export function useColumnPanelLabels(): ColumnConfigPanelLabels {
         auto: t('common.columnPanel.automatic.auto'),
         own: t('common.columnPanel.automatic.own'),
         reset: t('common.columnPanel.automatic.reset'),
+        leftOut: t('common.columnPanel.automatic.leftOut'),
       },
     }),
     [t]

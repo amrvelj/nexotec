@@ -170,3 +170,38 @@ describe("ColumnChooser — the automatic columns' line (KAN-1204 PR 4b)", () =>
     expect((screen.getByRole("checkbox", { name: /COLOUR/ }) as HTMLInputElement).checked).toBe(true);
   });
 });
+
+describe("«Ansicht» — an automatic column the width leaves out (Anto, 22.12.2026, KAN-1305)", () => {
+  function GridWithChooser() {
+    const [layout, setLayout] = useState(defaultColumnLayout(registry));
+    return grid({
+      columnLayout: layout,
+      onColumnLayoutChange: setLayout,
+      toolbar: <ColumnChooser registry={registry} layout={layout} onLayoutChange={setLayout} labels={FR_GRID_TOOLBAR_LABELS.columnChooser} />,
+    });
+  }
+  const box = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+
+  it("shows it unticked with «ne tient pas»; one tick pins it on, and the one now left out says so", async () => {
+    const user = userEvent.setup();
+    // 280 for nr and name; at 400 km (rank 1) fits, colour (rank 2) and gear (rank 3) do not.
+    gridWidth = 400;
+    render(
+      <MantineProvider theme={testTheme}>
+        <GridWithChooser />
+      </MantineProvider>,
+    );
+    expect(headings()).toEqual(["NR", "NAME", "KM"]);
+    expect(box(/^COLOUR/).checked).toBe(false);
+    expect(box(/^COLOUR/).closest("label")?.textContent).toContain("ne tient pas");
+    expect(box(/^KM/).checked).toBe(true);
+    expect(box(/^KM/).closest("label")?.textContent).not.toContain("ne tient pas");
+    await user.click(box(/^COLOUR/));
+    expect(headings()).toEqual(["NR", "NAME", "COLOUR"]);
+    expect(box(/^COLOUR/).checked).toBe(true);
+    expect(box(/^COLOUR/).closest("label")?.textContent).not.toContain("ne tient pas");
+    expect(box(/^KM/).checked).toBe(false);
+    expect(box(/^KM/).closest("label")?.textContent).toContain("ne tient pas");
+    expect(screen.getByText(/Choix personnel/)).toBeTruthy();
+  });
+});

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyColumnPreset,
   defaultColumnLayout,
   fitAutoColumns,
   hasOwnColumnChoice,
@@ -160,6 +161,29 @@ describe("automatic columns (ADR-377 (6), KAN-1204 PR 4b)", () => {
     expect(hasOwnColumnChoice(registry, reset)).toBe(false);
     // A column that is not automatic gains no pin, and a layout saved before keeps its shape.
     expect("shown" in toggleColumnVisibility(base, "seller", false)).toBe(false);
+  });
+
+  it("an automatic column the width leaves out is pinned on by one tick; switched off again it is unpinned (KAN-1305)", () => {
+    const base = defaultColumnLayout(registry);
+    const pinned = toggleColumnVisibility(base, "colour", false, true, true);
+    expect([pinned.hidden, pinned.shown]).toEqual([["seller"], ["colour"]]);
+    const off = toggleColumnVisibility(pinned, "colour", false, true, false);
+    expect([off.hidden, off.shown]).toEqual([["seller", "colour"], []]);
+    // «Left out» means nothing for a column that is not automatic: a tick hides it as before.
+    expect(toggleColumnVisibility(base, "nr2", false, false, true).hidden).toEqual(["seller", "nr2"]);
+  });
+
+  it("a preset pins the automatic columns it names and drops earlier pins (KAN-1305)", () => {
+    const reg: ColumnRegistryEntry[] = [
+      ...registry,
+      { id: "gear", label: "Getriebe", defaultVisible: true, auto: true },
+    ];
+    const pinned = { ...defaultColumnLayout(reg), shown: ["gear"] };
+    const applied = applyColumnPreset(reg, pinned, ["nr", "colour"]);
+    expect([applied.hidden, applied.shown]).toEqual([["seller", "gear"], ["colour"]]);
+    expect(hasOwnColumnChoice(reg, applied)).toBe(true);
+    // A list without automatic columns keeps a layout's old shape.
+    expect("shown" in applyColumnPreset([registry[0], registry[2]], defaultColumnLayout([registry[0], registry[2]]), ["nr"])).toBe(false);
   });
 
   it("an automatic column is shown by default even if marked not visible by default: one reading for the defaults and «Wieder automatisch»", () => {
