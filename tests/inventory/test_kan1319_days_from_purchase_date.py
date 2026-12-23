@@ -140,3 +140,17 @@ def test_the_sorted_grid_pages_through_by_the_purchase_date(client, db_session):
             break
     by_days = sorted(cars, key=lambda car: car.purchase_date)  # oldest purchase first = most days
     assert seen == [str(car.id) for car in by_days]
+
+
+def test_the_lists_key_figures_average_standtage_from_the_purchase_date(client, db_session):
+    """KAN-1205's key figures (merged after this ticket began): «Ø Standtage» and «über 120 Tage»
+    count as the column does, from the purchase date where one is recorded."""
+
+    tenant_id = uuid.uuid4()
+    _car(db_session, tenant_id, "WVWZZZ1KZAW131921", recorded_days_ago=0, bought_days_ago=20)
+    _car(db_session, tenant_id, "WVWZZZ1KZAW131922", recorded_days_ago=1, bought_days_ago=130)
+    _car(db_session, tenant_id, "WVWZZZ1KZAW131923", recorded_days_ago=30, bought_days_ago=None)
+    response = client.get("/v1/inventory/stock-items/figures", headers=_headers(tenant_id))
+    assert response.status_code == 200, response.text
+    assert response.json()["averageDaysInStock"] == 60  # (20 + 130 + 30) / 3
+    assert response.json()["overRedDays"] == 1
