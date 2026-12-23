@@ -171,6 +171,8 @@
       "Marke": "Keine Marke hinterlegt.",
       "Typ": "Kein Modell hinterlegt.",
       "VehicleType": "AutoScout24 nimmt keine Motorräder an; MotoScout24 ist noch nicht angebunden.",
+      "Lagerstatus": "Das Fahrzeug hat den Bestand verlassen.",
+      "publishingProfile": "Im Publikationsprofil fehlt eine Angabe.",
       "other": "Diese Angabe fehlt für den Marktplatz."
     },
     "channelsTitle": "Kanäle",
@@ -428,7 +430,9 @@
         "Energieetikette": "Energieetikette",
         "Marke": "Marke",
         "Typ": "Typ",
-        "VehicleType": "Fahrzeugart"
+        "VehicleType": "Fahrzeugart",
+        "Lagerstatus": "Im Bestand",
+        "publishingProfile": "Publikationsprofil"
       },
       "newCarNoFirstRegistration": "Neuwagen, keine Erstinverkehrsetzung nötig"
     },

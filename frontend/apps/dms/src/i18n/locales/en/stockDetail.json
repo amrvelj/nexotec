@@ -171,6 +171,8 @@
       "Marke": "No make recorded.",
       "Typ": "No model recorded.",
       "VehicleType": "AutoScout24 takes no motorcycles; MotoScout24 is not connected yet.",
+      "Lagerstatus": "The car has left stock.",
+      "publishingProfile": "An entry is missing in the publishing profile.",
       "other": "This is missing for the marketplace."
     },
     "channelsTitle": "Channels",
@@ -428,7 +430,9 @@
         "Energieetikette": "Energy label",
         "Marke": "Make",
         "Typ": "Type",
-        "VehicleType": "Vehicle type"
+        "VehicleType": "Vehicle type",
+        "Lagerstatus": "In stock",
+        "publishingProfile": "Publishing profile"
       },
       "newCarNoFirstRegistration": "New car, no first registration needed"
     },

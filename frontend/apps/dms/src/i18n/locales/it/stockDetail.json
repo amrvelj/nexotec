@@ -172,6 +172,8 @@
       "Marke": "Nessuna marca registrata.",
       "Typ": "Nessun modello registrato.",
       "VehicleType": "AutoScout24 non accetta moto; MotoScout24 non è ancora collegato.",
+      "Lagerstatus": "Il veicolo ha lasciato lo stock.",
+      "publishingProfile": "Manca un dato nel profilo di pubblicazione.",
       "other": "Questo dato manca per il marketplace."
     },
     "channelsTitle": "Canali",
@@ -432,7 +434,9 @@
         "Energieetikette": "Etichetta energia",
         "Marke": "Marca",
         "Typ": "Tipo",
-        "VehicleType": "Genere di veicolo"
+        "VehicleType": "Genere di veicolo",
+        "Lagerstatus": "In stock",
+        "publishingProfile": "Profilo di pubblicazione"
       },
       "newCarNoFirstRegistration": "Veicolo nuovo, nessuna prima immatricolazione necessaria"
     },
