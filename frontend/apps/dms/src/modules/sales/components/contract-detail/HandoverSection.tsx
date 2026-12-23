@@ -111,6 +111,11 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
       </Group>
       {handoverQuery.isLoading ? (
         <Loader size="sm" />
+      ) : handoverQuery.isError || !handover ? (
+        // A failed read is said, never shown as «no date agreed» (KAN-848).
+        <Alert color="red" role="alert">
+          {t('contractDetail.handover.loadFailed')}
+        </Alert>
       ) : (
         <Stack gap="sm">
           <Group gap="xs" data-testid="handover-summary">
@@ -161,7 +166,7 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
           {error}
         </Alert>
       )}
-      {canWrite && (
+      {canWrite && handover && (
         <Group justify="flex-end" mt="md" gap="sm">
           {noChanges && !dirty && (
             <Text c="dimmed" fz="sm" role="status">

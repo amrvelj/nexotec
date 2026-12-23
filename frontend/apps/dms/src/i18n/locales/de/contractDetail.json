@@ -87,6 +87,7 @@
     "noDate": "Noch kein Übergabetermin vereinbart.",
     "needsDate": "Für Uhrzeit und «voraussichtlich» braucht es ein Datum.",
     "saveFailed": "Der Übergabetermin konnte nicht gespeichert werden.",
-    "saved": "Gespeichert."
+    "saved": "Gespeichert.",
+    "loadFailed": "Der Übergabetermin konnte nicht geladen werden."
   }
 }

@@ -87,6 +87,7 @@
     "noDate": "Nessuna data di consegna ancora concordata.",
     "needsDate": "Un'ora o «provvisoria» richiede una data.",
     "saveFailed": "Non è stato possibile salvare la data di consegna.",
-    "saved": "Salvato."
+    "saved": "Salvato.",
+    "loadFailed": "Non è stato possibile caricare la data di consegna."
   }
 }

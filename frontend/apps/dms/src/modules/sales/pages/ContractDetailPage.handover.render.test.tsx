@@ -129,4 +129,18 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     await screen.findByText('Seat Leon')
     expect(screen.queryByRole('region', { name: i18n.t('contractDetail.handover.title') })).toBeNull()
   })
+
+  it('says a failed read, never «no date agreed»', async () => {
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => CONFIRMED },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+      { match: /^\/sales\/contracts\/k1\/handover$/, handler: () => status(500, { error: { code: 'internal', message: 'x', details: null } }) },
+    ])
+    renderPage()
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    expect(await within(region).findByText(i18n.t('contractDetail.handover.loadFailed'), {}, { timeout: 5000 })).toBeTruthy()
+    expect(within(region).queryByText(i18n.t('contractDetail.handover.noDate'))).toBeNull()
+    expect(within(region).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+  })
 })

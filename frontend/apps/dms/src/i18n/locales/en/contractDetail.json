@@ -87,6 +87,7 @@
     "noDate": "No handover date agreed yet.",
     "needsDate": "A time or «provisional» needs a date.",
     "saveFailed": "The handover date could not be saved.",
-    "saved": "Saved."
+    "saved": "Saved.",
+    "loadFailed": "The handover date could not be loaded."
   }
 }

@@ -58,6 +58,7 @@ const HANDOVER_VIEW_SORT: SortSpec[] = [
   { field: 'deliveryTime', direction: 'asc' },
 ]
 const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative']
+const HANDOVER_GRID_KEY = 'sales.deals.handovers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 type DealTypeFilter = 'all' | 'offer' | 'contract'
@@ -82,9 +83,16 @@ export function SalesListPage() {
   useSetBreadcrumb([t('shell.nav.sales')])
   const navigate = useNavigate()
   const { density, setDensity } = useUiPreferencesContext()
-  const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
+  // KAN-1375 (HO-01, H-11): the view «Übergaben» — the signed contracts, by the agreed handover
+  // day and time, undated last, with the handover's columns shown beside the car. One more key in
+  // the URL. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never changes the
+  // list's.
+  const handovers = searchParams.get('view') === 'handovers'
+  const listPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
+  const handoverViewPrefs = useGridPreferences(HANDOVER_GRID_KEY, { sort: HANDOVER_VIEW_SORT })
+  const gridPrefs = handovers ? handoverViewPrefs : listPrefs
 
   // The served registry: which headers sort, which fields filter, which columns show by default.
   // Fetched once; the list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
@@ -95,16 +103,9 @@ export function SalesListPage() {
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   // A sort from the URL (hand-edited, or a stale link) keeps only the fields the API sorts by.
-  // KAN-1375 (HO-01, H-11): the view «Übergaben» — the signed contracts, by the agreed handover
-  // day and time, undated last, with the handover's columns shown. One more key in the URL.
-  const handovers = searchParams.get('view') === 'handovers'
-  const sort = (
-    searchParams.get('sort')
-      ? sortSpecFromQueryParam(searchParams.get('sort'))
-      : handovers
-        ? HANDOVER_VIEW_SORT
-        : gridPrefs.sort
-  ).filter((s) => sortableFields.has(s.field))
+  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
+    sortableFields.has(s.field),
+  )
   const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   // § ADR-056 — search/sort/type-filter are the shareable-URL slice; the
   // reference prototype's own "Alle/Offerten/Verträge" chips are a single
@@ -329,18 +330,30 @@ export function SalesListPage() {
   // not, ADR-370), and shows by default as the schema says; the rest is one click away (ADR-060).
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
-    return columns.map((c) => {
+    // In the view «Übergaben» its three columns show by default, beside the car.
+    const ordered = handovers
+      ? (() => {
+          const rest = columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id)))
+          const own = columns.filter((c) => HANDOVER_COLUMNS.includes(String(c.id)))
+          const at = rest.findIndex((c) => c.id === 'vehicleLabel') + 1 || rest.length
+          return [...rest.slice(0, at), ...own, ...rest.slice(at)]
+        })()
+      : columns
+    return ordered.map((c) => {
       const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
       return {
         ...c,
         meta: {
           ...c.meta,
           sortField: field?.sortable ? c.meta?.sortField : undefined,
-          defaultVisible: Boolean(c.meta?.locked) || (field?.defaultVisible ?? false),
+          defaultVisible:
+            Boolean(c.meta?.locked) ||
+            (handovers && HANDOVER_COLUMNS.includes(String(c.id))) ||
+            (field?.defaultVisible ?? false),
         },
       }
     })
-  }, [columns, gridSchema])
+  }, [columns, gridSchema, handovers])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       servedColumns.map((c) => ({
@@ -359,27 +372,6 @@ export function SalesListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  // KAN-1375: the view «Übergaben» shows the handover's columns — from the chip or a shared link,
-  // and again when the stored layout arrives from the server (it wins over the local mirror) —
-  // as applying a saved view sets its layout. Outside the view the user's layout stands.
-  const hidesHandoverColumns = columnLayout.hidden.some((id) => HANDOVER_COLUMNS.includes(id))
-  // Only once the served schema is in: before it every column reads as hidden by default, and
-  // that layout must never be stored as the user's.
-  const schemaLoaded = gridSchema !== undefined
-  useEffect(() => {
-    if (handovers && schemaLoaded && hidesHandoverColumns) {
-      // Shown beside the car, where the view is read, not at the far right end.
-      const rest = columnLayout.order.filter((id) => !HANDOVER_COLUMNS.includes(id))
-      const at = rest.indexOf('vehicleLabel') + 1 || rest.length
-      gridPrefs.setColumnLayout({
-        ...columnLayout,
-        order: [...rest.slice(0, at), ...HANDOVER_COLUMNS, ...rest.slice(at)],
-        hidden: columnLayout.hidden.filter((id) => !HANDOVER_COLUMNS.includes(id)),
-      })
-    }
-    // The layout is read when the columns are hidden, so the write keeps the rest of it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handovers, schemaLoaded, hidesHandoverColumns])
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()

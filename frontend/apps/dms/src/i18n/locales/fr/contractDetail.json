@@ -87,6 +87,7 @@
     "noDate": "Aucune date de remise convenue pour l'instant.",
     "needsDate": "Une heure ou «provisoire» demande une date.",
     "saveFailed": "La date de remise n'a pas pu être enregistrée.",
-    "saved": "Enregistré."
+    "saved": "Enregistré.",
+    "loadFailed": "La date de remise n'a pas pu être chargée."
   }
 }

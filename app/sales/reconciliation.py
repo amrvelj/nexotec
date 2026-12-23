@@ -53,7 +53,7 @@ import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
@@ -268,8 +268,12 @@ def _handover_differs() -> ColumnElement[bool]:
         SalesContractHandover.contract_id == SalesContract.id,
     )
     day = select(SalesContractHandover.delivery_date).where(*of_contract).scalar_subquery()
+    # The first five characters of the time as text, «HH:MM», on Postgres («09:30:00») and on the
+    # SQLite fast lane («09:30:00.000000») alike.
     time = (
-        select(func.to_char(SalesContractHandover.delivery_time, "HH24:MI")).where(*of_contract).scalar_subquery()
+        select(func.substr(cast(SalesContractHandover.delivery_time, String), 1, 5))
+        .where(*of_contract)
+        .scalar_subquery()
     )
     tentative = func.coalesce(
         select(SalesContractHandover.delivery_tentative).where(*of_contract).scalar_subquery(), False

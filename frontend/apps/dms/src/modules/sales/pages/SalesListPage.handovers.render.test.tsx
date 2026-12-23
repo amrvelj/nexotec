@@ -92,4 +92,15 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     // before the served schema arrived (every column hidden then).
     expect(within(row).getByText('Ursula Vogt')).toBeInTheDocument()
   })
+
+  it('leaving the view leaves the list as it was: its columns stay the view\'s own', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([deal({})]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    expect(await screen.findByRole('columnheader', { name: /Übergabe am/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Übergaben' }))
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Übergabe am/ })).toBeNull())
+    expect(screen.getByRole('columnheader', { name: /Kontakt/ })).toBeInTheDocument()
+  })
 })

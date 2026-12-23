@@ -214,3 +214,22 @@ def test_reconciliation_reports_a_handover_naming_no_contract(db_session):
     db_session.commit()
     check = next(c for c in reconciliation.CHECKS if c.label == "sales_contract_handover names no contract of its dealership")
     assert (stray.id, stray.id) in find_rows_in_state(db_session, check)  # type: ignore[arg-type]
+
+
+def test_a_cancelled_contract_hands_its_row_back_to_the_offer_without_the_handover(client, db_session, engine):
+    contract, headers = _signed(db_session, engine)
+    assert _put(client, contract.id, headers, 0, {"deliveryDate": "2027-01-15", "deliveryTentative": True}).status_code == 200
+    response = client.post(
+        f"/v1/sales/contracts/{contract.id}/cancel",
+        headers={**headers, "If-Match": str(contract.version)},
+        json={"reason": "Kunde tritt zurück"},
+    )
+    assert response.status_code == 200, response.text
+    db_session.expire_all()
+    deal = db_session.get(SalesDeal, contract.offer_id)
+    assert deal is not None and deal.entity_type == "offer"
+    assert (deal.delivery_date, deal.delivery_time, deal.delivery_tentative) == (None, None, False)
+    checks = reconciliation.deal_row_checks()
+    assert all((deal.id, deal.id) not in find_rows_in_state(db_session, check) for check in checks)
+    # The cancelled contract keeps its handover row, and refuses a new one.
+    assert _put(client, contract.id, headers, 1, {"deliveryDate": "2027-01-16"}).status_code == 409
