@@ -1,0 +1,31 @@
+{
+  "title": "History",
+  "system": "System",
+  "unknownUser": "Unknown user",
+  "who": "{{text}} ({{name}})",
+  "withDetails": "{{head}}: {{details}}",
+  "intake": {
+    "byUser": "Taken in by {{name}}",
+    "plain": "Taken in",
+    "tradeIn": "Taken in as a trade-in",
+    "contract": "Taken in for a contract"
+  },
+  "purchaseBooked": {
+    "head": "Purchase booked",
+    "onDate": "Purchase booked for {{date}}",
+    "supplier": "from {{supplier}}",
+    "costBasis": "cost basis {{amount}}"
+  },
+  "purchaseStorno": "Purchase cancelled",
+  "conditionChanged": "Condition changed from {{from}} to {{to}}",
+  "notForListing": {
+    "marked": "«Do not list» chosen",
+    "undone": "«Do not list» taken back",
+    "cleared": "«Do not list» lifted",
+    "clearedOn": {
+      "autoscout24": "published on AutoScout24",
+      "website": "published on the business's own website",
+      "other": "published on {{channel}}"
+    }
+  }
+}
