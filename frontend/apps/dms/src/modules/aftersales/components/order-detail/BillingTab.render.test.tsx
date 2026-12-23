@@ -10,6 +10,7 @@ import type { BillingRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
 import { formatBillMinutes } from './billingTime'
+import { BillingTab } from './BillingTab'
 
 // KAN-816 (AS1-13): D11 «Rechnungsbereit» on the tab «Verrechnung» — the server's one review (red
 // stops, yellow warnings), the time to bill per position by time, the customer's total, the cost
@@ -382,4 +383,25 @@ describe('«Zeit zum Verrechnen» keeps every duration on one line (KAN-1234)', 
     const chosen = screen.getByTestId('billing-time-chosen-pos-2')
     durationOf(chosen, formatBillMinutes(t, '60.00'))
   })
+
+  // KAN-1365: «Verrechnung» drew nothing until its read had answered, so a slow line showed an empty
+  // tab and the drives photographed it as settled. It shows the order's loader meanwhile.
+  it('shows the loader while the billing loads, never an empty tab', async () => {
+    let answer: (value: BillingRead) => void = () => {}
+    const pending = new Promise<BillingRead>((resolve) => {
+      answer = resolve
+    })
+    installFakeBackend([me, { method: 'GET', match: BILLING_PATH, handler: () => pending }])
+    const { container } = renderWithProviders(
+      <BillingTab order={order({ version: 7 })} canWrite onChanged={() => {}} onReload={() => {}} />,
+    )
+
+    await waitFor(() => expect(container.querySelector('.mantine-Loader-root')).not.toBeNull())
+    expect(screen.queryByTestId('billing-tab')).toBeNull()
+
+    answer(billing())
+    expect(await screen.findByTestId('billing-tab')).toBeInTheDocument()
+    expect(container.querySelector('.mantine-Loader-root')).toBeNull()
+  })
 })
+
