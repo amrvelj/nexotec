@@ -21090,11 +21090,13 @@ export interface components {
         };
         /**
          * StockItemIntakeKind
-         * @description How the car came onto Stock's books (its `pipeline_ref`): through the configurator intake,
-         *     as a trade-in a contract's confirmation took in, or as the car a contract's confirmation ordered.
+         * @description How the car came onto Stock's books, as its `pipeline_ref` says: taken in at the Stock list
+         *     (`manual`: through the configurator, the hand-typed form before KAN-463, or with a configuration
+         *     attached later — the car's row does not tell them apart), a trade-in a contract's confirmation
+         *     took in, or the car a contract's confirmation ordered.
          * @enum {string}
          */
-        StockItemIntakeKind: "configurator" | "trade_in" | "contract";
+        StockItemIntakeKind: "manual" | "trade_in" | "contract";
         /**
          * StockItemMarginRead
          * @description KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at

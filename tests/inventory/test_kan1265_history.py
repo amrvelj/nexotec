@@ -22,7 +22,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import sessionmaker
 
-from app.contact.models.contact import Contact
+from app.contact.models.contact import Contact, ContactLifecycleStatus
 from app.core.audit import record_audit_event
 from app.core.auth import AccessRole, create_access_token
 from app.core.permissions import ModuleCode
@@ -167,7 +167,7 @@ def test_intake_then_purchase_oldest_first_with_names_and_the_cost_basis(client,
     intake, booked = entries
     assert intake["id"] == str(item_id)
     assert (intake["actorId"], intake["actorLabel"]) == (str(peter), "Peter Keller")
-    assert intake["params"]["intakeKind"] == "configurator"
+    assert intake["params"]["intakeKind"] == "manual"
     assert (booked["actorId"], booked["actorLabel"]) == (str(marco), "Marco Bernasconi")
     # 20,000 + 650 Nebenkosten − 1,498.61 fiktiver Vorsteuerabzug (20,000 × 8.1 / 108.1).
     assert booked["params"]["costBasis"] == "19151.39"
@@ -211,6 +211,40 @@ def test_the_seller_is_named_as_contact_names_it_now(client, engine):
     _in_session(engine, rename)
 
     assert _suppliers(client, _headers(engine, betrieb), item_id) == ["Peter Graf-Huber"]
+
+
+def _merge(engine, duplicate: uuid.UUID, into: uuid.UUID) -> None:
+    """What Contact's merge leaves on the duplicate: its own name, lifecycle MERGED, the survivor's id."""
+
+    def work(session):
+        contact = session.get(Contact, duplicate)
+        contact.lifecycle_status = ContactLifecycleStatus.MERGED
+        contact.duplicate_of_contact_id = into
+        session.commit()
+
+    _in_session(engine, work)
+
+
+def _contact(engine, betrieb: str, name: str) -> uuid.UUID:
+    return _in_session(engine, lambda session: supplier_contact(session, tenant_id=uuid.UUID(betrieb), name=name))
+
+
+def test_a_merged_seller_is_named_by_the_contact_the_merge_chain_ends_at(client, engine):
+    """As the purchase card: Stock's merge consumer moves the car's supplier to the survivor, so the
+    Verlauf names the survivor too — through a chain of merges, its end."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+    graf = _buy(engine, item_id, actor_id=uuid.uuid4(), supplier="Peter Graf")
+    survivor = _contact(engine, betrieb, "Peter Graf-Huber")
+    _merge(engine, graf, into=survivor)
+
+    assert _suppliers(client, _headers(engine, betrieb), item_id) == ["Peter Graf-Huber"]
+
+    final = _contact(engine, betrieb, "Peter Huber")
+    _merge(engine, survivor, into=final)
+
+    assert _suppliers(client, _headers(engine, betrieb), item_id) == ["Peter Huber"]
 
 
 def test_a_contact_contact_no_longer_knows_and_a_booking_without_one_name_nobody(client, engine):
