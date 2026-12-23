@@ -35,6 +35,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    case,
     func,
     null,
     text,
@@ -469,7 +470,12 @@ def _swiss_day_start_other(element: swiss_day_start, compiler: object, **kw: obj
 # the grid sorts and filters «Standtage» and the ageing cue by this one expression.
 StockItem.grid_on_lot_since = column_property(  # type: ignore[attr-defined]
     type_coerce(
-        func.coalesce(swiss_day_start(StockItem.purchase_date), StockItem.in_stock_at), UTCDateTime()
+        case(
+            # Never in stock (pipeline): no Standtage, whatever purchase date it carries.
+            (StockItem.in_stock_at.is_(None), null()),
+            else_=func.coalesce(swiss_day_start(StockItem.purchase_date), StockItem.in_stock_at),
+        ),
+        UTCDateTime(),
     ).label("grid_on_lot_since"),
     deferred=True,
 )
