@@ -50,6 +50,7 @@ function Step({ configuration, onTakeIn = vi.fn() }: { configuration: Configurat
       onTakeIn={onTakeIn}
       saving={false}
       refusal={null}
+      leaveTo={(then) => then()}
       onShowInStock={vi.fn()}
       onClose={vi.fn()}
     />
@@ -336,7 +337,13 @@ describe('«Fahrzeug aufnehmen» — the second step ends the take-in on the car
     const held = await within(overlay).findByTestId('stock-intake-held')
     expect(held).toHaveTextContent('Schon im Lager als S-000313. Ein Fahrzeug wird nur einmal aufgenommen.')
     expect(screen.getByTestId('path')).toHaveTextContent('/stock')
+    // Leaving for that car throws the take-in away: asked first, as the search's own link (ADR-401).
     await user.click(within(held).getByRole('link', { name: 'Im Lager zeigen' }))
+    await user.click(await screen.findByRole('button', { name: i18n.t('common.discardQuestion.keep') }))
+    expect(screen.getByTestId('path')).toHaveTextContent('/stock')
+    expect(within(overlay).getByRole('heading', { name: 'Angaben fürs Lager' })).toBeInTheDocument()
+    await user.click(within(held).getByRole('link', { name: 'Im Lager zeigen' }))
+    await user.click(await screen.findByRole('button', { name: i18n.t('common.discardQuestion.discard') }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/stock/si-313'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
@@ -382,5 +389,73 @@ describe('«Fahrzeug aufnehmen» — the second step ends the take-in on the car
     expect(backend.callsTo(/^\/configurations$/, 'POST')).toHaveLength(1)
     expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'PATCH')).toHaveLength(1)
     expect(within(overlay).getByRole('textbox', { name: 'Interne Bemerkung (freiwillig)' })).toHaveValue('Kratzer Heckklappe')
+  })
+
+  // Review of KAN-1263 (ADR-401): «Weiter» saved the configuration, so the configurator itself has
+  // nothing typed; the take-in still holds that configuration and what was typed in the second
+  // step, and the car is in no stock. Every way out asks, in both steps — also after «Zurück».
+  const asksAndStays = async (overlay: HTMLElement, stillThere: () => HTMLElement) => {
+    await keepEditing()
+    expect(screen.getByRole('dialog')).toBe(overlay)
+    expect(stillThere()).toBeInTheDocument()
+  }
+  const keepEditing = async () => {
+    const keep = await screen.findByRole('button', { name: i18n.t('common.discardQuestion.keep') })
+    await userEvent.click(keep)
+    await waitFor(() => expect(screen.queryByRole('button', { name: i18n.t('common.discardQuestion.keep') })).not.toBeInTheDocument())
+  }
+  const closeButton = () => screen.getByRole('button', { name: i18n.t('common.overlay.close') })
+
+  it('after «Zurück», Escape asks before it throws the take-in away', async () => {
+    const user = userEvent.setup()
+    installTakeIn(() => ({ __status: 201, body: { id: 'si-9' } }))
+    const overlay = await toSecondStep(user, 'Occasion')
+    await user.type(within(overlay).getByRole('textbox', { name: 'Interne Bemerkung (freiwillig)' }), 'Kratzer Heckklappe')
+    await user.click(within(overlay).getByRole('button', { name: 'Zurück' }))
+    const next = await within(overlay).findByRole('button', { name: 'Weiter' })
+
+    next.focus()
+    await user.keyboard('{Escape}')
+    await asksAndStays(overlay, () => within(overlay).getByRole('button', { name: 'Weiter' }))
+
+    // Nothing typed in the second step is lost by having been asked.
+    await user.click(within(overlay).getByRole('button', { name: 'Weiter' }))
+    expect(await within(overlay).findByRole('textbox', { name: 'Interne Bemerkung (freiwillig)' })).toHaveValue('Kratzer Heckklappe')
+  })
+
+  it('after «Zurück», «Abbrechen» asks; «Verwerfen» then closes the take-in', async () => {
+    const user = userEvent.setup()
+    const backend = installTakeIn(() => ({ __status: 201, body: { id: 'si-9' } }))
+    const overlay = await toSecondStep(user, 'Occasion')
+    await user.click(within(overlay).getByRole('button', { name: 'Zurück' }))
+    await within(overlay).findByRole('button', { name: 'Weiter' })
+
+    await user.click(within(overlay).getByRole('button', { name: i18n.t('common.cancel') }))
+    await asksAndStays(overlay, () => within(overlay).getByRole('button', { name: 'Weiter' }))
+
+    await user.click(within(overlay).getByRole('button', { name: i18n.t('common.cancel') }))
+    await user.click(await screen.findByRole('button', { name: i18n.t('common.discardQuestion.discard') }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(backend.callsTo(/^\/inventory\/stock-items$/, 'POST')).toHaveLength(0)
+  })
+
+  it('the layer\'s ✕ asks in the second step, and after «Zurück»', async () => {
+    const user = userEvent.setup()
+    installTakeIn(() => ({ __status: 201, body: { id: 'si-9' } }))
+    const overlay = await toSecondStep(user, 'Neuwagen')
+
+    await user.click(closeButton())
+    await asksAndStays(overlay, () => within(overlay).getByRole('heading', { name: 'Angaben fürs Lager' }))
+
+    await user.click(within(overlay).getByRole('button', { name: 'Zurück' }))
+    await within(overlay).findByRole('button', { name: 'Weiter' })
+    await user.click(closeButton())
+    await asksAndStays(overlay, () => within(overlay).getByRole('button', { name: 'Weiter' }))
+
+    // Back in the second step the one guard still answers (it was never the step's own).
+    await user.click(within(overlay).getByRole('button', { name: 'Weiter' }))
+    await within(overlay).findByRole('heading', { name: 'Angaben fürs Lager' })
+    await user.keyboard('{Escape}')
+    await asksAndStays(overlay, () => within(overlay).getByRole('heading', { name: 'Angaben fürs Lager' }))
   })
 })

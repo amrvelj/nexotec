@@ -5,6 +5,7 @@ import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { vehicleLabel } from '../../../vehicle'
+import { normalisedVin } from '../../../../utils/vin'
 import type { StockHoldingList, StockItemPage, VehicleSearchResult } from '../../../../api/types'
 
 /** The search starts at two characters, after a pause in typing. */
@@ -30,13 +31,17 @@ export interface IntakeRegisterHit {
   firstRegistrationDate: string | null
 }
 
-interface IntakeSearch {
+export interface IntakeSearch {
   /** The text searched for (trimmed, after the pause); empty below two characters. */
   term: string
   /** Every read for `term` has answered. */
   settled: boolean
   held: IntakeHeldCar[]
   hits: IntakeRegisterHit[]
+  /** `term` is a whole identifier (VIN, Stammnummer, Kontrollschild) of a car the Betrieb holds:
+   * that car is shown, and nothing is identified or started under this text. False where the reads
+   * that would say so failed — the create's 409 `vin_already_in_stock` then still refuses. */
+  namedCarIsHeld: boolean
 }
 
 export function useIntakeSearch(query: string): IntakeSearch {
@@ -86,7 +91,7 @@ export function useIntakeSearch(query: string): IntakeSearch {
     !register.isPending &&
     !heldByIdentifier.isPending &&
     (vehicleIds.length === 0 || !heldByVehicle.isPending)
-  if (!settled) return { term, settled: false, held: [], hits: [] }
+  if (!settled) return { term, settled: false, held: [], hits: [], namedCarIsHeld: false }
 
   const held = new Map<string, IntakeHeldCar & { vin: string | null; vehicleId: string | null }>()
   for (const item of stock.data?.items ?? []) {
@@ -104,11 +109,16 @@ export function useIntakeSearch(query: string): IntakeSearch {
     })
   }
   const heldCars = [...held.values()]
-  // The car a whole identifier names is the one held under it.
-  const namedCarIsHeld = (heldByIdentifier.data?.items.length ?? 0) > 0
+  // The car a whole identifier names is the one held under it: by the server's own reading of the
+  // text, as the register's car it resolves to, or as the VIN it spells.
+  const heldUnderIdentifier = (heldByIdentifier.data?.items.length ?? 0) > 0
+  const wholeVin = normalisedVin(term)
+  const namedCarIsHeld =
+    heldUnderIdentifier ||
+    heldCars.some((h) => (resolved !== null && h.vehicleId === resolved.id) || (h.vin !== null && (h.vin === resolved?.vin || h.vin === wholeVin)))
   const hits = registerCars
     .slice(0, LIMIT)
-    .filter((car) => !(namedCarIsHeld && resolved?.id === car.id))
+    .filter((car) => !(heldUnderIdentifier && resolved?.id === car.id))
     .filter((car) => !heldCars.some((h) => h.vehicleId === car.id || (h.vin !== null && h.vin === car.vin)))
     .map((car) => ({
       id: car.id,
@@ -118,5 +128,5 @@ export function useIntakeSearch(query: string): IntakeSearch {
       stammnummer: car.stammnummer,
       firstRegistrationDate: car.firstRegistrationDate,
     }))
-  return { term, settled: true, held: heldCars.map(({ stockItemId, stockNumber, name, createdAt }) => ({ stockItemId, stockNumber, name, createdAt })), hits }
+  return { term, settled: true, held: heldCars.map(({ stockItemId, stockNumber, name, createdAt }) => ({ stockItemId, stockNumber, name, createdAt })), hits, namedCarIsHeld }
 }

@@ -12,7 +12,7 @@ export { ConfigurationSummaryCard } from './components/configurator/Configuratio
 export { ConfiguratorOverlay, type HostOwnedVin } from './components/configurator/ConfiguratorOverlay'
 // KAN-1263: the stock take-in draws the configurator's first step itself, from the same parts.
 export { type ConfiguratorFindPhaseProps } from './components/configurator/ConfiguratorFindPhase'
-export { IdentificationPanel, wholeVinOrStammnummer } from './components/configurator/IdentificationPanel'
+export { IdentificationPanel, type IdentificationGate } from './components/configurator/IdentificationPanel'
 export { CatalogueBrowseGrid } from './components/catalogue/CatalogueBrowseGrid'
 export { HostCommitError } from './components/configurator/hostCommitError'
 export { HostConfigurationCard } from './components/configurator/HostConfigurationCard'

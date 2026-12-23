@@ -120,31 +120,36 @@ function StockIntake({ onClose, onShowCar }: { onClose: () => void; onShowCar: (
   }
 
   return (
-    <>
-      {/* The configurator stays mounted under the second step, so «Zurück» finds the car as it
-          was saved and a further «Weiter» corrects that configuration, never a second one. */}
-      <div style={atFacts ? { display: 'none' } : { display: 'contents' }}>
-        <ConfiguratorOverlay
-          allowedModes={['build', 'record']}
-          findPhase={StockIntakeFindPhase}
-          commitLabel={t('stockIntake.next')}
-          onCommitted={toFacts}
-          onClose={onClose}
-        />
-      </div>
-      {atFacts && configuration && (
-        <StockIntakeFactsStep
-          configuration={configuration}
-          typed={typed}
-          onTyped={setTyped}
-          onBack={() => setAtFacts(false)}
-          onTakeIn={(facts) => void takeIn(configuration, facts)}
-          saving={saving}
-          refusal={refusal}
-          onShowInStock={onShowCar}
-          onClose={onClose}
-        />
-      )}
-    </>
+    // The configurator stays mounted under the second step (`hostStep`), so «Zurück» finds the car
+    // as it was saved and a further «Weiter» corrects that configuration, never a second one.
+    // ADR-401: once a configuration is saved the car is still in no stock, so every way out asks
+    // first, in both steps (`unsavedAtHost`) — the configurator stays the layer's one close guard
+    // (✕, Escape) and asks the one question; the second step leaves through its `leaveTo`.
+    <ConfiguratorOverlay
+      allowedModes={['build', 'record']}
+      findPhase={StockIntakeFindPhase}
+      commitLabel={t('stockIntake.next')}
+      onCommitted={toFacts}
+      unsavedAtHost={configuration !== null}
+      hostStep={
+        atFacts && configuration
+          ? (leaveTo) => (
+              <StockIntakeFactsStep
+                configuration={configuration}
+                typed={typed}
+                onTyped={setTyped}
+                onBack={() => setAtFacts(false)}
+                onTakeIn={(facts) => void takeIn(configuration, facts)}
+                saving={saving}
+                refusal={refusal}
+                leaveTo={leaveTo}
+                onShowInStock={onShowCar}
+                onClose={onClose}
+              />
+            )
+          : null
+      }
+      onClose={onClose}
+    />
   )
 }

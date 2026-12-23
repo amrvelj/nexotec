@@ -4,19 +4,21 @@
 // field). «Occasion» is one field for VIN, Kontrollschild or Stammnummer: while the user types it
 // searches our own data only (the Betrieb's stock and the vehicle register); auto-i-dat is asked
 // once a whole VIN or Stammnummer stands in the field, a Kontrollschild only on Enter or
-// «Identifizieren». A car the Betrieb already holds is shown as that car and cannot be picked.
+// «Identifizieren» — and never for a whole identifier of a car the Betrieb already holds: our own
+// data answers first, that car is shown as the amber card, and nothing is identified, picked or
+// started under it (review of KAN-1263; the create's 409 stays the safety net).
 // Finding the car is no act of its own: the bar carries the way out only.
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core'
 import { PencilRuler } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StickyActionFooter, purple, radius, semantic, slate, spacing, typography, useOverlay, white } from '@nexotec/ui-kit'
-import { CatalogueBrowseGrid, IdentificationPanel, type ConfiguratorFindPhaseProps } from '../../../vehicle'
+import { CatalogueBrowseGrid, IdentificationPanel, type ConfiguratorFindPhaseProps, type IdentificationGate } from '../../../vehicle'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDate, formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { normalisedVin } from '../../../../utils/vin'
-import { INTAKE_SEARCH_MIN_LENGTH, useIntakeSearch, type IntakeHeldCar, type IntakeRegisterHit } from './useIntakeSearch'
+import { INTAKE_SEARCH_MIN_LENGTH, useIntakeSearch, type IntakeHeldCar, type IntakeRegisterHit, type IntakeSearch } from './useIntakeSearch'
 
 type Mode = ConfiguratorFindPhaseProps['mode']
 
@@ -41,10 +43,24 @@ export function StockIntakeFindPhase({
   const overlay = useOverlay()
   const navigate = useNavigate()
 
+  // The Occasion search's text, as the panel holds it: our own data is asked about it here, so
+  // its answer can gate what the panel looks up.
+  const [query, setQuery] = useState(identificationPrefill)
+  const typed = (next: string) => {
+    setQuery(next)
+    setVinInput(next)
+  }
+  const search = useIntakeSearch(mode === 'record' ? query : '')
+  const text = query.trim()
+  // auto-i-dat is asked only once our own data has answered for exactly this text, and never for
+  // a whole identifier of a car the Betrieb holds. A text too short to search is asked as typed.
+  const gate: IdentificationGate =
+    text.length < INTAKE_SEARCH_MIN_LENGTH ? 'go' : search.settled && search.term === text ? (search.namedCarIsHeld ? 'refuse' : 'go') : 'wait'
+
   const pickKind = (next: Mode) => {
     if (next === mode) return
     // The other kind starts with an empty field (the panel remounts): nothing typed rides along.
-    setVinInput(identificationPrefill)
+    typed(identificationPrefill)
     setMode(next)
   }
   const showInStock = (stockItemId: string) =>
@@ -91,7 +107,7 @@ export function StockIntakeFindPhase({
           allowedModes={allowedModes}
           onStart={startFromIdentification}
           onReuse={onReuse}
-          onQueryChange={setVinInput}
+          onQueryChange={typed}
           initialQuery={identificationPrefill}
           labels={{
             label: t('stockIntake.search.label'),
@@ -99,8 +115,9 @@ export function StockIntakeFindPhase({
             hint: t('stockIntake.search.hint'),
           }}
           autoIdentifyWhole
+          gate={gate}
           underInput={(panel) => (
-            <IntakeHits query={panel.query} answered={panel.answered} onPick={(hit) => panel.identify(hit.vin)} onShowInStock={showInStock} />
+            <IntakeHits query={panel.query} latest={search} answered={panel.answered} onPick={(hit) => panel.identify(hit.vin)} onShowInStock={showInStock} />
           )}
         />
       ) : (
@@ -109,7 +126,7 @@ export function StockIntakeFindPhase({
           allowedModes={allowedModes}
           onStart={startFromIdentification}
           onReuse={onReuse}
-          onQueryChange={setVinInput}
+          onQueryChange={typed}
           initialQuery={identificationPrefill}
         />
       )}
@@ -144,11 +161,14 @@ const CARD = { borderRadius: radius.lg, padding: `${spacing.sm} ${spacing.md}`, 
  * the Betrieb already holds, each named with the way to it. */
 function IntakeHits({
   query,
+  latest,
   answered,
   onPick,
   onShowInStock,
 }: {
   query: string
+  /** Our own data's answer for the text in the field, or still on its way. */
+  latest: IntakeSearch
   /** auto-i-dat's answer is shown or on its way: «nothing found» is then its to say. */
   answered: boolean
   onPick: (hit: IntakeRegisterHit) => void
@@ -156,7 +176,6 @@ function IntakeHits({
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  const latest = useIntakeSearch(query)
   // While the next text is asked, the last answer stays (no list that blinks at every key); it is
   // named by the text it answers.
   const shown = useRef(latest)

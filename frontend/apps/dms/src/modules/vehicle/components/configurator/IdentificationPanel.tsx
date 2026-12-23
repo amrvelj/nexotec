@@ -56,7 +56,16 @@ export interface IdentificationPanelProps {
    * take-in's hits from our own data). `identify` puts a value into the field and looks it up;
    * `answered` says an identification is shown or on its way. */
   underInput?: (panel: IdentificationPanelState) => ReactNode
+  /** KAN-1263 (review): the host's word on the text in the field, asked before anything is looked
+   * up — by the pause, Enter, «Identifizieren» or `identify` alike. `wait`: the host is still asking
+   * its own data about this text, the look-up follows its answer. `refuse`: the host shows itself
+   * why this text is not taken (the stock take-in: a car the Betrieb already holds) — nothing is
+   * looked up and no identification is shown, so nothing can be started from one. `go`: look it
+   * up. Absent: every text is looked up at once, as before. */
+  gate?: IdentificationGate
 }
+
+export type IdentificationGate = 'wait' | 'refuse' | 'go'
 
 export interface IdentificationPanelState {
   query: string
@@ -69,7 +78,7 @@ const AUTO_IDENTIFY_PAUSE_MS = 300
 
 /** The whole identifier `input` is — a VIN or a Stammnummer (`451.287.903` or its nine digits) in
  * one spelling — or null: part of one, a Kontrollschild, a Typenschein, free text. */
-export function wholeVinOrStammnummer(input: string): string | null {
+function wholeVinOrStammnummer(input: string): string | null {
   const vin = normalisedVin(input)
   if (vin !== null) return vin
   const digits = input.replace(/[\s.]/g, '')
@@ -96,6 +105,7 @@ export function IdentificationPanel({
   labels,
   autoIdentifyWhole = false,
   underInput,
+  gate,
 }: IdentificationPanelProps) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
@@ -139,20 +149,50 @@ export function IdentificationPanel({
     }
   }
 
+  const identifyNow = useRef(identify)
+  identifyNow.current = identify
+  // A gated host answers first: the text the user asked to look up (Enter, «Identifizieren», a
+  // picked hit) waits here for the host's word on exactly that text; typing on drops it.
+  const gated = gate !== undefined
+  const [asked, setAsked] = useState<string | null>(null)
+  const lookUp = (q: string) => {
+    if (gated) setAsked(q)
+    else void identify(q)
+  }
+  useEffect(() => {
+    if (asked === null || gate === undefined || gate === 'wait') return
+    setAsked(null)
+    if (gate === 'go') void identifyNow.current(asked)
+  }, [asked, gate])
+  // What the host refuses is not shown as identified either: an earlier answer leaves the screen.
+  const refused = gate === 'refuse'
+  useEffect(() => {
+    if (!refused) return
+    setResult(null)
+    setError(null)
+  }, [refused])
+
   // Asked as typed, as Enter would: the server reads the spelling itself.
   const identifyTyped = useRef(() => {})
   identifyTyped.current = () => void identify(query.trim())
   const whole = autoIdentifyWhole ? wholeVinOrStammnummer(query) : null
+  // Gated, the whole identifier waits for the host's «go» on this very text (the host's own pause
+  // lies before it); ungated, for the pause in typing.
+  const cleared = !gated || gate === 'go'
   useEffect(() => {
-    if (whole === null || whole === lastWhole.current) return
-    const timer = setTimeout(() => {
-      if (whole !== lastWhole.current) identifyTyped.current()
-    }, AUTO_IDENTIFY_PAUSE_MS)
+    if (whole === null || whole === lastWhole.current || !cleared) return
+    const timer = setTimeout(
+      () => {
+        if (whole !== lastWhole.current) identifyTyped.current()
+      },
+      gated ? 0 : AUTO_IDENTIFY_PAUSE_MS,
+    )
     return () => clearTimeout(timer)
-  }, [whole])
+  }, [whole, cleared, gated])
 
   const typeQuery = (value: string) => {
     setQuery(value)
+    setAsked(null)
     onQueryChange?.(value)
   }
 
@@ -249,7 +289,7 @@ export function IdentificationPanel({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && query.trim()) {
               e.preventDefault()
-              void identify(query.trim())
+              lookUp(query.trim())
             }
           }}
           w={420}
@@ -262,9 +302,9 @@ export function IdentificationPanel({
           variant="default"
           leftSection={<ScanSearch size={16} />}
           onClick={() => {
-            if (missing.guard()) void identify(query.trim())
+            if (missing.guard()) lookUp(query.trim())
           }}
-          loading={loading}
+          loading={loading || asked !== null}
         >
           {t('configurator.identify.submit')}
         </Button>
@@ -274,14 +314,14 @@ export function IdentificationPanel({
         query,
         identify: (value) => {
           typeQuery(value)
-          void identify(value.trim())
+          lookUp(value.trim())
         },
-        answered: loading || result !== null,
+        answered: !refused && (loading || asked !== null || result !== null),
       })}
 
-      {error && <Alert color="red">{error}</Alert>}
+      {error && !refused && <Alert color="red">{error}</Alert>}
 
-      {result && (
+      {result && !refused && (
         <Stack gap="sm" data-testid="identification-result">
           <Text size="sm" c="dimmed">
             {t('configurator.identify.recognisedAs', { kind: t(`configurator.identify.kind.${result.kind}`) })}

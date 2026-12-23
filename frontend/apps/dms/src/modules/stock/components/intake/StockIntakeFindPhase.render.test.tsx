@@ -5,7 +5,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
+import { installFakeBackend, status, type FakeRoute } from '../../../../test/fakeBackend'
 import { identification } from '../../../vehicle/test/configuratorFixtures'
 import { AddToPipelineButton } from '../AddToPipelineButton'
 
@@ -41,6 +41,12 @@ const KODIAQ_HELD = {
   vin: null, vehicleId: 'veh-kodiaq', lifecycleStatus: 'pipeline',
 }
 
+/** A pipeline car the Betrieb holds whose VIN stands on its configuration only: no register record. */
+const MAZDA_HELD = {
+  stockItemId: 'si-400', stockNumber: 'S-000400', vehicleLabel: 'Mazda CX-30 2.0 e-Skyactiv G', createdAt: '2026-12-18T09:00:00Z',
+  vin: MAZDA_VIN, vehicleId: null, lifecycleStatus: 'pipeline',
+}
+
 const page = (items: unknown[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
 
 interface OwnData {
@@ -48,7 +54,10 @@ interface OwnData {
   register?: unknown[]
   resolved?: unknown
   heldByVehicle?: unknown[]
-  heldByIdentifier?: unknown[]
+  /** What `…/held?q=` answers: the same for every text, or by the text asked. */
+  heldByIdentifier?: unknown[] | ((q: string) => unknown[])
+  /** `…/held?q=` fails. */
+  heldReadFails?: boolean
 }
 
 function install(own: OwnData = {}) {
@@ -62,7 +71,12 @@ function install(own: OwnData = {}) {
     {
       method: 'GET',
       match: /^\/inventory\/stock-items\/held$/,
-      handler: (req) => ({ items: req.params.has('vehicleId') ? (own.heldByVehicle ?? []) : (own.heldByIdentifier ?? []) }),
+      handler: (req) => {
+        if (req.params.has('vehicleId')) return { items: own.heldByVehicle ?? [] }
+        if (own.heldReadFails) return status(500, { error: { code: 'internal', message: 'x', details: null } })
+        const held = own.heldByIdentifier ?? []
+        return { items: typeof held === 'function' ? held(req.params.get('q') ?? '') : held }
+      },
     },
     { method: 'GET', match: /^\/vehicle-identification$/, handler: () => identification({ kind: 'vin', matchMethod: 'vin' }) },
     { method: 'GET', match: /\/catalogue\/brands$/, handler: () => ({ items: [], state: 'ok' }) },
@@ -261,5 +275,83 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
 
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/stock/si-313'))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  // Review of KAN-1263: a whole identifier of a car the Betrieb holds is that car and nothing else —
+  // our own data answers before auto-i-dat is asked, and a held car is never identified or started.
+  it('a whole VIN the Betrieb holds only through its configuration is the amber card: no look-up, no hit to pick, no start', async () => {
+    const user = userEvent.setup()
+    const { backend, identifications } = install({ heldByIdentifier: (q) => (q === MAZDA_VIN ? [MAZDA_HELD] : []) })
+    const { overlay, field } = await openOccasion(user)
+
+    await user.type(field, MAZDA_VIN)
+    const hits = await within(overlay).findByRole('list', { name: 'Treffer' })
+    const held = within(hits).getByTestId('stock-intake-held')
+    expect(held).toHaveTextContent('Mazda CX-30 2.0 e-Skyactiv G')
+    expect(held).toHaveTextContent('Schon im Lager als S-000400, aufgenommen am 18.12.2026.')
+    expect(within(hits).queryByRole('button')).not.toBeInTheDocument()
+    expect(backend.callsTo(/^\/inventory\/stock-items\/held$/, 'GET').some((call) => call.params.get('q') === MAZDA_VIN)).toBe(true)
+
+    // Neither the pause, nor Enter, nor «Identifizieren» asks auto-i-dat about it.
+    await wait(700)
+    await user.keyboard('{Enter}')
+    await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.identify.submit') }))
+    await wait(700)
+    expect(identifications()).toHaveLength(0)
+    expect(within(overlay).queryByTestId('identification-result')).not.toBeInTheDocument()
+    expect(within(overlay).getByTestId('stock-intake-held')).toBeInTheDocument()
+  })
+
+  it('Enter on a Kontrollschild of a car the Betrieb holds shows that car and asks auto-i-dat nothing', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install({ heldByIdentifier: (q) => (q === 'ZH 615 230' ? [MAZDA_HELD] : []) })
+    const { overlay, field } = await openOccasion(user)
+
+    // Enter at once, before our own data has answered: the look-up waits for that answer.
+    await user.type(field, 'ZH 615 230{Enter}')
+    expect(await within(overlay).findByTestId('stock-intake-held')).toHaveTextContent('Schon im Lager als S-000400')
+    await wait(700)
+    expect(identifications()).toHaveLength(0)
+    expect(within(overlay).queryByTestId('identification-result')).not.toBeInTheDocument()
+  })
+
+  it('an identification shown for another car leaves the screen once the text names a car the Betrieb holds', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install({ heldByIdentifier: (q) => (q === MAZDA_VIN ? [MAZDA_HELD] : []) })
+    const { overlay, field } = await openOccasion(user)
+
+    await user.type(field, KODIAQ.vin)
+    expect(await within(overlay).findByTestId('identification-result')).toBeInTheDocument()
+    expect(identifications()).toHaveLength(1)
+
+    await user.clear(field)
+    await user.type(field, MAZDA_VIN)
+    expect(await within(overlay).findByTestId('stock-intake-held')).toBeInTheDocument()
+    expect(within(overlay).queryByTestId('identification-result')).not.toBeInTheDocument()
+    await wait(700)
+    expect(identifications()).toHaveLength(1)
+  })
+
+  it('Enter before our own data answered still looks a free Kontrollschild up, once', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install()
+    const { field } = await openOccasion(user)
+
+    await user.type(field, 'ZH 615 230{Enter}')
+    await waitFor(() => expect(identifications()).toHaveLength(1))
+    expect(identifications()[0].params.get('q')).toBe('ZH 615 230')
+    await wait(700)
+    expect(identifications()).toHaveLength(1)
+  })
+
+  it('looks a whole VIN up all the same when our own «held» read fails: the server\'s refusal stays the safety net', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install({ heldReadFails: true })
+    const { field } = await openOccasion(user)
+
+    await user.type(field, MAZDA_VIN)
+    await waitFor(() => expect(identifications()).toHaveLength(1))
+    await wait(700)
+    expect(identifications()).toHaveLength(1)
   })
 })

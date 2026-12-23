@@ -12,7 +12,6 @@ import { useTranslation } from 'react-i18next'
 import { StickyActionFooter, radius, semantic, spacing, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { useAuth } from '../../../../auth/AuthContext'
-import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { todayLocalIsoDate } from '../../../../utils/format'
 import { vehicleLabel } from '../../../vehicle'
@@ -62,6 +61,9 @@ interface StockIntakeFactsStepProps {
   onTakeIn: (facts: IntakeFacts) => void
   saving: boolean
   refusal: IntakeRefusal | null
+  /** The take-in's one rule for a way out: asked first («Eingaben verwerfen?»), then `then` runs.
+   * The layer's close button and Escape follow the same rule, by the take-in's one close guard. */
+  leaveTo: (then: () => void) => void
   /** Leave the take-in for the car the Betrieb already holds. */
   onShowInStock: (stockItemId: string) => void
   onClose: () => void
@@ -75,6 +77,7 @@ export function StockIntakeFactsStep({
   onTakeIn,
   saving,
   refusal,
+  leaveTo,
   onShowInStock,
   onClose,
 }: StockIntakeFactsStepProps) {
@@ -105,8 +108,7 @@ export function StockIntakeFactsStep({
 
   // The configuration is saved, but the car is in no stock until the last step: leaving here
   // throws the take-in away, so it is asked first (ADR-401), whatever was typed in this step.
-  const discard = useDiscardQuestion(true, onClose)
-  const leave = () => discard.leave(onClose)
+  const leave = () => leaveTo(onClose)
 
   // The step opens on its first field, as a dialog does (KAN-946).
   const step = useRef<HTMLDivElement>(null)
@@ -160,7 +162,7 @@ export function StockIntakeFactsStep({
           size="sm"
           onClick={(event) => {
             event.preventDefault()
-            onShowInStock(stockItemId)
+            leaveTo(() => onShowInStock(stockItemId))
           }}
         >
           {t('stockIntake.search.showInStock')}
@@ -237,7 +239,6 @@ export function StockIntakeFactsStep({
         onChange={(e) => onTyped({ ...typed, internalNote: e.currentTarget.value })}
       />
 
-      {discard.question}
       <StickyActionFooter
         exitAction={
           <Button variant="subtle" onClick={leave} disabled={saving}>

@@ -83,6 +83,6 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   the number (Anto, 2026-11-14, `inventory-vin-correction.md`). Stock counts an ISO VIN
   once per Betrieb (`uq_stock_item_tenant_id_iso_vin_in_stock`) and a chassis-number car once by its
   record (`uq_stock_item_tenant_id_chassis_vehicle_in_stock`): two makes may share a number.
-- **Ruled, not built (ADR-380 (5); Anto, 2026-12-10):** the purchase starts on the car's
-  own page, never from a search page, and the take-in never continues into it (KAN-1263).
-  (ADR-380 (3), (4) and (7) are built: above, KAN-1261 and KAN-1262.)
+- **The purchase starts on the car's own page (ADR-380 (5); Anto, 2026-12-10; built, KAN-1263):** never from a
+  search page (the row menu opens the car and runs it there), and «Fahrzeug aufnehmen» ends on that page, never
+  continuing into the purchase (`inventory-screens.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)
