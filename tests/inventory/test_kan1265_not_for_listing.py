@@ -154,6 +154,22 @@ def test_if_match_is_required_and_a_stale_one_is_refused(client, db_session):
     assert _actions(db_session, item) == []
 
 
+def test_undo_needs_if_match_and_refuses_a_stale_one(client, db_session):
+    tenant_id = _make_dealership(db_session).id
+    item = _car(db_session, tenant_id)
+    headers = _headers(tenant_id)
+    marked = _mark(client, item.id, headers, item.version).json()
+
+    missing = client.delete(_path(item.id), headers=headers)
+    assert missing.status_code == 400, missing.text
+    stale = client.delete(_path(item.id), headers={**headers, "If-Match": str(marked["version"] - 1)})
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["error"]["details"]["currentVersion"] == marked["version"]
+
+    assert _read(client, item.id, headers)["notForListingAt"] == marked["notForListingAt"]
+    assert _actions(db_session, item) == ["not_for_listing_marked"]
+
+
 def test_an_idempotency_key_replays_the_first_answer(client, db_session):
     tenant_id = _make_dealership(db_session).id
     item = _car(db_session, tenant_id)
