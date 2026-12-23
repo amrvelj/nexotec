@@ -149,7 +149,7 @@ describe('ServicePackagesPage (KAN-818)', () => {
     expect(within(packages).queryByText('Service 30 000 km')).toBeNull()
     // … and a package without a translation as typed.
     const brakes = within(packages).getByRole('row', { name: (n) => n.includes('Bremsenservice') })
-    expect(within(service).getByText('1.50 h')).toBeInTheDocument()
+    expect(within(service).getByText('1.5 h')).toBeInTheDocument()
     expect(within(service).getByText(i18n.t('serviceCatalogue.checkBadge'))).toBeInTheDocument()
     expect(within(service).getByText(i18n.t('serviceCatalogue.status.active'))).toBeInTheDocument()
     // An inactive package stays listed (check 45: not offered on a job, kept here).
@@ -342,5 +342,27 @@ describe('ServicePackagesPage (KAN-818)', () => {
     expect(calls(backend, 'PUT', /\/service-packages\/pkg-1$/)[0].body).toMatchObject({
       positions: [{ id: 'pos-1' }, { id: 'pos-2' }, { id: 'pos-9', kind: 'article', articleId: 'art-1', quantity: '2.000' }],
     })
+  })
+
+  // KAN-1366: the column «Zeit» writes a time as the order does («1 h», «0.75 h»), never «1.00 h».
+  it.each([
+    ['1.00', 'hours', '1 h'],
+    ['2.00', 'hours', '2 h'],
+    ['0.75', 'hours', '0.75 h'],
+    ['9.00', 'work_units', '9 AW'],
+  ] as const)('writes %s %s as «%s», as the order writes it', async (quantity, unit, shown) => {
+    install({
+      workUnits: unit === 'work_units',
+      extra: [
+        {
+          method: 'GET',
+          match: new RegExp(`${PACKAGES}$`),
+          handler: () => ({ items: [{ ...BRAKES, isActive: true, positions: [labour('pos-9', quantity, unit)] }] }),
+        },
+      ],
+    })
+    render()
+    const row = within(await table()).getByRole('row', { name: (n) => n.includes('Bremsenservice') })
+    expect(within(row).getByText(shown)).toBeInTheDocument()
   })
 })

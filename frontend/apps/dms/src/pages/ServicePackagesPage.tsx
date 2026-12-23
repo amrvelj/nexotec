@@ -124,7 +124,9 @@ export function ServicePackagesPage() {
     if (units.size > 1) return t('serviceCatalogue.mixedUnits')
     const total = labour.reduce((sum, position) => sum + Number(position.time?.quantity ?? 0), 0)
     const unit = labour[0].time?.unit ?? 'hours'
-    return `${formatNumber(total, 2)} ${t(`serviceCatalogue.unitShort.${unit}`)}`
+    // KAN-1366: written as the order writes a time (`formatLabourTime`: «1 h», «0.75 h», «9 AW»),
+    // never «1.00 h»; in the catalogue's own unit words, which this page's text part carries.
+    return `${formatNumber(total)} ${t(`serviceCatalogue.unitShort.${unit}`)}`
   }
 
   return (

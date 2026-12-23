@@ -21,6 +21,7 @@ import {
   translatedLifecycleLabel,
 } from '../../contactOptions'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
+import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import type { CountryOption } from '../../../../hooks/useCountryOptions'
 import { useAdvisorOptions } from '../../../../hooks/useAdvisorOptions'
 import { useCanWrite } from '../../../../auth/useCanWrite'
@@ -142,21 +143,7 @@ function DateField({
         isConflict={isConflict}
         onReload={onReload}
         reloadLabel={reloadLabel}
-        renderEditor={({ value: v, onChange, onKeyDown, onBlur, autoFocus }) => (
-          <input
-            type="date"
-            value={v}
-            autoFocus={autoFocus}
-            // Stage into the draft and let Enter / blur commit (same as the
-            // default text editor). Committing on every change event fired a
-            // mid-typing save with '' -> birthDate: null, and one save per
-            // intermediate valid date while the user was still picking.
-            onChange={(e) => onChange(e.currentTarget.value)}
-            onKeyDown={onKeyDown}
-            onBlur={onBlur}
-            style={{ font: 'inherit', border: `1px solid ${slate[3]}`, borderRadius: radius.sm, padding: '2px 6px' }}
-          />
-        )}
+        renderEditor={inlineDateEditor(label)}
       />
     </KeyValueRow>
   )

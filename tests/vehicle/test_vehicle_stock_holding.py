@@ -276,11 +276,12 @@ def test_a_patch_that_leaves_the_vin_alone_is_not_refused(client, db_session, en
     _fed(db_session, engine, item)
     token = _token(dealership.id)
 
-    other_field = _patch(client, token, item.vehicle_id, {"stammnummer": "123.456.7"})
+    # KAN-1313: a Stammnummer is nine digits, typed here as the Fahrzeugausweis prints it.
+    other_field = _patch(client, token, item.vehicle_id, {"stammnummer": "123.456.789"})
     same_vin = _patch(client, token, item.vehicle_id, {"vin": VIN, "typeApprovalNumber": "1VA123"})
 
     assert other_field.status_code == 200, other_field.text
-    assert other_field.json()["stammnummer"] == "123.456.7"
+    assert other_field.json()["stammnummer"] == "123456789"
     assert same_vin.status_code == 200, same_vin.text
     assert same_vin.json()["stockItem"] == {"id": str(item.id), "stockNumber": item.stock_number}
 

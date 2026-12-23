@@ -5,7 +5,7 @@ from decimal import Decimal
 from pydantic import Field
 
 from app.core.schemas import CamelModel
-from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber
+from app.core.validators import DecimalStr, NormalisedStammnummer, NormalisedVinOrChassisNumber
 from app.vehicle.models.configuration import (
     ConfigurationMatchMethod,
     ConfigurationMatchStatus,
@@ -61,7 +61,8 @@ class _ConfigurationObserved(CamelModel):
     # (1-17 letters and digits) instead, which never links a car (the
     # service decides).
     vin: NormalisedVinOrChassisNumber | None = None
-    stammnummer: str | None = Field(default=None, max_length=9)
+    # KAN-1313: typed with or without the dots of the Fahrzeugausweis.
+    stammnummer: NormalisedStammnummer | None = None
     type_approval_number: str | None = Field(default=None, max_length=6)
     first_registration_date: dt.date | None = None
     licence_plate: str | None = Field(default=None, max_length=16)
