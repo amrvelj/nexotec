@@ -27,5 +27,23 @@
       "website": "publié sur le site web propre de l'entreprise",
       "other": "publié sur {{channel}}"
     }
+  },
+  "vin": {
+    "corrected": "VIN corrigé de {{from}} en {{to}}",
+    "atPurchase": "VIN corrigé à l'achat de {{from}} en {{to}}"
+  },
+  "configurationAttached": "Configuration {{label}} attribuée",
+  "supplierVat": {
+    "registered": "Vendeur enregistré comme assujetti à la TVA",
+    "notRegistered": "Vendeur enregistré comme non assujetti à la TVA"
+  },
+  "withReason": "{{text}} ({{reason}})",
+  "notionalInputTax": {
+    "head": "Déduction fictive de l'impôt préalable adaptée",
+    "withAmount": "Déduction fictive de l'impôt préalable adaptée : {{amount}}"
+  },
+  "vehicleMerged": {
+    "head": "Fiche véhicule fusionnée",
+    "withVin": "Fiche véhicule fusionnée, VIN {{vin}}"
   }
 }

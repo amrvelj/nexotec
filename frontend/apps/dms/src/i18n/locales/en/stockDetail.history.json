@@ -27,5 +27,23 @@
       "website": "published on the business's own website",
       "other": "published on {{channel}}"
     }
+  },
+  "vin": {
+    "corrected": "VIN corrected from {{from}} to {{to}}",
+    "atPurchase": "VIN corrected at purchase from {{from}} to {{to}}"
+  },
+  "configurationAttached": "Configuration {{label}} assigned",
+  "supplierVat": {
+    "registered": "Seller recorded as VAT registered",
+    "notRegistered": "Seller recorded as not VAT registered"
+  },
+  "withReason": "{{text}} ({{reason}})",
+  "notionalInputTax": {
+    "head": "Notional input tax adjusted",
+    "withAmount": "Notional input tax adjusted: {{amount}}"
+  },
+  "vehicleMerged": {
+    "head": "Vehicle record merged",
+    "withVin": "Vehicle record merged, VIN {{vin}}"
   }
 }

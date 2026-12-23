@@ -409,3 +409,162 @@ def test_another_betriebs_car_is_404_the_technician_403_and_an_unlicensed_betrie
     assert get(_headers(engine, ours), uuid.uuid4()).status_code == 404
     assert get(_headers(engine, ours, T), our_car).status_code == 403
     assert get(_headers(engine, ours, entitlements=set()), our_car).status_code == 404
+
+
+# KAN-1265 PR 8a: the changes Stock already audits (Anto, 23.12.2026: every one shows, but reservations,
+# Wagenbuch lines and listing-text edits), each with its facts and who made it.
+
+
+def _seed(engine, item_id: uuid.UUID, betrieb: str, *rows: dict) -> None:
+    """Audit rows of the shape their writer records (named beside each), for a write whose own flow
+    needs another context's record (Vehicle's VIN correction, its merge)."""
+
+    def work(session):
+        for row in rows:
+            record_audit_event(session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb), **row)
+        session.commit()
+
+    _in_session(engine, work)
+
+
+def test_the_two_vin_corrections_name_the_vin_before_and_after(client, engine):
+    betrieb = _garage(client, engine)
+    peter = _user(engine, betrieb, "Peter", "Keller")
+    item_id = _car(engine, betrieb, actor_id=None)
+    _seed(
+        engine, item_id, betrieb,
+        # services/purchase.py::record_purchase, the configuration's VIN winning at the booking
+        {"action": "vin_corrected_at_purchase", "actor_id": peter, "before": {"vin": "WVWZZZ1KZAW000001"},
+         "after": {"vin": "WVWZZZ1KZAW000002"}, "reason": "configuration_vin_wins"},
+        # services/stock_item.py::_write_corrected_vin, «VIN korrigieren»
+        {"action": "vin_corrected", "actor_id": peter, "before": {"vin": "WVWZZZ1KZAW000002"},
+         "after": {"vin": "WVWZZZ1KZAW000003"}, "reason": "Tippfehler"},
+    )
+
+    entries = _history(client, _headers(engine, betrieb), item_id)
+
+    assert _kinds(entries) == ["intake", "vin_corrected_at_purchase", "vin_corrected"]
+    at_purchase, corrected = entries[1], entries[2]
+    assert (at_purchase["params"]["fromVin"], at_purchase["params"]["toVin"]) == ("WVWZZZ1KZAW000001", "WVWZZZ1KZAW000002")
+    assert (corrected["params"]["fromVin"], corrected["params"]["toVin"]) == ("WVWZZZ1KZAW000002", "WVWZZZ1KZAW000003")
+    assert {e["actorLabel"] for e in entries[1:]} == {"Peter Keller"}
+
+
+def test_a_vehicle_merge_names_the_vin_the_car_has_after_it_and_no_user(client, engine):
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+    _seed(
+        engine, item_id, betrieb,
+        # services/vehicle_merge.py, Stock's consumer of `vehicle.vehicle_mdm.merged`
+        {"action": "vehicle_merged", "actor_id": None,
+         "before": {"vehicleId": str(uuid.uuid4()), "vin": "WVWZZZ1KZAW000001"},
+         "after": {"vehicleId": str(uuid.uuid4()), "vin": "WVWZZZ1KZAW000009", "mergedVehicleId": str(uuid.uuid4())},
+         "reason": "vehicle_merged"},
+    )
+
+    merged = _history(client, _headers(engine, betrieb), item_id)[-1]
+
+    assert merged["kind"] == "vehicle_merged"
+    assert (merged["params"]["fromVin"], merged["params"]["toVin"]) == ("WVWZZZ1KZAW000001", "WVWZZZ1KZAW000009")
+    assert (merged["actorId"], merged["actorLabel"]) == (None, None)
+    assert "vehicleId" not in merged["params"] and "mergedVehicleId" not in merged["params"]
+
+
+def test_konfiguration_zuordnen_names_the_configuration(client, engine):
+    from app.inventory.services.stock_item import attach_configuration
+    from tests.configuration_test_support import listing_configuration_id
+
+    betrieb = _garage(client, engine)
+    anna = _user(engine, betrieb, "Anna", "Meier")
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def attach(session):
+        configuration_id = listing_configuration_id(session, uuid.UUID(betrieb), variant="Combi")
+        item = attach_configuration(session, item=session.get(StockItem, item_id), configuration_id=configuration_id, actor_id=anna)
+        return item.configuration_label
+
+    label = _in_session(engine, attach)
+
+    attached = _history(client, _headers(engine, betrieb), item_id)[-1]
+    assert attached["kind"] == "configuration_attached"
+    assert attached["params"]["configurationLabel"] == label and label
+    assert attached["actorLabel"] == "Anna Meier"
+
+
+def test_a_booking_against_the_contacts_vat_status_is_its_own_entry(client, engine):
+    """The contact (a private person) is prefilled as not VAT-registered; the booking says it is."""
+
+    betrieb = _garage(client, engine)
+    marco = _user(engine, betrieb, "Marco", "Bernasconi")
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def book(session):
+        item = session.get(StockItem, item_id)
+        record_purchase(
+            session, item=item, actor_id=marco,
+            data=RecordPurchaseRequest(
+                supplier_contact_id=supplier_contact(session, tenant_id=item.tenant_id, name="Peter Graf"),
+                supplier_is_vat_registered=True, purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 2),
+            ),
+        )
+
+    _in_session(engine, book)
+
+    entries = _history(client, _headers(engine, betrieb), item_id)
+    assert _kinds(entries) == ["intake", "purchase_booked", "supplier_vat_status_overridden"]
+    overridden = entries[-1]
+    assert overridden["params"]["supplierIsVatRegistered"] is True
+    assert overridden["actorLabel"] == "Marco Bernasconi"
+
+
+def _override(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, applicable: bool, reason: str) -> None:
+    from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest
+    from app.inventory.services.purchase import override_notional_input_tax
+
+    _in_session(
+        engine,
+        lambda session: override_notional_input_tax(
+            session, item=session.get(StockItem, item_id), actor_id=actor_id,
+            data=NotionalInputTaxOverrideRequest(applicable=applicable, rate=Decimal("8.1") if applicable else None, reason=reason),
+        ),
+    )
+
+
+def test_the_notional_input_tax_override_carries_its_amount_and_reason_and_the_amount_is_withheld_without_prices(
+    client, engine
+):
+    betrieb = _garage(client, engine)
+    manager = _manager(engine, betrieb)
+    peter = _user(engine, betrieb, "Peter", "Keller")
+    item_id = _car(engine, betrieb, actor_id=None)
+    _buy(engine, item_id, actor_id=peter)
+    _override(engine, item_id, actor_id=peter, applicable=True, reason="Satz korrigiert")
+    reader = _headers(engine, betrieb, F)
+
+    def override() -> dict:
+        return next(e for e in _history(client, reader, item_id) if e["kind"] == "notional_input_tax_override")
+
+    entry = override()
+    # 20,000 × 8.1 / 108.1
+    assert entry["params"]["notionalInputTaxAmount"] == "1498.61"
+    assert entry["params"]["reason"] == "Satz korrigiert"
+    assert entry["actorLabel"] == "Peter Keller"
+
+    stored = _set(client, betrieb, manager, "finance", "stock", may_read=True, with_prices=False)
+    assert stored.status_code == 200, stored.text
+    entry = override()
+    assert entry["params"]["notionalInputTaxAmount"] is None
+    assert entry["params"]["reason"] == "Satz korrigiert"
+
+
+def test_an_override_to_no_notional_input_tax_has_no_amount(client, engine):
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+    user = uuid.uuid4()
+    _buy(engine, item_id, actor_id=user)
+    _override(engine, item_id, actor_id=user, applicable=False, reason="Händler MWST-pflichtig")
+
+    entry = _history(client, _headers(engine, betrieb), item_id)[-1]
+    assert entry["kind"] == "notional_input_tax_override"
+    assert entry["params"]["notionalInputTaxAmount"] is None
+    assert entry["params"]["reason"] == "Händler MWST-pflichtig"

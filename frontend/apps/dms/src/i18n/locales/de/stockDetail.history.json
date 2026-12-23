@@ -27,5 +27,23 @@
       "website": "auf der eigenen Website publiziert",
       "other": "auf {{channel}} publiziert"
     }
+  },
+  "vin": {
+    "corrected": "VIN von {{from}} auf {{to}} korrigiert",
+    "atPurchase": "VIN beim Einkauf von {{from}} auf {{to}} korrigiert"
+  },
+  "configurationAttached": "Konfiguration {{label}} zugeordnet",
+  "supplierVat": {
+    "registered": "Verkäufer als MWST-pflichtig erfasst",
+    "notRegistered": "Verkäufer als nicht MWST-pflichtig erfasst"
+  },
+  "withReason": "{{text}} ({{reason}})",
+  "notionalInputTax": {
+    "head": "Fiktiver Vorsteuerabzug angepasst",
+    "withAmount": "Fiktiver Vorsteuerabzug angepasst: {{amount}}"
+  },
+  "vehicleMerged": {
+    "head": "Fahrzeugakte zusammengeführt",
+    "withVin": "Fahrzeugakte zusammengeführt, VIN {{vin}}"
   }
 }

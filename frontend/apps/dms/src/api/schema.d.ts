@@ -21147,7 +21147,7 @@ export interface components {
          * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
          * @enum {string}
          */
-        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared";
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged";
         /**
          * StockItemHistoryParams
          * @description The facts of an entry, each null where its kind has none.
@@ -21159,14 +21159,29 @@ export interface components {
              */
             channel?: string | null;
             /**
+             * Configurationlabel
+             * @description `configuration_attached`: the configuration's name as it was attached.
+             */
+            configurationLabel?: string | null;
+            /**
              * Costbasis
              * @description `purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver Vorsteuerabzug, as booked); null for a reader without the figure.
              */
             costBasis?: string | null;
             /** @description `condition_changed`: before. */
             fromCondition?: components["schemas"]["StockItemCondition"] | null;
+            /**
+             * Fromvin
+             * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN before.
+             */
+            fromVin?: string | null;
             /** @description `intake`: how the car came in. */
             intakeKind?: components["schemas"]["StockItemIntakeKind"] | null;
+            /**
+             * Notionalinputtaxamount
+             * @description `notional_input_tax_override`: the fiktiver Vorsteuerabzug the override set; null when it set none, or for a reader without the figure.
+             */
+            notionalInputTaxAmount?: string | null;
             /**
              * Purchasedate
              * @description `purchase_booked`: the booked purchase date.
@@ -21174,9 +21189,14 @@ export interface components {
             purchaseDate?: string | null;
             /**
              * Reason
-             * @description `purchase_storno`, `condition_changed`: the reason given.
+             * @description `purchase_storno`, `condition_changed`, `notional_input_tax_override`: the reason given.
              */
             reason?: string | null;
+            /**
+             * Supplierisvatregistered
+             * @description `supplier_vat_status_overridden`: the seller's VAT status the booking recorded, against the contact's.
+             */
+            supplierIsVatRegistered?: boolean | null;
             /**
              * Supplierlabel
              * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; null for a contact Contact no longer has.
@@ -21184,6 +21204,11 @@ export interface components {
             supplierLabel?: string | null;
             /** @description `condition_changed`: after. */
             toCondition?: components["schemas"]["StockItemCondition"] | null;
+            /**
+             * Tovin
+             * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN after.
+             */
+            toVin?: string | null;
         };
         /** StockItemHistoryRead */
         StockItemHistoryRead: {

@@ -78,6 +78,27 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
         : null
       return sentence(t, entry, t(`${K}.notForListing.cleared`), [on])
     }
+    // KAN-1265 PR 8a (Anto, 23.12.2026): the other changes Stock already audits.
+    case 'vin_corrected':
+      return sentence(t, entry, t(`${K}.vin.corrected`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }))
+    case 'vin_corrected_at_purchase':
+      return sentence(t, entry, t(`${K}.vin.atPurchase`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }))
+    case 'configuration_attached':
+      return sentence(t, entry, t(`${K}.configurationAttached`, { label: p.configurationLabel ?? '—' }))
+    case 'supplier_vat_status_overridden':
+      // Stock's writer always records the status the booking chose (a required field of the booking).
+      return sentence(t, entry, t(p.supplierIsVatRegistered === false ? `${K}.supplierVat.notRegistered` : `${K}.supplierVat.registered`))
+    case 'notional_input_tax_override': {
+      // The amount is withheld «ohne Preise» (null), and none when the override set none: the clause
+      // goes, the reason stays.
+      const head =
+        p.notionalInputTaxAmount != null
+          ? t(`${K}.notionalInputTax.withAmount`, { amount: formatCurrencyChf(p.notionalInputTaxAmount) })
+          : t(`${K}.notionalInputTax.head`)
+      return t(`${K}.who`, { text: p.reason ? t(`${K}.withReason`, { text: head, reason: p.reason }) : head, name: who(t, entry) })
+    }
+    case 'vehicle_merged':
+      return sentence(t, entry, p.toVin ? t(`${K}.vehicleMerged.withVin`, { vin: p.toVin }) : t(`${K}.vehicleMerged.head`))
   }
 }
 

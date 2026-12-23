@@ -11,7 +11,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from app.core.permissions import MARGIN_FIGURE
+from app.core.permissions import MARGIN_FIGURE, STOCK_FIGURE
 from app.core.schemas import CamelModel
 from app.inventory.models.stock_item import StockItemCondition
 
@@ -26,6 +26,13 @@ class StockItemHistoryKind(str, enum.Enum):
     NOT_FOR_LISTING_MARKED = "not_for_listing_marked"
     NOT_FOR_LISTING_UNDONE = "not_for_listing_undone"
     NOT_FOR_LISTING_CLEARED = "not_for_listing_cleared"
+    # PR 8a: the other changes Stock already audits (Anto, 23.12.2026, ruling (3)).
+    VIN_CORRECTED = "vin_corrected"
+    VIN_CORRECTED_AT_PURCHASE = "vin_corrected_at_purchase"
+    CONFIGURATION_ATTACHED = "configuration_attached"
+    SUPPLIER_VAT_STATUS_OVERRIDDEN = "supplier_vat_status_overridden"
+    NOTIONAL_INPUT_TAX_OVERRIDE = "notional_input_tax_override"
+    VEHICLE_MERGED = "vehicle_merged"
 
 
 class StockItemIntakeKind(str, enum.Enum):
@@ -58,12 +65,35 @@ class StockItemHistoryParams(CamelModel):
             "Vorsteuerabzug, as booked); null for a reader without the figure."
         ),
     )
-    reason: str | None = Field(default=None, description="`purchase_storno`, `condition_changed`: the reason given.")
+    reason: str | None = Field(
+        default=None,
+        description="`purchase_storno`, `condition_changed`, `notional_input_tax_override`: the reason given.",
+    )
     from_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: before.")
     to_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: after.")
     channel: str | None = Field(
         default=None,
         description="`not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`).",
+    )
+    from_vin: str | None = Field(
+        default=None, description="`vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN before."
+    )
+    to_vin: str | None = Field(
+        default=None, description="`vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN after."
+    )
+    configuration_label: str | None = Field(
+        default=None, description="`configuration_attached`: the configuration's name as it was attached."
+    )
+    supplier_is_vat_registered: bool | None = Field(
+        default=None,
+        description="`supplier_vat_status_overridden`: the seller's VAT status the booking recorded, against the contact's.",
+    )
+    notional_input_tax_amount: Annotated[Decimal | None, STOCK_FIGURE] = Field(
+        default=None,
+        description=(
+            "`notional_input_tax_override`: the fiktiver Vorsteuerabzug the override set; null when it set none, "
+            "or for a reader without the figure."
+        ),
     )
 
 

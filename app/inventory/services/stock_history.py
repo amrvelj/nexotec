@@ -3,8 +3,9 @@ Stock records today — no backfill from the facts it sent elsewhere).
 
 Read from two of Stock's own records, never the outbox: the car's creation stamp (`created_at`,
 `created_by`, `pipeline_ref`) for the intake, and Stock's audit rows of the car
-(`entity_type` `stock_item`, the car's Betrieb). PR 7 shows the kinds `SHOWN` names; every other
-audited action is left out until PR 8 words it.
+(`entity_type` `stock_item`, the car's Betrieb). The kinds `SHOWN` names show; every other audited
+action is left out, each with its reason (`tests/architecture/test_stock_history_shows_every_audited_action.py`:
+a new audited write fails there until it is worded or excluded).
 
 - **Names on read, never stored** (as the service order's history, `aftersales/services/
   order_read.py`): `platform.public.get_group_display_labels` — the Betrieb's own users, a sister
@@ -42,8 +43,10 @@ from app.platform.public import get_group_display_labels
 
 Kind = StockItemHistoryKind
 
-# The audited actions PR 7 shows, each as its kind (the action's own name).
+# The audited actions the Verlauf shows, each as its kind (the action's own name).
 SHOWN: frozenset[str] = frozenset(kind.value for kind in Kind if kind is not Kind.INTAKE)
+# A merge's row is the system's (no actor); the VIN it names is the one the car holds after it.
+_VIN_CHANGES = frozenset({Kind.VIN_CORRECTED.value, Kind.VIN_CORRECTED_AT_PURCHASE.value, Kind.VEHICLE_MERGED.value})
 
 
 def _intake_kind(pipeline_ref: str | None) -> StockItemIntakeKind:
@@ -166,6 +169,17 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 from_condition=_condition(before.get("condition")),
                 to_condition=_condition(after.get("condition")),
                 reason=_text(row.reason),
+            )
+        if row.action in _VIN_CHANGES:
+            return StockItemHistoryParams(from_vin=_text(before.get("vin")), to_vin=_text(after.get("vin")))
+        if row.action == Kind.CONFIGURATION_ATTACHED.value:
+            return StockItemHistoryParams(configuration_label=_text(after.get("configurationLabel")))
+        if row.action == Kind.SUPPLIER_VAT_STATUS_OVERRIDDEN.value:
+            registered = after.get("supplierIsVatRegistered")
+            return StockItemHistoryParams(supplier_is_vat_registered=registered if isinstance(registered, bool) else None)
+        if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:
+            return StockItemHistoryParams(
+                notional_input_tax_amount=_amount(after.get("notionalInputTaxAmount")), reason=_text(row.reason)
             )
         return StockItemHistoryParams(channel=_text(after.get("channel")))
 
