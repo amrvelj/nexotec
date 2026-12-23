@@ -403,7 +403,9 @@ describe('the reason table', () => {
 // KAN-1320: every inventory module that builds a listing check or a blocking condition, keyword
 // or positional — the pattern the backend-lane twin (`_CHECK_CALL`) reads with. A call whose field
 // is not a literal cannot be read, so it fails the scan (`self.field`, the derivation, excepted).
-const CHECK_CALL = /(?<![\w])(?<!class )(?:BlockingCondition|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))/g
+// KAN-1320: a constructor bound to another name cannot be read: it fails the scan (`_CHECK_ALIAS`).
+const CHECK_ALIAS = /(?:\bimport\b[^\n]*\b(?:BlockingCondition|ListingCheck|Check)\s+as\b|=\s*(?:BlockingCondition|ListingCheck|Check)\s*$)/gm
+const CHECK_CALL = /(?<![\w])(?<!class )(?:BlockingCondition|ListingCheck|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))/g
 
 function listingCheckFields(sources: string[]): { named: string[]; unreadable: string[] } {
   const named: string[] = []
@@ -413,6 +415,7 @@ function listingCheckFields(sources: string[]): { named: string[]; unreadable: s
       if (match[1] !== undefined) named.push(match[1])
       else if (match[2] !== undefined && match[2].trim() !== 'self.field') unreadable.push(match[0].trim())
     }
+    for (const match of source.matchAll(CHECK_ALIAS)) unreadable.push(`alias ${match[0].trim()}`)
   }
   return { named, unreadable }
 }
@@ -468,12 +471,14 @@ describe('the blocking-condition banner knows every field the API names', () => 
       "other = Check(field_name, 'z', met=True)",
       'qualified = listing_conditions.Check("Kan1320Qualified", "q", met=False)',
       'built = BlockingCondition.model_validate(payload)',
+      'chip = ListingCheck(field="Kan1320Chip", met=True)',
+      'C = Check',
       'class Check(BaseModel):',
       'return BlockingCondition(field=self.field, message=self.message)',
     ].join('\n')
     const { named, unreadable } = listingCheckFields([source])
-    expect(named).toEqual(['Kan1320Positional', 'Kan1320Keyword', 'Kan1320Qualified'])
-    expect(unreadable).toEqual(['Check(field_name', 'BlockingCondition.model_validate(payload'])
+    expect(named).toEqual(['Kan1320Positional', 'Kan1320Keyword', 'Kan1320Qualified', 'Kan1320Chip'])
+    expect(unreadable).toEqual(['Check(field_name', 'BlockingCondition.model_validate(payload', 'alias = Check'])
     const missing = unlabelledFields(named, banner)
     expect(missing).toContain('BLOCKING_FIELDS: Kan1320Positional')
     expect(missing).toContain('de chip label: Kan1320Keyword')
@@ -483,5 +488,7 @@ describe('the blocking-condition banner knows every field the API names', () => 
     const twin = readFileSync(join(here, '..', '..', '..', '..', '..', 'tests', 'test_frontend_knows_backend_refusals.py'), 'utf-8')
     const pattern = twin.match(/_CHECK_CALL = re\.compile\(\s*r'([^']+)'\s*\)/)?.[1]
     expect(pattern).toBe(CHECK_CALL.source)
+    const alias = twin.match(/_CHECK_ALIAS = re\.compile\(\s*r'([^']+)',/)?.[1]
+    expect(alias).toBe(CHECK_ALIAS.source)
   })
 })

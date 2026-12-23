@@ -37,9 +37,14 @@ BLOCKING_FIELDS_TS = DMS_SRC / "modules" / "stock" / "components" / "stock-detai
 # positionally). apiRefusal.test.ts walks the same folder with the same pattern.
 INVENTORY_APP = APP / "inventory"
 # A `Check(` or `BlockingCondition(` call and its first argument: `field="…"` or a positional literal
-# (group 2), else whatever stands there (group 3). `ListingCheck(` and `class Check(` are not calls.
+# (group 2), else whatever stands there (group 3); `ListingCheck(` too (its field labels a chip). `class Check(`
+# is not a call. A constructor bound to another name (`_CHECK_ALIAS`) cannot be read, so it fails the scan.
 _CHECK_CALL = re.compile(
-    r'(?<![\w])(?<!class )(?:BlockingCondition|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))'
+    r'(?<![\w])(?<!class )(?:BlockingCondition|ListingCheck|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))'
+)
+_CHECK_ALIAS = re.compile(
+    r'(?:\bimport\b[^\n]*\b(?:BlockingCondition|ListingCheck|Check)\s+as\b|=\s*(?:BlockingCondition|ListingCheck|Check)\s*$)',
+    re.MULTILINE,
 )
 # The one non-literal first argument allowed: Check.as_blocking() re-states its own field.
 _DERIVED_FIELD = "self.field"
@@ -174,6 +179,9 @@ def listing_check_fields(root: Path = INVENTORY_APP) -> tuple[list[str], list[st
             elif other is not None and other.strip() != _DERIVED_FIELD:
                 line = source.count("\n", 0, match.start()) + 1
                 unreadable.append(f"{path.relative_to(root)}:{line}: {match.group(0).strip()}")
+        for match in _CHECK_ALIAS.finditer(source):
+            line = source.count("\n", 0, match.start()) + 1
+            unreadable.append(f"{path.relative_to(root)}:{line}: alias {match.group(0).strip()}")
     return named, unreadable
 
 
@@ -214,15 +222,18 @@ def test_a_positional_check_without_a_label_fails_the_scan(tmp_path):
         "other = Check(field_name, 'z', met=True)\n"
         'qualified = listing_conditions.Check("Kan1320Qualified", "q", met=False)\n'
         "built = BlockingCondition.model_validate(payload)\n"
+        'chip = ListingCheck(field="Kan1320Chip", met=True)\n'
+        "C = Check\n"
         "class Check(BaseModel):\n    pass\n"
         "return BlockingCondition(field=self.field, message=self.message)\n",
         encoding="utf-8",
     )
     named, unreadable = listing_check_fields(tmp_path)
-    assert named == ["Kan1320Positional", "Kan1320Keyword", "Kan1320Qualified"]
+    assert named == ["Kan1320Positional", "Kan1320Keyword", "Kan1320Qualified", "Kan1320Chip"]
     assert unreadable == [
         "services/new_channel.py:2: Check(field_name",
         "services/new_channel.py:4: BlockingCondition.model_validate(payload",
+        "services/new_channel.py:6: alias = Check",
     ]
     missing = unlabelled_fields(named)
     assert "BLOCKING_FIELDS: Kan1320Positional" in missing
