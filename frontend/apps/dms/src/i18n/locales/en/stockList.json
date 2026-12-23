@@ -65,5 +65,5 @@
     "own": "Own stock",
     "group": "Group stock"
   },
-  "addToPipelineError": "The vehicle could not be added to the pipeline."
+  "addToPipelineError": "The vehicle could not be added to stock."
 }

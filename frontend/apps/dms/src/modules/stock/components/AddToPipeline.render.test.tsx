@@ -138,7 +138,8 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     await user.click(await within(overlay).findByRole('button', { name: next() }))
     await user.click(await within(overlay).findByRole('button', { name: takeIn() }))
 
-    expect(await within(overlay).findByText(i18n.t('stockList.addToPipelineError'))).toBeInTheDocument()
+    // The take-in's own words: the flow never says «Pipeline» (Anto, 23.12.2026, answer 14).
+    expect(await within(overlay).findByText('Das Fahrzeug konnte nicht ins Lager aufgenommen werden.')).toBeInTheDocument()
     expect(within(overlay).getByRole('heading', { name: i18n.t('stockIntake.facts.title') })).toBeInTheDocument()
   })
 

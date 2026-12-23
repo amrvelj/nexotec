@@ -178,10 +178,14 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     // The register's car is a hit to pick, named with what tells it apart.
     const mazda = within(hits).getByRole('button', { name: /Mazda CX-30/ })
     expect(mazda).toHaveTextContent('Erstinverkehrsetzung 14.07.2020 · VIN JMZDM6WE600123456 · ZH 615 230 · Stammnummer 451.287.903')
-    // The car in stock is that car: amber, with the way to it, and no button to pick it.
-    const held = within(hits).getByTestId('stock-intake-held')
+    // A car in stock found by name is a plain line with the way to it — no warning (the user may be
+    // taking in another Golf; Anto, 23.12.2026, answer 11) — and no button to pick it.
+    expect(within(hits).queryByTestId('stock-intake-held')).not.toBeInTheDocument()
+    const held = within(hits).getByTestId('stock-intake-in-stock')
     expect(held).toHaveTextContent('VW Golf 1.5 TSI Life')
-    expect(held).toHaveTextContent('Schon im Lager als S-000313, aufgenommen am 01.12.2026. Ein Fahrzeug wird nur einmal aufgenommen.')
+    expect(held).toHaveTextContent('Im Lager: S-000313')
+    expect(held).not.toHaveTextContent('Ein Fahrzeug wird nur einmal aufgenommen')
+    expect(held).not.toHaveTextContent('Schon im Lager')
     expect(within(held).getByRole('link', { name: 'Im Lager zeigen' })).toHaveAttribute('href', '/stock/si-313')
     expect(within(held).queryByRole('button')).not.toBeInTheDocument()
     expect(within(hits).getAllByRole('button')).toHaveLength(1)
@@ -190,7 +194,7 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     expect(identifications()).toHaveLength(0)
   })
 
-  it('a car of the register the Betrieb holds is the amber card, not a hit to pick', async () => {
+  it('a car of the register the Betrieb holds is a line «Im Lager», not a hit to pick', async () => {
     const user = userEvent.setup()
     install({ register: [KODIAQ], heldByVehicle: [KODIAQ_HELD] })
     const { overlay, field } = await openOccasion(user)
@@ -198,8 +202,25 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     await user.type(field, 'kodiaq')
     const hits = await within(overlay).findByRole('list', { name: 'Treffer' })
     expect(within(overlay).getByText('1 Treffer')).toBeInTheDocument()
-    expect(within(hits).getByTestId('stock-intake-held')).toHaveTextContent('Schon im Lager als S-000296, aufgenommen am 30.10.2026.')
+    expect(within(hits).getByTestId('stock-intake-in-stock')).toHaveTextContent('Škoda Kodiaq 2.0 TDI StyleIm Lager: S-000296 Im Lager zeigen')
+    expect(within(hits).queryByTestId('stock-intake-held')).not.toBeInTheDocument()
     expect(within(hits).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('the amber warning is for the very car a whole identifier names; another held car beside it stays a plain line', async () => {
+    const user = userEvent.setup()
+    // The whole VIN names the Golf in stock; the stock search also lists a second car.
+    const OTHER = { ...GOLF_IN_STOCK, id: 'si-314', stockNumber: 'S-000314', vehicleLabel: 'VW Golf Variant', vin: 'WVWZZZCDZLW000001', vehicleId: 'veh-other' }
+    install({ stock: [GOLF_IN_STOCK, OTHER] })
+    const { overlay, field } = await openOccasion(user)
+
+    await user.type(field, GOLF_IN_STOCK.vin)
+    const hits = await within(overlay).findByRole('list', { name: 'Treffer' })
+    const warning = within(hits).getByTestId('stock-intake-held')
+    expect(warning).toHaveTextContent('VW Golf 1.5 TSI Life')
+    expect(warning).toHaveTextContent('Schon im Lager als S-000313, aufgenommen am 01.12.2026. Ein Fahrzeug wird nur einmal aufgenommen.')
+    expect(within(warning).getByRole('link', { name: 'Im Lager zeigen' })).toHaveAttribute('href', '/stock/si-313')
+    expect(within(hits).getByTestId('stock-intake-in-stock')).toHaveTextContent('VW Golf VariantIm Lager: S-000314')
   })
 
   it('picking a hit puts its VIN into the field and identifies the car once', async () => {
@@ -257,7 +278,10 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     const { overlay, field } = await openOccasion(user)
 
     await user.type(field, 'trabant')
-    expect(await within(overlay).findByRole('status')).toHaveTextContent('Zu «trabant» nichts gefunden.')
+    // Only our own data was asked so far: it says so, and what asks auto-i-dat (answer 12).
+    expect(await within(overlay).findByRole('status')).toHaveTextContent(
+      'Bei uns nichts gefunden. Mit der ganzen VIN, der Stammnummer oder dem Kontrollschild fragen wir auto-i-dat.',
+    )
     expect(within(overlay).queryByRole('list', { name: 'Treffer' })).not.toBeInTheDocument()
     expect(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') })).toBeInTheDocument()
     expect(identifications()).toHaveLength(0)

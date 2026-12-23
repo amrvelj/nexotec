@@ -191,6 +191,27 @@ describe('«Angaben fürs Lager» — what is typed (KAN-1263)', () => {
     })
   })
 
+  it('«Serviceheft lückenlos» is true when ticked and «not known» otherwise, never «Nein» (answer 13)', async () => {
+    const user = userEvent.setup()
+    const onTakeIn = vi.fn()
+    installFakeBackend([locationsRoute([])])
+    renderWithProviders(<Step configuration={OCCASION} onTakeIn={onTakeIn} />)
+    const book = screen.getByRole('checkbox', { name: 'Serviceheft lückenlos' })
+    const sent = () => (onTakeIn.mock.calls[onTakeIn.mock.calls.length - 1][0] as IntakeFacts).usedCar?.serviceBookComplete
+
+    expect(book).not.toBeChecked()
+    await user.click(mainAction())
+    expect(sent()).toBeNull()
+    await user.click(book)
+    await user.click(mainAction())
+    expect(sent()).toBe(true)
+    // Unticked again: nobody said the book has gaps.
+    await user.click(book)
+    await user.click(mainAction())
+    expect(sent()).toBeNull()
+    expect(onTakeIn.mock.calls.map(([facts]) => (facts as IntakeFacts).usedCar?.serviceBookComplete)).not.toContain(false)
+  })
+
   it('a count that is no number is said in the bar and at the field, and nothing is handed over', async () => {
     const user = userEvent.setup()
     const onTakeIn = vi.fn()

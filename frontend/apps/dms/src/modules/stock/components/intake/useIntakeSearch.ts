@@ -19,6 +19,10 @@ export interface IntakeHeldCar {
   stockNumber: string
   name: string
   createdAt: string
+  /** The typed text is a whole VIN, Stammnummer or Kontrollschild of this very car (Anto,
+   * 23.12.2026, answer 11): only then it is the warning. Found by name or part of an identifier it
+   * is a plain line — the user may well be taking in another car of that name. */
+  named: boolean
 }
 
 /** A car of the vehicle register the Betrieb does not hold: picking it identifies it by its VIN. */
@@ -93,7 +97,7 @@ export function useIntakeSearch(query: string): IntakeSearch {
     (vehicleIds.length === 0 || !heldByVehicle.isPending)
   if (!settled) return { term, settled: false, held: [], hits: [], namedCarIsHeld: false }
 
-  const held = new Map<string, IntakeHeldCar & { vin: string | null; vehicleId: string | null }>()
+  const held = new Map<string, Omit<IntakeHeldCar, 'named'> & { vin: string | null; vehicleId: string | null }>()
   for (const item of stock.data?.items ?? []) {
     if (item.leftStockAt != null) continue
     held.set(item.id, {
@@ -111,11 +115,14 @@ export function useIntakeSearch(query: string): IntakeSearch {
   const heldCars = [...held.values()]
   // The car a whole identifier names is the one held under it: by the server's own reading of the
   // text, as the register's car it resolves to, or as the VIN it spells.
-  const heldUnderIdentifier = (heldByIdentifier.data?.items.length ?? 0) > 0
+  const underIdentifier = new Set((heldByIdentifier.data?.items ?? []).map((holding) => holding.stockItemId))
+  const heldUnderIdentifier = underIdentifier.size > 0
   const wholeVin = normalisedVin(term)
-  const namedCarIsHeld =
-    heldUnderIdentifier ||
-    heldCars.some((h) => (resolved !== null && h.vehicleId === resolved.id) || (h.vin !== null && (h.vin === resolved?.vin || h.vin === wholeVin)))
+  const isNamed = (h: (typeof heldCars)[number]) =>
+    underIdentifier.has(h.stockItemId) ||
+    (resolved !== null && h.vehicleId === resolved.id) ||
+    (h.vin !== null && (h.vin === resolved?.vin || h.vin === wholeVin))
+  const namedCarIsHeld = heldCars.some(isNamed)
   const hits = registerCars
     .slice(0, LIMIT)
     .filter((car) => !(heldUnderIdentifier && resolved?.id === car.id))
@@ -128,5 +135,11 @@ export function useIntakeSearch(query: string): IntakeSearch {
       stammnummer: car.stammnummer,
       firstRegistrationDate: car.firstRegistrationDate,
     }))
-  return { term, settled: true, held: heldCars.map(({ stockItemId, stockNumber, name, createdAt }) => ({ stockItemId, stockNumber, name, createdAt })), hits, namedCarIsHeld }
+  return {
+    term,
+    settled: true,
+    held: heldCars.map((car) => ({ stockItemId: car.stockItemId, stockNumber: car.stockNumber, name: car.name, createdAt: car.createdAt, named: isNamed(car) })),
+    hits,
+    namedCarIsHeld,
+  }
 }

@@ -7,6 +7,8 @@
 // «Identifizieren» — and never for a whole identifier of a car the Betrieb already holds: our own
 // data answers first, that car is shown as the amber card, and nothing is identified, picked or
 // started under it (review of KAN-1263; the create's 409 stays the safety net).
+// A held car found by name or part of an identifier is a plain line with the way to it — no
+// warning: the user may be taking in another car of that name (Anto, 23.12.2026, answer 11).
 // Finding the car is no act of its own: the bar carries the way out only.
 import { useRef, useState } from 'react'
 import { Alert, Anchor, Button, Group, Stack, Text, Title } from '@mantine/core'
@@ -191,7 +193,7 @@ function IntakeHits({
         role="status"
         style={{ ...CARD, border: `1px solid ${semantic.warning.border}`, background: semantic.warning.surface, color: semantic.warning.ink, fontSize: typography.body.size }}
       >
-        {t('stockIntake.search.noHits', { q: search.term })}
+        {t('stockIntake.search.noHits')}
       </div>
     )
   }
@@ -249,15 +251,22 @@ function IntakeHits({
 
 function HeldCar({ car, locale, onShow }: { car: IntakeHeldCar; locale: string; onShow: (stockItemId: string) => void }) {
   const { t } = useTranslation()
+  // The warning only for the very car the typed identifier names; else a plain line (answer 11).
   return (
     <div
       role="listitem"
-      data-testid="stock-intake-held"
-      style={{ ...CARD, border: `1px solid ${semantic.warning.border}`, background: semantic.warning.surface }}
+      data-testid={car.named ? 'stock-intake-held' : 'stock-intake-in-stock'}
+      style={
+        car.named
+          ? { ...CARD, border: `1px solid ${semantic.warning.border}`, background: semantic.warning.surface }
+          : { ...CARD, border: `1px solid ${slate[2]}`, background: white, color: slate[9] }
+      }
     >
       <span style={{ fontWeight: 600 }}>{car.name}</span>
-      <span style={{ fontSize: typography.body.size, color: semantic.warning.ink }}>
-        {t('stockIntake.search.held', { stockNumber: car.stockNumber, date: formatDate(car.createdAt, locale) })}{' '}
+      <span style={car.named ? { fontSize: typography.body.size, color: semantic.warning.ink } : { fontSize: typography.meta.size, color: slate[5] }}>
+        {car.named
+          ? t('stockIntake.search.held', { stockNumber: car.stockNumber, date: formatDate(car.createdAt, locale) })
+          : t('stockIntake.search.inStock', { stockNumber: car.stockNumber })}{' '}
         <Anchor
           component={Link}
           to={`/stock/${car.stockItemId}`}
