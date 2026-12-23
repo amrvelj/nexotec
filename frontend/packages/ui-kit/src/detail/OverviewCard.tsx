@@ -79,3 +79,42 @@ export function KeyValueRow({ label, children }: KeyValueRowProps) {
     </div>
   );
 }
+
+/** KAN-1265 PR 7 (the car page's «Verlauf»): the fixed width of a history row's date column, so the
+ * texts start in one line whatever the day. */
+export const HISTORY_DATE_COLUMN_WIDTH = 74;
+
+export interface HistoryListProps {
+  children: ReactNode;
+}
+
+/** The rows of a history card (an `OverviewCard`), one list, oldest first as the caller orders them. */
+export function HistoryList({ children }: HistoryListProps) {
+  return (
+    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: spacing.sm }}>
+      {children}
+    </ul>
+  );
+}
+
+export interface HistoryRowProps {
+  /** The day, already formatted by the caller (the kit formats nothing). */
+  date: string;
+  /** What happened, in the user's language. */
+  children: ReactNode;
+}
+
+/** One entry of a history card: the day in a fixed slate.5 column, then what happened, left-aligned
+ * in regular weight (the design board's «Verlauf»). */
+export function HistoryRow({ date, children }: HistoryRowProps) {
+  return (
+    <li style={{ display: "flex", gap: spacing.sm, fontSize: 13, color: slate[9] }}>
+      <span
+        style={{ flex: `0 0 ${HISTORY_DATE_COLUMN_WIDTH}px`, color: slate[5], fontVariantNumeric: "tabular-nums" }}
+      >
+        {date}
+      </span>
+      <span style={{ fontWeight: 400 }}>{children}</span>
+    </li>
+  );
+}
