@@ -37,6 +37,10 @@ const PROCESS_PAGES: Record<string, string> = {
   'modules/vehicle/components/configurator/ConfiguratorOverlay.tsx': 'configuring a car, ending in its save (UIR-05 PR 3)',
   'modules/vehicle/components/configurator/ConfiguratorFindPhase.tsx':
     "the configurator's first step, finding the car: its way out only, no act of its own (UIR-05 PR 3)",
+  'modules/stock/components/intake/StockIntakeFindPhase.tsx':
+    "the stock take-in's first step, the search: its way out only, no act of its own (KAN-1263)",
+  'modules/stock/components/intake/StockIntakeFactsStep.tsx':
+    "the stock take-in's second step, «Angaben fürs Lager», ending in «Ins Lager aufnehmen» (KAN-1263)",
   'pages/OnboardingPage.tsx': 'staff onboard a Betrieb in five steps, ending in «Betrieb aufnehmen» (UIR-05 PR 5)',
 }
 

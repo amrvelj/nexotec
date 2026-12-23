@@ -654,3 +654,101 @@ describe('IdentificationPanel — an unknown production start reads «—» (KAN
     expect(options[1].textContent).toContain(note)
   })
 })
+
+// KAN-1263 (Anto, 22./23.12.2026) — the stock take-in gives the one input its own words, lets a
+// whole VIN or Stammnummer be looked up by itself, and shows its own hits under the field. Every
+// other host passes none of it and keeps the panel as it was.
+describe('IdentificationPanel — a whole identifier, for the host that asks for it (KAN-1263)', () => {
+  const VIN = 'JMZDM6WE600123456'
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  function mount(props: Partial<Parameters<typeof IdentificationPanel>[0]> = {}) {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/vehicle-identification$/, handler: () => identification({ kind: 'vin', matchMethod: 'vin' }) },
+    ])
+    renderWithProviders(<IdentificationPanel allowedModes={['build', 'record']} onStart={vi.fn()} onReuse={vi.fn()} {...props} />)
+    const asked = () => backend.callsTo(/^\/vehicle-identification$/, 'GET')
+    return { asked }
+  }
+  const field = (label = i18n.t('configurator.find.idLabel')) => screen.getByLabelText(label, { exact: false })
+
+  it('a host that does not ask for it looks nothing up by itself: a whole VIN waits for Enter or «Identifizieren»', async () => {
+    const user = userEvent.setup()
+    const { asked } = mount()
+
+    await user.type(field(), VIN)
+    await wait(500)
+    expect(asked()).toHaveLength(0)
+    expect(field()).not.toHaveAttribute('placeholder')
+  })
+
+  it('a whole VIN is looked up once, by itself, after a pause', async () => {
+    const user = userEvent.setup()
+    const { asked } = mount({ autoIdentifyWhole: true })
+
+    await user.type(field(), VIN.slice(0, 16))
+    await wait(500)
+    expect(asked()).toHaveLength(0)
+    await user.type(field(), VIN.slice(16))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked()[0].params.get('q')).toBe(VIN)
+    await wait(500)
+    expect(asked()).toHaveLength(1)
+  })
+
+  it('a Stammnummer of nine digits is looked up once, as it was typed', async () => {
+    const user = userEvent.setup()
+    const { asked } = mount({ autoIdentifyWhole: true })
+
+    await user.type(field(), '451.287.903')
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked()[0].params.get('q')).toBe('451.287.903')
+    await wait(500)
+    expect(asked()).toHaveLength(1)
+  })
+
+  it('a Kontrollschild is never looked up by itself, only on Enter', async () => {
+    const user = userEvent.setup()
+    const { asked } = mount({ autoIdentifyWhole: true })
+
+    await user.type(field(), 'ZH 615 230')
+    await wait(500)
+    expect(asked()).toHaveLength(0)
+    await user.keyboard('{Enter}')
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked()[0].params.get('q')).toBe('ZH 615 230')
+  })
+
+  it('a whole VIN sent with Enter is not asked a second time by the pause', async () => {
+    const user = userEvent.setup()
+    const { asked } = mount({ autoIdentifyWhole: true })
+
+    await user.type(field(), `${VIN}{Enter}`)
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    await wait(500)
+    expect(asked()).toHaveLength(1)
+  })
+
+  it('takes the host\'s label, hint and placeholder, and shows what the host puts under the field', async () => {
+    const user = userEvent.setup()
+    const { asked } = mount({
+      labels: { label: 'VIN, Kontrollschild oder Stammnummer', hint: 'Aus dem Fahrzeugausweis.', placeholder: 'z. B. ZH 615 230' },
+      underInput: (panel) => (
+        <button type="button" onClick={() => panel.identify(VIN)}>
+          {`under:${panel.query}:${panel.answered}`}
+        </button>
+      ),
+    })
+
+    const input = field('VIN, Kontrollschild oder Stammnummer')
+    expect(input).toHaveAttribute('placeholder', 'z. B. ZH 615 230')
+    expect(screen.getByText('Aus dem Fahrzeugausweis.')).toBeInTheDocument()
+    await user.type(input, 'ZH')
+    // The host puts a value into the field and has it looked up.
+    await user.click(screen.getByRole('button', { name: 'under:ZH:false' }))
+    await waitFor(() => expect(asked()).toHaveLength(1))
+    expect(asked()[0].params.get('q')).toBe(VIN)
+    expect(input).toHaveValue(VIN)
+    expect(await screen.findByRole('button', { name: `under:${VIN}:true` })).toBeInTheDocument()
+  })
+})

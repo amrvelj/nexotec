@@ -7,7 +7,7 @@ import { IdentificationPanel, type IdentifiedStart } from './IdentificationPanel
 import { configuratorModeOptions, type ConfiguratorMode } from '../../configurationOptions'
 import type { CatalogueVariantRead, ConfigurationRead } from '../../../../api/types'
 
-interface ConfiguratorFindPhaseProps {
+export interface ConfiguratorFindPhaseProps {
   allowedModes: ConfiguratorMode[]
   mode: ConfiguratorMode
   setMode: (mode: ConfiguratorMode) => void
@@ -20,6 +20,9 @@ interface ConfiguratorFindPhaseProps {
   startManual?: () => void
   startFromVariant: (variant: CatalogueVariantRead) => void
   onClose: () => void
+  /** KAN-1263: leave the take-in for somewhere else (a link out of the phase) by the overlay's own
+   * rule: asked first when something was typed (KAN-1286), then `then` runs. */
+  leaveTo: (then: () => void) => void
   /** The host's way on without a configuration (KAN-1208), the bar's outline button. */
   skipConfigurator?: { label: string; onClick: () => void }
 }

@@ -67,7 +67,7 @@
     "own": "Magazzino proprio",
     "group": "Magazzino del gruppo"
   },
-  "addToPipelineError": "Non è stato possibile aggiungere il veicolo alla pipeline.",
+  "addToPipelineError": "Non è stato possibile aggiungere il veicolo al magazzino.",
   "views": {
     "all": "Tutti",
     "purchaseOpen": "Acquisto aperto",
