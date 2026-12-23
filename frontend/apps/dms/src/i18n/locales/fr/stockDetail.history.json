@@ -40,7 +40,8 @@
   "withReason": "{{text}} ({{reason}})",
   "notionalInputTax": {
     "head": "Déduction fictive de l'impôt préalable adaptée",
-    "withAmount": "Déduction fictive de l'impôt préalable adaptée : {{amount}}"
+    "withAmount": "Déduction fictive de l'impôt préalable adaptée : {{amount}}",
+    "removed": "Déduction fictive de l'impôt préalable supprimée"
   },
   "vehicleMerged": {
     "head": "Fiche véhicule fusionnée",

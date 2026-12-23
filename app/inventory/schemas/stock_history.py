@@ -90,6 +90,13 @@ class StockItemHistoryParams(CamelModel):
         default=None,
         description="`supplier_vat_status_overridden`: the seller's VAT status the booking recorded, against the contact's.",
     )
+    notional_input_tax_applicable: bool | None = Field(
+        default=None,
+        description=(
+            "`notional_input_tax_override`: whether the car has a fiktiver Vorsteuerabzug after it (false: switched "
+            "off). A fact, not a figure: sent to every reader."
+        ),
+    )
     notional_input_tax_amount: Annotated[Decimal | None, STOCK_FIGURE] = Field(
         default=None,
         description=(

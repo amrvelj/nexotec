@@ -415,59 +415,71 @@ def test_another_betriebs_car_is_404_the_technician_403_and_an_unlicensed_betrie
 # Wagenbuch lines and listing-text edits), each with its facts and who made it.
 
 
-def _seed(engine, item_id: uuid.UUID, betrieb: str, *rows: dict) -> None:
-    """Audit rows of the shape their writer records (named beside each), for a write whose own flow
-    needs another context's record (Vehicle's VIN correction, its merge)."""
+def test_the_two_vin_corrections_name_the_vin_before_and_after_and_the_users_reason(client, db_session):
+    """Driven through their writers: the booking under the configuration's corrected VIN (KAN-575),
+    then «VIN korrigieren» over HTTP (KAN-557)."""
 
-    def work(session):
-        for row in rows:
-            record_audit_event(session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb), **row)
-        session.commit()
-
-    _in_session(engine, work)
-
-
-def test_the_two_vin_corrections_name_the_vin_before_and_after(client, engine):
-    betrieb = _garage(client, engine)
-    peter = _user(engine, betrieb, "Peter", "Keller")
-    item_id = _car(engine, betrieb, actor_id=None)
-    _seed(
-        engine, item_id, betrieb,
-        # services/purchase.py::record_purchase, the configuration's VIN winning at the booking
-        {"action": "vin_corrected_at_purchase", "actor_id": peter, "before": {"vin": "WVWZZZ1KZAW000001"},
-         "after": {"vin": "WVWZZZ1KZAW000002"}, "reason": "configuration_vin_wins"},
-        # services/stock_item.py::_write_corrected_vin, «VIN korrigieren»
-        {"action": "vin_corrected", "actor_id": peter, "before": {"vin": "WVWZZZ1KZAW000002"},
-         "after": {"vin": "WVWZZZ1KZAW000003"}, "reason": "Tippfehler"},
+    from app.core.auth import decode_token_claims
+    from tests.inventory.test_inventory_create_with_vin_is_pipeline import (
+        OTHER_VIN,
+        THIRD_VIN,
+        VIN,
+        _created_on_configuration,
+        _set_configuration_vin,
     )
+    from tests.inventory.test_inventory_purchase_promotes import _auth, _purchase, _token
+    from tests.inventory.test_inventory_vin_correction import _manager
 
-    entries = _history(client, _headers(engine, betrieb), item_id)
+    token = _token(client)
+    created = _created_on_configuration(client, db_session, token, configuration_vin=VIN)
+    _set_configuration_vin(db_session, token, created["_configurationId"], OTHER_VIN)
+    booked = _purchase(client, token, created)
+    assert booked.status_code == 200, booked.text
+    bought = booked.json()
+    manager = _manager(db_session.get(StockItem, uuid.UUID(bought["id"])).tenant_id)
+    corrected = client.post(
+        f"/v1/inventory/stock-items/{bought['id']}/vin-correction",
+        json={"newVin": THIRD_VIN, "reason": "Tippfehler"},
+        headers=_auth(manager, **{"If-Match": str(bought["version"])}),
+    )
+    assert corrected.status_code == 200, corrected.text
 
-    assert _kinds(entries) == ["intake", "vin_corrected_at_purchase", "vin_corrected"]
-    at_purchase, corrected = entries[1], entries[2]
-    assert (at_purchase["params"]["fromVin"], at_purchase["params"]["toVin"]) == ("WVWZZZ1KZAW000001", "WVWZZZ1KZAW000002")
-    assert (corrected["params"]["fromVin"], corrected["params"]["toVin"]) == ("WVWZZZ1KZAW000002", "WVWZZZ1KZAW000003")
+    entries = [e for e in _history(client, _auth(token), bought["id"]) if e["kind"].startswith("vin_corrected")]
+
+    assert _kinds(entries) == ["vin_corrected_at_purchase", "vin_corrected"]
+    at_purchase, by_hand = entries
+    assert (at_purchase["params"]["fromVin"], at_purchase["params"]["toVin"]) == (VIN, OTHER_VIN)
+    assert (by_hand["params"]["fromVin"], by_hand["params"]["toVin"]) == (OTHER_VIN, THIRD_VIN)
+    assert at_purchase["actorId"] == decode_token_claims(token)["sub"]
+    assert by_hand["actorId"] == decode_token_claims(manager)["sub"]
     # Anto, 23.12.2026: «VIN korrigieren»'s reason shows; the booking's is a system code, never sent.
-    assert (corrected["params"]["reason"], at_purchase["params"]["reason"]) == ("Tippfehler", None)
-    assert {e["actorLabel"] for e in entries[1:]} == {"Peter Keller"}
+    assert (by_hand["params"]["reason"], at_purchase["params"]["reason"]) == ("Tippfehler", None)
 
 
-def test_a_vehicle_merge_names_the_vin_the_car_has_after_it_and_no_user(client, engine):
-    betrieb = _garage(client, engine)
-    item_id = _car(engine, betrieb, actor_id=None)
-    _seed(
-        engine, item_id, betrieb,
-        # services/vehicle_merge.py, Stock's consumer of `vehicle.vehicle_mdm.merged`
-        {"action": "vehicle_merged", "actor_id": None,
-         "before": {"vehicleId": str(uuid.uuid4()), "vin": "WVWZZZ1KZAW000001"},
-         "after": {"vehicleId": str(uuid.uuid4()), "vin": "WVWZZZ1KZAW000009", "mergedVehicleId": str(uuid.uuid4())},
-         "reason": "vehicle_merged"},
+def test_a_vehicle_merge_names_the_vin_the_car_has_after_it_and_no_user(client, db_session, engine):
+    """Driven: the merge endpoint, then Stock's consumer of `vehicle.vehicle_mdm.merged`."""
+
+    from tests.inventory.test_inventory_purchase_promotes import _auth
+    from tests.vehicle.test_kan524_vehicle_merge import (
+        SURVIVOR_VIN,
+        _bought_with_configuration,
+        _deliver_merged,
+        _merge,
+        _record,
+        _token,
     )
 
-    merged = _history(client, _headers(engine, betrieb), item_id)[-1]
+    item, tenant_id = _bought_with_configuration(client, db_session)
+    duplicate_id = uuid.UUID(item["vehicleId"])
+    survivor = _record(db_session, SURVIVOR_VIN)
+    token = _token(tenant_id)
+    assert _merge(client, token, db_session, duplicate_id, survivor.id).status_code == 200
+    _deliver_merged(engine, db_session, duplicate_id)
+
+    merged = _history(client, _auth(token), item["id"])[-1]
 
     assert merged["kind"] == "vehicle_merged"
-    assert (merged["params"]["fromVin"], merged["params"]["toVin"]) == ("WVWZZZ1KZAW000001", "WVWZZZ1KZAW000009")
+    assert (merged["params"]["fromVin"], merged["params"]["toVin"]) == (item["vin"], SURVIVOR_VIN)
     assert (merged["actorId"], merged["actorLabel"]) == (None, None)
     assert merged["params"]["reason"] is None  # the row's `vehicle_merged` is a system code
     assert "vehicleId" not in merged["params"] and "mergedVehicleId" not in merged["params"]
@@ -550,6 +562,7 @@ def test_the_notional_input_tax_override_carries_its_amount_and_reason_and_the_a
     entry = override()
     # 20,000 × 8.1 / 108.1
     assert entry["params"]["notionalInputTaxAmount"] == "1498.61"
+    assert entry["params"]["notionalInputTaxApplicable"] is True
     assert entry["params"]["reason"] == "Satz korrigiert"
     assert entry["actorLabel"] == "Peter Keller"
 
@@ -557,10 +570,13 @@ def test_the_notional_input_tax_override_carries_its_amount_and_reason_and_the_a
     assert stored.status_code == 200, stored.text
     entry = override()
     assert entry["params"]["notionalInputTaxAmount"] is None
+    assert entry["params"]["notionalInputTaxApplicable"] is True  # a fact, not a figure: the sentence stays «angepasst»
     assert entry["params"]["reason"] == "Satz korrigiert"
 
 
-def test_an_override_to_no_notional_input_tax_has_no_amount(client, engine):
+def test_an_override_to_no_notional_input_tax_says_it_was_switched_off_and_has_no_amount(client, engine):
+    """Anto, 23.12.2026: it reads «Fiktiver Vorsteuerabzug entfernt», for every reader alike."""
+
     betrieb = _garage(client, engine)
     item_id = _car(engine, betrieb, actor_id=None)
     user = uuid.uuid4()
@@ -569,5 +585,6 @@ def test_an_override_to_no_notional_input_tax_has_no_amount(client, engine):
 
     entry = _history(client, _headers(engine, betrieb), item_id)[-1]
     assert entry["kind"] == "notional_input_tax_override"
+    assert entry["params"]["notionalInputTaxApplicable"] is False
     assert entry["params"]["notionalInputTaxAmount"] is None
     assert entry["params"]["reason"] == "Händler MWST-pflichtig"

@@ -21183,6 +21183,11 @@ export interface components {
              */
             notionalInputTaxAmount?: string | null;
             /**
+             * Notionalinputtaxapplicable
+             * @description `notional_input_tax_override`: whether the car has a fiktiver Vorsteuerabzug after it (false: switched off). A fact, not a figure: sent to every reader.
+             */
+            notionalInputTaxApplicable?: boolean | null;
+            /**
              * Purchasedate
              * @description `purchase_booked`: the booked purchase date.
              */

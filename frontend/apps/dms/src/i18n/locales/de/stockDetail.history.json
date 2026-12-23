@@ -40,7 +40,8 @@
   "withReason": "{{text}} ({{reason}})",
   "notionalInputTax": {
     "head": "Fiktiver Vorsteuerabzug angepasst",
-    "withAmount": "Fiktiver Vorsteuerabzug angepasst: {{amount}}"
+    "withAmount": "Fiktiver Vorsteuerabzug angepasst: {{amount}}",
+    "removed": "Fiktiver Vorsteuerabzug entfernt"
   },
   "vehicleMerged": {
     "head": "Fahrzeugakte zusammengeführt",
