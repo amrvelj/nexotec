@@ -19,7 +19,6 @@ import { useSettingArea } from '../components/settings/useSettings'
 import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { formatNumber } from '../utils/format'
-import { formatLabourTime } from '../modules/aftersales'
 
 const TIME_UNIT = 'labour_rates.time_unit'
 const WORK_UNITS_PER_HOUR = 'labour_rates.work_units_per_hour'
@@ -125,8 +124,9 @@ export function ServicePackagesPage() {
     if (units.size > 1) return t('serviceCatalogue.mixedUnits')
     const total = labour.reduce((sum, position) => sum + Number(position.time?.quantity ?? 0), 0)
     const unit = labour[0].time?.unit ?? 'hours'
-    // KAN-1366: the order's way of writing a time («1 h», «0.75 h», «9 AW»), not «1.00 h».
-    return formatLabourTime(t, String(total), unit)
+    // KAN-1366: written as the order writes a time (`formatLabourTime`: «1 h», «0.75 h», «9 AW»),
+    // never «1.00 h»; in the catalogue's own unit words, which this page's text part carries.
+    return `${formatNumber(total)} ${t(`serviceCatalogue.unitShort.${unit}`)}`
   }
 
   return (

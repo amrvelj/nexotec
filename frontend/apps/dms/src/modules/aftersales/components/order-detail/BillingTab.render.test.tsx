@@ -404,4 +404,3 @@ describe('«Zeit zum Verrechnen» keeps every duration on one line (KAN-1234)', 
     expect(container.querySelector('.mantine-Loader-root')).toBeNull()
   })
 })
-

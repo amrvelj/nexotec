@@ -5,7 +5,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeHandler, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { PublishingRead, StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 
@@ -36,23 +36,10 @@ const ORDERED: StockItemRead = {
 const ALL_RIGHTS = ['stock_items', 'stock_acquisition', 'marketplace_publishing', 'sales_offers', 'sales_contracts']
 const ITEM_PATH = new RegExp(`^/inventory/stock-items/${ID}$`)
 
-interface Setup {
-  item?: StockItemRead
-  writable?: string[]
-  /** The PATCH's answer; by default the item with the body applied and the next version. */
-  patch?: FakeHandler
-  /** PR 4: the margin preview's answer (`GET …/margin?price=`); none by default. */
-  margin?: FakeHandler
-  /** The session's modules (KAN-872); every one with prices by default. */
-  readableModules?: Array<{ module: string; withPrices: boolean }>
-}
-
 const WITH_PRICES = (['stock', 'sales', 'valuations', 'contacts', 'vehicles'] as const).map((module) => ({ module, withPrices: true }))
-
-const MARGIN_PATH = new RegExp(`^/inventory/stock-items/${ID}/margin$`)
 const PUBLISHING_PATH = new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`)
 
-function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin, readableModules = WITH_PRICES }: Setup = {}) {
+function install({ item = BOUGHT }: { item?: StockItemRead } = {}) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let current = item
   const routes: FakeRoute[] = [
@@ -64,8 +51,8 @@ function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin, readable
         activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
         memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
         entitlements: ALL_ENTITLEMENTS,
-        writableCapabilities: writable,
-        readableModules,
+        writableCapabilities: ALL_RIGHTS,
+        readableModules: WITH_PRICES,
       }),
     },
     { method: 'GET', match: /\/me\/preferences\//, handler: () => ({ payload: {} }) },
@@ -74,11 +61,8 @@ function install({ item = BOUGHT, writable = ALL_RIGHTS, patch, margin, readable
     {
       method: 'PATCH',
       match: ITEM_PATH,
-      handler:
-        patch ??
-        ((req) => (current = { ...current, ...(req.body as Partial<StockItemRead>), version: current.version + 1 })),
+      handler: (req) => (current = { ...current, ...(req.body as Partial<StockItemRead>), version: current.version + 1 }),
     },
-    ...(margin ? [{ method: 'GET', match: MARGIN_PATH, handler: margin } satisfies FakeRoute] : []),
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/equipment$`), handler: () => ({ ausstattungCodes: [], extras: [], eigenschaften: [] }) },

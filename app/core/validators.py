@@ -277,9 +277,10 @@ NormalisedVin = Annotated[Vin, BeforeValidator(_normalise_vin)]
 # (`683535588`) and printed as the Fahrzeugausweis prints it (`683.535.588`).
 # A person types it either way, so request bodies accept the dots and spaces
 # of the printed form and store the nine digits: one spelling per car, the
-# same rule the search box applies (`app.vehicle.services.search`) and the
-# provider's parser (`identapi_parse.normalise_stammnummer`). Anything else is
-# refused with a sentence that names the form. [0-9], not \d (KAN-197).
+# separators the search box removes (`app.vehicle.services.search`). A hyphen
+# is not one of them here (the provider's parser also drops it): a person types
+# the number as the Fahrzeugausweis prints it. Anything else is refused with a
+# sentence that names the form. [0-9], not \d (KAN-197).
 _STAMMNUMMER_RE = re.compile(r"^[0-9]{9}$")
 _STAMMNUMMER_SEPARATORS_RE = re.compile(r"[.\s]")
 
