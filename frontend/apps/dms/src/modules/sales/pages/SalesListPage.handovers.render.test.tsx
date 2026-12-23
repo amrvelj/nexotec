@@ -88,5 +88,8 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     expect(within(row).getByText('15.01.2027')).toBeInTheDocument()
     expect(within(row).getByText('09:30')).toBeInTheDocument()
     expect(within(row).getByText('voraussichtlich')).toBeInTheDocument()
+    // The user's other columns stay: the view adds its columns, it never stores a layout read
+    // before the served schema arrived (every column hidden then).
+    expect(within(row).getByText('Ursula Vogt')).toBeInTheDocument()
   })
 })

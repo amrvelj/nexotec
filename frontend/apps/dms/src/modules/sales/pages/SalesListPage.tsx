@@ -363,13 +363,23 @@ export function SalesListPage() {
   // and again when the stored layout arrives from the server (it wins over the local mirror) —
   // as applying a saved view sets its layout. Outside the view the user's layout stands.
   const hidesHandoverColumns = columnLayout.hidden.some((id) => HANDOVER_COLUMNS.includes(id))
+  // Only once the served schema is in: before it every column reads as hidden by default, and
+  // that layout must never be stored as the user's.
+  const schemaLoaded = gridSchema !== undefined
   useEffect(() => {
-    if (handovers && hidesHandoverColumns) {
-      gridPrefs.setColumnLayout({ ...columnLayout, hidden: columnLayout.hidden.filter((id) => !HANDOVER_COLUMNS.includes(id)) })
+    if (handovers && schemaLoaded && hidesHandoverColumns) {
+      // Shown beside the car, where the view is read, not at the far right end.
+      const rest = columnLayout.order.filter((id) => !HANDOVER_COLUMNS.includes(id))
+      const at = rest.indexOf('vehicleLabel') + 1 || rest.length
+      gridPrefs.setColumnLayout({
+        ...columnLayout,
+        order: [...rest.slice(0, at), ...HANDOVER_COLUMNS, ...rest.slice(at)],
+        hidden: columnLayout.hidden.filter((id) => !HANDOVER_COLUMNS.includes(id)),
+      })
     }
     // The layout is read when the columns are hidden, so the write keeps the rest of it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [handovers, hidesHandoverColumns])
+  }, [handovers, schemaLoaded, hidesHandoverColumns])
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
