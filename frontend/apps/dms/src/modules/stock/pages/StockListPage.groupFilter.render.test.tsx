@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -46,8 +46,9 @@ function groupRouteWith(predicates: object[]): string {
   return `/stock?scope=group&filters=${encodeURIComponent(JSON.stringify(predicates))}`
 }
 
-async function viewControl(): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: new RegExp(i18n.t('stockList.allGroupStockView')) })
+/** KAN-1205: the toolbar line's «Filter», named with the count of filters set. */
+async function filterButton(count = 0): Promise<HTMLElement> {
+  return screen.findByRole('button', { name: count > 0 ? i18n.t('common.gridToolbar.filterWithCount', { count }) : i18n.t('common.gridToolbar.filter') })
 }
 
 const lastListingCall = (fake: ReturnType<typeof backend>) =>
@@ -62,7 +63,7 @@ describe('StockListPage — group stock filtered by Betrieb (KAN-565)', () => {
 
     await waitFor(() => expect(lastListingCall(fake)?.params.getAll('dealershipId')).toEqual(['d-2']))
     expect(lastListingCall(fake).params.get('dealershipIdNot')).toBeNull()
-    expect((await viewControl()).textContent).toMatch(/(^|\D)1(\D|$)/)
+    expect(await filterButton(1)).toBeInTheDocument()
     // The options are the group's roster, read from its own endpoint.
     expect(fake.callsTo(/^\/inventory\/groups\/mine\/dealerships$/, 'GET').length).toBeGreaterThan(0)
   })
@@ -86,32 +87,22 @@ describe('StockListPage — group stock filtered by Betrieb (KAN-565)', () => {
     await waitFor(() => expect(lastListingCall(fake)).toBeDefined())
     const sent = lastListingCall(fake).params
     for (const name of ['condition', 'dealershipId', 'dealershipIdNot']) expect(sent.get(name)).toBeNull()
-    expect((await viewControl()).textContent).not.toMatch(/\d/)
+    expect(await filterButton(0)).toBeInTheDocument()
   })
 
-  it('a Betrieb picked in the filter builder shows its name and is sent', async () => {
+  it('a Betrieb picked in the filter editor is sent and shown as a chip (KAN-1205: the toolbar line)', async () => {
     const user = userEvent.setup()
     const fake = backend()
     renderWithProviders(<StockListPage />, { route: '/stock?scope=group' })
 
     await waitFor(() => expect(fake.callsTo(/^\/inventory\/groups\/mine\/dealerships$/, 'GET').length).toBeGreaterThan(0))
-    await user.click(await viewControl())
-    await user.click(await screen.findByRole('button', { name: i18n.t('common.filterBuilder.addFilter') }))
-    const combos = screen.getAllByRole('combobox')
-    // The one field is the Betrieb, «ist» or «ist nicht».
-    expect(within(combos[0]).getAllByRole('option').map((o) => o.textContent)).toEqual([i18n.t('stockList.columns.dealership')])
-    expect(within(combos[1]).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      i18n.t('common.filterBuilder.conditions.is'),
-      i18n.t('common.filterBuilder.conditions.isNot'),
-    ])
-    expect(within(combos[2]).getAllByRole('option').map((o) => o.textContent)).toEqual(
-      expect.arrayContaining(['Garage Nord AG', 'Garage Süd AG'])
-    )
-    await user.selectOptions(combos[2], 'Garage Süd AG')
-    await user.click(screen.getByRole('button', { name: i18n.t('common.save') }))
+    await user.click(await filterButton())
+    // The one field is the Betrieb.
+    await user.click(await screen.findByRole('button', { name: new RegExp(`^${i18n.t('stockList.columns.dealership')}`) }))
+    await user.click(await screen.findByRole('checkbox', { name: /Garage Süd AG/ }))
 
     await waitFor(() => expect(lastListingCall(fake).params.getAll('dealershipId')).toEqual(['d-2']))
-    expect(screen.getAllByText(/Garage Süd AG/).length).toBeGreaterThan(0)
+    expect(await screen.findByRole('button', { name: i18n.t('common.gridToolbar.removeFilter', { field: i18n.t('stockList.columns.dealership') }) })).toBeInTheDocument()
   })
 })
 

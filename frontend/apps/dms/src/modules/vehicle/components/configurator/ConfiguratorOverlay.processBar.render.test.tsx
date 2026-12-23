@@ -157,3 +157,47 @@ describe('ConfiguratorOverlay — the process bar (KAN-1208)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 })
+
+// KAN-1263 — the stock take-in draws the first step itself and goes on to a step of its own after
+// the save. Both are the host's to pass; a host that passes neither (the offer, the valuation, the
+// workshop) keeps the configurator's own first step and its own words on the save.
+describe('ConfiguratorOverlay — a host\'s own first step and word for the save (KAN-1263)', () => {
+  it('without them: the configurator\'s first step, and «Konfiguration speichern»', async () => {
+    const user = userEvent.setup()
+    install()
+    renderWithProviders(<ConfiguratorOverlay allowedModes={['record']} onCommitted={vi.fn()} onClose={vi.fn()} />)
+
+    expect(await screen.findByRole('heading', { name: i18n.t('configurator.find.title') })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: i18n.t('configurator.find.manual') }))
+    expect(await screen.findByRole('button', { name: i18n.t('configurator.saveNew') })).toBeInTheDocument()
+  })
+
+  it('with them: the host\'s step gets the overlay\'s handlers, and the save reads as the host says', async () => {
+    const user = userEvent.setup()
+    const ctx = install()
+    const onCommitted = vi.fn()
+    renderWithProviders(
+      <ConfiguratorOverlay
+        allowedModes={['record']}
+        findPhase={({ startManual, mode }) => (
+          <button type="button" onClick={startManual}>
+            {`host step: ${mode}`}
+          </button>
+        )}
+        commitLabel="Weiter"
+        onCommitted={onCommitted}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.queryByRole('heading', { name: i18n.t('configurator.find.title') })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'host step: record' }))
+    await pickCodedFields()
+    expect(screen.queryByRole('button', { name: i18n.t('configurator.saveNew') })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Weiter' }))
+
+    // «Weiter» is the same save: the configuration is created, then handed to the host.
+    await waitFor(() => expect(onCommitted).toHaveBeenCalledTimes(1))
+    expect(ctx.posted()).toHaveLength(1)
+  })
+})

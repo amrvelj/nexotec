@@ -22,6 +22,7 @@ import ns_salesList from './it/salesList.json'
 import ns_stockDetail__history from './it/stockDetail.history.json'
 import ns_stockDetail from './it/stockDetail.json'
 import ns_stockEnums from './it/stockEnums.json'
+import ns_stockIntake from './it/stockIntake.json'
 import ns_stockList from './it/stockList.json'
 import ns_translations from './it/translations.json'
 import ns_valuationCreate from './it/valuationCreate.json'
@@ -49,6 +50,7 @@ const bundle = {
   salesList: ns_salesList,
   stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history },
   stockEnums: ns_stockEnums,
+  stockIntake: ns_stockIntake,
   stockList: ns_stockList,
   translations: ns_translations,
   valuationCreate: ns_valuationCreate,

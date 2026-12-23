@@ -4636,9 +4636,31 @@ export interface paths {
         put?: never;
         /**
          * Create Stock Item
-         * @description Adds a car to this Betrieb's stock pipeline from the configuration the configurator produced. Every create lands as `lifecycleStatus: pipeline` — a `vin` sent with it is stored on the pipeline item, never put in stock (ADR-103, ADR-116; KAN-554). Booking the purchase (`POST /v1/inventory/stock-items/{id}/purchase`) is the only path to `in_stock`; it uses the stored VIN when the request sends none. Before KAN-554 a create with a `vin` went straight to `in_stock`.
+         * @description Adds a car to this Betrieb's stock pipeline from the configuration the configurator produced. Every create lands as `lifecycleStatus: pipeline` — a `vin` sent with it is stored on the pipeline item, never put in stock (ADR-103, ADR-116; KAN-554). Booking the purchase (`POST /v1/inventory/stock-items/{id}/purchase`) is the only path to `in_stock`; it uses the stored VIN when the request sends none. Before KAN-554 a create with a `vin` went straight to `in_stock`. KAN-1263: a car the Betrieb already holds in stock is refused (409 `vin_already_in_stock`, naming the holder) whatever is sent — without `vin`, the configuration's VIN is the one checked.
          */
         post: operations["create_stock_item_v1_inventory_stock_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/stock-items/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Figures
+         * @description KAN-1205 (UIR-02; Anto, 22.12.2026): the key figures above the stock list — the cars the list
+         *     holds with the same search and filters, counted and summed, never a page of them. Reads nothing
+         *     it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is.
+         */
+        get: operations["get_stock_figures_v1_inventory_stock_items_figures_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4657,6 +4679,26 @@ export interface paths {
          * @description KAN-461: the Stock grid's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its columns, sortability and filter fields from it.
          */
         get: operations["get_stock_item_grid_schema_v1_inventory_stock_items_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/stock-items/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Held Stock Items
+         * @description KAN-1263: the cars of this Betrieb's stock that are the car named — every item that has not left stock counts, pipeline or in stock, bought or not, oldest first. `q` counts only as a whole VIN, Stammnummer (as stored or as `683.535.588`) or Kontrollschild current in the caller's group; `vehicleId` names vehicle-mdm records. A car that is not held — unknown, another Betrieb's, left stock, or named by part of an identifier — is an empty list, never 403 or 404.
+         */
+        get: operations["list_held_stock_items_v1_inventory_stock_items_held_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20862,6 +20904,69 @@ export interface components {
             takenByName?: string | null;
         };
         /**
+         * StockFiguresRead
+         * @description The key figures above the stock list (KAN-1205, UIR-02): over every car the list's search and
+         *     filters hold, not a page. «Lagerwert» is withheld from a role reading Bestand «ohne Preise».
+         */
+        StockFiguresRead: {
+            /**
+             * Averagedaysinstock
+             * @description Whole days on the lot, averaged; null when no car is.
+             */
+            averageDaysInStock: number | null;
+            /**
+             * Overreddays
+             * @description Cars on the lot from day 121 on (PRD-Stock's red bucket).
+             */
+            overRedDays: number;
+            /**
+             * Prices
+             * @description Sum of sale prices, `effectivePrice` (CHF, incl. MWST).
+             */
+            prices: string;
+            /**
+             * Stockvalue
+             * @description Sum of purchase prices (CHF).
+             */
+            stockValue: string | null;
+            /** Vehicles */
+            vehicles: number;
+        };
+        /** StockHoldingList */
+        StockHoldingList: {
+            /** Items */
+            items: components["schemas"]["StockHoldingRead"][];
+        };
+        /**
+         * StockHoldingRead
+         * @description KAN-1263: a car the Betrieb already holds in stock, named so a screen
+         *     can link to its page. No price, cost or purchase fact.
+         */
+        StockHoldingRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /**
+             * Stockitemid
+             * Format: uuid
+             */
+            stockItemId: string;
+            /** Stocknumber */
+            stockNumber: string;
+            /** Vehicleid */
+            vehicleId: string | null;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+            /**
+             * Vin
+             * @description The VIN stored on the stock item; null while only its configuration holds it.
+             */
+            vin: string | null;
+        };
+        /**
          * StockItemCondition
          * @enum {string}
          */
@@ -35631,7 +35736,7 @@ export interface operations {
     list_stock_items_v1_inventory_stock_items_get: {
         parameters: {
             query?: {
-                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922). */
+                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922), and so does a whole VIN only the car's configuration or record carries (KAN-1263). */
                 q?: string | null;
                 /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/inventory/stock-items/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich. */
                 filter?: string[] | null;
@@ -35657,6 +35762,8 @@ export interface operations {
                 condition_not?: components["schemas"]["StockItemCondition"] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'listPrice:asc,updatedAt:desc' */
                 sort?: string | null;
+                /** @description KAN-1205: where `q` looks — `all` (the default, as described under `q`) or `vehicle`, the car's name and colour only («Kundenansicht»: the search finds nothing the screen does not show). */
+                searchIn?: "all" | "vehicle";
                 limit?: number;
                 cursor?: string | null;
                 /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
@@ -35731,6 +35838,46 @@ export interface operations {
             };
         };
     };
+    get_stock_figures_v1_inventory_stock_items_figures_get: {
+        parameters: {
+            query?: {
+                /** @description As on the list: the same free text. */
+                q?: string | null;
+                /** @description As on the list: the same predicates. */
+                filter?: string[] | null;
+                /** @description KAN-1205: where `q` looks — `all` (the default, as described under `q`) or `vehicle`, the car's name and colour only («Kundenansicht»: the search finds nothing the screen does not show). */
+                searchIn?: "all" | "vehicle";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockFiguresRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_stock_item_grid_schema_v1_inventory_stock_items_grid_schema_get: {
         parameters: {
             query?: never;
@@ -35751,6 +35898,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_held_stock_items_v1_inventory_stock_items_held_get: {
+        parameters: {
+            query?: {
+                /** @description A whole VIN, Stammnummer or Kontrollschild. */
+                q?: string | null;
+                /** @description Vehicle-mdm record ids, repeatable (at most 20). */
+                vehicleId?: string[] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockHoldingList"];
                 };
             };
             /** @description Validation Error */

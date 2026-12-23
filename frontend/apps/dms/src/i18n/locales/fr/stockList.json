@@ -4,8 +4,6 @@
   "searchPlaceholder": "N° de stock, VIN, véhicule, numéro matricule, plaque…",
   "loadError": "Impossible de charger le stock.",
   "groupLoadError": "Impossible de charger le stock du groupe.",
-  "allStockView": "Tous les véhicules",
-  "allGroupStockView": "Tous les véhicules du groupe",
   "columns": {
     "stockNumber": "N° de stock",
     "vehicle": "Véhicule",
@@ -46,6 +44,10 @@
     "valuationRefValuedAt": "Évalué le",
     "valuationRefSource": "Source de l'évaluation",
     "createdAt": "Créé",
+    "lastMfkDate": "Dernière expertise",
+    "previousOwnerCount": "Propriétaires précédents",
+    "serviceBookComplete": "Carnet d'entretien complet",
+    "internalNote": "Remarque interne",
     "daysInStock": "Jours en stock"
   },
   "emptyState": {
@@ -65,5 +67,38 @@
     "own": "Stock propre",
     "group": "Stock du groupe"
   },
-  "addToPipelineError": "Le véhicule n'a pas pu être ajouté au pipeline."
+  "addToPipelineError": "Le véhicule n'a pas pu être ajouté au stock.",
+  "views": {
+    "all": "Tous",
+    "purchaseOpen": "Achat ouvert",
+    "noPrice": "Sans prix",
+    "longInStock": "Longtemps en stock"
+  },
+  "figures": {
+    "label": "Chiffres clés",
+    "vehicles": "Véhicules",
+    "stockValue": "Valeur du stock",
+    "prices": "Prix",
+    "averageDays": "Ø jours",
+    "overRed": "Plus de 120 j.",
+    "switch": "Chiffres clés",
+    "switchHint": "La ligne au-dessus de la liste : nombre, valeur du stock, prix, jours en stock."
+  },
+  "totals": {
+    "label": "Totaux",
+    "vehicles": "{{count, number}} véh.",
+    "averageDays": "Ø {{days, number}}"
+  },
+  "customerView": {
+    "start": "Vue client",
+    "end": "Quitter la vue client",
+    "notice": "Vue client : la liste ne montre que les véhicules en vente et seulement les informations destinées au client.",
+    "searchPlaceholder": "Rechercher : modèle, couleur …",
+    "price": "Prix CHF (TVA incl.)",
+    "priceOnRequest": "sur demande"
+  },
+  "columnsShort": {
+    "firstRegistrationDate": "1re MEC",
+    "odometerKm": "km"
+  }
 }

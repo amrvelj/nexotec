@@ -15,11 +15,8 @@ import { InlineEditField, SpecValue, radius, slate, typography, type SpecGridIte
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatDateOnly, formatNumber, todayLocalIsoDate } from '../../../../utils/format'
+import { MAX_INTERNAL_NOTE_LENGTH, isFutureMfkDate, previousOwnerCountOf } from '../../usedCarFactRules'
 import type { StockItemRead } from '../../../../api/types'
-
-/** The server's bounds (`app/inventory/schemas/stock_item.py`). */
-export const MAX_PREVIOUS_OWNERS = 99
-export const MAX_INTERNAL_NOTE_LENGTH = 1000
 
 /** An entry stopped on screen — its sentence is said at the field, nothing is sent. */
 class FactRefused extends Error {
@@ -88,7 +85,7 @@ export function useUsedCarFacts({ item, locale, canEdit, onSaveField, onReload }
                 isEmpty={lastMfkDate == null}
                 onSave={(raw) => {
                   // The server's rule, by the Swiss day: an inspection is recorded once it has happened.
-                  if (raw && raw > todayLocalIsoDate()) return refuse(t('apiRefusal.reasons.last_mfk_date_in_future'))
+                  if (isFutureMfkDate(raw)) return refuse(t('apiRefusal.reasons.last_mfk_date_in_future'))
                   return save('lastMfkDate', raw || null, lastMfkDate)
                 }}
                 renderEditor={({ value, onChange, onKeyDown, onBlur, autoFocus }) => (
@@ -117,10 +114,9 @@ export function useUsedCarFacts({ item, locale, canEdit, onSaveField, onReload }
                 editValue={previousOwnerCount != null ? String(previousOwnerCount) : ''}
                 isEmpty={previousOwnerCount == null}
                 onSave={(raw) => {
-                  const text = raw.trim()
-                  // Digits only, 0–99: the text stays as typed, never stripped.
-                  if (text && !/^\d{1,2}$/.test(text)) return refuse(t('stockDetail.usedCar.previousOwnersInvalid'))
-                  return save('previousOwnerCount', text ? Number(text) : null, previousOwnerCount)
+                  const count = previousOwnerCountOf(raw)
+                  if (count === 'invalid') return refuse(t('stockDetail.usedCar.previousOwnersInvalid'))
+                  return save('previousOwnerCount', count, previousOwnerCount)
                 }}
                 renderEditor={({ value, onChange, autoFocus }) => (
                   <TextInput

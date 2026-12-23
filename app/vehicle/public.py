@@ -434,14 +434,29 @@ class SearchTargets:
 def search_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> SearchTargets:
     """KAN-922 — for another context's search box: the vehicle-mdm records and
     the caller's configurations a Stammnummer names (as stored or printed with
-    dots), or the cars a Kontrollschild is current on in the caller's group's
-    register. Empty for any other string. `tenant_id` and `group_id` come from
+    dots) or (KAN-1263) a whole VIN, or the cars a Kontrollschild is current on
+    in the caller's group's register. Empty for any other string. `tenant_id` and `group_id` come from
     the token. Reads only, on the caller's session (KAN-1129: a plate read is
     neither limited nor audited)."""
 
     from app.vehicle.services.search import identifier_targets
 
     found = identifier_targets(db, query, tenant_id=tenant_id, group_id=group_id)
+    return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
+
+
+def vin_targets(db: Session, vin: str, *, tenant_id: uuid.UUID) -> SearchTargets:
+    """KAN-1263 — the cars a whole ISO VIN names, in the one spelling
+    (`normalise_vin`): the vehicle-mdm record carrying it with its merge
+    survivor, and the caller's Betrieb's configurations carrying it
+    (`tenant_id`, from the token; never another Betrieb's). Empty for anything
+    that is no ISO VIN. What `search_targets` answers for a typed VIN, for a
+    caller that holds the VIN and no group (Stock's create). Reads only, on
+    the caller's session."""
+
+    from app.vehicle.services.search import vin_targets as _vin_targets
+
+    found = _vin_targets(db, vin, tenant_id=tenant_id)
     return SearchTargets(vehicle_ids=found.vehicle_ids, configuration_ids=found.configuration_ids)
 
 
@@ -756,4 +771,5 @@ __all__ = [
     "vehicle_reference_check",
     "vehicle_vin_differs",
     "vehicle_vin_distinct_from",
+    "vin_targets",
 ]

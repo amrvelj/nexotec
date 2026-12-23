@@ -47,6 +47,7 @@
       "salesDocuments",
       "stockDetail",
       "stockList",
+      "stockIntake",
       "stockEnums",
       "catalogueBrowse",
       "brandsAdmin",

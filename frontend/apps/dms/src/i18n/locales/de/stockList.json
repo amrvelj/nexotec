@@ -4,8 +4,6 @@
   "searchPlaceholder": "Lagernr., VIN, Fahrzeug, Stammnummer, Kontrollschild…",
   "loadError": "Bestand konnte nicht geladen werden.",
   "groupLoadError": "Gruppenbestand konnte nicht geladen werden.",
-  "allStockView": "Alle Fahrzeuge",
-  "allGroupStockView": "Alle Fahrzeuge der Gruppe",
   "columns": {
     "stockNumber": "Lagernr.",
     "vehicle": "Fahrzeug",
@@ -46,6 +44,10 @@
     "valuationRefValuedAt": "Bewertet am",
     "valuationRefSource": "Bewertungsquelle",
     "createdAt": "Erfasst",
+    "lastMfkDate": "Letzte MFK",
+    "previousOwnerCount": "Vorbesitzer",
+    "serviceBookComplete": "Serviceheft lückenlos",
+    "internalNote": "Interne Bemerkung",
     "daysInStock": "Standtage"
   },
   "emptyState": {
@@ -65,5 +67,38 @@
     "own": "Eigener Bestand",
     "group": "Gruppenbestand"
   },
-  "addToPipelineError": "Das Fahrzeug konnte nicht in die Pipeline aufgenommen werden."
+  "addToPipelineError": "Das Fahrzeug konnte nicht ins Lager aufgenommen werden.",
+  "views": {
+    "all": "Alle",
+    "purchaseOpen": "Einkauf offen",
+    "noPrice": "Ohne Preis",
+    "longInStock": "Lange an Lager"
+  },
+  "figures": {
+    "label": "Kennzahlen",
+    "vehicles": "Fahrzeuge",
+    "stockValue": "Lagerwert",
+    "prices": "Preise",
+    "averageDays": "Ø Tage",
+    "overRed": "Über 120 T.",
+    "switch": "Kennzahlen",
+    "switchHint": "Die Zeile über der Liste: Anzahl, Lagerwert, Preise, Standtage."
+  },
+  "totals": {
+    "label": "Summen",
+    "vehicles": "{{count, number}} Fzg.",
+    "averageDays": "Ø {{days, number}}"
+  },
+  "customerView": {
+    "start": "Kundenansicht",
+    "end": "Kundenansicht beenden",
+    "notice": "Kundenansicht: Die Liste zeigt nur Fahrzeuge im Verkauf und nur Angaben für den Kunden.",
+    "searchPlaceholder": "Suchen: Modell, Farbe …",
+    "price": "Preis CHF (inkl. MWST)",
+    "priceOnRequest": "auf Anfrage"
+  },
+  "columnsShort": {
+    "firstRegistrationDate": "1. Inv.",
+    "odometerKm": "km"
+  }
 }

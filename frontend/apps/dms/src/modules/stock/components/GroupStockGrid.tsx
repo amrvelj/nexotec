@@ -3,31 +3,32 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
   offeredPredicates,
-  OverviewShellRegion,
   type SavedView,
   type SortSpec,
   sortSpecToQueryParam,
-  ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
 import { applyGroupStockFilters, buildGroupStockFilterFields } from '../stockOptions'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { api } from '../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
 import type { GroupStockDealershipList, StockItemGroupPage } from '../../../api/types'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel } from '../../../hooks/useGridFilterLabels'
 
 interface GroupStockGridProps {
   /** Search and sort are owned by StockListPage, which keeps them in the
@@ -54,13 +55,13 @@ const GROUP_GRID_KEY = 'inventory.stock.group'
  * out version of your own grid." Simpler chrome than the own-stock grid:
  * one filter, the Betrieb (KAN-565: ADR-055's «the dealership as a
  * filter» — «ist» / «ist nicht», the options the group's roster from
- * `/inventory/groups/mine/dealerships`), in the one views-and-filters
- * control (ADR-058) with views saved under this grid's own key; its
- * predicates live in the URL beside `?scope=group` (ADR-056). KAN-357: it does have the action bar's
- * Columns control (FR-UI-02, the right cluster "identical in all nine
- * modules"), so every column of the group projection can be put on screen
- * (ADR-060) — its layout persisted per user under its own grid key. Its
- * sort stays in the URL alone (StockListPage).
+ * `/inventory/groups/mine/dealerships`), in «Filter» and the one filter editor on the same toolbar
+ * line as the own stock (KAN-1205, UIR-02: «Group stock stays a scope switch on the same grid»),
+ * with its own views as tabs, saved under this grid's own key; its predicates live in the URL
+ * beside `?scope=group` (ADR-056). No key figures and no «Kundenansicht»: the projection carries no
+ * private figure. KAN-357: «Ansicht» holds the column chooser, so every column of the group
+ * projection can be put on screen (ADR-060) — its layout persisted per user under its own grid key.
+ * Its sort stays in the URL alone (StockListPage).
  *
  * Sort, search and paging are server-side, like the own-stock grid (UI/UX
  * Core Principles; KAN-152) — the group roster can be the whole group's
@@ -137,11 +138,11 @@ export function GroupStockGrid({
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  const columnPanelLabels = useColumnPanelLabels()
-  const actionBarLabels = useActionBarLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const currentViewName =
-    (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('stockList.allGroupStockView')
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const sortedBy = useGridSortedByLabel()
+  const conditionLabels = useViewsAndFiltersLabels().filters
 
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
@@ -149,86 +150,114 @@ export function GroupStockGrid({
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
     onFiltersChange(view.snapshot.filters ?? [])
   }
+  // ADR-102: an own view whose filters this grid narrowed is not the one shown — no tab is current.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const appliedIntact = appliedView ? offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length : false
+  const activeViewId = appliedView ? (appliedIntact ? appliedView.id : null) : predicates.length === 0 ? 'all' : null
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    onFiltersChange([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
 
   return (
-    <OverviewShellRegion
-      header={<div />}
-      actionBar={
-        <ActionBar
-          labels={actionBarLabels}
+    <DataGrid
+      columns={columns}
+      rows={rows}
+      getRowId={(row) => row.id}
+      sort={sort}
+      onSortChange={onSortChange}
+      density={density}
+      toolbar={
+        <GridToolbar
+          views={[
+            { id: 'all', label: t('stockList.views.all'), count: predicates.length === 0 ? total : null, countIsEstimate: totalIsEstimate },
+            ...savedViews.views.map((view) => ({ id: view.id, label: view.name, own: true, isDefault: view.isDefault })),
+          ]}
+          activeViewId={activeViewId}
+          onSelectView={(id) => {
+            if (id === 'all') {
+              onFiltersChange([])
+              setAppliedViewId(null)
+              return
+            }
+            const own = savedViews.views.find((view) => view.id === id)
+            if (own) applyView(own)
+          }}
+          ownViews={{
+            onSave: (name) =>
+              setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+            onSetDefault: savedViews.setDefaultView,
+            onDelete: (id) => {
+              savedViews.deleteView(id)
+              if (appliedViewId === id) setAppliedViewId(null)
+            },
+          }}
           searchValue={query}
           onSearchChange={onQueryChange}
           searchPlaceholder={t('stockList.searchPlaceholder')}
+          filter={{
+            count: predicates.length,
+            chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+            onClearAll: () => {
+              onFiltersChange([])
+              setAppliedViewId(null)
+            },
+            panel: (close, fieldId) => (
+              <GridFilterPanel
+                fields={filterFields}
+                predicates={predicates}
+                onClose={close}
+                initialFieldId={fieldId}
+                renderEditor={(id, nav) => renderEditor(id, nav)}
+                labels={filterPanelLabels}
+              />
+            ),
+          }}
           density={density}
           onDensityChange={setDensity}
-          onRefresh={() => groupQuery.refetch()}
+          columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+          onRefresh={() => void groupQuery.refetch()}
           refreshing={groupQuery.isRefetching}
-          filterSlot={
-            <ViewsAndFilters
-              labels={viewsAndFiltersLabels}
-              currentViewName={currentViewName}
-              views={savedViews.views}
-              onApplyView={applyView}
-              onSaveCurrentAsView={(name) =>
-                setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-              }
-              onDeleteView={savedViews.deleteView}
-              onSetDefaultView={savedViews.setDefaultView}
-              fields={filterFields}
-              narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-              predicates={predicates}
-              onPredicatesChange={(next) => {
-                onFiltersChange(next)
-                setAppliedViewId(null)
-              }}
-              onResetFilters={() => {
-                onFiltersChange([])
-                setAppliedViewId(null)
-              }}
-            />
-          }
-          columnsSlot={
-            <ColumnConfigPanel
-              registry={columnRegistry}
-              layout={columnLayout}
-              onLayoutChange={gridPrefs.setColumnLayout}
-              labels={columnPanelLabels}
-            />
-          }
+          labels={toolbarLabels}
         />
       }
-    >
-      <DataGrid
-        columns={columns}
-        rows={rows}
-        getRowId={(row) => row.id}
-        sort={sort}
-        onSortChange={onSortChange}
-        density={density}
-        loading={groupQuery.isLoading}
-        refetching={groupQuery.isRefetching && !groupQuery.isLoading}
-        fetchingNextPage={groupQuery.isFetchingNextPage}
-        hasNextPage={Boolean(groupQuery.hasNextPage)}
-        onLoadMore={() => groupQuery.fetchNextPage()}
-        error={groupQuery.isError ? t('stockList.groupLoadError') : null}
-        onRetry={() => groupQuery.refetch()}
-        total={total}
-        totalIsEstimate={totalIsEstimate}
-        isFiltered={debouncedQuery.length > 0 || predicates.length > 0}
-        columnLayout={columnLayout}
-        onColumnLayoutChange={gridPrefs.setColumnLayout}
-        labels={dataGridLabels}
-        emptyState={{
-          icon: <Building2 size={24} />,
-          title: t('stockList.emptyState.title'),
-          description: t('stockList.emptyState.description'),
-        }}
-        emptyFilteredState={{
-          icon: <Building2 size={24} />,
-          title: t('stockList.emptyFilteredState.title'),
-          description: t('stockList.emptyFilteredState.description'),
-        }}
-      />
-    </OverviewShellRegion>
+      loading={groupQuery.isLoading}
+      refetching={groupQuery.isRefetching && !groupQuery.isLoading}
+      fetchingNextPage={groupQuery.isFetchingNextPage}
+      hasNextPage={Boolean(groupQuery.hasNextPage)}
+      onLoadMore={() => groupQuery.fetchNextPage()}
+      error={groupQuery.isError ? t('stockList.groupLoadError') : null}
+      onRetry={() => groupQuery.refetch()}
+      total={total}
+      totalIsEstimate={totalIsEstimate}
+      isFiltered={debouncedQuery.length > 0 || predicates.length > 0}
+      columnLayout={columnLayout}
+      onColumnLayoutChange={gridPrefs.setColumnLayout}
+      labels={{ ...dataGridLabels, sortedBy }}
+      emptyState={{
+        icon: <Building2 size={24} />,
+        title: t('stockList.emptyState.title'),
+        description: t('stockList.emptyState.description'),
+      }}
+      emptyFilteredState={{
+        icon: <Building2 size={24} />,
+        title: t('stockList.emptyFilteredState.title'),
+        description: t('stockList.emptyFilteredState.description'),
+      }}
+    />
   )
 }
