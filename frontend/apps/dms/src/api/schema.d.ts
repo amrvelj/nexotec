@@ -21063,11 +21063,6 @@ export interface components {
             /** @description `intake`: how the car came in. */
             intakeKind?: components["schemas"]["StockItemIntakeKind"] | null;
             /**
-             * Listedon
-             * @description `purchase_storno`: where the car stayed listed (channel codes, then `website`).
-             */
-            listedOn?: string[] | null;
-            /**
              * Purchasedate
              * @description `purchase_booked`: the booked purchase date.
              */
@@ -21079,7 +21074,7 @@ export interface components {
             reason?: string | null;
             /**
              * Supplierlabel
-             * @description `purchase_booked`: the supplier as the car holds it now (its refreshed label), never the copy made at the booking — null once the car no longer holds that supplier (a storno).
+             * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; null for a contact Contact no longer has.
              */
             supplierLabel?: string | null;
             /** @description `condition_changed`: after. */

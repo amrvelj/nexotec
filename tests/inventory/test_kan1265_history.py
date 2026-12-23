@@ -7,8 +7,8 @@ rows of the car. Over HTTP, on Postgres.
   publish. Every other audited action is left out (PR 8 adds more).
 - Who: the user's name resolved on read (never stored); none for a write without a user (the
   client says «System»), none for an id naming nobody here (the client says «Unbekannter Benutzer»).
-- The booking names the supplier as Stock holds it now (Anto, 23.12.2026: an erasure there removes
-  it here) and its cost basis — price + Nebenkosten − fiktiver Vorsteuerabzug (ADR-254) — never the
+- The booking names its supplier contact as Contact names it now (Anto, 23.12.2026: an erasure
+  there removes it here) — a stornoed booking too — and its cost basis — price + Nebenkosten − fiktiver Vorsteuerabzug (ADR-254) — never the
   price itself; the cost basis is null for a reader of Bestand or Verkauf «ohne Preise» (Anto: the
   entry stays, its figure left out).
 - The stock router's gates: another Betrieb's car 404, the technician 403, an unlicensed Betrieb 404.
@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import sessionmaker
 
+from app.contact.models.contact import Contact
 from app.core.audit import record_audit_event
 from app.core.auth import AccessRole, create_access_token
 from app.core.permissions import ModuleCode
@@ -110,14 +111,17 @@ def _car(engine, dealership_id: str, *, actor_id: uuid.UUID | None, condition=St
     return _in_session(engine, work)
 
 
-def _buy(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, supplier: str = "Auto Zentrum Aarau AG") -> None:
+def _buy(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, supplier: str = "Auto Zentrum Aarau AG") -> uuid.UUID:
+    """Books the car from a new contact named `supplier` (a private person) and returns the contact's id."""
+
     def work(session):
         item = session.get(StockItem, item_id)
+        contact_id = supplier_contact(session, tenant_id=item.tenant_id, name=supplier)
         record_purchase(
             session,
             item=item,
             data=RecordPurchaseRequest(
-                supplier_contact_id=supplier_contact(session, tenant_id=item.tenant_id, name=supplier),
+                supplier_contact_id=contact_id,
                 supplier_is_vat_registered=False,
                 purchase_price=Decimal("20000.00"),
                 purchase_date=dt.date(2026, 11, 2),
@@ -125,8 +129,18 @@ def _buy(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, supplier: str = "Au
             ),
             actor_id=actor_id,
         )
+        return contact_id
 
-    _in_session(engine, work)
+    return _in_session(engine, work)
+
+
+def _storno(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID | None, reason: str = "Falscher Lieferant") -> None:
+    _in_session(
+        engine,
+        lambda session: storno_purchase(
+            session, item=session.get(StockItem, item_id), data=PurchaseStornoRequest(reason=reason), actor_id=actor_id
+        ),
+    )
 
 
 def _history(client, headers, item_id) -> list[dict]:
@@ -165,20 +179,56 @@ def test_intake_then_purchase_oldest_first_with_names_and_the_cost_basis(client,
     assert "20000" not in str(entries)
 
 
-def test_the_supplier_is_named_as_stock_holds_it_now(client, engine):
+def _suppliers(client, headers, item_id) -> list[str | None]:
+    return [e["params"]["supplierLabel"] for e in _history(client, headers, item_id) if e["kind"] == "purchase_booked"]
+
+
+def test_a_stornoed_booking_still_names_its_seller_and_a_second_booking_its_own(client, engine):
     betrieb = _garage(client, engine)
-    headers = _headers(engine, betrieb)
     item_id = _car(engine, betrieb, actor_id=None)
     _buy(engine, item_id, actor_id=uuid.uuid4(), supplier="Peter Graf")
+    _storno(engine, item_id, actor_id=uuid.uuid4())
+
+    assert _suppliers(client, _headers(engine, betrieb), item_id) == ["Peter Graf"]
+
+    _buy(engine, item_id, actor_id=uuid.uuid4(), supplier="Laura Meier")
+    assert _suppliers(client, _headers(engine, betrieb), item_id) == ["Peter Graf", "Laura Meier"]
+
+
+def test_the_seller_is_named_as_contact_names_it_now(client, engine):
+    """Never the copy the audit row or the car made at the booking: a rename (or an erasure) in
+    Kontakte reaches the Verlauf at once, the stornoed booking's included."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+    graf = _buy(engine, item_id, actor_id=uuid.uuid4(), supplier="Peter Graf")
+    _storno(engine, item_id, actor_id=uuid.uuid4())
 
     def rename(session):
-        session.get(StockItem, item_id).supplier_label = "Gelöschter Kontakt"
+        session.get(Contact, graf).last_name = "Graf-Huber"
         session.commit()
 
-    _in_session(engine, rename)  # what the nightly label refresh writes after an erasure
+    _in_session(engine, rename)
 
-    booked = next(e for e in _history(client, headers, item_id) if e["kind"] == "purchase_booked")
-    assert booked["params"]["supplierLabel"] == "Gelöschter Kontakt"
+    assert _suppliers(client, _headers(engine, betrieb), item_id) == ["Peter Graf-Huber"]
+
+
+def test_a_contact_contact_no_longer_knows_and_a_booking_without_one_name_nobody(client, engine):
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def bookings_naming_no_contact(session):
+        for after in ({"supplierContactId": str(uuid.uuid4()), "supplierLabel": "Peter Graf"}, {"supplierLabel": "Alt AG"}):
+            record_audit_event(
+                session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb),
+                action="purchase_booked", actor_id=None, after={**after, "purchaseDate": "2020-01-02"},
+            )
+        session.commit()
+
+    _in_session(engine, bookings_naming_no_contact)
+
+    # The audit row's own copy of the name is never read: neither booking names a seller.
+    assert _suppliers(client, _headers(engine, betrieb), item_id) == [None, None]
 
 
 def test_a_trade_in_taken_in_at_the_contract_has_no_actor(client, engine):
@@ -232,28 +282,29 @@ def test_the_storno_and_the_condition_change_carry_their_reason(client, engine):
     item_id = _car(engine, betrieb, actor_id=user, condition=StockItemCondition.NEW)
     _buy(engine, item_id, actor_id=user)
 
-    def storno_and_change(session):
-        item = storno_purchase(
-            session, item=session.get(StockItem, item_id), data=PurchaseStornoRequest(reason="Falscher Lieferant"),
+    _storno(engine, item_id, actor_id=user)
+
+    def change(session):
+        change_condition(
+            session, item=session.get(StockItem, item_id), condition=StockItemCondition.DEMO, reason="Vorführwagen",
             actor_id=user,
         )
-        change_condition(session, item=item, condition=StockItemCondition.DEMO, reason="Vorführwagen", actor_id=user)
 
-    _in_session(engine, storno_and_change)
+    _in_session(engine, change)
 
     entries = _history(client, _headers(engine, betrieb), item_id)
     assert _kinds(entries) == ["intake", "purchase_booked", "purchase_storno", "condition_changed"]
     storno, changed = entries[2], entries[3]
     assert storno["params"]["reason"] == "Falscher Lieferant"
-    assert storno["params"]["listedOn"] == []
+    assert "listedOn" not in storno["params"]
     assert changed["params"] == {
         **{key: None for key in changed["params"]},
         "fromCondition": "new",
         "toCondition": "demo",
         "reason": "Vorführwagen",
     }
-    # The stornoed booking no longer names a supplier Stock does not hold for the car.
-    assert entries[1]["params"]["supplierLabel"] is None
+    # The stornoed booking still names its seller, as Contact names him now.
+    assert entries[1]["params"]["supplierLabel"] == "Auto Zentrum Aarau AG"
 
 
 def test_a_reader_without_prices_sees_the_entry_without_the_cost_basis(client, engine):

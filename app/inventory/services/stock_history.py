@@ -9,9 +9,10 @@ audited action is left out until PR 8 words it.
 - **Names on read, never stored** (as the service order's history, `aftersales/services/
   order_read.py`): `platform.public.get_group_display_labels` — the Betrieb's own users, a sister
   Betrieb's only while the group's read is enabled; an id outside that is unnamed.
-- **The supplier as the car holds it now** (Anto, 23.12.2026): the booking that stands, and an
-  earlier one of the same contact, take the car's `supplier_label` (refreshed nightly; an erasure
-  reaches it), never the audit row's copy; a booking the car no longer holds names none.
+- **The supplier as Contact names it now** (Anto, 23.12.2026: an erasure there removes it here):
+  every booking, a stornoed one too, names the contact its audit row keeps (`supplierContactId`)
+  by `contact.public.get_contact_sales_labels`, one read for the car — never the row's copy of the
+  name nor the car's; none for a row without a contact id or a contact Contact no longer has.
 - **The cost basis as booked** (ADR-254, `margin.cost_basis`): the row's purchase price, its
   Nebenkosten and its fiktiver Vorsteuerabzug. The price itself is never sent; the basis is a
   `MARGIN_FIGURE` (withheld «ohne Preise»).
@@ -26,6 +27,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.contact.public import get_contact_sales_labels
 from app.core.audit import list_audit_events
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_history import (
@@ -72,6 +74,13 @@ def _condition(raw: Any) -> StockItemCondition | None:
         return None
 
 
+def _uuid(raw: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+
+
 def _date(raw: Any) -> dt.date | None:
     try:
         return dt.date.fromisoformat(raw) if isinstance(raw, str) else None
@@ -87,16 +96,18 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         for row in list_audit_events(db, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id)
         if row.action in SHOWN
     ]
-    standing_booking = (
-        next((row.id for row in reversed(rows) if row.action == Kind.PURCHASE_BOOKED.value), None)
-        if item.purchase_price is not None
-        else None
-    )
+    # Each booking's supplier, read from its owner now (one batch for the car).
+    supplier_ids = {
+        contact
+        for row in rows
+        if row.action == Kind.PURCHASE_BOOKED.value and (contact := _uuid((row.after or {}).get("supplierContactId")))
+    }
+    suppliers = get_contact_sales_labels(db, supplier_ids) if supplier_ids else {}
 
-    def supplier(after: dict[str, Any], row_id: uuid.UUID) -> str | None:
-        contact = after.get("supplierContactId")
-        same_contact = contact is not None and item.supplier_contact_id is not None and contact == str(item.supplier_contact_id)
-        return item.supplier_label if row_id == standing_booking or same_contact else None
+    def supplier(after: dict[str, Any]) -> str | None:
+        contact = _uuid(after.get("supplierContactId"))
+        found = suppliers.get(contact) if contact is not None else None
+        return found.label if found is not None else None
 
     def params(row: Any) -> StockItemHistoryParams:
         after: dict[str, Any] = row.after or {}
@@ -105,7 +116,7 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
             price = _amount(after.get("purchasePrice"))
             return StockItemHistoryParams(
                 purchase_date=_date(after.get("purchaseDate")),
-                supplier_label=supplier(after, row.id),
+                supplier_label=supplier(after),
                 cost_basis=cost_basis(
                     purchase_price=price,
                     landed_cost_total=_amount(after.get("additionalCosts")) or Decimal(0),
@@ -113,10 +124,7 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 ),
             )
         if row.action == Kind.PURCHASE_STORNO.value:
-            listed = after.get("listedOn")
-            return StockItemHistoryParams(
-                reason=_text(row.reason), listed_on=[str(c) for c in listed] if isinstance(listed, list) else None
-            )
+            return StockItemHistoryParams(reason=_text(row.reason))
         if row.action == Kind.CONDITION_CHANGED.value:
             return StockItemHistoryParams(
                 from_condition=_condition(before.get("condition")),
@@ -129,7 +137,9 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
     if item.created_by is not None:
         actors.add(item.created_by)
     _, labels = (
-        get_group_display_labels(db, group_id=group_id, dealership_id=item.tenant_id, dealership_ids=set(), user_ids=actors)
+        get_group_display_labels(
+            db, group_id=group_id, dealership_id=item.tenant_id, dealership_ids=set(), user_ids=actors
+        )
         if actors
         else ({}, {})
     )

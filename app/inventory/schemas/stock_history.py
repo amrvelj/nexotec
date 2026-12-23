@@ -45,8 +45,8 @@ class StockItemHistoryParams(CamelModel):
     supplier_label: str | None = Field(
         default=None,
         description=(
-            "`purchase_booked`: the supplier as the car holds it now (its refreshed label), never the copy made at "
-            "the booking — null once the car no longer holds that supplier (a storno)."
+            "`purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made "
+            "at the booking) — a stornoed booking's too; null for a contact Contact no longer has."
         ),
     )
     cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
@@ -57,13 +57,11 @@ class StockItemHistoryParams(CamelModel):
         ),
     )
     reason: str | None = Field(default=None, description="`purchase_storno`, `condition_changed`: the reason given.")
-    listed_on: list[str] | None = Field(
-        default=None, description="`purchase_storno`: where the car stayed listed (channel codes, then `website`)."
-    )
     from_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: before.")
     to_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: after.")
     channel: str | None = Field(
-        default=None, description="`not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`)."
+        default=None,
+        description="`not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`).",
     )
 
 
