@@ -8,7 +8,6 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.core.audit import record_audit_event
 from app.core.errors import UnprocessableEntityError
 from app.core.outbox import publish
 from app.inventory.models.stock_item import (
@@ -18,6 +17,7 @@ from app.inventory.models.stock_item import (
     condition_change_targets,
 )
 from app.inventory.services import website_listing
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 
 
@@ -51,12 +51,11 @@ def change_condition(
     item.updated_by = actor_id
     item.version += 1
     db.flush()
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
-        action="condition_changed",
+        action=StockItemAuditAction.CONDITION_CHANGED,
         actor_id=actor_id,
         before={"condition": previous.value},
         after={"condition": condition.value},

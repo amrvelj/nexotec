@@ -2,7 +2,7 @@
 group-readable, unlike vehicle identity). Its own table, not literally
 AuditEvent rows: a different privacy domain (per-vehicle commercial
 figures, not a generic audit trail) with its own retention story. Append-
-only by omission, same discipline as app.core.audit_model.AuditEvent — no
+only by omission, same discipline as the core audit log's AuditEvent — no
 update/delete function exists anywhere in services/ledger.py; a
 correction is a counter-entry, never an edit (same storno discipline
 elsewhere in this codebase).
