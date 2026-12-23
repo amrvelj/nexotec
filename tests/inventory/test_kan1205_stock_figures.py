@@ -149,3 +149,37 @@ def test_the_customer_views_search_looks_only_at_the_cars_name_and_colour(client
     assert _figures(client, headers, q=stock_number, searchIn="vehicle")["vehicles"] == 0
     assert client.get("/v1/inventory/stock-items", headers=headers, params={"searchIn": "vin"}).status_code == 422
     assert Decimal(_figures(client, headers, q="rot", searchIn="vehicle")["prices"]) == Decimal("19000.00")
+
+
+def test_the_used_cars_facts_are_columns_that_sort_and_filter(client, engine):
+    """KAN-1263's facts are stored fields, so the stock list carries them as columns hidden by default
+    (ADR-060; Anto's «everything else hidden but available»)."""
+
+    dealership_id, cars = _stock(client, engine)
+    headers = _headers(engine, dealership_id, I)
+    session = _session(engine)
+    try:
+        for key, owners, complete, mfk in (("fresh", 1, True, dt.date(2025, 5, 2)), ("old", 3, False, None)):
+            item = session.get(StockItem, uuid.UUID(cars[key]))
+            item.previous_owner_count, item.service_book_complete, item.last_mfk_date = owners, complete, mfk
+            item.internal_note = "Kratzer hinten links" if key == "old" else None
+        session.commit()
+    finally:
+        session.close()
+
+    schema = client.get("/v1/inventory/stock-items/grid-schema", headers=headers).json()
+    columns = {c["field"]: c for c in schema["fields"]}
+    for field in ("lastMfkDate", "previousOwnerCount", "serviceBookComplete", "internalNote"):
+        assert columns[field]["defaultVisible"] is False
+
+    def ids(**params) -> list[str]:
+        response = client.get("/v1/inventory/stock-items", headers=headers, params={"limit": 50, **params})
+        assert response.status_code == 200, response.text
+        return [row["id"] for row in response.json()["items"]]
+
+    assert ids(filter="serviceBookComplete:is:true") == [cars["fresh"]]
+    assert ids(filter="previousOwnerCount:atLeast:2") == [cars["old"]]
+    assert ids(filter="internalNote:contains:kratzer") == [cars["old"]]
+    assert ids(sort="previousOwnerCount:desc")[:2] == [cars["old"], cars["fresh"]]
+    rows = client.get("/v1/inventory/stock-items", headers=headers, params={"filter": "lastMfkDate:isEmpty"}).json()["items"]
+    assert cars["fresh"] not in {row["id"] for row in rows}

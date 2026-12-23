@@ -196,6 +196,21 @@ describe('«Kundenansicht» (KAN-1205)', () => {
     expect(backend.callsTo(/\/me\/preferences\/.*customer/i, 'PUT')).toEqual([])
   })
 
+  it('sorts in the URL only, leaving the seller’s own stored sort as it was', async () => {
+    stockBackend()
+    renderWithProviders(<StockListPage />, { route: '/stock' })
+    await screen.findByText('S-000006')
+    const stored = () => window.localStorage.getItem('dms.preferences.grid.inventory.stock.list')
+    const before = stored()
+    await userEvent.click(start())
+    await screen.findByText(i18n.t('stockList.customerView.notice'))
+
+    const header = screen.getByRole('columnheader', { name: new RegExp(i18n.t('stockList.columns.stockNumber'), 'i') })
+    await userEvent.click(within(header).getByText(i18n.t('stockList.columns.stockNumber')))
+    await waitFor(() => expect(header).toHaveAttribute('aria-sort', 'ascending'))
+    expect(stored()).toBe(before)
+  })
+
   it('is not offered on the group’s stock', async () => {
     installFakeBackend([
       { match: /^\/inventory\/groups\/mine\/stock-items$/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },

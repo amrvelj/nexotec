@@ -3045,6 +3045,72 @@
         "options": null,
         "sortable": true,
         "type": "datetime"
+      },
+      {
+        "defaultVisible": false,
+        "field": "lastMfkDate",
+        "labelKey": "stockList.columns.lastMfkDate",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "previousOwnerCount",
+        "labelKey": "stockList.columns.previousOwnerCount",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": false,
+        "field": "serviceBookComplete",
+        "labelKey": "stockList.columns.serviceBookComplete",
+        "operators": [
+          "is",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
+        "field": "internalNote",
+        "labelKey": "stockList.columns.internalNote",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
       }
     ]
   },

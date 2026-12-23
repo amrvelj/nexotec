@@ -142,7 +142,8 @@ export function StockListPage() {
   const sort = customerView ? storedSort.filter((s) => CUSTOMER_COLUMNS.includes(s.field)) : storedSort
 
   const setSort = (next: SortSpec[]) => {
-    gridPrefs.setSort(next)
+    // «Kundenansicht» sorts in the URL only: the seller's own stored sort is theirs (KAN-1205 review).
+    if (!customerView) gridPrefs.setSort(next)
     updateUrl({ sort: sortSpecToQueryParam(next) ?? null })
   }
 
@@ -504,6 +505,28 @@ export function StockListPage() {
         id: 'notionalInputTaxOverridden',
         header: t('stockList.columns.notionalInputTaxOverridden'),
         cell: ({ row }) => yesNo(row.original.notionalInputTaxOverridden),
+      },
+      // KAN-1263's used-car facts, hidden by default (KAN-1205; ADR-060).
+      {
+        id: 'lastMfkDate',
+        header: t('stockList.columns.lastMfkDate'),
+        cell: ({ row }) => (row.original.lastMfkDate ? formatDateOnly(row.original.lastMfkDate, locale) : '—'),
+      },
+      {
+        id: 'previousOwnerCount',
+        header: t('stockList.columns.previousOwnerCount'),
+        cell: ({ row }) => (row.original.previousOwnerCount != null ? formatNumber(row.original.previousOwnerCount) : '—'),
+        meta: { align: 'right' },
+      },
+      {
+        id: 'serviceBookComplete',
+        header: t('stockList.columns.serviceBookComplete'),
+        cell: ({ row }) => yesNo(row.original.serviceBookComplete),
+      },
+      {
+        id: 'internalNote',
+        header: t('stockList.columns.internalNote'),
+        cell: ({ row }) => row.original.internalNote ?? '—',
       },
       {
         id: 'valuationRefAmount',

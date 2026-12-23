@@ -44,6 +44,10 @@
     "valuationRefValuedAt": "Bewertet am",
     "valuationRefSource": "Bewertungsquelle",
     "createdAt": "Erfasst",
+    "lastMfkDate": "Letzte MFK",
+    "previousOwnerCount": "Vorbesitzer",
+    "serviceBookComplete": "Serviceheft lückenlos",
+    "internalNote": "Interne Bemerkung",
     "daysInStock": "Standtage"
   },
   "emptyState": {

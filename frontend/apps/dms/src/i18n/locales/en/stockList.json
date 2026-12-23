@@ -44,6 +44,10 @@
     "valuationRefValuedAt": "Valued on",
     "valuationRefSource": "Valuation source",
     "createdAt": "Created",
+    "lastMfkDate": "Last MFK",
+    "previousOwnerCount": "Previous owners",
+    "serviceBookComplete": "Service book complete",
+    "internalNote": "Internal remark",
     "daysInStock": "Days in stock"
   },
   "emptyState": {

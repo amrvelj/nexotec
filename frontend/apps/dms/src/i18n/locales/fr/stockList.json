@@ -44,6 +44,10 @@
     "valuationRefValuedAt": "Évalué le",
     "valuationRefSource": "Source de l'évaluation",
     "createdAt": "Créé",
+    "lastMfkDate": "Dernière expertise",
+    "previousOwnerCount": "Propriétaires précédents",
+    "serviceBookComplete": "Carnet d'entretien complet",
+    "internalNote": "Remarque interne",
     "daysInStock": "Jours en stock"
   },
   "emptyState": {
