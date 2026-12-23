@@ -33,8 +33,10 @@ import argparse
 import os
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
+from typing import IO
 
 import psycopg
 from sqlalchemy.engine import make_url
@@ -83,58 +85,68 @@ def run_trial(base_url: str, scenario: str, heads: set[str]) -> list[str]:
     env = dict(os.environ, DMS_DATABASE_URL=sqlalchemy_url_for(base_url, name))
     problems: list[str] = []
     procs: list[subprocess.Popen[str]] = []
-    try:
-        if scenario == "pending":
-            prep = alembic(["upgrade", PENDING_FROM_REVISION], env)
-            if prep.returncode != 0:
-                return [
-                    f"preparing: `alembic upgrade {PENDING_FROM_REVISION}` exited {prep.returncode}:\n{prep.stderr[-2000:]}"
-                ]
+    with tempfile.TemporaryFile(mode="w+") as first_log, tempfile.TemporaryFile(mode="w+") as second_log:
+        logs: list[IO[str]] = [first_log, second_log]
+        try:
+            if scenario == "pending":
+                prep = alembic(["upgrade", PENDING_FROM_REVISION], env)
+                if prep.returncode != 0:
+                    return [
+                        f"preparing: `alembic upgrade {PENDING_FROM_REVISION}` exited {prep.returncode}:\n{prep.stderr[-2000:]}"
+                    ]
 
-        for offset in (0.0, SECOND_PROCESS_OFFSET_S):
-            time.sleep(offset)
-            procs.append(
-                subprocess.Popen(
-                    [*ALEMBIC, "upgrade", "heads"],
-                    env=env,
-                    text=True,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
+            # Each run writes to a file of its own, never a pipe (KAN-1572): a pipe holds 64 KiB, and a
+            # full upgrade logs about that much. When the second run took the lock first, it filled its
+            # unread pipe and blocked mid-migration, holding the lock, while this script waited on the
+            # first run, which waited for the lock: a hang until the timeout.
+            for offset, log in zip((0.0, SECOND_PROCESS_OFFSET_S), logs, strict=True):
+                time.sleep(offset)
+                procs.append(
+                    subprocess.Popen(
+                        [*ALEMBIC, "upgrade", "heads"],
+                        env=env,
+                        text=True,
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                    )
                 )
-            )
-        if procs[0].poll() is not None:
-            problems.append("process 1 had already finished when process 2 started - the runs did not overlap")
-        for i, proc in enumerate(procs, start=1):
-            output, _ = proc.communicate(timeout=UPGRADE_TIMEOUT_S)
-            if proc.returncode != 0:
-                lines = output.strip().splitlines()
-                # From the final exception line on (it carries the failing SQL); else the last few lines.
-                starts = [n for n, line in enumerate(lines) if line.startswith("sqlalchemy.exc.")]
-                tail = "\n".join(lines[starts[-1] :][:8] if starts else lines[-6:])
-                problems.append(f"process {i} exited {proc.returncode}:\n{tail}")
+            if procs[0].poll() is not None:
+                problems.append("process 1 had already finished when process 2 started - the runs did not overlap")
+            for i, (proc, log) in enumerate(zip(procs, logs, strict=True), start=1):
+                proc.wait(timeout=UPGRADE_TIMEOUT_S)
+                log.seek(0)
+                output = log.read()
+                if proc.returncode != 0:
+                    lines = output.strip().splitlines()
+                    # From the final exception line on (it carries the failing SQL); else the last few lines.
+                    starts = [n for n, line in enumerate(lines) if line.startswith("sqlalchemy.exc.")]
+                    tail = "\n".join(lines[starts[-1] :][:8] if starts else lines[-6:])
+                    problems.append(f"process {i} exited {proc.returncode}:\n{tail}")
 
-        with psycopg.connect(libpq_url(base_url, name)) as conn:
-            tables = {
-                row[0]
-                for row in conn.execute(
-                    "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+            with psycopg.connect(libpq_url(base_url, name)) as conn:
+                tables = {
+                    row[0]
+                    for row in conn.execute(
+                        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'"
+                    )
+                }
+                versions = set()
+                if "alembic_version" in tables:
+                    versions = {row[0] for row in conn.execute("SELECT version_num FROM alembic_version")}
+            if versions != heads:
+                problems.append(f"alembic_version holds {sorted(versions)} but `alembic heads` reports {sorted(heads)}")
+            missing = sorted(set(Base.metadata.tables) - tables)
+            if missing:
+                problems.append(
+                    f"{len(missing)} of {len(Base.metadata.tables)} mapped tables missing, e.g. {missing[:5]}"
                 )
-            }
-            versions = set()
-            if "alembic_version" in tables:
-                versions = {row[0] for row in conn.execute("SELECT version_num FROM alembic_version")}
-        if versions != heads:
-            problems.append(f"alembic_version holds {sorted(versions)} but `alembic heads` reports {sorted(heads)}")
-        missing = sorted(set(Base.metadata.tables) - tables)
-        if missing:
-            problems.append(f"{len(missing)} of {len(Base.metadata.tables)} mapped tables missing, e.g. {missing[:5]}")
-    finally:
-        for proc in procs:  # only still running after a timeout; DROP ... WITH (FORCE) would cut them off anyway
-            if proc.poll() is None:
-                proc.kill()
-                proc.wait()
-        with psycopg.connect(admin_url, autocommit=True) as admin:
-            admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        finally:
+            for proc in procs:  # only still running after a timeout; DROP ... WITH (FORCE) would cut them off anyway
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait()
+            with psycopg.connect(admin_url, autocommit=True) as admin:
+                admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
     return problems
 
 
