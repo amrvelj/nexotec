@@ -18777,11 +18777,11 @@ export interface components {
              */
             marginPercent?: string | null;
             /** Notforlistingat */
-            notForListingAt?: string | null;
+            notForListingAt: string | null;
             /** Notforlistingby */
-            notForListingBy?: string | null;
+            notForListingBy: string | null;
             /** Notforlistingbylabel */
-            notForListingByLabel?: string | null;
+            notForListingByLabel: string | null;
             /** Notionalinputtaxamount */
             notionalInputTaxAmount: string | null;
             /** Notionalinputtaxapplicable */
@@ -21052,11 +21052,11 @@ export interface components {
              */
             marginPercent?: string | null;
             /** Notforlistingat */
-            notForListingAt?: string | null;
+            notForListingAt: string | null;
             /** Notforlistingby */
-            notForListingBy?: string | null;
+            notForListingBy: string | null;
             /** Notforlistingbylabel */
-            notForListingByLabel?: string | null;
+            notForListingByLabel: string | null;
             /** Notionalinputtaxamount */
             notionalInputTaxAmount: string | null;
             /** Notionalinputtaxapplicable */

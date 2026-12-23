@@ -23,7 +23,7 @@ const ITEM: StockItemRead = {
   id: 's4', stockNumber: 'S-000004', vehicleLabel: 'Kia ProCeed 1.6 T-GDi GT', vin: 'U5YH2G1AAKL000949', vehicleId: VEHICLE_ID,
   condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   odometerKm: 48500, listPrice: '27900.00', effectivePrice: null, basePrice: null, bodyStyle: null,
-  exteriorColour: null, firstRegistrationDate: '2020-09-02', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
+  exteriorColour: null, firstRegistrationDate: '2020-09-02', inStockAt: NOW, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, isInvoiceable: true,
   locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
   pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null, supplierIsVatRegistered: null,

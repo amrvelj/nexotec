@@ -38,7 +38,7 @@ const ITEM: StockItemRead = {
   listPrice: null, effectivePrice: null, notionalInputTaxApplicable: false,
   notionalInputTaxRate: null, notionalInputTaxAmount: null, notionalInputTaxOverridden: false,
   purchasePrice: '20000.00', purchaseDate: '2026-10-20', purchaseInvoiceRef: null, supplierContactId: null, supplierLabel: 'Privat',
-  supplierIsVatRegistered: false, orderDate: null, expectedDelivery: null, inStockAt: NOW, leftStockAt: null,
+  supplierIsVatRegistered: false, orderDate: null, expectedDelivery: null, inStockAt: NOW, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null,
   pipelineRef: null, locationId: null, locationLabel: null, valuationRefId: null, valuationRefSource: null, valuationRefAmount: null,
   valuationRefValuedAt: null, isInvoiceable: true, version: 3, configurationId: null, configurationLabel: null,
   createdAt: NOW, updatedAt: NOW,

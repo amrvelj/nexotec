@@ -105,7 +105,7 @@ describe('Vehicle and Stock detail breadcrumbs never show the raw UUID (KAN-63)'
       orderDate: null,
       expectedDelivery: null,
       inStockAt: null,
-      leftStockAt: null,
+      leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null,
       pipelineRef: null,
       locationId: null, locationLabel: null,
       valuationRefId: null,

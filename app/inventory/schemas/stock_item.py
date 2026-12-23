@@ -269,9 +269,9 @@ class StockItemRead(CamelModel):
     # listing; publishing the car on any channel clears it. Who chose it: the id and the name as it
     # stood. All null while the car is not marked. Not on the group read (ADR-055: an enumerated
     # projection; nothing there needs it).
-    not_for_listing_at: dt.datetime | None = None
-    not_for_listing_by: uuid.UUID | None = None
-    not_for_listing_by_label: str | None = None
+    not_for_listing_at: dt.datetime | None
+    not_for_listing_by: uuid.UUID | None
+    not_for_listing_by_label: str | None
     # WP-7 PR-9 (FR-I-22) — the base price a factory-option list adds to.
     base_price: Decimal | None
     # WP-7 PR-9 (ADR-066/ADR-048) — a denormalized pointer only; the
