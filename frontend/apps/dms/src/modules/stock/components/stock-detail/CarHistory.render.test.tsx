@@ -6,8 +6,10 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
-import type { StockItemHistoryEntryRead, StockItemRead } from '../../../../api/types'
+import type { StockItemHistoryEntryRead, StockItemRead, WebsiteListingRead } from '../../../../api/types'
 import { StockDetailPage } from '../../pages/StockDetailPage'
+import { CarHistory } from './CarHistory'
+import { WebsiteListingCard } from './WebsiteListingCard'
 
 // KAN-1265 PR 7: the car page's «Verlauf» — the Details tab's last block, every entry oldest first,
 // the day in a fixed column and what happened in the user's language (the server sends no sentence).
@@ -40,6 +42,7 @@ const BOOKED = entry('a-1', '2026-11-02T09:00:00Z', 'purchase_booked', 'u-peter'
 function install(history: () => StockItemHistoryEntryRead[]) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let car = CAR
+  let website: WebsiteListingRead = { stockItemId: ID, isListed: false, listedAt: null, unlistedAt: null, version: 1, blockingConditions: [], listingChecks: [] }
   const routes: FakeRoute[] = [
     {
       method: 'GET',
@@ -68,6 +71,13 @@ function install(history: () => StockItemHistoryEntryRead[]) {
       method: 'GET',
       match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`),
       handler: () => ({ state: 'not_published', blockingConditions: [], listingChecks: [] }),
+    },
+    { method: 'POST', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24/publish$`), handler: () => ({}) },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/website-listing$`), handler: () => website },
+    {
+      method: 'POST',
+      match: new RegExp(`^/inventory/stock-items/${ID}/website-listing/publish$`),
+      handler: () => (website = { ...website, isListed: true, listedAt: new Date().toISOString(), version: website.version + 1 }),
     },
     { method: 'GET', match: /^\/sales\/offers$/, handler: () => page },
     { method: 'GET', match: /^\/sales\/contracts$/, handler: () => page },
@@ -146,6 +156,24 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     ])
   })
 
+  // A car taken in at the Stock list (`manual`) names who took it in; the two ways it cannot.
+  it.each([
+    ['without a user, a bare «Aufgenommen»', null, '08.12.2026Aufgenommen'],
+    ['by a user not named here, «Aufgenommen (Unbekannter Benutzer)»', 'u-gone', '08.12.2026Aufgenommen (Unbekannter Benutzer)'],
+  ])('a manual intake %s', async (_, actor, text) => {
+    install(() => [entry(ID, '2026-12-08T10:00:00Z', 'intake', actor, null, { intakeKind: 'manual' })])
+    renderPage()
+
+    expect(rows(await card())).toEqual([text])
+  })
+
+  it('names a channel other than AutoScout24 and the website by its code when a publish there clears «Nicht inserieren»', async () => {
+    install(() => [INTAKE, entry('a-1', '2026-12-09T10:00:00Z', 'not_for_listing_cleared', 'u-peter', 'Peter Keller', { channel: 'mobile_de' })])
+    renderPage()
+
+    expect(rows(await card())[1]).toBe('09.12.2026«Nicht inserieren» aufgehoben: auf mobile_de publiziert (Peter Keller)')
+  })
+
   it('is the Details tab\'s last block and not on another tab', async () => {
     const user = userEvent.setup()
     install(() => [INTAKE])
@@ -185,5 +213,49 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
 
     await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
     expect(await within(await card()).findByText('«Nicht inserieren» gewählt (Mia Muster)')).toBeInTheDocument()
+  })
+
+  // The publish withdraws a «Nicht inserieren» another user chose since this page read the car
+  // (the point shows only while this read has none): the clearing is the Verlauf's new entry.
+  it('reads the history again after publishing on AutoScout24 (the open point\'s step)', async () => {
+    const user = userEvent.setup()
+    let published = false
+    const cleared = entry('a-9', new Date().toISOString(), 'not_for_listing_cleared', 'u-1', 'Mia Muster', { channel: 'autoscout24' })
+    const backend = install(() => (published ? [INTAKE, cleared] : [INTAKE]))
+    renderPage()
+    await card()
+    const reads = backend.callsTo(/\/history$/, 'GET').length
+
+    published = true
+    await user.click(await screen.findByRole('button', { name: 'Auf AutoScout24 publizieren' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/publishing\/autoscout24\/publish$/, 'POST')).toHaveLength(1))
+    await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
+    expect(await within(await card()).findByText('«Nicht inserieren» aufgehoben: auf AutoScout24 publiziert (Mia Muster)')).toBeInTheDocument()
+  })
+
+  // On the page the website card (Publikation tab) and the Verlauf (Details tab) are never mounted
+  // together, and returning to Details reads the history afresh anyway; mounted side by side, only
+  // the card's own invalidation re-reads it (a write marks the cache stale without refetching).
+  it('reads the history again after publishing on the website (the website card\'s publish)', async () => {
+    const user = userEvent.setup()
+    let published = false
+    const cleared = entry('a-9', new Date().toISOString(), 'not_for_listing_cleared', 'u-1', 'Mia Muster', { channel: 'website' })
+    const backend = install(() => (published ? [INTAKE, cleared] : [INTAKE]))
+    renderWithProviders(
+      <>
+        <WebsiteListingCard stockItemId={ID} canPublish />
+        <CarHistory stockItemId={ID} locale="de-CH" />
+      </>,
+    )
+    await card()
+    const reads = backend.callsTo(/\/history$/, 'GET').length
+
+    published = true
+    await user.click(await screen.findByRole('button', { name: 'Auf die Website stellen' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/website-listing\/publish$/, 'POST')).toHaveLength(1))
+    await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
+    expect(await within(await card()).findByText('«Nicht inserieren» aufgehoben: auf der eigenen Website publiziert (Mia Muster)')).toBeInTheDocument()
   })
 })
