@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Alert, Button, Group, List, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core'
+import { Alert, Button, Group, List, Loader, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core'
 import { CircleAlert, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Badge, ChfInput, FormDialog, slate, typography } from '@nexotec/ui-kit'
@@ -398,7 +398,9 @@ export function BillingTab({
   if (loadError !== null) {
     return <RefusalAlert error={loadError} fallbackKey="serviceOrderBilling.loadError" onReload={() => void load()} />
   }
-  if (!billing) return null
+  // KAN-1365: while the billing loads, the order's loading state (as «Arbeit & Zeit» and «Verlauf»
+  // draw it), never an empty tab — on a slow line the advisor sees that something is coming.
+  if (!billing) return <Loader size="sm" />
 
   const editable = canWrite && !billing.readyForBilling
   const totals = billing.totals

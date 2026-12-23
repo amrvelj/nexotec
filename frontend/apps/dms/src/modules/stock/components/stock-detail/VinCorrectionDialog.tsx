@@ -9,6 +9,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { StockItemRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { isChassisNumber, normalisedVin, normalisedVinOrChassisNumber } from '../../../../utils/vin'
+import { stockItemWritten } from './stockItemWritten'
 
 /** The API's limit on the reason (`StockItemVinCorrectionRequest.reason`). */
 const REASON_MAX = 500
@@ -100,7 +101,7 @@ export function VinCorrectionDialog({ opened, onClose, item, initialVin = '', on
         ...idempotency.headers([path, body]),
       })
       idempotency.renew()
-      queryClient.setQueryData(['stock-item', item.id], updated)
+      stockItemWritten(queryClient, updated)
       // The same correction rewrote these two; whoever shows them reads again.
       const configurationId = updated.configurationId ?? item.configurationId
       const vehicleId = updated.vehicleId ?? item.vehicleId
