@@ -32,6 +32,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { formatDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { stockItemWritten } from './stockItemWritten'
 
 const DEFAULT_TAB = 'details'
 
@@ -128,7 +129,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     const updated = await api.patch<StockItemRead>(`/inventory/stock-items/${id}`, patch, {
       'If-Match': String(item.version),
     })
-    queryClient.setQueryData(['stock-item', id], updated)
+    stockItemWritten(queryClient, updated)
   }
 
   const reload = () => void itemQuery.refetch()
@@ -222,7 +223,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       ...purchaseKey.headers([path, data]),
     })
     purchaseKey.renew()
-    queryClient.setQueryData(['stock-item', id], updated)
+    stockItemWritten(queryClient, updated)
     // KAN-146: the booking posts the Einstandspreis to the Wagenbuch.
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })
   }
@@ -231,10 +232,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // its Wagenbuch gained the counter-entry. Its listings stay (KAN-1264), but
   // the Publikation tab reads them anew after a write that changed the car.
   const purchaseStornoed = (updated: StockItemRead) => {
-    queryClient.setQueryData(['stock-item', id], updated)
+    stockItemWritten(queryClient, updated)
     void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'ledger-entries'] })
-    void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'publishing'] })
-    void queryClient.invalidateQueries({ queryKey: ['stock-item', id, 'website-listing'] })
   }
 
   const recordCost = async (data: { category: LedgerCategory; amount: string; occurredAt: string; sourceRef: string }) => {
@@ -441,7 +440,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         opened={conditionOpen}
         onClose={() => setConditionOpen(false)}
         item={item}
-        onChanged={(updated) => queryClient.setQueryData(['stock-item', id], updated)}
+        onChanged={(updated) => stockItemWritten(queryClient, updated)}
       />
       {/* KAN-557 — the dialog updates the stock item's cache and re-reads the
           configuration and the vehicle-mdm record the correction rewrote. */}
