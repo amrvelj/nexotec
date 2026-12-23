@@ -102,7 +102,7 @@ def test_a_ready_used_car_meets_every_check(db_session):
             first_registration_date=dt.date(2021, 3, 1),
         ),
     )
-    add_media(db_session, item=item, url="https://example.com/photo1.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo1.jpg", actor_id=None)
 
     checks = marketplace_listing_checks(db_session, item, _AS24)
 

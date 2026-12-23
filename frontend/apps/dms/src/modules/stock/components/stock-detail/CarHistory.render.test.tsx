@@ -30,7 +30,7 @@ const CAR: StockItemRead = {
 const NONE = {
   intakeKind: null, purchaseDate: null, supplierLabel: null, costBasis: null, reason: null,
   fromCondition: null, toCondition: null, channel: null, fromVin: null, toVin: null, configurationLabel: null,
-  supplierIsVatRegistered: null, notionalInputTaxAmount: null,
+  supplierIsVatRegistered: null, notionalInputTaxAmount: null, fromPrice: null, toPrice: null, publishedOn: null, photoCount: null,
 }
 const entry = (id: string, occurredAt: string, kind: StockItemHistoryEntryRead['kind'], actor: string | null, label: string | null, params: Partial<StockItemHistoryEntryRead['params']> = {}): StockItemHistoryEntryRead => ({
   id, occurredAt, kind, actorId: actor, actorLabel: label, params: { ...NONE, ...params },
@@ -207,6 +207,107 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     } finally {
       await i18n.changeLanguage('de')
     }
+  })
+
+  // KAN-1265 PR 8b: the price, listing and photo writes; the board's words where it has them.
+  const WRITES = [
+    entry('c-1', '2026-12-01T09:00:00Z', 'sale_price_changed', 'u-marco', 'Marco Bernasconi', { toPrice: '19900.00', publishedOn: [] }),
+    entry('c-2', '2026-12-02T09:00:00Z', 'listing_published', 'u-anna', 'Anna Meier', { channel: 'autoscout24' }),
+    entry('c-3', '2026-12-03T09:00:00Z', 'sale_price_changed', 'u-marco', 'Marco Bernasconi', { fromPrice: '19900.00', toPrice: '18900.00', publishedOn: ['autoscout24'] }),
+    entry('c-4', '2026-12-04T09:00:00Z', 'listing_withdrawn', 'u-anna', 'Anna Meier', { channel: 'autoscout24' }),
+    entry('c-5', '2026-12-05T09:00:00Z', 'sale_price_changed', 'u-marco', 'Marco Bernasconi', { fromPrice: '18900.00', toPrice: '18500.00', publishedOn: [] }),
+    entry('c-6', '2026-12-06T09:00:00Z', 'website_listed', 'u-anna', 'Anna Meier'),
+    entry('c-7', '2026-12-07T09:00:00Z', 'website_unlisted', null, null),
+    entry('c-8', '2026-12-08T09:00:00Z', 'photos_added', 'u-peter', 'Peter Keller', { photoCount: 14 }),
+    entry('c-9', '2026-12-09T09:00:00Z', 'photos_added', 'u-peter', 'Peter Keller', { photoCount: 1 }),
+    entry('c-10', '2026-12-10T09:00:00Z', 'photos_removed', 'u-peter', 'Peter Keller', { photoCount: 3 }),
+    entry('c-11', '2026-12-11T09:00:00Z', 'photos_reordered', 'u-peter', 'Peter Keller', { photoCount: 2 }),
+  ]
+
+  it('words the price, the listings and the photos, a day\'s photos as one row with their count', async () => {
+    install(() => [INTAKE, ...WRITES])
+    renderPage()
+
+    expect(rows(await card()).slice(1)).toEqual([
+      "01.12.2026Verkaufspreis CHF 19'900.00 gesetzt (Marco Bernasconi)",
+      '02.12.2026Auf AutoScout24 publiziert (Anna Meier)',
+      "03.12.2026Verkaufspreis von CHF 19'900.00 auf CHF 18'900.00 geändert, Inserat aktualisiert (Marco Bernasconi)",
+      '04.12.2026Inserat auf AutoScout24 zurückgezogen (Anna Meier)',
+      "05.12.2026Verkaufspreis von CHF 18'900.00 auf CHF 18'500.00 geändert (Marco Bernasconi)",
+      '06.12.2026Auf der eigenen Website publiziert (Anna Meier)',
+      '07.12.2026Von der eigenen Website genommen (System)',
+      '08.12.202614 Fotos hinzugefügt (Peter Keller)',
+      '09.12.20261 Foto hinzugefügt (Peter Keller)',
+      '10.12.20263 Fotos entfernt (Peter Keller)',
+      '11.12.2026Fotos neu geordnet (Peter Keller)',
+    ])
+  })
+
+  it.each([
+    ['fr', [
+      "Prix de vente fixé à CHF 19'900.00 (Marco Bernasconi)",
+      'Publié sur AutoScout24 (Anna Meier)',
+      "Prix de vente modifié de CHF 19'900.00 à CHF 18'900.00, annonce mise à jour (Marco Bernasconi)",
+      "Annonce retirée d'AutoScout24 (Anna Meier)",
+      "Prix de vente modifié de CHF 18'900.00 à CHF 18'500.00 (Marco Bernasconi)",
+      "Publié sur le site web propre de l'entreprise (Anna Meier)",
+      "Retiré du site web propre de l'entreprise (Système)",
+      '14 photos ajoutées (Peter Keller)',
+      '1 photo ajoutée (Peter Keller)',
+      '3 photos supprimées (Peter Keller)',
+      'Photos réordonnées (Peter Keller)',
+    ]],
+    ['it', [
+      "Prezzo di vendita impostato a CHF 19'900.00 (Marco Bernasconi)",
+      'Pubblicato su AutoScout24 (Anna Meier)',
+      "Prezzo di vendita modificato da CHF 19'900.00 a CHF 18'900.00, annuncio aggiornato (Marco Bernasconi)",
+      'Annuncio ritirato da AutoScout24 (Anna Meier)',
+      "Prezzo di vendita modificato da CHF 18'900.00 a CHF 18'500.00 (Marco Bernasconi)",
+      "Pubblicato sul sito web proprio dell'azienda (Anna Meier)",
+      "Tolto dal sito web proprio dell'azienda (Sistema)",
+      '14 foto aggiunte (Peter Keller)',
+      '1 foto aggiunta (Peter Keller)',
+      '3 foto rimosse (Peter Keller)',
+      'Foto riordinate (Peter Keller)',
+    ]],
+    ['en', [
+      "Selling price set to CHF 19'900.00 (Marco Bernasconi)",
+      'Published on AutoScout24 (Anna Meier)',
+      "Selling price changed from CHF 19'900.00 to CHF 18'900.00, listing updated (Marco Bernasconi)",
+      'Listing withdrawn from AutoScout24 (Anna Meier)',
+      "Selling price changed from CHF 18'900.00 to CHF 18'500.00 (Marco Bernasconi)",
+      "Published on the business's own website (Anna Meier)",
+      "Taken off the business's own website (System)",
+      '14 photos added (Peter Keller)',
+      '1 photo added (Peter Keller)',
+      '3 photos removed (Peter Keller)',
+      'Photos reordered (Peter Keller)',
+    ]],
+  ])('words the price, listing and photo entries in %s too', async (language, sentences) => {
+    install(() => [INTAKE, ...WRITES])
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    try {
+      renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
+      const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
+      expect([...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))).toEqual(sentences)
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
+  it('names another marketplace by its code', async () => {
+    install(() => [
+      INTAKE,
+      entry('c-1', '2026-12-02T09:00:00Z', 'listing_published', 'u-anna', 'Anna Meier', { channel: 'mobile_de' }),
+      entry('c-2', '2026-12-03T09:00:00Z', 'listing_withdrawn', 'u-anna', 'Anna Meier', { channel: 'mobile_de' }),
+    ])
+    renderPage()
+
+    expect(rows(await card()).slice(1)).toEqual([
+      '02.12.2026Auf mobile_de publiziert (Anna Meier)',
+      '03.12.2026Inserat auf mobile_de zurückgezogen (Anna Meier)',
+    ])
   })
 
   it('leaves the cost basis out of the purchase sentence when it is withheld', async () => {

@@ -45,5 +45,33 @@
   "vehicleMerged": {
     "head": "Fiche véhicule fusionnée",
     "withVin": "Fiche véhicule fusionnée, VIN {{vin}}"
+  },
+  "salePrice": {
+    "set": "Prix de vente fixé à {{to}}",
+    "changed": "Prix de vente modifié de {{from}} à {{to}}",
+    "listingUpdated": "{{text}}, annonce mise à jour"
+  },
+  "listing": {
+    "published": {
+      "autoscout24": "Publié sur AutoScout24",
+      "other": "Publié sur {{channel}}"
+    },
+    "withdrawn": {
+      "autoscout24": "Annonce retirée d'AutoScout24",
+      "other": "Annonce retirée de {{channel}}"
+    }
+  },
+  "website": {
+    "listed": "Publié sur le site web propre de l'entreprise",
+    "unlisted": "Retiré du site web propre de l'entreprise"
+  },
+  "photos": {
+    "added_one": "{{count, number}} photo ajoutée",
+    "added_many": "{{count, number}} photos ajoutées",
+    "added_other": "{{count, number}} photos ajoutées",
+    "removed_one": "{{count, number}} photo supprimée",
+    "removed_many": "{{count, number}} photos supprimées",
+    "removed_other": "{{count, number}} photos supprimées",
+    "reordered": "Photos réordonnées"
   }
 }

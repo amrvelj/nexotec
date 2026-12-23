@@ -82,7 +82,7 @@ def _item(db, tenant_id, *, vin: str, configuration_id: uuid.UUID | None, label:
         ),
         actor_id=uuid.uuid4(),
     )
-    add_media(db, item=item, url="https://example.com/a.jpg")
+    add_media(db, item=item, url="https://example.com/a.jpg", actor_id=None)
     return item
 
 

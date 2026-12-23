@@ -77,7 +77,7 @@ def test_an_ordered_car_not_yet_bought_is_published_once_its_conditions_are_met(
         data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=10),
         actor_id=uuid.uuid4(),
     )
-    add_media(db_session, item=item, url="https://example.com/photo1.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo1.jpg", actor_id=None)
     assert compute_blocking_conditions(db_session, item) == []
 
     row = publish(db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24, actor_id=uuid.uuid4())
@@ -115,7 +115,7 @@ def test_publish_refused_while_blocking_conditions_remain(db_session):
 def test_publish_succeeds_once_every_condition_clears(db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
-    add_media(db_session, item=item, url="https://example.com/photo1.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo1.jpg", actor_id=None)
 
     row = publish(db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24, actor_id=uuid.uuid4())
     assert row.state == PublishingState.PUBLISHED
@@ -125,7 +125,7 @@ def test_publish_succeeds_once_every_condition_clears(db_session):
 def test_unpublish_requires_explicit_confirm(db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
-    add_media(db_session, item=item, url="https://example.com/photo1.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo1.jpg", actor_id=None)
     publish(db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24, actor_id=uuid.uuid4())
 
     with pytest.raises(BadRequestError):
@@ -138,8 +138,8 @@ def test_unpublish_requires_explicit_confirm(db_session):
 def test_media_position_1_is_the_main_image_no_is_main_column_exists(db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
-    first = add_media(db_session, item=item, url="https://example.com/1.jpg")
-    add_media(db_session, item=item, url="https://example.com/2.jpg")
+    first = add_media(db_session, item=item, url="https://example.com/1.jpg", actor_id=None)
+    add_media(db_session, item=item, url="https://example.com/2.jpg", actor_id=None)
 
     assert first.position == 1
     assert not hasattr(StockItemMedia, "is_main")
@@ -148,10 +148,10 @@ def test_media_position_1_is_the_main_image_no_is_main_column_exists(db_session)
 def test_reorder_media_changes_the_main_image(db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
-    first = add_media(db_session, item=item, url="https://example.com/1.jpg")
-    second = add_media(db_session, item=item, url="https://example.com/2.jpg")
+    first = add_media(db_session, item=item, url="https://example.com/1.jpg", actor_id=None)
+    second = add_media(db_session, item=item, url="https://example.com/2.jpg", actor_id=None)
 
-    reordered = reorder_media(db_session, item=item, ordered_media_ids=[second.id, first.id])
+    reordered = reorder_media(db_session, item=item, ordered_media_ids=[second.id, first.id], actor_id=None)
     assert reordered[0].id == second.id
     assert reordered[0].position == 1
     assert reordered[1].id == first.id
@@ -162,20 +162,20 @@ def test_max_sixteen_images_enforced(db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
     for i in range(16):
-        add_media(db_session, item=item, url=f"https://example.com/{i}.jpg")
+        add_media(db_session, item=item, url=f"https://example.com/{i}.jpg", actor_id=None)
 
     with pytest.raises(ConflictError):
-        add_media(db_session, item=item, url="https://example.com/one-too-many.jpg")
+        add_media(db_session, item=item, url="https://example.com/one-too-many.jpg", actor_id=None)
 
 
 def test_remove_media_closes_the_position_gap(db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
-    first = add_media(db_session, item=item, url="https://example.com/1.jpg")
-    second = add_media(db_session, item=item, url="https://example.com/2.jpg")
-    third = add_media(db_session, item=item, url="https://example.com/3.jpg")
+    first = add_media(db_session, item=item, url="https://example.com/1.jpg", actor_id=None)
+    second = add_media(db_session, item=item, url="https://example.com/2.jpg", actor_id=None)
+    third = add_media(db_session, item=item, url="https://example.com/3.jpg", actor_id=None)
 
-    remove_media(db_session, item=item, media_id=second.id)
+    remove_media(db_session, item=item, media_id=second.id, actor_id=None)
 
     remaining = list_media(db_session, tenant_id=tenant_id, stock_item_id=item.id)
     assert [m.id for m in remaining] == [first.id, third.id]
@@ -189,7 +189,7 @@ def test_one_image_too_many_via_api_names_its_reason(client, db_session):
     tenant_id = uuid.uuid4()
     item = _make_ready_item(db_session, tenant_id)
     for i in range(16):
-        add_media(db_session, item=item, url=f"https://example.com/{i}.jpg")
+        add_media(db_session, item=item, url=f"https://example.com/{i}.jpg", actor_id=None)
     token = create_access_token(
         user_id=uuid.uuid4(),
         tenant_id=tenant_id,

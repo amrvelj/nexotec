@@ -45,5 +45,31 @@
   "vehicleMerged": {
     "head": "Vehicle record merged",
     "withVin": "Vehicle record merged, VIN {{vin}}"
+  },
+  "salePrice": {
+    "set": "Selling price set to {{to}}",
+    "changed": "Selling price changed from {{from}} to {{to}}",
+    "listingUpdated": "{{text}}, listing updated"
+  },
+  "listing": {
+    "published": {
+      "autoscout24": "Published on AutoScout24",
+      "other": "Published on {{channel}}"
+    },
+    "withdrawn": {
+      "autoscout24": "Listing withdrawn from AutoScout24",
+      "other": "Listing withdrawn from {{channel}}"
+    }
+  },
+  "website": {
+    "listed": "Published on the business's own website",
+    "unlisted": "Taken off the business's own website"
+  },
+  "photos": {
+    "added_one": "{{count, number}} photo added",
+    "added_other": "{{count, number}} photos added",
+    "removed_one": "{{count, number}} photo removed",
+    "removed_other": "{{count, number}} photos removed",
+    "reordered": "Photos reordered"
   }
 }

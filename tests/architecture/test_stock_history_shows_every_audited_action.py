@@ -6,7 +6,7 @@ its reason; a new audited write fails this test until it is worded or excluded.
 The scan reads `app/inventory`'s source for `record_audit_event(...)` calls. An `action` passed
 through a parameter of the enclosing function (`not_for_listing._clear`) is followed to that
 function's calls in the same module; anything the scan cannot read to a literal fails by name, so
-an indirection never hides a write.
+an indirection never hides a write (by keyword or by position).
 """
 
 from __future__ import annotations
@@ -33,6 +33,17 @@ def _callee(node: ast.Call) -> str | None:
 
 def _keyword(node: ast.Call, name: str) -> ast.expr | None:
     return next((kw.value for kw in node.keywords if kw.arg == name), None)
+
+
+def _argument(node: ast.Call, fn: ast.FunctionDef | ast.AsyncFunctionDef, name: str) -> ast.expr | None:
+    """The argument `node` (a call of `fn`) passes for `fn`'s parameter `name`, by keyword or position."""
+
+    passed = _keyword(node, name)
+    if passed is not None:
+        return passed
+    positional = [a.arg for a in (*fn.args.posonlyargs, *fn.args.args)]
+    index = positional.index(name) if name in positional else len(node.args)
+    return node.args[index] if index < len(node.args) else None
 
 
 def _enclosing(tree: ast.Module) -> dict[ast.AST, ast.FunctionDef | ast.AsyncFunctionDef]:
@@ -68,11 +79,11 @@ def audited_stock_item_actions() -> tuple[dict[str, list[str]], list[str]]:
                 found.setdefault(action.value, []).append(where)
                 continue
             fn = owner.get(call)
-            params = {a.arg for a in (*fn.args.args, *fn.args.kwonlyargs)} if fn is not None else set()
+            params = {a.arg for a in (*fn.args.posonlyargs, *fn.args.args, *fn.args.kwonlyargs)} if fn else set()
             if not (isinstance(action, ast.Name) and fn is not None and action.id in params):
                 unreadable.append(f"{where}: action is neither a literal nor a parameter of its function")
                 continue
-            passed = [_keyword(c, action.id) for c in calls if _callee(c) == fn.name]
+            passed = [_argument(c, fn, action.id) for c in calls if _callee(c) == fn.name]
             if not passed or not all(isinstance(v, ast.Constant) and isinstance(v.value, str) for v in passed):
                 unreadable.append(f"{where}: {fn.name}() is not always called with a literal {action.id}")
                 continue

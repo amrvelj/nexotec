@@ -15,6 +15,7 @@ from sqlalchemy import Select, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import BadRequestError, ConflictError
 from app.core.outbox import publish as publish_event
@@ -203,10 +204,13 @@ def publish(
         )
 
     row = get_or_create_publishing(db, item, channel)
+    was_published = row.state == PublishingState.PUBLISHED
     row.state = PublishingState.PUBLISHED
     row.last_published_at = utcnow()
     row.updated_by = actor_id
     row.version += 1
+    if not was_published:  # KAN-1265 PR 8b: the Verlauf's «Auf AutoScout24 publiziert»; a re-send is no change
+        _audit(db, item, "listing_published", actor_id, after={"channel": channel.value})
     # KAN-1265 PR 6 (Anto, 22.12.2026): publishing withdraws «Nicht inserieren», audited, here.
     not_for_listing.clear_by_publishing(db, item=item, channel=channel.value, actor_id=actor_id)
     db.flush()
@@ -292,10 +296,13 @@ def record_unpublished(
     offboarding withdrawal (`services/listing_withdrawal.py`, KAN-218) share it."""
 
     row = get_or_create_publishing(db, item, channel)
+    was_published = row.state == PublishingState.PUBLISHED
     row.state = PublishingState.NOT_PUBLISHED
     row.updated_by = actor_id
     row.version += 1
     db.flush()
+    if was_published:  # KAN-1265 PR 8b: «Inserat … zurückgezogen»; the offboarding's has no user
+        _audit(db, item, "listing_withdrawn", actor_id, after={"channel": channel.value})
 
     publish_event(
         db,
@@ -314,7 +321,19 @@ def list_media(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -
     )
 
 
-def add_media(db: Session, *, item: StockItem, url: str) -> StockItemMedia:
+def _audit(
+    db: Session, item: StockItem, action: str, actor_id: uuid.UUID | None, *,
+    before: dict[str, object] | None = None, after: dict[str, object] | None = None,
+) -> None:
+    """KAN-1265 PR 8b: a listing or photo write as the car's «Verlauf» shows it, in the write's transaction."""
+
+    record_audit_event(
+        db, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id, action=action,
+        actor_id=actor_id, before=before, after=after,
+    )
+
+
+def add_media(db: Session, *, item: StockItem, url: str, actor_id: uuid.UUID | None) -> StockItemMedia:
     existing = list_media(db, tenant_id=item.tenant_id, stock_item_id=item.id)
     if len(existing) >= 1 + MAX_ADDITIONAL_MEDIA:
         raise ConflictError(
@@ -324,6 +343,8 @@ def add_media(db: Session, *, item: StockItem, url: str) -> StockItemMedia:
     next_position = len(existing) + 1
     media = StockItemMedia(tenant_id=item.tenant_id, stock_item_id=item.id, position=next_position, url=url)
     db.add(media)
+    db.flush()
+    _audit(db, item, "photos_added", actor_id, after={"mediaId": str(media.id), "position": next_position})
     website_listing.restate_if_listed(db, item)  # KAN-225: the website shows the photos
     _state_media_changed(db, item)  # KAN-957: so does each marketplace feed
     db.commit()
@@ -331,7 +352,9 @@ def add_media(db: Session, *, item: StockItem, url: str) -> StockItemMedia:
     return media
 
 
-def reorder_media(db: Session, *, item: StockItem, ordered_media_ids: list[uuid.UUID]) -> list[StockItemMedia]:
+def reorder_media(
+    db: Session, *, item: StockItem, ordered_media_ids: list[uuid.UUID], actor_id: uuid.UUID | None
+) -> list[StockItemMedia]:
     """Picture order IS the product — main image is simply position 1.
     Reassigns 1..N in the given order; every existing media row must be
     named exactly once."""
@@ -339,6 +362,12 @@ def reorder_media(db: Session, *, item: StockItem, ordered_media_ids: list[uuid.
     existing = {m.id: m for m in list_media(db, tenant_id=item.tenant_id, stock_item_id=item.id)}
     if set(existing.keys()) != set(ordered_media_ids):
         raise BadRequestError("ordered_media_ids must name every existing image exactly once.")
+    previous_order = [str(media_id) for media_id in existing]  # list_media's order: by position
+    if previous_order != [str(media_id) for media_id in ordered_media_ids]:
+        _audit(
+            db, item, "photos_reordered", actor_id,
+            before={"mediaIds": previous_order}, after={"mediaIds": [str(media_id) for media_id in ordered_media_ids]},
+        )
 
     # Two-pass reassignment avoids a transient unique(stock_item_id,
     # position) collision when the new order isn't a pure rotation.
@@ -353,13 +382,14 @@ def reorder_media(db: Session, *, item: StockItem, ordered_media_ids: list[uuid.
     return list_media(db, tenant_id=item.tenant_id, stock_item_id=item.id)
 
 
-def remove_media(db: Session, *, item: StockItem, media_id: uuid.UUID) -> None:
+def remove_media(db: Session, *, item: StockItem, media_id: uuid.UUID, actor_id: uuid.UUID | None) -> None:
     media = db.get(StockItemMedia, media_id)
     if media is None or media.stock_item_id != item.id:
         return
     removed_position = media.position
     db.delete(media)
     db.flush()
+    _audit(db, item, "photos_removed", actor_id, before={"mediaId": str(media_id), "position": removed_position})
     # Close the gap so positions stay a dense 1..N sequence.
     for m in list_media(db, tenant_id=item.tenant_id, stock_item_id=item.id):
         if m.position > removed_position:

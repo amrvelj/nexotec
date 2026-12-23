@@ -99,6 +99,38 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     }
     case 'vehicle_merged':
       return sentence(t, entry, p.toVin ? t(`${K}.vehicleMerged.withVin`, { vin: p.toVin }) : t(`${K}.vehicleMerged.head`))
+    // KAN-1265 PR 8b: the board's own words for the price and AutoScout24, Anto's for the rest.
+    case 'sale_price_changed': {
+      const to = p.toPrice != null ? formatCurrencyChf(p.toPrice) : '—'
+      const text =
+        p.fromPrice == null
+          ? t(`${K}.salePrice.set`, { to })
+          : t(`${K}.salePrice.changed`, { from: formatCurrencyChf(p.fromPrice), to })
+      // The car was on AutoScout24 then: its listing took the new price.
+      return sentence(t, entry, p.publishedOn?.includes('autoscout24') ? t(`${K}.salePrice.listingUpdated`, { text }) : text)
+    }
+    case 'listing_published':
+    case 'listing_withdrawn': {
+      const which = entry.kind === 'listing_published' ? 'published' : 'withdrawn'
+      return sentence(
+        t,
+        entry,
+        p.channel === 'autoscout24' || p.channel == null
+          ? t(`${K}.listing.${which}.autoscout24`)
+          : t(`${K}.listing.${which}.other`, { channel: p.channel }),
+      )
+    }
+    case 'website_listed':
+      return sentence(t, entry, t(`${K}.website.listed`))
+    case 'website_unlisted':
+      return sentence(t, entry, t(`${K}.website.unlisted`))
+    // A day's photo writes of one user come folded, with their count (the server's fold).
+    case 'photos_added':
+      return sentence(t, entry, t(`${K}.photos.added`, { count: p.photoCount ?? 1 }))
+    case 'photos_removed':
+      return sentence(t, entry, t(`${K}.photos.removed`, { count: p.photoCount ?? 1 }))
+    case 'photos_reordered':
+      return sentence(t, entry, t(`${K}.photos.reordered`))
   }
 }
 
