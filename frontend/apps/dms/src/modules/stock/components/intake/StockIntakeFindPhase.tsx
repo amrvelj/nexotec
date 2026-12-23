@@ -58,6 +58,11 @@ export function StockIntakeFindPhase({
   // a whole identifier of a car the Betrieb holds. A text too short to search is asked as typed.
   const gate: IdentificationGate =
     text.length < INTAKE_SEARCH_MIN_LENGTH ? 'go' : search.settled && search.term === text ? (search.namedCarIsHeld ? 'refuse' : 'go') : 'wait'
+  // A new configuration takes the whole VIN in the field with it (by hand or from the catalogue),
+  // so neither is offered while that text names a car the Betrieb holds — only its amber card —
+  // nor while our own data has not yet answered for a whole VIN; both return as the text changes
+  // or the answer is «not held». They stay mounted, so the catalogue keeps what was chosen in it.
+  const noNewConfiguration = mode === 'record' && (gate === 'refuse' || (gate === 'wait' && normalisedVin(query) !== null))
 
   const pickKind = (next: Mode) => {
     if (next === mode) return
@@ -133,18 +138,20 @@ export function StockIntakeFindPhase({
         />
       )}
 
-      {startManual && (
-        <Group>
-          <Button variant="light" leftSection={<PencilRuler size={16} />} onClick={startManual}>
-            {t('configurator.find.manual')}
-          </Button>
-        </Group>
-      )}
+      <div data-testid="stock-intake-new-configuration" style={{ display: noNewConfiguration ? 'none' : 'contents' }}>
+        {startManual && (
+          <Group>
+            <Button variant="light" leftSection={<PencilRuler size={16} />} onClick={startManual}>
+              {t('configurator.find.manual')}
+            </Button>
+          </Group>
+        )}
 
-      <Text fw={600} size="sm">
-        {t('configurator.find.browse')}
-      </Text>
-      <CatalogueBrowseGrid mode={mode} onSelectVariant={startFromVariant} />
+        <Text fw={600} size="sm">
+          {t('configurator.find.browse')}
+        </Text>
+        <CatalogueBrowseGrid mode={mode} onSelectVariant={startFromVariant} />
+      </div>
 
       <StickyActionFooter
         exitAction={
@@ -189,12 +196,10 @@ function IntakeHits({
   if (count === 0) {
     if (answered) return null
     return (
-      <div
-        role="status"
-        style={{ ...CARD, border: `1px solid ${semantic.warning.border}`, background: semantic.warning.surface, color: semantic.warning.ink, fontSize: typography.body.size }}
-      >
+      // Plain words, never the warning's amber: that is for the very car named (answer 11).
+      <Text role="status" size="sm" c="dimmed">
         {t('stockIntake.search.noHits')}
-      </div>
+      </Text>
     )
   }
   const picked = normalisedVin(query)

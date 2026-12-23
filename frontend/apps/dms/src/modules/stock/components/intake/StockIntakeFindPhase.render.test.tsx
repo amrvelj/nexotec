@@ -282,6 +282,11 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     expect(await within(overlay).findByRole('status')).toHaveTextContent(
       'Bei uns nichts gefunden. Mit der ganzen VIN, der Stammnummer oder dem Kontrollschild fragen wir auto-i-dat.',
     )
+    // Plain muted words, never the warning's amber surface: that is for the very car named.
+    const nothing = within(overlay).getByRole('status')
+    expect(nothing.getAttribute('style') ?? '').not.toMatch(/background|border/)
+    expect(nothing).toHaveStyle({ color: 'var(--mantine-color-dimmed)' })
+    expect(within(overlay).queryByTestId('stock-intake-held')).not.toBeInTheDocument()
     expect(within(overlay).queryByRole('list', { name: 'Treffer' })).not.toBeInTheDocument()
     expect(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') })).toBeInTheDocument()
     expect(identifications()).toHaveLength(0)
@@ -377,5 +382,52 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     await waitFor(() => expect(identifications()).toHaveLength(1))
     await wait(700)
     expect(identifications()).toHaveLength(1)
+  })
+
+  // Review 2 of KAN-1263: a new configuration takes the whole VIN in the field with it, so a held
+  // car's VIN must not reach one by hand or through the catalogue either.
+  it('with a held car named, neither «Manuell konfigurieren» nor the catalogue is offered; both return once the text changes', async () => {
+    const user = userEvent.setup()
+    install({ heldByIdentifier: (q) => (q === MAZDA_VIN ? [MAZDA_HELD] : []) })
+    const { overlay, field } = await openOccasion(user)
+    const manual = () => within(overlay).queryByRole('button', { name: i18n.t('configurator.find.manual') })
+    const catalogue = () => within(overlay).getByText(i18n.t('configurator.find.browse'))
+    expect(manual()).toBeInTheDocument()
+    expect(catalogue()).toBeVisible()
+
+    await user.type(field, MAZDA_VIN)
+    expect(await within(overlay).findByTestId('stock-intake-held')).toBeInTheDocument()
+    expect(manual()).not.toBeInTheDocument()
+    expect(catalogue()).not.toBeVisible()
+    expect(within(overlay).getByTestId('stock-intake-new-configuration')).not.toBeVisible()
+
+    await user.type(field, '{Backspace}')
+    await waitFor(() => expect(manual()).toBeInTheDocument())
+    expect(catalogue()).toBeVisible()
+    await waitFor(() => expect(within(overlay).queryByTestId('stock-intake-held')).not.toBeInTheDocument())
+  })
+
+  it('a whole VIN is offered no new configuration before our own data answered, held or not', async () => {
+    const user = userEvent.setup()
+    install({ heldByIdentifier: (q) => (q === MAZDA_VIN ? [MAZDA_HELD] : []) })
+    const { overlay, field } = await openOccasion(user)
+
+    await user.type(field, MAZDA_VIN)
+    // At once, inside the search's pause: the answer is not in yet.
+    expect(within(overlay).queryByTestId('stock-intake-held')).not.toBeInTheDocument()
+    expect(within(overlay).queryByRole('button', { name: i18n.t('configurator.find.manual') })).not.toBeInTheDocument()
+    expect(within(overlay).getByText(i18n.t('configurator.find.browse'))).not.toBeVisible()
+  })
+
+  it('a whole VIN the Betrieb does not hold still rides into a configuration by hand', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install()
+    const { overlay, field } = await openOccasion(user)
+
+    await user.type(field, MAZDA_VIN)
+    await waitFor(() => expect(identifications()).toHaveLength(1))
+    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.find.manual') }))
+    expect(await within(overlay).findByDisplayValue(MAZDA_VIN)).toBeInTheDocument()
+    expect(within(overlay).queryByLabelText(i18n.t('stockIntake.search.label'), { exact: false })).not.toBeInTheDocument()
   })
 })

@@ -4,8 +4,7 @@
 // rules of their own: the server still decides.
 import { todayLocalIsoDate } from '../../utils/format'
 
-/** The server's bounds. */
-export const MAX_PREVIOUS_OWNERS = 99
+/** The server's bound. */
 export const MAX_INTERNAL_NOTE_LENGTH = 1000
 
 /** «Letzte MFK» is recorded once it has happened: a day after today (where the user sits) is refused. */
