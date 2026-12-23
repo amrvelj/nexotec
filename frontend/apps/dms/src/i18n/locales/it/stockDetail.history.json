@@ -49,7 +49,8 @@
   "salePrice": {
     "set": "Prezzo di vendita impostato a {{to}}",
     "changed": "Prezzo di vendita modificato da {{from}} a {{to}}",
-    "listingUpdated": "{{text}}, annuncio aggiornato"
+    "listingUpdated": "{{text}}, annuncio aggiornato",
+    "removed": "Prezzo di vendita di {{from}} rimosso"
   },
   "listing": {
     "published": {

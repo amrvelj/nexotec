@@ -298,6 +298,30 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     }
   })
 
+  // Anto, 23.12.2026: a cleared price reads «Verkaufspreis CHF {alt} entfernt». A car on AutoScout24 has its
+  // listing re-sent by the clear too (the feed falls back to the list price), so the board's clause follows.
+  it.each([
+    ['de', "Verkaufspreis CHF 18'900.00 entfernt (Marco Bernasconi)", "Verkaufspreis CHF 18'900.00 entfernt, Inserat aktualisiert (Marco Bernasconi)"],
+    ['fr', "Prix de vente de CHF 18'900.00 supprimé (Marco Bernasconi)", "Prix de vente de CHF 18'900.00 supprimé, annonce mise à jour (Marco Bernasconi)"],
+    ['it', "Prezzo di vendita di CHF 18'900.00 rimosso (Marco Bernasconi)", "Prezzo di vendita di CHF 18'900.00 rimosso, annuncio aggiornato (Marco Bernasconi)"],
+    ['en', "Selling price of CHF 18'900.00 removed (Marco Bernasconi)", "Selling price of CHF 18'900.00 removed, listing updated (Marco Bernasconi)"],
+  ])('words a cleared price in %s', async (language, cleared, clearedListed) => {
+    install(() => [
+      INTAKE,
+      entry('c-1', '2026-12-05T09:00:00Z', 'sale_price_changed', 'u-marco', 'Marco Bernasconi', { fromPrice: '18900.00', publishedOn: [] }),
+      entry('c-2', '2026-12-06T09:00:00Z', 'sale_price_changed', 'u-marco', 'Marco Bernasconi', { fromPrice: '18900.00', publishedOn: ['autoscout24'] }),
+    ])
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    try {
+      renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
+      const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
+      expect([...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))).toEqual([cleared, clearedListed])
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
   it('names another marketplace by its code', async () => {
     install(() => [
       INTAKE,

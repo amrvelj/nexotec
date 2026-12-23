@@ -49,7 +49,8 @@
   "salePrice": {
     "set": "Selling price set to {{to}}",
     "changed": "Selling price changed from {{from}} to {{to}}",
-    "listingUpdated": "{{text}}, listing updated"
+    "listingUpdated": "{{text}}, listing updated",
+    "removed": "Selling price of {{from}} removed"
   },
   "listing": {
     "published": {

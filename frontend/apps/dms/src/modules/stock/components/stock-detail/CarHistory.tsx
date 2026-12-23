@@ -101,12 +101,17 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
       return sentence(t, entry, p.toVin ? t(`${K}.vehicleMerged.withVin`, { vin: p.toVin }) : t(`${K}.vehicleMerged.head`))
     // KAN-1265 PR 8b: the board's own words for the price and AutoScout24, Anto's for the rest.
     case 'sale_price_changed': {
-      const to = p.toPrice != null ? formatCurrencyChf(p.toPrice) : '—'
+      const from = p.fromPrice != null ? formatCurrencyChf(p.fromPrice) : null
+      const to = p.toPrice != null ? formatCurrencyChf(p.toPrice) : null
+      // Anto, 23.12.2026: a cleared price reads «Verkaufspreis CHF {alt} entfernt».
       const text =
-        p.fromPrice == null
-          ? t(`${K}.salePrice.set`, { to })
-          : t(`${K}.salePrice.changed`, { from: formatCurrencyChf(p.fromPrice), to })
-      // The car was on AutoScout24 then: its listing took the new price.
+        to == null
+          ? t(`${K}.salePrice.removed`, { from: from ?? '—' })
+          : from == null
+            ? t(`${K}.salePrice.set`, { to })
+            : t(`${K}.salePrice.changed`, { from, to })
+      // The car was on AutoScout24 then: its listing was re-sent with the change (a cleared price
+      // too — the feed falls back to the list price).
       return sentence(t, entry, p.publishedOn?.includes('autoscout24') ? t(`${K}.salePrice.listingUpdated`, { text }) : text)
     }
     case 'listing_published':

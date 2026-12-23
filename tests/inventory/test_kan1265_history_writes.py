@@ -71,16 +71,19 @@ def test_a_sale_price_change_over_the_patch_is_audited_with_the_user_and_both_pr
     _patch(client, headers, item_id, effectivePrice="19900.00")
     _patch(client, headers, item_id, effectivePrice="18900.00")
     _patch(client, headers, item_id, effectivePrice="18900.00", exteriorColour="Blau")  # the price as it stands
+    _patch(client, headers, item_id, effectivePrice=None)  # cleared: «Verkaufspreis CHF … entfernt»
 
     rows = _rows(engine, item_id, "sale_price_changed")
     assert [(r.actor_id, r.before, r.after) for r in rows] == [
         (marco, {"effectivePrice": None}, {"effectivePrice": "19900.00", "publishedOn": []}),
         (marco, {"effectivePrice": "19900.00"}, {"effectivePrice": "18900.00", "publishedOn": []}),
+        (marco, {"effectivePrice": "18900.00"}, {"effectivePrice": None, "publishedOn": []}),
     ]
     entries = [e for e in _history(client, headers, item_id) if e["kind"] == "sale_price_changed"]
     assert [(e["params"]["fromPrice"], e["params"]["toPrice"], e["params"]["publishedOn"]) for e in entries] == [
         (None, "19900.00", []),
         ("19900.00", "18900.00", []),
+        ("18900.00", None, []),
     ]
     assert {e["actorLabel"] for e in entries} == {"Marco Bernasconi"}
 
