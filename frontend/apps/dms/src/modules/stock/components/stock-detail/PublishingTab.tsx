@@ -9,6 +9,7 @@ import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { ChannelPublishCard } from './ChannelPublishCard'
 import { ListingTextSuggestion } from './ListingTextSuggestion'
 import { WebsiteListingCard } from './WebsiteListingCard'
+import { stockItemHistoryChanged } from './stockItemWritten'
 import { useChannelPublishing } from './useChannelPublishing'
 import type { BlockingCondition, EquipmentRead, MarketplaceChannel, MediaRead, PublishingRead } from '../../../../api/types'
 import { useDealSaveQueue, type DealSaveQueue } from '../../../../shared/useSaveQueue'
@@ -170,6 +171,7 @@ export function PublishingTab({ stockItemId, locale, canPublish = true, identity
       await write()
       mediaKey.renew()
       void invalidateMedia()
+      stockItemHistoryChanged(queryClient, stockItemId) // KAN-1265 PR 8b: each photo write is an entry
     } catch (err) {
       setMediaError(apiRefusalText(t, err, fallbackKey))
     }

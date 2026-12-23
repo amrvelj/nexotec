@@ -5,6 +5,7 @@ import { api } from '../../../../api/client'
 import type { StockItemHistoryEntryRead, StockItemHistoryRead } from '../../../../api/types'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
 import { translatedStockConditionLabel } from '../../stockOptions'
+import { stockItemHistoryKey } from './stockItemWritten'
 
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
@@ -12,8 +13,6 @@ const K = 'stockDetail.history'
 // The channels a publish clears «Nicht inserieren» on, each worded as it reads mid-sentence
 // («auf der eigenen Website publiziert»); another code keeps its name.
 const CLEARED_ON = new Set(['autoscout24', 'website'])
-
-const carHistoryKey = (stockItemId: string) => ['stock-item', stockItemId, 'history'] as const
 
 function who(t: Translate, entry: StockItemHistoryEntryRead): string {
   if (entry.actorId == null) return t(`${K}.system`)
@@ -106,15 +105,12 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     case 'sale_price_changed': {
       const from = p.fromPrice != null ? formatCurrencyChf(p.fromPrice) : null
       const to = p.toPrice != null ? formatCurrencyChf(p.toPrice) : null
-      // Anto, 23.12.2026: a cleared price reads «Verkaufspreis CHF {alt} entfernt».
-      const text =
-        to == null
-          ? t(`${K}.salePrice.removed`, { from: from ?? '—' })
-          : from == null
-            ? t(`${K}.salePrice.set`, { to })
-            : t(`${K}.salePrice.changed`, { from, to })
-      // The car was on AutoScout24 then: its listing was re-sent with the change (a cleared price
-      // too — the feed falls back to the list price).
+      // Anto, 23.12.2026: a cleared price reads «Verkaufspreis CHF {alt} entfernt», exactly.
+      if (to == null) return sentence(t, entry, t(`${K}.salePrice.removed`, { from: from ?? '—' }))
+      if (from == null) return sentence(t, entry, t(`${K}.salePrice.set`, { to }))
+      const text = t(`${K}.salePrice.changed`, { from, to })
+      // The board's «, Inserat aktualisiert» goes with «… geändert» only: the car was on AutoScout24 then,
+      // and its listing was re-sent with the change.
       return sentence(t, entry, p.publishedOn?.includes('autoscout24') ? t(`${K}.salePrice.listingUpdated`, { text }) : text)
     }
     case 'listing_published':
@@ -158,7 +154,7 @@ export interface CarHistoryProps {
 export function CarHistory({ stockItemId, locale }: CarHistoryProps) {
   const { t } = useTranslation()
   const query = useQuery({
-    queryKey: carHistoryKey(stockItemId),
+    queryKey: stockItemHistoryKey(stockItemId),
     queryFn: () => api.get<StockItemHistoryRead>(`/inventory/stock-items/${stockItemId}/history`),
   })
   const entries = query.data?.items ?? []

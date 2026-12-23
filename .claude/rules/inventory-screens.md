@@ -97,10 +97,10 @@ paths:
   overlay shows none of it.
 - **«Verlauf» (KAN-1265 PR 7–8, ADR-411; Anto, 23.12.2026: every entry, oldest first, no backfill):** `GET …/stock-items/{id}/history`
   (`services/stock_history.py`) reads Stock's records: the intake, then the audit kinds `SHOWN` names, any other
-  `EXCLUDED` with why; all written by `services/stock_item_audit.py` (its enum; `test_stock_history_shows_every_audited_action.py`),
-  price, listings and photos included; kinds and facts, never sentences. A day's photo rows of one kind and user fold
+  `EXCLUDED` with why; all written by `services/stock_item_audit.py` (its enum; `test_stock_history_shows_every_audited_action.py`);
+  kinds and facts, never sentences. A day's photo rows of one kind and user fold
   server-side. Names resolved on read, a booking's supplier as Contact names it now, its cost basis `MARGIN_FIGURE`. `CarHistory`
-  ends the Details tab, never in present mode; re-read on a stock write.
+  ends the Details tab, never in present mode; re-read on every stock write (`stockItemHistoryChanged`).
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).
 - **The Stock list on the new grid (KAN-1205, UIR-02; Anto, 22.12.2026):** columns in his order (car, availability,

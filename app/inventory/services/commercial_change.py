@@ -12,9 +12,12 @@ Fields: `listPrice`, `effectivePrice`, the factory-option set (`options`),
 purchase booking or a storno — those have their own facts.
 
 KAN-1265 PR 8b: the sale price («Verkaufspreis», `effectivePrice`) is audited
-here too, for the car's «Verlauf» — every write that can change it passes
-this function, so none is missed. Before, after, and the channels the car was
-published on then (the board's «…, Inserat aktualisiert»).
+here too, for the car's «Verlauf» — every write after the create that can
+change it passes this function, so none is missed. Before, after, and the
+channels the car was published on then (the board's «…, Inserat
+aktualisiert»). A price sent with the create (`StockItemCreate.effective_price`,
+`services/stock_item.py::create_stock_item`) is part of the intake entry and
+gets no row of its own; the SPA's intake sends none.
 """
 
 import datetime as dt

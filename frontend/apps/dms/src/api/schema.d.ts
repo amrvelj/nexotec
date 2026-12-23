@@ -4797,7 +4797,7 @@ export interface paths {
         };
         /**
          * Get Stock Item History
-         * @description KAN-1265 PR 7 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake and Stock's own audited writes of the purchase, its storno, the condition and «Nicht inserieren». Each entry names its `kind` and facts (`params`), never a sentence; who by `actorId` and the name resolved on read (`actorLabel`). The booking's `costBasis` is withheld «ohne Preise»; the purchase price is never sent.
+         * @description KAN-1265 PR 7–8 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake, then every change Stock audits on the car (the kinds `kind` lists). A day's photo writes of one kind by one user are one entry (`photoCount`). Each entry names its `kind` and facts (`params`), never a sentence; who by `actorId` (null for the system) and the name resolved on read (`actorLabel`). The figures a role reads «ohne Preise» are withheld (null); the purchase price is never sent.
          */
         get: operations["get_stock_item_history_v1_inventory_stock_items__stock_item_id__history_get"];
         put?: never;

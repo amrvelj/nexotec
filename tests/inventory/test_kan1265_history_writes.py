@@ -232,3 +232,83 @@ def test_a_days_photo_rows_of_one_kind_by_one_user_fold_into_one_entry_with_thei
     ]
     # The entry stands where the day's first row does.
     assert entries[0]["occurredAt"].startswith("2026-12-01T08:00")
+
+
+
+def test_the_photo_day_is_the_swiss_day_in_summer_too(client, engine):
+    """Summer time is UTC+2: 21:30 UTC on 1 July is 23:30 in Zurich (the 1st), 22:30 UTC is 00:30 (the 2nd)."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+    peter = uuid.uuid4()
+    at = lambda hour, minute: dt.datetime(2026, 7, 1, hour, minute, tzinfo=dt.UTC)
+    _photo_rows(
+        engine, item_id, betrieb,
+        ("photos_added", peter, at(8, 0)),
+        ("photos_added", peter, at(21, 30)),  # 23:30 in Zurich: still the 1st
+        ("photos_added", peter, at(22, 30)),  # 00:30 in Zurich: the 2nd
+    )
+
+    entries = [e for e in _history(client, _headers(engine, betrieb), item_id) if e["kind"].startswith("photos_")]
+
+    assert [(e["occurredAt"][:16], e["params"]["photoCount"]) for e in entries] == [
+        ("2026-07-01T08:00", 2),
+        ("2026-07-01T22:30", 1),
+    ]
+
+# --- the system's own withdrawals (KAN-1265 PR 8b review): no user, «(System)» in the Verlauf -----
+
+def _verlauf(db_session, item: StockItem, dealership) -> list[tuple[str, str | None]]:
+    from app.inventory.services.stock_history import read_history
+
+    db_session.expire_all()
+    return [(e.kind.value, e.actor_id) for e in read_history(db_session, item=item, group_id=dealership.dealer_group_id).items[1:]]
+
+
+def test_offboarding_withdraws_the_autoscout24_listing_with_no_user(db_session, monkeypatch):
+    from app.inventory.services.listing_withdrawal import withdraw_live_listings
+    from tests.cross_context.test_kan218_offboarding_withdraws_listings_and_connections import _live_betrieb
+    from tests.inventory.test_inventory_marketplace_transmission import (
+        FakeMarketplaceAdapter,
+        _make_provider,
+        _register_fake,
+    )
+
+    _register_fake(monkeypatch, FakeMarketplaceAdapter())
+    dealership, _ = _live_betrieb(db_session, _make_provider(db_session), vins=["WVWZZZ1KZAW126501"])
+    item = db_session.query(StockItem).filter(StockItem.tenant_id == dealership.id).one()
+
+    withdraw_live_listings(db_session, tenant_id=dealership.id, causation_id=uuid.uuid4(), correlation_id=uuid.uuid4())
+    db_session.commit()
+
+    assert _verlauf(db_session, item, dealership)[-1] == ("listing_withdrawn", None)
+
+
+def test_offboarding_takes_the_car_off_the_website_with_no_user(db_session):
+    from app.inventory.services.listing_withdrawal import withdraw_live_listings
+
+    dealership = website_ready_dealership(db_session)
+    item = ready_item(db_session, dealership)
+    list_on_website(db_session, item=item, actor_id=uuid.uuid4())
+    db_session.commit()
+
+    withdraw_live_listings(db_session, tenant_id=dealership.id, causation_id=uuid.uuid4(), correlation_id=uuid.uuid4())
+    db_session.commit()
+
+    assert _verlauf(db_session, item, dealership)[-1] == ("website_unlisted", None)
+
+
+def test_a_car_that_left_stock_leaves_the_website_with_no_user(db_session):
+    """The invoicing gate's path: `restate_if_listed` takes a car that left stock off the website."""
+
+    from app.inventory.services.invoicing_gate import apply_finance_invoice_issued
+
+    dealership = website_ready_dealership(db_session)
+    item = ready_item(db_session, dealership)
+    list_on_website(db_session, item=item, actor_id=uuid.uuid4())
+    item.is_invoiceable = True
+    db_session.commit()
+
+    apply_finance_invoice_issued(db_session, tenant_id=dealership.id, stock_item_id=item.id, invoice_ref="R-1265")
+
+    assert _verlauf(db_session, item, dealership)[-1] == ("website_unlisted", None)

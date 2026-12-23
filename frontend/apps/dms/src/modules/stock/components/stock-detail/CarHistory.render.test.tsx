@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,6 +9,7 @@ import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../.
 import type { StockItemHistoryEntryRead, StockItemRead, WebsiteListingRead } from '../../../../api/types'
 import { StockDetailPage } from '../../pages/StockDetailPage'
 import { CarHistory } from './CarHistory'
+import { PublishingTab } from './PublishingTab'
 import { WebsiteListingCard } from './WebsiteListingCard'
 
 // KAN-1265 PR 7: the car page's «Verlauf» — the Details tab's last block, every entry oldest first,
@@ -41,11 +42,12 @@ const BOOKED = entry('a-1', '2026-11-02T09:00:00Z', 'purchase_booked', 'u-peter'
   purchaseDate: '2026-11-02', supplierLabel: 'Auto Zentrum Aarau AG', costBasis: '29050.00',
 })
 
-function install(history: () => StockItemHistoryEntryRead[]) {
+function install(history: () => StockItemHistoryEntryRead[], extra: FakeRoute[] = []) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let car = CAR
   let website: WebsiteListingRead = { stockItemId: ID, isListed: false, listedAt: null, unlistedAt: null, version: 1, blockingConditions: [], listingChecks: [] }
   const routes: FakeRoute[] = [
+    ...extra,
     {
       method: 'GET',
       match: /\/auth\/me$/,
@@ -319,14 +321,14 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     }
   })
 
-  // Anto, 23.12.2026: a cleared price reads «Verkaufspreis CHF {alt} entfernt». A car on AutoScout24 has its
-  // listing re-sent by the clear too (the feed falls back to the list price), so the board's clause follows.
+  // Anto, 23.12.2026: a cleared price reads «Verkaufspreis CHF {alt} entfernt», in his words exactly: the board's
+  // «, Inserat aktualisiert» belongs to «… geändert» only, so a removal never carries it, listed or not.
   it.each([
-    ['de', "Verkaufspreis CHF 18'900.00 entfernt (Marco Bernasconi)", "Verkaufspreis CHF 18'900.00 entfernt, Inserat aktualisiert (Marco Bernasconi)"],
-    ['fr', "Prix de vente de CHF 18'900.00 supprimé (Marco Bernasconi)", "Prix de vente de CHF 18'900.00 supprimé, annonce mise à jour (Marco Bernasconi)"],
-    ['it', "Prezzo di vendita di CHF 18'900.00 rimosso (Marco Bernasconi)", "Prezzo di vendita di CHF 18'900.00 rimosso, annuncio aggiornato (Marco Bernasconi)"],
-    ['en', "Selling price of CHF 18'900.00 removed (Marco Bernasconi)", "Selling price of CHF 18'900.00 removed, listing updated (Marco Bernasconi)"],
-  ])('words a cleared price in %s', async (language, cleared, clearedListed) => {
+    ['de', "Verkaufspreis CHF 18'900.00 entfernt (Marco Bernasconi)"],
+    ['fr', "Prix de vente de CHF 18'900.00 supprimé (Marco Bernasconi)"],
+    ['it', "Prezzo di vendita di CHF 18'900.00 rimosso (Marco Bernasconi)"],
+    ['en', "Selling price of CHF 18'900.00 removed (Marco Bernasconi)"],
+  ])('words a cleared price in %s, never with the listing clause', async (language, cleared) => {
     install(() => [
       INTAKE,
       entry('c-1', '2026-12-05T09:00:00Z', 'sale_price_changed', 'u-marco', 'Marco Bernasconi', { fromPrice: '18900.00', publishedOn: [] }),
@@ -337,7 +339,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     try {
       renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
       const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
-      expect([...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))).toEqual([cleared, clearedListed])
+      expect([...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))).toEqual([cleared, cleared])
     } finally {
       await i18n.changeLanguage('de')
     }
@@ -487,5 +489,77 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     await waitFor(() => expect(backend.callsTo(/\/website-listing\/publish$/, 'POST')).toHaveLength(1))
     await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
     expect(await within(await card()).findByText('«Nicht inserieren» aufgehoben: auf der eigenen Website publiziert (Mia Muster)')).toBeInTheDocument()
+  })
+})
+
+// KAN-1265 PR 8b review: an unpublish and the photo writes are entries of the Verlauf too, so each
+// re-reads it (mounted side by side, as above; the page's tabs never show both at once).
+describe('CarHistory — read again after the Publikation tab\'s other writes (KAN-1265 PR 8b)', () => {
+  const ROW = {
+    id: 'pub-1', stockItemId: ID, channel: 'autoscout24', state: 'published', transmissionStatus: 'sent',
+    lastPublishedAt: null, lastAttemptedAt: null, lastTransmissionError: null, zusatztitel: null, bemerkungen: null,
+    zustandsbeschreibung: null, haendlerbemerkungen: null, youtubeUrl: null, pdfDocumentRef: null, version: 1,
+    blockingConditions: [], listingChecks: [],
+  }
+  const MEDIA = [
+    { id: 'm-1', url: 'https://cdn.example.ch/1.jpg', position: 1 },
+    { id: 'm-2', url: 'https://cdn.example.ch/2.jpg', position: 2 },
+  ]
+  const media = new RegExp(`^/inventory/stock-items/${ID}/media`)
+  const extra: FakeRoute[] = [
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`), handler: () => ROW },
+    { method: 'POST', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24/unpublish$`), handler: () => ({ ...ROW, state: 'not_published' }) },
+    {
+      method: 'GET',
+      match: new RegExp(`^/inventory/stock-items/${ID}/website-listing$`),
+      handler: () => ({ stockItemId: ID, isListed: true, listedAt: '2026-12-01T09:00:00Z', unlistedAt: null, version: 2, blockingConditions: [], listingChecks: [] }),
+    },
+    {
+      method: 'POST',
+      match: new RegExp(`^/inventory/stock-items/${ID}/website-listing/unpublish$`),
+      handler: () => ({ stockItemId: ID, isListed: false, listedAt: null, unlistedAt: new Date().toISOString(), version: 3, blockingConditions: [], listingChecks: [] }),
+    },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => MEDIA },
+    { method: 'POST', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => MEDIA[0] },
+    { method: 'DELETE', match: new RegExp(`^/inventory/stock-items/${ID}/media/m-1$`), handler: () => ({}) },
+    { method: 'POST', match: new RegExp(`^/inventory/stock-items/${ID}/media/reorder$`), handler: () => MEDIA },
+  ]
+
+  it.each([
+    ['taking the car off AutoScout24', /\/publishing\/autoscout24\/unpublish$/, async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: 'Von AutoScout24 depublizieren' }))
+      await user.click(await screen.findByRole('button', { name: 'Depublizieren' }))
+    }],
+    ['taking the car off the website', /\/website-listing\/unpublish$/, async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click(await screen.findByRole('button', { name: 'Von der Website nehmen' }))
+    }],
+    ['adding a photo', media, async (user: ReturnType<typeof userEvent.setup>) => {
+      vi.spyOn(window, 'prompt').mockReturnValue('https://cdn.example.ch/3.jpg')
+      await user.click(await screen.findByRole('button', { name: 'Foto hinzufügen' }))
+    }],
+    ['removing a photo', media, async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click((await screen.findAllByRole('button', { name: 'Entfernen' }))[0])
+    }],
+    ['reordering the photos', media, async (user: ReturnType<typeof userEvent.setup>) => {
+      await user.click((await screen.findAllByRole('button', { name: 'Nach rechts verschieben' }))[0])
+    }],
+  ])('reads the history again after %s', async (_, written, write) => {
+    const user = userEvent.setup()
+    const backend = install(() => [INTAKE], extra)
+    renderWithProviders(
+      <>
+        <PublishingTab stockItemId={ID} locale="de-CH" />
+        <CarHistory stockItemId={ID} locale="de-CH" />
+      </>,
+    )
+    await card()
+    const reads = backend.callsTo(/\/history$/, 'GET').length
+    const writes = () => backend.calls.filter((call) => call.method !== 'GET' && written.test(call.pathname)).length
+
+    await write(user)
+
+    await waitFor(() => expect(writes()).toBe(1))
+    await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
+    vi.restoreAllMocks()
   })
 })
