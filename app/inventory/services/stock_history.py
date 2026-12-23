@@ -27,7 +27,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.contact.public import get_contact_sales_labels
+from app.contact.public import get_contact_sales_labels, resolve_live_contact_id
 from app.core.audit import list_audit_events
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_history import (
@@ -47,9 +47,11 @@ SHOWN: frozenset[str] = frozenset(kind.value for kind in Kind if kind is not Kin
 
 
 def _intake_kind(pipeline_ref: str | None) -> StockItemIntakeKind:
-    # `contract:<id>:trade_in` / `contract:<id>:manual` (services/pipeline.py); none from the configurator.
+    # `contract:<id>:trade_in` / `contract:<id>:manual` (services/pipeline.py); none for a car taken in
+    # at the Stock list — whether through the configurator, the hand-typed form before KAN-463, or
+    # with a configuration attached later: the row does not tell them apart.
     if not pipeline_ref:
-        return StockItemIntakeKind.CONFIGURATOR
+        return StockItemIntakeKind.MANUAL
     return StockItemIntakeKind.TRADE_IN if pipeline_ref.endswith(":trade_in") else StockItemIntakeKind.CONTRACT
 
 
@@ -88,6 +90,38 @@ def _date(raw: Any) -> dt.date | None:
         return None
 
 
+def _supplier_labels(db: Session, *, group_id: uuid.UUID, contact_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Each booking contact's name as Contact names it now, by the id the booking keeps. A merged
+    contact is named by the contact its merge chain ends at in the group (`resolve_live_contact_id`,
+    the path Stock's merge consumer moves the car's supplier along), so the Verlauf names whom the
+    purchase card names; a chain that leaves the group or ends nowhere names nobody."""
+
+    if not contact_ids:
+        return {}
+    found = get_contact_sales_labels(db, contact_ids)
+    live: dict[uuid.UUID, uuid.UUID] = {}
+    for contact_id in contact_ids:
+        label = found.get(contact_id)
+        if label is not None and label.merged:
+            end = resolve_live_contact_id(db, group_id=group_id, contact_id=contact_id)
+            if end is not None:
+                live[contact_id] = end
+    survivors = get_contact_sales_labels(db, set(live.values())) if live else {}
+    names: dict[uuid.UUID, str] = {}
+    for contact_id in contact_ids:
+        label = found.get(contact_id)
+        if label is None:
+            continue
+        if not label.merged:
+            names[contact_id] = label.label
+            continue
+        end_id = live.get(contact_id)
+        end_label = survivors.get(end_id) if end_id is not None else None
+        if end_label is not None:
+            names[contact_id] = end_label.label
+    return names
+
+
 def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockItemHistoryRead:
     """The car's Verlauf. The caller read `item` under the token's tenant (404 otherwise)."""
 
@@ -96,18 +130,20 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         for row in list_audit_events(db, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id)
         if row.action in SHOWN
     ]
-    # Each booking's supplier, read from its owner now (one batch for the car).
-    supplier_ids = {
-        contact
-        for row in rows
-        if row.action == Kind.PURCHASE_BOOKED.value and (contact := _uuid((row.after or {}).get("supplierContactId")))
-    }
-    suppliers = get_contact_sales_labels(db, supplier_ids) if supplier_ids else {}
+    suppliers = _supplier_labels(
+        db,
+        group_id=group_id,
+        contact_ids={
+            contact
+            for row in rows
+            if row.action == Kind.PURCHASE_BOOKED.value
+            and (contact := _uuid((row.after or {}).get("supplierContactId")))
+        },
+    )
 
     def supplier(after: dict[str, Any]) -> str | None:
         contact = _uuid(after.get("supplierContactId"))
-        found = suppliers.get(contact) if contact is not None else None
-        return found.label if found is not None else None
+        return suppliers.get(contact) if contact is not None else None
 
     def params(row: Any) -> StockItemHistoryParams:
         after: dict[str, Any] = row.after or {}
