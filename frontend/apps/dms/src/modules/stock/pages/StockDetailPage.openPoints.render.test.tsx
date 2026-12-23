@@ -342,7 +342,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
     await user.click(within(row(await box(), 'notPublished')).getByRole('button', { name: 'Nicht inserieren' }))
     expect(await within(row(await box(), 'notPublished')).findByRole('alert')).toHaveTextContent(
-      'Das Fahrzeug ist inseriert (Eigene Website). Ziehen Sie das Inserat zuerst zurück.',
+      'Das Fahrzeug ist noch inseriert (Eigene Website). «Nicht inserieren» geht, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.',
     )
     expect(backend.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
     cleanup()
