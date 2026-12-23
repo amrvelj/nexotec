@@ -22,6 +22,7 @@ const REASON_KEYS: Record<string, string> = {
   chassis_number_requires_pre_1981_registration: 'common.chassisNumberNeedsPre1981',
   confirmation_required: 'apiRefusal.reasons.confirmation_required',
   contract_not_pending: 'apiRefusal.reasons.contract_not_pending',
+  contract_not_signed: 'apiRefusal.reasons.contract_not_signed',
   contract_priced_without_inputs: 'apiRefusal.reasons.contract_priced_without_inputs',
   creditor_prefix_needs_scor: 'apiRefusal.reasons.creditor_prefix_needs_scor',
   credit_block: 'apiRefusal.reasons.credit_block',

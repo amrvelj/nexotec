@@ -76,5 +76,18 @@
   "invoiceRequested": {
     "badge": "Invoice requested on {{date}}",
     "badgeBy": "Invoice requested on {{date}} by {{name}}"
+  },
+  "handover": {
+    "title": "Handover",
+    "date": "Handover on",
+    "time": "Time",
+    "tentative": "provisional",
+    "summary": "Handover on {{date}}",
+    "summaryWithTime": "Handover on {{date}} at {{time}}",
+    "noDate": "No handover date agreed yet.",
+    "needsDate": "A time or «provisional» needs a date.",
+    "saveFailed": "The handover date could not be saved.",
+    "saved": "Saved.",
+    "loadFailed": "The handover date could not be loaded."
   }
 }

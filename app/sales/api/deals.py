@@ -48,6 +48,13 @@ def list_deals(
         alias="vehicleChanged",
         description="KAN-553: true = deals whose stock car changed after they were priced; false = the others.",
     ),
+    handovers: bool = Query(
+        default=False,
+        description=(
+            "KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, "
+            "by the agreed handover day and time, undated last."
+        ),
+    ),
     filter: list[str] | None = Query(
         default=None,
         description=(
@@ -64,7 +71,8 @@ def list_deals(
     db: Session = Depends(get_db),
 ):
     query = parse_list_query(
-        deal_grid.DEAL_COLUMNS, filters=filter, sort=sort, default_sort=deal_grid.DEFAULT_DEAL_SORT,
+        deal_grid.DEAL_COLUMNS, filters=filter, sort=sort,
+        default_sort=deal_grid.HANDOVER_VIEW_SORT if handovers else deal_grid.DEFAULT_DEAL_SORT,
         limit=limit, cursor=cursor,
     )
     rows, next_cursor, total, total_is_estimate = deal_service.list_deals(
@@ -76,6 +84,7 @@ def list_deals(
         owner_user_id=owner_user_id,
         unassigned=unassigned,
         vehicle_changed=vehicle_changed,
+        handovers=handovers,
         updated_since=updated_since,
     )
     return DealPage(

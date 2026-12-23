@@ -139,6 +139,7 @@ from app.platform.reference.models.reference_data import ReferenceList, Referenc
 from app.platform.reference.models.ui_translation import MissingTranslation, UiTranslation, UiTranslationRevision
 from app.reporting.models.public_stock_listing import PublicStockListing
 from app.sales.models.contract import SalesContract
+from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import SalesDocument
 from app.sales.models.line_item import SalesLineItem
@@ -304,6 +305,7 @@ __all__ = [
     "ResourceQualification",
     "RoleReadAccess",
     "SalesContract",
+    "SalesContractHandover",
     "SalesContractVersion",
     "SalesDeal",
     "SalesDocument",

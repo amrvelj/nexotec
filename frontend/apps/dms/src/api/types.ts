@@ -528,6 +528,8 @@ export type SalesContractRead = Omit<Schemas['ContractRead'], 'vehicleSource' | 
   discountType: 'percent' | 'amount' | null
 }
 export type SalesContractPage = Omit<Schemas['ContractPage'], 'items'> & { items: SalesContractRead[] }
+// KAN-1375 (HO-01): a signed contract's agreed handover, its own version (ADR-408 (1)).
+export type SalesContractHandoverRead = Schemas['ContractHandoverRead']
 
 // KAN-67 (ADR-083) — an offer draft and a pending contract are edited by
 // the same containers (modules/sales/components/deal-workspace/); either read model

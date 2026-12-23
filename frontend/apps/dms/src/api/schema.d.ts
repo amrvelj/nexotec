@@ -6407,6 +6407,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contract Handover
+         * @description KAN-1375 (HO-01): the contract's agreed handover, version 0 while none is set.
+         */
+        get: operations["get_contract_handover_v1_sales_contracts__contract_id__handover_get"];
+        /**
+         * Set Contract Handover
+         * @description KAN-1375 (HO-01, ADR-408 (1)): «Übergabe am» on a signed contract. `If-Match` is the
+         *     handover's own version (0 for the first), never the contract's; the contract's version does
+         *     not move. A contract that is not signed is 409 `contract_not_signed`.
+         */
+        put: operations["set_contract_handover_v1_sales_contracts__contract_id__handover_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/line-items": {
         parameters: {
             query?: never;
@@ -12200,6 +12226,51 @@ export interface components {
             vehicleLabel?: string | null;
         };
         /**
+         * ContractHandoverRead
+         * @description KAN-1375 (HO-01): the contract's agreed handover (ADR-408 (1)). `version` is the
+         *     handover row's own, sent back as `If-Match`; 0 while the contract has none.
+         */
+        ContractHandoverRead: {
+            /**
+             * Contractid
+             * Format: uuid
+             */
+            contractId: string;
+            /** Deliverydate */
+            deliveryDate?: string | null;
+            /**
+             * Deliverytentative
+             * @default false
+             */
+            deliveryTentative?: boolean;
+            /** Deliverytime */
+            deliveryTime?: string | null;
+            /** Updatedat */
+            updatedAt?: string | null;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+        };
+        /**
+         * ContractHandoverUpdate
+         * @description KAN-1375: «Übergabe am», its optional time and «voraussichtlich», replaced together. A
+         *     time or the mark needs a day; past days are allowed. Every field is optional (none newly
+         *     required): an empty body clears the appointment.
+         */
+        ContractHandoverUpdate: {
+            /** Deliverydate */
+            deliveryDate?: string | null;
+            /**
+             * Deliverytentative
+             * @default false
+             */
+            deliveryTentative?: boolean;
+            /** Deliverytime */
+            deliveryTime?: string | null;
+        };
+        /**
          * ContractInvoiceRequest
          * @description KAN-523 — «Rechnung anfordern» with the plate the car leaves with
          *     (Anto, 2026-11-01: entered in this step). `plate` and `canton` together,
@@ -12542,6 +12613,15 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Deliverydate */
+            deliveryDate?: string | null;
+            /**
+             * Deliverytentative
+             * @default false
+             */
+            deliveryTentative?: boolean;
+            /** Deliverytime */
+            deliveryTime?: string | null;
             /** Documentscount */
             documentsCount: number;
             /** Entitytype */
@@ -40016,6 +40096,81 @@ export interface operations {
             };
         };
     };
+    get_contract_handover_v1_sales_contracts__contract_id__handover_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractHandoverRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_contract_handover_v1_sales_contracts__contract_id__handover_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractHandoverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractHandoverRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_contract_line_items_v1_sales_contracts__contract_id__line_items_get: {
         parameters: {
             query?: never;
@@ -40376,6 +40531,8 @@ export interface operations {
                 unassigned?: boolean;
                 /** @description KAN-553: true = deals whose stock car changed after they were priced; false = the others. */
                 vehicleChanged?: boolean | null;
+                /** @description KAN-1375 (HO-01): the view «Übergaben» — signed contracts (confirmed or invoiced); without a `sort`, by the agreed handover day and time, undated last. */
+                handovers?: boolean;
                 /** @description Repeatable, ANDed: `field:operator[:value]` over the fields of `GET /v1/sales/deals/grid-schema` (KAN-461 PR-4c); anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value, field_withheld). */
                 filter?: string[] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'status:asc,updatedAt:desc' */

@@ -76,5 +76,18 @@
   "invoiceRequested": {
     "badge": "Rechnung angefordert am {{date}}",
     "badgeBy": "Rechnung angefordert am {{date}} von {{name}}"
+  },
+  "handover": {
+    "title": "Übergabe",
+    "date": "Übergabe am",
+    "time": "Uhrzeit",
+    "tentative": "voraussichtlich",
+    "summary": "Übergabe am {{date}}",
+    "summaryWithTime": "Übergabe am {{date}} um {{time}}",
+    "noDate": "Noch kein Übergabetermin vereinbart.",
+    "needsDate": "Für Uhrzeit und «voraussichtlich» braucht es ein Datum.",
+    "saveFailed": "Der Übergabetermin konnte nicht gespeichert werden.",
+    "saved": "Gespeichert.",
+    "loadFailed": "Der Übergabetermin konnte nicht geladen werden."
   }
 }
