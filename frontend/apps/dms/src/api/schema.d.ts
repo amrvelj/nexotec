@@ -4645,6 +4645,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/figures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Figures
+         * @description KAN-1205 (UIR-02; Anto, 22.12.2026): the key figures above the stock list — the cars the list
+         *     holds with the same search and filters, counted and summed, never a page of them. Reads nothing
+         *     it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is.
+         */
+        get: operations["get_stock_figures_v1_inventory_stock_items_figures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/grid-schema": {
         parameters: {
             query?: never;
@@ -20861,6 +20883,35 @@ export interface components {
             /** Takenbyname */
             takenByName?: string | null;
         };
+        /**
+         * StockFiguresRead
+         * @description The key figures above the stock list (KAN-1205, UIR-02): over every car the list's search and
+         *     filters hold, not a page. «Lagerwert» is withheld from a role reading Bestand «ohne Preise».
+         */
+        StockFiguresRead: {
+            /**
+             * Averagedaysinstock
+             * @description Whole days on the lot, averaged; null when no car is.
+             */
+            averageDaysInStock: number | null;
+            /**
+             * Overreddays
+             * @description Cars on the lot from day 121 on (PRD-Stock's red bucket).
+             */
+            overRedDays: number;
+            /**
+             * Prices
+             * @description Sum of sale prices, `effectivePrice` (CHF, incl. MWST).
+             */
+            prices: string;
+            /**
+             * Stockvalue
+             * @description Sum of purchase prices (CHF).
+             */
+            stockValue: string | null;
+            /** Vehicles */
+            vehicles: number;
+        };
         /** StockHoldingList */
         StockHoldingList: {
             /** Items */
@@ -35605,6 +35656,8 @@ export interface operations {
                 condition_not?: components["schemas"]["StockItemCondition"] | null;
                 /** @description Any grid-schema field that sorts, e.g. 'listPrice:asc,updatedAt:desc' */
                 sort?: string | null;
+                /** @description KAN-1205: where `q` looks — `all` (the default, as described under `q`) or `vehicle`, the car's name and colour only («Kundenansicht»: the search finds nothing the screen does not show). */
+                searchIn?: "all" | "vehicle";
                 limit?: number;
                 cursor?: string | null;
                 /** @description KAN-1054: only rows whose `updatedAt` is at or after this instant — RFC 3339 with seconds and an offset, e.g. `2026-12-07T08:00:00Z`; anything else (no offset, no seconds, a Unix timestamp) is 422. Combines with every other filter, the sort and the cursor. For incremental sync: page with `sort=updatedAt:asc`, resume from the largest `updatedAt` seen minus a few minutes (a stamp is taken before its transaction commits) and drop rows already seen by `id`. */
@@ -35666,6 +35719,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stock_figures_v1_inventory_stock_items_figures_get: {
+        parameters: {
+            query?: {
+                /** @description As on the list: the same free text. */
+                q?: string | null;
+                /** @description As on the list: the same predicates. */
+                filter?: string[] | null;
+                /** @description KAN-1205: where `q` looks — `all` (the default, as described under `q`) or `vehicle`, the car's name and colour only («Kundenansicht»: the search finds nothing the screen does not show). */
+                searchIn?: "all" | "vehicle";
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockFiguresRead"];
                 };
             };
             /** @description Validation Error */

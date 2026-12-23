@@ -71,10 +71,11 @@ describe('StockListPage — the group grid has a column chooser (KAN-357)', () =
       expect(screen.queryByRole('columnheader', { name: new RegExp(`^${escape(column.header())}`, 'i') })).toBeNull()
     }
 
-    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    // KAN-1205: the column chooser is in the toolbar line's «Ansicht».
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     expect(screen.getByPlaceholderText(i18n.t('common.columnPanel.search'))).toBeInTheDocument()
     for (const column of HIDDEN) {
-      await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${escape(column.header())}$`, 'i') }))
+      await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${escape(column.header())}`, 'i') }))
     }
 
     const row = screen.getByRole('row', { name: /S-00042/ })

@@ -122,7 +122,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
 - **The used car's facts live on `stock_item`** (KAN-1263; Anto, 22.12.2026): `last_mfk_date` (never in the
   future, 422), `previous_owner_count` (0–99), `service_book_complete` (null = unknown), `internal_note`.
   Dealership-private (not in `StockItemGroupRead`), and they go nowhere outside the Betrieb — no event, listing,
-  website or marketplace — until ruled; no list column before KAN-1205. The screens show the first three for an
+  website or marketplace — until ruled; on the Stock list they are columns hidden by default (KAN-1205). The screens show the first three for an
   Occasion only (`used`; Anto, 23.12.2026), the note for every car; the server stores them whatever the condition.
 - **A car the Betrieb holds is never taken in twice** (KAN-1263; Anto's ruling 5): held = any item not out
   of stock (`left_stock_at IS NULL`), pipeline or bought. `GET …/stock-items/held` (`services/stock_holding.py`)
