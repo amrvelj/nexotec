@@ -124,4 +124,9 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   Dealership-private (not in `StockItemGroupRead`), and they go nowhere outside the Betrieb — no event, listing,
   website or marketplace — until ruled; on the Stock list they are columns hidden by default (KAN-1205). The screens show the first three for an
   Occasion only (`used`; Anto, 23.12.2026), the note for every car; the server stores them whatever the condition.
+- **A car the Betrieb holds is never taken in twice** (KAN-1263; Anto's ruling 5): held = any item not out
+  of stock (`left_stock_at IS NULL`), pipeline or bought. `GET …/stock-items/held` (`services/stock_holding.py`)
+  names it by a **whole** VIN (the item's, its record's, or only its configuration's), Stammnummer, current plate
+  or `vehicleId`; not held, partial or another Betrieb's is 200 with an empty list. The create checks the VIN
+  whatever is sent — without `vin`, its configuration's ISO VIN, under a per-(tenant, VIN) lock; checked, not stored.
 - Stock numbers are allocated per dealership in the caller's transaction.

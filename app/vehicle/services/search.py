@@ -63,10 +63,34 @@ def normalise_stammnummer(query: str) -> str | None:
     return compact if _STAMMNUMMER_RE.fullmatch(compact) else None
 
 
+def vin_targets(db: Session, vin: str, *, tenant_id: uuid.UUID) -> IdentifierTargets:
+    """KAN-1263 — the cars a whole ISO VIN (already in the one spelling) names:
+    the vehicle-mdm record carrying it (vehicle identity is global) with its
+    merge survivor, and the caller's Betrieb's configurations carrying it — a
+    pipeline car may hold its VIN on its configuration alone (ADR-045,
+    ADR-116). Another Betrieb's configurations are never named. A chassis
+    number that is no ISO VIN names nothing here: it is not unique across makes
+    (KAN-535)."""
+
+    if not is_valid_vin(vin):
+        return NO_TARGETS
+    found = db.scalars(
+        select(VehicleMdm.id).where(VehicleMdm.vin == vin, VehicleMdm.identifier_kind == VehicleIdentifierKind.VIN)
+    ).all()
+    named = {*found, *(resolve_merged_id(db, vehicle_id) for vehicle_id in found)}
+    configuration_ids = db.scalars(
+        select(VehicleConfiguration.id).where(
+            VehicleConfiguration.tenant_id == tenant_id, VehicleConfiguration.vin == vin
+        )
+    ).all()
+    return IdentifierTargets(vehicle_ids=frozenset(named), configuration_ids=frozenset(configuration_ids))
+
+
 def identifier_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_id: uuid.UUID) -> IdentifierTargets:
-    """KAN-922 — the cars a Stammnummer or a Kontrollschild names, for a
+    """KAN-922 — the cars a whole VIN, a Stammnummer or a Kontrollschild names, for a
     search box of another context (Stock's grid and ⌘K's stock cars).
 
+    - A whole VIN (KAN-1263), in any spelling `normalise_vin` reads: `vin_targets`.
     - A Stammnummer: the vehicle-mdm record carrying it (vehicle identity is
       global) and the caller's Betrieb's configurations carrying it — a
       pipeline car has a configuration but no record yet (ADR-045).
@@ -81,6 +105,10 @@ def identifier_targets(db: Session, query: str, *, tenant_id: uuid.UUID, group_i
     """
 
     q = query.strip()
+    typed_vin = normalise_vin(q)
+    if is_valid_vin(typed_vin):
+        return vin_targets(db, typed_vin, tenant_id=tenant_id)
+
     stammnummer = normalise_stammnummer(q)
     if stammnummer is not None:
         found = db.scalars(select(VehicleMdm.id).where(VehicleMdm.stammnummer == stammnummer)).all()
