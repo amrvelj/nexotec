@@ -18,6 +18,7 @@ export * from "./components/ValuationSourceBadge";
 export * from "./components/ServiceOrderStateBadge";
 export * from "./components/ConnectionStatusBadge";
 export * from "./components/StickyActionFooter";
+export * from "./components/ProcessParts";
 export * from "./components/DiscardQuestion";
 export * from "./components/StatRow";
 export * from "./components/KeyFigureLine";

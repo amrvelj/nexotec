@@ -2,7 +2,13 @@
   "title": "Offerte erstellen",
   "requirement": {
     "required": "Erforderlich",
-    "optional": "Optional"
+    "optional": "Freiwillig"
+  },
+  "part": {
+    "rowLabel": "Teile der Offerte, in beliebiger Reihenfolge",
+    "open": "offen",
+    "done": "erledigt",
+    "optional": "Freiwillig"
   },
   "contact": {
     "emptyHint": "Kein Kontakt ist vorausgewählt — eine Offerte trägt den Namen, der unterschrieben wird.",
@@ -55,6 +61,8 @@
   "tradeIn": {
     "value": "Eintauschangebot",
     "fromExistingValuation": "Aus bestehender Bewertung übernommen",
+    "valuationOtherContact": "Die Bewertung lautet auf {{name}} und bleibt so, z. B. das Fahrzeug der Partnerin.",
+    "contactNotTaken": "Der Kontakt der Bewertung konnte nicht als Kontakt der Offerte übernommen werden. Wählen Sie den Kontakt selbst.",
     "vinLabel": "VIN",
     "vinPlaceholder": "z. B. WVWZZZ1KZAW123456",
     "vinOrChassisNeedsConfiguration": "Keine gültige VIN. Ist es ein Fahrzeug mit Fahrgestellnummer statt VIN (Erstinverkehrsetzung vor 1981), erfassen Sie es über «Identifizieren und bewerten».",

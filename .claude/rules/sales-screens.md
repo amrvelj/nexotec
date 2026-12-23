@@ -66,5 +66,11 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
   buyer, `vehicleSource: null` on the offer or contract PATCH takes the car off with its snapshot,
   factory-option lines and price build-up (`deal_editing._remove_vehicle`; discount and accessories
   stay). Internal cost and margin sit behind `ProgressiveDisclosure`, closed on every load.
-- **Ruled, not built (ADR-380 (2)):** four parts in any order, each open or done; sending waits
-  for all four, a click naming each open part with a link to it (KAN-1260).
+- **The offer's parts in any order** (ADR-380 (2), KAN-1260; Anto, 22.12.2026): above the cards the
+  kit's `ProcessParts` row — contact, vehicle, pricing, trade-in — each tile open or done from the
+  server's `containers`, a done one naming what was chosen, a click jumping to its card. The
+  trade-in is «Freiwillig» until one is attached and never holds «Offerte generieren» back: sending
+  waits for contact, vehicle and pricing, and the bar names each open one as a link to its card.
+  A valuation attached to an offer without a contact brings its contact (the contact card's own
+  PATCH, after the attach); an offer with a contact keeps it, and the card says in whose name the
+  valuation is. The contract's cards are unchanged.
