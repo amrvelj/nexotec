@@ -16,8 +16,9 @@ here too, for the car's «Verlauf» — every write after the create that can
 change it passes this function, so none is missed. Before, after, and the
 channels the car was published on then (the board's «…, Inserat
 aktualisiert»). A price sent with the create (`StockItemCreate.effective_price`,
-`services/stock_item.py::create_stock_item`) is part of the intake entry and
-gets no row of its own; the SPA's intake sends none.
+`services/stock_item.py::create_stock_item`) writes no row, and no Verlauf
+entry shows it (the intake entry names only how the car came in); only the
+API takes one there, the SPA's intake sends none.
 """
 
 import datetime as dt
