@@ -107,7 +107,8 @@ async function openContacts(page: Page) {
   // Start-up settles first: the texts that land after the first paint (main.tsx) re-render the
   // whole app once, toggle or not, and are no part of what a toggle costs.
   await page.waitForLoadState('networkidle')
-  await page.getByRole('button', { name: 'Spalten' }).click()
+  // KAN-1206: the column chooser is the toolbar line's «Ansicht».
+  await page.getByRole('button', { name: 'Ansicht', exact: true }).click()
   await page.waitForTimeout(500)
 }
 

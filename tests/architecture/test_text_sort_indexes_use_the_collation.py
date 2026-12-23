@@ -90,6 +90,9 @@ _DERIVED_WORD_SORTS: dict[tuple[str, str], str] = {
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_address_country"): _CONTACT_GRID_REASON.format(
         what="the domicile address's country", table="contact_address"
     ),
+    ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_phone"): _CONTACT_GRID_REASON.format(
+        what="«Telefon» (KAN-1206): the usable mobile number, else the landline, else the work one", table="contact_phone"
+    ),
     ("app.contact.services.contact_grid.CONTACT_COLUMNS", "grid_reach"): _CONTACT_GRID_REASON.format(
         what="«Kontakt»: the mobile number, else the e-mail address", table="contact_phone` / `contact_email"
     ),

@@ -242,7 +242,7 @@ export function ContactsListPage() {
           pinned: 'left',
           mono: true,
           locked: true,
-          width: 112,
+          // Unsized: the heading measures itself in every language, its sort sign included (KAN-1223).
           exportValue: (row) => row.contactNumber,
         },
       },
@@ -632,6 +632,9 @@ export function ContactsListPage() {
       },
       enabled: gridSchema !== undefined,
     })),
+    // Only the counts reach the page: a write marking every answer stale (KAN-993) re-renders
+    // nothing, so a column toggle stays one grid commit (KAN-1158).
+    combine: (results) => results.map((result) => (result.data ? { total: result.data.total, totalIsEstimate: result.data.totalIsEstimate } : null)),
   })
 
   // D-25 — Export and Print operate on the SELECTED rows in the CURRENTLY
@@ -750,7 +753,7 @@ export function ContactsListPage() {
       : null
   const toolbarViews: GridToolbarView[] = [
     ...views.map((view, i) => {
-      const counted = viewCounts[i]?.data
+      const counted = viewCounts[i]
       return {
         id: view.id,
         label: t(`contactsList.views.${view.id}`),
