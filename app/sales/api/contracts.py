@@ -25,9 +25,12 @@ from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.core.updated_since import UpdatedSince
 from app.db import get_db, get_session_factory
 from app.sales.models.contract import SalesContract
+from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.schemas.contract import (
     ContractCancelRequest,
     ContractCreate,
+    ContractHandoverRead,
+    ContractHandoverUpdate,
     ContractInvoiceRequest,
     ContractPage,
     ContractRead,
@@ -36,7 +39,7 @@ from app.sales.schemas.contract import (
 from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsReplaceRequest
 from app.sales.schemas.offer import AttachValuationRequest, TradeInRequest
 from app.sales.services import contract as contract_service
-from app.sales.services import contract_reopen, vehicle_change
+from app.sales.services import contract_handover, contract_reopen, vehicle_change
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
 from app.sales.services import trade_in as trade_in_service
@@ -148,6 +151,56 @@ def update_contract(
         db, contract=contract, group_id=principal.group_id, data=body, actor_id=principal.user_id
     )
     return _contract_read(contract)
+
+
+def _handover_read(contract: SalesContract, handover: SalesContractHandover | None) -> ContractHandoverRead:
+    if handover is None:
+        return ContractHandoverRead(contract_id=contract.id)
+    return ContractHandoverRead(
+        contract_id=contract.id,
+        delivery_date=handover.delivery_date,
+        delivery_time=contract_handover.format_time(handover.delivery_time),
+        delivery_tentative=handover.delivery_tentative,
+        version=handover.version,
+        updated_at=handover.updated_at,
+    )
+
+
+@router.get("/sales/contracts/{contract_id}/handover", response_model=ContractHandoverRead)
+def get_contract_handover(
+    contract_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    """KAN-1375 (HO-01): the contract's agreed handover, version 0 while none is set."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
+    return _handover_read(contract, contract_handover.handover_of(db, contract))
+
+
+@router.put("/sales/contracts/{contract_id}/handover", response_model=ContractHandoverRead)
+def set_contract_handover(
+    contract_id: uuid.UUID,
+    body: ContractHandoverUpdate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+):
+    """KAN-1375 (HO-01, ADR-408 (1)): «Übergabe am» on a signed contract. `If-Match` is the
+    handover's own version (0 for the first), never the contract's; the contract's version does
+    not move. A contract that is not signed is 409 `contract_not_signed`."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
+    handover = contract_handover.set_handover(
+        db,
+        contract=contract,
+        if_match=if_match,
+        delivery_date=body.delivery_date,
+        delivery_time=body.delivery_time,
+        delivery_tentative=body.delivery_tentative,
+        actor_id=principal.user_id,
+    )
+    return _handover_read(contract, handover)
 
 
 @router.post("/sales/contracts/{contract_id}/trade-in", response_model=ContractRead)

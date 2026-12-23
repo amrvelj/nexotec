@@ -25,13 +25,13 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox import publish
 from app.inventory.models.stock_item import LifecycleStatus, StockItem
 from app.inventory.services import website_listing
 from app.inventory.services.stock_item import get_stock_item_or_404
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 
 
@@ -44,12 +44,11 @@ def apply_finance_invoice_issued(
         return item  # already sold — redelivery/retry, not a second event
 
     if item.lifecycle_status != LifecycleStatus.IN_STOCK or not item.is_invoiceable:
-        record_audit_event(
+        record_stock_item_audit(
             db,
-            entity_type="stock_item",
-            entity_id=item.id,
+            item_id=item.id,
             tenant_id=item.tenant_id,
-            action="invoicing_gate_alarm",
+            action=StockItemAuditAction.INVOICING_GATE_ALARM,
             actor_id=None,
             before={
                 "lifecycleStatus": item.lifecycle_status.value,

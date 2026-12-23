@@ -33,7 +33,6 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_sales_labels, resolve_live_contact_id
-from app.core.audit import list_audit_events
 from app.core.config import get_settings
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_history import (
@@ -44,6 +43,7 @@ from app.inventory.schemas.stock_history import (
     StockItemIntakeKind,
 )
 from app.inventory.services.margin import cost_basis
+from app.inventory.services.stock_item_audit import list_stock_item_audit
 from app.platform.public import get_group_display_labels
 
 Kind = StockItemHistoryKind
@@ -156,7 +156,7 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
 
     rows = [
         row
-        for row in list_audit_events(db, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id)
+        for row in list_stock_item_audit(db, item_id=item.id, tenant_id=item.tenant_id)
         if row.action in SHOWN
     ]
     rows, photo_counts = _fold_photos(rows)

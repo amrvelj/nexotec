@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { Route, Routes } from 'react-router-dom'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend, status, type FakeRequest } from '../../../test/fakeBackend'
+import type { SalesContractHandoverRead, SalesContractRead } from '../../../api/types'
+import { ContractDetailPage } from './ContractDetailPage'
+
+// KAN-1375 (HO-01, H-11): a signed contract shows the region «Übergabe»; «Übergabe am», the
+// time and «voraussichtlich» are saved through the handover's own row with its own If-Match;
+// a pending contract has no region.
+
+const CONFIRMED = {
+  id: 'k1',
+  contractNumber: 'C-000001',
+  offerNumber: 'O-000001',
+  status: 'confirmed',
+  version: 4,
+  contactId: 'cust-1',
+  contactLabel: 'Ursula Vogt',
+  vehicleSource: 'stock',
+  vehicleLabel: 'Seat Leon',
+  grossPrice: '32000.00',
+  tradeInValue: null,
+  payable: null,
+  margin: null,
+  financing: null,
+  isInvoiceable: true,
+  isLegacy: false,
+} as unknown as SalesContractRead
+
+const EMPTY: SalesContractHandoverRead = {
+  contractId: 'k1', deliveryDate: null, deliveryTime: null, deliveryTentative: false, version: 0, updatedAt: null,
+}
+
+function install(contract: SalesContractRead, handover: SalesContractHandoverRead, onPut: (req: FakeRequest) => unknown) {
+  return installFakeBackend([
+    { match: /^\/sales\/contracts\/k1$/, handler: () => contract },
+    { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    { match: /^\/sales\/contracts\/k1\/handover$/, handler: () => handover },
+    { method: 'PUT', match: /^\/sales\/contracts\/k1\/handover$/, handler: onPut },
+  ])
+}
+
+function renderPage() {
+  renderWithProviders(
+    <Routes>
+      <Route path="/sales/contracts/:id" element={<ContractDetailPage />} />
+    </Routes>,
+    { route: '/sales/contracts/k1' },
+  )
+}
+
+afterEach(() => cleanup())
+
+describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
+  // Check 7 of the delivery review: the agreed day reads the same in a browser west of UTC.
+  let tz: string | undefined
+  beforeAll(() => {
+    tz = process.env.TZ
+    process.env.TZ = 'Pacific/Honolulu'
+  })
+  afterAll(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
+  it('saves the day, the time and «voraussichtlich» with the handover’s own version', async () => {
+    const user = userEvent.setup()
+    const puts: FakeRequest[] = []
+    install(CONFIRMED, EMPTY, (req) => {
+      puts.push(req)
+      return { ...EMPTY, deliveryDate: '2027-01-15', deliveryTime: '09:30', deliveryTentative: true, version: 1 }
+    })
+    renderPage()
+
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    expect(await within(region).findByText(i18n.t('contractDetail.handover.noDate'))).toBeTruthy()
+    await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.date')), '2027-01-15')
+    await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.time')), '09:30')
+    await user.click(within(region).getByLabelText(i18n.t('contractDetail.handover.tentative')))
+    await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
+
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].headers.get('If-Match')).toBe('0')
+    expect(puts[0].body).toEqual({ deliveryDate: '2027-01-15', deliveryTime: '09:30', deliveryTentative: true })
+    expect(await within(region).findByText('Übergabe am 15.01.2027 um 09:30')).toBeTruthy()
+  })
+
+  it('asks for a day before a time is saved, and sends nothing', async () => {
+    const user = userEvent.setup()
+    const puts: FakeRequest[] = []
+    install(CONFIRMED, EMPTY, (req) => {
+      puts.push(req)
+      return EMPTY
+    })
+    renderPage()
+
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    await user.type(await within(region).findByLabelText(i18n.t('contractDetail.handover.time')), '09:30')
+    await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
+    expect(within(region).getAllByText(i18n.t('contractDetail.handover.needsDate')).length).toBeGreaterThan(0)
+    expect(puts).toHaveLength(0)
+  })
+
+  it('says a stale save in the UI language', async () => {
+    const user = userEvent.setup()
+    install(CONFIRMED, { ...EMPTY, deliveryDate: '2027-01-15', version: 2 }, () =>
+      status(409, { error: { code: 'conflict', message: 'stale', details: { currentVersion: 3, ifMatchVersion: 2 } } }),
+    )
+    renderPage()
+
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    expect(await within(region).findByText('Übergabe am 15.01.2027')).toBeTruthy()
+    const date = within(region).getByLabelText(i18n.t('contractDetail.handover.date'))
+    await user.clear(date)
+    await user.type(date, '2027-01-20')
+    await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
+    expect(await within(region).findByText(i18n.t('apiRefusal.staleVersion'))).toBeTruthy()
+  })
+
+  it('shows no region on a pending contract', async () => {
+    install({ ...CONFIRMED, status: 'pending' } as unknown as SalesContractRead, EMPTY, () => EMPTY)
+    renderPage()
+    await screen.findByText('Seat Leon')
+    expect(screen.queryByRole('region', { name: i18n.t('contractDetail.handover.title') })).toBeNull()
+  })
+
+  it('says a failed read, never «no date agreed»', async () => {
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => CONFIRMED },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+      { match: /^\/sales\/contracts\/k1\/handover$/, handler: () => status(500, { error: { code: 'internal', message: 'x', details: null } }) },
+    ])
+    renderPage()
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    expect(await within(region).findByText(i18n.t('contractDetail.handover.loadFailed'), {}, { timeout: 5000 })).toBeTruthy()
+    expect(within(region).queryByText(i18n.t('contractDetail.handover.noDate'))).toBeNull()
+    expect(within(region).queryByRole('button', { name: i18n.t('common.save') })).toBeNull()
+  })
+})

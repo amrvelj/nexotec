@@ -25,13 +25,13 @@ from typing import Any, NamedTuple
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.outbox import publish
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_option import StockItemOption
 from app.inventory.services.publishing import published_channels
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 
 EVENT_TYPE = "inventory.stock_item.commercial_changed"
@@ -73,12 +73,11 @@ def publish_if_changed(
     if not changed:
         return []
     if "effectivePrice" in changed:
-        record_audit_event(
+        record_stock_item_audit(
             db,
-            entity_type="stock_item",
-            entity_id=item.id,
+            item_id=item.id,
             tenant_id=item.tenant_id,
-            action="sale_price_changed",
+            action=StockItemAuditAction.SALE_PRICE_CHANGED,
             actor_id=actor_id,
             before={"effectivePrice": before.get("effectivePrice")},
             after={
