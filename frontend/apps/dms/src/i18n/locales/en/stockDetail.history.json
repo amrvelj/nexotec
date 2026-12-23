@@ -40,7 +40,8 @@
   "withReason": "{{text}} ({{reason}})",
   "notionalInputTax": {
     "head": "Notional input tax adjusted",
-    "withAmount": "Notional input tax adjusted: {{amount}}"
+    "withAmount": "Notional input tax adjusted: {{amount}}",
+    "removed": "Notional input tax removed"
   },
   "vehicleMerged": {
     "head": "Vehicle record merged",

@@ -21188,6 +21188,11 @@ export interface components {
              */
             notionalInputTaxAmount?: string | null;
             /**
+             * Notionalinputtaxapplicable
+             * @description `notional_input_tax_override`: whether the car has a fiktiver Vorsteuerabzug after it (false: switched off). A fact, not a figure: sent to every reader.
+             */
+            notionalInputTaxApplicable?: boolean | null;
+            /**
              * Photocount
              * @description `photos_added`, `photos_removed`, `photos_reordered`: how many such writes of one user on one day (Swiss time) the entry folds.
              */

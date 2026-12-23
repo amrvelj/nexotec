@@ -208,6 +208,8 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         if row.action == Kind.CONFIGURATION_ATTACHED.value:
             return StockItemHistoryParams(configuration_label=_text(after.get("configurationLabel")))
         if row.action == Kind.SUPPLIER_VAT_STATUS_OVERRIDDEN.value:
+            # Never null in practice: the booking's `supplierIsVatRegistered` is a required bool and
+            # `purchase.record_purchase` records it as sent; the guard only keeps a malformed row out.
             registered = after.get("supplierIsVatRegistered")
             return StockItemHistoryParams(supplier_is_vat_registered=registered if isinstance(registered, bool) else None)
         if row.action == Kind.SALE_PRICE_CHANGED.value:
@@ -222,8 +224,11 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         if row.action in _PHOTOS:
             return StockItemHistoryParams(photo_count=photo_counts.get(row.id, 1))
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:
+            applicable = after.get("notionalInputTaxApplicable")
             return StockItemHistoryParams(
-                notional_input_tax_amount=_amount(after.get("notionalInputTaxAmount")), reason=_text(row.reason)
+                notional_input_tax_applicable=applicable if isinstance(applicable, bool) else None,
+                notional_input_tax_amount=_amount(after.get("notionalInputTaxAmount")),
+                reason=_text(row.reason),
             )
         return StockItemHistoryParams(channel=_text(after.get("channel")))
 

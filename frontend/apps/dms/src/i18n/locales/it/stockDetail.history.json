@@ -40,7 +40,8 @@
   "withReason": "{{text}} ({{reason}})",
   "notionalInputTax": {
     "head": "Deduzione fittizia dell'imposta precedente adeguata",
-    "withAmount": "Deduzione fittizia dell'imposta precedente adeguata: {{amount}}"
+    "withAmount": "Deduzione fittizia dell'imposta precedente adeguata: {{amount}}",
+    "removed": "Deduzione fittizia dell'imposta precedente rimossa"
   },
   "vehicleMerged": {
     "head": "Anagrafica veicolo unita",

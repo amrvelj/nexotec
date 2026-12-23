@@ -86,15 +86,18 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     case 'configuration_attached':
       return sentence(t, entry, t(`${K}.configurationAttached`, { label: p.configurationLabel ?? '—' }))
     case 'supplier_vat_status_overridden':
-      // Stock's writer always records the status the booking chose (a required field of the booking).
+      // Null cannot occur: `supplierIsVatRegistered` is a required bool of the booking request, and
+      // Stock's writer (services/purchase.py::record_purchase) always records it, so no fallback wording.
       return sentence(t, entry, t(p.supplierIsVatRegistered === false ? `${K}.supplierVat.notRegistered` : `${K}.supplierVat.registered`))
     case 'notional_input_tax_override': {
-      // The amount is withheld «ohne Preise» (null), and none when the override set none: the clause
-      // goes, the reason stays.
+      // Switched off (Anto, 23.12.2026): «… entfernt», no amount, so every reader reads the same. Otherwise
+      // the amount is withheld «ohne Preise» (null): the clause goes, the reason stays.
       const head =
-        p.notionalInputTaxAmount != null
-          ? t(`${K}.notionalInputTax.withAmount`, { amount: formatCurrencyChf(p.notionalInputTaxAmount) })
-          : t(`${K}.notionalInputTax.head`)
+        p.notionalInputTaxApplicable === false
+          ? t(`${K}.notionalInputTax.removed`)
+          : p.notionalInputTaxAmount != null
+            ? t(`${K}.notionalInputTax.withAmount`, { amount: formatCurrencyChf(p.notionalInputTaxAmount) })
+            : t(`${K}.notionalInputTax.head`)
       return t(`${K}.who`, { text: p.reason ? t(`${K}.withReason`, { text: head, reason: p.reason }) : head, name: who(t, entry) })
     }
     case 'vehicle_merged':

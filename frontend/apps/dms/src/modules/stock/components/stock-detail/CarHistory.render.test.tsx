@@ -30,7 +30,8 @@ const CAR: StockItemRead = {
 const NONE = {
   intakeKind: null, purchaseDate: null, supplierLabel: null, costBasis: null, reason: null,
   fromCondition: null, toCondition: null, channel: null, fromVin: null, toVin: null, configurationLabel: null,
-  supplierIsVatRegistered: null, notionalInputTaxAmount: null, fromPrice: null, toPrice: null, publishedOn: null, photoCount: null,
+  supplierIsVatRegistered: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
+  fromPrice: null, toPrice: null, publishedOn: null, photoCount: null,
 }
 const entry = (id: string, occurredAt: string, kind: StockItemHistoryEntryRead['kind'], actor: string | null, label: string | null, params: Partial<StockItemHistoryEntryRead['params']> = {}): StockItemHistoryEntryRead => ({
   id, occurredAt, kind, actorId: actor, actorLabel: label, params: { ...NONE, ...params },
@@ -133,7 +134,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     entry('b-1', '2026-11-01T09:00:00Z', 'vin_corrected_at_purchase', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000001', toVin: 'WVWZZZ1KZAW000002' }),
     entry('b-2', '2026-11-02T09:00:00Z', 'supplier_vat_status_overridden', 'u-peter', 'Peter Keller', { supplierIsVatRegistered: true }),
     entry('b-3', '2026-11-03T09:00:00Z', 'supplier_vat_status_overridden', 'u-peter', 'Peter Keller', { supplierIsVatRegistered: false }),
-    entry('b-4', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxAmount: '1498.61', reason: 'Satz korrigiert' }),
+    entry('b-4', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxApplicable: true, notionalInputTaxAmount: '1498.61', reason: 'Satz korrigiert' }),
     entry('b-5', '2026-11-05T09:00:00Z', 'vin_corrected', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000002', toVin: 'WVWZZZ1KZAW000003', reason: 'Tippfehler' }),
     entry('b-6', '2026-11-06T09:00:00Z', 'configuration_attached', 'u-peter', 'Peter Keller', { configurationLabel: 'Škoda Octavia Combi' }),
     entry('b-7', '2026-11-07T09:00:00Z', 'vehicle_merged', null, null, { fromVin: 'WVWZZZ1KZAW000003', toVin: 'WVWZZZ1KZAW000009' }),
@@ -157,7 +158,8 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
   it('leaves the notional input tax amount out when it is withheld or none, the reason stays; a merge without a VIN names none, a VIN correction without a reason gives none', async () => {
     install(() => [
       INTAKE,
-      entry('b-1', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { reason: 'Satz korrigiert' }),
+      entry('b-1', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxApplicable: true, reason: 'Satz korrigiert' }),
+      entry('b-0', '2026-11-04T10:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxApplicable: false, reason: 'Händler MWST-pflichtig' }),
       entry('b-2', '2026-11-07T09:00:00Z', 'vehicle_merged', null, null),
       entry('b-3', '2026-11-08T09:00:00Z', 'vin_corrected', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000002', toVin: 'WVWZZZ1KZAW000003' }),
     ])
@@ -165,6 +167,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
 
     expect(rows(await card()).slice(1)).toEqual([
       '04.11.2026Fiktiver Vorsteuerabzug angepasst (Satz korrigiert) (Peter Keller)',
+      '04.11.2026Fiktiver Vorsteuerabzug entfernt (Händler MWST-pflichtig) (Peter Keller)',
       '07.11.2026Fahrzeugakte zusammengeführt (System)',
       '08.11.2026VIN von WVWZZZ1KZAW000002 auf WVWZZZ1KZAW000003 korrigiert (Peter Keller)',
     ])
@@ -206,6 +209,26 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
       renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
       const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
       expect([...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))).toEqual(sentences)
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
+  it.each([
+    ['fr', "Déduction fictive de l'impôt préalable supprimée (Händler MWST-pflichtig) (Peter Keller)"],
+    ['it', "Deduzione fittizia dell'imposta precedente rimossa (Händler MWST-pflichtig) (Peter Keller)"],
+    ['en', 'Notional input tax removed (Händler MWST-pflichtig) (Peter Keller)'],
+  ])('words a notional input tax switched off in %s', async (language, sentence) => {
+    install(() => [
+      INTAKE,
+      entry('b-0', '2026-11-04T10:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxApplicable: false, reason: 'Händler MWST-pflichtig' }),
+    ])
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    try {
+      renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
+      const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
+      expect([...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))).toEqual([sentence])
     } finally {
       await i18n.changeLanguage('de')
     }
