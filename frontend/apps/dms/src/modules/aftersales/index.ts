@@ -5,3 +5,4 @@
 // what they test. A door never names a page and holds re-exports only.
 // architecture/module-boundaries.test.ts enforces it.
 export { OrderStateBadge } from './components/OrderStateBadge'
+export { formatLabourTime } from './serviceOrderOptions'
