@@ -76,7 +76,7 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   those three sales kinds a 403 (the role, KAN-869) or 404 (the module) drops the group; any other failure, and any
   failure of contacts or vehicles, fails the search. No search endpoint or
   projection joins contexts; a new kind is one more branch there. Stock's search, own and group view (KAN-941: a sister's car
-  by its vehicle record; a sister's pipeline car stays private), finds a Stammnummer (as `683.535.588` too) and a
+  by its vehicle record; a sister's pipeline car stays private), finds a whole VIN (KAN-1263), a Stammnummer (as `683.535.588` too) and a
   Kontrollschild through `vehicle.public.search_targets` (ids only); naming a plate's car
   is a plain read in the caller's group (ADR-361).
   A valuation is found by its car's make or model too.

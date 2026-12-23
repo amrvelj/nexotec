@@ -133,3 +133,23 @@ def test_a_typed_percent_or_underscore_is_a_character_not_a_wildcard(db_session)
 
     assert _search(db_session, group, own, "%") == []
     assert _search(db_session, group, own, "_") == []
+
+
+def test_a_whole_vin_finds_the_own_pipeline_car_by_its_configuration_never_a_sisters(db_session):
+    """KAN-1263: the VIN branch of `search_targets` names the caller's configurations alone, as the
+    Stammnummer's does — a sister's car whose VIN only its configuration carries stays private."""
+
+    vin = "KNAFX411BH5223480"
+    group, own, sister = _group(db_session)
+    mine = _pipeline(db_session, own, stammnummer="111111111")
+    theirs = _pipeline(db_session, sister, stammnummer="222222222")
+    for item in (mine, theirs):
+        db_session.get(VehicleConfiguration, item.configuration_id).vin = vin
+    db_session.commit()
+
+    rows, *_ = _list_group_stock_items(
+        db_session, principal_group_id=group.id, requested_group_id=group.id, is_authorized=lambda: True,
+        tenant_id=own.id, q=vin, params=_params(),
+    )
+
+    assert [(item.tenant_id, item.stock_number) for item, _ in rows] == [(own.id, mine.stock_number)]

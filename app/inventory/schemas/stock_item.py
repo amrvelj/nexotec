@@ -451,6 +451,23 @@ class StockItemVinCorrectionRequest(CamelModel):
         return stripped
 
 
+class StockHoldingRead(CamelModel):
+    """KAN-1263: a car the Betrieb already holds in stock, named so a screen
+    can link to its page. No price, cost or purchase fact."""
+
+    stock_item_id: uuid.UUID
+    stock_number: str
+    vehicle_label: str
+    vin: str | None = Field(description="The VIN stored on the stock item; null while only its configuration holds it.")
+    vehicle_id: uuid.UUID | None
+    created_at: dt.datetime
+    lifecycle_status: LifecycleStatus
+
+
+class StockHoldingList(CamelModel):
+    items: list[StockHoldingRead]
+
+
 class StockItemPage(CamelModel):
     items: list[StockItemRead]
     next_cursor: str | None
