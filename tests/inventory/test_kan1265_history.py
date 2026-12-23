@@ -447,6 +447,8 @@ def test_the_two_vin_corrections_name_the_vin_before_and_after(client, engine):
     at_purchase, corrected = entries[1], entries[2]
     assert (at_purchase["params"]["fromVin"], at_purchase["params"]["toVin"]) == ("WVWZZZ1KZAW000001", "WVWZZZ1KZAW000002")
     assert (corrected["params"]["fromVin"], corrected["params"]["toVin"]) == ("WVWZZZ1KZAW000002", "WVWZZZ1KZAW000003")
+    # Anto, 23.12.2026: «VIN korrigieren»'s reason shows; the booking's is a system code, never sent.
+    assert (corrected["params"]["reason"], at_purchase["params"]["reason"]) == ("Tippfehler", None)
     assert {e["actorLabel"] for e in entries[1:]} == {"Peter Keller"}
 
 
@@ -467,6 +469,7 @@ def test_a_vehicle_merge_names_the_vin_the_car_has_after_it_and_no_user(client, 
     assert merged["kind"] == "vehicle_merged"
     assert (merged["params"]["fromVin"], merged["params"]["toVin"]) == ("WVWZZZ1KZAW000001", "WVWZZZ1KZAW000009")
     assert (merged["actorId"], merged["actorLabel"]) == (None, None)
+    assert merged["params"]["reason"] is None  # the row's `vehicle_merged` is a system code
     assert "vehicleId" not in merged["params"] and "mergedVehicleId" not in merged["params"]
 
 

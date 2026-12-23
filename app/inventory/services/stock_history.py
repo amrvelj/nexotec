@@ -198,7 +198,13 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 reason=_text(row.reason),
             )
         if row.action in _VIN_CHANGES:
-            return StockItemHistoryParams(from_vin=_text(before.get("vin")), to_vin=_text(after.get("vin")))
+            # Only «VIN korrigieren»'s reason is a person's (Anto, 23.12.2026: shown); the booking's
+            # (`configuration_vin_wins`) and the merge's (`vehicle_merged`) are system codes, never sent.
+            return StockItemHistoryParams(
+                from_vin=_text(before.get("vin")),
+                to_vin=_text(after.get("vin")),
+                reason=_text(row.reason) if row.action == Kind.VIN_CORRECTED.value else None,
+            )
         if row.action == Kind.CONFIGURATION_ATTACHED.value:
             return StockItemHistoryParams(configuration_label=_text(after.get("configurationLabel")))
         if row.action == Kind.SUPPLIER_VAT_STATUS_OVERRIDDEN.value:
