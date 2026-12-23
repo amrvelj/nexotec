@@ -24,7 +24,7 @@ const ITEM: StockItemRead = {
   id: 's9', stockNumber: 'S-000009', vehicleLabel: 'VW Golf 8 GTI', vin: 'WVWZZZ1KZ00000009', vehicleId: null,
   condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   odometerKm: 12500, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
-  exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, isInvoiceable: true,
+  exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, isInvoiceable: true,
   locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
   pipelineRef: null, purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null, supplierIsVatRegistered: null,

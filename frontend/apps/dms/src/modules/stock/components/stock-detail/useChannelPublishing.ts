@@ -23,6 +23,8 @@ export function useChannelPublishing(stockItemId: string) {
     await api.post(path, undefined, channelKey.headers([path]))
     channelKey.renew()
     void invalidate(channel)
+    // KAN-1265 PR 6: publishing withdraws «Nicht inserieren» on the server: read the car again.
+    void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
   }
 
   const unpublish = async (channel: MarketplaceChannel) => {

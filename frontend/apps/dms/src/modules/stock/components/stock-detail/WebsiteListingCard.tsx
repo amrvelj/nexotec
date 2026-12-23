@@ -30,9 +30,11 @@ export function WebsiteListingCard({ stockItemId, canPublish }: { stockItemId: s
   const action = useMutation({
     mutationFn: (verb: 'publish' | 'unpublish') =>
       api.post<WebsiteListingRead>(`${path}/${verb}`, undefined, { 'If-Match': String(listing.data?.version) }),
-    onSuccess: (data) => {
+    onSuccess: (data, verb) => {
       setError(null)
       queryClient.setQueryData(key, data)
+      // KAN-1265 PR 6: listing the car withdraws «Nicht inserieren» on the server: read the car again.
+      if (verb === 'publish') void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
     },
     onError: (err) => setError(apiRefusalText(t, err, 'stockDetail.publishing.website.failed')),
   })

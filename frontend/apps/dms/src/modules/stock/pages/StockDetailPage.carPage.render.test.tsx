@@ -21,7 +21,7 @@ const ITEM: StockItemRead = {
   notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,
   notionalInputTaxOverridden: false, purchasePrice: '29050.00', purchaseDate: '2026-11-02', purchaseInvoiceRef: null,
   supplierContactId: null, supplierLabel: null, supplierIsVatRegistered: null, orderDate: null, expectedDelivery: null,
-  inStockAt: '2026-11-02T10:00:00Z', leftStockAt: null, pipelineRef: null, locationId: null, locationLabel: null,
+  inStockAt: '2026-11-02T10:00:00Z', leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, pipelineRef: null, locationId: null, locationLabel: null,
   valuationRefId: null, valuationRefSource: null, valuationRefAmount: null, valuationRefValuedAt: null,
   isInvoiceable: true, version: 3, createdAt: '2026-11-01T00:00:00Z', updatedAt: '2026-12-20T09:00:00Z',
 }
