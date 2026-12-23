@@ -344,6 +344,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(await within(row(await box(), 'notPublished')).findByRole('alert')).toHaveTextContent(
       'Das Fahrzeug ist inseriert (Eigene Website). Ziehen Sie das Inserat zuerst zurück.',
     )
+    expect(backend.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
     cleanup()
 
     const stale = install({
@@ -361,7 +362,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     const reads = stale.callsTo(new RegExp(`^/inventory/stock-items/${ID}$`), 'GET').length
     await user.click(within(alert).getByRole('button', { name: i18n.t('common.inlineEdit.reload') }))
     await waitFor(() => expect(stale.callsTo(new RegExp(`^/inventory/stock-items/${ID}$`), 'GET').length).toBeGreaterThan(reads))
-    expect(backend.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
+    expect(stale.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
   })
 
   // The server clears the mark in the publish's own transaction; the page learns it only by reading the car again.
