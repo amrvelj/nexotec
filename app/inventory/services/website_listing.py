@@ -178,7 +178,7 @@ def list_on_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | None)
         row.listed_at = utcnow()
     row.updated_by = actor_id
     row.version += 1
-    # KAN-1265 PR 5 (Anto, 22.12.2026): listing the car withdraws «Nicht inserieren», audited, here.
+    # KAN-1265 PR 6 (Anto, 22.12.2026): listing the car withdraws «Nicht inserieren», audited, here.
     not_for_listing.clear_by_publishing(db, item=item, channel=not_for_listing.WEBSITE_CHANNEL, actor_id=actor_id)
     _state(db, item, row)
     db.commit()

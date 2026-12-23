@@ -207,7 +207,7 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     expect(within(present).queryByRole('button', { name: i18n.t('common.moreActions') })).not.toBeInTheDocument()
   })
 
-  it('«Nicht inserieren» — its line, its «Rückgängig» and the header badge — stays on the page behind (KAN-1265 PR 5)', async () => {
+  it('«Nicht inserieren» — its line, its «Rückgängig» and the header badge — stays on the page behind (KAN-1265 PR 6)', async () => {
     const user = userEvent.setup()
     install([...WRITES, 'marketplace_publishing'], {
       ...ITEM,

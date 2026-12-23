@@ -1,4 +1,4 @@
-"""KAN-1265 PR 5: «Nicht inserieren» (Anto, 22.12.2026 — one choice per car covering
+"""KAN-1265 PR 6: «Nicht inserieren» (Anto, 22.12.2026 — one choice per car covering
 every listing; publishing the car on any channel clears it, and the history says so).
 Over HTTP, on Postgres.
 

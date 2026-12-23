@@ -207,7 +207,7 @@ def publish(
     row.last_published_at = utcnow()
     row.updated_by = actor_id
     row.version += 1
-    # KAN-1265 PR 5 (Anto, 22.12.2026): publishing withdraws «Nicht inserieren», audited, here.
+    # KAN-1265 PR 6 (Anto, 22.12.2026): publishing withdraws «Nicht inserieren», audited, here.
     not_for_listing.clear_by_publishing(db, item=item, channel=channel.value, actor_id=actor_id)
     db.flush()
 

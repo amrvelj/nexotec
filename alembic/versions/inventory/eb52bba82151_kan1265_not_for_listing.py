@@ -1,4 +1,4 @@
-"""stock_item «Nicht inserieren» — when and by whom a car was marked not to be listed (KAN-1265 PR 5)
+"""stock_item «Nicht inserieren» — when and by whom a car was marked not to be listed (KAN-1265 PR 6)
 
 Three nullable columns on `stock_item`: the time, the user id (platform's,
 no FK) and the name as it stood. Every existing car is unmarked (all null),

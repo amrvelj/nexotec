@@ -269,14 +269,14 @@ def unpublish_from_website(
     return _website_read(db, item)
 
 
-# --- «Nicht inserieren» (KAN-1265 PR 5) ----------------------------------------------------------
+# --- «Nicht inserieren» (KAN-1265 PR 6) ----------------------------------------------------------
 
 
 @router.post(
     "/inventory/stock-items/{stock_item_id}/not-for-listing",
     response_model=StockItemRead,
     description=(
-        "KAN-1265 PR 5 «Nicht inserieren» (Anto, 22.12.2026): one choice per car covering every listing "
+        "KAN-1265 PR 6 «Nicht inserieren» (Anto, 22.12.2026): one choice per car covering every listing "
         "(AutoScout24 and the Betrieb's website); publishing the car on any channel clears it. If-Match on the "
         "stock item. 409 `not_for_listing_while_listed` (`details.channels`) while the car is on a listing. "
         "A car already marked is answered as it stands."
@@ -298,7 +298,7 @@ def mark_not_for_listing(
     "/inventory/stock-items/{stock_item_id}/not-for-listing",
     response_model=StockItemRead,
     description=(
-        "KAN-1265 PR 5 «Rückgängig»: the car may be listed again. If-Match on the stock item; answers the car "
+        "KAN-1265 PR 6 «Rückgängig»: the car may be listed again. If-Match on the stock item; answers the car "
         "(200). A car not marked is answered as it stands."
     ),
 )

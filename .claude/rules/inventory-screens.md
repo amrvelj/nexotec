@@ -70,7 +70,7 @@ paths:
   manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
   «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.
-- **«Nicht inserieren» (KAN-1265 PR 5; Anto, 22.12.2026: one choice per car covering every listing, AutoScout24 and
+- **«Nicht inserieren» (KAN-1265 PR 6; Anto, 22.12.2026: one choice per car covering every listing, AutoScout24 and
   the website; publishing on either clears it, audited):** Stock's fact `stock_item.not_for_listing_at`/`_by`/`_by_label`
   (the name as it stood, never refreshed — ADR-386's pattern; `_by` reconciled; not on the group read, not a grid column).
   `POST /v1/inventory/stock-items/{id}/not-for-listing` marks, `DELETE` undoes (`marketplace_publishing`, If-Match on the

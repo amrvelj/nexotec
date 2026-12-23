@@ -265,7 +265,7 @@ class StockItemRead(CamelModel):
     notional_input_tax_overridden: bool
     is_invoiceable: bool
     left_stock_at: dt.datetime | None
-    # KAN-1265 PR 5 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
+    # KAN-1265 PR 6 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
     # listing; publishing the car on any channel clears it. Who chose it: the id and the name as it
     # stood. All null while the car is not marked. Not on the group read (ADR-055: an enumerated
     # projection; nothing there needs it).

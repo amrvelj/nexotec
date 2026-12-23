@@ -132,7 +132,7 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   vin_belongs_to_other_vehicle: (d) => ({ vehicleNumber: String(d.vehicleNumber ?? '—') }),
   // KAN-735: the marketplace, as the Publishing tab names it.
   marketplace_connection_disabled: (d) => ({ channel: MARKETPLACE_LABEL[String(d.channel)] ?? String(d.channel ?? '—') }),
-  // KAN-1265 PR 5: the listings the car is on, as the Publikation tab names them (the website's
+  // KAN-1265 PR 6: the listings the car is on, as the Publikation tab names them (the website's
   // name in the refusal's own namespace: this file is start-up code, KAN-992).
   not_for_listing_while_listed: (d, t) => ({
     channels: Array.isArray(d.channels) && d.channels.length > 0

@@ -361,7 +361,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         where=lambda: valuation_final_offer_differs(StockItem.valuation_ref_id, amount=StockItem.valuation_ref_amount),
     ),
     user_reference_check(
-        # KAN-1265 PR 5: who chose «Nicht inserieren»; null while the car is not marked.
+        # KAN-1265 PR 6: who chose «Nicht inserieren»; null while the car is not marked.
         label="stock_item.not_for_listing_by -> user.id",
         source_model=StockItem,
         source_row_id_column=StockItem.id,

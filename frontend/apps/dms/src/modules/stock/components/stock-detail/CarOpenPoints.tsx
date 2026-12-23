@@ -85,7 +85,7 @@ export interface CarOpenPointsProps {
  * from a read that answered: while the photos or the listing are on their
  * way, neither the box nor the «Keine offenen Punkte» line shows; a refused
  * read (no sales module: 404) claims nothing, so it never ends in that line.
- * «Nicht inserieren» chosen (KAN-1265 PR 5) closes «Nicht publiziert»; its line follows the
+ * «Nicht inserieren» chosen (KAN-1265 PR 6) closes «Nicht publiziert»; its line follows the
  * box (or precedes the green line), from the car's own read.
  */
 export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, onReload, createOffer, editing = false }: CarOpenPointsProps) {
@@ -143,7 +143,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       action: onAddPhotos && { label: t('stockDetail.openPoints.noPhotos.step'), onClick: onAddPhotos },
     })
   }
-  // KAN-1265 PR 5: «Nicht inserieren» chosen — the point is done (the board: `wPub: !published && !skipped`).
+  // KAN-1265 PR 6: «Nicht inserieren» chosen — the point is done (the board: `wPub: !published && !skipped`).
   const notForListingChosen = item.notForListingAt != null
   if (listing && listing.state !== 'published' && !notForListingChosen) {
     const pressPublish = async () => {

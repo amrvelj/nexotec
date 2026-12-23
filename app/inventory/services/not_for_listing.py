@@ -1,4 +1,4 @@
-"""«Nicht inserieren» (KAN-1265 PR 5; Anto, 22.12.2026): the dealer's choice
+"""«Nicht inserieren» (KAN-1265 PR 6; Anto, 22.12.2026): the dealer's choice
 not to list a car — ONE choice per car, covering EVERY listing (AutoScout24
 and the Betrieb's website). Stock owns the fact (`stock_item.not_for_listing_*`).
 

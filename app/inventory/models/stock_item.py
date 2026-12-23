@@ -373,7 +373,7 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # filtering WHERE left_stock_at IS NULL, never a 4th lifecycle value.
     left_stock_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
-    # KAN-1265 PR 5 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
+    # KAN-1265 PR 6 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
     # listing (AutoScout24 and the Betrieb's website). Set by the dealer's mark, cleared by its
     # undo and by publishing the car on any channel (`services/not_for_listing.py`), each audited.
     # Who marked it: the user id and the name as it stood — a record of its moment, never

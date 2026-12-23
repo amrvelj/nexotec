@@ -4873,12 +4873,12 @@ export interface paths {
         put?: never;
         /**
          * Mark Not For Listing
-         * @description KAN-1265 PR 5 «Nicht inserieren» (Anto, 22.12.2026): one choice per car covering every listing (AutoScout24 and the Betrieb's website); publishing the car on any channel clears it. If-Match on the stock item. 409 `not_for_listing_while_listed` (`details.channels`) while the car is on a listing. A car already marked is answered as it stands.
+         * @description KAN-1265 PR 6 «Nicht inserieren» (Anto, 22.12.2026): one choice per car covering every listing (AutoScout24 and the Betrieb's website); publishing the car on any channel clears it. If-Match on the stock item. 409 `not_for_listing_while_listed` (`details.channels`) while the car is on a listing. A car already marked is answered as it stands.
          */
         post: operations["mark_not_for_listing_v1_inventory_stock_items__stock_item_id__not_for_listing_post"];
         /**
          * Undo Not For Listing
-         * @description KAN-1265 PR 5 «Rückgängig»: the car may be listed again. If-Match on the stock item; answers the car (200). A car not marked is answered as it stands.
+         * @description KAN-1265 PR 6 «Rückgängig»: the car may be listed again. If-Match on the stock item; answers the car (200). A car not marked is answered as it stands.
          */
         delete: operations["undo_not_for_listing_v1_inventory_stock_items__stock_item_id__not_for_listing_delete"];
         options?: never;

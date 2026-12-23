@@ -5,7 +5,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { StockItemRead } from '../../../../api/types'
 
 /**
- * KAN-1265 PR 5 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
+ * KAN-1265 PR 6 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
  * listing — and its «Rückgängig». Both send the stock item's If-Match (the mark is a fact on
  * the car); the mark's POST carries an Idempotency-Key, renewed after each success. The answer
  * is the car, put in its cache. A refusal stays until the next press (`refusal`).

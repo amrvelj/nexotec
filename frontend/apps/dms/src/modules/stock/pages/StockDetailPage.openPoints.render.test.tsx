@@ -62,7 +62,7 @@ interface Setup {
 function install({ item = BOUGHT, media = [], publishing = listing('not_published', [PHOTOS_MISSING]), writable = ALL_RIGHTS, storedFold, extra = [] }: Setup = {}) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let current = publishing
-  // KAN-1265 PR 5: «Nicht inserieren» marks the car (the server's answer is the car).
+  // KAN-1265 PR 6: «Nicht inserieren» marks the car (the server's answer is the car).
   let car = item
   const routes: FakeRoute[] = [
     ...extra,
@@ -260,7 +260,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     ])
   })
 
-  it('«Nicht inserieren» marks the car with its version: the point goes, the line says who and «heute», the header says it (KAN-1265 PR 5)', async () => {
+  it('«Nicht inserieren» marks the car with its version: the point goes, the line says who and «heute», the header says it (KAN-1265 PR 6)', async () => {
     const user = userEvent.setup()
     const backend = install({ item: { ...BOUGHT, effectivePrice: null } })
     renderPage()
