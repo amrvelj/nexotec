@@ -86,8 +86,7 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     case 'configuration_attached':
       return sentence(t, entry, t(`${K}.configurationAttached`, { label: p.configurationLabel ?? '—' }))
     case 'supplier_vat_status_overridden':
-      // Null cannot occur: `supplierIsVatRegistered` is a required bool of the booking request, and
-      // Stock's writer (services/purchase.py::record_purchase) always records it, so no fallback wording.
+      // The server sends this row only with a bool (a required field of the booking, recorded as sent).
       return sentence(t, entry, t(p.supplierIsVatRegistered === false ? `${K}.supplierVat.notRegistered` : `${K}.supplierVat.registered`))
     case 'notional_input_tax_override': {
       // Switched off (Anto, 23.12.2026): «… entfernt», no amount, so every reader reads the same. Otherwise
@@ -101,7 +100,8 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
       return t(`${K}.who`, { text: p.reason ? t(`${K}.withReason`, { text: head, reason: p.reason }) : head, name: who(t, entry) })
     }
     case 'vehicle_merged':
-      return sentence(t, entry, p.toVin ? t(`${K}.vehicleMerged.withVin`, { vin: p.toVin }) : t(`${K}.vehicleMerged.head`))
+      // The server sends a merge only with the VIN after it (a merged item always has one).
+      return sentence(t, entry, t(`${K}.vehicleMerged.withVin`, { vin: p.toVin }))
     // KAN-1265 PR 8b: the board's own words for the price and AutoScout24, Anto's for the rest.
     case 'sale_price_changed': {
       const from = p.fromPrice != null ? formatCurrencyChf(p.fromPrice) : null

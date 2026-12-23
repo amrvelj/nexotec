@@ -155,12 +155,11 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     ])
   })
 
-  it('leaves the notional input tax amount out when it is withheld or none, the reason stays; a merge without a VIN names none, a VIN correction without a reason gives none', async () => {
+  it('leaves the notional input tax amount out when it is withheld or none, the reason stays; a VIN correction without a reason gives none', async () => {
     install(() => [
       INTAKE,
       entry('b-1', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxApplicable: true, reason: 'Satz korrigiert' }),
       entry('b-0', '2026-11-04T10:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxApplicable: false, reason: 'Händler MWST-pflichtig' }),
-      entry('b-2', '2026-11-07T09:00:00Z', 'vehicle_merged', null, null),
       entry('b-3', '2026-11-08T09:00:00Z', 'vin_corrected', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000002', toVin: 'WVWZZZ1KZAW000003' }),
     ])
     renderPage()
@@ -168,7 +167,6 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     expect(rows(await card()).slice(1)).toEqual([
       '04.11.2026Fiktiver Vorsteuerabzug angepasst (Satz korrigiert) (Peter Keller)',
       '04.11.2026Fiktiver Vorsteuerabzug entfernt (Händler MWST-pflichtig) (Peter Keller)',
-      '07.11.2026Fahrzeugakte zusammengeführt (System)',
       '08.11.2026VIN von WVWZZZ1KZAW000002 auf WVWZZZ1KZAW000003 korrigiert (Peter Keller)',
     ])
   })

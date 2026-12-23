@@ -44,7 +44,6 @@
     "removed": "Déduction fictive de l'impôt préalable supprimée"
   },
   "vehicleMerged": {
-    "head": "Fiche véhicule fusionnée",
     "withVin": "Fiche véhicule fusionnée, VIN {{vin}}"
   },
   "salePrice": {

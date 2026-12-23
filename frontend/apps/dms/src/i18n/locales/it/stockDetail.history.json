@@ -44,7 +44,6 @@
     "removed": "Deduzione fittizia dell'imposta precedente rimossa"
   },
   "vehicleMerged": {
-    "head": "Anagrafica veicolo unita",
     "withVin": "Anagrafica veicolo unita, VIN {{vin}}"
   },
   "salePrice": {

@@ -588,3 +588,33 @@ def test_an_override_to_no_notional_input_tax_says_it_was_switched_off_and_has_n
     assert entry["params"]["notionalInputTaxApplicable"] is False
     assert entry["params"]["notionalInputTaxAmount"] is None
     assert entry["params"]["reason"] == "Händler MWST-pflichtig"
+
+
+def test_a_row_its_writer_cannot_have_written_is_not_shown(client, engine):
+    """Seeded on purpose — no writer can produce these rows: a booking's `supplierIsVatRegistered` is a
+    required bool, recorded as sent; a merged item has a record, so a VIN (or chassis number) after it.
+    The Verlauf words neither without them, so such a row is left out rather than shown wrongly."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def seed(session):
+        for action, after in (
+            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": None}),
+            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": "yes"}),
+            ("vehicle_merged", {"vin": None, "mergedVehicleId": str(uuid.uuid4())}),
+            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": False}),
+            ("vehicle_merged", {"vin": "WVWZZZ1KZAW000009"}),
+        ):
+            record_audit_event(session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb),
+                               action=action, actor_id=None, before={"vin": None}, after=after)
+        session.commit()
+
+    _in_session(engine, seed)
+
+    entries = _history(client, _headers(engine, betrieb), item_id)[1:]
+
+    assert [(e["kind"], e["params"]["supplierIsVatRegistered"], e["params"]["toVin"]) for e in entries] == [
+        ("supplier_vat_status_overridden", False, None),
+        ("vehicle_merged", None, "WVWZZZ1KZAW000009"),
+    ]

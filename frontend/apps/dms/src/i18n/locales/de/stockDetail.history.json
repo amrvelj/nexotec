@@ -44,7 +44,6 @@
     "removed": "Fiktiver Vorsteuerabzug entfernt"
   },
   "vehicleMerged": {
-    "head": "Fahrzeugakte zusammengeführt",
     "withVin": "Fahrzeugakte zusammengeführt, VIN {{vin}}"
   },
   "salePrice": {
