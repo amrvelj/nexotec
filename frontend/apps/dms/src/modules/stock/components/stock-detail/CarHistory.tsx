@@ -1,0 +1,118 @@
+import { useQuery } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { HistoryList, HistoryRow, OverviewCard } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
+import type { StockItemHistoryEntryRead, StockItemHistoryRead } from '../../../../api/types'
+import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
+import { translatedStockConditionLabel } from '../../stockOptions'
+
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+const K = 'stockDetail.history'
+// The channels a publish clears «Nicht inserieren» on, each worded as it reads mid-sentence
+// («auf der eigenen Website publiziert»); another code keeps its name.
+const CLEARED_ON = new Set(['autoscout24', 'website'])
+
+const carHistoryKey = (stockItemId: string) => ['stock-item', stockItemId, 'history'] as const
+
+function who(t: Translate, entry: StockItemHistoryEntryRead): string {
+  if (entry.actorId == null) return t(`${K}.system`)
+  return entry.actorLabel ?? t(`${K}.unknownUser`)
+}
+
+/** «head: detail, detail (who)» — a clause the entry has no fact for is left out. */
+function sentence(t: Translate, entry: StockItemHistoryEntryRead, head: string, details: (string | null)[] = []): string {
+  const shown = details.filter((d): d is string => d !== null && d !== '')
+  const text = shown.length > 0 ? t(`${K}.withDetails`, { head, details: shown.join(', ') }) : head
+  return t(`${K}.who`, { text, name: who(t, entry) })
+}
+
+/** KAN-1265 PR 7: an entry in the user's language. The server sends what happened and its facts. */
+function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: string): string {
+  const p = entry.params
+  switch (entry.kind) {
+    case 'intake':
+      // A car a contract's confirmation took in has no user (Stock's consumer made it), and its intake
+      // names nobody — never «(System)», which is for the other kinds: the board's nameless
+      // «Als Eintausch aufgenommen» for a trade-in, «Für einen Vertrag aufgenommen» for the car the
+      // contract ordered. A car taken in at the Stock list (`manual`: the configurator, the hand-typed
+      // form before KAN-463, a configuration attached later — the server cannot tell them apart) names
+      // who took it in, «Aufgenommen von …»; without a user it reads a bare «Aufgenommen».
+      if (p.intakeKind === 'trade_in') return t(`${K}.intake.tradeIn`)
+      if (p.intakeKind === 'contract') return t(`${K}.intake.contract`)
+      if (entry.actorId == null) return t(`${K}.intake.plain`)
+      if (entry.actorLabel == null) return t(`${K}.who`, { text: t(`${K}.intake.plain`), name: t(`${K}.unknownUser`) })
+      return t(`${K}.intake.byUser`, { name: entry.actorLabel })
+    case 'purchase_booked':
+      return sentence(
+        t,
+        entry,
+        p.purchaseDate ? t(`${K}.purchaseBooked.onDate`, { date: formatDateOnly(p.purchaseDate, locale) }) : t(`${K}.purchaseBooked.head`),
+        [
+          p.supplierLabel ? t(`${K}.purchaseBooked.supplier`, { supplier: p.supplierLabel }) : null,
+          // Withheld «ohne Preise» (null): the clause goes, the entry stays.
+          p.costBasis != null ? t(`${K}.purchaseBooked.costBasis`, { amount: formatCurrencyChf(p.costBasis) }) : null,
+        ],
+      )
+    case 'purchase_storno':
+      return sentence(t, entry, t(`${K}.purchaseStorno`), [p.reason ?? null])
+    case 'condition_changed':
+      return sentence(
+        t,
+        entry,
+        t(`${K}.conditionChanged`, {
+          from: p.fromCondition ? translatedStockConditionLabel(t, p.fromCondition) : '—',
+          to: p.toCondition ? translatedStockConditionLabel(t, p.toCondition) : '—',
+        }),
+        [p.reason ?? null],
+      )
+    case 'not_for_listing_marked':
+      return sentence(t, entry, t(`${K}.notForListing.marked`))
+    case 'not_for_listing_undone':
+      return sentence(t, entry, t(`${K}.notForListing.undone`))
+    case 'not_for_listing_cleared': {
+      const on = p.channel
+        ? CLEARED_ON.has(p.channel)
+          ? t(`${K}.notForListing.clearedOn.${p.channel}`)
+          : t(`${K}.notForListing.clearedOn.other`, { channel: p.channel })
+        : null
+      return sentence(t, entry, t(`${K}.notForListing.cleared`), [on])
+    }
+  }
+}
+
+export interface CarHistoryProps {
+  stockItemId: string
+  locale: string
+}
+
+/**
+ * KAN-1265 PR 7: the car page's «Verlauf» — every entry Stock records of the car, oldest first, the
+ * day in a fixed column: `formatDate` of the instant, the calendar day in the browser's zone
+ * (`ui-formats.md`); a booking's purchase date is date-only (`formatDateOnly`). The last block of the Details tab,
+ * also for a car that left stock; never in present mode (the caller). Nothing while it loads or when
+ * the read fails or is refused (no claim either way), and nothing for an empty list — every car
+ * has its intake, so none is empty.
+ */
+export function CarHistory({ stockItemId, locale }: CarHistoryProps) {
+  const { t } = useTranslation()
+  const query = useQuery({
+    queryKey: carHistoryKey(stockItemId),
+    queryFn: () => api.get<StockItemHistoryRead>(`/inventory/stock-items/${stockItemId}/history`),
+  })
+  const entries = query.data?.items ?? []
+  if (entries.length === 0) return null
+  return (
+    <section aria-label={t(`${K}.title`)} data-testid="car-history">
+      <OverviewCard title={t(`${K}.title`)}>
+        <HistoryList>
+          {entries.map((entry) => (
+            <HistoryRow key={entry.id} date={formatDate(entry.occurredAt, locale)}>
+              {historyText(t, entry, locale)}
+            </HistoryRow>
+          ))}
+        </HistoryList>
+      </OverviewCard>
+    </section>
+  )
+}

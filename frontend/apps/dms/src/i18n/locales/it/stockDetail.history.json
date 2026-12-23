@@ -1,0 +1,31 @@
+{
+  "title": "Cronologia",
+  "system": "Sistema",
+  "unknownUser": "Utente sconosciuto",
+  "who": "{{text}} ({{name}})",
+  "withDetails": "{{head}}: {{details}}",
+  "intake": {
+    "byUser": "Registrato da {{name}}",
+    "plain": "Registrato",
+    "tradeIn": "Registrato come permuta",
+    "contract": "Registrato per un contratto"
+  },
+  "purchaseBooked": {
+    "head": "Acquisto registrato",
+    "onDate": "Acquisto registrato al {{date}}",
+    "supplier": "da {{supplier}}",
+    "costBasis": "prezzo di costo {{amount}}"
+  },
+  "purchaseStorno": "Acquisto stornato",
+  "conditionChanged": "Stato cambiato da {{from}} a {{to}}",
+  "notForListing": {
+    "marked": "«Non pubblicare» scelto",
+    "undone": "«Non pubblicare» annullato",
+    "cleared": "«Non pubblicare» revocato",
+    "clearedOn": {
+      "autoscout24": "pubblicato su AutoScout24",
+      "website": "pubblicato sul sito web proprio dell'azienda",
+      "other": "pubblicato su {{channel}}"
+    }
+  }
+}

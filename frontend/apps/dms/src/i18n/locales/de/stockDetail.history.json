@@ -1,0 +1,31 @@
+{
+  "title": "Verlauf",
+  "system": "System",
+  "unknownUser": "Unbekannter Benutzer",
+  "who": "{{text}} ({{name}})",
+  "withDetails": "{{head}}: {{details}}",
+  "intake": {
+    "byUser": "Aufgenommen von {{name}}",
+    "plain": "Aufgenommen",
+    "tradeIn": "Als Eintausch aufgenommen",
+    "contract": "Für einen Vertrag aufgenommen"
+  },
+  "purchaseBooked": {
+    "head": "Einkauf gebucht",
+    "onDate": "Einkauf gebucht auf den {{date}}",
+    "supplier": "von {{supplier}}",
+    "costBasis": "Kostenbasis {{amount}}"
+  },
+  "purchaseStorno": "Einkauf storniert",
+  "conditionChanged": "Zustand von {{from}} auf {{to}} geändert",
+  "notForListing": {
+    "marked": "«Nicht inserieren» gewählt",
+    "undone": "«Nicht inserieren» zurückgenommen",
+    "cleared": "«Nicht inserieren» aufgehoben",
+    "clearedOn": {
+      "autoscout24": "auf AutoScout24 publiziert",
+      "website": "auf der eigenen Website publiziert",
+      "other": "auf {{channel}} publiziert"
+    }
+  }
+}
