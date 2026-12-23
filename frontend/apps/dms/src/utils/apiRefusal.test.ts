@@ -400,27 +400,95 @@ describe('the reason table', () => {
 // marketplace field (KAN-437); a field the API starts naming without a
 // sentence there would read as the generic one. The scan keeps the two lists
 // together.
+// KAN-1320: every inventory module that builds a listing check or a blocking condition, keyword
+// or positional — the pattern the backend-lane twin (`_CHECK_CALL`) reads with. A call whose field
+// is not a literal cannot be read, so it fails the scan (`self.field`, the derivation, excepted).
+// KAN-1320: a constructor bound to another name cannot be read: it fails the scan (`_CHECK_ALIAS`).
+const CHECK_ALIAS = /(?:\bimport\b[^\n]*\b(?:BlockingCondition|ListingCheck|Check)\s+as\b|=\s*(?:BlockingCondition|ListingCheck|Check)\s*$)/gm
+const CHECK_CALL = /(?<![\w])(?<!class )(?:BlockingCondition|ListingCheck|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))/g
+
+function listingCheckFields(sources: string[]): { named: string[]; unreadable: string[] } {
+  const named: string[] = []
+  const unreadable: string[] = []
+  for (const source of sources) {
+    for (const match of source.matchAll(CHECK_CALL)) {
+      if (match[1] !== undefined) named.push(match[1])
+      else if (match[2] !== undefined && match[2].trim() !== 'self.field') unreadable.push(match[0].trim())
+    }
+    for (const match of source.matchAll(CHECK_ALIAS)) unreadable.push(`alias ${match[0].trim()}`)
+  }
+  return { named, unreadable }
+}
+
+function unlabelledFields(named: string[], banner: string): string[] {
+  const known = banner.match(/const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? ''
+  expect(known, 'blockingConditionText.ts declares BLOCKING_FIELDS as this test reads it').not.toBe('')
+  const missing = named.filter((field) => !known.includes(`'${field}'`)).map((field) => `BLOCKING_FIELDS: ${field}`)
+  for (const field of named) {
+    for (const [lang, bundle] of Object.entries({ de, en, fr, it: it_ })) {
+      const sentence = (bundle.stockDetail.publishing.blockingCondition as Record<string, string>)[field]
+      if (typeof sentence !== 'string') missing.push(`${lang} sentence: ${field}`)
+      // KAN-1265 PR 2: the car page's open points name each field on a chip, in the board's words.
+      const label = (bundle.stockDetail.openPoints.notPublished.field as Record<string, string>)[field]
+      if (typeof label !== 'string') missing.push(`${lang} chip label: ${field}`)
+    }
+  }
+  return [...new Set(missing)].sort()
+}
+
+// The blocking-condition banner says the API's German-only sentence from its
+// marketplace field (KAN-437); a field the API starts naming without a
+// sentence there would read as the generic one. The scan keeps the two lists
+// together.
 describe('the blocking-condition banner knows every field the API names', () => {
-  it('has a sentence for each field listing_conditions.py names a condition by', () => {
-    const here = dirname(fileURLToPath(import.meta.url))
-    const publishing = readFileSync(join(here, '..', '..', '..', '..', '..', 'app', 'inventory', 'services', 'listing_conditions.py'), 'utf-8')
-    // KAN-1265 PR 2: the list moved out of BlockingConditionBanner.tsx; the banner and the car
-    // page's open points both read it here.
-    const banner = readFileSync(join(here, '..', 'modules', 'stock', 'components', 'stock-detail', 'blockingConditionText.ts'), 'utf-8')
-    // KAN-1265 PR 5: each condition is a `Check(field=…)`, its blocking condition derived from it.
-    const named = [...publishing.matchAll(/(?:BlockingCondition|Check)\(\s*field="([^"]+)"/g)].map((m) => m[1])
-    const known = banner.match(/const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)/)?.[1] ?? ''
-    expect(named.length).toBeGreaterThan(0)
-    expect(known, 'blockingConditionText.ts declares BLOCKING_FIELDS as this test reads it').not.toBe('')
-    expect(named.filter((field) => !known.includes(`'${field}'`))).toEqual([])
-    for (const field of named) {
-      for (const [lang, bundle] of Object.entries({ de, en, fr, it: it_ })) {
-        const sentence = (bundle.stockDetail.publishing.blockingCondition as Record<string, string>)[field]
-        expect(typeof sentence, `${lang}: ${field}`).toBe('string')
-        // KAN-1265 PR 2: the car page's open points name each field on a chip, in the board's words.
-        const label = (bundle.stockDetail.openPoints.notPublished.field as Record<string, string>)[field]
-        expect(typeof label, `${lang}: ${field} (chip label)`).toBe('string')
+  const here = dirname(fileURLToPath(import.meta.url))
+  // KAN-1265 PR 2: the list moved out of BlockingConditionBanner.tsx; the banner and the car
+  // page's open points both read it here.
+  const banner = readFileSync(join(here, '..', 'modules', 'stock', 'components', 'stock-detail', 'blockingConditionText.ts'), 'utf-8')
+
+  it('has a sentence and a chip label for each field any inventory module names a condition by', () => {
+    const sources: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry)
+        if (statSync(full).isDirectory()) walk(full)
+        else if (entry.endsWith('.py')) sources.push(readFileSync(full, 'utf-8'))
       }
     }
+    walk(join(here, '..', '..', '..', '..', '..', 'app', 'inventory'))
+    const { named, unreadable } = listingCheckFields(sources)
+    expect(unreadable).toEqual([])
+    // KAN-1320: the marketplace's identity checks and the website's own, built positionally elsewhere.
+    for (const field of ['Bilder', 'Energieetikette', 'Marke', 'Typ', 'VehicleType', 'Lagerstatus', 'publishingProfile']) {
+      expect(named).toContain(field)
+    }
+    expect(unlabelledFields(named, banner)).toEqual([])
+  })
+
+  it('KAN-1320: a positional or unknown field fails the scan, a field in a variable cannot be read', () => {
+    const source = [
+      'checks = [Check("Kan1320Positional", "x", met=False), BlockingCondition(field="Kan1320Keyword", message="y")]',
+      "other = Check(field_name, 'z', met=True)",
+      'qualified = listing_conditions.Check("Kan1320Qualified", "q", met=False)',
+      'built = BlockingCondition.model_validate(payload)',
+      'chip = ListingCheck(field="Kan1320Chip", met=True)',
+      'C = Check',
+      'class Check(BaseModel):',
+      'return BlockingCondition(field=self.field, message=self.message)',
+    ].join('\n')
+    const { named, unreadable } = listingCheckFields([source])
+    expect(named).toEqual(['Kan1320Positional', 'Kan1320Keyword', 'Kan1320Qualified', 'Kan1320Chip'])
+    expect(unreadable).toEqual(['Check(field_name', 'BlockingCondition.model_validate(payload', 'alias = Check'])
+    const missing = unlabelledFields(named, banner)
+    expect(missing).toContain('BLOCKING_FIELDS: Kan1320Positional')
+    expect(missing).toContain('de chip label: Kan1320Keyword')
+  })
+
+  it('reads with the same pattern as its backend-lane twin', () => {
+    const twin = readFileSync(join(here, '..', '..', '..', '..', '..', 'tests', 'test_frontend_knows_backend_refusals.py'), 'utf-8')
+    const pattern = twin.match(/_CHECK_CALL = re\.compile\(\s*r'([^']+)'\s*\)/)?.[1]
+    expect(pattern).toBe(CHECK_CALL.source)
+    const alias = twin.match(/_CHECK_ALIAS = re\.compile\(\s*r'([^']+)',/)?.[1]
+    expect(alias).toBe(CHECK_ALIAS.source)
   })
 })
