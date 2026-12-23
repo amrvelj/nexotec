@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend } from '../../../test/fakeBackend'
+import { SalesListPage } from './SalesListPage'
+
+// KAN-1375 (HO-01, H-11): the view «Übergaben» — the chip asks the server for the signed
+// contracts (`handovers=true`) by the agreed day and time, undated last, lives in the URL, and
+// shows the handover's columns; a date-only day reads the same in any browser time zone.
+
+vi.mock('@tanstack/react-virtual', () => ({
+  useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
+    const size = estimateSize()
+    return {
+      getVirtualItems: () => Array.from({ length: count }, (_, index) => ({ index, key: index, start: index * size, size })),
+      getTotalSize: () => count * size,
+      measure: () => {},
+    }
+  },
+}))
+
+const deal = (overrides: Record<string, unknown>) => ({
+  id: 'd-1',
+  tenantId: 'dealership-1',
+  entityType: 'offer',
+  number: 'O-2026-0001',
+  status: 'open',
+  offerId: 'o-1',
+  offerNumber: 'O-2026-0001',
+  contractId: null,
+  contractNumber: null,
+  contactId: 'k-1',
+  contactLabel: 'Ursula Vogt',
+  contactLocality: 'Bern',
+  vehicleLabel: 'VW Golf',
+  ownerUserId: 'u-1',
+  ownerLabel: 'Sara Seller',
+  grossPrice: '25000.00',
+  margin: null,
+  documentsCount: 0,
+  vehicleChangedAt: null,
+  version: 1,
+  createdAt: '2026-10-01T10:00:00Z',
+  updatedAt: '2026-10-02T10:00:00Z',
+  ...overrides,
+})
+
+const page = (items: unknown[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
+
+describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
+  // Check 7 of the delivery review: the agreed day reads the same in a browser west of UTC.
+  let tz: string | undefined
+  beforeAll(() => {
+    tz = process.env.TZ
+    process.env.TZ = 'Pacific/Honolulu'
+  })
+  afterAll(() => {
+    if (tz === undefined) delete process.env.TZ
+    else process.env.TZ = tz
+  })
+
+  it('the chip sends handovers=true sorted by the day and time, and lives in the URL', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales' })
+    await waitFor(() => expect(backend.callsTo(/^\/sales\/deals$/).length).toBeGreaterThan(0))
+
+    await user.click(screen.getByRole('button', { name: 'Übergaben' }))
+    await waitFor(() => {
+      const calls = backend.callsTo(/^\/sales\/deals$/).filter((c) => c.params.get('limit') === '50')
+      const last = calls[calls.length - 1]
+      expect(last.params.get('handovers')).toBe('true')
+      expect(last.params.get('sort')).toBe('deliveryDate:asc,deliveryTime:asc')
+    })
+  })
+
+  it('shows the agreed day, time and «voraussichtlich» in its columns', async () => {
+    const signed = deal({
+      entityType: 'contract', status: 'confirmed', number: 'C-000001', contractId: 'c-1', contractNumber: 'C-000001',
+      deliveryDate: '2027-01-15', deliveryTime: '09:30', deliveryTentative: true,
+    })
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([signed]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    const grid = within(await screen.findByRole('table'))
+    const row = (await grid.findByText('C-000001')).closest('[role="row"]') as HTMLElement
+    expect(within(row).getByText('15.01.2027')).toBeInTheDocument()
+    expect(within(row).getByText('09:30')).toBeInTheDocument()
+    expect(within(row).getByText('voraussichtlich')).toBeInTheDocument()
+    // The user's other columns stay: the view adds its columns, it never stores a layout read
+    // before the served schema arrived (every column hidden then).
+    expect(within(row).getByText('Ursula Vogt')).toBeInTheDocument()
+  })
+
+  it('leaving the view leaves the list as it was: its columns stay the view\'s own', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([deal({})]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    expect(await screen.findByRole('columnheader', { name: /Übergabe am/ })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Übergaben' }))
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Übergabe am/ })).toBeNull())
+    expect(screen.getByRole('columnheader', { name: /Kontakt/ })).toBeInTheDocument()
+  })
+})

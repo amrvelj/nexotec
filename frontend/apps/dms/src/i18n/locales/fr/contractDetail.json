@@ -76,5 +76,18 @@
   "invoiceRequested": {
     "badge": "Facture demandée le {{date}}",
     "badgeBy": "Facture demandée le {{date}} par {{name}}"
+  },
+  "handover": {
+    "title": "Remise",
+    "date": "Remise le",
+    "time": "Heure",
+    "tentative": "provisoire",
+    "summary": "Remise le {{date}}",
+    "summaryWithTime": "Remise le {{date}} à {{time}}",
+    "noDate": "Aucune date de remise convenue pour l'instant.",
+    "needsDate": "Une heure ou «provisoire» demande une date.",
+    "saveFailed": "La date de remise n'a pas pu être enregistrée.",
+    "saved": "Enregistré.",
+    "loadFailed": "La date de remise n'a pas pu être chargée."
   }
 }

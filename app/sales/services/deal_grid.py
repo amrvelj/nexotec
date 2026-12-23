@@ -68,6 +68,10 @@ DEAL_COLUMNS: Registry = (
     ColumnSpec("contractNumber", SalesDeal.contract_number, "text", _L + "contractNumber"),
     ColumnSpec("contractSignedAt", SalesDeal.contract_signed_at, "datetime", _L + "contractSignedAt"),
     ColumnSpec("documentsCount", SalesDeal.documents_count, "number", _L + "documentsCount"),
+    # KAN-1375 (HO-01): the signed contract's agreed handover; the view «Übergaben» sorts by it.
+    ColumnSpec("deliveryDate", SalesDeal.delivery_date, "date", _L + "deliveryDate"),
+    ColumnSpec("deliveryTime", SalesDeal.delivery_time, "text", _L + "deliveryTime"),
+    ColumnSpec("deliveryTentative", SalesDeal.delivery_tentative, "boolean", _L + "deliveryTentative"),
     ColumnSpec("createdAt", SalesDeal.created_at, "datetime", _L + "createdAt"),
 )
 
@@ -89,6 +93,8 @@ DEAL_EXCLUDED_COLUMNS: dict[str, str] = {
 }
 
 DEFAULT_DEAL_SORT = (("updatedAt", "desc"),)
+# KAN-1375 (H-11): the view «Übergaben» by the agreed day, undated last (the list sorts nulls last).
+HANDOVER_VIEW_SORT = (("deliveryDate", "asc"), ("deliveryTime", "asc"))
 
 
 def deal_grid_schema() -> GridSchemaRead:

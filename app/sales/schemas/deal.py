@@ -33,6 +33,10 @@ class DealRead(CamelModel):
     # KAN-928: a contract row's signature (null on an offer row, or unsigned):
     # «Wieder öffnen» is disabled with its reason on a signed one.
     contract_signed_at: dt.datetime | None = None
+    # KAN-1375 (HO-01): a signed contract's agreed handover — the day, «HH:MM» and «voraussichtlich».
+    delivery_date: dt.date | None = None
+    delivery_time: str | None = None
+    delivery_tentative: bool = False
     # KAN-200: the responsible seller of the live entity; null = unassigned.
     owner_user_id: uuid.UUID | None = None
     owner_label: str | None = None

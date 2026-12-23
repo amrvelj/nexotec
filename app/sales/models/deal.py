@@ -43,7 +43,7 @@ import datetime as dt
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, Index, Integer, String, case, type_coerce
+from sqlalchemy import DECIMAL, Boolean, Date, Index, Integer, String, case, type_coerce
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin
@@ -113,6 +113,13 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     # «Wieder öffnen» on a contract signed and then cancelled, with its
     # reason, before the click (ADR-061), as the contract's own page does.
     contract_signed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # KAN-1375 (HO-01, H-11): the contract's agreed handover (`sales_contract_handover`), for the
+    # view «Übergaben» and its columns; null on an offer's row and on a contract without one. The
+    # time is the row's «HH:MM» text (zero-padded, so it sorts in byte order and a text filter
+    # finds «08:30»); the handover row keeps it as a time of day.
+    delivery_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    delivery_time: Mapped[str | None] = mapped_column(String(5), nullable=True, info=IDENTIFIER_TEXT)
+    delivery_tentative: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
 
 # KAN-740 (ADR-190): the deal list's sort by responsible seller runs under the text sort collation;

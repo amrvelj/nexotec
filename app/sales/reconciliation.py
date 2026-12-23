@@ -53,7 +53,7 @@ import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, String, cast, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
@@ -77,6 +77,7 @@ from app.platform.public import (
     user_reference_check,
 )
 from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import SalesLineItem
@@ -104,7 +105,14 @@ _OUTBOX_LAG_GRACE = dt.timedelta(hours=1)
 
 # Every Sales table with created_by / updated_by (KAN-243).
 ACTOR_TABLES = (
-    SalesOffer, SalesContract, SalesDeal, SalesLineItem, SalesDocument, SalesOfferVersion, SalesContractVersion
+    SalesOffer,
+    SalesContract,
+    SalesDeal,
+    SalesLineItem,
+    SalesDocument,
+    SalesOfferVersion,
+    SalesContractVersion,
+    SalesContractHandover,
 )
 
 _Deal = type[SalesOffer] | type[SalesContract]
@@ -227,10 +235,14 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         documents = _documents(SalesContract, DocumentOwnerType.OFFER, SalesContract.offer_id) + _documents(
             SalesContract, DocumentOwnerType.CONTRACT, SalesContract.id
         )
+        handover = _handover_differs()  # KAN-1375
     else:
         number = SalesOffer.offer_number
         documents = _documents(SalesOffer, DocumentOwnerType.OFFER, SalesOffer.id)
         signed = SalesDeal.contract_signed_at.is_not(None)
+        handover = or_(
+            SalesDeal.delivery_date.is_not(None), SalesDeal.delivery_time.is_not(None), SalesDeal.delivery_tentative
+        )
     return or_(
         SalesDeal.number.is_distinct_from(number),
         SalesDeal.status.is_distinct_from(entity.status),
@@ -243,6 +255,33 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         SalesDeal.vehicle_changed_at.is_distinct_from(entity.vehicle_changed_at),  # KAN-553
         SalesDeal.documents_count != documents,
         signed,
+        handover,
+    )
+
+
+def _handover_differs() -> ColumnElement[bool]:
+    """KAN-1375 (HO-01): a contract's deal row against its handover row (none: no day, no time,
+    not tentative), as deal_projection copies it — the time as its «HH:MM» text."""
+
+    of_contract = (
+        SalesContractHandover.tenant_id == SalesContract.tenant_id,
+        SalesContractHandover.contract_id == SalesContract.id,
+    )
+    day = select(SalesContractHandover.delivery_date).where(*of_contract).scalar_subquery()
+    # The first five characters of the time as text, «HH:MM», on Postgres («09:30:00») and on the
+    # SQLite fast lane («09:30:00.000000») alike.
+    time = (
+        select(func.substr(cast(SalesContractHandover.delivery_time, String), 1, 5))
+        .where(*of_contract)
+        .scalar_subquery()
+    )
+    tentative = func.coalesce(
+        select(SalesContractHandover.delivery_tentative).where(*of_contract).scalar_subquery(), False
+    )
+    return or_(
+        SalesDeal.delivery_date.is_distinct_from(day),
+        SalesDeal.delivery_time.is_distinct_from(time),
+        SalesDeal.delivery_tentative.is_distinct_from(tentative),
     )
 
 
@@ -539,6 +578,25 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=SalesDeal.id,
         source_fk_column=SalesDeal.contact_id,
         nullable=True,
+    ),
+    dealership_reference_check(
+        label="sales_contract_handover.tenant_id -> dealership.id",
+        source_model=SalesContractHandover,
+        source_row_id_column=SalesContractHandover.id,
+        source_fk_column=SalesContractHandover.tenant_id,
+    ),
+    StateCheck(
+        # KAN-1375: the handover row is the contract's alone (same context, no FK by convention).
+        label="sales_contract_handover names no contract of its dealership",
+        source_model=SalesContractHandover,
+        source_row_id_column=SalesContractHandover.id,
+        where=lambda: ~select(SalesContract.id)
+        .where(
+            SalesContract.id == SalesContractHandover.contract_id,
+            SalesContract.tenant_id == SalesContractHandover.tenant_id,
+        )
+        .correlate(SalesContractHandover)
+        .exists(),
     ),
     dealership_reference_check(
         label="sales_line_item.tenant_id -> dealership.id",

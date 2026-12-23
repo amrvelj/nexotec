@@ -26,6 +26,7 @@ import {
 import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
+import { HandoverSection } from '../components/contract-detail/HandoverSection'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
@@ -563,6 +564,11 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       {/* KAN-943 — a contract past editing shows the figures it was signed with. */}
       {!(isPending && !pricedWithoutInputs) && contract.financing === 'leasing' && (
         <DealLeasingContainer deal={contract} patch={patchContract} readOnly />
+      )}
+
+      {/* KAN-1375 (HO-01, H-11): the region «Übergabe» of a signed contract, a section of its own. */}
+      {(contract.status === 'confirmed' || contract.status === 'invoiced') && (
+        <HandoverSection contractId={id} canWrite={canWriteContracts} />
       )}
 
       <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} />
