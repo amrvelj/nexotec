@@ -7,6 +7,7 @@ import { api } from '../../../../api/client'
 import type {
   BillingAddressRead,
   BillingFindingRead,
+  BillingPackageLine,
   BillingPackageVersionRead,
   BillingRead,
   BillingTakeBack,
@@ -20,7 +21,7 @@ import type {
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
+import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { decimal, formatVatRate } from '../../serviceOrderOptions'
 import { jobTitleOf } from '../../jobTitle'
@@ -29,7 +30,7 @@ import { formatBillMinutes } from './billingTime'
 
 const TERMS: OrderPaymentTerms[] = ['prepayment', 'net_10', 'net_30', 'net_60', 'on_delivery']
 
-function Line({ label, amount, strong, testId }: { label: string; amount: string; strong?: boolean; testId?: string }) {
+function Line({ label, amount, strong, testId }: { label: ReactNode; amount: string; strong?: boolean; testId?: string }) {
   return (
     <div
       data-testid={testId}
@@ -60,6 +61,37 @@ function Findings({ kind, findings }: { kind: 'stops' | 'warnings'; findings: Bi
         ))}
       </List>
     </Alert>
+  )
+}
+
+/**
+ * KAN-1364: one line of the stored package as «Paket zur Verrechnung» shows it. The package keeps
+ * each line's quantity and unit (KAN-964 criterion 7, `_package_lines`); an article line shows them
+ * as «Positionen» writes them («2 Stück»), a labour line its minutes as before. Where the package
+ * holds more than one job, each line names its job, built from `jobName` and `jobAdditionNumber`
+ * («Ergänzung 1: …»), never from a composed text (ADR-332). A package kept before the quantity was
+ * stored shows the line without it. The line's shape is `BillingPackageLine` (types.ts, NARROWED).
+ */
+function packageHasJobs(lines: BillingPackageLine[]): boolean {
+  return new Set(lines.map((line) => line.jobId ?? null)).size > 1
+}
+
+function packageLineLabel(t: (key: string, options?: Record<string, unknown>) => string, line: BillingPackageLine, showJob: boolean): ReactNode {
+  let text = String(line.text ?? '')
+  if (line.kind === 'article' && line.quantity != null) {
+    const shown = formatNumber(decimal(line.quantity))
+    text = line.unit ? `${text} · ${shown} ${line.unit}` : `${text} · ${shown}`
+  } else if (line.minutes != null) {
+    text = `${text} · ${formatBillMinutes(t, String(line.minutes))}`
+  }
+  if (!showJob || line.jobName == null) return text
+  return (
+    <span>
+      {text}
+      <Text span size="xs" c="dimmed" display="block" data-testid="billing-package-line-job">
+        {jobTitleOf(t, { jobName: line.jobName, jobAdditionNumber: line.jobAdditionNumber })}
+      </Text>
+    </span>
   )
 }
 
@@ -518,13 +550,17 @@ export function BillingTab({
             </Text>
             {pkg ? (
               <>
-                {pkg.lines.map((line, index) => (
-                  <Line
-                    key={String(line.positionId ?? index)}
-                    label={line.minutes != null ? `${String(line.text)} · ${formatBillMinutes(t, String(line.minutes))}` : String(line.text)}
-                    amount={line.net != null ? formatCurrencyChf(decimal(String(line.net))) : '—'}
-                  />
-                ))}
+                {pkg.lines.map((raw, index) => {
+                  const line = raw as BillingPackageLine
+                  return (
+                    <Line
+                      key={String(line.positionId ?? index)}
+                      label={packageLineLabel(t, line, packageHasJobs(pkg.lines as BillingPackageLine[]))}
+                      amount={line.net != null ? formatCurrencyChf(decimal(String(line.net))) : '—'}
+                      testId="billing-package-line"
+                    />
+                  )
+                })}
                 <div style={{ borderTop: `1px solid ${slate[3]}`, marginTop: 4 }} />
               </>
             ) : null}

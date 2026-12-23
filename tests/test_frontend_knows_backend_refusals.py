@@ -32,7 +32,22 @@ NOT_A_REFUSAL_JSON = DMS_SRC / "utils" / "notARefusalReasons.json"
 # KAN-1265 PR 2: the field list moved out of BlockingConditionBanner.tsx; the banner and the car
 # page's open points both read it here.
 BLOCKING_FIELDS_TS = DMS_SRC / "modules" / "stock" / "components" / "stock-detail" / "blockingConditionText.ts"
-LISTING_CONDITIONS = APP / "inventory" / "services" / "listing_conditions.py"
+# KAN-1320: every module of the inventory context that builds a listing check or a blocking
+# condition, not only listing_conditions.py (listing_identity.py and website_listing.py build theirs
+# positionally). apiRefusal.test.ts walks the same folder with the same pattern.
+INVENTORY_APP = APP / "inventory"
+# A `Check(` or `BlockingCondition(` call and its first argument: `field="…"` or a positional literal
+# (group 2), else whatever stands there (group 3); `ListingCheck(` too (its field labels a chip). `class Check(`
+# is not a call. A constructor bound to another name (`_CHECK_ALIAS`) cannot be read, so it fails the scan.
+_CHECK_CALL = re.compile(
+    r'(?<![\w])(?<!class )(?:BlockingCondition|ListingCheck|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))'
+)
+_CHECK_ALIAS = re.compile(
+    r'(?:\bimport\b[^\n]*\b(?:BlockingCondition|ListingCheck|Check)\s+as\b|=\s*(?:BlockingCondition|ListingCheck|Check)\s*$)',
+    re.MULTILINE,
+)
+# The one non-literal first argument allowed: Check.as_blocking() re-states its own field.
+_DERIVED_FIELD = "self.field"
 
 # The three literal forms apiRefusal.test.ts reads, verbatim (its REASON_LITERALS; a vitest case pins the two lists).
 _REASON_LITERALS = (
@@ -148,22 +163,88 @@ def test_the_send_routes_constant_named_reasons_are_read():
         assert reason in raised
 
 
-def test_the_blocking_condition_banner_knows_every_field_the_api_names():
-    # KAN-1265 PR 5: each condition is a `Check(field=…)`, its blocking condition derived from it.
-    named = re.findall(r'(?:BlockingCondition|Check)\(\s*field="([^"]+)"', LISTING_CONDITIONS.read_text(encoding="utf-8"))
-    assert named
+def listing_check_fields(root: Path = INVENTORY_APP) -> tuple[list[str], list[str]]:
+    """KAN-1320: the field of every listing check or blocking condition built under `root`,
+    whatever the call style, and every call whose field is not a literal (`path:line: text`),
+    which the scans cannot read and so refuse."""
+
+    named: list[str] = []
+    unreadable: list[str] = []
+    for path in sorted(root.rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        for match in _CHECK_CALL.finditer(source):
+            literal, other = match.group(1), match.group(2)
+            if literal is not None:
+                named.append(literal)
+            elif other is not None and other.strip() != _DERIVED_FIELD:
+                line = source.count("\n", 0, match.start()) + 1
+                unreadable.append(f"{path.relative_to(root)}:{line}: {match.group(0).strip()}")
+        for match in _CHECK_ALIAS.finditer(source):
+            line = source.count("\n", 0, match.start()) + 1
+            unreadable.append(f"{path.relative_to(root)}:{line}: alias {match.group(0).strip()}")
+    return named, unreadable
+
+
+def unlabelled_fields(named: list[str]) -> list[str]:
+    """Each field the SPA lacks: in BLOCKING_FIELDS, its sentence and its chip label, per language."""
+
     banner = BLOCKING_FIELDS_TS.read_text(encoding="utf-8")
     known = re.search(r"const BLOCKING_FIELDS = new Set\(\[([^\]]*)\]\)", banner)
     assert known, "blockingConditionText.ts no longer declares BLOCKING_FIELDS as this test reads it"
-    assert [field for field in named if f"'{field}'" not in known.group(1)] == [], "a field BLOCKING_FIELDS lacks"
-    missing = []
+    missing = [f"BLOCKING_FIELDS: {field}" for field in named if f"'{field}'" not in known.group(1)]
     for language, bundle in read_bundles(DEFAULT_BUNDLES_DIR).items():
-        sentences = bundle.get("stockDetail", {}).get("publishing", {}).get("blockingCondition", {})
-        missing += [f"{language.value}: {field}" for field in named if not isinstance(sentences.get(field), str)]
-    assert missing == [], "a blocking field without its sentence in stockDetail.publishing.blockingCondition"
-    # KAN-1265 PR 2: the car page's open points name each field on a chip, in the board's words.
-    unlabelled = []
-    for language, bundle in read_bundles(DEFAULT_BUNDLES_DIR).items():
-        labels = bundle.get("stockDetail", {}).get("openPoints", {}).get("notPublished", {}).get("field", {})
-        unlabelled += [f"{language.value}: {field}" for field in named if not isinstance(labels.get(field), str)]
-    assert unlabelled == [], "a blocking field without its chip label in stockDetail.openPoints.notPublished.field"
+        detail = bundle.get("stockDetail", {})
+        sentences = detail.get("publishing", {}).get("blockingCondition", {})
+        labels = detail.get("openPoints", {}).get("notPublished", {}).get("field", {})
+        missing += [f"{language.value} sentence: {field}" for field in named if not isinstance(sentences.get(field), str)]
+        missing += [f"{language.value} chip label: {field}" for field in named if not isinstance(labels.get(field), str)]
+    return sorted(set(missing))
+
+
+def test_the_check_scan_reads_every_call_style_in_every_inventory_module():
+    """KAN-1320: the marketplace's identity checks (listing_identity.py) and the website's own
+    (website_listing.py) are built positionally in other files; the scan reads them all."""
+
+    named, unreadable = listing_check_fields()
+    assert unreadable == []
+    for field in ("Bilder", "InvSetzJahr", "Energieetikette", "Marke", "Typ", "VehicleType", "Lagerstatus", "publishingProfile"):
+        assert field in named
+
+
+def test_a_positional_check_without_a_label_fails_the_scan(tmp_path):
+    """KAN-1320, proved red: a new module building `Check("…", …)` positionally, or `field=` with a
+    name the SPA does not know, is reported; a field held in a variable cannot be read and fails."""
+
+    module = tmp_path / "services" / "new_channel.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(
+        'checks = [Check("Kan1320Positional", "x", met=False), BlockingCondition(field="Kan1320Keyword", message="y")]\n'
+        "other = Check(field_name, 'z', met=True)\n"
+        'qualified = listing_conditions.Check("Kan1320Qualified", "q", met=False)\n'
+        "built = BlockingCondition.model_validate(payload)\n"
+        'chip = ListingCheck(field="Kan1320Chip", met=True)\n'
+        "C = Check\n"
+        "class Check(BaseModel):\n    pass\n"
+        "return BlockingCondition(field=self.field, message=self.message)\n",
+        encoding="utf-8",
+    )
+    named, unreadable = listing_check_fields(tmp_path)
+    assert named == ["Kan1320Positional", "Kan1320Keyword", "Kan1320Qualified", "Kan1320Chip"]
+    assert unreadable == [
+        "services/new_channel.py:2: Check(field_name",
+        "services/new_channel.py:4: BlockingCondition.model_validate(payload",
+        "services/new_channel.py:6: alias = Check",
+    ]
+    missing = unlabelled_fields(named)
+    assert "BLOCKING_FIELDS: Kan1320Positional" in missing
+    assert "de chip label: Kan1320Keyword" in missing
+
+
+def test_the_blocking_condition_banner_knows_every_field_the_api_names():
+    # KAN-1265 PR 5: each condition is a `Check(…)`, its blocking condition derived from it; KAN-1320:
+    # in every inventory module that builds one, keyword or positional. KAN-1265 PR 2: the car page's
+    # open points name each field on a chip, in the board's words.
+    named, unreadable = listing_check_fields()
+    assert named
+    assert unreadable == [], "a listing check whose field the scan cannot read: name it with a literal"
+    assert unlabelled_fields(named) == [], "a listing field without its entry, sentence or chip label"

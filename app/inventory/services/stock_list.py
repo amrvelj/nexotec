@@ -155,8 +155,12 @@ def stock_figures(
             func.count(StockItem.id).filter(on_lot_for_at_least(AGEING_AMBER_MAX_DAYS + 1, now)),
         ).where(StockItem.id.in_(select(rows.c.id)))
     ).one()
+    # KAN-1319: each car's Standtage count from its purchase date where one is recorded, as the
+    # column and `compute_days_in_stock` do (`StockItem.grid_on_lot_since`).
     arrivals = db.scalars(
-        select(StockItem.in_stock_at).where(StockItem.id.in_(select(rows.c.id)), StockItem.in_stock_at.is_not(None))
+        select(StockItem.grid_on_lot_since).where(  # type: ignore[attr-defined]
+            StockItem.id.in_(select(rows.c.id)), StockItem.in_stock_at.is_not(None)
+        )
     ).all()
     days = [max((now - arrived).days, 0) for arrived in arrivals if arrived is not None]
     return StockFigures(

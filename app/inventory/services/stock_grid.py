@@ -69,13 +69,17 @@ from app.vehicle.public import current_plates
 _L = "stockList.columns."
 
 
+_ON_LOT_SINCE = StockItem.grid_on_lot_since  # type: ignore[attr-defined]
+
+
 def on_lot_for_at_least(days: int, now: dt.datetime) -> ColumnElement[bool]:
     """`compute_days_in_stock(item) >= days` for the cars this list holds —
     never one that left stock (`left_stock_at` is excluded below), so the
-    count runs to today: the car came in at least `days` whole days ago.
-    False for a pipeline car (no `in_stock_at`)."""
+    count runs to today: its Standtage started at least `days` whole days ago,
+    from the purchase date where one is recorded (KAN-1319,
+    `StockItem.grid_on_lot_since`). False for a pipeline car (no `in_stock_at`)."""
 
-    return and_(StockItem.in_stock_at.is_not(None), StockItem.in_stock_at <= now - dt.timedelta(days=days))
+    return and_(StockItem.in_stock_at.is_not(None), _ON_LOT_SINCE <= now - dt.timedelta(days=days))
 
 
 def _bucket_clause(bucket: str, now: dt.datetime) -> ColumnElement[bool]:
@@ -306,14 +310,15 @@ STOCK_ITEM_COLUMNS: Registry = (
         _L + "ageingBucket",
         enum=AgeingBucket,
         enum_label_prefix="stockEnums.ageingBucket",
-        # Derived on read from in_stock_at (never stored): green first means
-        # the most recent arrival first.
-        sort_column=StockItem.in_stock_at,
+        # Derived on read from the purchase date, else in_stock_at (never
+        # stored, KAN-1319): green first means the most recent arrival first.
+        sort_column=_ON_LOT_SINCE,
         sort_inverted=True,
         filter_builder=_ageing_bucket_filter,
     ),
     # KAN-926 (FR-I-14): whole days on the lot, derived on read. Sorted by
-    # arrival (the most recent first when ascending) — exact, as the list holds
+    # the day the count starts (KAN-1319: the purchase date, else arrival; the
+    # most recent first when ascending) — exact, as the list holds
     # only cars that have not left stock (`left_stock_at` is excluded below).
     ColumnSpec(
         "daysInStock",
@@ -321,7 +326,7 @@ STOCK_ITEM_COLUMNS: Registry = (
         "number",
         _L + "daysInStock",
         default_visible=True,
-        sort_column=StockItem.in_stock_at,
+        sort_column=_ON_LOT_SINCE,
         sort_inverted=True,
         filter_builder=_days_in_stock_filter,
         operators=OPERATORS_BY_TYPE["number"],

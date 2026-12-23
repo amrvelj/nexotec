@@ -282,6 +282,41 @@ describe('D11 «Rechnungsbereit» (KAN-816)', () => {
     expect(kept).toHaveTextContent(t('serviceOrderBilling.versions.noPlate'))
   })
 
+  it('KAN-1364: an article line of the package shows its quantity and unit, and a line of an addition names its job', async () => {
+    const lines = [
+      { positionId: 'pos-1', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, kind: 'labour_time',
+        text: 'Bremsen', minutes: '60.00', quantity: '1.00', unit: 'hours', net: '150.00' },
+      { positionId: 'pos-2', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, kind: 'article',
+        text: 'Wischerblatt-Set 97987203069', minutes: null, quantity: '2', unit: 'Stück', net: '60.00' },
+      { positionId: 'pos-3', jobId: 'job-2', jobName: 'Wischer', jobAdditionNumber: 1, kind: 'article',
+        text: 'Wischerblatt-Set 97987203069', minutes: null, quantity: '1', unit: 'Stück', net: '30.00' },
+    ]
+    renderTab(billing({ version: 9, readyForBilling: true, package: { ...PACKAGE, lines }, packageVersions: VERSIONS }))
+
+    const shown = await screen.findAllByTestId('billing-package-line')
+    expect(shown).toHaveLength(3)
+    expect(shown[0]).toHaveTextContent(`Bremsen · ${formatBillMinutes(t, '60.00')}`)
+    expect(shown[1]).toHaveTextContent('Wischerblatt-Set 97987203069 · 2 Stück')
+    expect(shown[1]).toHaveTextContent('60.00')
+    expect(shown[2]).toHaveTextContent('Wischerblatt-Set 97987203069 · 1 Stück')
+    expect(shown[2]).toHaveTextContent('30.00')
+    // Two jobs in the package: each line names its job, the addition as «Ergänzung 1: …».
+    expect(within(shown[1]).getByTestId('billing-package-line-job')).toHaveTextContent('Service')
+    expect(within(shown[2]).getByTestId('billing-package-line-job')).toHaveTextContent(
+      t('serviceOrder.addition.title', { number: 1, name: 'Wischer' }))
+  })
+
+  it('KAN-1364: a package of one job names no job; a line kept without a quantity shows its text alone', async () => {
+    const lines = [{ positionId: 'pos-2', jobId: 'job-1', jobName: 'Service', jobAdditionNumber: null, kind: 'article',
+      text: 'Öl', minutes: null, quantity: null, unit: null, net: '20.00' }]
+    renderTab(billing({ version: 9, readyForBilling: true, package: { ...PACKAGE, lines }, packageVersions: VERSIONS }))
+
+    const [line] = await screen.findAllByTestId('billing-package-line')
+    expect(line).toHaveTextContent(/^Öl/)
+    expect(line).not.toHaveTextContent('·')
+    expect(screen.queryByTestId('billing-package-line-job')).not.toBeInTheDocument()
+  })
+
   it('KAN-964: lists every version, the one taken back with who, when and why', async () => {
     renderTab(billing({ version: 9, readyForBilling: true, package: PACKAGE, packageVersions: VERSIONS }))
 
