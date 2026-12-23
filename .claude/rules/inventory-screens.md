@@ -8,6 +8,7 @@ paths:
   - "app/inventory/services/stock_grid.py"
   - "tests/inventory/test_kan1129_*.py"
   - "app/inventory/services/not_for_listing.py"
+  - "app/inventory/services/stock_history.py"
   - "tests/inventory/test_kan1265_*.py"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-07; ADR-055, ADR-061. Moved out of inventory.md by KAN-615
@@ -80,6 +81,14 @@ paths:
   `wPub`), the kit's `OpenPointsNote` «Wird nicht inseriert (name, heute|date).» with «Rückgängig» follows the box,
   before the green line when nothing else is open, and `CarBadges` shows the grey «Wird nicht inseriert». The present
   overlay shows none of it.
+- **«Verlauf» (KAN-1265 PR 7; Anto, 23.12.2026: every entry, oldest first, no backfill):** `GET …/stock-items/{id}/history`
+  (`services/stock_history.py`, `StockItemHistoryRead`) reads only Stock's own records — the intake from the car's creation
+  stamp, then its audit rows of the kinds `SHOWN` names (purchase booked and stornoed, condition, «Nicht inserieren»
+  marked/undone/cleared); other actions wait for PR 8. Kinds and facts, never sentences, never the raw before/after;
+  names resolved on read (`get_group_display_labels`; null actor «System», unnamed «Unbekannter Benutzer»); the booking
+  names the supplier as the car holds it now and its cost basis as booked (`MARGIN_FIGURE`, the price never sent). The
+  Details tab's last block (`CarHistory`, the kit's `HistoryList`/`HistoryRow`), also for a car that left stock, never
+  in present mode; re-read after every stock write (`stockItemWritten`), «Nicht inserieren» and a publish.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs); the Stock list's
   key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).

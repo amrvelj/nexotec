@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest'
+import { Route, Routes } from 'react-router-dom'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../../i18n'
+import { renderWithProviders } from '../../../../test/renderWithProviders'
+import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
+import type { StockItemHistoryEntryRead, StockItemRead } from '../../../../api/types'
+import { StockDetailPage } from '../../pages/StockDetailPage'
+
+// KAN-1265 PR 7: the car page's «Verlauf» — the Details tab's last block, every entry oldest first,
+// the day in a fixed column and what happened in the user's language (the server sends no sentence).
+
+const ID = 'st-hist'
+const CAR: StockItemRead = {
+  id: ID, stockNumber: 'S-000296', vehicleLabel: 'Škoda Kodiaq 2.0 TDI', vin: 'TMBJJ7NS5L8012345', vehicleId: null,
+  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', bodyStyle: null, exteriorColour: null,
+  odometerKm: 74800, firstRegistrationDate: '2021-03-15', basePrice: null, listPrice: null, effectivePrice: null,
+  notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,
+  notionalInputTaxOverridden: false, purchasePrice: '28400.00', purchaseDate: '2026-11-02', purchaseInvoiceRef: null,
+  supplierContactId: null, supplierLabel: null, supplierIsVatRegistered: null, orderDate: null, expectedDelivery: null,
+  inStockAt: '2026-11-02T10:00:00Z', leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, pipelineRef: null, locationId: null, locationLabel: null,
+  valuationRefId: null, valuationRefSource: null, valuationRefAmount: null, valuationRefValuedAt: null,
+  isInvoiceable: true, version: 3, createdAt: '2026-10-30T10:00:00Z', updatedAt: '2026-12-20T09:00:00Z',
+}
+
+const NONE = {
+  intakeKind: null, purchaseDate: null, supplierLabel: null, costBasis: null, reason: null, listedOn: null,
+  fromCondition: null, toCondition: null, channel: null,
+}
+const entry = (id: string, occurredAt: string, kind: StockItemHistoryEntryRead['kind'], actor: string | null, label: string | null, params: Partial<StockItemHistoryEntryRead['params']> = {}): StockItemHistoryEntryRead => ({
+  id, occurredAt, kind, actorId: actor, actorLabel: label, params: { ...NONE, ...params },
+})
+const INTAKE = entry(ID, '2026-10-30T10:00:00Z', 'intake', 'u-peter', 'Peter Keller', { intakeKind: 'configurator' })
+const BOOKED = entry('a-1', '2026-11-02T09:00:00Z', 'purchase_booked', 'u-peter', 'Peter Keller', {
+  purchaseDate: '2026-11-02', supplierLabel: 'Auto Zentrum Aarau AG', costBasis: '29050.00',
+})
+
+function install(history: () => StockItemHistoryEntryRead[]) {
+  const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
+  let car = CAR
+  const routes: FakeRoute[] = [
+    {
+      method: 'GET',
+      match: /\/auth\/me$/,
+      handler: () => ({
+        user: { id: 'u-1', firstName: 'Mia', lastName: 'Muster', email: 'mia@example.ch', accessRoles: ['sales'], isDealerManager: false },
+        activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
+        memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
+        entitlements: ALL_ENTITLEMENTS,
+        writableCapabilities: ['stock_items', 'stock_acquisition', 'marketplace_publishing', 'sales_offers', 'sales_contracts'],
+      }),
+    },
+    { method: 'GET', match: /\/me\/preferences\//, handler: () => ({ payload: {} }) },
+    { method: 'GET', match: /\/reference-data/, handler: () => ({ items: [], nextCursor: null }) },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => car },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/history$`), handler: () => ({ items: history() }) },
+    {
+      method: 'POST',
+      match: new RegExp(`^/inventory/stock-items/${ID}/not-for-listing$`),
+      handler: () => (car = { ...car, notForListingAt: new Date().toISOString(), notForListingBy: 'u-1', notForListingByLabel: 'Mia Muster', version: car.version + 1 }),
+    },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: () => [] },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/equipment$`), handler: () => ({ ausstattungCodes: [], extras: [], eigenschaften: [] }) },
+    {
+      method: 'GET',
+      match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`),
+      handler: () => ({ state: 'not_published', blockingConditions: [], listingChecks: [] }),
+    },
+    { method: 'GET', match: /^\/sales\/offers$/, handler: () => page },
+    { method: 'GET', match: /^\/sales\/contracts$/, handler: () => page },
+  ]
+  return installFakeBackend(routes)
+}
+
+function renderPage() {
+  renderWithProviders(
+    <Routes>
+      <Route path="/stock/:id" element={<StockDetailPage />} />
+    </Routes>,
+    { route: `/stock/${ID}` },
+  )
+}
+
+const card = () => screen.findByRole('region', { name: 'Verlauf' })
+const rows = (region: HTMLElement) => within(region).getAllByRole('listitem').map((row) => row.textContent)
+
+afterEach(() => cleanup())
+
+describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
+  it('shows every entry oldest first, the day in its column, in German sentences', async () => {
+    install(() => [
+      INTAKE,
+      BOOKED,
+      entry('a-2', '2026-11-20T09:00:00Z', 'purchase_storno', 'u-peter', 'Peter Keller', { reason: 'Falscher Lieferant', listedOn: [] }),
+      entry('a-3', '2026-11-21T09:00:00Z', 'condition_changed', 'u-peter', 'Peter Keller', { fromCondition: 'new', toCondition: 'demo', reason: 'Vorführwagen' }),
+      entry('a-4', '2026-11-22T09:00:00Z', 'not_for_listing_marked', 'u-peter', 'Peter Keller'),
+      entry('a-5', '2026-11-23T09:00:00Z', 'not_for_listing_undone', 'u-peter', 'Peter Keller'),
+      entry('a-6', '2026-11-24T09:00:00Z', 'not_for_listing_cleared', 'u-peter', 'Peter Keller', { channel: 'autoscout24' }),
+      entry('a-7', '2026-11-25T09:00:00Z', 'not_for_listing_cleared', 'u-peter', 'Peter Keller', { channel: 'website' }),
+    ])
+    renderPage()
+
+    const region = await card()
+    expect(within(region).getByText('Verlauf')).toBeInTheDocument()
+    expect(rows(region)).toEqual([
+      '30.10.2026Aufgenommen von Peter Keller',
+      "02.11.2026Einkauf gebucht auf den 02.11.2026: von Auto Zentrum Aarau AG, Kostenbasis CHF 29'050.00 (Peter Keller)",
+      '20.11.2026Einkauf storniert: Falscher Lieferant (Peter Keller)',
+      '21.11.2026Zustand von Neu auf Vorführwagen geändert: Vorführwagen (Peter Keller)',
+      '22.11.2026«Nicht inserieren» gewählt (Peter Keller)',
+      '23.11.2026«Nicht inserieren» zurückgenommen (Peter Keller)',
+      '24.11.2026«Nicht inserieren» aufgehoben: auf AutoScout24 publiziert (Peter Keller)',
+      '25.11.2026«Nicht inserieren» aufgehoben: auf Eigene Website publiziert (Peter Keller)',
+    ])
+  })
+
+  it('leaves the cost basis out of the purchase sentence when it is withheld', async () => {
+    install(() => [INTAKE, { ...BOOKED, params: { ...BOOKED.params, costBasis: null } }])
+    renderPage()
+
+    expect(rows(await card())[1]).toBe('02.11.2026Einkauf gebucht auf den 02.11.2026: von Auto Zentrum Aarau AG (Peter Keller)')
+  })
+
+  it('says «System» for a write without a user, «Unbekannter Benutzer» for a name not known, and a trade-in nameless', async () => {
+    install(() => [
+      entry(ID, '2026-12-08T10:00:00Z', 'intake', null, null, { intakeKind: 'trade_in' }),
+      entry('a-1', '2026-12-09T10:00:00Z', 'condition_changed', null, null, { fromCondition: 'new', toCondition: 'demo', reason: 'Import' }),
+      entry('a-2', '2026-12-10T10:00:00Z', 'not_for_listing_marked', 'u-gone', null),
+    ])
+    renderPage()
+
+    expect(rows(await card())).toEqual([
+      '08.12.2026Als Eintausch aufgenommen',
+      '09.12.2026Zustand von Neu auf Vorführwagen geändert: Import (System)',
+      '10.12.2026«Nicht inserieren» gewählt (Unbekannter Benutzer)',
+    ])
+  })
+
+  it('is the Details tab\'s last block and not on another tab', async () => {
+    const user = userEvent.setup()
+    install(() => [INTAKE])
+    renderPage()
+
+    const region = await card()
+    const blocks = [...document.querySelectorAll('section, [role="region"]')]
+    expect(blocks[blocks.length - 1]).toBe(region)
+    await user.click(screen.getByRole('tab', { name: new RegExp(i18n.t('stockDetail.tabs.wagenbuch')) }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Verlauf' })).not.toBeInTheDocument())
+  })
+
+  it('shows nothing in present mode', async () => {
+    const user = userEvent.setup()
+    install(() => [INTAKE])
+    renderPage()
+    await card()
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: i18n.t('stockDetail.present.action') }))
+
+    await screen.findByTestId('stock-present-mode')
+    expect(screen.queryByRole('region', { name: 'Verlauf' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Aufgenommen von Peter Keller')).not.toBeInTheDocument()
+  })
+
+  it('reads the history again after «Nicht inserieren»', async () => {
+    const user = userEvent.setup()
+    let marked = false
+    const backend = install(() => (marked ? [INTAKE, entry('a-9', new Date().toISOString(), 'not_for_listing_marked', 'u-1', 'Mia Muster')] : [INTAKE]))
+    renderPage()
+    await card()
+    const reads = backend.callsTo(/\/history$/, 'GET').length
+
+    marked = true
+    await user.click(await screen.findByRole('button', { name: 'Nicht inserieren' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
+    expect(await within(await card()).findByText('«Nicht inserieren» gewählt (Mia Muster)')).toBeInTheDocument()
+  })
+})

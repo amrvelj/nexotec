@@ -10,9 +10,11 @@ import type { StockItemRead } from '../../../../api/types'
  * before this, only «Einkauf stornieren» re-read them, so after «Einkauf
  * erfassen» or «Verkaufspreis speichern» the chip still read «✗ Verkaufspreis»
  * while the open-points count, worked out from the car itself, went down.
+ * KAN-1265 PR 7: so is the car's «Verlauf» (each write may add an entry).
  */
 export function stockItemWritten(queryClient: QueryClient, updated: StockItemRead): void {
   queryClient.setQueryData(['stock-item', updated.id], updated)
   void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'publishing'] })
   void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'website-listing'] })
+  void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'history'] })
 }

@@ -76,6 +76,7 @@ import ns_setup from './en/setup.json'
 import ns_shell from './en/shell.json'
 import ns_standardTexts from './en/standardTexts.json'
 import ns_statusPage from './en/statusPage.json'
+import ns_stockDetail__history from './en/stockDetail.history.json'
 import ns_stockDetail from './en/stockDetail.json'
 import ns_stockEnums from './en/stockEnums.json'
 import ns_stockList from './en/stockList.json'
@@ -157,7 +158,7 @@ const bundle = {
   shell: ns_shell,
   standardTexts: ns_standardTexts,
   statusPage: ns_statusPage,
-  stockDetail: ns_stockDetail,
+  stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history },
   stockEnums: ns_stockEnums,
   stockList: ns_stockList,
   supportSessions: ns_supportSessions,

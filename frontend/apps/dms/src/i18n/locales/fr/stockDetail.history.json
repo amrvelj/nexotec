@@ -1,0 +1,26 @@
+{
+  "title": "Historique",
+  "system": "Système",
+  "unknownUser": "Utilisateur inconnu",
+  "who": "{{text}} ({{name}})",
+  "withDetails": "{{head}} : {{details}}",
+  "intake": {
+    "byUser": "Enregistré par {{name}}",
+    "plain": "Enregistré",
+    "tradeIn": "Enregistré comme reprise"
+  },
+  "purchaseBooked": {
+    "head": "Achat comptabilisé",
+    "onDate": "Achat comptabilisé au {{date}}",
+    "supplier": "auprès de {{supplier}}",
+    "costBasis": "prix de revient {{amount}}"
+  },
+  "purchaseStorno": "Achat annulé",
+  "conditionChanged": "État changé de {{from}} à {{to}}",
+  "notForListing": {
+    "marked": "« Ne pas mettre en annonce » choisi",
+    "undone": "« Ne pas mettre en annonce » retiré",
+    "cleared": "« Ne pas mettre en annonce » levé",
+    "clearedOn": "publié sur {{channel}}"
+  }
+}

@@ -360,6 +360,9 @@ export type StockItemRead = Schemas['StockItemRead']
 export type PurchaseStornoRead = Schemas['PurchaseStornoRead']
 // KAN-1265 PR 4: the price card's margin preview for a typed price.
 export type StockItemMarginRead = Schemas['StockItemMarginRead']
+// KAN-1265 PR 7: the car page's «Verlauf».
+export type StockItemHistoryRead = Schemas['StockItemHistoryRead']
+export type StockItemHistoryEntryRead = Schemas['StockItemHistoryEntryRead']
 export type StockItemCreateRequest = Schemas['StockItemCreateRequest']
 export type StockItemConfigurationAttach = Schemas['StockItemConfigurationAttach']
 export type StockItemGroupRead = Schemas['StockItemGroupRead']
