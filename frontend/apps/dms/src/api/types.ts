@@ -713,6 +713,23 @@ export type TimeToBillChoose = Schemas['TimeToBillChoose']
 export type TimeToBillChoice = Schemas['TimeToBillChoose']['choice']
 export type BillingTermsUpdate = Schemas['BillingTermsUpdate']
 export type BillingPackageRead = Schemas['BillingPackageRead']
+// NARROWED (KAN-1364): `BillingPackageRead.lines` is a stored JSON list, published as
+// `{[key: string]: unknown}[]`. One line as `aftersales/services/billing.py::_package_lines` writes
+// it (the fields the screen reads); a package kept before KAN-964 PR-4 lacks `quantity` and `unit`,
+// so every field may be missing. Not covered by the CI drift guard: verify by hand when
+// `_package_lines` changes.
+export type BillingPackageLine = {
+  positionId?: string | null
+  jobId?: string | null
+  jobName?: string | null
+  jobAdditionNumber?: number | null
+  kind?: string | null
+  text?: string | null
+  minutes?: string | null
+  quantity?: string | null
+  unit?: string | null
+  net?: string | null
+}
 export type OrderPaymentTerms = Schemas['OrderPaymentTerms']
 export type LabourTimeUnit = Schemas['LabourTimeUnit']
 export type RateSource = Schemas['RateSource']

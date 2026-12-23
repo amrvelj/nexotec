@@ -8550,7 +8550,8 @@ export interface components {
          * @description WP-7 PR-7. Fixed, NOT dealer-configurable — "a configurable
          *     threshold is a settings screen, a migration and a per-tenant answer to
          *     'why is this car orange for you and green for me' for a number three
-         *     buckets already express." Derived on read from in_stock_at, never
+         *     buckets already express." Derived on read from the purchase
+         *     date, else in_stock_at (KAN-1319, `grid_on_lot_since`), never
          *     stored. A SEPARATE, genuinely dealer-configurable alert-threshold
          *     setting (Dealership.ageing_alert_thresholds, default 30/60/90) drives
          *     notifications only — same underlying "days in stock" number, two
