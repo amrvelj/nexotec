@@ -8,7 +8,6 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeHandler, type FakeRoute } from '../../../test/fakeBackend'
 import type { PublishingRead, StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
-import { MARGIN_PREVIEW_DEBOUNCE_MS } from '../components/stock-detail/CarPriceInPlace'
 
 // KAN-1311: after «Verkaufspreis speichern» the chip under «Nicht publiziert»
 // still read «✗ Verkaufspreis: Kein Effektivpreis hinterlegt.» while the open
@@ -117,17 +116,11 @@ function renderPage() {
 const T = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 const openPoints = () => screen.findByRole('region', { name: /offene[rn]? Punkte?$/ })
 const card = () => screen.findByRole('region', { name: T('stockDetail.hero.price.caption') })
-const queryCard = () => screen.queryByRole('region', { name: T('stockDetail.hero.price.caption') })
 const field = (region: HTMLElement) => within(region).getByRole('textbox', { name: T('stockDetail.priceInPlace.field') })
 const saveButton = (region: HTMLElement) => within(region).getByRole('button', { name: T('stockDetail.priceInPlace.save') })
 
 async function openFromOpenPoint(user: ReturnType<typeof userEvent.setup>) {
   await user.click(within(await openPoints()).getByRole('button', { name: T('stockDetail.openPoints.noPrice.step') }))
-  return card()
-}
-
-async function openFromHero(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(within(await screen.findByTestId('car-hero')).getByRole('button', { name: T('stockDetail.hero.price.change') }))
   return card()
 }
 
