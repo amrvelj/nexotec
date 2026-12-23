@@ -19,6 +19,7 @@ import ns_offerWorkspace from './it/offerWorkspace.json'
 import ns_providerCaptions from './it/providerCaptions.json'
 import ns_salesDocuments from './it/salesDocuments.json'
 import ns_salesList from './it/salesList.json'
+import ns_stockDetail__history from './it/stockDetail.history.json'
 import ns_stockDetail from './it/stockDetail.json'
 import ns_stockEnums from './it/stockEnums.json'
 import ns_stockIntake from './it/stockIntake.json'
@@ -47,7 +48,7 @@ const bundle = {
   providerCaptions: ns_providerCaptions,
   salesDocuments: ns_salesDocuments,
   salesList: ns_salesList,
-  stockDetail: ns_stockDetail,
+  stockDetail: { ...ns_stockDetail, history: ns_stockDetail__history },
   stockEnums: ns_stockEnums,
   stockIntake: ns_stockIntake,
   stockList: ns_stockList,

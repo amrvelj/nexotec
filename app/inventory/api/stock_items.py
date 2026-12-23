@@ -25,6 +25,7 @@ from app.inventory.api.stock_item_read import stock_item_read as _stock_item_rea
 from app.inventory.api.stock_item_read import stock_item_reads as _stock_item_reads
 from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
+from app.inventory.schemas.stock_history import StockItemHistoryRead
 from app.inventory.schemas.stock_item import (
     PurchaseStornoRead,
     StockFiguresRead,
@@ -52,6 +53,7 @@ from app.inventory.services.stock_grid import (
     stock_item_columns,
     stock_item_grid_schema,
 )
+from app.inventory.services.stock_history import read_history
 from app.inventory.services.supplier_lock import lock_supplier_contact
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
@@ -292,6 +294,25 @@ def get_stock_item(
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
     return _stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.get(
+    "/inventory/stock-items/{stock_item_id}/history",
+    response_model=StockItemHistoryRead,
+    description=(
+        "KAN-1265 PR 7 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake "
+        "and Stock's own audited writes of the purchase, its storno, the condition and «Nicht inserieren». Each "
+        "entry names its `kind` and facts (`params`), never a sentence; who by `actorId` and the name resolved on "
+        "read (`actorLabel`). The booking's `costBasis` is withheld «ohne Preise»; the purchase price is never sent."
+    ),
+)
+def get_stock_item_history(
+    stock_item_id: uuid.UUID,
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+) -> StockItemHistoryRead:
+    item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
+    return read_history(db, item=item, group_id=principal.group_id)
 
 
 @router.get("/inventory/stock-items/{stock_item_id}/margin", response_model=StockItemMarginRead)
