@@ -100,6 +100,9 @@ function renderWorkspace() {
 
 const k = (key: string) => i18n.t(key)
 
+// KAN-1260: the tile row above the cards names the chosen car too; these tests are about the card.
+const vehicleCard = () => within(document.querySelector<HTMLElement>('[data-offer-part="vehicle"]')!)
+
 afterEach(async () => {
   await i18n.changeLanguage('de')
 })
@@ -137,7 +140,7 @@ describe('a draft changes and removes its car (KAN-948)', () => {
       stockItemId: 'si-9',
       vehicleLabel: 'Škoda Octavia',
     })
-    expect(await screen.findByText('Škoda Octavia')).toBeInTheDocument()
+    expect(await vehicleCard().findByText('Škoda Octavia')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: k('offerWorkspace.vehicle.change') })).toBeEnabled()
   })
 
@@ -149,7 +152,7 @@ describe('a draft changes and removes its car (KAN-948)', () => {
     await user.click(await screen.findByRole('button', { name: k('offerWorkspace.vehicle.change') }))
     await user.click(screen.getByRole('button', { name: k('common.cancel') }))
 
-    expect(screen.getByText('Kia Ceed')).toBeInTheDocument()
+    expect(vehicleCard().getByText('Kia Ceed')).toBeInTheDocument()
     expect(backend.callsTo(/^\/sales\/offers\/o1$/, 'PATCH')).toHaveLength(0)
   })
 })

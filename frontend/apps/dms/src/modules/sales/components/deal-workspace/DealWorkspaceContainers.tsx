@@ -448,6 +448,7 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
 export function DealTradeInContainer<D extends SalesPricedDealRead>({
   ownerType,
   deal,
+  patch,
   save,
 }: DealContainerProps<D>) {
   const { t } = useTranslation()
@@ -480,6 +481,15 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
     enabled: tradeInValuationId != null,
   })
 
+  // KAN-1260: the valuation stays in its own contact's name when the offer's customer is another
+  // (the partner's car, say); the card says so. Read from the valuation, so it follows a later
+  // change of the customer.
+  const valuationContact = tradeInValuationQuery.data
+  const valuationOfOtherContact =
+    ownerType === 'offer' && deal.tradeInValuationId && deal.contactId && valuationContact?.contactId && valuationContact.contactId !== deal.contactId
+      ? (valuationContact.contactLabel ?? null)
+      : null
+
   const openTradeInConfigurator = () =>
     overlay.push({
       key: `configurator-${ownerType}-trade-in`,
@@ -495,6 +505,30 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
       ),
     })
 
+  // KAN-1260 (Anto, 22.12.2026): an offer without a customer takes the customer of the valuation
+  // that became its trade-in; one that has a customer keeps its own. It is the contact card's own
+  // save, with its checks: a contact it refuses (merged, do-not-contact) is not taken, the
+  // trade-in stays, and the card says so. Both ways a valuation is attached come through here —
+  // one just made («Identifizieren und bewerten») and the one the server finds for a VIN (FR-S-08).
+  // A refused take-over is said until the offer has a contact; it does not come back when that
+  // contact is taken off again.
+  const hasContact = Boolean(deal.contactId)
+  useEffect(() => {
+    if (hasContact) setTradeInError(null)
+  }, [hasContact])
+
+  const takeValuationContact = async (updated: D, attached?: ValuationRead) => {
+    if (ownerType !== 'offer' || updated.contactId || !updated.tradeInValuationId) return
+    // A valuation that cannot be read brings no contact: the trade-in stands, the contact stays open.
+    const valuation = attached ?? (await api.get<ValuationRead>(`/valuations/${updated.tradeInValuationId}`).catch(() => null))
+    if (!valuation?.contactId) return
+    try {
+      await patch({ contactId: valuation.contactId })
+    } catch (err) {
+      setTradeInError(apiRefusalText(t, err, 'offerWorkspace.tradeIn.contactNotTaken'))
+    }
+  }
+
   const attachTradeInValuation = async (valuation: ValuationRead) => {
     setTradeInError(null)
     try {
@@ -509,6 +543,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
       if (!updated) return
       valuationKey.renew()
       setTradeInConfiguration(null)
+      await takeValuationContact(updated, valuation)
     } catch (err) {
       // KAN-584 — the refusal's own reason (`trade_in_valuation_names_no_car`, a live
       // contract, …) through the one helper; the screen's sentence only as its fallback.
@@ -529,7 +564,9 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
         ...tradeInKey.headers([path, body]),
       })
     )
-    if (updated) tradeInKey.renew()
+    if (!updated) return
+    tradeInKey.renew()
+    await takeValuationContact(updated)
   }
 
   // KAN-746 — a value of a chassis number's shape that is no VIN, refused
@@ -590,6 +627,13 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
               {t('offerWorkspace.tradeIn.fromExistingValuation')}
             </Text>
           )}
+          {valuationOfOtherContact && (
+            <Alert color="yellow" variant="light" p="xs" data-testid="trade-in-other-contact">
+              {t('offerWorkspace.tradeIn.valuationOtherContact', { name: valuationOfOtherContact })}
+            </Alert>
+          )}
+          {/* A take-over the contact card's save refused is said here, until a contact is chosen. */}
+          {tradeInError && !deal.contactId && <Alert color="red" py="xs" data-testid="trade-in-contact-not-taken">{tradeInError}</Alert>}
         </Stack>
       ) : tradeInMode ? (
         <Stack gap="xs">

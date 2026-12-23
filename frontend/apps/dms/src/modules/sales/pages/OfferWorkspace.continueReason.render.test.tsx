@@ -173,8 +173,11 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     const parts = `${i18n.t('offerContainers.vehicle')}, ${i18n.t('offerContainers.pricing')}`
     await waitFor(() => expect(generateButton()).toHaveAttribute('data-ready', 'false'))
     // Grey «Noch offen» while not ready; «Es fehlt noch», as an alert, once pressed too early.
-    expect(screen.getByText(`${i18n.t('offerWorkspace.stillOpen')}: ${parts}`)).toBeInTheDocument()
-    expect(screen.queryByText(`${i18n.t('offerWorkspace.missing')}: ${parts}`)).not.toBeInTheDocument()
+    // KAN-1260: each part named is a link, so the sentence is read off the bar's element.
+    const bar = generateButton().closest('[data-process-bar]') as HTMLElement
+    expect(within(bar).getByTestId('offer-open-parts').textContent).toBe(`${i18n.t('offerWorkspace.stillOpen')}: ${parts}`)
+    expect(bar.textContent).not.toContain(i18n.t('offerWorkspace.missing'))
+    expect(within(bar).queryByRole('alert')).not.toBeInTheDocument()
     await pressEarly(`${i18n.t('offerWorkspace.missing')}: ${parts}`)
     const vehiclePart = document.querySelector('[data-offer-part="vehicle"]') as HTMLElement
     expect(vehiclePart.contains(document.activeElement)).toBe(true)
@@ -326,7 +329,14 @@ describe('OfferWorkspace — the process bar (ADR-378, KAN-1208)', () => {
     renderWorkspace()
 
     const dnc = i18n.t('offerWorkspace.continueDisabled.doNotContact')
-    expect(await screen.findByText(`${dnc} ${i18n.t('offerWorkspace.stillOpen')}: ${i18n.t('offerContainers.pricing')}`)).toBeInTheDocument()
+    // KAN-1260: the open part is a link inside the sentence, so the whole sentence is read off
+    // the element holding both halves, in the process bar.
+    // (Awaited: until the contact is read the bar names the open part alone.)
+    await waitFor(() => {
+      const openParts = screen.getByTestId('offer-open-parts')
+      expect(openParts.closest('[data-process-bar]')).not.toBeNull()
+      expect(openParts.parentElement!.textContent).toBe(`${dnc} ${i18n.t('offerWorkspace.stillOpen')}: ${i18n.t('offerContainers.pricing')}`)
+    })
     await pressEarly(`${dnc} ${i18n.t('offerWorkspace.missing')}: ${i18n.t('offerContainers.pricing')}`)
   })
 

@@ -47,7 +47,7 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   is a choice at its top (changing it keeps what was typed), then the salutation (a person's only, the first field:
   ADR-380 (13), KAN-1206) and name, or company, legal form and UID; phone and e-mail; correspondence language; roles. Every
   other field is under «Weitere Angaben», folded at first, opened by a refused save that names a field inside. No field
-  is dropped; what is required and what is sent are the two-step form's.
+  is dropped; what is required and what is sent are the two-step form's, except that a company never sends a salutation.
 - **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer and the
   workshop order's parties (`aftersales/components/ContactChooseDialog.tsx`): number, name, postal code and locality
   per row; «Keine Treffer» only once a search answered; its create path opens the Contacts module's own

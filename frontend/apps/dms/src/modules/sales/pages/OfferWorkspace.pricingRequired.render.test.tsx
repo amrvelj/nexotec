@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -92,8 +92,16 @@ function renderWorkspace() {
 // OverviewCard's DOM shape: outer card div > [title-row div > [label div, badge], children div].
 // The title text sits in the innermost label div, so two parentElement hops
 // reach the outer card that also contains the children (Alert, PriceBuildUp).
-const pricingCard = async () =>
-  (await screen.findByText(i18n.t('offerContainers.pricing'))).parentElement!.parentElement!
+// KAN-1260: the tile row above the cards names «Preisaufbau» too, so the title is looked up inside
+// the page's pricing part.
+const pricingCard = async () => {
+  const part = await waitFor(() => {
+    const element = document.querySelector<HTMLElement>('[data-offer-part="pricing"]')
+    expect(element).not.toBeNull()
+    return element!
+  })
+  return within(part).getByText(i18n.t('offerContainers.pricing')).parentElement!.parentElement!
+}
 
 describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/Fahrzeug (KAN-64)', () => {
   it('shows the Erforderlich badge and an honest no-price message when the vehicle has no usable price', async () => {
@@ -120,7 +128,9 @@ describe('OfferWorkspace — Preisaufbau is flagged required exactly like Kunde/
     // then «Es fehlt noch» as an alert (KAN-1208's design).
     const openLine = new RegExp(`${i18n.t('offerWorkspace.stillOpen')}.*${i18n.t('offerContainers.pricing')}`)
     const missingLine = new RegExp(`${i18n.t('offerWorkspace.missing')}.*${i18n.t('offerContainers.pricing')}`)
-    expect(screen.getByText(openLine)).toBeInTheDocument()
+    // KAN-1260: the part is a link inside the sentence, so the line is read off its element.
+    const bar = screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') }).closest('[data-process-bar]') as HTMLElement
+    expect(within(bar).getByTestId('offer-open-parts').textContent).toMatch(openLine)
     expect(screen.queryAllByRole('alert').some((alert) => missingLine.test(alert.textContent ?? ''))).toBe(false)
 
     const button = screen.getByRole('button', { name: i18n.t('offerWorkspace.continue') })

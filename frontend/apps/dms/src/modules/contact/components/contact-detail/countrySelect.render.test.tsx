@@ -11,7 +11,7 @@ import { ContactDetailPage } from '../../pages/ContactDetailPage'
 import { ContactCreateFlow } from '../ContactCreateFlow'
 
 // KAN-32 — nationality and address country are chosen from the `country`
-// reference list, never typed. The create wizard's silent maxLength={2}
+// reference list, never typed. The create form's silent maxLength={2}
 // truncation is gone, and the detail screen's plain TextField is now a
 // SelectField.
 
