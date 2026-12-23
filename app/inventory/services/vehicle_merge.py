@@ -48,12 +48,12 @@ import uuid
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.core.audit import record_audit_event
 from app.core.errors import UnprocessableEntityError
 from app.core.outbox import publish
 from app.core.outbox_model import OutboxMessage
 from app.core.validators import normalise_vin
 from app.inventory.models.stock_item import ISO_VIN_PATTERN, StockItem
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     find_merged_vehicle_ids,
@@ -117,12 +117,11 @@ def move_stock_items_on_vehicle_merge(
         if takes_vin:
             item.vin = survivor_vin
         item.version += 1
-        record_audit_event(
+        record_stock_item_audit(
             db,
-            entity_type="stock_item",
-            entity_id=item.id,
+            item_id=item.id,
             tenant_id=item.tenant_id,
-            action="vehicle_merged",
+            action=StockItemAuditAction.VEHICLE_MERGED,
             actor_id=None,
             before=before,
             after={"vehicleId": str(live_id), "vin": item.vin, "mergedVehicleId": str(duplicate_vehicle_id)},

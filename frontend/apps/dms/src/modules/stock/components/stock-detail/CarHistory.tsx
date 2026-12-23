@@ -78,6 +78,30 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
         : null
       return sentence(t, entry, t(`${K}.notForListing.cleared`), [on])
     }
+    // KAN-1265 PR 8a (Anto, 23.12.2026): the other changes Stock already audits.
+    case 'vin_corrected':
+      return sentence(t, entry, t(`${K}.vin.corrected`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }), [p.reason ?? null])
+    case 'vin_corrected_at_purchase':
+      return sentence(t, entry, t(`${K}.vin.atPurchase`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }))
+    case 'configuration_attached':
+      return sentence(t, entry, t(`${K}.configurationAttached`, { label: p.configurationLabel ?? '—' }))
+    case 'supplier_vat_status_overridden':
+      // The server sends this row only with a bool (a required field of the booking, recorded as sent).
+      return sentence(t, entry, t(p.supplierIsVatRegistered === false ? `${K}.supplierVat.notRegistered` : `${K}.supplierVat.registered`))
+    case 'notional_input_tax_override': {
+      // Switched off (Anto, 23.12.2026): «… entfernt», no amount, so every reader reads the same. Otherwise
+      // the amount is withheld «ohne Preise» (null): the clause goes, the reason stays.
+      const head =
+        p.notionalInputTaxApplicable === false
+          ? t(`${K}.notionalInputTax.removed`)
+          : p.notionalInputTaxAmount != null
+            ? t(`${K}.notionalInputTax.withAmount`, { amount: formatCurrencyChf(p.notionalInputTaxAmount) })
+            : t(`${K}.notionalInputTax.head`)
+      return t(`${K}.who`, { text: p.reason ? t(`${K}.withReason`, { text: head, reason: p.reason }) : head, name: who(t, entry) })
+    }
+    case 'vehicle_merged':
+      // The server sends a merge only with the VIN after it (a merged item always has one).
+      return sentence(t, entry, t(`${K}.vehicleMerged.withVin`, { vin: p.toVin }))
   }
 }
 

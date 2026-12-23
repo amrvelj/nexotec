@@ -11,7 +11,6 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
@@ -28,6 +27,7 @@ from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, S
 from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
 from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
@@ -710,12 +710,11 @@ def attach_configuration(
         db.rollback()
         _raise_if_configuration_taken(db, exc, tenant_id=item.tenant_id, configuration_id=configuration.id)
         raise
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
-        action="configuration_attached",
+        action=StockItemAuditAction.CONFIGURATION_ATTACHED,
         actor_id=actor_id,
         before={"configurationId": None, "vehicleLabel": previous_vehicle_label},
         after={
@@ -907,12 +906,11 @@ def _write_corrected_vin(
             item.updated_by = actor_id
             item.version += 1
             db.flush()
-            record_audit_event(
+            record_stock_item_audit(
                 db,
-                entity_type="stock_item",
-                entity_id=item.id,
+                item_id=item.id,
                 tenant_id=item.tenant_id,
-                action="vin_corrected",
+                action=StockItemAuditAction.VIN_CORRECTED,
                 actor_id=actor_id,
                 before={"vin": old_vin},
                 after={"vin": new_vin},
