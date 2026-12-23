@@ -5,6 +5,7 @@ import hashlib
 import logging
 import uuid
 from collections.abc import Iterable
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
+from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import publish
 from app.core.relative_dates import today_in_session_zone
@@ -44,17 +46,33 @@ AGEING_GREEN_MAX_DAYS = 60
 AGEING_AMBER_MAX_DAYS = 120
 
 
-def compute_days_in_stock(item: StockItem) -> int | None:
-    """PRD-Stock FR-I-14 / data model `daysInStock` (KAN-926): whole days on
-    the lot, from `in_stock_at` to today — or to `left_stock_at` once the car
-    has left stock, where the count stops. None while the item has never been
-    in_stock (pipeline): a factory order's time in the pipeline doesn't count.
-    """
+def on_lot_since(item: StockItem) -> dt.datetime | None:
+    """KAN-1319 (Anto, 22.12.2026: «from the purchase date»): the moment the car's Standtage count
+    from — the start of the Swiss day of its recorded purchase date (the moment the purchase is
+    booked at), else, with no purchase recorded, the moment it came on the lot. None while it has
+    never been in stock. The grid reads the same as `StockItem.grid_on_lot_since`."""
 
     if item.in_stock_at is None:
         return None
+    if item.purchase_date is not None:
+        zone = ZoneInfo(get_settings().session_timezone)
+        return dt.datetime.combine(item.purchase_date, dt.time(), tzinfo=zone).astimezone(dt.UTC)
+    return item.in_stock_at
+
+
+def compute_days_in_stock(item: StockItem) -> int | None:
+    """PRD-Stock FR-I-14 / data model `daysInStock` (KAN-926): whole days on
+    the lot, from `on_lot_since` (the purchase date, KAN-1319) to today — or to
+    `left_stock_at` once the car has left stock, where the count stops. None
+    while the item has never been in_stock (pipeline): a factory order's time
+    in the pipeline doesn't count.
+    """
+
+    since = on_lot_since(item)
+    if since is None:
+        return None
     until = item.left_stock_at if item.left_stock_at is not None else utcnow()
-    return max((until - item.in_stock_at).days, 0)
+    return max((until - since).days, 0)
 
 
 def compute_ageing_bucket(item: StockItem) -> AgeingBucket | None:

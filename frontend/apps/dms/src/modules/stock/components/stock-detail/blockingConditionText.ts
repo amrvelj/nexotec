@@ -1,13 +1,16 @@
 import type { TFunction } from 'i18next'
 
 // The marketplace fields the API names a blocking condition by
-// (inventory/services/listing_conditions.py, KAN-225). The API's sentence is German only, so
+// (inventory/services/listing_conditions.py, KAN-225; listing_identity.py and
+// website_listing.py too, KAN-1320). The API's sentence is German only, so
 // the screen says it from the field, in the UI language (KAN-437); a field
 // added there without a sentence here is the generic one.
 const BLOCKING_FIELDS = new Set([
   'Bilder', 'Preis', 'Aussenfarbe', 'Aufbau', 'Kilometer', 'InvSetzJahr', 'Energieetikette',
   // KAN-925: what a marketplace's file needs on top (the AutoScout24 file's own field names).
   'Marke', 'Typ', 'VehicleType',
+  // KAN-1320: the website's own (website_listing.py): the car left stock, a publishing-profile item missing.
+  'Lagerstatus', 'publishingProfile',
 ])
 
 export function blockingConditionText(t: TFunction, field: string): string {

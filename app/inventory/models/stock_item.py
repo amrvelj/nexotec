@@ -35,13 +35,18 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    case,
+    func,
     null,
     text,
     type_coerce,
 )
-from sqlalchemy.orm import Mapped, mapped_column, query_expression
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.orm import Mapped, column_property, mapped_column, query_expression
+from sqlalchemy.sql.functions import FunctionElement
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin
+from app.core.config import get_settings
 from app.core.enum_type import StoredEnum
 from app.core.text_collation import IDENTIFIER_TEXT
 from app.core.types import GUID, UTCDateTime
@@ -90,7 +95,8 @@ class AgeingBucket(str, enum.Enum):
     """WP-7 PR-7. Fixed, NOT dealer-configurable — "a configurable
     threshold is a settings screen, a migration and a per-tenant answer to
     'why is this car orange for you and green for me' for a number three
-    buckets already express." Derived on read from in_stock_at, never
+    buckets already express." Derived on read from the purchase
+    date, else in_stock_at (KAN-1319, `grid_on_lot_since`), never
     stored. A SEPARATE, genuinely dealer-configurable alert-threshold
     setting (Dealership.ageing_alert_thresholds, default 30/60/90) drives
     notifications only — same underlying "days in stock" number, two
@@ -433,3 +439,44 @@ class PlateText(TypeDecorator[str]):
 # request (`services/stock_grid.py::read_stock_plates`, `with_expression`). Never stored on the item;
 # every other read sees NULL. Named `grid_*` so no from-attributes read picks it up.
 StockItem.grid_plate = query_expression(type_coerce(null(), PlateText()))  # type: ignore[attr-defined]
+
+
+class swiss_day_start(FunctionElement[dt.datetime]):
+    """The start of a calendar day in Switzerland (the session zone), as an instant: the moment a
+    date-only business fact is booked at, as `services/purchase.py::_start_of_swiss_day` reckons it
+    in Python (KAN-1319)."""
+
+    type = UTCDateTime()
+    inherit_cache = True
+    name = "swiss_day_start"
+
+
+@compiles(swiss_day_start, "postgresql")
+def _swiss_day_start_postgresql(element: swiss_day_start, compiler: object, **kw: object) -> str:
+    zone = get_settings().session_timezone.replace("'", "''")
+    (day,) = element.clauses
+    return f"(CAST({compiler.process(day, **kw)} AS TIMESTAMP) AT TIME ZONE '{zone}')"  # type: ignore[attr-defined]
+
+
+@compiles(swiss_day_start)
+def _swiss_day_start_other(element: swiss_day_start, compiler: object, **kw: object) -> str:
+    # The SQLite fast lane only (never verification, ADR-011): the day's midnight, unzoned.
+    (day,) = element.clauses
+    return f"datetime({compiler.process(day, **kw)})"  # type: ignore[attr-defined]
+
+
+# KAN-1319 (Anto, 22.12.2026: «from the purchase date»): the moment a car's Standtage count from —
+# the start of the Swiss day of its recorded purchase date, else (no purchase recorded) the moment
+# it came on the lot. `services/stock_item.py::compute_days_in_stock` reckons the same in Python;
+# the grid sorts and filters «Standtage» and the ageing cue by this one expression.
+StockItem.grid_on_lot_since = column_property(  # type: ignore[attr-defined]
+    type_coerce(
+        case(
+            # Never in stock (pipeline): no Standtage, whatever purchase date it carries.
+            (StockItem.in_stock_at.is_(None), null()),
+            else_=func.coalesce(swiss_day_start(StockItem.purchase_date), StockItem.in_stock_at),
+        ),
+        UTCDateTime(),
+    ).label("grid_on_lot_since"),
+    deferred=True,
+)
