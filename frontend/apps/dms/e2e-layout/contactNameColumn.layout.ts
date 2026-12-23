@@ -16,12 +16,13 @@ const ROWS = [
 
 test.use({ viewport: { width: 1440, height: 900 } })
 
-test('the contact list shows a double name whole and its place beside it at 1440 px', async ({ page }) => {
+test('the contact list shows a double name whole and its place in «Ort» at 1440 px', async ({ page }) => {
   await serveStaffSession(page)
   await page.route('**/v1/contacts?**', (route) => route.fulfill({ json: contactPage(ROWS) }))
   await page.goto('/contacts')
   const row = page.getByRole('row').filter({ hasText: 'K-000001' })
-  const name = row.getByRole('cell', { name: 'Petra Zahler-429922 Zürich' }).getByText('Petra Zahler-429922', { exact: true })
+  // KAN-1206: the place is its own column, «Ort», beside the name.
+  const name = row.getByRole('cell', { name: 'Petra Zahler-429922', exact: true }).getByText('Petra Zahler-429922', { exact: true })
   await expect(name).toBeVisible()
   // Whole: the text box is not narrower than what it holds.
   const cut = await name.evaluate((el) => el.scrollWidth > el.clientWidth)

@@ -1,38 +1,44 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Alert, Button, Group, Stack, Title } from '@mantine/core'
+import { Alert, Button, Group, Stack, Text, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, ExternalLink, Printer, Users } from 'lucide-react'
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Download, ExternalLink, Printer, Star, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
   Badge,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   ContactTypeBadge,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   LanguageBadge,
   LifecycleStatusBadge,
   offeredPredicates,
-  OverviewShellRegion,
+  registryFromColumns,
   resolveColumnLayout,
   type SavedView,
   SelectionBar,
+  semantic,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
+  toggleColumnVisibility,
   useSetBreadcrumb,
-  ViewsAndFilters,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useCountryOptions } from '../../../hooks/useCountryOptions'
@@ -65,12 +71,12 @@ import { formatCurrencyChf, formatDate, formatDateOnly, todayLocalIsoDate } from
 import { contactName } from '../../../shared/displayNames'
 import { exportRowsToCsv, printRows, type ExportColumn } from '../../../utils/gridExport'
 import type { ContactPage, ContactRead, GridSchemaRead, SalesContractRead, SalesOfferRead } from '../../../api/types'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
+import { contactViewOf, contactViews, type ContactViewId } from '../contactViews'
 
 const GRID_KEY = 'mdm.contacts.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
@@ -84,10 +90,9 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 
 /** KAN-1235: the name column starts wide enough for a double name of about twenty characters
- * («Petra Zahler-429922», 142 px) with the inline « · » and a place of about six («Zürich»,
- * 43 px): 22 characters of the kit's estimate, 219 px, measured in Chromium
- * (`e2e-layout/contactNameColumn.layout.ts`). A user's own width still wins. */
-const NAME_AND_PLACE_CHARS = 22
+ * («Petra Zahler-429922», 142 px); since KAN-1206 the place is its own column, «Ort», so the name
+ * stands alone and grows into the spare width (ADR-377 (6)). A user's own width still wins. */
+const NAME_COLUMN_WIDTH = 200
 
 export function ContactsListPage() {
   const { t, i18n } = useTranslation()
@@ -103,7 +108,7 @@ export function ContactsListPage() {
   const navigate = useNavigate()
   // KAN-377 (D-A-04): "New offer" / "New contract" only for a Betrieb that
   // holds the sales module — a workshop's API answers 404 on `/sales/*`.
-  const { entitlements } = useAuth()
+  const { entitlements, user } = useAuth()
   const salesEntitled = entitlements.includes('sales')
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
@@ -151,6 +156,11 @@ export function ContactsListPage() {
   const setPredicates = (next: FilterPredicate[]) => {
     updateUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
   }
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
 
   // Search stays local while typing (immediate, no per-keystroke URL
   // churn) and is written to the URL debounced, alongside the fetch —
@@ -184,12 +194,12 @@ export function ContactsListPage() {
       id: string,
       header: string,
       pick: (row: ContactRead) => string | null | undefined,
-      opts: { mono?: boolean } = {},
+      opts: { mono?: boolean; width?: number } = {},
     ): GridColumnDef<ContactRead> => ({
       id,
       header,
       cell: ({ row }) => pick(row.original) || '—',
-      meta: { mono: opts.mono, exportValue: (row) => pick(row) ?? '' },
+      meta: { mono: opts.mono, width: opts.width, exportValue: (row) => pick(row) ?? '' },
     })
 
     const date = (
@@ -215,7 +225,15 @@ export function ContactsListPage() {
       },
     })
 
+    // «Sperre»: the blocks a contact is under, in words.
+    const blockWords = (row: ContactRead) => [
+      ...(row.blocked ? [t('contactsList.columns.blocked')] : []),
+      ...(row.creditBlock ? [t('contactsList.columns.creditBlock')] : []),
+    ]
+    const phoneOf = (row: ContactRead) => row.phoneMobile ?? row.phoneLandline ?? row.phoneWork ?? null
+
     return [
+      // Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»), in his order.
       {
         id: 'contactNumber',
         header: t('contactsList.columns.contactNumber'),
@@ -224,6 +242,7 @@ export function ContactsListPage() {
           pinned: 'left',
           mono: true,
           locked: true,
+          width: 112,
           exportValue: (row) => row.contactNumber,
         },
       },
@@ -231,20 +250,67 @@ export function ContactsListPage() {
         id: 'name',
         header: t('contactsList.columns.name'),
         cell: ({ row }) => <span style={{ fontWeight: 600 }}>{contactName(row.original)}</span>,
-        // § Composite cells (FR-17 as amended 2026-09-07) — name carries
-        // locality as its secondary, inline at both row heights (KAN-577; one line,
-        // ADR-377 (6), KAN-1204 PR 4a). The `contact` column below
-        // is the other composite cell; both use `meta.secondary`, the one
-        // mechanism DataGrid already implements.
         meta: {
           locked: true,
-          // KAN-1235: sized for a name and its place, not for its heading «Name»: with the kit's
-          // 120 px floor «Petra Zahler-429922» read «Petra Zahler-…» and its locality never showed.
-          fitChars: NAME_AND_PLACE_CHARS,
-          secondary: (row) => row.address?.addressLocality ?? null,
+          width: NAME_COLUMN_WIDTH,
+          grow: true,
           exportValue: (row) => contactName(row),
         },
       },
+      // KAN-464 — the roles a contact holds (Kunde, Lieferant), filterable
+      // (`roles`): suppliers are contacts filtered by role.
+      {
+        id: 'roles',
+        header: t('contactsList.columns.roles'),
+        cell: ({ row }) => {
+          const roles = row.original.roles ?? []
+          return roles.length > 0 ? roles.map((role) => translatedRoleLabel(t, role)).join(', ') : '—'
+        },
+        meta: {
+          width: 140,
+          exportValue: (row) => (row.roles ?? []).map((role) => translatedRoleLabel(t, role)).join(', '),
+        },
+      },
+      // «Sperre»: «Gesperrt» and the credit block in one column, said in words in the warning colour
+      // (calm rows, KAN-1304); each block's reason on hover.
+      {
+        id: 'blocks',
+        header: t('contactsList.columns.blocks'),
+        cell: ({ row }) => {
+          const words = blockWords(row.original)
+          if (words.length === 0) return '—'
+          const reasons = [row.original.blocked ? row.original.blockedReason : null, row.original.creditBlock ? row.original.creditBlockReason : null]
+          return (
+            <Text span size="sm" c={semantic.warning.text} title={reasons.filter(Boolean).join(' · ') || undefined}>
+              {words.join(', ')}
+            </Text>
+          )
+        },
+        meta: { width: 180, exportValue: (row) => blockWords(row).join(', ') },
+      },
+      // «Telefon»: the mobile, else the landline, else the work number (as the server sorts it); a ★
+      // when the contact prefers the phone.
+      {
+        id: 'phone',
+        header: t('contactsList.columns.phone'),
+        cell: ({ row }) => {
+          const phone = phoneOf(row.original)
+          if (!phone) return '—'
+          return (
+            <span style={{ fontFamily: 'ui-monospace, SF Mono, Menlo, monospace' }}>
+              {phone}
+              {row.original.preferredChannel === 'phone' && (
+                <Star size={12} aria-label={t('contactsList.phonePreferred')} style={{ marginLeft: 4, verticalAlign: '-1px' }} />
+              )}
+            </span>
+          )
+        },
+        meta: { width: 180, exportValue: (row) => phoneOf(row) ?? '' },
+      },
+      text('email', t('contactsList.columns.email'), (row) => row.email, { width: 232 }),
+      text('addressLocality', t('contactsList.columns.addressLocality'), (row) => row.address?.addressLocality, { width: 128 }),
+
+      // Shown by themselves as the width allows (ADR-377 (6)), in Anto's order; else one click away.
       {
         id: 'contactType',
         header: t('contactsList.columns.type'),
@@ -252,27 +318,9 @@ export function ContactsListPage() {
           <ContactTypeBadge type={row.original.contactType} label={translatedContactTypeLabel(t, row.original.contactType)} />
         ),
         meta: {
+          auto: 1,
+          width: 144,
           exportValue: (row) => translatedContactTypeLabel(t, row.contactType),
-        },
-      },
-      {
-        // FR-17 as amended — the composite Contact cell: mobile primary,
-        // email secondary, in ONE cell. When there is no mobile, email
-        // takes the primary line and there is no secondary — no stray
-        // separator. Both facts are ADR-067 read-model projections the
-        // list endpoint already ships on every row.
-        id: 'contact',
-        header: t('contactsList.columns.contact'),
-        cell: ({ row }) => {
-          const { phoneMobile, email } = row.original
-          const primary = phoneMobile ?? email ?? '—'
-          return (
-            <span style={phoneMobile ? { fontFamily: 'ui-monospace, SF Mono, Menlo, monospace' } : undefined}>{primary}</span>
-          )
-        },
-        meta: {
-          secondary: (row) => (row.phoneMobile && row.email ? row.email : null),
-          exportValue: (row) => [row.phoneMobile, row.email].filter(Boolean).join(' / '),
         },
       },
       {
@@ -280,6 +328,8 @@ export function ContactsListPage() {
         header: t('contactsList.columns.language'),
         cell: ({ row }) => <LanguageBadge language={row.original.language} />,
         meta: {
+          auto: 2,
+          width: 104,
           exportValue: (row) => languageEndonym(row.language),
         },
       },
@@ -295,40 +345,60 @@ export function ContactsListPage() {
             '—'
           ),
         meta: {
+          auto: 3,
+          width: 140,
           exportValue: (row) => (showsLifecycleStatus(row) ? translatedLifecycleLabel(t, row.lifecycleStatus) : ''),
         },
       },
-      // KAN-464 — the roles a contact holds (Kunde, Lieferant), filterable
-      // (`role` / `roleNot`): suppliers are contacts filtered by role.
-      {
-        id: 'roles',
-        header: t('contactsList.columns.roles'),
-        cell: ({ row }) => {
-          const roles = row.original.roles ?? []
-          return roles.length > 0 ? roles.map((role) => translatedRoleLabel(t, role)).join(', ') : '—'
-        },
-        meta: {
-          exportValue: (row) => (row.roles ?? []).map((role) => translatedRoleLabel(t, role)).join(', '),
-        },
-      },
-      // KAN-51 Half 2 (partial) — advisor and tags are already stored
-      // (KAN-50) and already flow through ContactRead on every row; only
-      // vehicles / open deals / lifetime revenue / last contact (four of
-      // the ratified 12 default cells) stay out. test_derived_fields_
-      // are_not_writable_in_phase_b2 (tests/contact/test_contact_fr17_fields.py)
-      // keeps vehicle_count uncomputed alongside five other Phase-C
-      // fields (purchase_count, lifetime_revenue, open_deals,
-      // last_contact_at, service_due — only three of which are also grid
-      // columns) — read as "these ship as one Relationship-region batch,
-      // not staggered," so vehicles isn't cherry-picked out ahead of its
-      // still-blocked grid siblings just because its own dependency
-      // happens to be lighter.
       {
         id: 'advisor',
         header: t('contactsList.columns.advisor'),
         cell: ({ row }) => row.original.advisorLabel ?? '—',
         meta: {
+          auto: 4,
+          width: 152,
           exportValue: (row) => row.advisorLabel ?? '',
+        },
+      },
+      {
+        id: 'tags',
+        header: t('contactsList.columns.tags'),
+        cell: ({ row }) => {
+          const tags = row.original.tags ?? []
+          return tags.length > 0 ? tags.join(', ') : '—'
+        },
+        meta: { auto: 5, width: 140, exportValue: (row) => (row.tags ?? []).join(', ') },
+      },
+      {
+        id: 'updatedAt',
+        header: t('contactsList.columns.changed'),
+        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
+        // The grid's default sort.
+        meta: {
+          auto: 6,
+          width: 148,
+          align: 'right',
+          exportValue: (row) => formatDate(row.updatedAt, locale),
+        },
+      },
+
+      {
+        // FR-17 as amended — the composite Contact cell: mobile primary,
+        // email secondary, in ONE cell. When there is no mobile, email
+        // takes the primary line and there is no secondary — no stray
+        // separator. Since KAN-1206 one click away: «Telefon» and «E-Mail» show both.
+        id: 'contact',
+        header: t('contactsList.columns.contact'),
+        cell: ({ row }) => {
+          const { phoneMobile, email } = row.original
+          const primary = phoneMobile ?? email ?? '—'
+          return (
+            <span style={phoneMobile ? { fontFamily: 'ui-monospace, SF Mono, Menlo, monospace' } : undefined}>{primary}</span>
+          )
+        },
+        meta: {
+          secondary: (row) => (row.phoneMobile && row.email ? row.email : null),
+          exportValue: (row) => [row.phoneMobile, row.email].filter(Boolean).join(' / '),
         },
       },
       // KAN-466 — the contact groups, filterable through the shared mapper
@@ -345,15 +415,6 @@ export function ContactsListPage() {
         meta: {
           exportValue: (row) => (row.contactGroups ?? []).map(contactGroupLabel).join(', '),
         },
-      },
-      {
-        id: 'tags',
-        header: t('contactsList.columns.tags'),
-        cell: ({ row }) => {
-          const tags = row.original.tags ?? []
-          return tags.length > 0 ? tags.join(', ') : '—'
-        },
-        meta: { exportValue: (row) => (row.tags ?? []).join(', ') },
       },
 
       // --- everything below: available (ADR-060 — every persisted field is
@@ -376,14 +437,12 @@ export function ContactsListPage() {
       text('phoneMobile', t('contactsList.columns.phoneMobile'), (row) => row.phoneMobile, { mono: true }),
       text('phoneLandline', t('contactsList.columns.phoneLandline'), (row) => row.phoneLandline, { mono: true }),
       text('phoneWork', t('contactsList.columns.phoneWork'), (row) => row.phoneWork, { mono: true }),
-      text('email', t('contactsList.columns.email'), (row) => row.email),
       text('emailSecondary', t('contactsList.columns.emailSecondary'), (row) => row.emailSecondary),
 
       text('addressStreet', t('contactsList.columns.addressStreet'), (row) => row.address?.addressStreet),
       text('addressHouseNumber', t('contactsList.columns.addressHouseNumber'), (row) => row.address?.addressHouseNumber),
       text('addressLine2', t('contactsList.columns.addressLine2'), (row) => row.address?.addressLine2),
       text('addressPostalCode', t('contactsList.columns.addressPostalCode'), (row) => row.address?.addressPostalCode, { mono: true }),
-      text('addressLocality', t('contactsList.columns.addressLocality'), (row) => row.address?.addressLocality),
       {
         id: 'addressCanton',
         header: t('contactsList.columns.canton'),
@@ -492,17 +551,6 @@ export function ContactsListPage() {
       date('contactSince', t('contactsList.columns.contactSince'), (row) => row.contactSince, formatDateOnly),
       date('nextFollowUp', t('contactsList.columns.nextFollowUp'), (row) => row.nextFollowUp, formatDateOnly),
       date('createdAt', t('contactsList.columns.created'), (row) => row.createdAt),
-      {
-        id: 'updatedAt',
-        header: t('contactsList.columns.changed'),
-        cell: ({ row }) => formatDate(row.original.updatedAt, locale),
-        // Out of the default-visible set per the FR-17 §B amendment, but
-        // still an available column and still the grid's default sort.
-        meta: {
-          align: 'right',
-          exportValue: (row) => formatDate(row.updatedAt, locale),
-        },
-      },
     ]
   }, [t, locale, countryLabel, contactGroupLabel])
 
@@ -514,12 +562,9 @@ export function ContactsListPage() {
   )
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      columns.map((c) => ({
-        id: String(c.id),
-        label: typeof c.header === 'string' ? c.header : String(c.id),
-        defaultVisible: defaultVisible.get(String(c.id)) ?? false,
-        locked: c.meta?.locked,
-      })),
+      // The served schema decides (KAN-461); a column it does not know is hidden. A column the list
+      // shows by itself as the width allows (`meta.auto`) is shown by default while it fits.
+      registryFromColumns(columns).map((entry) => ({ ...entry, defaultVisible: defaultVisible.get(entry.id) ?? false })),
     [columns, defaultVisible]
   )
 
@@ -542,9 +587,12 @@ export function ContactsListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
 
   const sortParam = sortSpecToQueryParam(sort)
 
@@ -570,6 +618,21 @@ export function ContactsListPage() {
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
+
+  // The tabs' views (Anto, answer 1 «A»), each counted by a one-row read of its filters.
+  const views = useMemo(() => contactViews(filterFields, user?.id ?? null), [filterFields, user?.id])
+  const viewCounts = useQueries({
+    queries: views.map((view) => ({
+      queryKey: ['contacts', 'view-count', view.id, view.predicates],
+      queryFn: () => {
+        const params = new URLSearchParams()
+        applyContactFilters(params, view.predicates, filterFields)
+        params.set('limit', '1')
+        return api.get<ContactPage>(`/contacts?${params.toString()}`)
+      },
+      enabled: gridSchema !== undefined,
+    })),
+  })
 
   // D-25 — Export and Print operate on the SELECTED rows in the CURRENTLY
   // VISIBLE columns, in their on-screen order. `visibleColumnIds` is the
@@ -668,14 +731,121 @@ export function ContactsListPage() {
   }
 
   const isFiltered = debouncedQuery.length > 0 || predicates.length > 0
-  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('contactsList.allContactsView')
 
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-    if (view.snapshot.filters) setPredicates(view.snapshot.filters)
+    setPredicates(view.snapshot.filters ?? [])
   }
+
+  // The tabs (ADR-377 (1)): the standard views, then the user's own (KAN-1284). The current one is
+  // the own view applied, else the standard view whose filters these are exactly.
+  const standardViewId: ContactViewId | null = appliedViewId ? null : contactViewOf(predicates, views)
+  // ADR-102: an own view whose filters the grid narrowed is not the one shown — no tab is current.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    ...views.map((view, i) => {
+      const counted = viewCounts[i]?.data
+      return {
+        id: view.id,
+        label: t(`contactsList.views.${view.id}`),
+        count: counted?.total ?? null,
+        countIsEstimate: counted?.totalIsEstimate ?? false,
+      }
+    }),
+    ...savedViews.views.map((view) => ({ id: view.id, label: view.name, own: true, isDefault: view.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    const standard = views.find((view) => view.id === id)
+    if (standard) {
+      setPredicates(standard.predicates)
+      setAppliedViewId(null)
+      return
+    }
+    const own = savedViews.views.find((view) => view.id === id)
+    if (own) applyView(own)
+  }
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const shown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : standardViewId}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) =>
+          setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t('contactsList.searchPlaceholder')}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void refetch()}
+      refreshing={isRefetching}
+      selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
+      labels={toolbarLabels}
+    />
+  )
 
   return (
     <Stack gap="md">
@@ -690,79 +860,29 @@ export function ContactsListPage() {
         </Alert>
       )}
 
-      <OverviewShellRegion
-        header={<div />}
-        actionBar={
-          <>
-            <ActionBar
-              labels={actionBarLabels}
-              searchValue={query}
-              onSearchChange={setQuery}
-              selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
-              searchPlaceholder={t('contactsList.searchPlaceholder')}
-              density={density}
-              onDensityChange={setDensity}
-              onRefresh={() => refetch()}
-              refreshing={isRefetching}
-              filterSlot={
-                <ViewsAndFilters
-                  labels={viewsAndFiltersLabels}
-                  currentViewName={currentViewName}
-                  views={savedViews.views}
-                  onApplyView={applyView}
-                  onSaveCurrentAsView={(name) =>
-                    setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-                  }
-                  onDeleteView={savedViews.deleteView}
-                  onSetDefaultView={savedViews.setDefaultView}
-                  fields={filterFields}
-                  narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-                  predicates={predicates}
-                  onPredicatesChange={(next) => {
-                    setPredicates(next)
-                    setAppliedViewId(null)
-                  }}
-                  onResetFilters={() => {
-                    setPredicates([])
-                    setAppliedViewId(null)
-                  }}
-                />
-              }
-              columnsSlot={
-                <ColumnConfigPanel
-                  registry={columnRegistry}
-                  layout={columnLayout}
-                  onLayoutChange={gridPrefs.setColumnLayout}
-                  labels={columnPanelLabels}
-                />
-              }
-            />
+      {selectedIds.size > 0 ? (
+        <SelectionBar
+          count={selectedIds.size}
+          onClear={() => setSelectedIds(new Set())}
+          countLabel={(n) => t('contactsList.selection.count', { count: n })}
+          clearLabel={t('contactsList.selection.clear')}
+          actions={[
+            {
+              // D-25 — the SELECTED rows in the CURRENTLY VISIBLE
+              // columns, as a real CSV file. Not "copy IDs".
+              label: t('contactsList.selection.export'),
+              icon: <Download size={14} />,
+              onClick: exportSelection,
+            },
+            {
+              label: t('contactsList.selection.print'),
+              icon: <Printer size={14} />,
+              onClick: printSelection,
+            },
+          ]}
+        />
+      ) : null}
 
-            {selectedIds.size > 0 ? (
-              <SelectionBar
-                count={selectedIds.size}
-                onClear={() => setSelectedIds(new Set())}
-                countLabel={(n) => t('contactsList.selection.count', { count: n })}
-                clearLabel={t('contactsList.selection.clear')}
-                actions={[
-                  {
-                    // D-25 — the SELECTED rows in the CURRENTLY VISIBLE
-                    // columns, as a real CSV file. Not "copy IDs".
-                    label: t('contactsList.selection.export'),
-                    icon: <Download size={14} />,
-                    onClick: exportSelection,
-                  },
-                  {
-                    label: t('contactsList.selection.print'),
-                    icon: <Printer size={14} />,
-                    onClick: printSelection,
-                  },
-                ]}
-              />
-            ) : null}
-          </>
-        }
-      >
         <DataGrid<ContactRead>
           columns={columns}
           rows={rows}
@@ -771,6 +891,7 @@ export function ContactsListPage() {
           onSortChange={setSort}
           sortableFields={sortableFields}
           density={density}
+          toolbar={toolbar}
           rowHref={(row) => `/contacts/${row.id}`}
           rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
@@ -792,7 +913,13 @@ export function ContactsListPage() {
           }}
           columnLayout={columnLayout}
           onColumnLayoutChange={gridPrefs.setColumnLayout}
-          labels={dataGridLabels}
+          headingFilters={{
+            columnIds: new Set(filterFields.map((f) => f.id)),
+            filteredIds: new Set(predicates.map((p) => p.fieldId)),
+            renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+            labels: headingFilterLabels,
+          }}
+          labels={{ ...dataGridLabels, sortedBy }}
           emptyState={{
             icon: <Users size={24} />,
             title: t('contactsList.emptyState.title'),
@@ -842,7 +969,6 @@ export function ContactsListPage() {
             }
           }}
         />
-      </OverviewShellRegion>
 
       {blockDialog && (
         <ContactBlockDialog

@@ -56,7 +56,9 @@
     "nextFollowUp": "Prossimo contatto",
     "notes": "Note",
     "contactGroups": "Gruppi di contatti",
-    "roles": "Ruoli"
+    "roles": "Ruoli",
+    "blocks": "Blocco",
+    "phone": "Telefono"
   },
   "rowActions": {
     "open": "Apri",
@@ -79,7 +81,6 @@
     "changedSince": "Modificato dal",
     "changedSinceChip": "Modificato dal {{date}}"
   },
-  "allContactsView": "Tutti i contatti",
   "selection": {
     "count": "{{count, number}} selezionati",
     "clear": "Deseleziona",
@@ -91,5 +92,13 @@
   "doNotContactError": "Non è stato possibile salvare «non contattare». Riprovi.",
   "advisorFilter": {
     "unassigned": "Non assegnato"
+  },
+  "phonePreferred": "Preferito",
+  "views": {
+    "all": "Tutti",
+    "mine": "I miei",
+    "customerRole": "Clienti",
+    "prospects": "Potenziali",
+    "blocked": "Bloccati"
   }
 }

@@ -45,9 +45,9 @@ describe('ContactsListPage — column configuration survives a reload', () => {
     // The "Language" column is visible to begin with.
     expect(await screen.findByRole('columnheader', { name: languageColumn() })).toBeInTheDocument()
 
-    // Open the column panel and hide it.
-    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
-    const panelCheckbox = await screen.findByRole('checkbox', { name: languageColumn() })
+    // Open the column chooser (the toolbar line's «Ansicht», KAN-1206) and hide it.
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
+    const panelCheckbox = await screen.findByRole('checkbox', { name: new RegExp(`^${i18n.t('contactsList.columns.language')}`, 'i') })
     expect(panelCheckbox).toBeChecked()
     await user.click(panelCheckbox)
 

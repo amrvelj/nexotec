@@ -65,13 +65,15 @@ describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
       ),
     )
 
-    // The active filter is reflected on the one views-and-filters control.
-    expect(await screen.findByText('1')).toBeInTheDocument()
+    // The active filter is reflected on «Filter» (the toolbar line, KAN-1206).
+    expect(await screen.findByRole('button', { name: i18n.t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
 
     // And, decisively: the fetch the screen issued carried every piece of
     // that pasted state through to the API.
-    await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/contacts$/, 'GET').at(-1)!
+    // The list's own read, not a tab's count (`limit=1`).
+    const listCalls = () => backend.callsTo(/^\/contacts$/, 'GET').filter((c) => c.params.get('limit') !== '1')
+    await waitFor(() => expect(listCalls().length).toBeGreaterThan(0))
+    const call = listCalls().at(-1)!
     expect(call.params.get('q')).toBe('Muster')
     expect(call.params.get('sort')).toBe('name:asc')
     expect(call.params.getAll('filter')).toEqual(['addressCanton:is:BE'])
@@ -98,8 +100,9 @@ describe('ContactsListPage — grid state is the URL (ADR-056)', () => {
       expect(searchBefore).not.toContain(forbidden)
     }
 
-    // Cycle density via the real ActionBar control.
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.density.ariaLabel') }))
+    // Change the row height through the real control, «Ansicht» on the toolbar line (KAN-1206).
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.compact') }))
 
     // It persisted to the preference record …
     await waitFor(() => expect(backend.callsTo(/\/me\/preferences\/ui$/, 'PUT').length).toBeGreaterThan(0))

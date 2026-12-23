@@ -382,6 +382,82 @@
       },
       {
         "defaultVisible": true,
+        "field": "roles",
+        "labelKey": "contactsList.columns.roles",
+        "operators": [
+          "is",
+          "isNot",
+          "in"
+        ],
+        "options": [
+          {
+            "labelKey": "contactEnums.role.customer",
+            "value": "customer"
+          },
+          {
+            "labelKey": "contactEnums.role.supplier",
+            "value": "supplier"
+          },
+          {
+            "labelKey": "contactEnums.role.none",
+            "value": "none"
+          }
+        ],
+        "sortable": true,
+        "type": "enum"
+      },
+      {
+        "defaultVisible": true,
+        "field": "blocks",
+        "labelKey": "contactsList.columns.blocks",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": true,
+        "field": "phone",
+        "labelKey": "contactsList.columns.phone",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "email",
+        "labelKey": "contactsList.columns.email",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "addressLocality",
+        "labelKey": "contactsList.columns.addressLocality",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
         "field": "contactType",
         "labelKey": "contactsList.columns.type",
         "operators": [
@@ -403,20 +479,7 @@
         "type": "enum"
       },
       {
-        "defaultVisible": true,
-        "field": "contact",
-        "labelKey": "contactsList.columns.contact",
-        "operators": [
-          "contains",
-          "equals",
-          "notEquals"
-        ],
-        "options": null,
-        "sortable": true,
-        "type": "text"
-      },
-      {
-        "defaultVisible": true,
+        "defaultVisible": false,
         "field": "language",
         "labelKey": "contactsList.columns.language",
         "operators": [
@@ -446,7 +509,7 @@
         "type": "enum"
       },
       {
-        "defaultVisible": true,
+        "defaultVisible": false,
         "field": "lifecycleStatus",
         "labelKey": "contactsList.columns.status",
         "operators": [
@@ -480,7 +543,7 @@
         "type": "enum"
       },
       {
-        "defaultVisible": true,
+        "defaultVisible": false,
         "field": "advisor",
         "labelKey": "contactsList.columns.advisor",
         "operators": [],
@@ -489,7 +552,7 @@
         "type": "text"
       },
       {
-        "defaultVisible": true,
+        "defaultVisible": false,
         "field": "tags",
         "labelKey": "contactsList.columns.tags",
         "operators": [
@@ -503,29 +566,16 @@
       },
       {
         "defaultVisible": false,
-        "field": "roles",
-        "labelKey": "contactsList.columns.roles",
+        "field": "contact",
+        "labelKey": "contactsList.columns.contact",
         "operators": [
-          "is",
-          "isNot",
-          "in"
+          "contains",
+          "equals",
+          "notEquals"
         ],
-        "options": [
-          {
-            "labelKey": "contactEnums.role.customer",
-            "value": "customer"
-          },
-          {
-            "labelKey": "contactEnums.role.supplier",
-            "value": "supplier"
-          },
-          {
-            "labelKey": "contactEnums.role.none",
-            "value": "none"
-          }
-        ],
+        "options": null,
         "sortable": true,
-        "type": "enum"
+        "type": "text"
       },
       {
         "defaultVisible": false,
@@ -784,19 +834,6 @@
       },
       {
         "defaultVisible": false,
-        "field": "email",
-        "labelKey": "contactsList.columns.email",
-        "operators": [
-          "contains",
-          "equals",
-          "notEquals"
-        ],
-        "options": null,
-        "sortable": true,
-        "type": "text"
-      },
-      {
-        "defaultVisible": false,
         "field": "emailSecondary",
         "labelKey": "contactsList.columns.emailSecondary",
         "operators": [
@@ -851,19 +888,6 @@
         "defaultVisible": false,
         "field": "addressPostalCode",
         "labelKey": "contactsList.columns.addressPostalCode",
-        "operators": [
-          "contains",
-          "equals",
-          "notEquals"
-        ],
-        "options": null,
-        "sortable": true,
-        "type": "text"
-      },
-      {
-        "defaultVisible": false,
-        "field": "addressLocality",
-        "labelKey": "contactsList.columns.addressLocality",
         "operators": [
           "contains",
           "equals",

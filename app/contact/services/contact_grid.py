@@ -16,7 +16,9 @@ or «Nicht zugewiesen» — FR-A-37's queue: `advisorUserId`, `advisorUserIdNot`
 `contactGroup`, `contactGroupNot`). They sort like every column; their
 operator set is empty, with that reason.
 
-The default-visible set is FR-17 §B's, unchanged."""
+The default-visible set is Anto's of 22.12.2026 (KAN-1206, answer 2 «A»): number, name, roles,
+«Sperre» (both blocks in one), phone, e-mail and place; the SPA shows type, language, status,
+advisor, tags and «Geändert» by themselves as the width allows (ADR-377 (6))."""
 
 import enum
 from typing import Any
@@ -122,26 +124,33 @@ def _enum(api_name: str, column: Any, label: str, enum_cls: type[enum.Enum], pre
 
 
 CONTACT_COLUMNS: Registry = (
-    # FR-17 §B's default-visible cells.
+    # Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»), in his order.
     _text("contactNumber", Contact.contact_number, "contactNumber", default_visible=True),
     _text("name", _grid("grid_name"), "name", default_visible=True, sort_column=_grid("grid_name_sort")),
-    _enum("contactType", Contact.contact_type, "type", ContactType, "contactType", default_visible=True),
-    _text("contact", _grid("grid_reach"), "contact", default_visible=True),
-    _enum("language", Contact.language, "language", Language, "language", default_visible=True),
     _enum(
-        "lifecycleStatus", Contact.lifecycle_status, "status", ContactLifecycleStatus, "lifecycleStatus",
-        default_visible=True, filter_builder=_lifecycle_filter,
-    ),
-    _text(
-        "advisor", Contact.advisor_label, "advisor", default_visible=True,
-        operators=(), operators_reason="a person or «Nicht zugewiesen»: " + _NOT_FILTERED_HERE,
-    ),
-    _text("tags", None, "tags", default_visible=True, sort_column=_grid("grid_tags_sort"), filter_builder=_tags_filter),
-    # Every other field, one click away.
-    _enum(
-        "roles", None, "roles", ContactRoleFilter, "role",
+        "roles", None, "roles", ContactRoleFilter, "role", default_visible=True,
         sort_column=_grid("grid_roles_sort"), filter_builder=_roles_filter,
     ),
+    # «Sperre»: «Gesperrt» or the credit block, one column for both (Anto, answer 2 «A»); it sorts
+    # a blocked contact after an unblocked one, ascending.
+    ColumnSpec("blocks", _grid("grid_blocks"), "boolean", _L + "blocks", default_visible=True),
+    _text("phone", _grid("grid_phone"), "phone", default_visible=True),
+    _text("email", _grid("grid_email"), "email", default_visible=True),
+    _text("addressLocality", _grid("grid_address_locality"), "addressLocality", default_visible=True),
+    # Shown by the SPA as the width allows (`meta.auto`), else one click away.
+    _enum("contactType", Contact.contact_type, "type", ContactType, "contactType"),
+    _enum("language", Contact.language, "language", Language, "language"),
+    _enum(
+        "lifecycleStatus", Contact.lifecycle_status, "status", ContactLifecycleStatus, "lifecycleStatus",
+        filter_builder=_lifecycle_filter,
+    ),
+    _text(
+        "advisor", Contact.advisor_label, "advisor",
+        operators=(), operators_reason="a person or «Nicht zugewiesen»: " + _NOT_FILTERED_HERE,
+    ),
+    _text("tags", None, "tags", sort_column=_grid("grid_tags_sort"), filter_builder=_tags_filter),
+    # Every other field, one click away.
+    _text("contact", _grid("grid_reach"), "contact"),
     _text(
         "contactGroups", None, "contactGroups", sort_column=_grid("grid_contact_groups_sort"),
         operators=(), operators_reason="the platform list's codes: " + _NOT_FILTERED_HERE,
@@ -160,13 +169,11 @@ CONTACT_COLUMNS: Registry = (
     _text("phoneMobile", _grid("grid_phone_mobile"), "phoneMobile"),
     _text("phoneLandline", _grid("grid_phone_landline"), "phoneLandline"),
     _text("phoneWork", _grid("grid_phone_work"), "phoneWork"),
-    _text("email", _grid("grid_email"), "email"),
     _text("emailSecondary", _grid("grid_email_secondary"), "emailSecondary"),
     _text("addressStreet", _grid("grid_address_street"), "addressStreet"),
     _text("addressHouseNumber", _grid("grid_address_house_number"), "addressHouseNumber"),
     _text("addressLine2", _grid("grid_address_line2"), "addressLine2"),
     _text("addressPostalCode", _grid("grid_address_postal_code"), "addressPostalCode"),
-    _text("addressLocality", _grid("grid_address_locality"), "addressLocality"),
     _enum("addressCanton", _grid("grid_address_canton"), "canton", Canton, "canton"),
     _text("addressCountry", _grid("grid_address_country"), "country"),
     _enum("preferredChannel", Contact.preferred_channel, "preferredChannel", PreferredChannel, "preferredChannel"),
@@ -189,7 +196,7 @@ CONTACT_COLUMNS: Registry = (
     ColumnSpec("contactSince", Contact.contact_since, "date", _L + "contactSince"),
     ColumnSpec("nextFollowUp", Contact.next_follow_up, "date", _L + "nextFollowUp"),
     ColumnSpec("createdAt", Contact.created_at, "datetime", _L + "created"),
-    # Out of the default-visible set (FR-17 §B as amended), still the default sort.
+    # The default sort; shown by the SPA as the width allows.
     ColumnSpec("updatedAt", Contact.updated_at, "datetime", _L + "changed"),
 )
 

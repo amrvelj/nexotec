@@ -56,7 +56,9 @@
     "nextFollowUp": "Prochain contact",
     "notes": "Notes",
     "contactGroups": "Groupes de contacts",
-    "roles": "Rôles"
+    "roles": "Rôles",
+    "blocks": "Blocage",
+    "phone": "Téléphone"
   },
   "rowActions": {
     "open": "Ouvrir",
@@ -79,7 +81,6 @@
     "changedSince": "Modifié depuis",
     "changedSinceChip": "Modifié depuis {{date}}"
   },
-  "allContactsView": "Tous les contacts",
   "selection": {
     "count": "{{count, number}} sélectionné(s)",
     "clear": "Effacer la sélection",
@@ -91,5 +92,13 @@
   "doNotContactError": "« Ne pas contacter » n’a pas pu être enregistré. Veuillez réessayer.",
   "advisorFilter": {
     "unassigned": "Non attribué"
+  },
+  "phonePreferred": "Préféré",
+  "views": {
+    "all": "Tous",
+    "mine": "Les miens",
+    "customerRole": "Clients",
+    "prospects": "Prospects",
+    "blocked": "Bloqués"
   }
 }

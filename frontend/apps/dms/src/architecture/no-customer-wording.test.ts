@@ -47,6 +47,8 @@ const ALLOWED_STRINGS: Record<string, [string, Language[]]> = {
   'contactDetail:overview.removeCustomerRole.title': ['names the role «Kunde»', ALL],
   'contactDetail:overview.removeCustomerRole.body': ['names the role «Kunde»', ALL],
   'contactRowMenu:removeDoNotContactCustomerRole': ['names the role «Kunde»', ALL],
+  // KAN-1206 (UIR-03; Anto, 22.12.2026, answer 1 «A»): the tab «Kunden», the contacts holding the role.
+  'contactsList:views.customerRole': ['the contacts holding the role «Kunde»', ALL],
   // KAN-810: a workshop job's billing category, the payer «Kunde» (slice 1 has this one value; later
   // slices add warranty, goodwill, internal). A payer, not the contact register: the order's
   // contact is «Auftraggeber».

@@ -45,8 +45,20 @@ function route(rows = [contact({ id: 'c1' })]) {
   return installFakeBackend([{ match: /^\/contacts$/, handler: () => contactPage(rows) }])
 }
 
+/** The list's own reads, apart from a tab's count (`limit=1`, KAN-1206). */
+const listCalls = (backend: ReturnType<typeof installFakeBackend>) =>
+  backend.callsTo(/^\/contacts$/, 'GET').filter((call) => call.params.get('limit') !== '1')
+
+/** KAN-1206: the column chooser is the toolbar line's «Ansicht». */
+const openColumns = () => userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
+
+// Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»), then the automatic columns, which jsdom
+// (no width) shows all.
+const DEFAULT_HEADERS = ['contactNumber', 'name', 'roles', 'blocks', 'phone', 'email', 'addressLocality']
+const AUTO_HEADERS = ['type', 'language', 'status', 'advisor', 'tags', 'changed']
+
 describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)', () => {
-  it('shows exactly the eight default-visible cells whose fields exist today, in order', async () => {
+  it('shows Anto’s default set in his order, then the automatic columns while the width is unknown (KAN-1206)', async () => {
     route()
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
@@ -57,20 +69,8 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
       .map((h) => h.textContent?.trim())
       .filter((text): text is string => Boolean(text))
 
-    // KAN-51 half 2 (partial): advisor and tags are already stored
-    // (KAN-50) and join the default set here. Vehicles / open deals /
-    // lifetime revenue / last contact stay out until the Phase-C
-    // reporting projection lands them all together.
-    expect(headers).toEqual([
-      columnHeader('contactNumber'),
-      columnHeader('name'),
-      columnHeader('type'),
-      columnHeader('contact'),
-      columnHeader('language'),
-      columnHeader('status'),
-      columnHeader('advisor'),
-      columnHeader('tags'),
-    ])
+    // Vehicles / open deals / last activity stay out until their projection exists.
+    expect(headers).toEqual([...DEFAULT_HEADERS, ...AUTO_HEADERS].map(columnHeader))
   })
 
   it('advisor and tags render real content, and "—" when unset — no cherry-picked field renders empty', async () => {
@@ -117,7 +117,7 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     }
 
     // … but every one is a real, toggleable column in the panel.
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await openColumns()
     for (const key of newFieldKeys) {
       expect(screen.getByRole('checkbox', { name: new RegExp(`^${columnHeader(key)}$`, 'i') })).toBeInTheDocument()
     }
@@ -136,7 +136,7 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
     await screen.findByText('K-2001')
 
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await openColumns()
     for (const key of [
       'contactTitle', 'gender', 'website', 'newsletter', 'paymentTerms', 'creditLimit', 'iban',
       'vatRegistered', 'creditBlockReason', 'creditBlockedAt', 'contactSince', 'nextFollowUp', 'notes',
@@ -166,7 +166,7 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     const header = new RegExp(`^${columnHeader('vatStatusConfirmed')}$`, 'i')
     expect(screen.queryByRole('columnheader', { name: header })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await openColumns()
     await userEvent.click(screen.getByRole('checkbox', { name: header }))
 
     const index = screen.getAllByRole('columnheader').findIndex((th) => header.test(th.textContent ?? ''))
@@ -180,8 +180,7 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
     await screen.findByText('K-1001')
-    // The trigger by its aria-label, not a role query over the whole page (KAN-1115).
-    await userEvent.click(screen.getByLabelText(i18n.t('common.columnPanel.trigger')))
+    await openColumns()
 
     // The panel's checkboxes are the ones wrapped in a <label>; the grid's
     // own select-all / row checkboxes carry an aria-label instead. Read once
@@ -226,63 +225,45 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     route([contact({ id: 'c1', phoneMobile: '+41 79 111 22 33', email: 'anna@bay.ch' })])
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
-    await screen.findByText('+41 79 111 22 33')
-    expect(screen.getByText('anna@bay.ch').dataset.compositePart).toBe('secondary') // inline at default
+    await screen.findByText('K-1001')
+    // KAN-1206: «Kontakt» is one click away («Telefon» and «E-Mail» show both by default).
+    await openColumns()
+    await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(`^${columnHeader('contact')}$`, 'i') }))
+    const cell = () => screen.getByText('anna@bay.ch', { selector: '[data-composite-part]' })
+    expect(cell().dataset.compositePart).toBe('secondary') // inline at default
 
-    const cycleDensity = () => userEvent.click(screen.getByRole('button', { name: i18n.t('common.density.ariaLabel') }))
-
-    await cycleDensity() // default -> compact
-    expect(screen.getByText('+41 79 111 22 33')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('anna@bay.ch').dataset.compositePart).toBe('secondary'))
-
-    await cycleDensity() // compact -> default: two heights, no third
-    await waitFor(() => expect(screen.getByText('anna@bay.ch').dataset.compositePart).toBe('secondary'))
+    // The other row height, from «Ansicht» (ADR-377 (6)): still inline.
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.compact') }))
+    await waitFor(() => expect(cell().dataset.compositePart).toBe('secondary'))
   })
 
   it('a contact with no mobile renders the Contact cell as just the email — no stray separator', async () => {
     route([contact({ id: 'c1', phoneMobile: null, email: 'solo@x.ch' })])
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
+    await screen.findByText('K-1001')
+    await openColumns()
+    await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(`^${columnHeader('contact')}$`, 'i') }))
 
-    const emailNode = await screen.findByText('solo@x.ch')
-    const cell = emailNode.closest('[role="cell"]')
-    expect(cell?.textContent).toBe('solo@x.ch')
-    expect(screen.getAllByText('solo@x.ch')).toHaveLength(1)
+    // «E-Mail» shows it once, «Kontakt» once more, as just the e-mail.
+    const cells = screen.getAllByText('solo@x.ch').map((node) => node.closest('[role="cell"]')?.textContent)
+    expect(cells).toEqual(['solo@x.ch', 'solo@x.ch'])
   })
 })
 
-describe('ContactsListPage — filters track the column registry (ADR-058)', () => {
-  it('offers only a condition the contact list endpoint can honour: select "is" and "is not" (KAN-476), and every relative date condition (KAN-458)', async () => {
-    route()
+describe('ContactsListPage — what were chips are filters on their columns (KAN-1206)', () => {
+  it('«Rolle»’s heading opens the one filter editor with the registry’s roles, and a tick is sent', async () => {
+    const backend = route()
     const user = userEvent.setup()
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
+    await screen.findByText('K-1001')
 
-    await screen.findByRole('columnheader', { name: new RegExp(columnHeader('name'), 'i') })
-    await user.click(screen.getByRole('button', { name: i18n.t('contactsList.allContactsView') }))
-    await user.click(await screen.findByRole('button', { name: i18n.t('common.filterBuilder.addFilter') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridFilter.headingOpen', { column: columnHeader('roles') }) }))
+    const customer = await screen.findByLabelText(i18n.t('contactEnums.role.customer'))
+    expect(screen.getByLabelText(i18n.t('contactEnums.role.supplier'))).toBeInTheDocument()
+    await user.click(customer)
 
-    const fieldSelect = screen.getAllByRole('combobox')[0]
-
-    // A select field -> "is" and, since KAN-476, "is not" (the schema's `in`
-    // is not offered: the builder's select holds one value). The option names
-    // are translated keys (KAN-415), not the condition values.
-    await user.selectOptions(fieldSelect, columnHeader('language'))
-    expect(within(screen.getAllByRole('combobox')[1]).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      i18n.t('common.filterBuilder.conditions.is'),
-      i18n.t('common.filterBuilder.conditions.isNot'),
-    ])
-
-    // The date field -> every relative condition, "more than N days ago"
-    // included: the server resolves it (KAN-458); and, since KAN-461 PR-2,
-    // a day: on, before, after.
-    await user.selectOptions(fieldSelect, columnHeader('changed'))
-    const dateConditions = within(screen.getAllByRole('combobox')[1])
-      .getAllByRole('option')
-      .map((o) => o.textContent ?? '')
-    expect(dateConditions).toEqual(
-      ['today', 'thisWeek', 'thisMonth', 'thisYear', 'inTheLastDays', 'moreThanDaysAgo', 'on', 'before', 'after'].map((c) =>
-        i18n.t(`common.filterBuilder.conditions.${c}`)
-      )
-    )
+    await waitFor(() => expect(listCalls(backend).at(-1)!.params.getAll('filter')).toEqual(['roles:in:customer']))
+    expect(await screen.findByRole('button', { name: i18n.t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
   })
 })
 
@@ -295,8 +276,8 @@ describe('ContactsListPage — every filter it shows is sent (KAN-458)', () => {
       route: filtersRoute([{ id: 'p1', fieldId: 'updatedAt', type: 'date', condition: 'moreThanDaysAgo', days: 90 }]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(0))
-    const call = backend.callsTo(/^\/contacts$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const call = listCalls(backend).at(-1)!
     expect(call.params.getAll('filter')).toEqual(['updatedAt:moreThanDaysAgo:90'])
     expect(call.params.get('updated_since')).toBeNull()
   })
@@ -307,11 +288,12 @@ describe('ContactsListPage — every filter it shows is sent (KAN-458)', () => {
       route: filtersRoute([{ id: 'p1', fieldId: 'language', type: 'select', condition: 'isNot', value: 'de' }]),
     })
 
-    await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'GET').length).toBeGreaterThan(0))
-    const sent = backend.callsTo(/^\/contacts$/, 'GET').at(-1)!.params
+    await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
+    const sent = listCalls(backend).at(-1)!.params
     expect(sent.getAll('filter')).toEqual(['language:isNot:de'])
     expect(sent.get('language')).toBeNull()
-    expect(screen.getByRole('button', { name: i18n.t('contactsList.allContactsView') }).textContent).toMatch(/1/)
+    // Shown as active: «Filter» counts it (the toolbar line, KAN-1206).
+    expect(await screen.findByRole('button', { name: i18n.t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
   })
 })
 
@@ -337,16 +319,7 @@ describe('ContactsListPage — bulk Export (D-25)', () => {
     ]
     expect(filename).toMatch(/^contacts_\d{4}-\d{2}-\d{2}\.csv$/)
     // Visible columns only, in on-screen order.
-    expect(columns.map((c) => c.header)).toEqual([
-      columnHeader('contactNumber'),
-      columnHeader('name'),
-      columnHeader('type'),
-      columnHeader('contact'),
-      columnHeader('language'),
-      columnHeader('status'),
-      columnHeader('advisor'),
-      columnHeader('tags'),
-    ])
+    expect(columns.map((c) => c.header)).toEqual([...DEFAULT_HEADERS, ...AUTO_HEADERS].map(columnHeader))
     // Both selected rows, and the accessor reaches real row data.
     expect(rows).toHaveLength(2)
     expect(columns[0].value(rows[0])).toBe('K-1001')
@@ -354,15 +327,13 @@ describe('ContactsListPage — bulk Export (D-25)', () => {
 })
 
 describe('ContactsListPage — the name column (KAN-1235)', () => {
-  it('starts wide enough for a double name and its place, not at the heading floor', async () => {
+  it('starts wide enough for a double name and grows into the spare width; the place is «Ort» (KAN-1206)', async () => {
     route([contact({ id: 'c1', firstName: 'Petra', lastName: 'Zahler-429922' })])
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
-    const header = await screen.findByRole('columnheader', { name: new RegExp(columnHeader('name'), 'i') })
-    // jsdom measures no heading: the column's minimum is the floor in `var(--…, <floor>px)` —
-    // the kit's 120 px before, now 22 characters of 14 px sans (0.62 em) plus 28 px padding.
-    const match = /var\(--[\w-]+,\s*(\d+)px\)/.exec(header.style.minWidth)
-    expect(match).not.toBeNull()
-    expect(Number(match![1])).toBe(Math.ceil(22 * 14 * 0.62) + 28)
+    const cell = (await screen.findByText('Petra Zahler-429922')).closest('[role="cell"]') as HTMLElement
+    expect(cell.style.flex).toBe('1 1 200px')
+    // No place beside the name: it has its own column.
+    expect(cell.querySelector('[data-composite-part="secondary"]')).toBeNull()
   })
 })
 

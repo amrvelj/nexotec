@@ -56,7 +56,9 @@
     "nextFollowUp": "Next follow-up",
     "notes": "Notes",
     "contactGroups": "Contact groups",
-    "roles": "Roles"
+    "roles": "Roles",
+    "blocks": "Block",
+    "phone": "Phone"
   },
   "rowActions": {
     "open": "Open",
@@ -79,7 +81,6 @@
     "changedSince": "Changed since",
     "changedSinceChip": "Changed since {{date}}"
   },
-  "allContactsView": "All contacts",
   "selection": {
     "count": "{{count, number}} selected",
     "clear": "Clear selection",
@@ -91,5 +92,13 @@
   "doNotContactError": "Do-not-contact could not be saved. Please try again.",
   "advisorFilter": {
     "unassigned": "Unassigned"
+  },
+  "phonePreferred": "Preferred",
+  "views": {
+    "all": "All",
+    "mine": "Mine",
+    "customerRole": "Customers",
+    "prospects": "Prospects",
+    "blocked": "Blocked"
   }
 }

@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ColumnConfigPanelProps, DataGridProps } from '@nexotec/ui-kit'
+import type { DataGridProps, GridToolbarProps } from '@nexotec/ui-kit'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
@@ -39,9 +39,10 @@ vi.mock('@nexotec/ui-kit', async (importOriginal) => {
   const kit = await importOriginal<typeof import('@nexotec/ui-kit')>()
   return {
     ...kit,
-    ColumnConfigPanel: (props: ColumnConfigPanelProps) => {
-      seen.panel.push({ registry: props.registry, layout: props.layout })
-      return createElement(kit.ColumnConfigPanel, props)
+    // KAN-1206: the column chooser is the toolbar line's «Ansicht», handed the registry and layout.
+    GridToolbar: (props: GridToolbarProps) => {
+      seen.panel.push({ registry: props.columns?.registry, layout: props.columns?.layout })
+      return createElement(kit.GridToolbar, props)
     },
     DataGrid: (props: DataGridProps<ContactRead>) => {
       seen.grid.push({ columns: props.columns, columnLayout: props.columnLayout })
@@ -55,10 +56,10 @@ describe('ContactsListPage — a column toggle rebuilds no column (KAN-1132)', (
     installFakeBackend([{ match: /^\/contacts$/, handler: () => contactPage([contact({ id: 'c1', contactNumber: 'K-1001' })]) }])
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
     await screen.findByText('K-1001')
-    await userEvent.click(screen.getByLabelText(i18n.t('common.columnPanel.trigger')))
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
 
     const before = { panel: seen.panel.at(-1)!, grid: seen.grid.at(-1)! }
-    const box = screen.getByRole('checkbox', { name: (n) => n.toLowerCase() === i18n.t('contactsList.columns.phoneMobile').toLowerCase() })
+    const box = screen.getByRole('checkbox', { name: (n) => n.toLowerCase().startsWith(i18n.t('contactsList.columns.phoneMobile').toLowerCase()) })
     fireEvent.click(box)
     const after = { panel: seen.panel.at(-1)!, grid: seen.grid.at(-1)! }
 
