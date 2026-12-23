@@ -33,6 +33,14 @@
     "fromTradeIn": "from the trade-in",
     "enterOdometer": "Enter mileage"
   },
+  "usedCar": {
+    "lastMfk": "Last MFK",
+    "previousOwners": "Previous owners",
+    "serviceBook": "Service book complete",
+    "internalNote": "Internal remark",
+    "previousOwnersInvalid": "Enter the number of previous owners as a whole number from 0 to 99.",
+    "internalNoteTooLong": "The remark is too long: {{max, number}} characters at most."
+  },
   "commercial": {
     "title": "Commercial",
     "listPrice": "List price",

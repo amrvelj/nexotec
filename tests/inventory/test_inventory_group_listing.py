@@ -73,6 +73,8 @@ def test_group_listing_excludes_commercial_fields_by_name():
         "base_price", "valuation_ref_id", "valuation_ref_amount", "valuation_ref_valued_at", "valuation_ref_source",
         # KAN-1265 PR 4 (ADR-029): the car page's cost basis and margin stay with the legal entity.
         "cost_basis", "margin", "margin_percent",
+        # KAN-1263 (Anto, 22.12.2026): the used car's facts and the Betrieb's note stay with the Betrieb.
+        "last_mfk_date", "previous_owner_count", "service_book_complete", "internal_note",
     }
     assert not (field_names & forbidden), f"Group projection leaks entity-private fields: {field_names & forbidden}"
     # And it genuinely is a distinct schema, not StockItemRead reused.

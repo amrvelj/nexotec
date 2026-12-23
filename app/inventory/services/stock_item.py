@@ -14,6 +14,7 @@ from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import publish
+from app.core.relative_dates import today_in_session_zone
 from app.core.validators import is_chassis_number_spelling, is_valid_vin, normalise_vin
 from app.inventory.models.stock_item import (
     AgeingBucket,
@@ -365,6 +366,11 @@ def _build_and_flush_stock_item(
         list_price=data.list_price,
         effective_price=data.effective_price,
         first_registration_date=data.first_registration_date,
+        # KAN-1263: the used car's facts, stored as sent (null when not recorded).
+        last_mfk_date=data.last_mfk_date,
+        previous_owner_count=data.previous_owner_count,
+        service_book_complete=data.service_book_complete,
+        internal_note=data.internal_note,
         pipeline_ref=pipeline_ref,
         configuration_id=data.configuration_id,
         configuration_label=configuration_label if data.configuration_id is not None else None,
@@ -520,6 +526,7 @@ def create_stock_item(
     db: Session, *, tenant_id: uuid.UUID, data: StockItemCreate, actor_id: uuid.UUID | None
 ) -> StockItem:
     price_rules.refuse_stock_prices_not_positive(data.model_dump())  # KAN-920
+    refuse_last_mfk_in_future(data.last_mfk_date)  # KAN-1263
     configuration_label = None
     if data.configuration_id is not None:
         # FR-C-13: both modes are legitimate here — `build` for a factory
@@ -586,11 +593,24 @@ def refuse_blank_vehicle_label(label: str | None) -> None:
         )
 
 
+def refuse_last_mfk_in_future(last_mfk_date: dt.date | None) -> None:
+    """KAN-1263: «Letzte MFK» is an inspection that took place — a day after
+    today's Swiss day is refused at the write (create and PATCH); today is
+    accepted."""
+
+    if last_mfk_date is not None and last_mfk_date > today_in_session_zone()[0]:
+        raise UnprocessableEntityError(
+            "The last MFK (lastMfkDate) cannot be in the future.",
+            details={"reason": "last_mfk_date_in_future", "field": "lastMfkDate"},
+        )
+
+
 def update_stock_item(db: Session, *, item: StockItem, data: StockItemUpdate, actor_id: uuid.UUID | None) -> StockItem:
     changes = data.model_dump(exclude_unset=True)
     price_rules.refuse_stock_prices_not_positive(changes)  # KAN-920: implausible is asked on screen, never refused
     if "vehicle_label" in changes:
         refuse_blank_vehicle_label(changes["vehicle_label"])  # KAN-1292
+    refuse_last_mfk_in_future(changes.get("last_mfk_date"))  # KAN-1263
     # ADR-117 (2), KAN-556: a configured car's name is its configuration's
     # label and follows it; a PATCH may resend it unchanged, never set another.
     if (

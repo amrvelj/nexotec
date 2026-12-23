@@ -33,6 +33,14 @@
     "fromTradeIn": "de la reprise",
     "enterOdometer": "Saisir le kilométrage"
   },
+  "usedCar": {
+    "lastMfk": "Dernière expertise",
+    "previousOwners": "Propriétaires précédents",
+    "serviceBook": "Carnet d'entretien complet",
+    "internalNote": "Remarque interne",
+    "previousOwnersInvalid": "Saisissez le nombre de propriétaires précédents, un nombre entier de 0 à 99.",
+    "internalNoteTooLong": "La remarque est trop longue : {{max, number}} caractères au maximum."
+  },
   "commercial": {
     "title": "Commercial",
     "listPrice": "Prix catalogue",
