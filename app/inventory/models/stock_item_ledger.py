@@ -1,8 +1,8 @@
 """The Wagenbuch (WP-7 PR-6) — append-only, entity-private (ADR-029, never
 group-readable, unlike vehicle identity). Its own table, not literally
-AuditEvent rows: a different privacy domain (per-vehicle commercial
+audit-log rows: a different privacy domain (per-vehicle commercial
 figures, not a generic audit trail) with its own retention story. Append-
-only by omission, same discipline as the core audit log's AuditEvent — no
+only by omission, the same discipline as the core audit log — no
 update/delete function exists anywhere in services/ledger.py; a
 correction is a counter-entry, never an edit (same storno discipline
 elsewhere in this codebase).
