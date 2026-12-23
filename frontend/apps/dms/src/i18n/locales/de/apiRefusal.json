@@ -8,5 +8,8 @@
     "emailAddress": "E-Mail-Adresse: Geben Sie eine vollständige Adresse mit @ und Domain ein, z. B. name@beispiel.ch.",
     "phoneE164": "Telefonnummer: Geben Sie die ganze Nummer mit Vorwahl ein, z. B. 079 123 45 67 – mit Landesvorwahl 7 bis 15 Ziffern.",
     "stammnummer": "Stammnummer: Geben Sie die neun Ziffern ein, mit oder ohne Punkte, z. B. 123.456.789."
+  },
+  "channel": {
+    "website": "Eigene Website"
   }
 }

@@ -14,7 +14,8 @@ import type { PublishingRead, StockItemRead } from '../../../../api/types'
 
 /**
  * Kind (Occasion / Neuwagen / Eintausch), purchase (Eingekauft / Nicht
- * eingekauft), «Auf AutoScout24 seit …» when published; then the plate, the
+ * eingekauft), «Auf AutoScout24 seit …» when published, «Wird nicht inseriert» when
+ * chosen (KAN-1265 PR 6); then the plate, the
  * reservation or the day the car left stock, and «Storno ausstehend».
  * `display: contents`, so each badge is an item of the header's badge row.
  */
@@ -55,6 +56,8 @@ export function CarBadges({ item, locale }: { item: StockItemRead; locale: strin
           {t('stockDetail.hero.listedSince', { date: listedSince })}
         </Badge>
       )}
+      {/* KAN-1265 PR 6: «Nicht inserieren» chosen (the board's grey tag). */}
+      {item.notForListingAt != null && <Badge tone="slate">{t('stockDetail.hero.notForListing')}</Badge>}
       {/* KAN-1129 (ADR-361): the car's current Kontrollschild in the group's register, shown where the car is. */}
       {item.plate && (
         <span

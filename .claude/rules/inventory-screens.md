@@ -7,6 +7,8 @@ paths:
   - "tests/inventory/test_kan926_condition_change.py"
   - "app/inventory/services/stock_grid.py"
   - "tests/inventory/test_kan1129_*.py"
+  - "app/inventory/services/not_for_listing.py"
+  - "tests/inventory/test_kan1265_*.py"
 ---
 <!-- Maintainer note. PRD-Stock FR-I-07; ADR-055, ADR-061. Moved out of inventory.md by KAN-615
 (2026-11-13); its screens in src/modules/stock/ since KAN-636 step 3. Last verified against main@e3ef324 (2026-12-21). The backend rules are inventory.md. -->
@@ -67,6 +69,17 @@ paths:
   manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
   «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.
+- **«Nicht inserieren» (KAN-1265 PR 6; Anto, 22.12.2026: one choice per car covering every listing, AutoScout24 and
+  the website; publishing on either clears it, audited):** Stock's fact `stock_item.not_for_listing_at`/`_by`/`_by_label`
+  (the name as it stood, never refreshed — ADR-386's pattern; `_by` reconciled; not on the group read, not a grid column).
+  `POST /v1/inventory/stock-items/{id}/not-for-listing` marks, `DELETE` undoes (`marketplace_publishing`, If-Match on the
+  stock item, answer the stock read); marking a marked car or undoing an unmarked one is a no-op (no version, no audit);
+  `services/not_for_listing.py` audits `not_for_listing_marked`/`_undone`; no event (no other context reads it). What
+  refuses it and what clears it: `inventory-publishing.md`. On the car page (`CarOpenPoints`, `useNotForListing`): the
+  link under «Nicht publiziert»'s chips (writers only; a refusal says why); chosen, the point is gone (the board's
+  `wPub`), the kit's `OpenPointsNote` «Wird nicht inseriert (name, heute|date).» with «Rückgängig» follows the box,
+  before the green line when nothing else is open, and `CarBadges` shows the grey «Wird nicht inseriert». The present
+  overlay shows none of it.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs); the Stock list's
   key figures fold away and «Kundenansicht» hides cost, margin, days, remarks, plate and VIN (KAN-1205).

@@ -4,7 +4,7 @@ import { useState, type ReactElement } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
-import { OpenPointsBox, OpenPointsDone, type OpenPoint } from "./OpenPointsBox";
+import { OpenPointsBox, OpenPointsDone, OpenPointsNote, type OpenPoint } from "./OpenPointsBox";
 import { testTheme } from "../test/testTheme";
 
 // KAN-1265 PR 2: the open points at the top of a record's page. Labels in
@@ -88,5 +88,27 @@ describe("OpenPointsBox (KAN-1265 PR 2)", () => {
     expect(step).toHaveAttribute("data-variant", "filled");
     await user.click(step);
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("the note says its text, its link calls back, and it holds what the caller adds (KAN-1265 PR 6)", async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    mount(
+      <OpenPointsNote text="Ne sera pas publié (Pierre Keller, aujourd'hui)." link={{ label: "Annuler", onClick }}>
+        <span>message propre</span>
+      </OpenPointsNote>,
+    );
+    const note = screen.getByRole("status");
+    expect(note).toHaveAttribute("data-open-points-note");
+    expect(note).toHaveTextContent("Ne sera pas publié (Pierre Keller, aujourd'hui).");
+    expect(within(note).getByText("message propre")).toBeVisible();
+    await user.click(within(note).getByRole("button", { name: "Annuler" }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it("the note without a link has no button", () => {
+    mount(<OpenPointsNote text="Ne sera pas publié." />);
+    expect(screen.getByRole("status")).toHaveTextContent("Ne sera pas publié.");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });
