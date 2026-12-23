@@ -10,13 +10,14 @@ What is guaranteed, and how:
   `list_audit_events`, `audit_model`, `app.core.audit` or the table `audit_event` anywhere in its text (an import, a re-export
   from the writer's own module, an attribute, a string), and none imports `app.core.audit`,
   `app.core` or `app` in any form (`from app.core import audit`, a relative or a function-local import
-  included), nor raw SQL on the table. The one limit: a name assembled at run time (`getattr(x, "record_" + …)`, `__import__` of
+  included), nor raw SQL on the table, in any letter case. The one limit: a name assembled at run time (`getattr(x, "record_" + …)`, `__import__` of
   a built string) is not read, and is left to review.
 - No module in `app/` outside inventory writes a `stock_item` row: no call of `record_audit_event` or
-  `AuditEvent`, under its own name or an alias an import gives it, whose `entity_type` reads "stock_item" — a literal, or a string constant bound once
+  `AuditEvent`, under its own name or an alias an import gives it (from any module), whose `entity_type` reads "stock_item" — a literal, or a string constant bound once
   at module scope, its own or one it imports (`X`, `module.X`). An entity type computed otherwise
   (parts' and planning's list specs, sales' `_entity_type(deal)`) is not read: rule 1 (one writer per
-  fact) keeps Stock's rows Stock's, and review holds it.
+  fact) keeps Stock's rows Stock's, and review holds it; so does a writer re-bound by assignment
+  (`w = record_audit_event`).
 """
 
 from __future__ import annotations
@@ -39,7 +40,7 @@ EXCLUDED: dict[str, str] = {
 }
 
 
-_AUDIT_NAMES = re.compile(r"\b(record_audit_event|AuditEvent|list_audit_events|audit_model|audit_event)\b|app\.core\.audit")
+_AUDIT_NAMES = re.compile(r"\b(record_audit_event|AuditEvent|list_audit_events|audit_model|(?i:audit_event))\b|app\.core\.audit")
 _WRITERS = {"record_audit_event": f"{_AUDIT}.record_audit_event", "AuditEvent": f"{_AUDIT}_model.AuditEvent"}
 
 
@@ -117,16 +118,16 @@ def _entity_type(expr: ast.expr, path: str, tree: ast.Module, sources: dict[str,
 
 
 def stock_item_written_elsewhere(sources: dict[str, str]) -> list[str]:
-    """Each `record_audit_event(...)` or `AuditEvent(...)` outside inventory whose `entity_type` reads
-    "stock_item" (a literal, or a module-level constant: its own or one it imports)."""
+    """Each call outside inventory of `record_audit_event` or `AuditEvent` — by its own name, or an alias
+    an import gives it from whichever module — whose `entity_type` reads "stock_item" (a literal, or a
+    module-level constant: its own or one it imports)."""
 
     found = []
     for path, source in sorted(sources.items()):
         if path.startswith("inventory/"):
             continue
         tree = ast.parse(source)
-        aliases = {local: name for _, module, imported, local in _imports(path, tree) for name, dotted in _WRITERS.items()
-                   if f"{module}.{imported}" == dotted}
+        aliases = {local: imported for _, _, imported, local in _imports(path, tree) if imported in _WRITERS}
         for node in ast.walk(tree):
             callee = getattr(node, "func", None)
             name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
@@ -171,6 +172,7 @@ def test_no_other_context_writes_a_stock_item_audit_row():
     ("inventory/services/a.py", "from ...core import audit\n", "inventory/services/a.py:1: imports app.core.audit"),
     # The fifth review: raw SQL on the table.
     ("inventory/a.py", "db.execute(text('INSERT INTO audit_event (action) VALUES (:a)'))\n", "inventory/a.py: names audit_event"),
+    ("inventory/a.py", "db.execute(text('INSERT INTO AUDIT_EVENT (action) VALUES (:a)'))\n", "inventory/a.py: names AUDIT_EVENT"),
 ])
 def test_an_inventory_module_reaching_the_audit_log_is_named(path, source, finding):
     assert finding in inventory_reaches_audit({path: source, _WRITER: "from app.core.audit import record_audit_event\n"})
@@ -187,16 +189,21 @@ _NAMES = "CAR = 'stock_item'\nOTHER = 'contract'\n"
     ("from app.sales import names\n", "names.CAR"),
     ("from . import names\n", "names.CAR"),
 ])
-@pytest.mark.parametrize("callee", ["record_audit_event", "audit.record_audit_event", "AuditEvent", "audit_write", "Row"])
+@pytest.mark.parametrize("callee", ["record_audit_event", "audit.record_audit_event", "AuditEvent", "audit_write", "Row",
+                                    "ReRow", "re_write"])
 def test_a_stock_item_row_written_in_another_context_is_named(prelude, entity, callee):
     call = f"{callee}(db, entity_type={entity}, action='x')"
     aliased = {"audit_write": "from app.core.audit import record_audit_event as audit_write\n",
-               "Row": "from app.core.audit_model import AuditEvent as Row\n"}
+               "Row": "from app.core.audit_model import AuditEvent as Row\n",
+               # Aliased from a module that re-binds the name, not the one defining it.
+               "ReRow": "from app.core.audit import AuditEvent as ReRow\n",
+               "re_write": "from app.vehicle.services.configuration import record_audit_event as re_write\n"}
     prelude = aliased.get(callee, "") + prelude
     line = prelude.count("\n") + 2
     sources = {"sales/names.py": _NAMES, "sales/a.py": f"{prelude}def f(db):\n    {call}\n",
                "inventory/b.py": f"{prelude}def f(db):\n    {call}\n"}
-    name = {"audit_write": "record_audit_event", "Row": "AuditEvent"}.get(callee, callee.split(".")[-1])
+    name = {"audit_write": "record_audit_event", "Row": "AuditEvent", "ReRow": "AuditEvent",
+            "re_write": "record_audit_event"}.get(callee, callee.split(".")[-1])
     assert stock_item_written_elsewhere(sources) == [f"sales/a.py:{line}: {name}(entity_type='stock_item')"]
 
 
