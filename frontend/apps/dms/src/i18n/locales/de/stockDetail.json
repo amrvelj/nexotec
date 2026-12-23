@@ -370,6 +370,7 @@
       "notBought": "Nicht eingekauft"
     },
     "listedSince": "Auf AutoScout24 seit {{date}}",
+    "notForListing": "Wird nicht inseriert",
     "facts": {
       "firstRegistration": "Erstinverkehrsetzung",
       "newCar": "Neuwagen",
@@ -430,6 +431,14 @@
         "VehicleType": "Fahrzeugart"
       },
       "newCarNoFirstRegistration": "Neuwagen, keine Erstinverkehrsetzung nötig"
+    },
+    "notForListing": {
+      "mark": "Nicht inserieren",
+      "line": "Wird nicht inseriert ({{name}}, {{when}}).",
+      "lineNoName": "Wird nicht inseriert ({{when}}).",
+      "today": "heute",
+      "undo": "Rückgängig",
+      "failed": "Die Auswahl konnte nicht gespeichert werden."
     },
     "publishFailed": {
       "title": "Publikation fehlgeschlagen",

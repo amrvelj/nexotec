@@ -5,6 +5,7 @@ paths:
   - "app/inventory/services/listing_withdrawal.py"
   - "app/inventory/services/publishing.py"
   - "app/inventory/services/website_listing.py"
+  - "app/inventory/services/not_for_listing.py"
   - "app/inventory/services/marketplace_transmission.py"
   - "app/inventory/services/feed_window.py"
   - "app/inventory/api/publishing.py"
@@ -37,6 +38,10 @@ Split out of `inventory.md` (KAN-1264), which still holds the rest of Stock.
   else records the feed as due (`inventory_marketplace_feed_due`, KAN-1032, ADR-307): the worker's pass
   `feed_window.send_due` sends it 30 s after the latest change, at most 5 min after the first;
   a refused delivery backs off (30 s doubling to 1 h); reconciliation reports a row unsent 15 min after its window.
+- **Publishing clears «Nicht inserieren»** (KAN-1265 PR 6): `publishing.publish` (AutoScout24) and
+  `website_listing.list_on_website` clear it in their own transaction, audited `not_for_listing_cleared` with the
+  channel (`services/not_for_listing.py`); marking a car still listed — on AutoScout24 `state` published or
+  `at_marketplace`, on the website `is_listed` — is 409 `not_for_listing_while_listed` (`channels`).
 - **What a listing names about the car** (KAN-925, `services/listing_identity.py`): make, model and
   `ModellBez` from the configuration (brand, model group, variant), else the vehicle record (make,
   model, trim) — all from one source, **never a split `vehicle_label`**; the kind is the

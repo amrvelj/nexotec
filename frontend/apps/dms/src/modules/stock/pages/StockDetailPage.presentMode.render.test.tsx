@@ -207,6 +207,27 @@ describe('StockDetailPage — «Präsentieren» (KAN-927, FR-I-23)', () => {
     expect(within(present).queryByRole('button', { name: i18n.t('common.moreActions') })).not.toBeInTheDocument()
   })
 
+  it('«Nicht inserieren» — its line, its «Rückgängig» and the header badge — stays on the page behind (KAN-1265 PR 6)', async () => {
+    const user = userEvent.setup()
+    install([...WRITES, 'marketplace_publishing'], {
+      ...ITEM,
+      notForListingAt: '2026-03-01T10:00:00Z',
+      notForListingBy: 'u-1',
+      notForListingByLabel: 'Peter Keller',
+    } as StockItemRead)
+    renderPage()
+
+    expect(await screen.findByText('Wird nicht inseriert (Peter Keller, 01.03.2026).')).toBeInTheDocument()
+    const present = await openPresentation(user)
+    await within(present).findByTestId('configuration-technical-data')
+
+    expect(present).not.toHaveTextContent(i18n.t('stockDetail.hero.notForListing'))
+    expect(present.querySelector('[data-not-for-listing]')).toBeNull()
+    expect(within(present).queryByRole('button', { name: i18n.t('stockDetail.openPoints.notForListing.undo') })).not.toBeInTheDocument()
+    expect(within(present).queryByRole('button', { name: i18n.t('stockDetail.openPoints.notForListing.mark') })).not.toBeInTheDocument()
+    expect(document.querySelector('[data-not-for-listing]')).not.toBeNull()
+  })
+
   it('is offered to a role that may write nothing — a presentation boundary, not a permission', async () => {
     const user = userEvent.setup()
     install([])

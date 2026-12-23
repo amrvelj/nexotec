@@ -8,5 +8,8 @@
     "emailAddress": "Indirizzo e-mail: inserisca un indirizzo completo con @ e un dominio, p. es. nome@esempio.ch.",
     "phoneE164": "Numero di telefono: inserisca il numero completo con il prefisso, p. es. 079 123 45 67 – da 7 a 15 cifre con il prefisso del paese.",
     "stammnummer": "Numero base: inserisca le nove cifre, con o senza punti, p. es. 123.456.789."
+  },
+  "channel": {
+    "website": "Sito web proprio"
   }
 }

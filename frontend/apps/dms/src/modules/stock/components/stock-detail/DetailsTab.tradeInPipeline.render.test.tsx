@@ -28,7 +28,7 @@ const PIPELINE_TRADE_IN: StockItemRead = {
   id: 's5', stockNumber: 'S-000005', vehicleLabel: 'Land Rover Range Rover Velar', vin: null, vehicleId: null,
   condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: null,
   odometerKm: null, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
-  exteriorColour: null, firstRegistrationDate: null, inStockAt: null, leftStockAt: null, isInvoiceable: false,
+  exteriorColour: null, firstRegistrationDate: null, inStockAt: null, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, isInvoiceable: false,
   locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
   pipelineRef: 'contract:c-2:trade_in', purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null,

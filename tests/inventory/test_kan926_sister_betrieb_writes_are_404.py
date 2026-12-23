@@ -123,6 +123,9 @@ _CASES: dict[tuple[str, str], Callable[[dict], dict | None]] = {
     ("DELETE", "/v1/inventory/stock-items/{stock_item_id}/media/{media_id}"): lambda ids: None,
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/website-listing/publish"): lambda ids: None,
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/website-listing/unpublish"): lambda ids: None,
+    # KAN-1265 PR 6: «Nicht inserieren» and its undo.
+    ("POST", "/v1/inventory/stock-items/{stock_item_id}/not-for-listing"): lambda ids: None,
+    ("DELETE", "/v1/inventory/stock-items/{stock_item_id}/not-for-listing"): lambda ids: None,
     ("PUT", "/v1/inventory/stock-items/{stock_item_id}/options"): lambda ids: {"basePrice": "30000.00", "options": []},
 }
 

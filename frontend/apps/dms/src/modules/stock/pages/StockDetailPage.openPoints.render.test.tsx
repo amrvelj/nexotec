@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import i18n from '../../../i18n'
@@ -24,7 +24,7 @@ const BOUGHT: StockItemRead = {
   notionalInputTaxApplicable: null, notionalInputTaxRate: null, notionalInputTaxAmount: null,
   notionalInputTaxOverridden: false, purchasePrice: '29050.00', purchaseDate: '2026-11-02', purchaseInvoiceRef: null,
   supplierContactId: null, supplierLabel: null, supplierIsVatRegistered: null, orderDate: null, expectedDelivery: null,
-  inStockAt: '2026-11-02T10:00:00Z', leftStockAt: null, pipelineRef: null, locationId: null, locationLabel: null,
+  inStockAt: '2026-11-02T10:00:00Z', leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, pipelineRef: null, locationId: null, locationLabel: null,
   valuationRefId: null, valuationRefSource: null, valuationRefAmount: null, valuationRefValuedAt: null,
   isInvoiceable: true, version: 3, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-20T09:00:00Z',
 }
@@ -62,6 +62,8 @@ interface Setup {
 function install({ item = BOUGHT, media = [], publishing = listing('not_published', [PHOTOS_MISSING]), writable = ALL_RIGHTS, storedFold, extra = [] }: Setup = {}) {
   const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
   let current = publishing
+  // KAN-1265 PR 6: «Nicht inserieren» marks the car (the server's answer is the car).
+  let car = item
   const routes: FakeRoute[] = [
     ...extra,
     {
@@ -77,7 +79,17 @@ function install({ item = BOUGHT, media = [], publishing = listing('not_publishe
     },
     { method: 'GET', match: PREFERENCE, handler: () => ({ payload: storedFold ?? {} }) },
     { method: 'GET', match: /\/reference-data/, handler: () => ({ items: [], nextCursor: null }) },
-    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => item },
+    { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}$`), handler: () => car },
+    {
+      method: 'POST',
+      match: new RegExp(`^/inventory/stock-items/${ID}/not-for-listing$`),
+      handler: () => (car = { ...car, notForListingAt: new Date().toISOString(), notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller', version: car.version + 1 }),
+    },
+    {
+      method: 'DELETE',
+      match: new RegExp(`^/inventory/stock-items/${ID}/not-for-listing$`),
+      handler: () => (car = { ...car, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, version: car.version + 1 }),
+    },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/ledger-entries$`), handler: () => ({ items: [] }) },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/media$`), handler: typeof media === 'function' ? media : () => media },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/equipment$`), handler: () => ({ ausstattungCodes: [], extras: [], eigenschaften: [] }) },
@@ -246,6 +258,191 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
       '✗ Verkaufspreis', '✗ Fotos', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand',
       '✓ Neuwagen, keine Erstinverkehrsetzung nötig', '✓ Marke',
     ])
+  })
+
+  it('«Nicht inserieren» marks the car with its version: the point goes, the line says who and «heute», the header says it (KAN-1265 PR 6)', async () => {
+    const user = userEvent.setup()
+    const backend = install({ item: { ...BOUGHT, effectivePrice: null } })
+    renderPage()
+
+    const region = await box()
+    expect(region).toHaveAccessibleName('3 offene Punkte')
+    await user.click(within(row(region, 'notPublished')).getByRole('button', { name: 'Nicht inserieren' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1))
+    const sent = backend.callsTo(/\/not-for-listing$/, 'POST')[0]
+    expect(sent.headers.get('If-Match')).toBe('3')
+    expect(sent.headers.get('Idempotency-Key')).toBeTruthy()
+    const line = await screen.findByRole('status')
+    expect(line).toHaveTextContent('Wird nicht inseriert (Peter Keller, heute).')
+    expect(within(line).getByRole('button', { name: 'Rückgängig' })).toBeInTheDocument()
+    // The board: `wPub: !published && !skipped` — two points left, «Nicht publiziert» gone.
+    expect(rowsOf(await box())).toEqual(['noPrice', 'noPhotos'])
+    expect(await box()).toHaveAccessibleName('2 offene Punkte')
+    expect(within(screen.getByTestId('car-badges')).getByText('Wird nicht inseriert')).toBeInTheDocument()
+    // The board's order: the box, then the line.
+    expect((await box()).compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('«Rückgängig» sends the delete with the version and brings the point back', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      media: PHOTO,
+      item: { ...BOUGHT, notForListingAt: new Date().toISOString(), notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller' },
+    })
+    renderPage()
+
+    const line = await screen.findByText('Wird nicht inseriert (Peter Keller, heute).')
+    await user.click(within(line.closest('[data-not-for-listing]') as HTMLElement).getByRole('button', { name: 'Rückgängig' }))
+
+    await waitFor(() => expect(backend.callsTo(/\/not-for-listing$/, 'DELETE')).toHaveLength(1))
+    expect(backend.callsTo(/\/not-for-listing$/, 'DELETE')[0].headers.get('If-Match')).toBe('3')
+    expect(rowsOf(await box())).toEqual(['notPublished'])
+    expect(screen.queryByText(/Wird nicht inseriert/)).not.toBeInTheDocument()
+  })
+
+  it('a double press of «Rückgängig» sends one delete, not a second one that would be stale', async () => {
+    const backend = install({
+      media: PHOTO,
+      item: { ...BOUGHT, notForListingAt: new Date().toISOString(), notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller' },
+    })
+    renderPage()
+
+    const line = await screen.findByText('Wird nicht inseriert (Peter Keller, heute).')
+    const undo = within(line.closest('[data-not-for-listing]') as HTMLElement).getByRole('button', { name: 'Rückgängig' })
+    // Both presses before React renders again: a guard on state alone lets the second through.
+    act(() => {
+      undo.click()
+      undo.click()
+    })
+
+    await waitFor(() => expect(screen.queryByText(/Wird nicht inseriert/)).not.toBeInTheDocument())
+    expect(backend.callsTo(/\/not-for-listing$/, 'DELETE')).toHaveLength(1)
+  })
+
+  it('chosen on an earlier day it says the date; nothing else open: the line, then the green «Keine offenen Punkte»', async () => {
+    install({
+      media: PHOTO,
+      item: { ...BOUGHT, notForListingAt: '2026-12-01T10:00:00Z', notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller' },
+    })
+    renderPage()
+
+    const line = await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
+    const done = await screen.findByText('Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf.')
+    expect(line.compareDocumentPosition(done) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /offene/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('status')).toHaveLength(2)
+  })
+
+  it('a role that may not publish sees neither «Nicht inserieren» nor «Rückgängig», the line stays', async () => {
+    install({ writable: ['stock_items'] })
+    renderPage()
+    expect(within(row(await box(), 'notPublished')).queryByRole('button', { name: 'Nicht inserieren' })).not.toBeInTheDocument()
+    cleanup()
+
+    install({ media: PHOTO, writable: ['stock_items'], item: { ...BOUGHT, notForListingAt: '2026-12-01T10:00:00Z', notForListingByLabel: 'Peter Keller' } })
+    renderPage()
+    const line = (await screen.findByText(/Wird nicht inseriert \(Peter Keller/)).closest('[data-not-for-listing]') as HTMLElement
+    expect(within(line).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('a refused mark says why in the UI language; a stale version offers «Neu laden», which reads the car again', async () => {
+    const user = userEvent.setup()
+    const backend = install({
+      extra: [
+        {
+          method: 'POST',
+          match: new RegExp(`^/inventory/stock-items/${ID}/not-for-listing$`),
+          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'not_for_listing_while_listed', channels: ['website'] } } }),
+        },
+      ],
+    })
+    renderPage()
+
+    await user.click(within(row(await box(), 'notPublished')).getByRole('button', { name: 'Nicht inserieren' }))
+    expect(await within(row(await box(), 'notPublished')).findByRole('alert')).toHaveTextContent(
+      'Das Fahrzeug ist noch inseriert (Eigene Website). «Nicht inserieren» geht, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.',
+    )
+    expect(backend.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
+    cleanup()
+
+    const stale = install({
+      extra: [
+        {
+          method: 'POST',
+          match: new RegExp(`^/inventory/stock-items/${ID}/not-for-listing$`),
+          handler: () => status(409, { error: { code: 'conflict', message: 'x', details: { currentVersion: 4, ifMatchVersion: 3 } } }),
+        },
+      ],
+    })
+    renderPage()
+    await user.click(within(row(await box(), 'notPublished')).getByRole('button', { name: 'Nicht inserieren' }))
+    const alert = await within(row(await box(), 'notPublished')).findByRole('alert')
+    const reads = stale.callsTo(new RegExp(`^/inventory/stock-items/${ID}$`), 'GET').length
+    await user.click(within(alert).getByRole('button', { name: i18n.t('common.inlineEdit.reload') }))
+    await waitFor(() => expect(stale.callsTo(new RegExp(`^/inventory/stock-items/${ID}$`), 'GET').length).toBeGreaterThan(reads))
+    expect(stale.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
+  })
+
+  // The server clears the mark in the publish's own transaction; the page learns it only by reading the car again.
+  const MARKED: StockItemRead = { ...BOUGHT, notForListingAt: '2026-12-01T10:00:00Z', notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller' }
+  const CLEARED: StockItemRead = { ...MARKED, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, version: MARKED.version + 1 }
+  const carRead = new RegExp(`^/inventory/stock-items/${ID}$`)
+
+  it('a publish on AutoScout24 from the car page reads the car again: the mark the server cleared goes (KAN-1265 PR 6)', async () => {
+    const user = userEvent.setup()
+    let published = false
+    const backend = install({
+      media: PHOTO,
+      extra: [
+        { method: 'GET', match: carRead, handler: () => (published ? CLEARED : MARKED) },
+        { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`), handler: () => listing(published ? 'published' : 'not_published') },
+        {
+          method: 'POST',
+          match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24/publish$`),
+          handler: () => { published = true; return listing('published') },
+        },
+      ],
+    })
+    renderPage()
+    await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
+
+    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    const reads = backend.callsTo(carRead, 'GET').length
+    await user.click(await screen.findByRole('button', { name: 'Auf AutoScout24 publizieren' }))
+
+    await waitFor(() => expect(backend.callsTo(carRead, 'GET').length).toBeGreaterThan(reads))
+    await waitFor(() => expect(screen.queryByText(/Wird nicht inseriert \(/)).not.toBeInTheDocument())
+  })
+
+  it('listing the car on the website reads the car again: the mark the server cleared goes (KAN-1265 PR 6)', async () => {
+    const user = userEvent.setup()
+    let listed = false
+    const website = (isListed: boolean) => ({
+      stockItemId: ID, isListed, listedAt: isListed ? '2026-12-23T10:00:00Z' : null, unlistedAt: null, version: isListed ? 2 : 1,
+      blockingConditions: [], listingChecks: [],
+    })
+    const backend = install({
+      media: PHOTO,
+      extra: [
+        { method: 'GET', match: carRead, handler: () => (listed ? CLEARED : MARKED) },
+        { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/website-listing$`), handler: () => website(listed) },
+        {
+          method: 'POST',
+          match: new RegExp(`^/inventory/stock-items/${ID}/website-listing/publish$`),
+          handler: () => { listed = true; return website(true) },
+        },
+      ],
+    })
+    renderPage()
+    await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
+
+    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    const reads = backend.callsTo(carRead, 'GET').length
+    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.website.publish') }))
+
+    await waitFor(() => expect(backend.callsTo(carRead, 'GET').length).toBeGreaterThan(reads))
+    await waitFor(() => expect(screen.queryByText(/Wird nicht inseriert \(/)).not.toBeInTheDocument())
   })
 
   it('a role without the rights sees the points without their steps', async () => {

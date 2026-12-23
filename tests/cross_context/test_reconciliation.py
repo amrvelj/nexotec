@@ -1057,6 +1057,9 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # version moves and the change is audited on it.
         "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping",
         "/v1/dealerships/{dealership_id}/parts/articles/{article_id}/stock-keeping/{location_id}",
+        # KAN-1265 PR 6: «Rückgängig» on «Nicht inserieren» — deletes no row: it clears the stock
+        # item's own `not_for_listing_*` columns, moves its version and is audited on it.
+        "/v1/inventory/stock-items/{stock_item_id}/not-for-listing",
         # KAN-196: sessions are revoked (`revoked_at`), never deleted — the
         # user's own revoke (platform staff's revoke-all and MFA reset are
         # POSTs at the recovery door since KAN-202). The second

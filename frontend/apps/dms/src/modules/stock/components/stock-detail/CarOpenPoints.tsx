@@ -1,19 +1,21 @@
 // KAN-1265 (ADR-380 (8); Anto's ruling of 21.12.2026): what the car still
 // needs, under the car page's top and above its tabs, each point with its
 // step — in the kit's OpenPointsBox, which folds (the choice kept per user).
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Badge, OpenPointsBox, OpenPointsDone, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
+import { Anchor } from '@mantine/core'
+import { Badge, OpenPointsBox, OpenPointsDone, OpenPointsNote, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { LIVE_QUERY } from '../../../../api/queryClient'
-import { apiRefusalText } from '../../../../utils/apiRefusal'
-import { formatDate } from '../../../../utils/format'
+import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
+import { formatDate, todayLocalIsoDate } from '../../../../utils/format'
 import { purchaseBooked } from '../stockRowMenu'
 import { blockingConditionLabel, blockingConditionText } from './blockingConditionText'
 import { isTradeInStockItem } from './tradeIn'
 import { useChannelPublishing } from './useChannelPublishing'
+import { useNotForListing } from './useNotForListing'
 import { useOpenPointsFold } from './useOpenPointsFold'
 import type { MediaRead, PublishingRead, StockItemRead } from '../../../../api/types'
 
@@ -66,8 +68,10 @@ export interface CarOpenPointsProps {
   onAddPhotos?: () => void
   /** «Publikation öffnen» — the tab that says why the last transfer failed (every role sees it). */
   onOpenPublishing?: () => void
-  /** Whether the role may publish (`marketplace_publishing`). */
+  /** Whether the role may publish (`marketplace_publishing`): the publish step, «Nicht inserieren» and its «Rückgängig». */
   canPublish: boolean
+  /** Re-reads the car after a stale If-Match («Neu laden»). */
+  onReload: () => void
   /** «Offerte erstellen» once nothing is open (`loading` while a deal, offer or
    * contract, is being created); absent where it may not be taken. */
   createOffer?: OpenPointAction
@@ -81,8 +85,10 @@ export interface CarOpenPointsProps {
  * from a read that answered: while the photos or the listing are on their
  * way, neither the box nor the «Keine offenen Punkte» line shows; a refused
  * read (no sales module: 404) claims nothing, so it never ends in that line.
+ * «Nicht inserieren» chosen (KAN-1265 PR 6) closes «Nicht publiziert»; its line follows the
+ * box (or precedes the green line), from the car's own read.
  */
-export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, createOffer, editing = false }: CarOpenPointsProps) {
+export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddPhotos, onOpenPublishing, canPublish, onReload, createOffer, editing = false }: CarOpenPointsProps) {
   const { t } = useTranslation()
   const fold = useOpenPointsFold()
   // The hero's and the Publikation tab's own reads (one cache each).
@@ -99,6 +105,7 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
   const [publishing, setPublishing] = useState(false)
   const [pressedEarly, setPressedEarly] = useState(false)
   const [publishError, setPublishError] = useState<string | null>(null)
+  const notForListing = useNotForListing(item)
 
   // A car that has left stock has nothing left to do here: no box, no green line.
   if (item.leftStockAt != null) return null
@@ -136,7 +143,9 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
       action: onAddPhotos && { label: t('stockDetail.openPoints.noPhotos.step'), onClick: onAddPhotos },
     })
   }
-  if (listing && listing.state !== 'published') {
+  // KAN-1265 PR 6: «Nicht inserieren» chosen — the point is done (the board: `wPub: !published && !skipped`).
+  const notForListingChosen = item.notForListingAt != null
+  if (listing && listing.state !== 'published' && !notForListingChosen) {
     const pressPublish = async () => {
       setPublishError(null)
       // Never disabled: an early press says what is missing and sends nothing.
@@ -184,6 +193,15 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
               {message}
             </div>
           )}
+          {notForListing.refusal != null && <NotForListingRefusal refusal={notForListing.refusal} onReload={() => { notForListing.clearRefusal(); onReload() }} />}
+          {canPublish && (
+            // The board's link beside the step: one choice for every listing (Anto, 22.12.2026).
+            <div>
+              <Anchor component="button" type="button" fz="sm" fw={600} onClick={() => void notForListing.mark()}>
+                {t('stockDetail.openPoints.notForListing.mark')}
+              </Anchor>
+            </div>
+          )}
         </>
       ),
       action: canPublish
@@ -205,18 +223,66 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
     })
   }
 
+  // The board's order: the box, the «Wird nicht inseriert» line, the green line.
+  const chosenLine = notForListingChosen && (
+    <NotForListingNote item={item} locale={locale} onUndo={canPublish ? () => void notForListing.undo() : undefined}>
+      {notForListing.refusal != null && <NotForListingRefusal refusal={notForListing.refusal} onReload={() => { notForListing.clearRefusal(); onReload() }} />}
+    </NotForListingNote>
+  )
   if (points.length === 0) {
-    if (!mediaQuery.isSuccess || !publishingQuery.isSuccess) return null
-    return <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} noFilledStep={editing} />
+    if (!mediaQuery.isSuccess || !publishingQuery.isSuccess) return chosenLine || null
+    return (
+      <>
+        {chosenLine}
+        <OpenPointsDone text={t('stockDetail.openPoints.none')} action={createOffer} noFilledStep={editing} />
+      </>
+    )
   }
   return (
-    <OpenPointsBox
-      title={t('stockDetail.openPoints.title', { count: points.length })}
-      open={fold.open}
-      onToggle={fold.toggle}
-      toggleLabel={t(fold.open ? 'stockDetail.openPoints.fold' : 'stockDetail.openPoints.unfold')}
-      points={points}
-      noFilledStep={editing}
-    />
+    <>
+      <OpenPointsBox
+        title={t('stockDetail.openPoints.title', { count: points.length })}
+        open={fold.open}
+        onToggle={fold.toggle}
+        toggleLabel={t(fold.open ? 'stockDetail.openPoints.fold' : 'stockDetail.openPoints.unfold')}
+        points={points}
+        noFilledStep={editing}
+      />
+      {chosenLine}
+    </>
+  )
+}
+
+/** «Wird nicht inseriert (Peter Keller, heute).» with «Rückgängig» for a role that may publish: the kit's
+ * `OpenPointsNote`, inside the `data-not-for-listing` hook the page's tests find it by. */
+function NotForListingNote({ item, locale, onUndo, children }: { item: StockItemRead; locale: string; onUndo?: () => void; children?: ReactNode }) {
+  const { t } = useTranslation()
+  const at = item.notForListingAt as string
+  const when = todayLocalIsoDate(new Date(at)) === todayLocalIsoDate() ? t('stockDetail.openPoints.notForListing.today') : formatDate(at, locale)
+  const name = item.notForListingByLabel
+  return (
+    <div data-not-for-listing>
+      <OpenPointsNote
+        text={name ? t('stockDetail.openPoints.notForListing.line', { name, when }) : t('stockDetail.openPoints.notForListing.lineNoName', { when })}
+        link={onUndo && { label: t('stockDetail.openPoints.notForListing.undo'), onClick: onUndo }}
+      >
+        {children}
+      </OpenPointsNote>
+    </div>
+  )
+}
+
+/** A refused mark or undo in the UI language; a stale version offers «Neu laden» (as the price card does). */
+function NotForListingRefusal({ refusal, onReload }: { refusal: unknown; onReload: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" style={{ color: semantic.destructive.text, fontSize: typography.secondary.size, fontWeight: 600 }}>
+      {apiRefusalText(t, refusal, 'stockDetail.openPoints.notForListing.failed')}{' '}
+      {isStaleVersion(refusal) && (
+        <Anchor component="button" type="button" fz="sm" onClick={onReload}>
+          {t('common.inlineEdit.reload')}
+        </Anchor>
+      )}
+    </div>
   )
 }
