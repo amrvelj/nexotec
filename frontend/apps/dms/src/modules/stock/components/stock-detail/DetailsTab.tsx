@@ -24,6 +24,7 @@ import { priceReference, type PriceReferenceKind } from '../../pricePlausibility
 import type { ConfigurationRead, StockItemRead, VehicleMdmDetailRead } from '../../../../api/types'
 import { isTradeInStockItem } from './tradeIn'
 import { useCarReadings } from './useCarReadings'
+import { useUsedCarFacts } from './useUsedCarFacts'
 import { purchaseBooked } from '../stockRowMenu'
 
 export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
@@ -33,6 +34,9 @@ interface DetailsTabProps {
   locale: string
   onSaveField: (patch: Record<string, unknown>) => Promise<void>
   onReload: () => void
+  /** KAN-1263: whether the user's role may write the stock item (`stock_items`) —
+   * the used car's facts and the internal remark show their pencil only then. */
+  canEditStockItem?: boolean
   /** KAN-430: whether the user's role may book the purchase
    * (`stock_acquisition`). Hidden when not; the stock detail passes the
    * session's answer. */
@@ -101,6 +105,7 @@ export function DetailsTab({
   locale,
   onSaveField,
   onReload,
+  canEditStockItem = true,
   canRecordPurchase = true,
   canAttachConfiguration = true,
   canEditConfiguration = true,
@@ -208,6 +213,9 @@ export function DetailsTab({
     retry: false,
   })
   const shownVin = item.vin ?? item.tradeInVin ?? null
+  // KAN-1263: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» (for an Occasion only)
+  // and the «Interne Bemerkung» of every car.
+  const usedCarFacts = useUsedCarFacts({ item, locale, canEdit: canEditStockItem, onSaveField, onReload })
   const isTradeIn = isTradeInStockItem(item)
   const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
     item.effectivePrice != null
@@ -318,8 +326,10 @@ export function DetailsTab({
                 <EmptyFieldLabel>{t('common.notSet')}</EmptyFieldLabel>
               ),
           },
+          ...usedCarFacts.items,
         ]}
       />
+      {usedCarFacts.internalNote}
 
       {item.configurationId ? (
         // C-F (KAN-10, FR-C-13) — the configuration this pipeline item points at.

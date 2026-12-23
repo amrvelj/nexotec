@@ -32,6 +32,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     TypeDecorator,
     UniqueConstraint,
     null,
@@ -272,6 +273,23 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     effective_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
 
     first_registration_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+
+    # KAN-1263 (Anto, 22.12.2026) — the used car's facts the Betrieb keeps
+    # about this unit. Here, beside `odometer_km`, `exterior_colour` and
+    # `first_registration_date`, not on vehicle-mdm: that record is global,
+    # and these are what this Betrieb knows and notes about the car it holds
+    # (the note is its own, never another Betrieb's to read). All nullable —
+    # null is "not recorded", never "no" — and private to the Betrieb: not on
+    # the group read (ADR-055), in no event, listing, website payload or
+    # marketplace feed until that is ruled.
+    # «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle.
+    last_mfk_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    # «Vorbesitzer»: how many holders the car had before this Betrieb.
+    previous_owner_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # «Serviceheft lückenlos»: three states — yes, no, and null for unknown.
+    service_book_complete: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # «Interne Bemerkung»: the Betrieb's own free text about the car.
+    internal_note: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # WP-7 PR-2 (ADR-045). Set only for an item that originated from a
     # Sales auto-create path (manual configuration or trade-in) — never
