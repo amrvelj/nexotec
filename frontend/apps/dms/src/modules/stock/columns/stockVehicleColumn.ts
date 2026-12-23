@@ -8,3 +8,11 @@
  * `columnLayout.widths` override `meta.width`).
  */
 export const STOCK_VEHICLE_COLUMN_WIDTH = 300
+
+
+/** KAN-1205 (Anto, 22.12.2026: «Fahrzeug starts at 240 px», then «Whole values, small scroll»): the
+ * own stock list on the new grid starts its «Fahrzeug» narrower than KAN-578's 300 px and grows from
+ * here into any spare width; a long name ends in «…» with its full text on hover. Every other column
+ * holds its longest value and heading, so at 1600 px with the sidebar open the grid scrolls sideways.
+ * The group grid keeps 300 px. */
+export const STOCK_LIST_VEHICLE_COLUMN_WIDTH = 240

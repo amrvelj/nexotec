@@ -60,6 +60,11 @@ const ALLOWED_STRINGS: Record<string, [string, Language[]]> = {
   // KAN-1265 PR 4: the design board's own words under the car page's cost basis and margin,
   // «intern, nie auf einem Kundendokument» — the paper the buyer receives, not the contact register.
   'stockDetail:hero.price.internal': ['the board\'s «Kundendokument»: the paper the buyer receives', ['de']],
+  // KAN-1205 (UIR-02, the ticket's own word): «Kundenansicht», the stock list turned to the buyer in
+  // front of the screen — a person at the desk, not the contact register.
+  'stockList:customerView.start': ['«Kundenansicht»: the buyer looking at the screen', ALL],
+  'stockList:customerView.end': ['«Kundenansicht»: the buyer looking at the screen', ALL],
+  'stockList:customerView.notice': ['«Kundenansicht»: the buyer looking at the screen', ALL],
   // OAuth vocabulary («Client-ID», «client secret»), French uses the same word.
   'integrationEnums:configKey.clientId': ['OAuth client', ['fr']],
   'integrationEnums:secretSlot.client_secret': ['OAuth client', ['fr']],

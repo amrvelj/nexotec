@@ -535,6 +535,9 @@ def test_a_create_that_loses_the_race_to_its_own_dealership_is_409_vin_already_i
                 )
 
     monkeypatch.setattr(stock_item_service, "_check_vin_not_in_stock", the_same_dealership_takes_the_car_in_first)
+    # KAN-1263: the create's «already held» read runs under a lock the winner has released by
+    # now and would see its item; left out, so the index is what answers.
+    monkeypatch.setattr(stock_item_service.stock_holding, "held_with_vin", lambda *a, **k: None)
 
     refused = _post(client, db_session, _bearer(tenant_id), vin=VIN)
 

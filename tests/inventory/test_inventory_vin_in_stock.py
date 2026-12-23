@@ -236,6 +236,8 @@ def test_a_car_whose_purchase_is_cancelled_still_blocks_its_vin(db_session, monk
     assert refused.value.details["stockItemId"] == str(held.id)
 
     monkeypatch.setattr(stock_item_service, "_check_vin_not_in_stock", lambda *a, **k: None)
+    # KAN-1263: nor does the create's «already held» read, so the index is what answers.
+    monkeypatch.setattr(stock_item_service.stock_holding, "held_with_vin", lambda *a, **k: None)
     with pytest.raises(ConflictError) as refused_by_index:
         _in_stock(db_session, tenant_id)
     assert refused_by_index.value.details["stockItemId"] == str(held.id)
@@ -250,6 +252,8 @@ def test_a_racing_create_is_refused_by_the_index_with_the_same_reason(db_session
     # The other writer committed after this one looked: the check sees
     # nothing, the unique index is what refuses.
     monkeypatch.setattr(stock_item_service, "_check_vin_not_in_stock", lambda *a, **k: None)
+    # KAN-1263: nor does the create's «already held» read, so the index is what answers.
+    monkeypatch.setattr(stock_item_service.stock_holding, "held_with_vin", lambda *a, **k: None)
 
     with pytest.raises(ConflictError) as refused:
         _in_stock(db_session, tenant_id)

@@ -696,7 +696,10 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // filter; the stock grid never offers or sends it.
     expect(queryParamsOf('/v1/inventory/stock-items')).toEqual(
       new Set([
-        'q', 'filter', 'lifecycle_status', 'condition', 'lifecycle_status_not', 'condition_not', 'sort', 'limit', 'cursor',
+        'q', 'filter', 'lifecycle_status', 'condition', 'lifecycle_status_not', 'condition_not', 'sort',
+        // KAN-1205: where `q` looks («Kundenansicht»: the car's name and colour only).
+        'searchIn',
+        'limit', 'cursor',
         'updatedSince',
       ]),
     )

@@ -451,6 +451,34 @@ class StockItemVinCorrectionRequest(CamelModel):
         return stripped
 
 
+class StockFiguresRead(CamelModel):
+    """The key figures above the stock list (KAN-1205, UIR-02): over every car the list's search and
+    filters hold, not a page. «Lagerwert» is withheld from a role reading Bestand «ohne Preise»."""
+
+    vehicles: int
+    stock_value: Annotated[Decimal | None, STOCK_FIGURE] = Field(description="Sum of purchase prices (CHF).")
+    prices: Decimal = Field(description="Sum of sale prices, `effectivePrice` (CHF, incl. MWST).")
+    average_days_in_stock: int | None = Field(description="Whole days on the lot, averaged; null when no car is.")
+    over_red_days: int = Field(description="Cars on the lot from day 121 on (PRD-Stock's red bucket).")
+
+
+class StockHoldingRead(CamelModel):
+    """KAN-1263: a car the Betrieb already holds in stock, named so a screen
+    can link to its page. No price, cost or purchase fact."""
+
+    stock_item_id: uuid.UUID
+    stock_number: str
+    vehicle_label: str
+    vin: str | None = Field(description="The VIN stored on the stock item; null while only its configuration holds it.")
+    vehicle_id: uuid.UUID | None
+    created_at: dt.datetime
+    lifecycle_status: LifecycleStatus
+
+
+class StockHoldingList(CamelModel):
+    items: list[StockHoldingRead]
+
+
 class StockItemPage(CamelModel):
     items: list[StockItemRead]
     next_cursor: str | None

@@ -25,8 +25,9 @@ from app.inventory.models.stock_item import (
     StockNumberSequence,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
-from app.inventory.services import commercial_change, price_rules, website_listing
+from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
+from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
 from app.inventory.services.stock_item_events import stock_item_event
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
@@ -219,20 +220,6 @@ def _item_in_stock_with_vehicle(
     if excluding is not None:
         query = query.where(StockItem.id != excluding)
     return db.scalar(query)
-
-
-def _vin_already_in_stock(held_by: StockItem) -> ConflictError:
-    """The one refusal for a second item with a VIN already in stock —
-    `reason` for the UI to localise, the holder so it can link to it."""
-
-    return ConflictError(
-        f"This VIN is already in stock as {held_by.stock_number}.",
-        details={
-            "reason": "vin_already_in_stock",
-            "stockItemId": str(held_by.id),
-            "stockNumber": held_by.stock_number,
-        },
-    )
 
 
 def configuration_vin_differs(configuration_vin: str | None, vin: str | None) -> bool:
@@ -546,6 +533,7 @@ def create_stock_item(
     price_rules.refuse_stock_prices_not_positive(data.model_dump())  # KAN-920
     refuse_last_mfk_in_future(data.last_mfk_date)  # KAN-1263
     configuration_label = None
+    configuration_vin: str | None = None
     if data.configuration_id is not None:
         # FR-C-13: both modes are legitimate here — `build` for a factory
         # order, `record` for a car being bought in. Keeping `record` is what
@@ -559,11 +547,18 @@ def create_stock_item(
         if configuration_vin_differs(configuration.vin, data.vin):
             raise configuration_vin_differs_error()
         configuration_label = configuration.label
+        configuration_vin = configuration.vin
     # KAN-1292: the name the car is created with — its configuration's label,
     # else the text sent — is never blank.
     refuse_blank_vehicle_label(configuration_label if configuration_label is not None else data.vehicle_label)
     if data.vin is not None:
         _check_vin_not_in_stock(db, tenant_id=tenant_id, vin=data.vin)
+    # KAN-1263 (Anto's ruling 5): the car is checked whatever the client sent
+    # — without `vin`, by its configuration's ISO VIN, which is never copied
+    # onto the item (the item reads as before, ADR-116).
+    stock_holding.refuse_car_already_held(
+        db, tenant_id=tenant_id, vin=data.vin, configuration_vin=configuration_vin, configuration_id=data.configuration_id
+    )
     if data.configuration_id is not None:
         # KAN-509: after the VIN check, so the same car posted twice is still
         # refused as `vin_already_in_stock`, the refusal that names it.
