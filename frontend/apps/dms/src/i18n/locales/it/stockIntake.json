@@ -1,0 +1,42 @@
+{
+  "title": "Aggiungi veicolo",
+  "intro": "Prima la ricerca di un veicolo nuovo o d'occasione, poi i dati. Acquisto e prezzo di vendita seguono più tardi, al momento opportuno.",
+  "savedWith": "Il salvataggio avviene con «Aggiungi al magazzino»",
+  "kind": {
+    "label": "Tipo di veicolo",
+    "new": "Veicolo nuovo",
+    "used": "Occasione"
+  },
+  "search": {
+    "label": "VIN, targa o numero di matricola",
+    "placeholder": "ad es. JMZDM6WE600123456 o ZH 615 230",
+    "hint": "Digiti il VIN, la targa o il numero di matricola dalla licenza di circolazione. I risultati compaiono durante la digitazione; i dati tecnici provengono da auto-i-dat.",
+    "hitsLabel": "Risultati",
+    "hits_one": "{{count, number}} risultato",
+    "hits_many": "{{count, number}} risultati",
+    "hits_other": "{{count, number}} risultati",
+    "noHits": "Da noi nessun risultato. Con il VIN completo, il numero di matricola o la targa interroghiamo auto-i-dat.",
+    "inStock": "A magazzino: {{stockNumber}}",
+    "held": "Già a magazzino come {{stockNumber}}, aggiunto il {{date}}. Un veicolo viene aggiunto una sola volta.",
+    "showInStock": "Mostra nel magazzino",
+    "vin": "VIN {{vin}}",
+    "stammnummer": "Numero di matricola {{value}}",
+    "firstRegistration": "Prima immatricolazione {{value}}"
+  },
+  "facts": {
+    "title": "Dati per il magazzino",
+    "location": "Sede",
+    "internalNote": "Osservazione interna (facoltativa)",
+    "notePlaceholderUsed": "ad es. graffio sul portellone",
+    "notePlaceholderNew": "ad es. ordine presso l'importatore, consegna settimana 4",
+    "missingMfk": "collaudo come data GG.MM.AAAA, non nel futuro",
+    "missingOwners": "proprietari precedenti come numero",
+    "stillOpen": "Ancora aperto: {{fields}}.",
+    "missing": "Manca ancora: {{fields}}.",
+    "ready": "C'è tutto. Acquisto e prezzo di vendita seguono più tardi.",
+    "alreadyInStock": "Già a magazzino come {{stockNumber}}. Un veicolo viene aggiunto una sola volta."
+  },
+  "next": "Avanti",
+  "back": "Indietro",
+  "takeIn": "Aggiungi al magazzino"
+}

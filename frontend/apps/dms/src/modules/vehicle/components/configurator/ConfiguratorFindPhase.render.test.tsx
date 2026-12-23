@@ -46,6 +46,7 @@ function renderFindPhase(allowedModes: ConfiguratorMode[]) {
       startManual={noop}
       startFromVariant={noop}
       onClose={noop}
+      leaveTo={noop}
     />,
     { route: '/?brand=Volkswagen' },
   )

@@ -23,8 +23,22 @@ paths:
   contract's reservation freezes, is disabled with its reason. The list opens the car with the
   action in the router state; the detail runs it once and drops it.
   `StockRowMenu.render.test.tsx` compares the two menus item by item.
-- **One «Fahrzeug aufnehmen»** (header and empty state, `modules/stock/components/AddToPipelineButton.tsx`) opens
-  the configurator with `build` and `record`; there is no hand-typed form.
+- **One «Fahrzeug aufnehmen»** (header and empty state, `modules/stock/components/AddToPipelineButton.tsx`), no
+  hand-typed form. KAN-1263 (ADR-380 (5); Anto, 22./23.12.2026): a search first (`intake/StockIntakeFindPhase`, the
+  configurator's first step drawn by the host: pills «Neuwagen» / «Occasion» for `build` / `record`), then today's
+  configurator, whose save reads «Weiter», then «Angaben fürs Lager» (`intake/StockIntakeFactsStep`), whose
+  «Ins Lager aufnehmen» creates the car and lands on its page. Occasion: while typing, our own data only (stock
+  list, vehicle register, `…/stock-items/held`), never auto-i-dat; a whole VIN or 9-digit Stammnummer is identified
+  by itself, a Kontrollschild only on Enter or «Identifizieren» — each only once our own data answered «not held»
+  for that text (`IdentificationPanel`'s `gate`; a failed read looks up). A car the Betrieb holds is never picked: named by its whole
+  VIN, Stammnummer or Kontrollschild it is the amber card «Schon im Lager als …» with «Im Lager zeigen», not looked up, with no
+  identification to start from and neither «Manuell konfigurieren» nor the catalogue under it — they would carry its VIN; a whole VIN
+  waits for our answer the same way (the create's 409 `vin_already_in_stock` reads the same); found by name or part it is a plain
+  line «Im Lager: S-…» with the link (Anto, 23.12.2026). No hit: «Bei uns nichts gefunden. Mit der ganzen VIN … fragen wir auto-i-dat.», plain muted text, never amber. Once «Weiter» saved, every way out asks first (ADR-401), in both
+  steps (`unsavedAtHost`, `hostStep`: the configurator stays the layer's one close guard). Neuwagen: brand, then the
+  catalogue's search, as before. Facts: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» (ticked `true`, else `null`, never `false`) for `used` only;
+  «Standort» (optional, preselected with exactly one) and the remark for every car. No step offers the purchase
+  or publishing; never a tab strip, never «Weiter zum Einkauf».
 - **Group stock is a scope switch** (`ScopeSwitchMenu`, ADR-055); the dealership is a column, not
   sortable (it lives on platform's table). `GroupStockGrid` offers «Betrieb ist / ist nicht» in «Filter»
   on the toolbar line (its own views, saved under `inventory.stock.group`, as tabs; KAN-1205), the predicate in the URL

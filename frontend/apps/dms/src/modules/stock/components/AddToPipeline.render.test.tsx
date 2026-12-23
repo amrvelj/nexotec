@@ -16,6 +16,10 @@ import { StockListPage } from '../pages/StockListPage'
 // configurator as an overlay with BOTH modes (build for a factory order,
 // record for a car being bought in), and the stock item it creates carries
 // the configuration, which its detail renders through the one summary card.
+//
+// KAN-1263 (Anto, 22./23.12.2026): the configurator's save is «Weiter» here — it
+// saves the configuration and leads to the take-in's second step, «Angaben fürs
+// Lager»; the car is created by that step's «Ins Lager aufnehmen», never before.
 
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: ({ count, estimateSize }: { count: number; estimateSize: () => number }) => {
@@ -40,7 +44,11 @@ const CATALOGUE: FakeRoute[] = [
   ...CODED_REFERENCE_ROUTES,
   { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) },
   { method: 'GET', match: /^\/inventory\/stock-items$/, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
+  { method: 'GET', match: /^\/dealerships\/[^/]+\/locations$/, handler: () => ({ items: [] }) },
 ]
+
+const next = () => i18n.t('stockIntake.next')
+const takeIn = () => i18n.t('stockIntake.takeIn')
 
 // KAN-463: an empty list offers the header's «Fahrzeug aufnehmen» again in
 // its empty state; the tests open the header's (the first).
@@ -89,13 +97,19 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     const overlay = await screen.findByRole('dialog')
     expect(screen.getByPlaceholderText(i18n.t('stockList.searchPlaceholder'))).toHaveValue('Justy')
     expect(screen.getByTestId('path')).toHaveTextContent('/stock')
-    expect(within(overlay).getByText(i18n.t('configurator.mode.build'))).toBeInTheDocument()
-    expect(within(overlay).getByText(i18n.t('configurator.mode.record'))).toBeInTheDocument()
+    const kinds = within(overlay).getByRole('group', { name: i18n.t('stockIntake.kind.label') })
+    expect(within(kinds).getByRole('button', { name: i18n.t('stockIntake.kind.new') })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(kinds).getByRole('button', { name: i18n.t('stockIntake.kind.used') })).toHaveAttribute('aria-pressed', 'false')
 
-    await user.click(within(overlay).getByText(i18n.t('configurator.mode.record')))
+    await user.click(within(kinds).getByRole('button', { name: i18n.t('stockIntake.kind.used') }))
     await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
+
+    // The configuration is saved; the car is not in stock before the second step's act.
+    expect(await within(overlay).findByRole('heading', { name: i18n.t('stockIntake.facts.title') })).toBeInTheDocument()
+    expect(created).toHaveLength(0)
+    await user.click(within(overlay).getByRole('button', { name: takeIn() }))
 
     await waitFor(() => expect(created).toHaveLength(1))
     expect(created[0]).toMatchObject({ condition: 'used', configurationId: 'cfg-r', odometerKm: 148000 })
@@ -121,14 +135,17 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     const overlay = await screen.findByRole('dialog')
     await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
+    await user.click(await within(overlay).findByRole('button', { name: takeIn() }))
 
-    expect(await within(overlay).findByText(i18n.t('stockList.addToPipelineError'))).toBeInTheDocument()
+    // The take-in's own words: the flow never says «Pipeline» (Anto, 23.12.2026, answer 14).
+    expect(await within(overlay).findByText('Das Fahrzeug konnte nicht ins Lager aufgenommen werden.')).toBeInTheDocument()
+    expect(within(overlay).getByRole('heading', { name: i18n.t('stockIntake.facts.title') })).toBeInTheDocument()
   })
 
   it('Back after a saved configuration starts a new one: the next save is a POST, never a PATCH of the first (KAN-261)', async () => {
-    // The configuration is saved, the host's own commit fails and the
-    // overlay stays open. Back → another car → Save must create a second
+    // The configuration is saved and the take-in is at its second step.
+    // «Zurück» → Back → another car → «Weiter» must create a second
     // configuration; PATCHing the first with the other car's draft would
     // leave one configuration describing two cars (FR-C-11).
     const user = userEvent.setup()
@@ -144,7 +161,6 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
       },
       { method: 'PATCH', match: /^\/configurations\/[^/]+$/, handler: () => configurationRead({ id: 'cfg-1' }) },
       { method: 'PATCH', match: /^\/configurations\/[^/]+\/options$/, handler: () => configurationRead({ id: 'cfg-1' }) },
-      { method: 'POST', match: /^\/inventory\/stock-items$/, handler: () => status(500, { error: { code: 'x', message: 'x' } }) },
       ...CATALOGUE,
     ])
     renderWithProviders(<StockListPage />, { route: '/stock' })
@@ -153,14 +169,13 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     const overlay = await screen.findByRole('dialog')
     await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
-    expect(await within(overlay).findByText(i18n.t('stockList.addToPipelineError'))).toBeInTheDocument()
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
+    await user.click(await within(overlay).findByRole('button', { name: i18n.t('stockIntake.back') }))
 
-    await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.configure.back') }))
+    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.configure.back') }))
     await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.find.manual') }))
-    expect(within(overlay).queryByText(i18n.t('stockList.addToPipelineError'))).not.toBeInTheDocument()
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations$/, 'POST')).toHaveLength(2))
     expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'PATCH')).toHaveLength(0)
@@ -180,7 +195,6 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
             release = () => resolve({ __status: 201, body: configurationRead({ id: 'cfg-1', source: 'manual', catalogueVariantId: null }) })
           }),
       },
-      { method: 'POST', match: /^\/inventory\/stock-items$/, handler: () => status(500, { error: { code: 'x', message: 'x' } }) },
       ...CATALOGUE,
     ])
     renderWithProviders(<StockListPage />, { route: '/stock' })
@@ -189,13 +203,14 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     const overlay = await screen.findByRole('dialog')
     await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations$/, 'POST')).toHaveLength(1))
     expect(within(overlay).getByRole('button', { name: i18n.t('configurator.configure.back') })).toBeDisabled()
     release()
-    expect(await within(overlay).findByText(i18n.t('stockList.addToPipelineError'))).toBeInTheDocument()
-    expect(within(overlay).getByRole('button', { name: i18n.t('configurator.configure.back') })).toBeEnabled()
+    // Saved: the second step; back in the configurator, Back is offered again.
+    await user.click(await within(overlay).findByRole('button', { name: i18n.t('stockIntake.back') }))
+    expect(await within(overlay).findByRole('button', { name: i18n.t('configurator.configure.back') })).toBeEnabled()
   })
 
   it('Back forgets the VIN typed for the first car: the next configuration does not carry it (KAN-261)', async () => {
@@ -218,7 +233,7 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.configure.back') }))
     await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations$/, 'POST')).toHaveLength(1))
     const [created] = backend.callsTo(/^\/configurations$/, 'POST')
@@ -227,8 +242,8 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
 
   it('a pipeline item retried after a failure carries the same Idempotency-Key (KAN-266)', async () => {
     // The first create fails (had its response been lost, the server would
-    // hold the item): saving again re-sends the same request under the same
-    // key, so the server replays instead of adding the car twice.
+    // hold the item): «Ins Lager aufnehmen» again re-sends the same request under
+    // the same key, so the server replays instead of adding the car twice.
     const user = userEvent.setup()
     const config = configurationRead({ source: 'manual', catalogueVariantId: null })
     let attempts = 0
@@ -259,9 +274,10 @@ describe('Stock list — add to pipeline (FR-C-13)', () => {
     const overlay = await screen.findByRole('dialog')
     await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
     await pickCodedFields()
-    await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+    await user.click(await within(overlay).findByRole('button', { name: next() }))
+    await user.click(await within(overlay).findByRole('button', { name: takeIn() }))
     expect(await within(overlay).findByText(i18n.t('stockList.addToPipelineError'))).toBeInTheDocument()
-    await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.save') }))
+    await user.click(within(overlay).getByRole('button', { name: takeIn() }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/stock/si-9'))
 
     const keys = backend.callsTo(/^\/inventory\/stock-items$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
@@ -303,13 +319,16 @@ describe('Stock list — add to pipeline, one key per opening (KAN-266)', () => 
       const overlay = await screen.findByRole('dialog')
       await user.click(within(overlay).getByRole('button', { name: i18n.t('configurator.find.manual') }))
       await pickCodedFields()
-      await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.saveNew') }))
+      await user.click(await within(overlay).findByRole('button', { name: next() }))
+      await user.click(await within(overlay).findByRole('button', { name: takeIn() }))
       return overlay
     }
 
     const overlay = await addThroughANewConfiguration()
     expect(await within(overlay).findByText(i18n.t('stockList.addToPipelineError'))).toBeInTheDocument()
+    // The car is in no stock yet: leaving the second step asks first (ADR-401).
     await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: i18n.t('common.discardQuestion.discard') }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await addThroughANewConfiguration()
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/stock/si-9'))

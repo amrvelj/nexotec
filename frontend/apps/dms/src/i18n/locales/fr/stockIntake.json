@@ -1,0 +1,42 @@
+{
+  "title": "Ajouter un véhicule",
+  "intro": "Recherchez un véhicule neuf ou d'occasion, puis complétez les données. L'achat et le prix de vente viennent plus tard, le moment venu.",
+  "savedWith": "L'enregistrement se fait avec «Ajouter au stock»",
+  "kind": {
+    "label": "Type de véhicule",
+    "new": "Véhicule neuf",
+    "used": "Occasion"
+  },
+  "search": {
+    "label": "VIN, plaque ou numéro matricule",
+    "placeholder": "p. ex. JMZDM6WE600123456 ou ZH 615 230",
+    "hint": "Saisissez le VIN, la plaque ou le numéro matricule du permis de circulation. Les résultats apparaissent pendant la saisie ; les données techniques viennent d'auto-i-dat.",
+    "hitsLabel": "Résultats",
+    "hits_one": "{{count, number}} résultat",
+    "hits_many": "{{count, number}} résultats",
+    "hits_other": "{{count, number}} résultats",
+    "noHits": "Rien trouvé chez nous. Avec le VIN complet, le numéro matricule ou la plaque, nous interrogeons auto-i-dat.",
+    "inStock": "En stock : {{stockNumber}}",
+    "held": "Déjà en stock sous {{stockNumber}}, ajouté le {{date}}. Un véhicule n'est ajouté qu'une seule fois.",
+    "showInStock": "Afficher dans le stock",
+    "vin": "VIN {{vin}}",
+    "stammnummer": "Numéro matricule {{value}}",
+    "firstRegistration": "Première mise en circulation {{value}}"
+  },
+  "facts": {
+    "title": "Données pour le stock",
+    "location": "Site",
+    "internalNote": "Remarque interne (facultative)",
+    "notePlaceholderUsed": "p. ex. rayure sur le hayon",
+    "notePlaceholderNew": "p. ex. commande chez l'importateur, livraison semaine 4",
+    "missingMfk": "expertise sous forme de date JJ.MM.AAAA, pas dans le futur",
+    "missingOwners": "propriétaires précédents sous forme de nombre",
+    "stillOpen": "Encore ouvert : {{fields}}.",
+    "missing": "Il manque encore : {{fields}}.",
+    "ready": "Tout y est. L'achat et le prix de vente viennent plus tard.",
+    "alreadyInStock": "Déjà en stock sous {{stockNumber}}. Un véhicule n'est ajouté qu'une seule fois."
+  },
+  "next": "Continuer",
+  "back": "Retour",
+  "takeIn": "Ajouter au stock"
+}

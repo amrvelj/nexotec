@@ -119,6 +119,10 @@ export function ConfiguratorOverlay({
   onCommitted,
   hostOwnsVin,
   skipConfigurator,
+  findPhase: FindPhase = ConfiguratorFindPhase,
+  commitLabel,
+  unsavedAtHost = false,
+  hostStep,
   onClose,
 }: ConfiguratorOverlayProps) {
   const { t, i18n } = useTranslation()
@@ -591,14 +595,29 @@ export function ConfiguratorOverlay({
 
   const typed =
     phase === 'find' || draft === null ? findTyped : identificationTyped || draftText(draft) !== savedDraftText
-  const discard = useDiscardQuestion(typed, onClose)
+  // A host that still holds something unsaved (KAN-1263) is asked about on every way out, too.
+  const discard = useDiscardQuestion(typed || unsavedAtHost, onClose)
   const leave = () => discard.leave(onClose)
+  // A host with a step of its own (KAN-1263): the configurator hides under the step instead of
+  // unmounting, and the question is drawn beside both — outside what is hidden.
+  const step = hostStep?.(discard.leave) ?? null
+  const inlineQuestion = hostStep === undefined ? discard.question : null
+  const framed = (content: ReactNode) =>
+    hostStep === undefined ? (
+      content
+    ) : (
+      <>
+        <div style={{ display: step === null ? 'contents' : 'none' }}>{content}</div>
+        {step}
+        {discard.question}
+      </>
+    )
 
   // -- Phase 1 -----------------------------------------------------------
   if (phase === 'find' || draft === null) {
-    return (
+    return framed(
       <>
-        <ConfiguratorFindPhase
+        <FindPhase
           allowedModes={allowedModes}
           mode={mode}
           setMode={setMode}
@@ -615,10 +634,11 @@ export function ConfiguratorOverlay({
           startManual={allowManual ? startManual : undefined}
           startFromVariant={startFromVariant}
           onClose={leave}
+          leaveTo={discard.leave}
           skipConfigurator={skipConfigurator}
         />
-        {discard.question}
-      </>
+        {inlineQuestion}
+      </>,
     )
   }
 
@@ -825,7 +845,7 @@ export function ConfiguratorOverlay({
     })
   }
 
-  return (
+  return framed(
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
     <Stack gap="md" p="xl" style={{ minHeight: '100%', flex: '1 1 auto' }}>
       <Group justify="space-between">
@@ -957,7 +977,7 @@ export function ConfiguratorOverlay({
         </Stack>
       )}
 
-      {discard.question}
+      {inlineQuestion}
       <StickyActionFooter
         // ADR-378 (1): the way out. Nothing is kept until the save, so it is «Abbrechen», which
         // asks before it discards what was typed, as the overlay's own close does (KAN-1286).
@@ -967,13 +987,13 @@ export function ConfiguratorOverlay({
           </Button>
         }
         mainAction={{
-          label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
+          label: commitLabel ?? (configurationId ? t('configurator.save') : t('configurator.saveNew')),
           notReady: blockers.length > 0 ? { words: barWords('stillOpen'), pressedWords: barWords('missing') } : null,
           onClick: () => void save(),
           onNotReady: goToFirstBlocker,
           loading: saving,
         }}
       />
-    </Stack>
+    </Stack>,
   )
 }

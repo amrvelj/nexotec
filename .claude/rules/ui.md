@@ -60,7 +60,7 @@ markdown renders through the kit's `DocumentText` (ADR-177): a subset, as React 
 links only https, http, mailto.
 **A process's actions sit in the kit's process bar** (ADR-378, ADR-398; `StickyActionFooter`): left `exitAction` (required),
 `backAction` («Zurück», subtle), `nextAction` (outline: «Weiter», or a host's way on), right `mainAction`, pale while `notReady` holds its
-words (grey; `pressedWords` red after an early press), never disabled; an early press calls `onNotReady`. Sticky:
+words (grey; `pressedWords` red after an early press; `readyWords` grey once ready, KAN-1263), never disabled; an early press calls `onNotReady`. Sticky:
 a process page is a column filling the window; a guide of steps is the kit `Wizard` with `process`.
 `process-pages-use-the-process-bar.test.ts` lists the process pages (no filled button of their own, no hand-made sticky); a list or record page keeps its main action top right (ADR-061), a dialog its own footer.
 A process's way out (`exitAction`, an overlay's ✕ and Escape) that would throw typed entries away asks first (ADR-401, KAN-1286): `shared/useDiscardQuestion(dirty, closeOverlay?)` — the kit's

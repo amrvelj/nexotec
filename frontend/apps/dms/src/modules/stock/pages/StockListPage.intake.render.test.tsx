@@ -87,7 +87,7 @@ describe('Stock list — one intake (KAN-463)', () => {
     expect(screen.queryByRole('link', { name: intake() })).not.toBeInTheDocument()
   })
 
-  it('opens the configurator, with both modes, from the empty state', async () => {
+  it('opens the take-in on its search, for a Neuwagen or an Occasion, from the empty state', async () => {
     const user = userEvent.setup()
     install({ items: [] })
     renderWithProviders(<StockListPage />, { route: '/stock' })
@@ -98,9 +98,12 @@ describe('Stock list — one intake (KAN-463)', () => {
     const [, emptyStateAction] = screen.getAllByRole('button', { name: intake() })
     await user.click(emptyStateAction)
 
+    // KAN-1263: the take-in's own first step, with both kinds of car.
     const overlay = await screen.findByRole('dialog')
-    expect(within(overlay).getByText(i18n.t('configurator.mode.build'))).toBeInTheDocument()
-    expect(within(overlay).getByText(i18n.t('configurator.mode.record'))).toBeInTheDocument()
+    expect(within(overlay).getByRole('heading', { name: i18n.t('stockIntake.title') })).toBeInTheDocument()
+    const kinds = within(overlay).getByRole('group', { name: i18n.t('stockIntake.kind.label') })
+    expect(within(kinds).getByRole('button', { name: i18n.t('stockIntake.kind.new') })).toBeInTheDocument()
+    expect(within(kinds).getByRole('button', { name: i18n.t('stockIntake.kind.used') })).toBeInTheDocument()
   })
 
   it('offers no intake to a role that may write neither a stock item nor a configuration (KAN-430)', async () => {

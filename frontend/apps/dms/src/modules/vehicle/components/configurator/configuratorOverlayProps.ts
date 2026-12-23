@@ -1,4 +1,6 @@
+import type { ComponentType, ReactNode } from 'react'
 import type { ConfiguratorMode } from '../../configurationOptions'
+import type { ConfiguratorFindPhaseProps } from './ConfiguratorFindPhase'
 import type { ConfigurationRead } from '../../../../api/types'
 
 /**
@@ -56,6 +58,23 @@ export interface ConfiguratorOverlayProps {
    * valuation: «Ohne Konfigurator von Hand erfassen») names that step here; it sits in the bar of
    * the first phase, finding the car, as its outline button. Never offered while configuring. */
   skipConfigurator?: { label: string; onClick: () => void }
+  /** KAN-1263 (Anto, 22.12.2026): a host with its own first step — the stock take-in's search —
+   * draws phase 1 itself, from the overlay's own state and handlers. Default: `ConfiguratorFindPhase`. */
+  findPhase?: ComponentType<ConfiguratorFindPhaseProps>
+  /** KAN-1263: the main action's label where the host goes on to a step of its own after the save
+   * (the stock take-in's «Weiter»). Default: «Konfiguration speichern» / «Speichern». */
+  commitLabel?: string
+  /** KAN-1263 (ADR-401): the host still holds what leaving would throw away — the stock take-in's
+   * saved configuration, in no stock until the host's last step. While set, every way out
+   * («Abbrechen», the layer's close button, Escape, a link out of the first step) asks first,
+   * whatever is typed here. */
+  unsavedAtHost?: boolean
+  /** KAN-1263: a step of the host's own after the save (the stock take-in's «Angaben fürs Lager»),
+   * drawn in place of the configurator, which stays mounted and hidden under it: going back finds
+   * the car as it was saved, and a further save corrects that configuration. `null` while the host
+   * shows none. The overlay stays the layer's one close guard and asks the one discard question, so
+   * the step leaves through `leaveTo` (asked first while something is unsaved, then `then` runs). */
+  hostStep?: ((leaveTo: (then: () => void) => void) => ReactNode) | null
   /** Close without committing (the overlay's close button / Escape also
    * calls this via the host's `useOverlay().pop`). */
   onClose: () => void

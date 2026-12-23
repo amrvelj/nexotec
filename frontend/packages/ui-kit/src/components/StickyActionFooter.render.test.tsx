@@ -243,3 +243,30 @@ describe("StickyActionFooter — «Zurück» in a guide of steps (KAN-1208)", ()
   });
 });
 
+
+// KAN-1263 — the stock take-in's second step says in the bar that nothing is missing and what
+// comes later; the words stand where «what is missing» stands, grey, never as an alert.
+describe("StickyActionFooter — words once ready (KAN-1263)", () => {
+  const bar = (notReady: { words: string } | null) => (
+    <MantineProvider theme={testTheme}>
+      <StickyActionFooter
+        exitAction={<button type="button">Abbrechen</button>}
+        mainAction={{ label: "Ins Lager aufnehmen", notReady, readyWords: "Alles da.", onClick: () => {}, onNotReady: () => {} }}
+      />
+    </MantineProvider>
+  );
+
+  it("says them grey once ready, and the main action is not described by them as missing", () => {
+    render(bar(null));
+    const words = screen.getByText("Alles da.");
+    expect(words.style.color).toBe(slate[5]);
+    expect(words).not.toHaveAttribute("role");
+    expect(screen.getByRole("button", { name: "Ins Lager aufnehmen" })).not.toHaveAttribute("aria-describedby");
+  });
+
+  it("says what is missing instead while not ready", () => {
+    render(bar({ words: "Noch offen: Vorbesitzer als Zahl." }));
+    expect(screen.getByText("Noch offen: Vorbesitzer als Zahl.")).toBeInTheDocument();
+    expect(screen.queryByText("Alles da.")).not.toBeInTheDocument();
+  });
+});
