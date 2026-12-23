@@ -1,8 +1,7 @@
 // KAN-1263 (Anto's rulings of 22.12.2026): the facts a used car is sold with — «Letzte MFK»,
 // «Vorbesitzer», «Serviceheft lückenlos» — and the car's «Interne Bemerkung», shown on the car
-// page and corrected in place. The first three exist only for an Occasion (condition `used`; Anto, 23.12.2026)
-// (Occasion, Vorführwagen, Tageszulassung): a new car has had no MFK, no previous owner and no
-// service book, so they are neither shown nor editable there. The remark is every car's.
+// page and corrected in place. The first three exist only for an Occasion (condition `used`; Anto, 23.12.2026):
+// a Neuwagen, a Vorführwagen and a Tageszulassung have none of them, in display or in edit. The remark is every car's.
 //
 // Edited as the page edits a stock item's own facts (the mileage, the prices): the kit's
 // `InlineEditField`, saved through the stock PATCH with If-Match. What the server refuses is said

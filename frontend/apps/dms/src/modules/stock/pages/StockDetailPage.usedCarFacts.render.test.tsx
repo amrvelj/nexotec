@@ -10,9 +10,9 @@ import type { PublishingRead, StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
 
 // KAN-1263 (Anto's rulings of 22.12.2026): the car page shows «Letzte MFK», «Vorbesitzer» and
-// «Serviceheft lückenlos» for a car that is not factory-new, and «Interne Bemerkung» for every
+// «Serviceheft lückenlos» for an Occasion only (Anto, 23.12.2026), and «Interne Bemerkung» for every
 // car; a role that may write the stock item corrects them in place — the page's inline edit,
-// the stock PATCH with If-Match. A new car has none of the three, in display or in edit.
+// the stock PATCH with If-Match. Every other condition has none of the three, in display or in edit.
 
 const ID = 'st-used'
 const USED: StockItemRead = {
