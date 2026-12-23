@@ -144,6 +144,50 @@ export function OpenPointsDone({ text, action, noFilledStep = false }: OpenPoint
   );
 }
 
+export interface OpenPointsNoteProps {
+  /** The note, translated by the caller («Wird nicht inseriert (Peter Keller, heute).»). */
+  text: ReactNode;
+  /** A link-styled step beside the text («Rückgängig»); absent where it may not be taken. */
+  link?: { label: string; onClick: () => void };
+  /** Whatever else the note holds under its text (a refusal, a message). */
+  children?: ReactNode;
+}
+
+/**
+ * KAN-1265 PR 6 — beside the box (or before the done line): a neutral, slate
+ * line for a choice the record carries that is no open point, with its own
+ * link to take it back («Wird nicht inseriert … · Rückgängig»; later «Auf
+ * AutoScout24 seit … · Inserat zurückziehen»). It does not fold and has no
+ * filled step: the box keeps the page's one primary.
+ */
+export function OpenPointsNote({ text, link, children }: OpenPointsNoteProps) {
+  return (
+    <div
+      role="status"
+      data-open-points-note
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        gap: spacing.xs,
+        padding: `${spacing.sm} ${spacing.lg}`,
+        borderRadius: radius.lg,
+        border: `1px solid ${slate[2]}`,
+        backgroundColor: white,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: spacing.md }}>
+        <span style={{ flex: "1 1 300px", fontSize: typography.body.size, color: slate[9] }}>{text}</span>
+        {link && (
+          <Anchor component="button" type="button" fz="sm" fw={600} onClick={link.onClick}>
+            {link.label}
+          </Anchor>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function StepButton({ action, variant }: { action: OpenPointAction; variant: "filled" | "outline" }) {
   return (
     <Button variant={variant} color="violet" size="sm" onClick={action.onClick} loading={action.loading}>

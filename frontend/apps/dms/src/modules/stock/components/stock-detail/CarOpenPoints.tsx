@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { Anchor } from '@mantine/core'
-import { Badge, OpenPointsBox, OpenPointsDone, radius, semantic, slate, spacing, typography, white, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
+import { Badge, OpenPointsBox, OpenPointsDone, OpenPointsNote, semantic, spacing, typography, type OpenPoint, type OpenPointAction } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { LIVE_QUERY } from '../../../../api/queryClient'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
@@ -225,9 +225,9 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
 
   // The board's order: the box, the «Wird nicht inseriert» line, the green line.
   const chosenLine = notForListingChosen && (
-    <NotForListingLine item={item} locale={locale} onUndo={canPublish ? () => void notForListing.undo() : undefined}>
+    <NotForListingNote item={item} locale={locale} onUndo={canPublish ? () => void notForListing.undo() : undefined}>
       {notForListing.refusal != null && <NotForListingRefusal refusal={notForListing.refusal} onReload={() => { notForListing.clearRefusal(); onReload() }} />}
-    </NotForListingLine>
+    </NotForListingNote>
   )
   if (points.length === 0) {
     if (!mediaQuery.isSuccess || !publishingQuery.isSuccess) return chosenLine || null
@@ -253,37 +253,21 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
   )
 }
 
-/** «Wird nicht inseriert (Peter Keller, heute).» with «Rückgängig» for a role that may publish. */
-function NotForListingLine({ item, locale, onUndo, children }: { item: StockItemRead; locale: string; onUndo?: () => void; children?: ReactNode }) {
+/** «Wird nicht inseriert (Peter Keller, heute).» with «Rückgängig» for a role that may publish: the kit's
+ * `OpenPointsNote`, inside the `data-not-for-listing` hook the page's tests find it by. */
+function NotForListingNote({ item, locale, onUndo, children }: { item: StockItemRead; locale: string; onUndo?: () => void; children?: ReactNode }) {
   const { t } = useTranslation()
   const at = item.notForListingAt as string
   const when = todayLocalIsoDate(new Date(at)) === todayLocalIsoDate() ? t('stockDetail.openPoints.notForListing.today') : formatDate(at, locale)
   const name = item.notForListingByLabel
   return (
-    <div
-      role="status"
-      data-not-for-listing
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: spacing.xs,
-        padding: `${spacing.sm} ${spacing.lg}`,
-        borderRadius: radius.lg,
-        border: `1px solid ${slate[2]}`,
-        backgroundColor: white,
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md }}>
-        <span style={{ flex: '1 1 300px', fontSize: typography.body.size, color: slate[9] }}>
-          {name ? t('stockDetail.openPoints.notForListing.line', { name, when }) : t('stockDetail.openPoints.notForListing.lineNoName', { when })}
-        </span>
-        {onUndo && (
-          <Anchor component="button" type="button" fz="sm" fw={600} onClick={onUndo}>
-            {t('stockDetail.openPoints.notForListing.undo')}
-          </Anchor>
-        )}
-      </div>
-      {children}
+    <div data-not-for-listing>
+      <OpenPointsNote
+        text={name ? t('stockDetail.openPoints.notForListing.line', { name, when }) : t('stockDetail.openPoints.notForListing.lineNoName', { when })}
+        link={onUndo && { label: t('stockDetail.openPoints.notForListing.undo'), onClick: onUndo }}
+      >
+        {children}
+      </OpenPointsNote>
     </div>
   )
 }
