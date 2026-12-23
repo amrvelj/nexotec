@@ -211,3 +211,36 @@ class ContractPage(CamelModel):
     next_cursor: str | None
     total: int
     total_is_estimate: bool
+
+
+class ContractHandoverRead(CamelModel):
+    """KAN-1375 (HO-01): the contract's agreed handover (ADR-408 (1)). `version` is the
+    handover row's own, sent back as `If-Match`; 0 while the contract has none."""
+
+    contract_id: uuid.UUID
+    delivery_date: dt.date | None = None
+    # «HH:MM», Swiss wall-clock time.
+    delivery_time: str | None = None
+    delivery_tentative: bool = False
+    version: int = 0
+    updated_at: dt.datetime | None = None
+
+
+class ContractHandoverUpdate(CamelModel):
+    """KAN-1375: «Übergabe am», its optional time and «voraussichtlich», replaced together. A
+    time or the mark needs a day; past days are allowed. Every field is optional (none newly
+    required): an empty body clears the appointment."""
+
+    delivery_date: dt.date | None = None
+    delivery_time: dt.time | None = None
+    delivery_tentative: bool = False
+
+    @model_validator(mode="after")
+    def _a_time_needs_a_day(self) -> "ContractHandoverUpdate":
+        if self.delivery_date is None and (self.delivery_time is not None or self.delivery_tentative):
+            raise ValueError("deliveryTime and deliveryTentative need a deliveryDate")
+        if self.delivery_time is not None and (self.delivery_time.second or self.delivery_time.microsecond):
+            raise ValueError("deliveryTime is a time of day in whole minutes (HH:MM)")
+        if self.delivery_time is not None and self.delivery_time.tzinfo is not None:
+            raise ValueError("deliveryTime is Swiss wall-clock time, without a zone")
+        return self

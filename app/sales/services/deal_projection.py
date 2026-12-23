@@ -24,6 +24,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.deal import SalesDeal
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.offer import SalesOffer
@@ -155,6 +156,15 @@ def _project_contract(db: Session, contract: SalesContract) -> SalesDeal:
     deal.margin = contract.margin
     deal.vehicle_changed_at = contract.vehicle_changed_at
     deal.contract_signed_at = contract.signed_at  # KAN-928
+    # KAN-1375 (HO-01): the agreed handover, for the view «Übergaben».
+    handover = db.scalar(
+        select(SalesContractHandover).where(
+            SalesContractHandover.tenant_id == contract.tenant_id, SalesContractHandover.contract_id == contract.id
+        )
+    )
+    deal.delivery_date = handover.delivery_date if handover is not None else None
+    deal.delivery_time = handover.delivery_time.strftime("%H:%M") if handover and handover.delivery_time else None
+    deal.delivery_tentative = handover.delivery_tentative if handover is not None else False
     offer_docs = (
         count_documents(
             db, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.OFFER, owner_id=contract.offer_id
@@ -185,6 +195,9 @@ def _project_offer(db: Session, offer: SalesOffer) -> SalesDeal:
     deal.contract_id = None
     deal.contract_number = None
     deal.contract_signed_at = None
+    deal.delivery_date = None  # KAN-1375: an offer has no handover
+    deal.delivery_time = None
+    deal.delivery_tentative = False
     deal.contact_id = offer.contact_id
     deal.contact_label = offer.contact_label
     deal.contact_locality = offer.contact_locality

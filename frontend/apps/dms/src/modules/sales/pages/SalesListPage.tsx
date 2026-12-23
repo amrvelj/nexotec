@@ -40,7 +40,7 @@ import {
   translatedSalesDealStatusLabel,
   translatedSalesEntityTypeLabel,
 } from '../salesOptions'
-import { formatDate, formatDateTime, formatCurrencyChf } from '../../../utils/format'
+import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../utils/format'
 import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
@@ -52,6 +52,13 @@ import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'sales.deals.list'
+// KAN-1375 (H-11): the view «Übergaben» — by the agreed day and time (the server sorts nulls last).
+const HANDOVER_VIEW_SORT: SortSpec[] = [
+  { field: 'deliveryDate', direction: 'asc' },
+  { field: 'deliveryTime', direction: 'asc' },
+]
+const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative']
+const HANDOVER_GRID_KEY = 'sales.deals.handovers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 type DealTypeFilter = 'all' | 'offer' | 'contract'
@@ -76,9 +83,16 @@ export function SalesListPage() {
   useSetBreadcrumb([t('shell.nav.sales')])
   const navigate = useNavigate()
   const { density, setDensity } = useUiPreferencesContext()
-  const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
+  // KAN-1375 (HO-01, H-11): the view «Übergaben» — the signed contracts, by the agreed handover
+  // day and time, undated last, with the handover's columns shown beside the car. One more key in
+  // the URL. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never changes the
+  // list's.
+  const handovers = searchParams.get('view') === 'handovers'
+  const listPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
+  const handoverViewPrefs = useGridPreferences(HANDOVER_GRID_KEY, { sort: HANDOVER_VIEW_SORT })
+  const gridPrefs = handovers ? handoverViewPrefs : listPrefs
 
   // The served registry: which headers sort, which fields filter, which columns show by default.
   // Fetched once; the list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
@@ -138,7 +152,7 @@ export function SalesListPage() {
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, dealType, unassigned, vehicleChanged],
+      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, dealType, unassigned, vehicleChanged, handovers],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
         const params = new URLSearchParams()
         if (debouncedQuery) params.set('q', debouncedQuery)
@@ -146,6 +160,7 @@ export function SalesListPage() {
         if (dealType !== 'all') params.set('entityType', dealType)
         if (unassigned) params.set('unassigned', 'true')
         if (vehicleChanged) params.set('vehicleChanged', 'true')
+        if (handovers) params.set('handovers', 'true')
         applySalesDealFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
@@ -279,6 +294,28 @@ export function SalesListPage() {
         cell: ({ row }) => row.original.documentsCount,
         meta: { sortField: 'documentsCount', align: 'right' },
       },
+      // KAN-1375 (HO-01): a signed contract's agreed handover; shown in the view «Übergaben».
+      {
+        id: 'deliveryDate',
+        header: t('salesList.columns.deliveryDate'),
+        cell: ({ row }) => (row.original.deliveryDate ? formatDateOnly(row.original.deliveryDate, locale) : '—'),
+        meta: { sortField: 'deliveryDate', align: 'right' },
+      },
+      {
+        id: 'deliveryTime',
+        header: t('salesList.columns.deliveryTime'),
+        cell: ({ row }) => row.original.deliveryTime ?? '—',
+        meta: { sortField: 'deliveryTime', align: 'right' },
+      },
+      {
+        id: 'deliveryTentative',
+        header: t('salesList.columns.deliveryTentative'),
+        cell: ({ row }) =>
+          row.original.deliveryDate && row.original.deliveryTentative ? (
+            <KitBadge tone="warning">{t('contractDetail.handover.tentative')}</KitBadge>
+          ) : null,
+        meta: { sortField: 'deliveryTentative' },
+      },
       {
         id: 'createdAt',
         header: t('salesList.columns.createdAt'),
@@ -293,18 +330,30 @@ export function SalesListPage() {
   // not, ADR-370), and shows by default as the schema says; the rest is one click away (ADR-060).
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
-    return columns.map((c) => {
+    // In the view «Übergaben» its three columns show by default, beside the car.
+    const ordered = handovers
+      ? (() => {
+          const rest = columns.filter((c) => !HANDOVER_COLUMNS.includes(String(c.id)))
+          const own = columns.filter((c) => HANDOVER_COLUMNS.includes(String(c.id)))
+          const at = rest.findIndex((c) => c.id === 'vehicleLabel') + 1 || rest.length
+          return [...rest.slice(0, at), ...own, ...rest.slice(at)]
+        })()
+      : columns
+    return ordered.map((c) => {
       const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
       return {
         ...c,
         meta: {
           ...c.meta,
           sortField: field?.sortable ? c.meta?.sortField : undefined,
-          defaultVisible: Boolean(c.meta?.locked) || (field?.defaultVisible ?? false),
+          defaultVisible:
+            Boolean(c.meta?.locked) ||
+            (handovers && HANDOVER_COLUMNS.includes(String(c.id))) ||
+            (field?.defaultVisible ?? false),
         },
       }
     })
-  }, [columns, gridSchema])
+  }, [columns, gridSchema, handovers])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       servedColumns.map((c) => ({
@@ -413,6 +462,13 @@ export function SalesListPage() {
           onClick={() => updateUrl({ vehicle: vehicleChanged ? null : 'changed' })}
         >
           {t('salesList.chips.vehicleChanged')}
+        </Button>
+        <Button
+          variant={handovers ? 'filled' : 'default'}
+          size="xs"
+          onClick={() => updateUrl({ view: handovers ? null : 'handovers' })}
+        >
+          {t('salesList.chips.handovers')}
         </Button>
       </Group>
 
