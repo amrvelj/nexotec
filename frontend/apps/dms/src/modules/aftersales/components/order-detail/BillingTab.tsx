@@ -7,6 +7,7 @@ import { api } from '../../../../api/client'
 import type {
   BillingAddressRead,
   BillingFindingRead,
+  BillingPackageLine,
   BillingPackageVersionRead,
   BillingRead,
   BillingTakeBack,
@@ -69,26 +70,13 @@ function Findings({ kind, findings }: { kind: 'stops' | 'warnings'; findings: Bi
  * as «Positionen» writes them («2 Stück»), a labour line its minutes as before. Where the package
  * holds more than one job, each line names its job, built from `jobName` and `jobAdditionNumber`
  * («Ergänzung 1: …»), never from a composed text (ADR-332). A package kept before the quantity was
- * stored shows the line without it.
+ * stored shows the line without it. The line's shape is `BillingPackageLine` (types.ts, NARROWED).
  */
-type PackageLine = {
-  positionId?: string | null
-  jobId?: string | null
-  jobName?: string | null
-  jobAdditionNumber?: number | null
-  kind?: string | null
-  text?: string | null
-  minutes?: string | null
-  quantity?: string | null
-  unit?: string | null
-  net?: string | null
-}
-
-function packageHasJobs(lines: PackageLine[]): boolean {
+function packageHasJobs(lines: BillingPackageLine[]): boolean {
   return new Set(lines.map((line) => line.jobId ?? null)).size > 1
 }
 
-function packageLineLabel(t: (key: string, options?: Record<string, unknown>) => string, line: PackageLine, showJob: boolean): ReactNode {
+function packageLineLabel(t: (key: string, options?: Record<string, unknown>) => string, line: BillingPackageLine, showJob: boolean): ReactNode {
   let text = String(line.text ?? '')
   if (line.kind === 'article' && line.quantity != null) {
     const shown = formatNumber(decimal(line.quantity))
@@ -563,11 +551,11 @@ export function BillingTab({
             {pkg ? (
               <>
                 {pkg.lines.map((raw, index) => {
-                  const line = raw as PackageLine
+                  const line = raw as BillingPackageLine
                   return (
                     <Line
                       key={String(line.positionId ?? index)}
-                      label={packageLineLabel(t, line, packageHasJobs(pkg.lines as PackageLine[]))}
+                      label={packageLineLabel(t, line, packageHasJobs(pkg.lines as BillingPackageLine[]))}
                       amount={line.net != null ? formatCurrencyChf(decimal(String(line.net))) : '—'}
                       testId="billing-package-line"
                     />

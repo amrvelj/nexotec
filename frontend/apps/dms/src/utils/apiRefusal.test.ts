@@ -403,7 +403,7 @@ describe('the reason table', () => {
 // KAN-1320: every inventory module that builds a listing check or a blocking condition, keyword
 // or positional — the pattern the backend-lane twin (`_CHECK_CALL`) reads with. A call whose field
 // is not a literal cannot be read, so it fails the scan (`self.field`, the derivation, excepted).
-const CHECK_CALL = /(?<![\w.])(?<!class )(?:BlockingCondition|Check)\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))/g
+const CHECK_CALL = /(?<![\w])(?<!class )(?:BlockingCondition|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))/g
 
 function listingCheckFields(sources: string[]): { named: string[]; unreadable: string[] } {
   const named: string[] = []
@@ -466,12 +466,14 @@ describe('the blocking-condition banner knows every field the API names', () => 
     const source = [
       'checks = [Check("Kan1320Positional", "x", met=False), BlockingCondition(field="Kan1320Keyword", message="y")]',
       "other = Check(field_name, 'z', met=True)",
+      'qualified = listing_conditions.Check("Kan1320Qualified", "q", met=False)',
+      'built = BlockingCondition.model_validate(payload)',
       'class Check(BaseModel):',
       'return BlockingCondition(field=self.field, message=self.message)',
     ].join('\n')
     const { named, unreadable } = listingCheckFields([source])
-    expect(named).toEqual(['Kan1320Positional', 'Kan1320Keyword'])
-    expect(unreadable).toEqual(['Check(field_name'])
+    expect(named).toEqual(['Kan1320Positional', 'Kan1320Keyword', 'Kan1320Qualified'])
+    expect(unreadable).toEqual(['Check(field_name', 'BlockingCondition.model_validate(payload'])
     const missing = unlabelledFields(named, banner)
     expect(missing).toContain('BLOCKING_FIELDS: Kan1320Positional')
     expect(missing).toContain('de chip label: Kan1320Keyword')

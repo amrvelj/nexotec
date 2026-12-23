@@ -39,7 +39,7 @@ INVENTORY_APP = APP / "inventory"
 # A `Check(` or `BlockingCondition(` call and its first argument: `field="…"` or a positional literal
 # (group 2), else whatever stands there (group 3). `ListingCheck(` and `class Check(` are not calls.
 _CHECK_CALL = re.compile(
-    r'(?<![\w.])(?<!class )(?:BlockingCondition|Check)\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))'
+    r'(?<![\w])(?<!class )(?:BlockingCondition|Check)(?:\.model_(?:validate|construct))?\(\s*(?:field\s*=\s*)?(?:"([^"]*)"|([^\s,)][^,)]*))'
 )
 # The one non-literal first argument allowed: Check.as_blocking() re-states its own field.
 _DERIVED_FIELD = "self.field"
@@ -212,13 +212,18 @@ def test_a_positional_check_without_a_label_fails_the_scan(tmp_path):
     module.write_text(
         'checks = [Check("Kan1320Positional", "x", met=False), BlockingCondition(field="Kan1320Keyword", message="y")]\n'
         "other = Check(field_name, 'z', met=True)\n"
+        'qualified = listing_conditions.Check("Kan1320Qualified", "q", met=False)\n'
+        "built = BlockingCondition.model_validate(payload)\n"
         "class Check(BaseModel):\n    pass\n"
         "return BlockingCondition(field=self.field, message=self.message)\n",
         encoding="utf-8",
     )
     named, unreadable = listing_check_fields(tmp_path)
-    assert named == ["Kan1320Positional", "Kan1320Keyword"]
-    assert unreadable == ["services/new_channel.py:2: Check(field_name"]
+    assert named == ["Kan1320Positional", "Kan1320Keyword", "Kan1320Qualified"]
+    assert unreadable == [
+        "services/new_channel.py:2: Check(field_name",
+        "services/new_channel.py:4: BlockingCondition.model_validate(payload",
+    ]
     missing = unlabelled_fields(named)
     assert "BLOCKING_FIELDS: Kan1320Positional" in missing
     assert "de chip label: Kan1320Keyword" in missing
