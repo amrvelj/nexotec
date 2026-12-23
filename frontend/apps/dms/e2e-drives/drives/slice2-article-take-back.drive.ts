@@ -244,6 +244,8 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await passQualityCheck(page, main)
     await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
     await main.getByRole('tab', { name: 'Verrechnung' }).click()
+    // KAN-1365: the step ends on the loaded tab, so its picture shows it (an empty tab hid the stop too).
+    await expect(main.getByTestId('billing-tab')).toBeVisible()
     await expect(stop).toBeHidden()
   })
 

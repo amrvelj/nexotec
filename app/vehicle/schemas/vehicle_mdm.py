@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.core.schemas import CamelModel
-from app.core.validators import Vin
+from app.core.validators import NormalisedStammnummer, Vin
 from app.vehicle.models.vehicle_history import OdometerSource
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleIdentifierKind, VehicleStatus
 from app.vehicle.schemas.localised import ProviderTextsRead
@@ -21,7 +21,7 @@ from app.vehicle.schemas.localised import ProviderTextsRead
 class VehicleMdmCreate(CamelModel):
     vin: Vin
     catalogue_variant_id: uuid.UUID | None = None
-    stammnummer: str | None = Field(default=None, max_length=9)
+    stammnummer: NormalisedStammnummer | None = None
     type_approval_number: str | None = Field(default=None, max_length=6)
     first_registration_date: dt.date | None = None
 
@@ -33,7 +33,7 @@ class VehicleMdmUpdate(CamelModel):
     """
 
     vin: Vin | None = None
-    stammnummer: str | None = Field(default=None, max_length=9)
+    stammnummer: NormalisedStammnummer | None = None
     type_approval_number: str | None = Field(default=None, max_length=6)
     first_registration_date: dt.date | None = None
     vehicle_status: VehicleStatus | None = None
