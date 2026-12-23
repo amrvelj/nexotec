@@ -4788,6 +4788,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stock Item History
+         * @description KAN-1265 PR 7 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake and Stock's own audited writes of the purchase, its storno, the condition and «Nicht inserieren». Each entry names its `kind` and facts (`params`), never a sentence; who by `actorId` and the name resolved on read (`actorLabel`). The booking's `costBasis` is withheld «ohne Preise»; the purchase price is never sent.
+         */
+        get: operations["get_stock_item_history_v1_inventory_stock_items__stock_item_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/ledger-entries": {
         parameters: {
             query?: never;
@@ -21096,6 +21116,92 @@ export interface components {
             /** Vin */
             vin: string | null;
         };
+        /** StockItemHistoryEntryRead */
+        StockItemHistoryEntryRead: {
+            /**
+             * Actorid
+             * @description Null for a write no user made (the SPA says «System»).
+             */
+            actorId: string | null;
+            /**
+             * Actorlabel
+             * @description The user's name, resolved on read; null without a user or for one not named here.
+             */
+            actorLabel: string | null;
+            /**
+             * Id
+             * Format: uuid
+             * @description The audit row's id; the intake's is the car's own.
+             */
+            id: string;
+            kind: components["schemas"]["StockItemHistoryKind"];
+            /**
+             * Occurredat
+             * Format: date-time
+             */
+            occurredAt: string;
+            params: components["schemas"]["StockItemHistoryParams"];
+        };
+        /**
+         * StockItemHistoryKind
+         * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
+         * @enum {string}
+         */
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared";
+        /**
+         * StockItemHistoryParams
+         * @description The facts of an entry, each null where its kind has none.
+         */
+        StockItemHistoryParams: {
+            /**
+             * Channel
+             * @description `not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`).
+             */
+            channel?: string | null;
+            /**
+             * Costbasis
+             * @description `purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver Vorsteuerabzug, as booked); null for a reader without the figure.
+             */
+            costBasis?: string | null;
+            /** @description `condition_changed`: before. */
+            fromCondition?: components["schemas"]["StockItemCondition"] | null;
+            /** @description `intake`: how the car came in. */
+            intakeKind?: components["schemas"]["StockItemIntakeKind"] | null;
+            /**
+             * Purchasedate
+             * @description `purchase_booked`: the booked purchase date.
+             */
+            purchaseDate?: string | null;
+            /**
+             * Reason
+             * @description `purchase_storno`, `condition_changed`: the reason given.
+             */
+            reason?: string | null;
+            /**
+             * Supplierlabel
+             * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; null for a contact Contact no longer has.
+             */
+            supplierLabel?: string | null;
+            /** @description `condition_changed`: after. */
+            toCondition?: components["schemas"]["StockItemCondition"] | null;
+        };
+        /** StockItemHistoryRead */
+        StockItemHistoryRead: {
+            /**
+             * Items
+             * @description Every entry, oldest first; never paged.
+             */
+            items: components["schemas"]["StockItemHistoryEntryRead"][];
+        };
+        /**
+         * StockItemIntakeKind
+         * @description How the car came onto Stock's books, as its `pipeline_ref` says: taken in at the Stock list
+         *     (`manual`: through the configurator, the hand-typed form before KAN-463, or with a configuration
+         *     attached later — the car's row does not tell them apart), a trade-in a contract's confirmation
+         *     took in, or the car a contract's confirmation ordered.
+         * @enum {string}
+         */
+        StockItemIntakeKind: "manual" | "trade_in" | "contract";
         /**
          * StockItemMarginRead
          * @description KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at
@@ -36024,6 +36130,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EquipmentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_stock_item_history_v1_inventory_stock_items__stock_item_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemHistoryRead"];
                 };
             };
             /** @description Validation Error */

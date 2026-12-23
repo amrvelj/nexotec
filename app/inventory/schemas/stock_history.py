@@ -1,0 +1,82 @@
+"""The car page's «Verlauf» (KAN-1265 PR 7): what happened to the car, oldest first, read from
+Stock's own records (`services/stock_history.py`). The server sends what happened and its facts,
+never a sentence: the SPA words each kind in the user's language. The audit row's raw before and
+after never leave the server."""
+
+import datetime as dt
+import enum
+import uuid
+from decimal import Decimal
+from typing import Annotated
+
+from pydantic import Field
+
+from app.core.permissions import MARGIN_FIGURE
+from app.core.schemas import CamelModel
+from app.inventory.models.stock_item import StockItemCondition
+
+
+class StockItemHistoryKind(str, enum.Enum):
+    """What an entry says happened. Closed: a new one is a contract change (the SPA words each)."""
+
+    INTAKE = "intake"
+    PURCHASE_BOOKED = "purchase_booked"
+    PURCHASE_STORNO = "purchase_storno"
+    CONDITION_CHANGED = "condition_changed"
+    NOT_FOR_LISTING_MARKED = "not_for_listing_marked"
+    NOT_FOR_LISTING_UNDONE = "not_for_listing_undone"
+    NOT_FOR_LISTING_CLEARED = "not_for_listing_cleared"
+
+
+class StockItemIntakeKind(str, enum.Enum):
+    """How the car came onto Stock's books, as its `pipeline_ref` says: taken in at the Stock list
+    (`manual`: through the configurator, the hand-typed form before KAN-463, or with a configuration
+    attached later — the car's row does not tell them apart), a trade-in a contract's confirmation
+    took in, or the car a contract's confirmation ordered."""
+
+    MANUAL = "manual"
+    TRADE_IN = "trade_in"
+    CONTRACT = "contract"
+
+
+class StockItemHistoryParams(CamelModel):
+    """The facts of an entry, each null where its kind has none."""
+
+    intake_kind: StockItemIntakeKind | None = Field(default=None, description="`intake`: how the car came in.")
+    purchase_date: dt.date | None = Field(default=None, description="`purchase_booked`: the booked purchase date.")
+    supplier_label: str | None = Field(
+        default=None,
+        description=(
+            "`purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made "
+            "at the booking) — a stornoed booking's too; null for a contact Contact no longer has."
+        ),
+    )
+    cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
+        default=None,
+        description=(
+            "`purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver "
+            "Vorsteuerabzug, as booked); null for a reader without the figure."
+        ),
+    )
+    reason: str | None = Field(default=None, description="`purchase_storno`, `condition_changed`: the reason given.")
+    from_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: before.")
+    to_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: after.")
+    channel: str | None = Field(
+        default=None,
+        description="`not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`).",
+    )
+
+
+class StockItemHistoryEntryRead(CamelModel):
+    id: uuid.UUID = Field(description="The audit row's id; the intake's is the car's own.")
+    occurred_at: dt.datetime
+    kind: StockItemHistoryKind
+    actor_id: uuid.UUID | None = Field(description="Null for a write no user made (the SPA says «System»).")
+    actor_label: str | None = Field(
+        description="The user's name, resolved on read; null without a user or for one not named here."
+    )
+    params: StockItemHistoryParams
+
+
+class StockItemHistoryRead(CamelModel):
+    items: list[StockItemHistoryEntryRead] = Field(description="Every entry, oldest first; never paged.")
