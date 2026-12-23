@@ -3538,6 +3538,54 @@
       },
       {
         "defaultVisible": false,
+        "field": "deliveryDate",
+        "labelKey": "salesList.columns.deliveryDate",
+        "operators": [
+          "today",
+          "thisWeek",
+          "thisMonth",
+          "thisYear",
+          "inTheLastDays",
+          "moreThanDaysAgo",
+          "on",
+          "before",
+          "after",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "date"
+      },
+      {
+        "defaultVisible": false,
+        "field": "deliveryTime",
+        "labelKey": "salesList.columns.deliveryTime",
+        "operators": [
+          "contains",
+          "equals",
+          "notEquals",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": false,
+        "field": "deliveryTentative",
+        "labelKey": "salesList.columns.deliveryTentative",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
         "field": "createdAt",
         "labelKey": "salesList.columns.createdAt",
         "operators": [

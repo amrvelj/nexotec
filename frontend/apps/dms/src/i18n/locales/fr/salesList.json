@@ -20,14 +20,18 @@
     "contractNumber": "N° de contrat",
     "contractSignedAt": "Signé",
     "documentsCount": "Documents",
-    "createdAt": "Créé"
+    "createdAt": "Créé",
+    "deliveryDate": "Remise le",
+    "deliveryTime": "Heure de remise",
+    "deliveryTentative": "Remise provisoire"
   },
   "chips": {
     "all": "Tous",
     "offers": "Offres",
     "contracts": "Contrats",
     "unassigned": "Non attribué",
-    "vehicleChanged": "Véhicule modifié"
+    "vehicleChanged": "Véhicule modifié",
+    "handovers": "Remises"
   },
   "emptyState": {
     "title": "Aucune offre ou contrat",

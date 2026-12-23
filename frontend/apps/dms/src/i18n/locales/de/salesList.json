@@ -20,14 +20,18 @@
     "contractNumber": "Vertragsnummer",
     "contractSignedAt": "Unterzeichnet",
     "documentsCount": "Dokumente",
-    "createdAt": "Erstellt"
+    "createdAt": "Erstellt",
+    "deliveryDate": "Übergabe am",
+    "deliveryTime": "Übergabezeit",
+    "deliveryTentative": "Übergabe voraussichtlich"
   },
   "chips": {
     "all": "Alle",
     "offers": "Offerten",
     "contracts": "Verträge",
     "unassigned": "Nicht zugewiesen",
-    "vehicleChanged": "Fahrzeug geändert"
+    "vehicleChanged": "Fahrzeug geändert",
+    "handovers": "Übergaben"
   },
   "emptyState": {
     "title": "Keine Offerten oder Verträge",

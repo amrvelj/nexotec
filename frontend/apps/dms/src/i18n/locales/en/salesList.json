@@ -20,14 +20,18 @@
     "contractNumber": "Contract number",
     "contractSignedAt": "Signed",
     "documentsCount": "Documents",
-    "createdAt": "Created"
+    "createdAt": "Created",
+    "deliveryDate": "Handover on",
+    "deliveryTime": "Handover time",
+    "deliveryTentative": "Handover provisional"
   },
   "chips": {
     "all": "All",
     "offers": "Offers",
     "contracts": "Contracts",
     "unassigned": "Unassigned",
-    "vehicleChanged": "Vehicle changed"
+    "vehicleChanged": "Vehicle changed",
+    "handovers": "Handovers"
   },
   "emptyState": {
     "title": "No offers or contracts",

@@ -40,7 +40,7 @@ import {
   translatedSalesDealStatusLabel,
   translatedSalesEntityTypeLabel,
 } from '../salesOptions'
-import { formatDate, formatDateTime, formatCurrencyChf } from '../../../utils/format'
+import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../utils/format'
 import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
@@ -52,6 +52,12 @@ import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 
 const GRID_KEY = 'sales.deals.list'
+// KAN-1375 (H-11): the view «Übergaben» — by the agreed day and time (the server sorts nulls last).
+const HANDOVER_VIEW_SORT: SortSpec[] = [
+  { field: 'deliveryDate', direction: 'asc' },
+  { field: 'deliveryTime', direction: 'asc' },
+]
+const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative']
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
 type DealTypeFilter = 'all' | 'offer' | 'contract'
@@ -89,9 +95,16 @@ export function SalesListPage() {
   })
   const sortableFields = useMemo(() => sortableFieldsOf(gridSchema), [gridSchema])
   // A sort from the URL (hand-edited, or a stale link) keeps only the fields the API sorts by.
-  const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
-    sortableFields.has(s.field),
-  )
+  // KAN-1375 (HO-01, H-11): the view «Übergaben» — the signed contracts, by the agreed handover
+  // day and time, undated last, with the handover's columns shown. One more key in the URL.
+  const handovers = searchParams.get('view') === 'handovers'
+  const sort = (
+    searchParams.get('sort')
+      ? sortSpecFromQueryParam(searchParams.get('sort'))
+      : handovers
+        ? HANDOVER_VIEW_SORT
+        : gridPrefs.sort
+  ).filter((s) => sortableFields.has(s.field))
   const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   // § ADR-056 — search/sort/type-filter are the shareable-URL slice; the
   // reference prototype's own "Alle/Offerten/Verträge" chips are a single
@@ -138,7 +151,7 @@ export function SalesListPage() {
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, dealType, unassigned, vehicleChanged],
+      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, dealType, unassigned, vehicleChanged, handovers],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
         const params = new URLSearchParams()
         if (debouncedQuery) params.set('q', debouncedQuery)
@@ -146,6 +159,7 @@ export function SalesListPage() {
         if (dealType !== 'all') params.set('entityType', dealType)
         if (unassigned) params.set('unassigned', 'true')
         if (vehicleChanged) params.set('vehicleChanged', 'true')
+        if (handovers) params.set('handovers', 'true')
         applySalesDealFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
@@ -279,6 +293,28 @@ export function SalesListPage() {
         cell: ({ row }) => row.original.documentsCount,
         meta: { sortField: 'documentsCount', align: 'right' },
       },
+      // KAN-1375 (HO-01): a signed contract's agreed handover; shown in the view «Übergaben».
+      {
+        id: 'deliveryDate',
+        header: t('salesList.columns.deliveryDate'),
+        cell: ({ row }) => (row.original.deliveryDate ? formatDateOnly(row.original.deliveryDate, locale) : '—'),
+        meta: { sortField: 'deliveryDate', align: 'right' },
+      },
+      {
+        id: 'deliveryTime',
+        header: t('salesList.columns.deliveryTime'),
+        cell: ({ row }) => row.original.deliveryTime ?? '—',
+        meta: { sortField: 'deliveryTime', align: 'right' },
+      },
+      {
+        id: 'deliveryTentative',
+        header: t('salesList.columns.deliveryTentative'),
+        cell: ({ row }) =>
+          row.original.deliveryDate && row.original.deliveryTentative ? (
+            <KitBadge tone="warning">{t('contractDetail.handover.tentative')}</KitBadge>
+          ) : null,
+        meta: { sortField: 'deliveryTentative' },
+      },
       {
         id: 'createdAt',
         header: t('salesList.columns.createdAt'),
@@ -323,6 +359,17 @@ export function SalesListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
+  // KAN-1375: the view «Übergaben» shows the handover's columns — from the chip or a shared link,
+  // and again when the stored layout arrives from the server (it wins over the local mirror) —
+  // as applying a saved view sets its layout. Outside the view the user's layout stands.
+  const hidesHandoverColumns = columnLayout.hidden.some((id) => HANDOVER_COLUMNS.includes(id))
+  useEffect(() => {
+    if (handovers && hidesHandoverColumns) {
+      gridPrefs.setColumnLayout({ ...columnLayout, hidden: columnLayout.hidden.filter((id) => !HANDOVER_COLUMNS.includes(id)) })
+    }
+    // The layout is read when the columns are hidden, so the write keeps the rest of it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handovers, hidesHandoverColumns])
   const columnPanelLabels = useColumnPanelLabels()
   const viewsAndFiltersLabels = useViewsAndFiltersLabels()
   const actionBarLabels = useActionBarLabels()
@@ -413,6 +460,13 @@ export function SalesListPage() {
           onClick={() => updateUrl({ vehicle: vehicleChanged ? null : 'changed' })}
         >
           {t('salesList.chips.vehicleChanged')}
+        </Button>
+        <Button
+          variant={handovers ? 'filled' : 'default'}
+          size="xs"
+          onClick={() => updateUrl({ view: handovers ? null : 'handovers' })}
+        >
+          {t('salesList.chips.handovers')}
         </Button>
       </Group>
 

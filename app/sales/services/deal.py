@@ -38,6 +38,7 @@ def list_deals(
     owner_user_id: uuid.UUID | None = None,
     unassigned: bool = False,
     vehicle_changed: bool | None = None,
+    handovers: bool = False,
     updated_since: dt.datetime | None = None,
 ) -> tuple[list[SalesDeal], str | None, int, bool]:
     """`owner_user_id` narrows to one seller's deals; `unassigned` to the
@@ -46,7 +47,9 @@ def list_deals(
     stay hidden here as everywhere on this grid (Anto, 2026-10-20): an
     unassigned draft is reached from its contact's tab. Both together is an
     empty page, not an error. `vehicle_changed` (KAN-553): true keeps the
-    deals flagged «Fahrzeug im Lager geändert», false the others."""
+    deals flagged «Fahrzeug im Lager geändert», false the others. `handovers` (KAN-1375, H-11):
+    the view «Übergaben», the signed contracts (confirmed or invoiced) — until HO-07 records a
+    handover, every signed contract is one not handed over yet."""
 
     stmt = select(SalesDeal).where(
         ~and_(SalesDeal.entity_type == _EXCLUDED_ENTITY_TYPE, SalesDeal.status == _EXCLUDED_STATUS),
@@ -71,6 +74,8 @@ def list_deals(
         stmt = stmt.where(
             SalesDeal.vehicle_changed_at.is_not(None) if vehicle_changed else SalesDeal.vehicle_changed_at.is_(None)
         )
+    if handovers:
+        stmt = stmt.where(SalesDeal.entity_type == "contract", SalesDeal.status.in_(("confirmed", "invoiced")))
     if unassigned:
         # FR-A-37's queue: OPEN records nobody is responsible for — an open
         # offer or a pending contract. A signed, invoiced or cancelled deal
