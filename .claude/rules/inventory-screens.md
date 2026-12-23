@@ -95,19 +95,11 @@ paths:
   `wPub`), the kit's `OpenPointsNote` «Wird nicht inseriert (name, heute|date).» with «Rückgängig» follows the box,
   before the green line when nothing else is open, and `CarBadges` shows the grey «Wird nicht inseriert». The present
   overlay shows none of it.
-- **«Verlauf» (KAN-1265 PR 7; Anto, 23.12.2026: every entry, oldest first, no backfill):** `GET …/stock-items/{id}/history`
-  (`services/stock_history.py`, `StockItemHistoryRead`) reads only Stock's own records — the intake from the car's creation
-  stamp, then its audit rows of the kinds `SHOWN` names (purchase booked and stornoed, condition, «Nicht inserieren»
-  marked/undone/cleared); other actions wait for PR 8. Kinds and facts, never sentences, never the raw before/after;
-  names resolved on read (`get_group_display_labels`; a null actor reads «(System)», an unnamed one «Unbekannter Benutzer»
-  — except an intake without a user, which names nobody: «Als Eintausch aufgenommen» and «Für einen Vertrag aufgenommen»
-  for the cars a contract's confirmation made (`intakeKind` `trade_in`, `contract`), else «Aufgenommen» — `manual`, one
-  taken in at the Stock list, as the row cannot tell the configurator from older intakes); every booking, a stornoed one too, names its supplier
-  contact as Contact names it now (`contact.public.get_contact_sales_labels`; a merged one by the end of its merge chain,
-  `resolve_live_contact_id`, as the purchase card; an erasure there removes it) and its cost
-  basis as booked (`MARGIN_FIGURE`, the price never sent). The
-  Details tab's last block (`CarHistory`, the kit's `HistoryList`/`HistoryRow`), also for a car that left stock, never
-  in present mode; re-read after every stock write (`stockItemWritten`), «Nicht inserieren» and a publish.
+- **«Verlauf» (KAN-1265 PR 7, ADR-411; Anto, 23.12.2026: every entry, oldest first, no backfill):** `GET …/stock-items/{id}/history`
+  (`services/stock_history.py`) reads only Stock's records: the intake (`intakeKind` manual/trade_in/contract), then the audit
+  kinds `SHOWN` names; kinds and facts, never sentences. Names resolved on read; a booking's supplier as Contact names it
+  now (a merged one by its chain's end), its cost basis `MARGIN_FIGURE`. `CarHistory` (kit `HistoryList`) ends the Details
+  tab, never in present mode; re-read after every stock write.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).
 - **The Stock list on the new grid (KAN-1205, UIR-02; Anto, 22.12.2026):** columns in his order (car, availability,
