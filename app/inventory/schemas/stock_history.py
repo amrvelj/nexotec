@@ -67,7 +67,9 @@ class StockItemHistoryParams(CamelModel):
     )
     reason: str | None = Field(
         default=None,
-        description="`purchase_storno`, `condition_changed`, `notional_input_tax_override`: the reason given.",
+        description=(
+            "`purchase_storno`, `condition_changed`, `notional_input_tax_override`, `vin_corrected`: the reason given."
+        ),
     )
     from_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: before.")
     to_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: after.")

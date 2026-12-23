@@ -134,7 +134,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     entry('b-2', '2026-11-02T09:00:00Z', 'supplier_vat_status_overridden', 'u-peter', 'Peter Keller', { supplierIsVatRegistered: true }),
     entry('b-3', '2026-11-03T09:00:00Z', 'supplier_vat_status_overridden', 'u-peter', 'Peter Keller', { supplierIsVatRegistered: false }),
     entry('b-4', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { notionalInputTaxAmount: '1498.61', reason: 'Satz korrigiert' }),
-    entry('b-5', '2026-11-05T09:00:00Z', 'vin_corrected', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000002', toVin: 'WVWZZZ1KZAW000003' }),
+    entry('b-5', '2026-11-05T09:00:00Z', 'vin_corrected', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000002', toVin: 'WVWZZZ1KZAW000003', reason: 'Tippfehler' }),
     entry('b-6', '2026-11-06T09:00:00Z', 'configuration_attached', 'u-peter', 'Peter Keller', { configurationLabel: 'Škoda Octavia Combi' }),
     entry('b-7', '2026-11-07T09:00:00Z', 'vehicle_merged', null, null, { fromVin: 'WVWZZZ1KZAW000003', toVin: 'WVWZZZ1KZAW000009' }),
   ]
@@ -148,23 +148,25 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
       '02.11.2026Verkäufer als MWST-pflichtig erfasst (Peter Keller)',
       '03.11.2026Verkäufer als nicht MWST-pflichtig erfasst (Peter Keller)',
       "04.11.2026Fiktiver Vorsteuerabzug angepasst: CHF 1'498.61 (Satz korrigiert) (Peter Keller)",
-      '05.11.2026VIN von WVWZZZ1KZAW000002 auf WVWZZZ1KZAW000003 korrigiert (Peter Keller)',
+      '05.11.2026VIN von WVWZZZ1KZAW000002 auf WVWZZZ1KZAW000003 korrigiert: Tippfehler (Peter Keller)',
       '06.11.2026Konfiguration Škoda Octavia Combi zugeordnet (Peter Keller)',
       '07.11.2026Fahrzeugakte zusammengeführt, VIN WVWZZZ1KZAW000009 (System)',
     ])
   })
 
-  it('leaves the notional input tax amount out when it is withheld or none, the reason stays; a merge without a VIN names none', async () => {
+  it('leaves the notional input tax amount out when it is withheld or none, the reason stays; a merge without a VIN names none, a VIN correction without a reason gives none', async () => {
     install(() => [
       INTAKE,
       entry('b-1', '2026-11-04T09:00:00Z', 'notional_input_tax_override', 'u-peter', 'Peter Keller', { reason: 'Satz korrigiert' }),
       entry('b-2', '2026-11-07T09:00:00Z', 'vehicle_merged', null, null),
+      entry('b-3', '2026-11-08T09:00:00Z', 'vin_corrected', 'u-peter', 'Peter Keller', { fromVin: 'WVWZZZ1KZAW000002', toVin: 'WVWZZZ1KZAW000003' }),
     ])
     renderPage()
 
     expect(rows(await card()).slice(1)).toEqual([
       '04.11.2026Fiktiver Vorsteuerabzug angepasst (Satz korrigiert) (Peter Keller)',
       '07.11.2026Fahrzeugakte zusammengeführt (System)',
+      '08.11.2026VIN von WVWZZZ1KZAW000002 auf WVWZZZ1KZAW000003 korrigiert (Peter Keller)',
     ])
   })
 
@@ -174,7 +176,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
       'Vendeur enregistré comme assujetti à la TVA (Peter Keller)',
       'Vendeur enregistré comme non assujetti à la TVA (Peter Keller)',
       "Déduction fictive de l'impôt préalable adaptée : CHF 1'498.61 (Satz korrigiert) (Peter Keller)",
-      'VIN corrigé de WVWZZZ1KZAW000002 en WVWZZZ1KZAW000003 (Peter Keller)',
+      'VIN corrigé de WVWZZZ1KZAW000002 en WVWZZZ1KZAW000003 : Tippfehler (Peter Keller)',
       'Configuration Škoda Octavia Combi attribuée (Peter Keller)',
       'Fiche véhicule fusionnée, VIN WVWZZZ1KZAW000009 (Système)',
     ]],
@@ -183,7 +185,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
       "Venditore registrato come assoggettato all'IVA (Peter Keller)",
       "Venditore registrato come non assoggettato all'IVA (Peter Keller)",
       "Deduzione fittizia dell'imposta precedente adeguata: CHF 1'498.61 (Satz korrigiert) (Peter Keller)",
-      'VIN corretto da WVWZZZ1KZAW000002 a WVWZZZ1KZAW000003 (Peter Keller)',
+      'VIN corretto da WVWZZZ1KZAW000002 a WVWZZZ1KZAW000003: Tippfehler (Peter Keller)',
       'Configurazione Škoda Octavia Combi assegnata (Peter Keller)',
       'Anagrafica veicolo unita, VIN WVWZZZ1KZAW000009 (Sistema)',
     ]],
@@ -192,7 +194,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
       'Seller recorded as VAT registered (Peter Keller)',
       'Seller recorded as not VAT registered (Peter Keller)',
       "Notional input tax adjusted: CHF 1'498.61 (Satz korrigiert) (Peter Keller)",
-      'VIN corrected from WVWZZZ1KZAW000002 to WVWZZZ1KZAW000003 (Peter Keller)',
+      'VIN corrected from WVWZZZ1KZAW000002 to WVWZZZ1KZAW000003: Tippfehler (Peter Keller)',
       'Configuration Škoda Octavia Combi assigned (Peter Keller)',
       'Vehicle record merged, VIN WVWZZZ1KZAW000009 (System)',
     ]],

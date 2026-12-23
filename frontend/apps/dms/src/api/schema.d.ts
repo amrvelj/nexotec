@@ -21189,7 +21189,7 @@ export interface components {
             purchaseDate?: string | null;
             /**
              * Reason
-             * @description `purchase_storno`, `condition_changed`, `notional_input_tax_override`: the reason given.
+             * @description `purchase_storno`, `condition_changed`, `notional_input_tax_override`, `vin_corrected`: the reason given.
              */
             reason?: string | null;
             /**

@@ -80,7 +80,7 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     }
     // KAN-1265 PR 8a (Anto, 23.12.2026): the other changes Stock already audits.
     case 'vin_corrected':
-      return sentence(t, entry, t(`${K}.vin.corrected`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }))
+      return sentence(t, entry, t(`${K}.vin.corrected`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }), [p.reason ?? null])
     case 'vin_corrected_at_purchase':
       return sentence(t, entry, t(`${K}.vin.atPurchase`, { from: p.fromVin ?? '—', to: p.toVin ?? '—' }))
     case 'configuration_attached':
