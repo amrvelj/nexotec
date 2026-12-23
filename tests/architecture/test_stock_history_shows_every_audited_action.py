@@ -3,16 +3,17 @@ every change Stock audits on the car — but reservations, Wagenbuch lines and l
 
 What is guaranteed, and how:
 - Stock writes a car's audit rows only through `services/stock_item_audit.py::record_stock_item_audit`,
-  whose `action` is a `StockItemAuditAction` (mypy holds every caller to a member). Every member is
+  whose `action` is a `StockItemAuditAction` (mypy refuses a plain string from an annotated caller;
+  the enum refuses an unknown value at run time). Every member is
   shown (`stock_history.SHOWN`) or excluded here with its reason — complete by construction.
 - No other inventory module reaches the core audit log: none names `record_audit_event`, `AuditEvent`,
-  `list_audit_events`, `audit_model` or `app.core.audit` anywhere in its text (an import, a re-export
+  `list_audit_events`, `audit_model`, `app.core.audit` or the table `audit_event` anywhere in its text (an import, a re-export
   from the writer's own module, an attribute, a string), and none imports `app.core.audit`,
   `app.core` or `app` in any form (`from app.core import audit`, a relative or a function-local import
-  included). The one limit: a name assembled at run time (`getattr(x, "record_" + …)`, `__import__` of
+  included), nor raw SQL on the table. The one limit: a name assembled at run time (`getattr(x, "record_" + …)`, `__import__` of
   a built string) is not read, and is left to review.
-- No module outside inventory writes a `stock_item` row: no `record_audit_event(...)` or
-  `AuditEvent(...)` whose `entity_type` reads "stock_item" — a literal, or a string constant bound once
+- No module in `app/` outside inventory writes a `stock_item` row: no call of `record_audit_event` or
+  `AuditEvent`, under its own name or an alias an import gives it, whose `entity_type` reads "stock_item" — a literal, or a string constant bound once
   at module scope, its own or one it imports (`X`, `module.X`). An entity type computed otherwise
   (parts' and planning's list specs, sales' `_entity_type(deal)`) is not read: rule 1 (one writer per
   fact) keeps Stock's rows Stock's, and review holds it.
@@ -38,7 +39,8 @@ EXCLUDED: dict[str, str] = {
 }
 
 
-_AUDIT_NAMES = re.compile(r"\b(record_audit_event|AuditEvent|list_audit_events|audit_model)\b|app\.core\.audit")
+_AUDIT_NAMES = re.compile(r"\b(record_audit_event|AuditEvent|list_audit_events|audit_model|audit_event)\b|app\.core\.audit")
+_WRITERS = {"record_audit_event": f"{_AUDIT}.record_audit_event", "AuditEvent": f"{_AUDIT}_model.AuditEvent"}
 
 
 def _imports(path: str, tree: ast.Module) -> list[tuple[ast.stmt, str, str | None, str]]:
@@ -123,10 +125,13 @@ def stock_item_written_elsewhere(sources: dict[str, str]) -> list[str]:
         if path.startswith("inventory/"):
             continue
         tree = ast.parse(source)
+        aliases = {local: name for _, module, imported, local in _imports(path, tree) for name, dotted in _WRITERS.items()
+                   if f"{module}.{imported}" == dotted}
         for node in ast.walk(tree):
             callee = getattr(node, "func", None)
             name = callee.id if isinstance(callee, ast.Name) else getattr(callee, "attr", None)
-            if isinstance(node, ast.Call) and name in {"record_audit_event", "AuditEvent"} and any(
+            name = aliases.get(name, name) if isinstance(callee, ast.Name) else name
+            if isinstance(node, ast.Call) and name in _WRITERS and any(
                 kw.arg == "entity_type" and _entity_type(kw.value, path, tree, sources) == "stock_item"
                 for kw in node.keywords
             ):
@@ -164,6 +169,8 @@ def test_no_other_context_writes_a_stock_item_audit_row():
      "inventory/a.py: names record_audit_event"),
     ("inventory/a.py", "from app.inventory.services.stock_item_audit import AuditEvent\n", "inventory/a.py: names AuditEvent"),
     ("inventory/services/a.py", "from ...core import audit\n", "inventory/services/a.py:1: imports app.core.audit"),
+    # The fifth review: raw SQL on the table.
+    ("inventory/a.py", "db.execute(text('INSERT INTO audit_event (action) VALUES (:a)'))\n", "inventory/a.py: names audit_event"),
 ])
 def test_an_inventory_module_reaching_the_audit_log_is_named(path, source, finding):
     assert finding in inventory_reaches_audit({path: source, _WRITER: "from app.core.audit import record_audit_event\n"})
@@ -180,13 +187,17 @@ _NAMES = "CAR = 'stock_item'\nOTHER = 'contract'\n"
     ("from app.sales import names\n", "names.CAR"),
     ("from . import names\n", "names.CAR"),
 ])
-@pytest.mark.parametrize("callee", ["record_audit_event", "audit.record_audit_event", "AuditEvent"])
+@pytest.mark.parametrize("callee", ["record_audit_event", "audit.record_audit_event", "AuditEvent", "audit_write", "Row"])
 def test_a_stock_item_row_written_in_another_context_is_named(prelude, entity, callee):
     call = f"{callee}(db, entity_type={entity}, action='x')"
+    aliased = {"audit_write": "from app.core.audit import record_audit_event as audit_write\n",
+               "Row": "from app.core.audit_model import AuditEvent as Row\n"}
+    prelude = aliased.get(callee, "") + prelude
     line = prelude.count("\n") + 2
     sources = {"sales/names.py": _NAMES, "sales/a.py": f"{prelude}def f(db):\n    {call}\n",
                "inventory/b.py": f"{prelude}def f(db):\n    {call}\n"}
-    assert stock_item_written_elsewhere(sources) == [f"sales/a.py:{line}: {callee.split('.')[-1]}(entity_type='stock_item')"]
+    name = {"audit_write": "record_audit_event", "Row": "AuditEvent"}.get(callee, callee.split(".")[-1])
+    assert stock_item_written_elsewhere(sources) == [f"sales/a.py:{line}: {name}(entity_type='stock_item')"]
 
 
 def test_another_entity_type_constant_is_not_a_stock_item_row():
