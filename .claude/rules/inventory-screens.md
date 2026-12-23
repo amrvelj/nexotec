@@ -23,8 +23,17 @@ paths:
   contract's reservation freezes, is disabled with its reason. The list opens the car with the
   action in the router state; the detail runs it once and drops it.
   `StockRowMenu.render.test.tsx` compares the two menus item by item.
-- **One «Fahrzeug aufnehmen»** (header and empty state, `modules/stock/components/AddToPipelineButton.tsx`) opens
-  the configurator with `build` and `record`; there is no hand-typed form.
+- **One «Fahrzeug aufnehmen»** (header and empty state, `modules/stock/components/AddToPipelineButton.tsx`), no
+  hand-typed form. KAN-1263 (ADR-380 (5); Anto, 22./23.12.2026): a search first (`intake/StockIntakeFindPhase`, the
+  configurator's first step drawn by the host: pills «Neuwagen» / «Occasion» for `build` / `record`), then today's
+  configurator, whose save reads «Weiter», then «Angaben fürs Lager» (`intake/StockIntakeFactsStep`), whose
+  «Ins Lager aufnehmen» creates the car and lands on its page. Occasion: while typing, our own data only (stock
+  list, vehicle register, `…/stock-items/held`), never auto-i-dat; a whole VIN or 9-digit Stammnummer is identified
+  by itself, a Kontrollschild only on Enter or «Identifizieren». A car the Betrieb holds is an amber card with
+  «Im Lager zeigen», never picked; the create's 409 `vin_already_in_stock` reads the same. Neuwagen: brand, then the
+  catalogue's search, as before. Facts: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» for `used` only;
+  «Standort» (optional, preselected with exactly one) and the remark for every car. No step offers the purchase
+  or publishing; never a tab strip, never «Weiter zum Einkauf».
 - **Group stock is a scope switch** (`ScopeSwitchMenu`, ADR-055); the dealership is a column, not
   sortable (it lives on platform's table). `GroupStockGrid` offers «Betrieb ist / ist nicht» in its
   own views-and-filters control (views saved under `inventory.stock.group`), the predicate in the URL

@@ -368,6 +368,7 @@ export type StockItemGroupPage = Schemas['StockItemGroupPage']
 export type GroupStockDealershipRead = Schemas['GroupStockDealershipRead']
 export type GroupStockDealershipList = Schemas['GroupStockDealershipList']
 export type StockItemPage = Schemas['StockItemPage']
+export type StockHoldingList = Schemas['StockHoldingList']
 // KAN-461: a list endpoint's served column registry (app.core.list_query).
 export type GridSchemaRead = Schemas['GridSchemaRead']
 export type GridField = Schemas['GridField']

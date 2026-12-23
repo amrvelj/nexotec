@@ -119,6 +119,8 @@ export function ConfiguratorOverlay({
   onCommitted,
   hostOwnsVin,
   skipConfigurator,
+  findPhase: FindPhase = ConfiguratorFindPhase,
+  commitLabel,
   onClose,
 }: ConfiguratorOverlayProps) {
   const { t, i18n } = useTranslation()
@@ -598,7 +600,7 @@ export function ConfiguratorOverlay({
   if (phase === 'find' || draft === null) {
     return (
       <>
-        <ConfiguratorFindPhase
+        <FindPhase
           allowedModes={allowedModes}
           mode={mode}
           setMode={setMode}
@@ -615,6 +617,7 @@ export function ConfiguratorOverlay({
           startManual={allowManual ? startManual : undefined}
           startFromVariant={startFromVariant}
           onClose={leave}
+          leaveTo={discard.leave}
           skipConfigurator={skipConfigurator}
         />
         {discard.question}
@@ -967,7 +970,7 @@ export function ConfiguratorOverlay({
           </Button>
         }
         mainAction={{
-          label: configurationId ? t('configurator.save') : t('configurator.saveNew'),
+          label: commitLabel ?? (configurationId ? t('configurator.save') : t('configurator.saveNew')),
           notReady: blockers.length > 0 ? { words: barWords('stillOpen'), pressedWords: barWords('missing') } : null,
           onClick: () => void save(),
           onNotReady: goToFirstBlocker,

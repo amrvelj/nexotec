@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Group, Select, Stack, Table, Text, TextInput } from '@mantine/core'
 import { AlertTriangle, Info, ScanSearch } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -8,7 +8,7 @@ import { api, ApiError } from '../../../../api/client'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { vehicleLabel } from '../../vehicleLabels'
-import { isMalformedVin } from '../../../../utils/vin'
+import { isMalformedVin, normalisedVin } from '../../../../utils/vin'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import type { ConfiguratorMode } from '../../configurationOptions'
 import type {
@@ -44,6 +44,36 @@ export interface IdentificationPanelProps {
   /** KAN-468 — the input starts from what the host already knows (a
    * vehicle's VIN); the advisor still starts the identification. */
   initialQuery?: string
+  /** KAN-1263: a host with its own words for the one input (the stock take-in's Occasion search).
+   * Default: `configurator.find.idLabel` / `idHint`, no placeholder. */
+  labels?: { label: string; hint: string; placeholder?: string }
+  /** KAN-1263 (Anto, 23.12.2026, answer 8): a whole VIN (17 characters) or Stammnummer (9 digits)
+   * is looked up by itself once it stands in the field — one request per value, after a pause in
+   * typing. A Kontrollschild never is: nobody can tell a whole plate from the start of one, and
+   * each look-up may be billed, so it is asked only on Enter or «Identifizieren». */
+  autoIdentifyWhole?: boolean
+  /** KAN-1263: what the host shows between the input and the identification's answer (the
+   * take-in's hits from our own data). `identify` puts a value into the field and looks it up;
+   * `answered` says an identification is shown or on its way. */
+  underInput?: (panel: IdentificationPanelState) => ReactNode
+}
+
+export interface IdentificationPanelState {
+  query: string
+  identify: (value: string) => void
+  answered: boolean
+}
+
+/** A pause in typing before a whole identifier is looked up by itself. */
+const AUTO_IDENTIFY_PAUSE_MS = 300
+
+/** The whole identifier `input` is — a VIN or a Stammnummer (`451.287.903` or its nine digits) in
+ * one spelling — or null: part of one, a Kontrollschild, a Typenschein, free text. */
+export function wholeVinOrStammnummer(input: string): string | null {
+  const vin = normalisedVin(input)
+  if (vin !== null) return vin
+  const digits = input.replace(/[\s.]/g, '')
+  return /^\d{9}$/.test(digits) ? digits : null
 }
 
 /**
@@ -63,6 +93,9 @@ export function IdentificationPanel({
   onReuse,
   onQueryChange,
   initialQuery = '',
+  labels,
+  autoIdentifyWhole = false,
+  underInput,
 }: IdentificationPanelProps) {
   const { t, i18n } = useTranslation()
   const hint = useFieldHint()
@@ -80,11 +113,16 @@ export function IdentificationPanel({
   // KAN-868: «Identifizieren» with nothing entered says so beside the field and asks nothing.
   const missing = useMissingFields({ query: query.trim() ? undefined : t('configurator.find.idMissing') })
 
+  // KAN-1263: the whole identifier last looked up, so it is asked once — not again by the pause
+  // after an Enter, nor on a re-render.
+  const lastWhole = useRef<string | null>(null)
+
   const identify = async (
     q: string,
     carry: Partial<ObservedIdentityRead> | null = null,
     method: ConfigurationMatchMethod | null = null,
   ) => {
+    lastWhole.current = wholeVinOrStammnummer(q) ?? lastWhole.current
     setLoading(true)
     setError(null)
     try {
@@ -99,6 +137,23 @@ export function IdentificationPanel({
     } finally {
       setLoading(false)
     }
+  }
+
+  // Asked as typed, as Enter would: the server reads the spelling itself.
+  const identifyTyped = useRef(() => {})
+  identifyTyped.current = () => void identify(query.trim())
+  const whole = autoIdentifyWhole ? wholeVinOrStammnummer(query) : null
+  useEffect(() => {
+    if (whole === null || whole === lastWhole.current) return
+    const timer = setTimeout(() => {
+      if (whole !== lastWhole.current) identifyTyped.current()
+    }, AUTO_IDENTIFY_PAUSE_MS)
+    return () => clearTimeout(timer)
+  }, [whole])
+
+  const typeQuery = (value: string) => {
+    setQuery(value)
+    onQueryChange?.(value)
   }
 
   const observed: ObservedIdentityRead | null = result
@@ -183,16 +238,14 @@ export function IdentificationPanel({
   return (
     <Stack gap="sm">
       <Group align="flex-end" gap="xs">
-        <TextInput {...hint(t('configurator.find.idLabel'), t('configurator.find.idHint'))}
+        <TextInput {...hint(labels?.label ?? t('configurator.find.idLabel'), labels?.hint ?? t('configurator.find.idHint'))}
+          placeholder={labels?.placeholder}
           // KAN-351 — a 17-character input that is no VIN by the API's rule
           // is not kept as the car's VIN (ConfiguratorOverlay, KAN-338); the
           // input names the VIN rule instead of the VIN vanishing in phase 2.
           error={missing.error('query') ?? (isMalformedVin(query) ? t('common.invalidVin') : undefined)}
           value={query}
-          onChange={(e) => {
-            setQuery(e.currentTarget.value)
-            onQueryChange?.(e.currentTarget.value)
-          }}
+          onChange={(e) => typeQuery(e.currentTarget.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && query.trim()) {
               e.preventDefault()
@@ -216,6 +269,15 @@ export function IdentificationPanel({
           {t('configurator.identify.submit')}
         </Button>
       </Group>
+
+      {underInput?.({
+        query,
+        identify: (value) => {
+          typeQuery(value)
+          void identify(value.trim())
+        },
+        answered: loading || result !== null,
+      })}
 
       {error && <Alert color="red">{error}</Alert>}
 

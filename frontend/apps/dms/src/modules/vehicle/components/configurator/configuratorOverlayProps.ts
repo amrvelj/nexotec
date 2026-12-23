@@ -1,4 +1,6 @@
+import type { ComponentType } from 'react'
 import type { ConfiguratorMode } from '../../configurationOptions'
+import type { ConfiguratorFindPhaseProps } from './ConfiguratorFindPhase'
 import type { ConfigurationRead } from '../../../../api/types'
 
 /**
@@ -56,6 +58,12 @@ export interface ConfiguratorOverlayProps {
    * valuation: «Ohne Konfigurator von Hand erfassen») names that step here; it sits in the bar of
    * the first phase, finding the car, as its outline button. Never offered while configuring. */
   skipConfigurator?: { label: string; onClick: () => void }
+  /** KAN-1263 (Anto, 22.12.2026): a host with its own first step — the stock take-in's search —
+   * draws phase 1 itself, from the overlay's own state and handlers. Default: `ConfiguratorFindPhase`. */
+  findPhase?: ComponentType<ConfiguratorFindPhaseProps>
+  /** KAN-1263: the main action's label where the host goes on to a step of its own after the save
+   * (the stock take-in's «Weiter»). Default: «Konfiguration speichern» / «Speichern». */
+  commitLabel?: string
   /** Close without committing (the overlay's close button / Escape also
    * calls this via the host's `useOverlay().pop`). */
   onClose: () => void
