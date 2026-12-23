@@ -102,7 +102,9 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
     const row = () => screen.getByRole('row', { name: /ST-3610/ })
     expect(within(row()).getAllByText('WVWZZZ1KZ00000001')).toHaveLength(1)
 
-    const list = await openPanel(user)
+    // KAN-1205: the stock list's column chooser is in the toolbar line's «Ansicht».
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
+    const list = await screen.findByRole('list')
     const vinBox = within(list).getByRole('checkbox', { name: exactly(vin) })
     expect(vinBox).not.toBeChecked()
     await user.click(vinBox)
@@ -153,12 +155,14 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
 })
 
 describe('The Columns panel speaks the UI language (KAN-362)', () => {
+  // KAN-1205: on the Sales list, which keeps the old action bar's «Colonnes» until UIR-04 (the stock
+  // list's chooser is in «Affichage», French in kitLabels.render.test.tsx).
   it('French UI: trigger, search, reset, pin and move controls are French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: (): StockItemPage => page([STOCK_ITEM]) }])
-    renderWithProviders(<StockListPage />, { route: '/stock' })
-    await screen.findByText('ST-3610')
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([DEAL]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales' })
+    await screen.findByText('O-000361')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
     expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
@@ -166,8 +170,8 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
-    const stockNumber = i18n.t('stockList.columns.stockNumber')
-    expect(screen.getByRole('button', { name: `Descendre ${stockNumber}` })).toBeInTheDocument()
+    const number = i18n.t('salesList.columns.number')
+    expect(screen.getByRole('button', { name: `Descendre ${number}` })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pin column$|^Move .* (up|down)$|Reset to default/ })).toBeNull()
     expect(screen.queryByPlaceholderText('Find a column…')).toBeNull()
   })

@@ -7,7 +7,7 @@ import { installFakeBackend } from '../../../test/fakeBackend'
 import type { StockItemPage, StockItemRead } from '../../../api/types'
 import { StockListPage } from './StockListPage'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
-import { STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
+import { STOCK_LIST_VEHICLE_COLUMN_WIDTH, STOCK_VEHICLE_COLUMN_WIDTH } from '../columns/stockVehicleColumn'
 
 // jsdom has no layout: render every row (the shim the columns tests use).
 vi.mock('@tanstack/react-virtual', () => ({
@@ -50,9 +50,9 @@ describe('Stock grids — the «Fahrzeug» column opens wide enough for a car na
     installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: () => page([ITEM]) }])
     renderWithProviders(<StockListPage />, { route: '/stock' })
     await screen.findByText('S-000002')
-    expect(STOCK_VEHICLE_COLUMN_WIDTH).toBeGreaterThanOrEqual(280)
-    expect(vehicleCell().style.width).toBe(`${STOCK_VEHICLE_COLUMN_WIDTH}px`)
-    expect(vehicleCell().style.flex).toBe(`0 0 ${STOCK_VEHICLE_COLUMN_WIDTH}px`)
+    // KAN-1205 (Anto, 22.12.2026): on the new grid it starts at 240 px and grows into the spare width.
+    expect(vehicleCell().style.width).toBe(`${STOCK_LIST_VEHICLE_COLUMN_WIDTH}px`)
+    expect(vehicleCell().style.flex).toBe(`1 1 ${STOCK_LIST_VEHICLE_COLUMN_WIDTH}px`)
   })
 
   it('own stock: a width the user set wins over the default', async () => {
