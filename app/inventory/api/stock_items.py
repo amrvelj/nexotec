@@ -27,6 +27,8 @@ from app.inventory.models.stock_item import LifecycleStatus, StockItemCondition
 from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest, PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import (
     PurchaseStornoRead,
+    StockHoldingList,
+    StockHoldingRead,
     StockItemConditionChange,
     StockItemConfigurationAttach,
     StockItemCreateRequest,
@@ -37,8 +39,8 @@ from app.inventory.schemas.stock_item import (
     StockItemVinCorrectionRequest,
 )
 from app.inventory.services import purchase as purchase_service
+from app.inventory.services import stock_holding, stock_item_condition, stock_list
 from app.inventory.services import stock_item as stock_item_service
-from app.inventory.services import stock_item_condition, stock_list
 from app.inventory.services.margin import car_margin_at
 from app.inventory.services.stock_grid import (
     DEFAULT_STOCK_ITEM_SORT,
@@ -70,7 +72,9 @@ settings = get_settings()
         "create lands as `lifecycleStatus: pipeline` — a `vin` sent with it is stored on the pipeline item, "
         "never put in stock (ADR-103, ADR-116; KAN-554). Booking the purchase "
         "(`POST /v1/inventory/stock-items/{id}/purchase`) is the only path to `in_stock`; it uses the stored "
-        "VIN when the request sends none. Before KAN-554 a create with a `vin` went straight to `in_stock`."
+        "VIN when the request sends none. Before KAN-554 a create with a `vin` went straight to `in_stock`. "
+        "KAN-1263: a car the Betrieb already holds in stock is refused (409 `vin_already_in_stock`, naming the "
+        "holder) whatever is sent — without `vin`, the configuration's VIN is the one checked."
     ),
 )
 def create_stock_item(
@@ -124,7 +128,8 @@ def list_stock_items(
         default=None,
         description=(
             "Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as "
-            "`683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922)."
+            "`683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922), "
+            "and so does a whole VIN only the car's configuration or record carries (KAN-1263)."
         ),
     ),
     filter: list[str] | None = Query(
@@ -190,6 +195,44 @@ def list_stock_items(
         next_cursor=next_cursor,
         total=total,
         total_is_estimate=total_is_estimate,
+    )
+
+
+@router.get(
+    "/inventory/stock-items/held",
+    response_model=StockHoldingList,
+    description=(
+        "KAN-1263: the cars of this Betrieb's stock that are the car named — every item that has not left stock "
+        "counts, pipeline or in stock, bought or not, oldest first. `q` counts only as a whole VIN, Stammnummer "
+        "(as stored or as `683.535.588`) or Kontrollschild current in the caller's group; `vehicleId` names "
+        "vehicle-mdm records. A car that is not held — unknown, another Betrieb's, left stock, or named by part "
+        "of an identifier — is an empty list, never 403 or 404."
+    ),
+)
+def list_held_stock_items(
+    q: str | None = Query(default=None, max_length=64, description="A whole VIN, Stammnummer or Kontrollschild."),
+    vehicle_id: list[uuid.UUID] | None = Query(
+        default=None, alias="vehicleId", max_length=20, description="Vehicle-mdm record ids, repeatable (at most 20)."
+    ),
+    principal: Principal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    held = stock_holding.held_in_stock(
+        db, tenant_id=principal.tenant_id, group_id=principal.group_id, query=q, vehicle_ids=vehicle_id or ()
+    )
+    return StockHoldingList(
+        items=[
+            StockHoldingRead(
+                stock_item_id=item.id,
+                stock_number=item.stock_number,
+                vehicle_label=item.vehicle_label,
+                vin=item.vin,
+                vehicle_id=item.vehicle_id,
+                created_at=item.created_at,
+                lifecycle_status=item.lifecycle_status,
+            )
+            for item in held
+        ]
     )
 
 

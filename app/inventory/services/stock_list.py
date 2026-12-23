@@ -32,7 +32,8 @@ def list_stock_items(
     registry (KAN-461, `services/stock_grid.py`).
 
     The search matches the stock number, the VIN and the car's name, and
-    (KAN-922) a Stammnummer or a Kontrollschild, which Stock does not hold:
+    (KAN-922) a Stammnummer or a Kontrollschild, which Stock does not hold,
+    and (KAN-1263) a whole VIN a pipeline car holds only on its configuration:
     Vehicle names the records and configurations they belong to
     (`vehicle.public.search_targets`, ids only) and the item matches by its
     `vehicle_id` or `configuration_id`.

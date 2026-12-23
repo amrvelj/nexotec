@@ -172,3 +172,46 @@ def test_a_stammnummer_left_on_a_merged_duplicate_finds_the_survivors_stock_car(
     db_session.commit()
 
     assert _search(client, token, PRINTED) == [created["stockNumber"]]
+
+
+def _set_configuration_vin(db_session, configuration_id: str, vin: str) -> None:
+    config = db_session.get(VehicleConfiguration, uuid.UUID(configuration_id))
+    config.vin = vin
+    db_session.commit()
+
+
+def test_a_pipeline_car_is_found_by_the_whole_vin_only_its_configuration_carries(client, db_session):
+    """KAN-1263: a whole VIN names the Betrieb's configurations carrying it too — in any spelling,
+    never by a fragment (the item holds no VIN for the text match to read)."""
+
+    token = _token()
+    kia = _create(client, db_session, token, "Kia Ceed")
+    _create(client, db_session, token, "VW Golf")
+    _set_configuration_vin(db_session, kia["configurationId"], "KNAFX411BH5123470")
+
+    assert _search(client, token, "KNAFX411BH5123470") == [kia["stockNumber"]]
+    assert _search(client, token, "knafx411b h5123470") == [kia["stockNumber"]]
+    assert _search(client, token, "KNAFX411BH512347") == []
+
+
+def test_another_betriebs_configuration_with_that_vin_finds_nothing_here(client, db_session):
+    mine, theirs = _token(), _token()
+    _create(client, db_session, mine, "VW Golf")
+    other = _create(client, db_session, theirs, "Kia Ceed")
+    _set_configuration_vin(db_session, other["configurationId"], "KNAFX411BH5123471")
+
+    assert _search(client, mine, "KNAFX411BH5123471") == []
+    assert _search(client, theirs, "KNAFX411BH5123471") == [other["stockNumber"]]
+
+
+def test_a_vin_left_on_a_merged_duplicate_finds_the_survivors_stock_car(client, db_session):
+    from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+
+    token = _token()
+    created = _create(client, db_session, token, "Kia Ceed", vin="KNAFX411BH5123472")
+    item = promote_created_item(db_session, stock_item_id=created["id"])
+    duplicate = create_vehicle_mdm(db_session, vin="KNAFX411BH5123473", catalogue_variant_id=None)
+    duplicate.merged_into_vehicle_id = item.vehicle_id
+    db_session.commit()
+
+    assert _search(client, token, "KNAFX411BH5123473") == [created["stockNumber"]]

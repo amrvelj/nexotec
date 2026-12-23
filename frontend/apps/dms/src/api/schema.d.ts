@@ -4636,7 +4636,7 @@ export interface paths {
         put?: never;
         /**
          * Create Stock Item
-         * @description Adds a car to this Betrieb's stock pipeline from the configuration the configurator produced. Every create lands as `lifecycleStatus: pipeline` — a `vin` sent with it is stored on the pipeline item, never put in stock (ADR-103, ADR-116; KAN-554). Booking the purchase (`POST /v1/inventory/stock-items/{id}/purchase`) is the only path to `in_stock`; it uses the stored VIN when the request sends none. Before KAN-554 a create with a `vin` went straight to `in_stock`.
+         * @description Adds a car to this Betrieb's stock pipeline from the configuration the configurator produced. Every create lands as `lifecycleStatus: pipeline` — a `vin` sent with it is stored on the pipeline item, never put in stock (ADR-103, ADR-116; KAN-554). Booking the purchase (`POST /v1/inventory/stock-items/{id}/purchase`) is the only path to `in_stock`; it uses the stored VIN when the request sends none. Before KAN-554 a create with a `vin` went straight to `in_stock`. KAN-1263: a car the Betrieb already holds in stock is refused (409 `vin_already_in_stock`, naming the holder) whatever is sent — without `vin`, the configuration's VIN is the one checked.
          */
         post: operations["create_stock_item_v1_inventory_stock_items_post"];
         delete?: never;
@@ -4657,6 +4657,26 @@ export interface paths {
          * @description KAN-461: the Stock grid's column registry — every field, its type, the conditions `filter` takes on it, whether it sorts, its label key, whether the grid shows it by default and (an enum) its options. The SPA derives its columns, sortability and filter fields from it.
          */
         get: operations["get_stock_item_grid_schema_v1_inventory_stock_items_grid_schema_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/inventory/stock-items/held": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Held Stock Items
+         * @description KAN-1263: the cars of this Betrieb's stock that are the car named — every item that has not left stock counts, pipeline or in stock, bought or not, oldest first. `q` counts only as a whole VIN, Stammnummer (as stored or as `683.535.588`) or Kontrollschild current in the caller's group; `vehicleId` names vehicle-mdm records. A car that is not held — unknown, another Betrieb's, left stock, or named by part of an identifier — is an empty list, never 403 or 404.
+         */
+        get: operations["list_held_stock_items_v1_inventory_stock_items_held_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20841,6 +20861,40 @@ export interface components {
             /** Takenbyname */
             takenByName?: string | null;
         };
+        /** StockHoldingList */
+        StockHoldingList: {
+            /** Items */
+            items: components["schemas"]["StockHoldingRead"][];
+        };
+        /**
+         * StockHoldingRead
+         * @description KAN-1263: a car the Betrieb already holds in stock, named so a screen
+         *     can link to its page. No price, cost or purchase fact.
+         */
+        StockHoldingRead: {
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            lifecycleStatus: components["schemas"]["LifecycleStatus"];
+            /**
+             * Stockitemid
+             * Format: uuid
+             */
+            stockItemId: string;
+            /** Stocknumber */
+            stockNumber: string;
+            /** Vehicleid */
+            vehicleId: string | null;
+            /** Vehiclelabel */
+            vehicleLabel: string;
+            /**
+             * Vin
+             * @description The VIN stored on the stock item; null while only its configuration holds it.
+             */
+            vin: string | null;
+        };
         /**
          * StockItemCondition
          * @enum {string}
@@ -35525,7 +35579,7 @@ export interface operations {
     list_stock_items_v1_inventory_stock_items_get: {
         parameters: {
             query?: {
-                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922). */
+                /** @description Free text over the stock number, the VIN and the car's name; a Stammnummer (as stored or as `683.535.588`) or a Kontrollschild current in the caller's group also finds its car (KAN-922), and so does a whole VIN only the car's configuration or record carries (KAN-1263). */
                 q?: string | null;
                 /** @description KAN-461: one predicate per parameter, `field:operator[:value]`, repeatable (ANDed). Fields, operators and enum values come from `GET /v1/inventory/stock-items/grid-schema`; anything else is 422 (`details.reason`: unknown_field, operator_not_allowed, filter_malformed, invalid_filter_value). `in` and `between` take comma-separated values; dates are YYYY-MM-DD, money CHF with up to two decimals, day counts 0–36500; relative dates resolve in Europe/Zurich. */
                 filter?: string[] | null;
@@ -35645,6 +35699,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GridSchemaRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_held_stock_items_v1_inventory_stock_items_held_get: {
+        parameters: {
+            query?: {
+                /** @description A whole VIN, Stammnummer or Kontrollschild. */
+                q?: string | null;
+                /** @description Vehicle-mdm record ids, repeatable (at most 20). */
+                vehicleId?: string[] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockHoldingList"];
                 };
             };
             /** @description Validation Error */
