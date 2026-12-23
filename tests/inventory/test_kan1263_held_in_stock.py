@@ -1,4 +1,4 @@
-"""KAN-1263 (3/4; Anto's ruling 5, 22.12.2026) — a car already in the Betrieb's stock is answered
+"""KAN-1263 (2/3; Anto's ruling 5, 22.12.2026) — a car already in the Betrieb's stock is answered
 as that car, and is never taken in twice. Every car of the Betrieb that has not left stock counts,
 pipeline or in stock, bought or not. `GET /v1/inventory/stock-items/held` names it by a whole VIN
 (the item's, its record's, or only its configuration's), Stammnummer, current Kontrollschild or
@@ -19,6 +19,7 @@ from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from tests.configuration_test_support import stock_configuration_id
 from tests.plate_support import seed_plate
+from tests.race_support import LOCK_WAIT_SECONDS
 from tests.sales.test_sales_contract_edit import _postgres_only_row_locks
 from tests.stock_support import promote_created_item
 from tests.token_support import dealer_group_of
@@ -277,7 +278,7 @@ def test_a_create_waits_for_another_naming_the_same_car_and_is_then_refused(clie
         time.sleep(0.8)
         blocked_while_held = sender.is_alive()
         holding.commit()
-        sender.join(10)
+        sender.join(LOCK_WAIT_SECONDS)
     finally:
         holding.close()
 

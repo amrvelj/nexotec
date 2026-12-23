@@ -1,4 +1,4 @@
-"""KAN-1263 (3/4) — a whole VIN names its cars for another context's search
+"""KAN-1263 (2/3) — a whole VIN names its cars for another context's search
 (`identifier_targets`, behind `vehicle.public.search_targets` / `vin_targets`): the vehicle-mdm
 record carrying it with its merge survivor (vehicle identity is global), and the CALLER'S
 Betrieb's configurations carrying it — never another Betrieb's, in the same group or not. Ids
