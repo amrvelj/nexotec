@@ -392,6 +392,11 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
     "not_for_listing_by_label": "who chose «Nicht inserieren», on the car page's line only (KAN-1265 PR 6)",
     "location_id": "the location's id; shown by `locationLabel` (KAN-739)",
     "location_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
+    # KAN-1263: the used car's facts are stored and shown on the car page; whether they become list columns is open.
+    "last_mfk_date": "not a list column until the stock list's columns are ruled (KAN-1205)",
+    "previous_owner_count": "not a list column until the stock list's columns are ruled (KAN-1205)",
+    "service_book_complete": "not a list column until the stock list's columns are ruled (KAN-1205)",
+    "internal_note": "not a list column until the stock list's columns are ruled (KAN-1205)",
 }
 
 DEFAULT_STOCK_ITEM_SORT: tuple[tuple[str, str], ...] = (("updatedAt", "desc"),)

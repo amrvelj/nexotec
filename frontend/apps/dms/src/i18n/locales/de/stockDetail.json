@@ -33,6 +33,14 @@
     "fromTradeIn": "aus dem Eintausch",
     "enterOdometer": "Kilometerstand erfassen"
   },
+  "usedCar": {
+    "lastMfk": "Letzte MFK",
+    "previousOwners": "Vorbesitzer",
+    "serviceBook": "Serviceheft lückenlos",
+    "internalNote": "Interne Bemerkung",
+    "previousOwnersInvalid": "Geben Sie die Anzahl Vorbesitzer als ganze Zahl von 0 bis 99 ein.",
+    "internalNoteTooLong": "Die Bemerkung ist zu lang: höchstens {{max, number}} Zeichen."
+  },
   "commercial": {
     "title": "Kommerziell",
     "listPrice": "Listenpreis",

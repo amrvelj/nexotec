@@ -356,6 +356,8 @@ const REASON_KEYS: Record<string, string> = {
       'vehicle_left_stock',
       'vehicle_not_purchased',
       'vin_already_in_stock',
+      // KAN-1263 — «Letzte MFK» is never in the future.
+      'last_mfk_date_in_future',
       'wagenbuch_closed',
       // KAN-204 — Locations and the holiday calendars.
       'bank_account_used_by_location',

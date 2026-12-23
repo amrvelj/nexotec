@@ -5,7 +5,7 @@ no FK) and the name as it stood. Every existing car is unmarked (all null),
 so nothing is backfilled and it renders under `--sql` too.
 
 Revision ID: eb52bba82151
-Revises: 9b1e4d7c2a60
+Revises: f2088f02a944
 Create Date: 2026-12-22 13:20:03.244515
 
 """
@@ -19,7 +19,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "eb52bba82151"
-down_revision: str | Sequence[str] | None = "9b1e4d7c2a60"
+down_revision: str | Sequence[str] | None = "f2088f02a944"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

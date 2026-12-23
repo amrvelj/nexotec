@@ -1,0 +1,18 @@
+import type { QueryClient } from '@tanstack/react-query'
+import type { StockItemRead } from '../../../../api/types'
+
+/**
+ * KAN-1311 — what follows every write of a stock car the detail answers with
+ * the car: its cache takes the answer, and every read worked out from the car
+ * is read again. The listing checks of «Nicht publiziert» and of the
+ * Publikation tab (`…/publishing/<channel>`, `…/website-listing`) are the
+ * server's judgement of the car's price, mileage, colour, purchase and photos;
+ * before this, only «Einkauf stornieren» re-read them, so after «Einkauf
+ * erfassen» or «Verkaufspreis speichern» the chip still read «✗ Verkaufspreis»
+ * while the open-points count, worked out from the car itself, went down.
+ */
+export function stockItemWritten(queryClient: QueryClient, updated: StockItemRead): void {
+  queryClient.setQueryData(['stock-item', updated.id], updated)
+  void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'publishing'] })
+  void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'website-listing'] })
+}

@@ -7,6 +7,7 @@ import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatDate, formatDateOnly, formatStammnummer } from '../../../../utils/format'
+import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import { vehiclePartyRefusalMessage } from '../../../../shared/partyAllocationRefusal'
 import { isPlannedNeverStarted, isUpcoming } from '../../../../shared/partyPeriod'
 import { ContactDetailContent } from '../../../contact'
@@ -240,6 +241,7 @@ export function IdentityTab({
             emptyLabel={t('common.notSet')}
             editLabel={t('common.editField', { field: t('vehicleDetail.identity.firstRegistrationDate') })}
             onSave={(v) => onSaveField({ firstRegistrationDate: v || null })}
+            renderEditor={inlineDateEditor(t('vehicleDetail.identity.firstRegistrationDate'))}
             describeError={describeError}
             isConflict={isStaleVersion}
             onReload={onReload}

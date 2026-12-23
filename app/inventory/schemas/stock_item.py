@@ -20,7 +20,7 @@ import uuid
 from decimal import Decimal
 from typing import Annotated, Any
 
-from pydantic import Field, ValidationInfo, computed_field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, ValidationInfo, computed_field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 from pydantic_core import PydanticCustomError
 
@@ -35,6 +35,38 @@ from app.inventory.models.stock_item import (
     condition_change_targets,
 )
 
+# KAN-1263 (Anto, 22.12.2026) — the used car's facts a Betrieb keeps on its stock item: «Letzte
+# MFK», «Vorbesitzer», «Serviceheft lückenlos» and «Interne Bemerkung». One declaration for the
+# create and the PATCH, so the two cannot drift. That the MFK date is not in the future needs
+# the Swiss day and is the service's check (`services/stock_item.py::refuse_last_mfk_in_future`).
+INTERNAL_NOTE_LENGTH = 1000
+PREVIOUS_OWNER_MAXIMUM = 99
+
+
+def _trimmed_or_none(value: Any) -> Any:
+    # A note of spaces is no note: trimmed, and empty stored as null.
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
+PreviousOwnerCount = Annotated[int, Field(ge=0, le=PREVIOUS_OWNER_MAXIMUM)]
+InternalNote = Annotated[
+    Annotated[str, Field(max_length=INTERNAL_NOTE_LENGTH)] | None, BeforeValidator(_trimmed_or_none)
+]
+
+_LAST_MFK_DATE = (
+    "KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss "
+    "day decides): 422 `last_mfk_date_in_future`. Null when not recorded."
+)
+_PREVIOUS_OWNER_COUNT = "KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded."
+_SERVICE_BOOK_COMPLETE = "KAN-1263 «Serviceheft lückenlos»: true, false, or null when it is not known."
+_INTERNAL_NOTE = (
+    f"KAN-1263 «Interne Bemerkung»: the business's own note on the car, at most {INTERNAL_NOTE_LENGTH} characters, "
+    "trimmed; an empty one is stored as null. Private to the business: on no group read, listing, website or "
+    "marketplace."
+)
+
 
 class StockItemCreate(CamelModel):
     vehicle_label: str
@@ -44,6 +76,10 @@ class StockItemCreate(CamelModel):
     list_price: DecimalStr | None = None
     effective_price: DecimalStr | None = None
     first_registration_date: dt.date | None = None
+    last_mfk_date: dt.date | None = Field(default=None, description=_LAST_MFK_DATE)
+    previous_owner_count: PreviousOwnerCount | None = Field(default=None, description=_PREVIOUS_OWNER_COUNT)
+    service_book_complete: bool | None = Field(default=None, description=_SERVICE_BOOK_COMPLETE)
+    internal_note: InternalNote = Field(default=None, description=_INTERNAL_NOTE)
     # KAN-244 (Anto, option C): with a VIN, a vehicleId the client sends is
     # ignored, not refused, so a client that sends one today keeps working;
     # since KAN-554 (option A) the item's vehicle is resolved from the VIN
@@ -157,6 +193,10 @@ class StockItemUpdate(CamelModel):
     list_price: DecimalStr | None = None
     effective_price: DecimalStr | None = None
     first_registration_date: dt.date | None = None
+    last_mfk_date: dt.date | None = Field(default=None, description=_LAST_MFK_DATE)
+    previous_owner_count: PreviousOwnerCount | None = Field(default=None, description=_PREVIOUS_OWNER_COUNT)
+    service_book_complete: bool | None = Field(default=None, description=_SERVICE_BOOK_COMPLETE)
+    internal_note: InternalNote = Field(default=None, description=_INTERNAL_NOTE)
 
     @field_validator("vehicle_label", "condition")
     @classmethod
@@ -214,6 +254,11 @@ class StockItemRead(CamelModel):
     list_price: Decimal | None
     effective_price: Decimal | None
     first_registration_date: dt.date | None
+    # KAN-1263: the used car's facts, the Betrieb's own (not on the group read, ADR-055).
+    last_mfk_date: dt.date | None = Field(default=None, description=_LAST_MFK_DATE)
+    previous_owner_count: int | None = Field(default=None, description=_PREVIOUS_OWNER_COUNT)
+    service_book_complete: bool | None = Field(default=None, description=_SERVICE_BOOK_COMPLETE)
+    internal_note: str | None = Field(default=None, description=_INTERNAL_NOTE)
     pipeline_ref: str | None
     configuration_id: uuid.UUID | None = None
     configuration_label: str | None = None

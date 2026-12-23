@@ -6,6 +6,7 @@ import { ConfiguratorOverlay, HostCommitError } from '../../../vehicle'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import type { ConfigurationRead, StockItemConfigurationAttach, StockItemRead } from '../../../../api/types'
+import { stockItemWritten } from './stockItemWritten'
 
 /** KAN-571: the button's flow as a hook, so the stock row menu's
  * «Konfiguration zuordnen» opens the very same configurator. */
@@ -29,7 +30,7 @@ export function useAttachConfiguration(item: StockItemRead): () => void {
     }
     idempotency.renew()
     overlay.pop()
-    queryClient.setQueryData(['stock-item', item.id], updated)
+    stockItemWritten(queryClient, updated)
   }
 
   return () => {
