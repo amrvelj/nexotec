@@ -86,8 +86,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   Every filter is a chip (FR-UI-06).
 - **ADR-102 — a grid shows only the filters it applies:** it narrows what it reads (URL, saved
   view) with the kit's `offeredPredicates` — an unoffered field or condition is neither sent nor
-  shown, quietly; a view so narrowed shows the unsaved-changes dot and no tick (the grid passes
-  `narrowPredicates`). **A field holds one filter**, ranges included (the builder replaces it,
+  shown; a view so narrowed shows the unsaved-changes dot, no tick
+  (`narrowPredicates`); toolbar: no tab (ADR-404). **A field holds one filter**, ranges included (the builder replaces it,
   offers no «duplicate»; a link or view with two keeps the first). A field offers only the
   conditions its endpoint applies exactly: inclusive `…Min`/`…Max` are «mindestens»/«höchstens», a
   select's «ist nicht» is its endpoint's exclusion, the catalogue's coded fields offer «ist» only

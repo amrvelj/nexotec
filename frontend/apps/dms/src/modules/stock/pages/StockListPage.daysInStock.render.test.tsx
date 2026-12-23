@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
 import { screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
@@ -41,9 +40,8 @@ describe('StockListPage — «Standtage» (KAN-926)', () => {
     renderWithProviders(<StockListPage />, { route: '/stock' })
     await screen.findByText('ST-0926')
 
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    // KAN-1205 (Anto, 22.12.2026): «Standtage» is in the default set now.
     const label = i18n.t('stockList.columns.daysInStock')
-    await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(`^${label}$`, 'i') }))
 
     const header = await screen.findByRole('columnheader', { name: new RegExp(label) })
     expect(header).toBeInTheDocument()

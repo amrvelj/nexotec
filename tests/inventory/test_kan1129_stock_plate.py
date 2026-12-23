@@ -179,13 +179,14 @@ def test_a_plate_sort_with_no_plate_in_the_list_pages_all_cars(client, db_sessio
     assert sorted(seen) == sorted(ids)
 
 
-def test_the_schema_serves_the_plate_as_a_default_column_that_sorts_and_filters(client, stock):
+def test_the_schema_serves_the_plate_as_a_column_that_sorts_and_filters(client, stock):
     group, own, _cars, _theirs = stock
 
     fields = {f["field"]: f for f in client.get(f"{LIST}/grid-schema", headers=_headers(group, own)).json()["fields"]}
 
     assert fields["plate"]["type"] == "text"
-    assert fields["plate"]["sortable"] is True and fields["plate"]["defaultVisible"] is True
+    # KAN-1205: no longer in the default set; the list shows it by itself as the width allows.
+    assert fields["plate"]["sortable"] is True and fields["plate"]["defaultVisible"] is False
     assert fields["plate"]["labelKey"] == "stockList.columns.plate"
     assert set(fields["plate"]["operators"]) == {"contains", "equals", "notEquals"}
 

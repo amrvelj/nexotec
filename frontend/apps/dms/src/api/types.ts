@@ -10,10 +10,8 @@ import type { components } from './schema'
 
 type Schemas = components['schemas']
 
-// ============================================================================
-// GENERATED — one backend OpenAPI schema, same name on both sides.
-// ============================================================================
-
+// =====================================================================// GENERATED — one backend OpenAPI schema, same name on both sides.
+// =====================================================================
 // Auth / User
 export type AccessRole = Schemas['AccessRole']
 export type UserStatus = Schemas['UserStatus']
@@ -369,6 +367,8 @@ export type GroupStockDealershipRead = Schemas['GroupStockDealershipRead']
 export type GroupStockDealershipList = Schemas['GroupStockDealershipList']
 export type StockItemPage = Schemas['StockItemPage']
 export type StockHoldingList = Schemas['StockHoldingList']
+// KAN-1205: the key figures above the stock list.
+export type StockFiguresRead = Schemas['StockFiguresRead']
 // KAN-461: a list endpoint's served column registry (app.core.list_query).
 export type GridSchemaRead = Schemas['GridSchemaRead']
 export type GridField = Schemas['GridField']
@@ -445,14 +445,12 @@ export type AddressWindow = Schemas['AddressWindow']
 export type FooterColumn = Schemas['FooterColumn']
 export type LocationLogoRead = Schemas['LocationLogoRead']
 
-// ============================================================================
-// RENAMED — same backend schema, different name on the frontend. Python
+// =====================================================================// RENAMED — same backend schema, different name on the frontend. Python
 // class names are scoped per module; OpenAPI's components.schemas is one
 // flat namespace, and the frontend has historically added a context prefix
 // (Sales/Integration/Stock) for its own readability that the backend's bare
 // class name doesn't carry. Verified against the live schema, not guessed.
-// ============================================================================
-
+// =====================================================================
 export type ContactCreateInput = Schemas['ContactCreate']
 export type ContactUpdateInput = Schemas['ContactUpdate']
 
@@ -496,8 +494,7 @@ export type IntegrationUsageRead = Schemas['UsageRead']
 // FastAPI published a module-qualified key instead.
 export type VehicleStatus = Schemas['VehicleStatus']
 
-// ============================================================================
-// NARROWED — the backend field is a computed Python property typed `str`
+// =====================================================================// NARROWED — the backend field is a computed Python property typed `str`
 // (not an enum.Enum column), so the published schema widens it to a plain
 // string. These overrides restore the literal union every consumer already
 // relies on. NOT covered by the CI drift guard: if the backend's actual set
@@ -510,8 +507,7 @@ export type VehicleStatus = Schemas['VehicleStatus']
 // type doesn't retroactively narrow every place that embeds it. Overriding
 // `items` here once means every list-fetching call site gets the narrowed
 // element type for free, instead of an `as` cast repeated at each call site.
-// ============================================================================
-
+// =====================================================================
 export type SalesOfferRead = Omit<Schemas['OfferRead'], 'vehicleSource' | 'discountType'> & {
   vehicleSource: 'stock' | 'manual' | null
   discountType: 'percent' | 'amount' | null
@@ -557,10 +553,8 @@ export type ContactDuplicateCandidateList = Omit<Schemas['ContactDuplicateCandid
   items: ContactDuplicateCandidate[]
 }
 
-// ============================================================================
-// FRONTEND-ONLY — no backend OpenAPI schema exists to derive these from.
-// ============================================================================
-
+// =====================================================================// FRONTEND-ONLY — no backend OpenAPI schema exists to derive these from.
+// =====================================================================
 // Mirrors app/core/errors.py's error taxonomy (400/401/403/404/409/422, one
 // body shape). register_error_handlers responds via exception handlers, not
 // a declared response_model, so FastAPI never registers this in

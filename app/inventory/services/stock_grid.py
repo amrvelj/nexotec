@@ -69,7 +69,7 @@ from app.vehicle.public import current_plates
 _L = "stockList.columns."
 
 
-def _on_lot_for_at_least(days: int, now: dt.datetime) -> ColumnElement[bool]:
+def on_lot_for_at_least(days: int, now: dt.datetime) -> ColumnElement[bool]:
     """`compute_days_in_stock(item) >= days` for the cars this list holds —
     never one that left stock (`left_stock_at` is excluded below), so the
     count runs to today: the car came in at least `days` whole days ago.
@@ -82,8 +82,8 @@ def _bucket_clause(bucket: str, now: dt.datetime) -> ColumnElement[bool]:
     """The days on the lot `compute_ageing_bucket` reads as `bucket`:
     ≤ 60 green, ≤ 120 amber, else red."""
 
-    past_green = _on_lot_for_at_least(AGEING_GREEN_MAX_DAYS + 1, now)
-    past_amber = _on_lot_for_at_least(AGEING_AMBER_MAX_DAYS + 1, now)
+    past_green = on_lot_for_at_least(AGEING_GREEN_MAX_DAYS + 1, now)
+    past_amber = on_lot_for_at_least(AGEING_AMBER_MAX_DAYS + 1, now)
     if bucket == AgeingBucket.GREEN.value:
         return and_(StockItem.in_stock_at.is_not(None), ~past_green)
     if bucket == AgeingBucket.AMBER.value:
@@ -120,14 +120,14 @@ def _days_in_stock_filter(operator: str, value: Any) -> ColumnElement[bool]:
     def at_least(days: int) -> ColumnElement[bool]:
         if days <= 0:
             return on_lot
-        return _on_lot_for_at_least(min(days, _MAX_FILTER_DAYS + 1), now)
+        return on_lot_for_at_least(min(days, _MAX_FILTER_DAYS + 1), now)
 
     def at_most(days: int) -> ColumnElement[bool]:
         if days < 0:
             return false()
         if days >= _MAX_FILTER_DAYS:
             return on_lot
-        return and_(on_lot, ~_on_lot_for_at_least(days + 1, now))
+        return and_(on_lot, ~on_lot_for_at_least(days + 1, now))
 
     if operator == "between":
         low, high = value
@@ -246,7 +246,12 @@ def _unbound_plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
 
 
 STOCK_ITEM_COLUMNS: Registry = (
-    # The documented default-visible set (StockListPage, ADR-060).
+    # The documented default-visible set (StockListPage, ADR-060), decided by Anto in the attended
+    # session of 22.12.2026 (KAN-1205): the car's facts, then availability, then money —
+    # Lagernr., Fahrzeug, Zustand, Erstinverkehrsetzung, Kilometerstand, Aussenfarbe, Lagerstatus,
+    # Reservation, Standort, Standtage, Effektivpreis (Treibstoff, Getriebe and PS join when they
+    # are stock columns). Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis and Kontrollschild
+    # show by themselves as the width allows (the list's `meta.auto`).
     ColumnSpec("stockNumber", StockItem.stock_number, "text", _L + "stockNumber", default_visible=True),
     ColumnSpec("vehicleLabel", StockItem.vehicle_label, "text", _L + "vehicle", default_visible=True),
     ColumnSpec(
@@ -278,7 +283,8 @@ STOCK_ITEM_COLUMNS: Registry = (
     ),
     ColumnSpec("odometerKm", StockItem.odometer_km, "number", _L + "odometerKm", default_visible=True),
     ColumnSpec("effectivePrice", StockItem.effective_price, "money", _L + "effectivePrice", default_visible=True),
-    ColumnSpec("updatedAt", StockItem.updated_at, "datetime", _L + "changed", default_visible=True),
+    # KAN-1205 (Anto, 22.12.2026, attended session): «Geändert» leaves the default set.
+    ColumnSpec("updatedAt", StockItem.updated_at, "datetime", _L + "changed"),
     # KAN-739 (Anto, 2026-11-15): «Standort» joins the documented default-visible
     # set — the location's name, rule 2's copy beside `location_id`.
     ColumnSpec("locationLabel", StockItem.location_label, "text", _L + "location", default_visible=True),
@@ -286,7 +292,8 @@ STOCK_ITEM_COLUMNS: Registry = (
     # information»): the car's current Kontrollschild, as on the Vehicles grid. Bound to the caller's
     # group per request (`stock_item_columns`); this entry is the schema's.
     ColumnSpec(
-        "plate", None, "text", _L + "plate", default_visible=True,
+        # KAN-1205: the list shows it by itself as the width allows (its `meta.auto`), last of those.
+        "plate", None, "text", _L + "plate",
         sort_column=StockItem.grid_plate, filter_builder=_unbound_plate_filter,  # type: ignore[attr-defined]
     ),
     # Every other persisted field, one click away.
@@ -313,6 +320,7 @@ STOCK_ITEM_COLUMNS: Registry = (
         None,
         "number",
         _L + "daysInStock",
+        default_visible=True,
         sort_column=StockItem.in_stock_at,
         sort_inverted=True,
         filter_builder=_days_in_stock_filter,
@@ -336,9 +344,15 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("pipelineRef", StockItem.pipeline_ref, "text", _L + "pipelineRef"),
     ColumnSpec("configurationLabel", StockItem.configuration_label, "text", _L + "configuration"),
     # KAN-461: the persisted fields the grid did not offer yet.
-    ColumnSpec("exteriorColour", StockItem.exterior_colour, "text", _L + "exteriorColour"),
+    ColumnSpec("exteriorColour", StockItem.exterior_colour, "text", _L + "exteriorColour", default_visible=True),
     ColumnSpec("bodyStyle", StockItem.body_style, "text", _L + "bodyStyle"),
-    ColumnSpec("firstRegistrationDate", StockItem.first_registration_date, "date", _L + "firstRegistrationDate"),
+    ColumnSpec(
+        "firstRegistrationDate",
+        StockItem.first_registration_date,
+        "date",
+        _L + "firstRegistrationDate",
+        default_visible=True,
+    ),
     ColumnSpec("inStockAt", StockItem.in_stock_at, "datetime", _L + "inStockAt"),
     ColumnSpec("tradeInVin", StockItem.trade_in_vin, "text", _L + "tradeInVin"),
     ColumnSpec("tradeInSignedAt", StockItem.trade_in_signed_at, "datetime", _L + "tradeInSignedAt"),
@@ -365,6 +379,12 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("valuationRefValuedAt", StockItem.valuation_ref_valued_at, "datetime", _L + "valuationRefValuedAt"),
     ColumnSpec("valuationRefSource", StockItem.valuation_ref_source, "text", _L + "valuationRefSource"),
     ColumnSpec("createdAt", StockItem.created_at, "datetime", _L + "createdAt"),
+    # KAN-1263's used-car facts: columns hidden by default, as every stored field not in Anto's set
+    # (KAN-1205; ADR-060). The Betrieb's own list only: the group read does not carry them.
+    ColumnSpec("lastMfkDate", StockItem.last_mfk_date, "date", _L + "lastMfkDate"),
+    ColumnSpec("previousOwnerCount", StockItem.previous_owner_count, "number", _L + "previousOwnerCount"),
+    ColumnSpec("serviceBookComplete", StockItem.service_book_complete, "boolean", _L + "serviceBookComplete"),
+    ColumnSpec("internalNote", StockItem.internal_note, "text", _L + "internalNote"),
 )
 
 # Each persisted column that is not a grid column, and why (ADR-060: a
@@ -392,11 +412,6 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
     "not_for_listing_by_label": "who chose «Nicht inserieren», on the car page's line only (KAN-1265 PR 6)",
     "location_id": "the location's id; shown by `locationLabel` (KAN-739)",
     "location_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
-    # KAN-1263: the used car's facts are stored and shown on the car page; whether they become list columns is open.
-    "last_mfk_date": "not a list column until the stock list's columns are ruled (KAN-1205)",
-    "previous_owner_count": "not a list column until the stock list's columns are ruled (KAN-1205)",
-    "service_book_complete": "not a list column until the stock list's columns are ruled (KAN-1205)",
-    "internal_note": "not a list column until the stock list's columns are ruled (KAN-1205)",
 }
 
 DEFAULT_STOCK_ITEM_SORT: tuple[tuple[str, str], ...] = (("updatedAt", "desc"),)
