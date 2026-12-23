@@ -51,6 +51,9 @@ export interface ProcessMainAction {
   /** `null` once nothing stands in the way; else what is in the way, in words (no `ready` flag
    * beside them, so «not ready» cannot be written without words). */
   notReady: ProcessNotReady | null;
+  /** KAN-1263: what the bar says in grey once nothing stands in the way («Alles da. Einkauf und
+   * Verkaufspreis kommen später.»), where the words are while not ready. Most processes say nothing. */
+  readyWords?: ProcessWords;
   onClick: () => void;
   /** Called instead of `onClick` while not ready: scroll or focus to what is missing
    * (ADR-378 (2): «goes there» — required, so no process forgets it). */
@@ -116,6 +119,7 @@ export function StickyActionFooter({ exitAction, backAction, nextAction, mainAct
   const [announced, setAnnounced] = useState(0);
   const notReady = mainAction?.notReady ?? null;
   const shownAsAlert = announced > 0 && notReady !== null;
+  const readyWords = notReady === null ? (mainAction?.readyWords ?? null) : null;
 
   const pressMain = () => {
     if (!mainAction) return;
@@ -154,14 +158,14 @@ export function StickyActionFooter({ exitAction, backAction, nextAction, mainAct
         role={shownAsAlert ? "alert" : undefined}
         style={{
           // With words it claims a line of its own on a narrow window; without, it only fills.
-          flex: notReady !== null ? "1 1 12rem" : "1 1 0",
+          flex: notReady !== null || readyWords !== null ? "1 1 12rem" : "1 1 0",
           minWidth: 0,
           fontSize: typography.body.size,
           color: shownAsAlert ? semantic.destructive.text : slate[5],
           fontWeight: shownAsAlert ? 600 : undefined,
         }}
       >
-        {notReady !== null && (shownAsAlert ? (notReady.pressedWords ?? notReady.words) : notReady.words)}
+        {notReady !== null ? (shownAsAlert ? (notReady.pressedWords ?? notReady.words) : notReady.words) : readyWords}
       </span>
       <span
         data-process-actions=""

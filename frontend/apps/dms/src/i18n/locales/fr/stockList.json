@@ -67,7 +67,7 @@
     "own": "Stock propre",
     "group": "Stock du groupe"
   },
-  "addToPipelineError": "Le véhicule n'a pas pu être ajouté au pipeline.",
+  "addToPipelineError": "Le véhicule n'a pas pu être ajouté au stock.",
   "views": {
     "all": "Tous",
     "purchaseOpen": "Achat ouvert",

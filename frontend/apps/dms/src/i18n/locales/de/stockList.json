@@ -67,7 +67,7 @@
     "own": "Eigener Bestand",
     "group": "Gruppenbestand"
   },
-  "addToPipelineError": "Das Fahrzeug konnte nicht in die Pipeline aufgenommen werden.",
+  "addToPipelineError": "Das Fahrzeug konnte nicht ins Lager aufgenommen werden.",
   "views": {
     "all": "Alle",
     "purchaseOpen": "Einkauf offen",
