@@ -1,6 +1,6 @@
 // KAN-1263 (Anto's rulings of 22.12.2026): the facts a used car is sold with — «Letzte MFK»,
 // «Vorbesitzer», «Serviceheft lückenlos» — and the car's «Interne Bemerkung», shown on the car
-// page and corrected in place. The first three exist only for a car that is not factory-new
+// page and corrected in place. The first three exist only for an Occasion (condition `used`; Anto, 23.12.2026)
 // (Occasion, Vorführwagen, Tageszulassung): a new car has had no MFK, no previous owner and no
 // service book, so they are neither shown nor editable there. The remark is every car's.
 //
@@ -41,7 +41,7 @@ interface UsedCarFactsInput {
 }
 
 interface UsedCarFacts {
-  /** The cells that join the Details tab's spec grid; none for a factory-new car. */
+  /** The cells that join the Details tab's spec grid; none unless the car is an Occasion. */
   items: SpecGridItem[]
   /** «Interne Bemerkung», the section's own last block, for every car. */
   internalNote: ReactNode
@@ -76,7 +76,7 @@ export function useUsedCarFacts({ item, locale, canEdit, onSaveField, onReload }
   const note = item.internalNote ?? null
 
   const items: SpecGridItem[] =
-    item.condition === 'new'
+    item.condition !== 'used'
       ? []
       : [
           {

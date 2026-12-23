@@ -62,8 +62,8 @@ _LAST_MFK_DATE = (
 _PREVIOUS_OWNER_COUNT = "KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded."
 _SERVICE_BOOK_COMPLETE = "KAN-1263 «Serviceheft lückenlos»: true, false, or null when it is not known."
 _INTERNAL_NOTE = (
-    f"KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most {INTERNAL_NOTE_LENGTH} characters, "
-    "trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or "
+    f"KAN-1263 «Interne Bemerkung»: the business's own note on the car, at most {INTERNAL_NOTE_LENGTH} characters, "
+    "trimmed; an empty one is stored as null. Private to the business: on no group read, listing, website or "
     "marketplace."
 )
 

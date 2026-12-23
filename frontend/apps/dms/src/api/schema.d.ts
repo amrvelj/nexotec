@@ -18728,7 +18728,7 @@ export interface components {
             inStockAt: string | null;
             /**
              * Internalnote
-             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             * @description KAN-1263 «Interne Bemerkung»: the business's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the business: on no group read, listing, website or marketplace.
              */
             internalNote?: string | null;
             /** Isinvoiceable */
@@ -20867,7 +20867,7 @@ export interface components {
             firstRegistrationDate?: string | null;
             /**
              * Internalnote
-             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             * @description KAN-1263 «Interne Bemerkung»: the business's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the business: on no group read, listing, website or marketplace.
              */
             internalNote?: string | null;
             /**
@@ -21042,7 +21042,7 @@ export interface components {
             inStockAt: string | null;
             /**
              * Internalnote
-             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             * @description KAN-1263 «Interne Bemerkung»: the business's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the business: on no group read, listing, website or marketplace.
              */
             internalNote?: string | null;
             /** Isinvoiceable */
@@ -21182,7 +21182,7 @@ export interface components {
             firstRegistrationDate?: string | null;
             /**
              * Internalnote
-             * @description KAN-1263 «Interne Bemerkung»: the Betrieb's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the Betrieb: on no group read, listing, website or marketplace.
+             * @description KAN-1263 «Interne Bemerkung»: the business's own note on the car, at most 1000 characters, trimmed; an empty one is stored as null. Private to the business: on no group read, listing, website or marketplace.
              */
             internalNote?: string | null;
             /**

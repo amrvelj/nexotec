@@ -213,7 +213,7 @@ export function DetailsTab({
     retry: false,
   })
   const shownVin = item.vin ?? item.tradeInVin ?? null
-  // KAN-1263: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» (never for a factory-new car)
+  // KAN-1263: «Letzte MFK», «Vorbesitzer», «Serviceheft lückenlos» (for an Occasion only)
   // and the «Interne Bemerkung» of every car.
   const usedCarFacts = useUsedCarFacts({ item, locale, canEdit: canEditStockItem, onSaveField, onReload })
   const isTradeIn = isTradeInStockItem(item)

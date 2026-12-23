@@ -160,11 +160,15 @@ describe("StockDetailPage — the used car's facts (KAN-1263)", () => {
     }
   })
 
-  it.each(['demo', 'tagesz'] as const)('a %s car is not factory-new: it has the three facts', async (condition) => {
+  // Anto, 23.12.2026: the three facts are an Occasion's; a demo car and a day registration have the note only.
+  it.each(['demo', 'tagesz'] as const)('a %s car is no Occasion: the note, none of the three facts', async (condition) => {
     install({ ...USED, condition })
     renderPage()
     await note()
-    for (const label of USED_CAR_FACTS) expect(screen.getByRole('button', { name: edit(label) })).toBeInTheDocument()
+    for (const label of USED_CAR_FACTS) {
+      expect(screen.queryByText(label)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: edit(label) })).not.toBeInTheDocument()
+    }
   })
 
   it('a corrected MFK date goes as the stock PATCH with If-Match', async () => {
