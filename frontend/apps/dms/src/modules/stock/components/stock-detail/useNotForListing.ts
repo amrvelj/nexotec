@@ -27,6 +27,8 @@ export function useNotForListing(item: StockItemRead) {
     setPending(true)
     try {
       queryClient.setQueryData(['stock-item', item.id], await write())
+      // KAN-1265 PR 7: the choice and its «Rückgängig» are entries of the car's «Verlauf».
+      void queryClient.invalidateQueries({ queryKey: ['stock-item', item.id, 'history'] })
     } catch (err) {
       setRefusal(err)
     } finally {

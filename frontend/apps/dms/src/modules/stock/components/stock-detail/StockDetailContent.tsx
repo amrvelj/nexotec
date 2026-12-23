@@ -17,6 +17,7 @@ import { CarHero } from './CarHero'
 import { CarBadges } from './CarBadges'
 import { CarOpenPoints } from './CarOpenPoints'
 import { CarPriceInPlace } from './CarPriceInPlace'
+import { CarHistory } from './CarHistory'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
@@ -438,6 +439,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           onRequestedActionHandled={() => setDetailsAction(null)}
         />
       )}
+      {/* KAN-1265 PR 7: the «Verlauf», the Details tab's last block — also for a car that left stock,
+          never under the present overlay. */}
+      {activeTab === 'details' && !presenting && <CarHistory stockItemId={item.id} locale={locale} />}
       <ChangeConditionDialog
         opened={conditionOpen}
         onClose={() => setConditionOpen(false)}

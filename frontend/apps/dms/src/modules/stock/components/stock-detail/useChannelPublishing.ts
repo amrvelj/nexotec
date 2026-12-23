@@ -25,6 +25,8 @@ export function useChannelPublishing(stockItemId: string) {
     void invalidate(channel)
     // KAN-1265 PR 6: publishing withdraws «Nicht inserieren» on the server: read the car again.
     void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
+    // KAN-1265 PR 7: and the clearing is an entry of the car's «Verlauf».
+    void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'history'] })
   }
 
   const unpublish = async (channel: MarketplaceChannel) => {
