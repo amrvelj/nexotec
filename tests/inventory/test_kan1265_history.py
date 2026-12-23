@@ -1,0 +1,326 @@
+"""KAN-1265 PR 7: the car page's «Verlauf» — `GET /v1/inventory/stock-items/{id}/history`, read
+from what Stock records today: the car's own creation stamp (the intake) and Stock's own audit
+rows of the car. Over HTTP, on Postgres.
+
+- Every entry, oldest first; the intake first, then the audited writes PR 7 shows: the purchase
+  booking, its storno, a condition change and «Nicht inserieren» marked, undone or cleared by a
+  publish. Every other audited action is left out (PR 8 adds more).
+- Who: the user's name resolved on read (never stored); none for a write without a user (the
+  client says «System»), none for an id naming nobody here (the client says «Unbekannter Benutzer»).
+- The booking names the supplier as Stock holds it now (Anto, 23.12.2026: an erasure there removes
+  it here) and its cost basis — price + Nebenkosten − fiktiver Vorsteuerabzug (ADR-254) — never the
+  price itself; the cost basis is null for a reader of Bestand or Verkauf «ohne Preise» (Anto: the
+  entry stays, its figure left out).
+- The stock router's gates: another Betrieb's car 404, the technician 403, an unlicensed Betrieb 404.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from decimal import Decimal
+
+from sqlalchemy.orm import sessionmaker
+
+from app.core.audit import record_audit_event
+from app.core.auth import AccessRole, create_access_token
+from app.core.permissions import ModuleCode
+from app.inventory.models.stock_item import StockItem, StockItemCondition
+from app.inventory.models.stock_item_publishing import MarketplaceChannel
+from app.inventory.schemas.purchase import PurchaseStornoRequest, RecordPurchaseRequest
+from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.not_for_listing import clear_by_publishing, mark_not_for_listing, undo_not_for_listing
+from app.inventory.services.purchase import record_purchase, storno_purchase
+from app.inventory.services.stock_item import create_stock_item
+from app.inventory.services.stock_item_condition import change_condition
+from app.platform.organisation.models.dealership import Dealership
+from tests.identapi_support import make_user
+from tests.membership_support import bearer
+from tests.platform.test_kan872_role_read_access import _betrieb, _manager, _set
+from tests.stock_support import supplier_contact
+from tests.token_support import dealer_group_of
+from tests.vin_support import unique_vin
+
+I, F, T = AccessRole.INVENTORY, AccessRole.FINANCE, AccessRole.TECHNICIAN
+
+
+def _session(engine):
+    return sessionmaker(bind=engine, expire_on_commit=False)()
+
+
+def _headers(engine, dealership_id: str, *roles: AccessRole, user_id: uuid.UUID | None = None, entitlements=None):
+    session = _session(engine)
+    try:
+        version = session.get(Dealership, uuid.UUID(dealership_id)).entitlements_version
+    finally:
+        session.close()
+    tok = create_access_token(
+        user_id=user_id or uuid.uuid4(),
+        tenant_id=uuid.UUID(dealership_id),
+        group_id=dealer_group_of(dealership_id),
+        roles=frozenset(roles or (I,)),
+        is_dealer_manager=False,
+        entitlements=entitlements if entitlements is not None else {m.value for m in ModuleCode},
+        entitlements_version=version,
+    )
+    return bearer(tok)
+
+
+def _garage(client, engine, name: str = "Garage Lesen AG") -> str:
+    """A Betrieb licensed for every module, at 8.1 % VAT (the fiktiver Vorsteuerabzug needs the rate)."""
+
+    dealership_id = _betrieb(client, engine, name=name)
+    session = _session(engine)
+    try:
+        session.get(Dealership, uuid.UUID(dealership_id)).vat_rate = Decimal("8.10")
+        session.commit()
+    finally:
+        session.close()
+    return dealership_id
+
+
+def _user(engine, dealership_id: str, first: str, last: str) -> uuid.UUID:
+    session = _session(engine)
+    try:
+        return make_user(
+            session, tenant_id=uuid.UUID(dealership_id), first_name=first, last_name=last,
+            email=f"{first.lower()}.{uuid.uuid4().hex[:6]}@example.test",
+        ).id
+    finally:
+        session.close()
+
+
+def _in_session(engine, work):
+    session = _session(engine)
+    try:
+        return work(session)
+    finally:
+        session.close()
+
+
+def _car(engine, dealership_id: str, *, actor_id: uuid.UUID | None, condition=StockItemCondition.USED) -> uuid.UUID:
+    def work(session):
+        item = create_stock_item(
+            session, tenant_id=uuid.UUID(dealership_id),
+            data=StockItemCreate(vehicle_label="Škoda Kodiaq", condition=condition, vin=unique_vin()),
+            actor_id=actor_id,
+        )
+        return item.id
+
+    return _in_session(engine, work)
+
+
+def _buy(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, supplier: str = "Auto Zentrum Aarau AG") -> None:
+    def work(session):
+        item = session.get(StockItem, item_id)
+        record_purchase(
+            session,
+            item=item,
+            data=RecordPurchaseRequest(
+                supplier_contact_id=supplier_contact(session, tenant_id=item.tenant_id, name=supplier),
+                supplier_is_vat_registered=False,
+                purchase_price=Decimal("20000.00"),
+                purchase_date=dt.date(2026, 11, 2),
+                additional_costs=Decimal("650.00"),
+            ),
+            actor_id=actor_id,
+        )
+
+    _in_session(engine, work)
+
+
+def _history(client, headers, item_id) -> list[dict]:
+    response = client.get(f"/v1/inventory/stock-items/{item_id}/history", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()["items"]
+
+
+def _kinds(entries: list[dict]) -> list[str]:
+    return [e["kind"] for e in entries]
+
+
+def test_intake_then_purchase_oldest_first_with_names_and_the_cost_basis(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    peter = _user(engine, betrieb, "Peter", "Keller")
+    marco = _user(engine, betrieb, "Marco", "Bernasconi")
+    item_id = _car(engine, betrieb, actor_id=peter)
+    _buy(engine, item_id, actor_id=marco)
+
+    entries = _history(client, headers, item_id)
+
+    assert _kinds(entries) == ["intake", "purchase_booked"]
+    intake, booked = entries
+    assert intake["id"] == str(item_id)
+    assert (intake["actorId"], intake["actorLabel"]) == (str(peter), "Peter Keller")
+    assert intake["params"]["intakeKind"] == "configurator"
+    assert (booked["actorId"], booked["actorLabel"]) == (str(marco), "Marco Bernasconi")
+    # 20,000 + 650 Nebenkosten − 1,498.61 fiktiver Vorsteuerabzug (20,000 × 8.1 / 108.1).
+    assert booked["params"]["costBasis"] == "19151.39"
+    assert booked["params"]["purchaseDate"] == "2026-11-02"
+    assert booked["params"]["supplierLabel"] == "Auto Zentrum Aarau AG"
+    assert intake["occurredAt"] <= booked["occurredAt"]
+    # The raw audit snapshot never leaves the server, nor the purchase price.
+    assert "before" not in booked and "after" not in booked
+    assert "20000" not in str(entries)
+
+
+def test_the_supplier_is_named_as_stock_holds_it_now(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, actor_id=None)
+    _buy(engine, item_id, actor_id=uuid.uuid4(), supplier="Peter Graf")
+
+    def rename(session):
+        session.get(StockItem, item_id).supplier_label = "Gelöschter Kontakt"
+        session.commit()
+
+    _in_session(engine, rename)  # what the nightly label refresh writes after an erasure
+
+    booked = next(e for e in _history(client, headers, item_id) if e["kind"] == "purchase_booked")
+    assert booked["params"]["supplierLabel"] == "Gelöschter Kontakt"
+
+
+def test_a_trade_in_taken_in_at_the_contract_has_no_actor(client, engine):
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def as_trade_in(session):
+        # As Stock's `sales.contract.confirmed` consumer creates it (services/pipeline.py): no user.
+        session.get(StockItem, item_id).pipeline_ref = f"contract:{uuid.uuid4()}:trade_in"
+        session.commit()
+
+    _in_session(engine, as_trade_in)
+
+    (intake,) = _history(client, _headers(engine, betrieb), item_id)
+    assert intake["kind"] == "intake"
+    assert intake["params"]["intakeKind"] == "trade_in"
+    assert intake["actorId"] is None and intake["actorLabel"] is None
+
+
+def test_not_for_listing_entries_name_the_user_and_the_channel(client, engine):
+    betrieb = _garage(client, engine)
+    anna = _user(engine, betrieb, "Anna", "Meier")
+    item_id = _car(engine, betrieb, actor_id=anna)
+
+    def choose_and_publish(session):
+        item = session.get(StockItem, item_id)
+        item = mark_not_for_listing(session, item=item, actor_id=anna)
+        item = undo_not_for_listing(session, item=item, actor_id=anna)
+        item = mark_not_for_listing(session, item=item, actor_id=anna)
+        clear_by_publishing(session, item=item, channel=MarketplaceChannel.AUTOSCOUT24.value, actor_id=anna)
+        session.commit()
+
+    _in_session(engine, choose_and_publish)
+
+    entries = _history(client, _headers(engine, betrieb), item_id)
+    assert _kinds(entries) == [
+        "intake",
+        "not_for_listing_marked",
+        "not_for_listing_undone",
+        "not_for_listing_marked",
+        "not_for_listing_cleared",
+    ]
+    assert {e["actorLabel"] for e in entries} == {"Anna Meier"}
+    assert entries[-1]["params"]["channel"] == "autoscout24"
+    assert entries[1]["params"]["channel"] is None
+
+
+def test_the_storno_and_the_condition_change_carry_their_reason(client, engine):
+    betrieb = _garage(client, engine)
+    user = _user(engine, betrieb, "Peter", "Keller")
+    item_id = _car(engine, betrieb, actor_id=user, condition=StockItemCondition.NEW)
+    _buy(engine, item_id, actor_id=user)
+
+    def storno_and_change(session):
+        item = storno_purchase(
+            session, item=session.get(StockItem, item_id), data=PurchaseStornoRequest(reason="Falscher Lieferant"),
+            actor_id=user,
+        )
+        change_condition(session, item=item, condition=StockItemCondition.DEMO, reason="Vorführwagen", actor_id=user)
+
+    _in_session(engine, storno_and_change)
+
+    entries = _history(client, _headers(engine, betrieb), item_id)
+    assert _kinds(entries) == ["intake", "purchase_booked", "purchase_storno", "condition_changed"]
+    storno, changed = entries[2], entries[3]
+    assert storno["params"]["reason"] == "Falscher Lieferant"
+    assert storno["params"]["listedOn"] == []
+    assert changed["params"] == {
+        **{key: None for key in changed["params"]},
+        "fromCondition": "new",
+        "toCondition": "demo",
+        "reason": "Vorführwagen",
+    }
+    # The stornoed booking no longer names a supplier Stock does not hold for the car.
+    assert entries[1]["params"]["supplierLabel"] is None
+
+
+def test_a_reader_without_prices_sees_the_entry_without_the_cost_basis(client, engine):
+    betrieb = _garage(client, engine)
+    manager = _manager(engine, betrieb)
+    item_id = _car(engine, betrieb, actor_id=None)
+    _buy(engine, item_id, actor_id=uuid.uuid4())
+    reader = _headers(engine, betrieb, F)  # finance reads Bestand and Verkauf and writes neither
+
+    def booked() -> dict:
+        return next(e for e in _history(client, reader, item_id) if e["kind"] == "purchase_booked")
+
+    assert booked()["params"]["costBasis"] == "19151.39"
+    for module in ("stock", "sales"):
+        stored = _set(client, betrieb, manager, "finance", module, may_read=True, with_prices=False)
+        assert stored.status_code == 200, stored.text
+        entry = booked()
+        assert entry["params"]["costBasis"] is None, module
+        assert entry["params"]["supplierLabel"] == "Auto Zentrum Aarau AG", module
+        assert entry["params"]["purchaseDate"] == "2026-11-02", module
+        _set(client, betrieb, manager, "finance", module, may_read=True, with_prices=True)
+
+
+def test_a_write_without_a_user_and_an_id_naming_nobody_carry_no_name(client, engine):
+    betrieb = _garage(client, engine)
+    nobody = uuid.uuid4()
+    item_id = _car(engine, betrieb, actor_id=nobody, condition=StockItemCondition.NEW)
+
+    def system_change(session):
+        change_condition(
+            session, item=session.get(StockItem, item_id), condition=StockItemCondition.DEMO, reason="Import",
+            actor_id=None,
+        )
+
+    _in_session(engine, system_change)
+
+    intake, changed = _history(client, _headers(engine, betrieb), item_id)
+    assert (intake["actorId"], intake["actorLabel"]) == (str(nobody), None)
+    assert (changed["actorId"], changed["actorLabel"]) == (None, None)
+
+
+def test_an_action_pr_7_does_not_show_is_left_out(client, engine):
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def alarm(session):
+        record_audit_event(
+            session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb),
+            action="invoicing_gate_alarm", actor_id=None, reason="finance.invoice.issued against a car not bought",
+        )
+        session.commit()
+
+    _in_session(engine, alarm)
+
+    assert _kinds(_history(client, _headers(engine, betrieb), item_id)) == ["intake"]
+
+
+def test_another_betriebs_car_is_404_the_technician_403_and_an_unlicensed_betrieb_404(client, engine):
+    ours = _garage(client, engine, name="Garage Eigen AG")
+    theirs = _garage(client, engine, name="Garage Fremd AG")
+    their_car = _car(engine, theirs, actor_id=None)
+    our_car = _car(engine, ours, actor_id=None)
+
+    def get(headers, item_id):
+        return client.get(f"/v1/inventory/stock-items/{item_id}/history", headers=headers)
+
+    assert get(_headers(engine, ours), their_car).status_code == 404
+    assert get(_headers(engine, ours), uuid.uuid4()).status_code == 404
+    assert get(_headers(engine, ours, T), our_car).status_code == 403
+    assert get(_headers(engine, ours, entitlements=set()), our_car).status_code == 404

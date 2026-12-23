@@ -1,0 +1,160 @@
+"""The car page's «Verlauf» (KAN-1265 PR 7; Anto, 23.12.2026: every entry, oldest first, from what
+Stock records today — no backfill from the facts it sent elsewhere).
+
+Read from two of Stock's own records, never the outbox: the car's creation stamp (`created_at`,
+`created_by`, `pipeline_ref`) for the intake, and Stock's audit rows of the car
+(`entity_type` `stock_item`, the car's Betrieb). PR 7 shows the kinds `SHOWN` names; every other
+audited action is left out until PR 8 words it.
+
+- **Names on read, never stored** (as the service order's history, `aftersales/services/
+  order_read.py`): `platform.public.get_group_display_labels` — the Betrieb's own users, a sister
+  Betrieb's only while the group's read is enabled; an id outside that is unnamed.
+- **The supplier as the car holds it now** (Anto, 23.12.2026): the booking that stands, and an
+  earlier one of the same contact, take the car's `supplier_label` (refreshed nightly; an erasure
+  reaches it), never the audit row's copy; a booking the car no longer holds names none.
+- **The cost basis as booked** (ADR-254, `margin.cost_basis`): the row's purchase price, its
+  Nebenkosten and its fiktiver Vorsteuerabzug. The price itself is never sent; the basis is a
+  `MARGIN_FIGURE` (withheld «ohne Preise»).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+from sqlalchemy.orm import Session
+
+from app.core.audit import list_audit_events
+from app.inventory.models.stock_item import StockItem, StockItemCondition
+from app.inventory.schemas.stock_history import (
+    StockItemHistoryEntryRead,
+    StockItemHistoryKind,
+    StockItemHistoryParams,
+    StockItemHistoryRead,
+    StockItemIntakeKind,
+)
+from app.inventory.services.margin import cost_basis
+from app.platform.public import get_group_display_labels
+
+Kind = StockItemHistoryKind
+
+# The audited actions PR 7 shows, each as its kind (the action's own name).
+SHOWN: frozenset[str] = frozenset(kind.value for kind in Kind if kind is not Kind.INTAKE)
+
+
+def _intake_kind(pipeline_ref: str | None) -> StockItemIntakeKind:
+    # `contract:<id>:trade_in` / `contract:<id>:manual` (services/pipeline.py); none from the configurator.
+    if not pipeline_ref:
+        return StockItemIntakeKind.CONFIGURATOR
+    return StockItemIntakeKind.TRADE_IN if pipeline_ref.endswith(":trade_in") else StockItemIntakeKind.CONTRACT
+
+
+def _amount(raw: Any) -> Decimal | None:
+    # A value the audit log redacted (ADR-121) or never had reads as none.
+    if raw is None:
+        return None
+    try:
+        return Decimal(str(raw))
+    except InvalidOperation:
+        return None
+
+
+def _text(raw: Any) -> str | None:
+    return raw if isinstance(raw, str) and raw != "" else None
+
+
+def _condition(raw: Any) -> StockItemCondition | None:
+    try:
+        return StockItemCondition(raw)
+    except ValueError:
+        return None
+
+
+def _date(raw: Any) -> dt.date | None:
+    try:
+        return dt.date.fromisoformat(raw) if isinstance(raw, str) else None
+    except ValueError:
+        return None
+
+
+def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockItemHistoryRead:
+    """The car's Verlauf. The caller read `item` under the token's tenant (404 otherwise)."""
+
+    rows = [
+        row
+        for row in list_audit_events(db, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id)
+        if row.action in SHOWN
+    ]
+    standing_booking = (
+        next((row.id for row in reversed(rows) if row.action == Kind.PURCHASE_BOOKED.value), None)
+        if item.purchase_price is not None
+        else None
+    )
+
+    def supplier(after: dict[str, Any], row_id: uuid.UUID) -> str | None:
+        contact = after.get("supplierContactId")
+        same_contact = contact is not None and item.supplier_contact_id is not None and contact == str(item.supplier_contact_id)
+        return item.supplier_label if row_id == standing_booking or same_contact else None
+
+    def params(row: Any) -> StockItemHistoryParams:
+        after: dict[str, Any] = row.after or {}
+        before: dict[str, Any] = row.before or {}
+        if row.action == Kind.PURCHASE_BOOKED.value:
+            price = _amount(after.get("purchasePrice"))
+            return StockItemHistoryParams(
+                purchase_date=_date(after.get("purchaseDate")),
+                supplier_label=supplier(after, row.id),
+                cost_basis=cost_basis(
+                    purchase_price=price,
+                    landed_cost_total=_amount(after.get("additionalCosts")) or Decimal(0),
+                    notional_input_tax_amount=_amount(after.get("notionalInputTaxAmount")),
+                ),
+            )
+        if row.action == Kind.PURCHASE_STORNO.value:
+            listed = after.get("listedOn")
+            return StockItemHistoryParams(
+                reason=_text(row.reason), listed_on=[str(c) for c in listed] if isinstance(listed, list) else None
+            )
+        if row.action == Kind.CONDITION_CHANGED.value:
+            return StockItemHistoryParams(
+                from_condition=_condition(before.get("condition")),
+                to_condition=_condition(after.get("condition")),
+                reason=_text(row.reason),
+            )
+        return StockItemHistoryParams(channel=_text(after.get("channel")))
+
+    actors = {row.actor_id for row in rows if row.actor_id is not None}
+    if item.created_by is not None:
+        actors.add(item.created_by)
+    _, labels = (
+        get_group_display_labels(db, group_id=group_id, dealership_id=item.tenant_id, dealership_ids=set(), user_ids=actors)
+        if actors
+        else ({}, {})
+    )
+
+    entries = [
+        StockItemHistoryEntryRead(
+            id=item.id,
+            occurred_at=item.created_at,
+            kind=Kind.INTAKE,
+            actor_id=item.created_by,
+            actor_label=labels.get(item.created_by) if item.created_by is not None else None,
+            params=StockItemHistoryParams(intake_kind=_intake_kind(item.pipeline_ref)),
+        ),
+        *(
+            StockItemHistoryEntryRead(
+                id=row.id,
+                occurred_at=row.created_at,
+                kind=Kind(row.action),
+                actor_id=row.actor_id,
+                actor_label=labels.get(row.actor_id) if row.actor_id is not None else None,
+                params=params(row),
+            )
+            for row in rows
+        ),
+    ]
+    # Oldest first; the intake leads a write made in the same instant (a stable sort).
+    entries.sort(key=lambda entry: entry.occurred_at)
+    return StockItemHistoryRead(items=entries)
