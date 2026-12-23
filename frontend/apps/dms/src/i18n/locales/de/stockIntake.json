@@ -1,0 +1,41 @@
+{
+  "title": "Fahrzeug aufnehmen",
+  "intro": "Neuwagen oder Occasion suchen, dann die Angaben ergänzen. Einkauf und Verkaufspreis kommen später, wenn es so weit ist.",
+  "savedWith": "Gespeichert wird mit «Ins Lager aufnehmen»",
+  "kind": {
+    "label": "Art des Fahrzeugs",
+    "new": "Neuwagen",
+    "used": "Occasion"
+  },
+  "search": {
+    "label": "VIN, Kontrollschild oder Stammnummer",
+    "placeholder": "z. B. JMZDM6WE600123456 oder ZH 615 230",
+    "hint": "Tippen Sie die VIN, das Kontrollschild oder die Stammnummer aus dem Fahrzeugausweis. Die Treffer erscheinen beim Tippen; die technischen Daten kommen von auto-i-dat.",
+    "hitsLabel": "Treffer",
+    "hits_one": "{{count, number}} Treffer",
+    "hits_other": "{{count, number}} Treffer",
+    "noHits": "Bei uns nichts gefunden. Mit der ganzen VIN, der Stammnummer oder dem Kontrollschild fragen wir auto-i-dat.",
+    "inStock": "Im Lager: {{stockNumber}}",
+    "held": "Schon im Lager als {{stockNumber}}, aufgenommen am {{date}}. Ein Fahrzeug wird nur einmal aufgenommen.",
+    "showInStock": "Im Lager zeigen",
+    "vin": "VIN {{vin}}",
+    "stammnummer": "Stammnummer {{value}}",
+    "firstRegistration": "Erstinverkehrsetzung {{value}}"
+  },
+  "facts": {
+    "title": "Angaben fürs Lager",
+    "location": "Standort",
+    "internalNote": "Interne Bemerkung (freiwillig)",
+    "notePlaceholderUsed": "z. B. Kratzer Heckklappe",
+    "notePlaceholderNew": "z. B. Bestellung beim Importeur, Liefertermin KW 4",
+    "missingMfk": "MFK als Datum TT.MM.JJJJ, nicht in der Zukunft",
+    "missingOwners": "Vorbesitzer als Zahl",
+    "stillOpen": "Noch offen: {{fields}}.",
+    "missing": "Es fehlt noch: {{fields}}.",
+    "ready": "Alles da. Einkauf und Verkaufspreis kommen später.",
+    "alreadyInStock": "Schon im Lager als {{stockNumber}}. Ein Fahrzeug wird nur einmal aufgenommen."
+  },
+  "next": "Weiter",
+  "back": "Zurück",
+  "takeIn": "Ins Lager aufnehmen"
+}

@@ -1,0 +1,41 @@
+{
+  "title": "Add vehicle",
+  "intro": "Search for a new or used car, then complete its details. Purchase and sale price come later, when the time comes.",
+  "savedWith": "Saved with «Add to stock»",
+  "kind": {
+    "label": "Kind of vehicle",
+    "new": "New car",
+    "used": "Used car"
+  },
+  "search": {
+    "label": "VIN, licence plate or Stammnummer",
+    "placeholder": "e.g. JMZDM6WE600123456 or ZH 615 230",
+    "hint": "Type the VIN, the licence plate or the Stammnummer from the vehicle registration document. Hits appear as you type; the technical data comes from auto-i-dat.",
+    "hitsLabel": "Hits",
+    "hits_one": "{{count, number}} hit",
+    "hits_other": "{{count, number}} hits",
+    "noHits": "Nothing found in our data. With the whole VIN, the Stammnummer or the licence plate we ask auto-i-dat.",
+    "inStock": "In stock: {{stockNumber}}",
+    "held": "Already in stock as {{stockNumber}}, added on {{date}}. A vehicle is added only once.",
+    "showInStock": "Show in stock",
+    "vin": "VIN {{vin}}",
+    "stammnummer": "Stammnummer {{value}}",
+    "firstRegistration": "First registration {{value}}"
+  },
+  "facts": {
+    "title": "Details for stock",
+    "location": "Location",
+    "internalNote": "Internal remark (optional)",
+    "notePlaceholderUsed": "e.g. scratch on the tailgate",
+    "notePlaceholderNew": "e.g. ordered from the importer, delivery week 4",
+    "missingMfk": "MFK as a date DD.MM.YYYY, not in the future",
+    "missingOwners": "previous owners as a number",
+    "stillOpen": "Still open: {{fields}}.",
+    "missing": "Still missing: {{fields}}.",
+    "ready": "All there. Purchase and sale price come later.",
+    "alreadyInStock": "Already in stock as {{stockNumber}}. A vehicle is added only once."
+  },
+  "next": "Continue",
+  "back": "Back",
+  "takeIn": "Add to stock"
+}

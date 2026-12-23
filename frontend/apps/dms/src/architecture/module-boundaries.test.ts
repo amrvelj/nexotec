@@ -255,7 +255,8 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     ])
     // And vehicle's: the configurator's hosts (stock, valuation, the deal workspace), the invoice request's plate holders,
     // the new workshop order's «Fahrzeug erfassen» (KAN-810), the stock car's present mode (KAN-927) and the
-    // stock car page's key facts (KAN-1265, the fuel and gearbox labels).
+    // stock car page's key facts (KAN-1265, the fuel and gearbox labels); the stock take-in's own first step and
+    // its second (KAN-1263).
     const throughVehiclesDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'vehicle' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/vehicle/index.ts'),
     )
@@ -264,6 +265,9 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/sales/components/contract-detail/RequestInvoiceDialog.tsx',
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
       'modules/stock/components/AddToPipelineButton.tsx',
+      'modules/stock/components/intake/StockIntakeFactsStep.tsx',
+      'modules/stock/components/intake/StockIntakeFindPhase.tsx',
+      'modules/stock/components/intake/useIntakeSearch.ts',
       'modules/stock/components/stock-detail/CarHero.tsx',
       'modules/stock/components/stock-detail/DetailsTab.tsx',
       'modules/stock/components/stock-detail/StockConfiguratorContent.tsx',

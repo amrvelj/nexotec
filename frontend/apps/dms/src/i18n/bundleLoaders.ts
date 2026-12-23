@@ -107,6 +107,7 @@ export const onDemandTexts: TextSource = {
     statusPage: 'core',
     stockDetail: 'sales',
     stockEnums: 'sales',
+    stockIntake: 'sales',
     stockList: 'sales',
     supportSessions: 'core',
     translations: 'sales',
