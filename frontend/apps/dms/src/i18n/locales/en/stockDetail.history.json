@@ -44,7 +44,6 @@
     "removed": "Notional input tax removed"
   },
   "vehicleMerged": {
-    "head": "Vehicle record merged",
     "withVin": "Vehicle record merged, VIN {{vin}}"
   }
 }

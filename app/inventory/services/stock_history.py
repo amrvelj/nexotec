@@ -148,7 +148,9 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         contact = _uuid(after.get("supplierContactId"))
         return suppliers.get(contact) if contact is not None else None
 
-    def params(row: Any) -> StockItemHistoryParams:
+    def params(row: Any) -> StockItemHistoryParams | None:
+        """The row's facts; None for a row its writer cannot have written, which is left out."""
+
         after: dict[str, Any] = row.after or {}
         before: dict[str, Any] = row.before or {}
         if row.action == Kind.PURCHASE_BOOKED.value:
@@ -170,6 +172,11 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 to_condition=_condition(after.get("condition")),
                 reason=_text(row.reason),
             )
+        if row.action == Kind.VEHICLE_MERGED.value and _text(after.get("vin")) is None:
+            # Cannot occur: a merge moves only items with a record, and an item gets one only at promotion,
+            # which gives it the record's VIN (or chassis number); nothing clears it. Anto words no sentence
+            # for a merge without one, so such a row is not shown.
+            return None
         if row.action in _VIN_CHANGES:
             # Only «VIN korrigieren»'s reason is a person's (Anto, 23.12.2026: shown); the booking's
             # (`configuration_vin_wins`) and the merge's (`vehicle_merged`) are system codes, never sent.
@@ -181,10 +188,10 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         if row.action == Kind.CONFIGURATION_ATTACHED.value:
             return StockItemHistoryParams(configuration_label=_text(after.get("configurationLabel")))
         if row.action == Kind.SUPPLIER_VAT_STATUS_OVERRIDDEN.value:
-            # Never null in practice: the booking's `supplierIsVatRegistered` is a required bool and
-            # `purchase.record_purchase` records it as sent; the guard only keeps a malformed row out.
+            # A row whose value is not a bool is not shown. It cannot occur: the booking's
+            # `supplierIsVatRegistered` is a required bool and `purchase.record_purchase` records it as sent.
             registered = after.get("supplierIsVatRegistered")
-            return StockItemHistoryParams(supplier_is_vat_registered=registered if isinstance(registered, bool) else None)
+            return StockItemHistoryParams(supplier_is_vat_registered=registered) if isinstance(registered, bool) else None
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:
             applicable = after.get("notionalInputTaxApplicable")
             return StockItemHistoryParams(
@@ -221,9 +228,10 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 kind=Kind(row.action),
                 actor_id=row.actor_id,
                 actor_label=labels.get(row.actor_id) if row.actor_id is not None else None,
-                params=params(row),
+                params=shown,
             )
             for row in rows
+            if (shown := params(row)) is not None
         ),
     ]
     # Oldest first; the intake leads a write made in the same instant (a stable sort).
