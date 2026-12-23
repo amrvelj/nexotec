@@ -8,7 +8,9 @@ Over HTTP, on Postgres.
 - Marking a marked car or undoing an unmarked one changes nothing (no version
   step, no audit row).
 - A car published on AutoScout24 or listed on the website is refused (409
-  `not_for_listing_while_listed`, naming the channels).
+  `not_for_listing_while_listed`, naming the channels) — on AutoScout24 also
+  while an unpublish is not yet delivered (`at_marketplace`: the last
+  delivered feed still holds the listing).
 - Publishing the car — on AutoScout24 or the website — clears the mark in the
   same transaction, audited with the channel.
 - The `marketplace_publishing` write row (a sales user is 403); another Betrieb's car is 404.
@@ -26,7 +28,7 @@ from app.core.auth import AccessRole, create_access_token
 from app.core.reconciliation import find_orphans
 from app.inventory import reconciliation
 from app.inventory.models.stock_item import StockItem, StockItemCondition
-from app.inventory.models.stock_item_publishing import MarketplaceChannel
+from app.inventory.models.stock_item_publishing import MarketplaceChannel, PublishingState, StockItemPublishing
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.publishing import publish
 from app.inventory.services.stock_item import create_stock_item
@@ -183,6 +185,30 @@ def test_a_car_on_autoscout24_or_the_website_is_refused_naming_the_channels(clie
     refused = _mark(client, item.id, headers, item.version)
     assert refused.status_code == 409, refused.text
     assert refused.json()["error"]["details"]["channels"] == ["autoscout24", "website"]
+    assert _read(client, item.id, headers)["notForListingAt"] is None
+    assert _actions(db_session, item) == []
+
+
+def test_a_car_unpublished_but_still_on_autoscout24_is_refused(client, db_session):
+    """The unpublish is the dealer's intent; the last delivered feed still
+    holds the listing, so AutoScout24 shows the car until the next one omits it."""
+
+    dealership = website_ready_dealership(db_session)
+    item = ready_item(db_session, dealership)
+    publish(db_session, item=item, channel=MarketplaceChannel.AUTOSCOUT24, actor_id=uuid.uuid4())
+    db_session.execute(
+        update(StockItemPublishing)
+        .where(StockItemPublishing.stock_item_id == item.id)
+        .values(state=PublishingState.NOT_PUBLISHED, at_marketplace=True)
+    )
+    db_session.commit()
+    db_session.refresh(item)
+    headers = _headers(dealership.id)
+
+    refused = _mark(client, item.id, headers, item.version)
+
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["details"] == {"reason": "not_for_listing_while_listed", "channels": ["autoscout24"]}
     assert _read(client, item.id, headers)["notForListingAt"] is None
     assert _actions(db_session, item) == []
 

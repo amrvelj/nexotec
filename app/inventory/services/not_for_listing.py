@@ -4,7 +4,9 @@ and the Betrieb's website). Stock owns the fact (`stock_item.not_for_listing_*`)
 
 Rules held here:
 - **Marking** a car published on a marketplace or listed on the website is
-  refused (409 `not_for_listing_while_listed`, naming the channels): the
+  refused — on a marketplace also while its last delivered feed still holds
+  the car (`at_marketplace`: an unpublish not yet delivered leaves the
+  listing live there; ADR-062 as amended judges «still listed» by it) (409 `not_for_listing_while_listed`, naming the channels): the
   choice would contradict what the buyers see. Marking a marked car, and
   undoing an unmarked one, change nothing and answer the car as it stands
   (no version step, no audit row) — a second press of the same link is a no-op.
@@ -26,7 +28,7 @@ that clear the mark can import it without a cycle.
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.audit import record_audit_event
@@ -41,8 +43,10 @@ WEBSITE_CHANNEL = "website"
 
 
 def listed_channels(db: Session, item: StockItem) -> list[str]:
-    """The channels the car is on now: each marketplace it is published on
-    (by value, sorted), then «website» when the Betrieb's website lists it."""
+    """The channels the car is on now: each marketplace it is published on or
+    whose last delivered feed still holds it (by value, sorted), then
+    «website» when the Betrieb's website lists it (stated, never transmitted:
+    `is_listed` is what the public projection shows)."""
 
     channels = sorted(
         channel.value
@@ -50,7 +54,7 @@ def listed_channels(db: Session, item: StockItem) -> list[str]:
             select(StockItemPublishing.channel).where(
                 StockItemPublishing.tenant_id == item.tenant_id,
                 StockItemPublishing.stock_item_id == item.id,
-                StockItemPublishing.state == PublishingState.PUBLISHED,
+                or_(StockItemPublishing.state == PublishingState.PUBLISHED, StockItemPublishing.at_marketplace),
             )
         )
     )
