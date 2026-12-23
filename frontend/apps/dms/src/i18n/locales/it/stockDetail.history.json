@@ -7,7 +7,8 @@
   "intake": {
     "byUser": "Registrato da {{name}}",
     "plain": "Registrato",
-    "tradeIn": "Registrato come permuta"
+    "tradeIn": "Registrato come permuta",
+    "contract": "Registrato per un contratto"
   },
   "purchaseBooked": {
     "head": "Acquisto registrato",
@@ -21,6 +22,10 @@
     "marked": "«Non pubblicare» scelto",
     "undone": "«Non pubblicare» annullato",
     "cleared": "«Non pubblicare» revocato",
-    "clearedOn": "pubblicato su {{channel}}"
+    "clearedOn": {
+      "autoscout24": "pubblicato su AutoScout24",
+      "website": "pubblicato sul sito web proprio dell'azienda",
+      "other": "pubblicato su {{channel}}"
+    }
   }
 }

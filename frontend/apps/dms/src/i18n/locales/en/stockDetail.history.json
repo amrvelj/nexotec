@@ -7,7 +7,8 @@
   "intake": {
     "byUser": "Taken in by {{name}}",
     "plain": "Taken in",
-    "tradeIn": "Taken in as a trade-in"
+    "tradeIn": "Taken in as a trade-in",
+    "contract": "Taken in for a contract"
   },
   "purchaseBooked": {
     "head": "Purchase booked",
@@ -21,6 +22,10 @@
     "marked": "«Do not list» chosen",
     "undone": "«Do not list» taken back",
     "cleared": "«Do not list» lifted",
-    "clearedOn": "published on {{channel}}"
+    "clearedOn": {
+      "autoscout24": "published on AutoScout24",
+      "website": "published on the business's own website",
+      "other": "published on {{channel}}"
+    }
   }
 }

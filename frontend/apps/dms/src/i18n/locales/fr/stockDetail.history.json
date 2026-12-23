@@ -7,7 +7,8 @@
   "intake": {
     "byUser": "Enregistré par {{name}}",
     "plain": "Enregistré",
-    "tradeIn": "Enregistré comme reprise"
+    "tradeIn": "Enregistré comme reprise",
+    "contract": "Enregistré pour un contrat"
   },
   "purchaseBooked": {
     "head": "Achat comptabilisé",
@@ -21,6 +22,10 @@
     "marked": "« Ne pas mettre en annonce » choisi",
     "undone": "« Ne pas mettre en annonce » retiré",
     "cleared": "« Ne pas mettre en annonce » levé",
-    "clearedOn": "publié sur {{channel}}"
+    "clearedOn": {
+      "autoscout24": "publié sur AutoScout24",
+      "website": "publié sur le site web propre de l'entreprise",
+      "other": "publié sur {{channel}}"
+    }
   }
 }

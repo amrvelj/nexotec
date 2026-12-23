@@ -26,7 +26,7 @@ const CAR: StockItemRead = {
 }
 
 const NONE = {
-  intakeKind: null, purchaseDate: null, supplierLabel: null, costBasis: null, reason: null, listedOn: null,
+  intakeKind: null, purchaseDate: null, supplierLabel: null, costBasis: null, reason: null,
   fromCondition: null, toCondition: null, channel: null,
 }
 const entry = (id: string, occurredAt: string, kind: StockItemHistoryEntryRead['kind'], actor: string | null, label: string | null, params: Partial<StockItemHistoryEntryRead['params']> = {}): StockItemHistoryEntryRead => ({
@@ -94,7 +94,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     install(() => [
       INTAKE,
       BOOKED,
-      entry('a-2', '2026-11-20T09:00:00Z', 'purchase_storno', 'u-peter', 'Peter Keller', { reason: 'Falscher Lieferant', listedOn: [] }),
+      entry('a-2', '2026-11-20T09:00:00Z', 'purchase_storno', 'u-peter', 'Peter Keller', { reason: 'Falscher Lieferant' }),
       entry('a-3', '2026-11-21T09:00:00Z', 'condition_changed', 'u-peter', 'Peter Keller', { fromCondition: 'new', toCondition: 'demo', reason: 'Vorführwagen' }),
       entry('a-4', '2026-11-22T09:00:00Z', 'not_for_listing_marked', 'u-peter', 'Peter Keller'),
       entry('a-5', '2026-11-23T09:00:00Z', 'not_for_listing_undone', 'u-peter', 'Peter Keller'),
@@ -113,7 +113,7 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
       '22.11.2026«Nicht inserieren» gewählt (Peter Keller)',
       '23.11.2026«Nicht inserieren» zurückgenommen (Peter Keller)',
       '24.11.2026«Nicht inserieren» aufgehoben: auf AutoScout24 publiziert (Peter Keller)',
-      '25.11.2026«Nicht inserieren» aufgehoben: auf Eigene Website publiziert (Peter Keller)',
+      '25.11.2026«Nicht inserieren» aufgehoben: auf der eigenen Website publiziert (Peter Keller)',
     ])
   })
 
@@ -122,6 +122,13 @@ describe('CarHistory — the car page\'s «Verlauf» (KAN-1265 PR 7)', () => {
     renderPage()
 
     expect(rows(await card())[1]).toBe('02.11.2026Einkauf gebucht auf den 02.11.2026: von Auto Zentrum Aarau AG (Peter Keller)')
+  })
+
+  it('names nobody on an intake a contract made: «Für einen Vertrag aufgenommen», never «(System)»', async () => {
+    install(() => [entry(ID, '2026-12-08T10:00:00Z', 'intake', null, null, { intakeKind: 'contract' })])
+    renderPage()
+
+    expect(rows(await card())).toEqual(['08.12.2026Für einen Vertrag aufgenommen'])
   })
 
   it('says «System» for a write without a user, «Unbekannter Benutzer» for a name not known, and a trade-in nameless', async () => {

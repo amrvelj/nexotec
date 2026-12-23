@@ -9,8 +9,9 @@ import { translatedStockConditionLabel } from '../../stockOptions'
 type Translate = (key: string, options?: Record<string, unknown>) => string
 
 const K = 'stockDetail.history'
-// The channel a publish cleared «Nicht inserieren» on: AutoScout24 is a name; the website is ours.
-const MARKETPLACE_NAMES: Record<string, string> = { autoscout24: 'AutoScout24' }
+// The channels a publish clears «Nicht inserieren» on, each worded as it reads mid-sentence
+// («auf der eigenen Website publiziert»); another code keeps its name.
+const CLEARED_ON = new Set(['autoscout24', 'website'])
 
 const carHistoryKey = (stockItemId: string) => ['stock-item', stockItemId, 'history'] as const
 
@@ -31,8 +32,12 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
   const p = entry.params
   switch (entry.kind) {
     case 'intake':
-      // A trade-in a contract's confirmation took in has no user: the board's nameless line.
+      // A car a contract's confirmation took in has no user (Stock's consumer made it), and its intake
+      // names nobody — never «(System)», which is for the other kinds: the board's nameless
+      // «Als Eintausch aufgenommen» for a trade-in, «Für einen Vertrag aufgenommen» for the car the
+      // contract ordered. Any other intake without a user reads a bare «Aufgenommen».
       if (p.intakeKind === 'trade_in') return t(`${K}.intake.tradeIn`)
+      if (p.intakeKind === 'contract') return t(`${K}.intake.contract`)
       if (entry.actorId == null) return t(`${K}.intake.plain`)
       if (entry.actorLabel == null) return t(`${K}.who`, { text: t(`${K}.intake.plain`), name: t(`${K}.unknownUser`) })
       return t(`${K}.intake.byUser`, { name: entry.actorLabel })
@@ -64,8 +69,12 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
     case 'not_for_listing_undone':
       return sentence(t, entry, t(`${K}.notForListing.undone`))
     case 'not_for_listing_cleared': {
-      const channel = p.channel === 'website' ? t('apiRefusal.channel.website') : p.channel ? (MARKETPLACE_NAMES[p.channel] ?? p.channel) : null
-      return sentence(t, entry, t(`${K}.notForListing.cleared`), [channel ? t(`${K}.notForListing.clearedOn`, { channel }) : null])
+      const on = p.channel
+        ? CLEARED_ON.has(p.channel)
+          ? t(`${K}.notForListing.clearedOn.${p.channel}`)
+          : t(`${K}.notForListing.clearedOn.other`, { channel: p.channel })
+        : null
+      return sentence(t, entry, t(`${K}.notForListing.cleared`), [on])
     }
   }
 }
@@ -77,7 +86,8 @@ export interface CarHistoryProps {
 
 /**
  * KAN-1265 PR 7: the car page's «Verlauf» — every entry Stock records of the car, oldest first, the
- * day (the Swiss calendar day of the instant) in a fixed column. The last block of the Details tab,
+ * day in a fixed column: `formatDate` of the instant, the calendar day in the browser's zone
+ * (`ui-formats.md`); a booking's purchase date is date-only (`formatDateOnly`). The last block of the Details tab,
  * also for a car that left stock; never in present mode (the caller). Nothing while it loads or when
  * the read fails or is refused (no claim either way), and nothing for an empty list — every car
  * has its intake, so none is empty.

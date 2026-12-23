@@ -85,8 +85,11 @@ paths:
   (`services/stock_history.py`, `StockItemHistoryRead`) reads only Stock's own records — the intake from the car's creation
   stamp, then its audit rows of the kinds `SHOWN` names (purchase booked and stornoed, condition, «Nicht inserieren»
   marked/undone/cleared); other actions wait for PR 8. Kinds and facts, never sentences, never the raw before/after;
-  names resolved on read (`get_group_display_labels`; null actor «System», unnamed «Unbekannter Benutzer»); the booking
-  names the supplier as the car holds it now and its cost basis as booked (`MARGIN_FIGURE`, the price never sent). The
+  names resolved on read (`get_group_display_labels`; a null actor reads «(System)», an unnamed one «Unbekannter Benutzer»
+  — except an intake without a user, which names nobody: «Als Eintausch aufgenommen» and «Für einen Vertrag aufgenommen»
+  for the cars a contract's confirmation made, else «Aufgenommen»); every booking, a stornoed one too, names its supplier
+  contact as Contact names it now (`contact.public.get_contact_sales_labels`; an erasure there removes it) and its cost
+  basis as booked (`MARGIN_FIGURE`, the price never sent). The
   Details tab's last block (`CarHistory`, the kit's `HistoryList`/`HistoryRow`), also for a car that left stock, never
   in present mode; re-read after every stock write (`stockItemWritten`), «Nicht inserieren» and a publish.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
