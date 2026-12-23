@@ -87,8 +87,10 @@ paths:
   marked/undone/cleared); other actions wait for PR 8. Kinds and facts, never sentences, never the raw before/after;
   names resolved on read (`get_group_display_labels`; a null actor reads «(System)», an unnamed one «Unbekannter Benutzer»
   — except an intake without a user, which names nobody: «Als Eintausch aufgenommen» and «Für einen Vertrag aufgenommen»
-  for the cars a contract's confirmation made, else «Aufgenommen»); every booking, a stornoed one too, names its supplier
-  contact as Contact names it now (`contact.public.get_contact_sales_labels`; an erasure there removes it) and its cost
+  for the cars a contract's confirmation made (`intakeKind` `trade_in`, `contract`), else «Aufgenommen» — `manual`, one
+  taken in at the Stock list, as the row cannot tell the configurator from older intakes); every booking, a stornoed one too, names its supplier
+  contact as Contact names it now (`contact.public.get_contact_sales_labels`; a merged one by the end of its merge chain,
+  `resolve_live_contact_id`, as the purchase card; an erasure there removes it) and its cost
   basis as booked (`MARGIN_FIGURE`, the price never sent). The
   Details tab's last block (`CarHistory`, the kit's `HistoryList`/`HistoryRow`), also for a car that left stock, never
   in present mode; re-read after every stock write (`stockItemWritten`), «Nicht inserieren» and a publish.

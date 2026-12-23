@@ -35,7 +35,9 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
       // A car a contract's confirmation took in has no user (Stock's consumer made it), and its intake
       // names nobody — never «(System)», which is for the other kinds: the board's nameless
       // «Als Eintausch aufgenommen» for a trade-in, «Für einen Vertrag aufgenommen» for the car the
-      // contract ordered. Any other intake without a user reads a bare «Aufgenommen».
+      // contract ordered. A car taken in at the Stock list (`manual`: the configurator, the hand-typed
+      // form before KAN-463, a configuration attached later — the server cannot tell them apart) names
+      // who took it in, «Aufgenommen von …»; without a user it reads a bare «Aufgenommen».
       if (p.intakeKind === 'trade_in') return t(`${K}.intake.tradeIn`)
       if (p.intakeKind === 'contract') return t(`${K}.intake.contract`)
       if (entry.actorId == null) return t(`${K}.intake.plain`)

@@ -32,7 +32,7 @@ const NONE = {
 const entry = (id: string, occurredAt: string, kind: StockItemHistoryEntryRead['kind'], actor: string | null, label: string | null, params: Partial<StockItemHistoryEntryRead['params']> = {}): StockItemHistoryEntryRead => ({
   id, occurredAt, kind, actorId: actor, actorLabel: label, params: { ...NONE, ...params },
 })
-const INTAKE = entry(ID, '2026-10-30T10:00:00Z', 'intake', 'u-peter', 'Peter Keller', { intakeKind: 'configurator' })
+const INTAKE = entry(ID, '2026-10-30T10:00:00Z', 'intake', 'u-peter', 'Peter Keller', { intakeKind: 'manual' })
 const BOOKED = entry('a-1', '2026-11-02T09:00:00Z', 'purchase_booked', 'u-peter', 'Peter Keller', {
   purchaseDate: '2026-11-02', supplierLabel: 'Auto Zentrum Aarau AG', costBasis: '29050.00',
 })
