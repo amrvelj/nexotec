@@ -39,10 +39,12 @@ const COLOUR_MISSING: BlockingCondition = { field: 'Aussenfarbe', message: 'Kein
 const ALL_RIGHTS = ['stock_items', 'stock_acquisition', 'marketplace_publishing', 'sales_offers', 'sales_contracts']
 const PREFERENCE = /\/me\/preferences\/detail:stock\.openPoints$/
 
+/** A read as the server sends it: its checks' unmet ones are exactly its blocking list (PR 5). */
 function listing(state: PublishingRead['state'], blockingConditions: BlockingCondition[] = []): PublishingRead {
   return {
     id: 'pub-1', stockItemId: ID, channel: 'autoscout24', state, transmissionStatus: 'transmitted', lastPublishedAt: null,
-    lastAttemptedAt: null, lastTransmissionError: null, blockingConditions, bemerkungen: null, haendlerbemerkungen: null,
+    lastAttemptedAt: null, lastTransmissionError: null, blockingConditions,
+    listingChecks: blockingConditions.map((c) => ({ field: c.field, met: false })), bemerkungen: null, haendlerbemerkungen: null,
     pdfDocumentRef: null, youtubeUrl: null, zusatztitel: null, zustandsbeschreibung: null, version: 1,
   } as PublishingRead
 }
@@ -140,10 +142,11 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(row(region, 'noPhotos')).toHaveTextContent('Keine FotosOhne Fotos gibt es kein Inserat. Das erste Foto wird das Titelbild.')
     // The board's words, translated; the Publikation tab's sentence on hover.
     const chips = within(row(region, 'notPublished')).getAllByRole('listitem')
-    expect(chips.map((chip) => chip.textContent)).toEqual(['✗ Fotos', '✗ Aussenfarbe'])
+    // A new car also says it needs no first registration, as the board does.
+    expect(chips.map((chip) => chip.textContent)).toEqual(['✗ Fotos', '✗ Aussenfarbe', '✓ Neuwagen, keine Erstinverkehrsetzung nötig'])
     expect(chips[0]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
-    // Publishing a pipeline car is still blocked on main (KAN-1264): no «Inserieren geht auch vor dem Einkauf».
-    expect(region).not.toHaveTextContent('vor dem Einkauf')
+    // KAN-1264 (ADR-380 (6)): an unbought car may be listed, and its row says so.
+    expect(row(region, 'notPublished')).toHaveTextContent('Inserieren geht auch vor dem Einkauf, zum Beispiel für einen bestellten Wagen.')
 
     const variants = within(region).getAllByRole('button').filter((b) => b.hasAttribute('data-variant'))
     expect(variants.map((b) => [b.textContent, b.getAttribute('data-variant')])).toEqual([
@@ -164,6 +167,8 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     const region = await box()
     expect(region).toHaveAccessibleName('Ein offener Punkt')
     expect(rowsOf(region)).toEqual(['notPublished'])
+    // A bought car needs no word about listing before the purchase (KAN-1264).
+    expect(region).not.toHaveTextContent('vor dem Einkauf')
     expect(within(region).getByRole('button', { name: 'Auf AutoScout24 publizieren' })).toHaveAttribute('data-variant', 'filled')
   })
 
@@ -219,7 +224,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     }
   })
 
-  it('the listing\'s checks: ✓ met in green, ✗ missing in red, in the server\'s order (KAN-1265 PR 5)', async () => {
+  it('the listing\'s checks: ✓ met in green, ✗ missing in red, in the board\'s order whatever the server\'s (KAN-1265 PR 5)', async () => {
     const checks: PublishingRead['listingChecks'] = [
       { field: 'Bilder', met: false }, { field: 'Preis', met: true }, { field: 'Aussenfarbe', met: true },
       { field: 'Aufbau', met: true }, { field: 'Kilometer', met: true }, { field: 'InvSetzJahr', met: false },
@@ -229,27 +234,28 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
 
     const chips = within(row(await box(), 'notPublished')).getAllByRole('listitem')
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '✗ Fotos', '✓ Verkaufspreis', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand', '✗ Erstinverkehrsetzung',
+      '✓ Verkaufspreis', '✗ Fotos', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand', '✗ Erstinverkehrsetzung',
     ])
     // The kit's tones (tokens only): success for a met check, destructive for a missing one.
     const colour = (chip: HTMLElement) => (chip.firstElementChild as HTMLElement).style.color
-    expect(colour(chips[1])).toBe(colour(chips[2]))
-    expect(colour(chips[0])).not.toBe(colour(chips[1]))
-    expect(chips[0]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
-    expect(chips[1]).not.toHaveAttribute('title')
+    expect(colour(chips[0])).toBe(colour(chips[2]))
+    expect(colour(chips[1])).not.toBe(colour(chips[0]))
+    expect(chips[1]).toHaveAttribute('title', i18n.t('stockDetail.publishing.blockingCondition.Bilder'))
+    expect(chips[0]).not.toHaveAttribute('title')
   })
 
   it('a new car says where the first registration would stand that it needs none, as the board does', async () => {
     const checks: PublishingRead['listingChecks'] = [
-      { field: 'Lagerstatus', met: false }, { field: 'Bilder', met: false }, { field: 'Preis', met: false },
+      { field: 'Bilder', met: false }, { field: 'Preis', met: false },
       { field: 'Aussenfarbe', met: true }, { field: 'Aufbau', met: true }, { field: 'Kilometer', met: true }, { field: 'Marke', met: true },
     ]
-    install({ item: ORDERED, publishing: { ...listing('not_published', [PHOTOS_MISSING]), listingChecks: checks } })
+    const unmet = checks!.filter((c) => !c.met).map((c) => ({ field: c.field, message: 'x' }))
+    install({ item: ORDERED, publishing: { ...listing('not_published', unmet), listingChecks: checks } })
     renderPage()
 
     const chips = within(row(await box(), 'notPublished')).getAllByRole('listitem')
     expect(chips.map((chip) => chip.textContent)).toEqual([
-      '✗ Am Lager', '✗ Fotos', '✗ Verkaufspreis', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand',
+      '✗ Verkaufspreis', '✗ Fotos', '✓ Aussenfarbe', '✓ Karosserie', '✓ Kilometerstand',
       '✓ Neuwagen, keine Erstinverkehrsetzung nötig', '✓ Marke',
     ])
   })

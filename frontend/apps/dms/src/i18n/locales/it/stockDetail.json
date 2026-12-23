@@ -106,11 +106,10 @@
       "leftStock": "Non possibile: il veicolo ha lasciato lo stock.",
       "returnedToContact": "Il veicolo torna al contatto",
       "returnedToContactHint": "Il contatto che l'ha dato in permuta torna a essere proprietario e detentore. Senza spunta, la sua cronologia resta come l'ha registrata l'acquisto.",
-      "withdrawnTitle": "Ritirato dalla pubblicazione",
-      "withdrawnBody": "L'acquisto è stornato. Il veicolo è stato ritirato dalla pubblicazione: {{channels}}.",
-      "withdrawnOk": "OK",
-      "withdrawnWebsite": "sito web proprio",
-      "withdrawnStillShown": "{{channels}} mostra ancora il veicolo perché il collegamento è disattivato. Lo riattivi in Amministrazione › Integrazioni affinché l'annuncio venga ritirato."
+      "stillListedTitle": "Il veicolo resta pubblicato",
+      "stillListedBody": "L'acquisto è stornato. Il veicolo resta pubblicato: {{channels}}.",
+      "stillListedOk": "OK",
+      "stillListedWebsite": "sito web proprio"
     },
     "missing": {
       "supplier": "Scelga un fornitore.",
@@ -155,7 +154,6 @@
     "blockingBannerTitle_many": "{{count, number}} punti impediscono la pubblicazione",
     "blockingBannerTitle_other": "{{count, number}} punti impediscono la pubblicazione",
     "blockingCondition": {
-      "Lagerstatus": "Un ordine di fabbrica non è ancora in stock.",
       "Bilder": "Nessuna foto propria disponibile.",
       "Preis": "Nessun prezzo effettivo inserito.",
       "Aussenfarbe": "Nessun colore inserito.",
@@ -411,12 +409,12 @@
     },
     "notPublished": {
       "title": "Non pubblicato",
+      "beforePurchase": "La pubblicazione è possibile anche prima dell'acquisto, ad esempio per un veicolo ordinato.",
       "conditions": "Cosa serve ad AutoScout24",
       "notYet_one": "Non ancora possibile, manca: {{list}}.",
       "notYet_many": "Non ancora possibile, mancano: {{list}}.",
       "notYet_other": "Non ancora possibile, mancano: {{list}}.",
       "field": {
-        "Lagerstatus": "In magazzino",
         "Bilder": "Foto",
         "Preis": "Prezzo di vendita",
         "Aussenfarbe": "Colore esterno",

@@ -1,9 +1,8 @@
 """Marketplace publishing (WP-7 PR-8, ADR-062). Blocking conditions are
 computed and NAMED BEFORE SEND using the marketplace's own field name —
 `compute_blocking_conditions` returns (field, message) pairs, never a
-generic "cannot publish" — confirmed verbatim against the live reference
-prototype's own banner text ("Lagerstatus — Eine Werksbestellung steht
-noch nicht am Lager.").
+generic "cannot publish". A car not yet bought may be published (KAN-1264,
+ADR-380 (6)).
 
 Unpublish is a confirmed destructive action (AS24i is a full-delivery
 interface — an object no longer transmitted is DELETED at the
@@ -259,8 +258,7 @@ def refuse_while_connection_off(db: Session, *, item: StockItem, channel: Market
     unpublished as before. Only this dealer's action asks: the offboarding
     withdrawal (`listing_withdrawal.py`) calls `record_unpublished` directly
     and keeps KAN-718's behaviour (recorded as not delivered, reported,
-    offboarding held). KAN-766: the storno is not refused either (Anto,
-    2026-12-11, option B) — it asks `held_without_connection` and tells the user."""
+    offboarding held). The storno leaves every listing as it is (KAN-1264)."""
 
     if not held_without_connection(db, item=item, channel=channel):
         return

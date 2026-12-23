@@ -104,7 +104,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   **There is no `vatTreatment`** (ADR-057; `test_no_vat_treatment_field.py`, and by name on the
   stock-item schemas in `test_inventory_purchase.py`).
 
-## Reservations, the sweep, marketplaces, numbers
+## Reservations, the sweep, numbers
 - A manual configuration's pipeline item is created reserved for its contract; a stock car's
   reservation is Sales' synchronous call (ADR-047 Pattern B): `inventory-reservation.md`.
 - **The nightly orphan sweep frees a car whose contract is not signed** (Anto):
@@ -114,33 +114,8 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   before the contract). Statuses are Stock's contract projection's — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR, retried next night.
-- **AutoScout24 is the one marketplace** (KAN-72 struck ADR-062's Carmarket and Autolina): AS24i
-  v34.0 drives the field mapping; the Publikation tab (KAN-949) and channel enum (KAN-1081) name it alone. **Full delivery:** an object no longer transmitted is **deleted**
-  there with its statistics and URL: unpublishing is a confirmed destructive action.
-  `at_marketplace` is what the last delivered feed holds; `transmission_status` only the last
-  attempt — judge «still listed» by the former (ADR-062 as amended, `test_kan718_*`).
-  **The dealer's unpublish is refused while the channel has no enabled connection** and the marketplace
-  holds the listing (409 `marketplace_connection_disabled`, KAN-735); offboarding's withdrawal is not.
-  **A published car's edit re-sends the feed** (KAN-957): a listing-text PATCH on a published channel and
-  each photo write state `inventory.stock_item.listing_changed` `{channel}` (per published channel); the
-  price's `commercial_changed` is consumed too. The consumer skips a fact a later TRANSMITTED feed already held,
-  else records the feed as due (`inventory_marketplace_feed_due`, KAN-1032, ADR-307): the worker's pass
-  `feed_window.send_due` sends it 30 s after the latest change, at most 5 min after the first;
-  a refused delivery backs off (30 s doubling to 1 h); reconciliation reports a row unsent 15 min after its window.
-- **What a listing names about the car** (KAN-925, `services/listing_identity.py`): make, model and
-  `ModellBez` from the configuration (brand, model group, variant), else the vehicle record (make,
-  model, trim) — all from one source, **never a split `vehicle_label`**; the kind is the
-  configuration's, else the record's catalogue variant's (unknown sends a car); model year and
-  equipment features are the configuration's (`vehicle.public.get_configuration_listing_facts`,
-  `get_vehicle_listing_facts`, both batched). Blocking conditions are **per channel** (`marketplace_blocking_conditions`): any
-  listing's, then `Marke`/`Typ` when nothing names them and, on AutoScout24, `VehicleType` for a
-  motorcycle (Anto, 2026-12-03, until MotoScout24); the adapter refuses the same
-  listing again in the feed. The file carries `Zusatztitel`, `Bemerkungen` and
-  `Zustandsbeschreibung`; `Händlerbemerkungen` never leaves. Its column order is final (§4.3):
-  `Ausstattung` stays empty until KAN-925 PR-2, `Hauptbild`/`Zusatzbilder` until PR-3b.
-- **The Betrieb's website is stated, never transmitted** (KAN-225, ADR-174;
-  `services/website_listing.py`): `reporting`'s public projection reads only the allow-listed
-  snapshot; a write that changes a public field calls `restate_if_listed` in its transaction.
+- **Marketplaces and the website** (AutoScout24, the feed, what a listing names, the website, which car may be
+  listed): `inventory-publishing.md`.
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**
   (`services/stock_grid.py`, ADR-179; `test_kan461_stock_grid.py` fails on a new one). «Standort» is a three-column copy of platform's location
   (`services/location_labels.py`, KAN-739).

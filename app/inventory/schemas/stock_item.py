@@ -344,22 +344,17 @@ class StockItemMarginRead(CamelModel):
 
 
 class PurchaseStornoRead(StockItemRead):
-    """KAN-766 (Anto, 2026-12-11): what «Einkauf stornieren» answers — the
-    car as every stock-item route returns it, plus the channels the storno
-    took it off, so the screen tells the user it was removed from publication."""
+    """What «Einkauf stornieren» answers: the car as every stock-item route
+    returns it, plus the channels it stays listed on. KAN-1264 (Anto,
+    2026-12-22, option 1; ADR-380 (6)): a car not bought may be listed, so the
+    storno leaves every listing as it is (it replaces KAN-766's withdrawal and
+    its `withdrawnFrom`/`stillShownOn`) and the screen says the car stays listed."""
 
-    withdrawn_from: list[str] = Field(
+    listed_on: list[str] = Field(
         description=(
-            "The channels the storno took the car off, in this order: each marketplace it was published on "
-            "(its channel code, e.g. `autoscout24`), then `website` when it was shown on the Betrieb's own "
-            "website. Empty when it was published nowhere."
-        ),
-    )
-    still_shown_on: list[str] = Field(
-        description=(
-            "KAN-766 (Anto, 2026-12-11, option B): of `withdrawnFrom`'s marketplaces, those that still show the "
-            "car — the marketplace holds the listing and the Betrieb's connection for it is switched off, so no "
-            "feed can withdraw it there until the connection is on again. Empty in every other case."
+            "The channels the car stays listed on after the storno, in this order: each marketplace it is "
+            "published on (its channel code, e.g. `autoscout24`), then `website` when it is shown on the "
+            "Betrieb's own website. Empty when it is listed nowhere."
         ),
     )
 

@@ -106,11 +106,10 @@
       "leftStock": "Impossible : le véhicule a quitté le stock.",
       "returnedToContact": "Le véhicule retourne au contact",
       "returnedToContactHint": "Le contact qui l'a donné en reprise redevient propriétaire et détenteur. Sans coche, son historique reste tel que l'achat l'a enregistré.",
-      "withdrawnTitle": "Retiré de la publication",
-      "withdrawnBody": "L'achat est annulé. Le véhicule a été retiré de la publication : {{channels}}.",
-      "withdrawnOk": "OK",
-      "withdrawnWebsite": "propre site web",
-      "withdrawnStillShown": "{{channels}} affiche toujours le véhicule, car la connexion est désactivée. Réactivez-la sous Administration › Intégrations pour que l'annonce y soit retirée."
+      "stillListedTitle": "Le véhicule reste publié",
+      "stillListedBody": "L'achat est annulé. Le véhicule reste publié : {{channels}}.",
+      "stillListedOk": "OK",
+      "stillListedWebsite": "propre site web"
     },
     "missing": {
       "supplier": "Choisissez un fournisseur.",
@@ -155,7 +154,6 @@
     "blockingBannerTitle_many": "{{count, number}} points empêchent la publication",
     "blockingBannerTitle_other": "{{count, number}} points empêchent la publication",
     "blockingCondition": {
-      "Lagerstatus": "Une commande d'usine n'est pas encore en stock.",
       "Bilder": "Aucune photo propre disponible.",
       "Preis": "Aucun prix effectif saisi.",
       "Aussenfarbe": "Aucune couleur saisie.",
@@ -411,12 +409,12 @@
     },
     "notPublished": {
       "title": "Non publié",
+      "beforePurchase": "La publication est aussi possible avant l'achat, par exemple pour un véhicule commandé.",
       "conditions": "Ce dont AutoScout24 a besoin",
       "notYet_one": "Pas encore possible, il manque : {{list}}.",
       "notYet_many": "Pas encore possible, il manque : {{list}}.",
       "notYet_other": "Pas encore possible, il manque : {{list}}.",
       "field": {
-        "Lagerstatus": "En stock",
         "Bilder": "Photos",
         "Preis": "Prix de vente",
         "Aussenfarbe": "Couleur extérieure",

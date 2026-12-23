@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Badge, Button, Group, Loader, Select, Stack, Table, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Loader, Select, Stack, Table, TextInput } from '@mantine/core'
+import { Badge } from '@nexotec/ui-kit'
 import { AlertTriangle, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -124,7 +125,8 @@ export function OdometerTab({ readings, loading, onAdd, focusRequested = false, 
                 <Table.Td>{t(`vehicleDetail.odometer.sourceLabel.${r.source}`)}</Table.Td>
                 <Table.Td>
                   {r.implausible && (
-                    <Badge color="yellow" variant="light" leftSection={<AlertTriangle size={14} />}>
+                    // KAN-947: the kit's warning pill, as every other status.
+                    <Badge tone="warning" icon={<AlertTriangle size={14} />}>
                       {t('vehicleDetail.odometer.implausible')}
                     </Badge>
                   )}

@@ -825,6 +825,18 @@ export function isStaleVersion(err: unknown): boolean {
   return err instanceof ApiError && err.status === 409 && err.details?.currentVersion != null
 }
 
+/** The top-level body field a schema-level 422 names (`loc[1]`: `addresses` for a refused address
+ * row, `iban`), or null — a refusal of the body as a whole (`['body']`) names none. */
+export function refusedBodyKey(err: ApiError): string | null {
+  const errors = err.details?.errors
+  if (!Array.isArray(errors)) return null
+  for (const entry of errors) {
+    const loc = (entry as { loc?: unknown } | null)?.loc
+    if (Array.isArray(loc) && loc[0] === 'body' && typeof loc[1] === 'string') return loc[1]
+  }
+  return null
+}
+
 /** The field a schema-level 422 names (the last body location), or null. */
 export function refusedField(err: ApiError): string | null {
   const errors = err.details?.errors

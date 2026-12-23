@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { AutoLeftOutContext } from "./autoLeftOut";
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import { flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { CircleAlert } from "lucide-react";
@@ -183,11 +184,6 @@ export interface DataGridProps<T> {
    * for a screen that holds more than one list, or names its list (a
    * category tab's label). Omit where the page's heading names the grid. */
   ariaLabel?: string;
-  /** A row that needs attention as a whole — a reference value missing a
-   * language (KAN-516): its background is the semantic destructive surface,
-   * explained by the row's own status cell. A selected row keeps the
-   * selection colour. Omit for a grid whose rows carry no tone. */
-  rowTone?: (row: T) => "destructive" | undefined;
 }
 
 /**
@@ -229,7 +225,6 @@ export function DataGrid<T>({
   headingFilters,
   labels,
   ariaLabel,
-  rowTone,
 }: DataGridProps<T>) {
   const L = labels;
   const Link = linkComponent;
@@ -278,6 +273,12 @@ export function DataGrid<T>({
     availableWidth,
   );
   if (autoLeftOut.size > 0) orderedColumns = orderedColumns.filter((c) => !autoLeftOut.has(columnIdOf(c)));
+  // KAN-1305: the toolbar's «Ansicht» learns which ones; one value per set of ids, not per render.
+  const autoLeftOutKey = [...autoLeftOut].sort().join("\n");
+  const autoLeftOutValue = useMemo<ReadonlySet<string>>(
+    () => new Set(autoLeftOutKey ? autoLeftOutKey.split("\n") : []),
+    [autoLeftOutKey],
+  );
 
   let allColumns: GridColumnDef<T>[] = orderedColumns;
   if (selection) {
@@ -498,7 +499,7 @@ export function DataGrid<T>({
         overflow: "hidden",
       }}
     >
-      {toolbar}
+      <AutoLeftOutContext.Provider value={autoLeftOutValue}>{toolbar}</AutoLeftOutContext.Provider>
       {refetching && <div className="dg-refetch-bar" aria-hidden="true" />}
       <div
         ref={scrollRef}
@@ -615,11 +616,9 @@ export function DataGrid<T>({
                         width: "100%",
                         height: virtualRow.size,
                         transform: `translateY(${virtualRow.start}px)`,
-                        backgroundColor: isSelected
-                          ? purple[0]
-                          : rowTone?.(row.original) === "destructive"
-                            ? semantic.destructive.surface
-                            : undefined,
+                        // ADR-377 (7), KAN-1304: calm rows — only the selection colours a row; a row
+                        // that needs attention says so in words in its own status cell.
+                        backgroundColor: isSelected ? purple[0] : undefined,
                       }}
                       href={href}
                       Link={Link}

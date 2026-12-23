@@ -19,11 +19,10 @@ export interface ContactCreateDialogProps {
  * FR-05 / FR-20 / UI/UX §Forms: "Creating a record uses a DIALOG … Sales
  * opens THIS dialog, not a thinner copy of it." The one create-contact
  * surface — a plain Mantine Modal wrapping {@link ContactCreateFlow},
- * whose ui-kit `Wizard` already owns the numbered step header, the footer
- * (Cancel / Back / Next / Create) and the error slot. ui-kit `FormDialog`
- * is deliberately not used here: it renders its own submit/cancel footer,
- * which would double the Wizard's and cannot express step 1's "Next"
- * (advance) versus step 2's "Create contact" (submit).
+ * whose ui-kit `Wizard` owns the footer (cancel, create) and the error slot;
+ * the form is one page (KAN-1308), so the wizard has one step and no step
+ * line. ui-kit `FormDialog` is not used: its `lg` cap is narrower than the
+ * channel rows need (KAN-951, below).
  *
  * `#/contacts` opens this over the list; `/contacts/new` renders it via
  * ContactCreatePage for a pasted or bookmarked link; Sales' offer

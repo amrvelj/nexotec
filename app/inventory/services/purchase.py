@@ -31,7 +31,7 @@ from app.inventory.services import website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.pipeline import promote_and_flush
 from app.inventory.services.price_rules import refuse_amount_negative, refuse_price_not_positive
-from app.inventory.services.publishing import held_without_connection, published_channels, record_unpublished
+from app.inventory.services.publishing import published_channels
 from app.inventory.services.sales_contract import contract_with_invoice_requested
 from app.inventory.services.stock_item import (
     configuration_vin_differs,
@@ -343,33 +343,29 @@ def _purchase_facts(item: StockItem) -> dict[str, Any]:
     }
 
 
-# KAN-766: how `withdrawnFrom` names the Betrieb's own website beside the
-# marketplace channels (`MarketplaceChannel` values).
+# How `listedOn` names the Betrieb's own website beside the marketplace
+# channels (`MarketplaceChannel` values).
 WEBSITE_CHANNEL = "website"
 
 
 @dataclass(frozen=True)
 class StornoOutcome:
     item: StockItem
-    # The channels the storno took the car off, marketplaces first (their
-    # `MarketplaceChannel` value), then `WEBSITE_CHANNEL`; empty when it was
-    # published nowhere.
-    withdrawn_from: list[str]
-    # KAN-766 (Anto, 2026-12-11, option B): of those marketplaces, the ones
-    # that still show the car — their connection is switched off, so no feed
-    # can withdraw it there until it is switched on again.
-    still_shown_on: list[str]
+    # The channels the car stays listed on (KAN-1264): marketplaces first
+    # (their `MarketplaceChannel` value), then `WEBSITE_CHANNEL`; empty when
+    # it is listed nowhere.
+    listed_on: list[str]
 
 
 def storno_purchase(
     db: Session, *, item: StockItem, data: PurchaseStornoRequest, actor_id: uuid.UUID | None
 ) -> StockItem:
-    """`storno_and_withdraw` for a caller that needs only the car."""
+    """`storno_and_name_listings` for a caller that needs only the car."""
 
-    return storno_and_withdraw(db, item=item, data=data, actor_id=actor_id).item
+    return storno_and_name_listings(db, item=item, data=data, actor_id=actor_id).item
 
 
-def storno_and_withdraw(
+def storno_and_name_listings(
     db: Session, *, item: StockItem, data: PurchaseStornoRequest, actor_id: uuid.UUID | None
 ) -> StornoOutcome:
     """FR-I-05 «Einkauf stornieren» (KAN-146; Anto, 2026-11-05). Reverses a
@@ -387,19 +383,11 @@ def storno_and_withdraw(
     requested its invoice (409 `purchase_storno_invoice_requested`, with
     `contractNumber`):
     the hand-off to Finance happened, so for the business the car is
-    invoiced. A car the Betrieb has not bought must not stay online (Anto,
-    KAN-747), so the storno takes it off every channel by itself (Anto,
-    KAN-766, 2026-12-11, superseding KAN-747's refusal): each marketplace it
-    is published on is unpublished through the dealer's own write
-    (`publishing.record_unpublished`, whose feed then withdraws it there) and
-    the Betrieb's website listing is withdrawn, all in this transaction; the
-    result names them (`withdrawnFrom`) so the screen can say so. A
-    marketplace that still holds the listing while the Betrieb has no enabled
-    connection for it does not refuse the storno (Anto, 2026-12-11, option
-    B): the listing is unpublished here all the same, its feed is recorded
-    as not delivered (KAN-718: `at_marketplace` stays, reconciliation reports
-    it), and the result names the channel in `stillShownOn` so the screen
-    says the marketplace shows the car until the connection is on again.
+    invoiced. A car not bought may be listed (ADR-380 (6)), so the storno
+    leaves every listing as it is (Anto, KAN-1264, 2026-12-22, option 1,
+    replacing KAN-766's withdrawal): the car stays on each marketplace and
+    the Betrieb's website with its sale price, and the result names those
+    channels (`listedOn`) so the screen says the car stays listed.
     Since KAN-630 (ADR-131) Stock answers that from its own
     projection of Sales' contract facts, counting a request Sales has
     committed that the projection has not applied yet — so the outbox's
@@ -445,12 +433,6 @@ def storno_and_withdraw(
                 "stockItemId": str(item.id),
             },
         )
-    published_on = published_channels(db, item)
-    # KAN-766 (Anto, option B): read before the unpublish writes anything.
-    still_shown_on = [
-        channel.value for channel in published_on if held_without_connection(db, item=item, channel=channel)
-    ]
-
     before = _purchase_facts(item)
     stornoed_purchase_date = item.purchase_date
     reverse_purchase_entries(db, item=item, occurred_at=utcnow(), actor_id=actor_id)
@@ -475,13 +457,11 @@ def storno_and_withdraw(
     item.version += 1
     db.flush()
 
-    # KAN-766: off every channel, in this transaction (rule 4: each write
-    # states its own fact through the outbox).
-    withdrawn_from = [channel.value for channel in published_on]
-    for channel in published_on:
-        record_unpublished(db, item=item, channel=channel, actor_id=actor_id)
-    if website_listing.unlist_in_transaction(db, item=item, actor_id=actor_id):
-        withdrawn_from.append(WEBSITE_CHANNEL)
+    # KAN-1264: the listings stay; the answer and the audit row name them.
+    listed_on = [channel.value for channel in published_channels(db, item)]
+    website = website_listing.get_listing(db, item)
+    if website is not None and website.is_listed:
+        listed_on.append(WEBSITE_CHANNEL)
 
     record_audit_event(
         db,
@@ -494,8 +474,7 @@ def storno_and_withdraw(
         after={
             **_purchase_facts(item),
             "returnedToContact": data.returned_to_contact,
-            "withdrawnFrom": withdrawn_from,
-            "stillShownOn": still_shown_on,
+            "listedOn": listed_on,
         },
         reason=data.reason,
     )
@@ -524,7 +503,7 @@ def storno_and_withdraw(
     )
     db.commit()
     db.refresh(item)
-    return StornoOutcome(item=item, withdrawn_from=withdrawn_from, still_shown_on=still_shown_on)
+    return StornoOutcome(item=item, listed_on=listed_on)
 
 
 def override_notional_input_tax(

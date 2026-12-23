@@ -96,7 +96,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
     expect(referenceDataReads(backend, 'fuel_type')).toHaveLength(reads)
   })
 
-  it('tints a value missing a language as a whole row', async () => {
+  it('says a missing language in words in the warning colour, and tints no row (ADR-377 (7), KAN-1304)', async () => {
     install(['contacts'])
     renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
 
@@ -104,8 +104,10 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
     const rowOf = (code: string) => within(table).getByText(code).closest('[role="row"]') as HTMLElement
     // The values land a task after the table (KAN-940: the batched read).
     await within(table).findByText('petrol')
-    expect(rowOf('petrol').style.backgroundColor).toBe(semantic.destructive.surface)
-    expect(rowOf('diesel').style.backgroundColor).toBe('')
+    const words = within(rowOf('petrol')).getByText('Sprache fehlt')
+    expect(words).toHaveStyle({ color: semantic.warning.text })
+    expect(within(rowOf('diesel')).queryByText('Sprache fehlt')).toBeNull()
+    for (const code of ['petrol', 'diesel']) expect(rowOf(code).style.backgroundColor).toBe('')
   })
 
   it('offers its stored fields as columns in the Columns panel, the bookkeeping ones hidden by default (ADR-060)', async () => {

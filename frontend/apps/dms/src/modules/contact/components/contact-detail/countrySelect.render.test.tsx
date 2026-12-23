@@ -11,7 +11,7 @@ import { ContactDetailPage } from '../../pages/ContactDetailPage'
 import { ContactCreateFlow } from '../ContactCreateFlow'
 
 // KAN-32 — nationality and address country are chosen from the `country`
-// reference list, never typed. The create wizard's silent maxLength={2}
+// reference list, never typed. The create form's silent maxLength={2}
 // truncation is gone, and the detail screen's plain TextField is now a
 // SelectField.
 
@@ -76,21 +76,22 @@ describe('country select — contact detail (KAN-32)', () => {
   })
 })
 
-describe('country select — create wizard (KAN-32)', () => {
-  async function openStep2(user: ReturnType<typeof userEvent.setup>) {
+describe('country select — create form (KAN-32)', () => {
+  async function openCreateForm() {
     const backend = installFakeBackend([
       { match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) },
       { method: 'POST', match: /^\/contacts$/, handler: (req) => ({ id: 'new-1', ...(req.body as object) }) },
     ])
     const { container } = renderWithProviders(<ContactCreateFlow onSuccess={() => {}} onCancel={() => {}} />)
-    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.actions.next') }))
     await screen.findByText(i18n.t('contactDetail.contactPoints.phoneNumbers'))
     return { backend, container }
   }
 
   it('nationality is a country select — no maxLength truncation, picking a country stores its code', async () => {
     const user = userEvent.setup()
-    const { container } = await openStep2(user)
+    const { container } = await openCreateForm()
+    // The nationality is folded under «Weitere Angaben» (KAN-1308).
+    await user.click(screen.getByRole('button', { name: i18n.t('contactCreate.moreDetails') }))
 
     const nationality = container.querySelector<HTMLInputElement>('input[data-path="nationality"]')!
     // The old free-text input truncated "Croatia" -> "Cr" silently.

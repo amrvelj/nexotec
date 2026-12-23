@@ -106,11 +106,10 @@
       "leftStock": "Nicht möglich: Das Fahrzeug hat den Bestand verlassen.",
       "returnedToContact": "Das Fahrzeug geht an den Kontakt zurück",
       "returnedToContactHint": "Der Kontakt, der es eingetauscht hat, wird wieder als Eigentümer und Halter geführt. Ohne Haken bleibt seine Fahrzeughistorie, wie der Einkauf sie geschrieben hat.",
-      "withdrawnTitle": "Von der Veröffentlichung genommen",
-      "withdrawnBody": "Der Einkauf ist storniert. Das Fahrzeug wurde von der Veröffentlichung genommen: {{channels}}.",
-      "withdrawnOk": "OK",
-      "withdrawnWebsite": "eigene Website",
-      "withdrawnStillShown": "{{channels}} zeigt das Fahrzeug weiterhin an, weil die Verbindung ausgeschaltet ist. Schalten Sie sie unter Verwaltung › Integrationen wieder ein, damit das Inserat dort zurückgezogen wird."
+      "stillListedTitle": "Das Fahrzeug bleibt inseriert",
+      "stillListedBody": "Der Einkauf ist storniert. Das Fahrzeug bleibt inseriert: {{channels}}.",
+      "stillListedOk": "OK",
+      "stillListedWebsite": "eigene Website"
     },
     "missing": {
       "supplier": "Wählen Sie einen Lieferanten.",
@@ -154,7 +153,6 @@
     "blockingBannerTitle_one": "{{count, number}} Punkt verhindert die Publikation",
     "blockingBannerTitle_other": "{{count, number}} Punkte verhindern die Publikation",
     "blockingCondition": {
-      "Lagerstatus": "Eine Werksbestellung steht noch nicht am Lager.",
       "Bilder": "Keine eigenen Fotografien vorhanden.",
       "Preis": "Kein Effektivpreis hinterlegt.",
       "Aussenfarbe": "Keine Farbe hinterlegt.",
@@ -408,11 +406,11 @@
     },
     "notPublished": {
       "title": "Nicht publiziert",
+      "beforePurchase": "Inserieren geht auch vor dem Einkauf, zum Beispiel für einen bestellten Wagen.",
       "conditions": "Was AutoScout24 braucht",
       "notYet_one": "Noch nicht möglich, es fehlt: {{list}}.",
       "notYet_other": "Noch nicht möglich, es fehlt: {{list}}.",
       "field": {
-        "Lagerstatus": "Am Lager",
         "Bilder": "Fotos",
         "Preis": "Verkaufspreis",
         "Aussenfarbe": "Aussenfarbe",
