@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient } from '@tanstack/react-query'
 import i18n from '../../../i18n'
@@ -299,6 +299,25 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(backend.callsTo(/\/not-for-listing$/, 'DELETE')[0].headers.get('If-Match')).toBe('3')
     expect(rowsOf(await box())).toEqual(['notPublished'])
     expect(screen.queryByText(/Wird nicht inseriert/)).not.toBeInTheDocument()
+  })
+
+  it('a double press of «Rückgängig» sends one delete, not a second one that would be stale', async () => {
+    const backend = install({
+      media: PHOTO,
+      item: { ...BOUGHT, notForListingAt: new Date().toISOString(), notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller' },
+    })
+    renderPage()
+
+    const line = await screen.findByText('Wird nicht inseriert (Peter Keller, heute).')
+    const undo = within(line.closest('[data-not-for-listing]') as HTMLElement).getByRole('button', { name: 'Rückgängig' })
+    // Both presses before React renders again: a guard on state alone lets the second through.
+    act(() => {
+      undo.click()
+      undo.click()
+    })
+
+    await waitFor(() => expect(screen.queryByText(/Wird nicht inseriert/)).not.toBeInTheDocument())
+    expect(backend.callsTo(/\/not-for-listing$/, 'DELETE')).toHaveLength(1)
   })
 
   it('chosen on an earlier day it says the date; nothing else open: the line, then the green «Keine offenen Punkte»', async () => {

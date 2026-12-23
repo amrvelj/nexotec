@@ -5,6 +5,7 @@ paths:
   - "app/inventory/services/listing_withdrawal.py"
   - "app/inventory/services/publishing.py"
   - "app/inventory/services/website_listing.py"
+  - "app/inventory/services/not_for_listing.py"
   - "app/inventory/services/marketplace_transmission.py"
   - "app/inventory/services/feed_window.py"
   - "app/inventory/api/publishing.py"
