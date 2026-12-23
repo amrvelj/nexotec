@@ -364,6 +364,67 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(backend.callsTo(/\/not-for-listing$/, 'POST')).toHaveLength(1)
   })
 
+  // The server clears the mark in the publish's own transaction; the page learns it only by reading the car again.
+  const MARKED: StockItemRead = { ...BOUGHT, notForListingAt: '2026-12-01T10:00:00Z', notForListingBy: 'u-1', notForListingByLabel: 'Peter Keller' }
+  const CLEARED: StockItemRead = { ...MARKED, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, version: MARKED.version + 1 }
+  const carRead = new RegExp(`^/inventory/stock-items/${ID}$`)
+
+  it('a publish on AutoScout24 from the car page reads the car again: the mark the server cleared goes (KAN-1265 PR 6)', async () => {
+    const user = userEvent.setup()
+    let published = false
+    const backend = install({
+      media: PHOTO,
+      extra: [
+        { method: 'GET', match: carRead, handler: () => (published ? CLEARED : MARKED) },
+        { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24$`), handler: () => listing(published ? 'published' : 'not_published') },
+        {
+          method: 'POST',
+          match: new RegExp(`^/inventory/stock-items/${ID}/publishing/autoscout24/publish$`),
+          handler: () => { published = true; return listing('published') },
+        },
+      ],
+    })
+    renderPage()
+    await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
+
+    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    const reads = backend.callsTo(carRead, 'GET').length
+    await user.click(await screen.findByRole('button', { name: 'Auf AutoScout24 publizieren' }))
+
+    await waitFor(() => expect(backend.callsTo(carRead, 'GET').length).toBeGreaterThan(reads))
+    await waitFor(() => expect(screen.queryByText(/Wird nicht inseriert \(/)).not.toBeInTheDocument())
+  })
+
+  it('listing the car on the website reads the car again: the mark the server cleared goes (KAN-1265 PR 6)', async () => {
+    const user = userEvent.setup()
+    let listed = false
+    const website = (isListed: boolean) => ({
+      stockItemId: ID, isListed, listedAt: isListed ? '2026-12-23T10:00:00Z' : null, unlistedAt: null, version: isListed ? 2 : 1,
+      blockingConditions: [], listingChecks: [],
+    })
+    const backend = install({
+      media: PHOTO,
+      extra: [
+        { method: 'GET', match: carRead, handler: () => (listed ? CLEARED : MARKED) },
+        { method: 'GET', match: new RegExp(`^/inventory/stock-items/${ID}/website-listing$`), handler: () => website(listed) },
+        {
+          method: 'POST',
+          match: new RegExp(`^/inventory/stock-items/${ID}/website-listing/publish$`),
+          handler: () => { listed = true; return website(true) },
+        },
+      ],
+    })
+    renderPage()
+    await screen.findByText('Wird nicht inseriert (Peter Keller, 01.12.2026).')
+
+    await user.click(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') }))
+    const reads = backend.callsTo(carRead, 'GET').length
+    await user.click(await screen.findByRole('button', { name: i18n.t('stockDetail.publishing.website.publish') }))
+
+    await waitFor(() => expect(backend.callsTo(carRead, 'GET').length).toBeGreaterThan(reads))
+    await waitFor(() => expect(screen.queryByText(/Wird nicht inseriert \(/)).not.toBeInTheDocument())
+  })
+
   it('a role without the rights sees the points without their steps', async () => {
     install({ item: ORDERED, writable: [] })
     renderPage()
