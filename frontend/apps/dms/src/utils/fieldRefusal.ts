@@ -16,9 +16,11 @@ const FIELD_FORMAT_KEYS: Record<string, string> = {
   iban: 'apiRefusal.fields.iban',
   emailAddress: 'apiRefusal.fields.emailAddress',
   phoneE164: 'apiRefusal.fields.phoneE164',
+  // KAN-1313: nine digits, typed with or without the dots of the Fahrzeugausweis.
+  stammnummer: 'apiRefusal.fields.stammnummer',
 }
 
-export type FormatField = 'iban' | 'emailAddress' | 'phoneE164'
+export type FormatField = 'iban' | 'emailAddress' | 'phoneE164' | 'stammnummer'
 
 /** The sentence for a field whose value has the wrong format. */
 export function fieldFormatText(t: TFunction, field: FormatField): string {

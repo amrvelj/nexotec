@@ -6,6 +6,7 @@
   "fields": {
     "iban": "IBAN: Geben Sie eine gültige IBAN ein – Ländercode, zwei Prüfziffern und Kontonummer, z. B. CH93 0076 2011 6238 5295 7 (eine Schweizer IBAN hat 21 Zeichen).",
     "emailAddress": "E-Mail-Adresse: Geben Sie eine vollständige Adresse mit @ und Domain ein, z. B. name@beispiel.ch.",
-    "phoneE164": "Telefonnummer: Geben Sie die ganze Nummer mit Vorwahl ein, z. B. 079 123 45 67 – mit Landesvorwahl 7 bis 15 Ziffern."
+    "phoneE164": "Telefonnummer: Geben Sie die ganze Nummer mit Vorwahl ein, z. B. 079 123 45 67 – mit Landesvorwahl 7 bis 15 Ziffern.",
+    "stammnummer": "Stammnummer: Geben Sie die neun Ziffern ein, mit oder ohne Punkte, z. B. 123.456.789."
   }
 }

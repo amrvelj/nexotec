@@ -273,6 +273,39 @@ def _normalise_vin(value: Any) -> Any:
 NormalisedVin = Annotated[Vin, BeforeValidator(_normalise_vin)]
 
 
+# KAN-1313: a Stammnummer is nine digits, stored without separators
+# (`683535588`) and printed as the Fahrzeugausweis prints it (`683.535.588`).
+# A person types it either way, so request bodies accept the dots and spaces
+# of the printed form and store the nine digits: one spelling per car, the
+# same rule the search box applies (`app.vehicle.services.search`) and the
+# provider's parser (`identapi_parse.normalise_stammnummer`). Anything else is
+# refused with a sentence that names the form. [0-9], not \d (KAN-197).
+_STAMMNUMMER_RE = re.compile(r"^[0-9]{9}$")
+_STAMMNUMMER_SEPARATORS_RE = re.compile(r"[.\s]")
+
+
+def normalise_stammnummer(value: str) -> str:
+    """The Stammnummer without the dots and spaces of its printed form."""
+
+    return _STAMMNUMMER_SEPARATORS_RE.sub("", value)
+
+
+def _normalise_stammnummer(value: Any) -> Any:
+    if isinstance(value, str):
+        return normalise_stammnummer(value)
+    return value
+
+
+def _validate_stammnummer(value: str) -> str:
+    if not _STAMMNUMMER_RE.fullmatch(value):
+        raise ValueError("Stammnummer must be nine digits, e.g. '123.456.789' or '123456789'.")
+    return value
+
+
+# The request type of every field that carries a typed Stammnummer.
+NormalisedStammnummer = Annotated[str, BeforeValidator(_normalise_stammnummer), AfterValidator(_validate_stammnummer)]
+
+
 # KAN-353 (Anto, 2026-10-18, option C): a car first registered before 1981
 # can carry a chassis number that is not a 17-character VIN (ISO 3779 dates
 # from 1981). The VIN field of a valuation and of a configuration accepts one
