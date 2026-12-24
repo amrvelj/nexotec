@@ -19,6 +19,8 @@
   "trade_in_vin_differs": "Questo VIN non è quello che il contratto indica per il veicolo in permuta. Se il VIN nel contratto è errato, assegni al veicolo, tramite «Assegna configurazione», una configurazione con il VIN corretto – se ne ha già una, vi inserisca il VIN tramite «Modifica configurazione». Da quel momento vale il VIN della configurazione.",
   "marketplace_connection_disabled": "Il collegamento con {{channel}} è disattivato. {{channel}} mostra ancora il veicolo finché il collegamento non viene riattivato. Lo attivi in Amministrazione › Integrazioni e poi rimuova il veicolo.",
   "not_for_listing_while_listed": "Il veicolo è ancora pubblicato ({{channels}}). «Non pubblicare» è possibile quando l'annuncio è ritirato e non appare più.",
+  "order_purchase_booked": "L'acquisto di questo veicolo è già registrato — l'ordine non può più essere modificato.",
+  "order_trade_in": "Questo veicolo è una permuta e non è stato ordinato — non ha un ordine.",
   "vin_correction_left_stock": "Non possibile: il veicolo ha lasciato lo stock.",
   "vin_correction_needs_vehicle": "Questo veicolo non è ancora acquistato — il VIN si corregge nella configurazione.",
   "vin_unchanged": "È già il VIN di questo veicolo.",

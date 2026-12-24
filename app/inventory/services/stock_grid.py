@@ -415,6 +415,9 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
     "not_for_listing_at": "«Nicht inserieren» (KAN-1265 PR 6): the car page's line and badge say it; no list column asked",
     "not_for_listing_by": "the user id of «Nicht inserieren»; the car page names them by `notForListingByLabel`",
     "not_for_listing_by_label": "who chose «Nicht inserieren», on the car page's line only (KAN-1265 PR 6)",
+    "ordered_from_contact_id": "«Bestellt bei» (KAN-1265 PR 9a): the contact's id; the car page names it by `ordered_from_label`",
+    "ordered_from_label": "«Bestellt bei» (KAN-1265 PR 9a), on the car page only; no list column asked",
+    "ordered_from_label_refreshed_at": "label bookkeeping (rule 2's three-column pattern), no business fact",
     "location_id": "the location's id; shown by `locationLabel` (KAN-739)",
     "location_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
 }

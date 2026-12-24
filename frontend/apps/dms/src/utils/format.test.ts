@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatNumber, formatStammnummer, todayLocalIsoDate } from './format'
+import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatDateTime, formatNumber, formatStammnummer, todayLocalIsoDate } from './format'
 
 // First real test in this workspace — establishes the vitest lane (WP-1,
 // Gap G-14b). Exercises FR-13's fixed Swiss dd.MM.yyyy convention, which is
@@ -118,5 +118,28 @@ describe('formatStammnummer (KAN-919)', () => {
     expect(formatStammnummer('900911001')).toBe('900.911.001')
     expect(formatStammnummer('900.911.001')).toBe('900.911.001')
     expect(formatStammnummer('12345')).toBe('12345')
+  })
+})
+
+describe('calendarWeek (KAN-1265 PR 9a: «Liefertermin KW 4»)', () => {
+  const IN_2026 = new Date(2026, 11, 24)
+  const IN_2027 = new Date(2027, 0, 10)
+
+  it('gives the ISO week of the day', () => {
+    expect(calendarWeek('2026-01-01', IN_2026)).toBe('1')
+    expect(calendarWeek('2026-12-24', IN_2026)).toBe('52')
+    expect(calendarWeek('2027-01-25', IN_2027)).toBe('4')
+  })
+
+  it('adds the week\'s year when it is not this year', () => {
+    expect(calendarWeek('2027-01-25', IN_2026)).toBe('4/2027')
+    expect(calendarWeek('2026-11-03', IN_2027)).toBe('45/2026')
+  })
+
+  it('counts a day in the week of the year it belongs to (ISO 8601), not the calendar year', () => {
+    // Friday 1 January 2027 is in week 53 of 2026; Monday 29 December 2025 in week 1 of 2026.
+    expect(calendarWeek('2027-01-01', IN_2026)).toBe('53')
+    expect(calendarWeek('2027-01-01', IN_2027)).toBe('53/2026')
+    expect(calendarWeek('2025-12-29', IN_2026)).toBe('1')
   })
 })

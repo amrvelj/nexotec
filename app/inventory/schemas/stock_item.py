@@ -213,6 +213,24 @@ class StockItemUpdate(CamelModel):
         return value
 
 
+class StockItemOrderUpdate(CamelModel):
+    """KAN-1265 PR 9a «Bestellung erfassen» (Anto, 24.12.2026): the dealer's order of a car not yet
+    bought. A field left out is kept; an explicit null clears it. No date is checked against another
+    (Anto: no check)."""
+
+    ordered_from_contact_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "«Bestellt bei»: a contact of the group, not merged (422 `supplier_contact_unknown`, "
+            "`supplier_contact_merged`); no supplier role needed."
+        ),
+    )
+    order_date: dt.date | None = Field(default=None, description="«Bestellt am».")
+    expected_delivery: dt.date | None = Field(
+        default=None, description="«Liefertermin»: a day; the screens show its calendar week."
+    )
+
+
 class StockItemRead(CamelModel):
     id: uuid.UUID
     stock_number: str
@@ -285,6 +303,16 @@ class StockItemRead(CamelModel):
     )
     order_date: dt.date | None
     expected_delivery: dt.date | None
+    ordered_from_contact_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "KAN-1265 PR 9a: the contact the dealer ordered the car from («Bestellt bei»), kept apart from the "
+            "booking's `supplierContactId`: a storno leaves it. Null when no order names one."
+        ),
+    )
+    ordered_from_label: str | None = Field(
+        default=None, description="KAN-1265 PR 9a: that contact's name (rule 2's copy)."
+    )
     in_stock_at: dt.datetime | None
     supplier_contact_id: uuid.UUID | None = Field(
         default=None,

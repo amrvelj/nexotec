@@ -75,6 +75,8 @@ def test_group_listing_excludes_commercial_fields_by_name():
         "cost_basis", "margin", "margin_percent",
         # KAN-1263 (Anto, 22.12.2026): the used car's facts and the Betrieb's note stay with the Betrieb.
         "last_mfk_date", "previous_owner_count", "service_book_complete", "internal_note",
+        # KAN-1265 PR 9a: whom the Betrieb ordered a car from is its own business.
+        "ordered_from_contact_id", "ordered_from_label", "order_date", "expected_delivery",
     }
     assert not (field_names & forbidden), f"Group projection leaks entity-private fields: {field_names & forbidden}"
     # And it genuinely is a distinct schema, not StockItemRead reused.

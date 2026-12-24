@@ -19,6 +19,19 @@ export function formatDateOnly(isoDate: string, locale = 'de-CH'): string {
   )
 }
 
+// KAN-1265 PR 9a (Anto, 24.12.2026: a date, shown as KW) — the ISO 8601 week of a date-only
+// value: «4», or «4/2027» when the week belongs to another year than today's (a delivery next
+// January read in December). The week's year, not the calendar year: 1 January 2027 is in week 53
+// of 2026. The word («KW», «semaine», …) is the caller's sentence.
+export function calendarWeek(isoDate: string, today: Date = new Date()): string {
+  const day = new Date(`${isoDate.slice(0, 10)}T00:00:00Z`)
+  // The week's Thursday decides its year.
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7))
+  const weekYear = day.getUTCFullYear()
+  const week = Math.ceil(((day.getTime() - Date.UTC(weekYear, 0, 1)) / 86_400_000 + 1) / 7)
+  return weekYear === today.getFullYear() ? String(week) : `${week}/${weekYear}`
+}
+
 // KAN-358 — today's calendar day where the user sits, as the ISO date a
 // date-only field stores. `new Date().toISOString().slice(0, 10)` is the UTC
 // day: between midnight and 01:00 (02:00 in summer) Swiss time it is

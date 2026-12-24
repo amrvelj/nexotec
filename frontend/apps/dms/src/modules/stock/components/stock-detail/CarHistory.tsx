@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { HistoryList, HistoryRow, OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { StockItemHistoryEntryRead, StockItemHistoryRead } from '../../../../api/types'
-import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
+import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
 import { translatedStockConditionLabel } from '../../stockOptions'
 import { stockItemHistoryKey } from './stockItemWritten'
 
@@ -24,6 +24,30 @@ function sentence(t: Translate, entry: StockItemHistoryEntryRead, head: string, 
   const shown = details.filter((d): d is string => d !== null && d !== '')
   const text = shown.length > 0 ? t(`${K}.withDetails`, { head, details: shown.join(', ') }) : head
   return t(`${K}.who`, { text, name: who(t, entry) })
+}
+
+/**
+ * KAN-1265 PR 9a (Anto, 24.12.2026): a change of one of the order's dates — `set` when it was empty
+ * before, `removed` when it is empty after, else `changed`. (A date row always has a side: its writer
+ * records only a change.)
+ */
+function orderChange(t: Translate, key: 'date' | 'delivery', from: string | null, to: string | null): string {
+  if (to !== null) return t(from !== null ? `${K}.order.${key}.changed` : `${K}.order.${key}.set`, { from, to })
+  return t(`${K}.order.${key}.removed`, { from: from ?? '—' })
+}
+
+/**
+ * The supplier: removed only when the server says the order names none after it (`supplierRemoved`),
+ * never because a name is missing — a contact Contact no longer has is named by nobody (Anto,
+ * 23.12.2026: an erasure there removes it here). An old name not sent drops «statt …»; a removal
+ * naming nobody reads «Lieferant entfernt»; a change to a contact named by nobody «Lieferant geändert».
+ */
+function orderSupplierChange(t: Translate, p: StockItemHistoryEntryRead['params']): string {
+  const from = p.fromSupplierLabel ?? null
+  const to = p.supplierLabel ?? null
+  if (p.supplierRemoved) return from !== null ? t(`${K}.order.supplier.removed`, { from }) : t(`${K}.order.supplier.removedUnnamed`)
+  if (to === null) return from !== null ? t(`${K}.order.supplier.changedUnnamedFrom`, { from }) : t(`${K}.order.supplier.changedUnnamed`)
+  return t(from !== null ? `${K}.order.supplier.changed` : `${K}.order.supplier.set`, { from, to })
 }
 
 /** KAN-1265 PR 7: an entry in the user's language. The server sends what happened and its facts. */
@@ -135,6 +159,45 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
       return sentence(t, entry, t(`${K}.photos.removed`, { count: p.photoCount ?? 1 }))
     case 'photos_reordered':
       return sentence(t, entry, t(`${K}.photos.reordered`))
+    // KAN-1265 PR 9a: «Bestellung erfassen». The delivery date reads as its calendar week only.
+    case 'order_recorded': {
+      const supplier = p.supplierLabel ?? null
+      const date = p.orderDate ? formatDateOnly(p.orderDate, locale) : null
+      const where =
+        supplier !== null && date !== null
+          ? t(`${K}.order.recorded.supplierOnDate`, { supplier, date })
+          : supplier !== null
+            ? t(`${K}.order.recorded.supplier`, { supplier })
+            : date !== null
+              ? t(`${K}.order.recorded.onDate`, { date })
+              : null
+      const delivery = p.expectedDelivery ? t(`${K}.order.recorded.delivery`, { week: calendarWeek(p.expectedDelivery) }) : null
+      return sentence(t, entry, t(`${K}.order.recorded.head`), [where, delivery])
+    }
+    case 'order_supplier_changed':
+      return sentence(t, entry, orderSupplierChange(t, p))
+    case 'order_date_changed':
+      return sentence(
+        t,
+        entry,
+        orderChange(
+          t,
+          'date',
+          p.fromOrderDate ? formatDateOnly(p.fromOrderDate, locale) : null,
+          p.orderDate ? formatDateOnly(p.orderDate, locale) : null,
+        ),
+      )
+    case 'order_delivery_changed':
+      return sentence(
+        t,
+        entry,
+        orderChange(
+          t,
+          'delivery',
+          p.fromExpectedDelivery ? calendarWeek(p.fromExpectedDelivery) : null,
+          p.expectedDelivery ? calendarWeek(p.expectedDelivery) : null,
+        ),
+      )
   }
 }
 

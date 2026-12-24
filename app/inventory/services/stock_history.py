@@ -11,9 +11,12 @@ a new audited write fails there until it is worded or excluded).
   order_read.py`): `platform.public.get_group_display_labels` — the Betrieb's own users, a sister
   Betrieb's only while the group's read is enabled; an id outside that is unnamed.
 - **The supplier as Contact names it now** (Anto, 23.12.2026: an erasure there removes it here):
-  every booking, a stornoed one too, names the contact its audit row keeps (`supplierContactId`)
+  every booking, a stornoed one too, names the contact its audit row keeps (`supplierContactId`),
+  and every order row the contacts it keeps before and after (`orderedFromContactId`, PR 9a),
   by `contact.public.get_contact_sales_labels`, one read for the car — never the row's copy of the
-  name nor the car's; none for a row without a contact id or a contact Contact no longer has.
+  name nor the car's; none for a row without a contact id or a contact Contact no longer has. So an
+  order's supplier change says whether it cleared the supplier as its own fact (`supplierRemoved`:
+  no contact after it), never by a missing name.
 - **A day's photo writes fold** (Anto, 23.12.2026: a day's uploads are one row): the rows of one photo kind
   by one user on one Swiss day are one entry, where the first stands, with their count — a fact, so the
   server folds (ADR-411: the client only words it), the same for every client.
@@ -53,6 +56,12 @@ SHOWN: frozenset[str] = frozenset(kind.value for kind in Kind if kind is not Kin
 # A merge's row is the system's (no actor); the VIN it names is the one the car holds after it.
 _VIN_CHANGES = frozenset({Kind.VIN_CORRECTED.value, Kind.VIN_CORRECTED_AT_PURCHASE.value, Kind.VEHICLE_MERGED.value})
 _PHOTOS = frozenset({Kind.PHOTOS_ADDED.value, Kind.PHOTOS_REMOVED.value, Kind.PHOTOS_REORDERED.value})
+# Where each row kind keeps the contacts the Verlauf names now: (`before` | `after`, key).
+_CONTACT_KEYS: dict[str, tuple[tuple[str, str], ...]] = {
+    Kind.PURCHASE_BOOKED.value: (("after", "supplierContactId"),),
+    Kind.ORDER_RECORDED.value: (("after", "orderedFromContactId"),),
+    Kind.ORDER_SUPPLIER_CHANGED.value: (("before", "orderedFromContactId"), ("after", "orderedFromContactId")),
+}
 
 
 def _fold_photos(rows: list[Any]) -> tuple[list[Any], dict[uuid.UUID, int]]:
@@ -166,13 +175,13 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         contact_ids={
             contact
             for row in rows
-            if row.action == Kind.PURCHASE_BOOKED.value
-            and (contact := _uuid((row.after or {}).get("supplierContactId")))
+            for snapshot, key in _CONTACT_KEYS.get(row.action, ())
+            if (contact := _uuid((getattr(row, snapshot) or {}).get(key)))
         },
     )
 
-    def supplier(after: dict[str, Any]) -> str | None:
-        contact = _uuid(after.get("supplierContactId"))
+    def supplier(snapshot: dict[str, Any], key: str = "supplierContactId") -> str | None:
+        contact = _uuid(snapshot.get(key))
         return suppliers.get(contact) if contact is not None else None
 
     def params(row: Any) -> StockItemHistoryParams | None:
@@ -228,6 +237,27 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
             )
         if row.action in {Kind.LISTING_PUBLISHED.value, Kind.LISTING_WITHDRAWN.value}:
             return StockItemHistoryParams(channel=_text(after.get("channel")))
+        if row.action == Kind.ORDER_RECORDED.value:
+            return StockItemHistoryParams(
+                supplier_label=supplier(after, "orderedFromContactId"),
+                order_date=_date(after.get("orderDate")),
+                expected_delivery=_date(after.get("expectedDelivery")),
+            )
+        if row.action == Kind.ORDER_SUPPLIER_CHANGED.value:
+            return StockItemHistoryParams(
+                supplier_label=supplier(after, "orderedFromContactId"),
+                from_supplier_label=supplier(before, "orderedFromContactId"),
+                supplier_removed=_uuid(after.get("orderedFromContactId")) is None,
+            )
+        if row.action == Kind.ORDER_DATE_CHANGED.value:
+            return StockItemHistoryParams(
+                order_date=_date(after.get("orderDate")), from_order_date=_date(before.get("orderDate"))
+            )
+        if row.action == Kind.ORDER_DELIVERY_CHANGED.value:
+            return StockItemHistoryParams(
+                expected_delivery=_date(after.get("expectedDelivery")),
+                from_expected_delivery=_date(before.get("expectedDelivery")),
+            )
         if row.action in _PHOTOS:
             return StockItemHistoryParams(photo_count=photo_counts.get(row.id, 1))
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:
