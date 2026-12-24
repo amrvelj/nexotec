@@ -14,7 +14,7 @@ from sqlalchemy import update
 
 from app.contact.models.contact import Contact
 from app.core.consumer import consume_once
-from app.core.reconciliation import StateCheck, find_rows_in_state
+from app.core.reconciliation import ReferenceCheck, StateCheck, find_orphans, find_rows_in_state
 from app.inventory.consumers import handle_contact_merged_message
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.reconciliation import CHECKS
@@ -120,5 +120,46 @@ def test_the_label_age_is_the_oldest_of_the_booking_and_the_order(db_session):
     assert age is not None and age > 2 * 24 * 3600
 
 
-def test_reconciliation_checks_the_order_reference():
-    assert "stock_item.ordered_from_contact_id -> contact.id" in {check.label for check in CHECKS}
+def test_reconciliation_reports_an_order_naming_no_contact(db_session):
+    dealership = _make_dealership(db_session)
+    contact_id = supplier_contact(db_session, tenant_id=dealership.id, name="AMAG Import", business=True)
+    named = _ordered(db_session, dealership, contact_id, label="AMAG Import")
+    nobody = uuid.uuid4()
+    dangling = _ordered(db_session, dealership, nobody, label="Garage Weg")
+    unordered = create_stock_item(
+        db_session,
+        tenant_id=dealership.id,
+        data=StockItemCreate(vehicle_label="VW Polo", condition=StockItemCondition.NEW),
+        actor_id=uuid.uuid4(),
+    )
+    db_session.commit()
+
+    check = next(
+        c for c in CHECKS
+        if isinstance(c, ReferenceCheck) and c.label == "stock_item.ordered_from_contact_id -> contact.id"
+    )
+    found = find_orphans(db_session, check)
+
+    assert (dangling.id, nobody) in found
+    assert {row_id for row_id, _ in found}.isdisjoint({named.id, unordered.id})
+
+
+def test_a_merge_moves_an_item_whose_booking_and_order_both_name_the_duplicate(db_session):
+    dealership = _make_dealership(db_session)
+    survivor = supplier_contact(db_session, tenant_id=dealership.id, name="Garage Keller", business=True)
+    duplicate = supplier_contact(db_session, tenant_id=dealership.id, name="Garage Keler", business=True)
+    item = _item(db_session, dealership)
+    item.ordered_from_contact_id = duplicate
+    item.ordered_from_label = "Garage Keler"
+    item.ordered_from_label_refreshed_at = dt.datetime.now(dt.UTC)
+    db_session.commit()
+    item = _book(db_session, item, duplicate)  # ordered, then bought from the same contact: the order stays
+    message = _merge(db_session, duplicate_id=duplicate, survivor_id=survivor, group_id=dealership.dealer_group_id)
+    db_session.commit()
+
+    assert consume_once(db_session, message=message, consumer_name="inventory.contact_merged", handler=handle_contact_merged_message)
+
+    db_session.expire_all()
+    stored = db_session.get(StockItem, item.id)
+    assert (stored.supplier_contact_id, stored.supplier_label) == (survivor, "Garage Keller")
+    assert (stored.ordered_from_contact_id, stored.ordered_from_label) == (survivor, "Garage Keller")
