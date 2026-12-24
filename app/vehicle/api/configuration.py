@@ -29,6 +29,7 @@ from app.vehicle.schemas.configuration import (
     ConfigurationEnergyRatingRead,
     ConfigurationOptionRead,
     ConfigurationOptionsReplace,
+    ConfigurationPriceLineRead,
     ConfigurationRead,
     ConfigurationTyreSpecRead,
     ConfigurationUpdate,
@@ -36,7 +37,7 @@ from app.vehicle.schemas.configuration import (
     ResyncFieldRead,
     ResyncRequest,
 )
-from app.vehicle.schemas.localised import provider_texts
+from app.vehicle.schemas.localised import ProviderTextsRead, provider_texts
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
 from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import configuration_host
@@ -195,6 +196,13 @@ def _read(config, db: Session | None = None) -> ConfigurationRead:
                     descriptions=provider_texts(o),
                 )
                 for o in config.options
+            ],
+            "price_lines": [
+                ConfigurationPriceLineRead(
+                    kind=line.kind, code=line.code, label=line.label, price=line.price,
+                    labels=ProviderTextsRead(**line.labels),
+                )
+                for line in configuration_host.price_lines(config)
             ],
         }
     )

@@ -130,6 +130,9 @@
       "additionalCosts": "Additional costs must not be below CHF 0."
     }
   },
+  "orderedConfiguration": {
+    "title": "Ordered configuration"
+  },
   "order": {
     "title": "Purchase · still open",
     "record": "Record order",
@@ -278,10 +281,13 @@
     "discount": "You save {{amount}}"
   },
   "hero": {
+    "catalogueAlt": "Catalogue picture: {{car}}",
     "lastChanged": "Last changed: {{date}}",
     "noPhotos": "No photos yet",
     "photoCount_one": "{{count, number}} photo",
     "photoCount_other": "{{count, number}} photos",
+    "catalogueCount_one": "{{count, number}} catalogue picture",
+    "catalogueCount_other": "{{count, number}} catalogue pictures",
     "kind": {
       "used": "Used",
       "new": "New car",

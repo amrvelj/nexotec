@@ -29,6 +29,7 @@ ones the advisor overrode, and applies only the fields chosen.
 
 import dataclasses
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from pydantic.alias_generators import to_camel
@@ -58,6 +59,7 @@ from app.vehicle.services.host_configuration import (
     ConfigurationListingFacts,
     ConfigurationPriceLine,
     HostConfiguration,
+    PriceLineKind,
 )
 from app.vehicle.services.vehicle_label import vehicle_label
 
@@ -152,7 +154,14 @@ def _texts(option) -> dict[str, str]:
     return {language: text for language, text in texts.items() if text}
 
 
-def _price_lines(config: VehicleConfiguration) -> list[ConfigurationPriceLine]:
+def price_lines(config: VehicleConfiguration) -> list[ConfigurationPriceLine]:
+    """What a `build` configuration costs on top of its variant: each selected option with a
+    price, not included, then the exterior colour, interior colour and wheels surcharges that
+    are not zero (credits included). A `record` configuration has none: its prices are the
+    catalogue's, not what was paid. The one rule: a host's snapshot itemises these lines
+    (Sales' factory options), and the configuration read carries them as `priceLines` (the
+    car page's «Bestellte Konfiguration», KAN-1265 PR 9b; ADR-417)."""
+
     if config.mode != ConfigurationMode.BUILD:
         return []
     lines = [
@@ -160,11 +169,12 @@ def _price_lines(config: VehicleConfiguration) -> list[ConfigurationPriceLine]:
         for o in sorted(config.options, key=lambda o: (o.sequence, o.id))
         if o.selected and o.price is not None and not o.is_included
     ]
-    for kind, label, price in (
+    surcharges: tuple[tuple[PriceLineKind, str | None, Decimal | None], ...] = (
         ("exterior_colour", config.exterior_colour, config.exterior_colour_surcharge),
         ("interior_colour", config.interior_colour, config.interior_colour_surcharge),
         ("wheels", config.wheels, config.wheels_surcharge),
-    ):
+    )
+    for kind, label, price in surcharges:
         if price is not None and price != 0 and label:
             lines.append(ConfigurationPriceLine(kind=kind, code=None, label=label, price=price))
     return lines
@@ -220,7 +230,7 @@ def _host_view(config: VehicleConfiguration) -> HostConfiguration:
         vehicle_id=config.vehicle_id,
         base_price=config.base_price,
         base_price_year=config.base_price_year,
-        price_lines=_price_lines(config),
+        price_lines=price_lines(config),
         spec={
             **{k: _audit_value(v) for k, v in spec_block_as_dict(config).items()},
             "vehicleKind": config.vehicle_kind,

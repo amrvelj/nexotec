@@ -6,6 +6,9 @@ import { isTradeInStockItem } from './tradeIn'
 export interface CarReadings {
   /** The car's configuration (its technical record), once read; null without one. */
   configuration: ConfigurationRead | null
+  /** Whether the configuration's read is over (or there is none to read): only then may a
+   * missing configuration, or a configuration without catalogue pictures, be said. */
+  configurationSettled: boolean
   firstRegistrationDate: string | null
   odometerKm: number | null
 }
@@ -45,6 +48,7 @@ export function useCarReadings(item: StockItemRead): CarReadings {
   })
   return {
     configuration: configurationQuery.data ?? null,
+    configurationSettled: item.configurationId == null || configurationQuery.isFetched,
     firstRegistrationDate:
       item.firstRegistrationDate ?? fromConfiguration.firstRegistrationDate ?? valuationQuery.data?.vehicleFirstRegistration ?? null,
     odometerKm: item.odometerKm ?? fromConfiguration.mileageKm ?? valuationQuery.data?.mileage ?? null,
