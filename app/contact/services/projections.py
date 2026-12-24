@@ -162,11 +162,23 @@ def compute_contact_projections_batch(db: Session, contact_ids: list[uuid.UUID])
 
 
 def contact_phone_to_call(db: Session, contact_id: uuid.UUID) -> str | None:
-    """KAN-1334: the one phone a workshop advisor calls the customer on, from the contact's
-    projections (ADR-067): only a usable number (not closed, not «Nicht verwenden»), the
-    primary of its type, else the oldest — the mobile first, then the landline, then the
-    work number; None without one. The caller hands in a contact it holds by its own
-    tenant-scoped row (the order's), so no group is read here."""
+    """KAN-1334: the one phone a workshop advisor calls the customer on, by the projections'
+    own rule (ADR-067, `compute_contact_projections_batch`): only a usable number (not closed,
+    not «Nicht verwenden»), per type the primary, else the oldest — the mobile first, then the
+    landline, then the work number; None without one. One SELECT of the contact's phones, not
+    the six projections, so the order read stays flat. The caller hands in a contact it holds
+    by its own tenant-scoped row (the order's), so no group is read here."""
 
-    projections = compute_contact_projections(db, contact_id)
-    return projections["phone_mobile"] or projections["phone_landline"] or projections["phone_work"]
+    rows = [
+        row
+        for row in db.scalars(
+            select(ContactPhone).where(ContactPhone.contact_id == contact_id).order_by(ContactPhone.created_at)
+        ).all()
+        if _is_usable_row(row)
+    ]
+    for phone_type in (PhoneType.MOBILE, PhoneType.LANDLINE, PhoneType.WORK):
+        of_type = [row for row in rows if row.phone_type == phone_type]
+        chosen = next((row for row in of_type if row.is_primary), of_type[0] if of_type else None)
+        if chosen is not None:
+            return chosen.phone_e164
+    return None

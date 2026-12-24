@@ -25,7 +25,9 @@ from tests.aftersales.service_order_support import (
 # (`qualityCheckSelf`) — one read, not reached here (the work is not done). A new read on the
 # path raises this deliberately, never per job or position.
 # KAN-872: the Betrieb's read setting, asked once by the module gate (ADR-348).
-CEILING = 21
+# KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
+# before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
+CEILING = 23
 
 
 def _order(client, db, *, jobs: int, positions: int):

@@ -54,6 +54,7 @@ const GOLF = {
   purchaseDate: '2026-12-01', purchaseInvoiceRef: null, purchasePrice: '21500.00', supplierIsVatRegistered: true,
   supplierContactId: null, supplierLabel: null, valuationRefAmount: null, valuationRefId: null,
   valuationRefSource: null, valuationRefValuedAt: null, plate: null, createdAt: NOW, updatedAt: NOW, version: 1,
+  notForListingAt: null, notForListingBy: null, notForListingByLabel: null,
 } as StockItemRead
 const page = (items: StockItemRead[], total = items.length): StockItemPage => ({ items, nextCursor: null, total, totalIsEstimate: false })
 
