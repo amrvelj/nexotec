@@ -9,19 +9,11 @@
     "aiPrompts": "KI-Prompts"
   },
   "search": {
-    "label": "Suchen",
     "placeholder": "Schlüssel oder Text"
   },
-  "namespace": {
-    "label": "Bereich",
-    "all": "Alle Bereiche"
-  },
-  "editedOnly": "Nur bearbeitete",
-  "count_one": "{{count, number}} Schlüssel",
-  "count_other": "{{count, number}} Schlüssel",
-  "countEstimate": "Mehr als {{count, number}} Schlüssel",
   "columns": {
     "key": "Schlüssel",
+    "edited": "Bearbeitet",
     "namespace": "Bereich",
     "updatedAt": "Zuletzt geändert"
   },
@@ -39,6 +31,10 @@
   "open": "Bearbeiten",
   "view": "Ansehen",
   "empty": "Keine Schlüssel gefunden.",
+  "emptyFiltered": "Keine Schlüssel passen zu den Filtern.",
+  "views": {
+    "all": "Alle"
+  },
   "noSeed": "Es sind noch keine UI-Texte importiert. Der Import läuft mit scripts/import_ui_translation_bundles.py --commit.",
   "loadError": "Die Übersetzungen konnten nicht geladen werden.",
   "editor": {

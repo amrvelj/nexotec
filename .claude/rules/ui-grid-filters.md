@@ -101,6 +101,10 @@ Last verified against main@e3ef324 (2026-12-21). -->
   inclusive, the grid's `valueOf` handing the day its cell shows in Europe/Zurich, a row without a date failing both
   (ADR-389, KAN-1106) — and any other date condition refused), and its filter function is registered in
   `BROWSER_FILTERS` of `grid-filters-are-applied.test.ts`, which runs every offered field × condition through it.
+- **A paged list that sorts in the browser over every page filters there too** (ADR-430; the UI strings, KAN-1207): while
+  a filter is set the remaining pages load, as for a sort, and its browser filter narrows the whole result, the authority
+  for every field; what the endpoint can narrow (the area, «bearbeitet») is sent too, so it pages less. Registered as a
+  browser filter, as above.
 - A number filter's saved text is formatted by its `FilterFieldDef.numberFormat` (`grouped`, `chf`,
   `ungrouped` for a year), never guessed from the label; a `chf` field's value is entered through
   `ChfInput` and stored as a plain number.
