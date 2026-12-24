@@ -26,6 +26,7 @@
   },
   "views": {
     "all": "Tous",
+    "mine": "Les miens",
     "offers": "Offres",
     "contracts": "Contrats",
     "unassigned": "Non attribué",

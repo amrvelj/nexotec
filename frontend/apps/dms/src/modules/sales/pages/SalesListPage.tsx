@@ -53,7 +53,8 @@ import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
-import { applySalesView, SALES_VIEWS, salesViewFromUrl, salesViewOfScope, salesViewUrlPatch, type SalesViewId } from '../salesViews'
+import { applySalesView, salesViewFromUrl, salesViewOfScope, salesViews, salesViewUrlPatch, type SalesViewId } from '../salesViews'
+import { useAuth } from '../../../auth/AuthContext'
 
 const GRID_KEY = 'sales.deals.list'
 // KAN-1375 (H-11): the view «Übergaben» — by the agreed day and time (the server sorts nulls last).
@@ -93,6 +94,10 @@ export function SalesListPage() {
   // beside the car. It keeps a layout and sort of its own (ADR-414 (4)), so opening it never
   // changes the list's.
   const view: SalesViewId = salesViewFromUrl(searchParams)
+  // «Meine» (Anto, 24.12.2026, answer C): the signed-in user as the responsible seller.
+  const { user } = useAuth()
+  const userId = user?.id ?? null
+  const views = useMemo(() => salesViews(userId), [userId])
   const handovers = view === 'handovers'
   const listPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const handoverViewPrefs = useGridPreferences(HANDOVER_GRID_KEY, { sort: HANDOVER_VIEW_SORT })
@@ -150,12 +155,12 @@ export function SalesListPage() {
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch, isRefetching } =
     useInfiniteQuery({
-      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, view],
+      queryKey: ['sales-deals', GRID_KEY, debouncedQuery, sortParam, predicates, view, userId],
       queryFn: async ({ pageParam }: { pageParam: string | null }) => {
         const params = new URLSearchParams()
         if (debouncedQuery) params.set('q', debouncedQuery)
         if (sortParam) params.set('sort', sortParam)
-        applySalesView(params, view)
+        applySalesView(params, view, userId)
         applySalesDealFilters(params, predicates, filterFields)
         params.set('limit', '50')
         if (pageParam) params.set('cursor', pageParam)
@@ -163,7 +168,8 @@ export function SalesListPage() {
       },
       initialPageParam: null as string | null,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
-      enabled: gridSchema !== undefined,
+      // «Meine» waits for the signed-in user, so it never reads the whole list meanwhile.
+      enabled: gridSchema !== undefined && (view !== 'mine' || userId !== null),
     })
 
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
@@ -172,11 +178,11 @@ export function SalesListPage() {
 
   // Each tab's count, a one-row read of its queue alone — never the current search or filters.
   const viewCounts = useQueries({
-    queries: SALES_VIEWS.map((v) => ({
-      queryKey: ['sales-deals', 'view-count', v.id],
+    queries: views.map((v) => ({
+      queryKey: ['sales-deals', 'view-count', v.id, userId],
       queryFn: () => {
         const params = new URLSearchParams()
-        applySalesView(params, v.id)
+        applySalesView(params, v.id, userId)
         params.set('limit', '1')
         return api.get<SalesDealPage>(`/sales/deals?${params.toString()}`)
       },
@@ -394,7 +400,7 @@ export function SalesListPage() {
   // sort to that tab's own preferences — «Übergaben» keeps its own (ADR-414 (4)).
   const applyOwnView = (own: SavedView) => {
     setAppliedViewId(own.id)
-    const target = salesViewOfScope(own.snapshot.scope)
+    const target = salesViewOfScope(own.snapshot.scope) ?? 'all'
     const prefs = target === 'handovers' ? handoverViewPrefs : listPrefs
     if (own.snapshot.sort) prefs.setSort(own.snapshot.sort)
     if (own.snapshot.columnLayout) prefs.setColumnLayout(own.snapshot.columnLayout)
@@ -406,12 +412,15 @@ export function SalesListPage() {
   }
   // ADR-102: an own view whose filters the grid narrowed is not the one shown — no tab is current.
   const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  // ADR-416: so is one saved on a tab this list no longer has (it opens «Alle»).
   const ownViewId =
-    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+    appliedView &&
+    salesViewOfScope(appliedView.snapshot.scope) !== null &&
+    offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
       ? appliedView.id
       : null
   const toolbarViews: GridToolbarView[] = [
-    ...SALES_VIEWS.map((v, i) => ({
+    ...views.map((v, i) => ({
       id: v.id,
       label: t(`salesList.views.${v.id}`),
       count: viewCounts[i]?.total ?? null,
@@ -420,7 +429,7 @@ export function SalesListPage() {
     ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
   ]
   const selectView = (id: string) => {
-    const standard = SALES_VIEWS.find((v) => v.id === id)
+    const standard = views.find((v) => v.id === id)
     if (standard) {
       setAppliedViewId(null)
       updateUrl(salesViewUrlPatch(standard.id))

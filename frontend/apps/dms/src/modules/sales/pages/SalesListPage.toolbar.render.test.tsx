@@ -38,10 +38,11 @@ function backendWithCounts() {
       match: /^\/sales\/deals$/,
       handler: (req) => {
         if (req.params.get('limit') === '1') {
-          // Alle 9, Offerten 5, Verträge 4, Nicht zugewiesen 2, Fahrzeug geändert 1, Übergaben 3.
+          // Alle 9, Meine 6, Offerten 5, Verträge 4, Nicht zugewiesen 2, Fahrzeug geändert 1, Übergaben 3.
           const p = req.params
           const total =
-            p.get('entityType') === 'offer' ? 5
+            p.get('ownerUserId') === 'user-1' ? 6
+            : p.get('entityType') === 'offer' ? 5
             : p.get('entityType') === 'contract' ? 4
             : p.get('unassigned') === 'true' ? 2
             : p.get('vehicleChanged') === 'true' ? 1
@@ -55,16 +56,16 @@ function backendWithCounts() {
   ])
 }
 
-const VIEWS = ['all', 'offers', 'contracts', 'unassigned', 'vehicleChanged', 'handovers'] as const
+const VIEWS = ['all', 'mine', 'offers', 'contracts', 'unassigned', 'vehicleChanged', 'handovers'] as const
 const tab = (key: (typeof VIEWS)[number]) =>
   screen.getByRole('button', { name: new RegExp(`^${i18n.t(`salesList.views.${key}`)}(,|$)`) })
 
 describe('SalesListPage — the toolbar line (KAN-1207)', () => {
-  it('shows the six queues as tabs with their counts; «Alle» is current', async () => {
+  it('shows «Meine» and the six queues as tabs with their counts; «Alle» is current', async () => {
     backendWithCounts()
     renderWithProviders(<SalesListPage />, { route: '/sales' })
     await screen.findByText('O-2026-0001')
-    const counts = { all: 9, offers: 5, contracts: 4, unassigned: 2, vehicleChanged: 1, handovers: 3 }
+    const counts = { all: 9, mine: 6, offers: 5, contracts: 4, unassigned: 2, vehicleChanged: 1, handovers: 3 }
     for (const key of VIEWS) {
       await waitFor(() => expect(tab(key).textContent).toContain(String(counts[key])))
     }
@@ -87,6 +88,20 @@ describe('SalesListPage — the toolbar line (KAN-1207)', () => {
 
     await user.click(tab('all'))
     await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('entityType')).toBeNull())
+  })
+
+  it('«Meine» sends the signed-in user as the responsible seller', async () => {
+    const user = userEvent.setup()
+    const backend = backendWithCounts()
+    renderWithProviders(<SalesListPage />, { route: '/sales' })
+    await screen.findByText('O-2026-0001')
+    // The tabs in Anto's order: «Meine» right after «Alle».
+    expect(tab('all').compareDocumentPosition(tab('mine')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(tab('mine').compareDocumentPosition(tab('offers')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await user.click(tab('mine'))
+    await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('ownerUserId')).toBe('user-1'))
+    expect(tab('mine')).toHaveAttribute('aria-pressed', 'true')
   })
 
   it.each([
@@ -173,5 +188,42 @@ describe('SalesListPage — own views keep their queue and the list\'s preferenc
     await user.click(screen.getByRole('button', { name: /^Nur Offerten/ }))
     await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('entityType')).toBe('offer'))
     expect(screen.getByRole('button', { name: /^Nur Offerten/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('an own view saved on «Übergaben» opens it again and writes «Übergaben»\'s preferences, never the list\'s', async () => {
+    window.localStorage.clear()
+    seedSavedView('sales.deals.list', {
+      id: 'v-2', name: 'Übergaben nach Nummer',
+      snapshot: { sort: [{ field: 'number', direction: 'asc' }], columnLayout: layout(['contactLabel']), filters: [], scope: 'handovers' },
+    })
+    const user = userEvent.setup()
+    const backend = backendWithCounts()
+    renderWithProviders(<SalesListPage />, { route: '/sales' })
+    await screen.findByText('O-2026-0001')
+    const listBefore = stored('sales.deals.list')
+
+    await user.click(screen.getByRole('button', { name: /^Übergaben nach Nummer/ }))
+    await waitFor(() => {
+      const last = listCalls(backend).at(-1)!.params
+      expect(last.get('handovers')).toBe('true')
+      expect(last.get('sort')).toBe('number:asc')
+    })
+    expect(stored('sales.deals.handovers')?.sort).toEqual([{ field: 'number', direction: 'asc' }])
+    expect(stored('sales.deals.list')).toEqual(listBefore)
+    expect(screen.getByRole('button', { name: /^Übergaben nach Nummer/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('an own view saved on a tab the list no longer has opens «Alle» and is no tab\'s (ADR-102, ADR-416)', async () => {
+    window.localStorage.clear()
+    seedSavedView('sales.deals.list', { id: 'v-3', name: 'Alter Tab', snapshot: { filters: [], scope: 'retired' } })
+    const user = userEvent.setup()
+    const backend = backendWithCounts()
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=offers' })
+    await screen.findByText('O-2026-0001')
+
+    await user.click(screen.getByRole('button', { name: /^Alter Tab/ }))
+    await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('entityType')).toBeNull())
+    expect(screen.getByRole('button', { name: /^Alter Tab/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(tab('all')).toHaveAttribute('aria-pressed', 'false')
   })
 })
