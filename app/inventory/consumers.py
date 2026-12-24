@@ -242,7 +242,7 @@ def handle_vehicle_merged_message(db: Session, message: OutboxMessage) -> None:
 
 def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     """KAN-465 — a contact merge moves the stock items whose supplier is the
-    duplicate to the survivor, in Stock's own transaction (ADR-047; the merge
+    duplicate (the booking's, and since KAN-1265 PR 9a-2 the order's) to the survivor, in Stock's own transaction (ADR-047; the merge
     writes nothing of Stock's). Delivery is unordered, so the survivor is
     re-read from its owner (the end of its merge chain), as Sales' consumer
     does (KAN-185); a chain that leaves the group or does not end falls back
@@ -254,8 +254,8 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     payload = message.payload or {}
     duplicate_id = uuid.UUID(payload["contactId"])
     survivor_id = uuid.UUID(payload["duplicateOfContactId"])
-    # Before any stock item is read: a booking naming the duplicate in flight
-    # commits first (and is moved below) or waits and reads it merged.
+    # Before any stock item is read: a booking or an order naming the duplicate
+    # in flight commits first (and is moved below) or waits and reads it merged.
     lock_supplier_contact(db, duplicate_id)
     group_id = message.tenant_id
     # KAN-1001: the end of the chain read again under its lock, so a later

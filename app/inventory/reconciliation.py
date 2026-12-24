@@ -16,7 +16,7 @@ import datetime as dt
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session, aliased
 
-from app.contact.public import contact_reference_check
+from app.contact.public import contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
 from app.inventory.models.cancelled_contract import InventoryCancelledContract
@@ -134,6 +134,25 @@ def _vin_differs_from_its_vehicle() -> StateCheck:
         source_row_id_column=StockItem.id,
         where=lambda: vehicle_vin_distinct_from(StockItem.vehicle_id, StockItem.vin, correlate=StockItem)
         & StockItem.left_stock_at.is_(None),
+    )
+
+
+def _order_names_a_merged_contact() -> StateCheck:
+    """KAN-1265 PR 9a-2 (rule 10): an order whose «Bestellt bei» names a merged
+    contact. `inventory.contact_merged` moves it to the survivor; one left there
+    (the consumer failed or never ran, or ran before it moved orders — 9a-1's
+    moved only the booking's supplier — and a consumed `contact.merged` is not
+    replayed) is reported, never moved by the nightly label job. Once the merge
+    is older than the outbox-lag grace (the contact's last write, see
+    `contact_is_merged`)."""
+
+    return StateCheck(
+        label="stock_item.ordered_from_contact_id names a merged contact",
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        where=lambda: contact_is_merged(
+            StockItem.ordered_from_contact_id, merged_before=utcnow() - _OUTBOX_LAG_GRACE
+        ).correlate(StockItem),
     )
 
 
@@ -256,6 +275,7 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
     _unpublished_listing_still_at_marketplace(),
     _vin_differs_from_its_vehicle(),
     _names_a_merged_vehicle(),
+    _order_names_a_merged_contact(),
     _two_live_items_name_one_record(),
     _vin_differs_from_its_configuration(),
     _projection_differs_from_its_contract(),
@@ -351,6 +371,14 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=StockItem.id,
         source_fk_column=StockItem.supplier_contact_id,
         nullable=True,  # null before a booking and on one booked before KAN-465
+    ),
+    # KAN-1265 PR 9a — whom the dealer ordered a car not yet bought from.
+    contact_reference_check(
+        label="stock_item.ordered_from_contact_id -> contact.id",
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        source_fk_column=StockItem.ordered_from_contact_id,
+        nullable=True,  # null until the dealer enters the order's supplier
     ),
     StateCheck(
         # A valuation is never edited after creation (ADR-066), so a copied
