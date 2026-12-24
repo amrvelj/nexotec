@@ -76,7 +76,7 @@ const isChip = (value: string | undefined): value is Chip => value !== undefined
 /**
  * KAN-200 — Dealer Administration › Users (FR-A-09…13, D-A-35): the one
  * screen a manager uses every week. The list is the ordinary overview
- * grid (ADR-056: search and the status chip live in the URL; ADR-060: every
+ * grid (ADR-056: search and the status tab live in the URL; ADR-060: every
  * stored field is a column, a documented subset visible); invite and edit
  * share one dialog; deactivation carries the reassignment step. Manager-
  * only at the API (`dealership_users`): a 403 is said on screen (A-RULE-7);
@@ -85,7 +85,7 @@ const isChip = (value: string | undefined): value is Chip => value !== undefined
  * KAN-461 PR-4b: on the list-query layer (ADR-179) — which headers sort, the filter
  * fields and the default columns are the served schema's (`…/users/grid-schema`); a
  * column keeps its id (saved layouts name it) and says its schema field as `sortField`.
- * Each filter is sent as `filter=field:op[:value]`, beside the status chip and the search.
+ * Each filter is sent as `filter=field:op[:value]`, beside the status tab and the search.
  * Every column sorts and filters (U-10), those worked out from other records too (access,
  * sites, colleagues' names, the other Betriebe - the last over what the reader may see).
  */
@@ -517,7 +517,7 @@ export function UsersListPage() {
     const field = filterFields.find((f) => f.id === fieldId)
     if (!field) return null
     // The users' column ids predate the schema: a column names its field in `meta.sortField`.
-    const column = servedColumns.find((c) => (c.meta?.sortField ?? c.id) === fieldId)
+    const column = columns.find((c) => (c.meta?.sortField ?? c.id) === fieldId)
     const columnId = column ? String(column.id) : undefined
     const shown = columnId !== undefined && !columnLayout.hidden.includes(columnId)
     const entry = columnRegistry.find((e) => e.id === columnId)
@@ -545,8 +545,9 @@ export function UsersListPage() {
       />
     )
   }
-  // A heading's sign opens its field's editor: the column → field map, since the ids differ (above).
-  const fieldOfColumn = new Map(servedColumns.filter((c) => c.meta?.sortField).map((c) => [String(c.id), c.meta!.sortField!]))
+  // A heading's sign opens its field's editor: the column → field map, since the ids differ (above). Read from
+  // the column definitions, not `servedColumns`, which drops `sortField` where the schema does not sort a field.
+  const fieldOfColumn = new Map(columns.filter((c) => c.meta?.sortField).map((c) => [String(c.id), c.meta!.sortField!]))
   const filterFieldIds = new Set(filterFields.map((f) => f.id))
   const filterableColumnIds = new Set([...fieldOfColumn].filter(([, field]) => filterFieldIds.has(field)).map(([column]) => column))
   const filteredColumnIds = new Set([...fieldOfColumn].filter(([, field]) => predicates.some((p) => p.fieldId === field)).map(([column]) => column))
@@ -713,6 +714,8 @@ export function UsersListPage() {
               variant="default"
               onClick={() => {
                 setQuery('')
+                // Every row again: no own view is current any more (as the valuations list).
+                setAppliedViewId(null)
                 updateUrl({ q: null, status: null, filters: null })
               }}
             >

@@ -148,6 +148,53 @@ describe('the users list on the toolbar line (KAN-1207)', () => {
     )
   })
 
+  it('the «Funktion» heading (column jobTitle, field role) sorts by its field and hides its own column', async () => {
+    const user = userEvent.setup()
+    const backend = serve()
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    await screen.findByText('Anna Keller')
+    const jobTitle = t('usersAdmin.columns.jobTitle')
+
+    const openEditor = async () => {
+      await user.click(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: jobTitle }) }))
+      return within(await screen.findByRole('dialog'))
+    }
+    const ascending = [t('common.filterEditor.sortAscending.text'), t('common.filterEditor.sortAscending.rank')]
+    const editor = await openEditor()
+    await user.click(editor.getAllByRole('button').find((b) => ascending.includes(b.textContent?.trim() ?? ''))!)
+    await waitFor(() => expect(listCalls(backend).at(-1)?.params.get('sort')).toBe('role:asc'))
+
+    await user.keyboard('{Escape}')
+    await user.click((await openEditor()).getByRole('button', { name: t('common.filterEditor.hideColumn') }))
+    await waitFor(() => expect(screen.queryByRole('columnheader', { name: new RegExp(jobTitle) })).toBeNull())
+  })
+
+  it('a status the list does not know is no tab: «Alle» is current and nothing is sent for it', async () => {
+    const backend = serve()
+    renderWithProviders(<UsersListPage />, { route: '/administration/users?status=retired' })
+    await screen.findByText('Anna Keller')
+    expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
+    expect(listCalls(backend).every((c) => c.params.get('status') === null)).toBe(true)
+  })
+
+  it('«Zurücksetzen» on no results shows every row, and the own view that led there is no longer current', async () => {
+    seedSavedView(GRID_KEY, {
+      id: 'v-none', name: 'Niemand', snapshot: { scope: 'suspended', filters: [] },
+    })
+    const user = userEvent.setup()
+    const backend = serve()
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    await screen.findByText('Anna Keller')
+
+    await user.click(screen.getByRole('button', { name: /^Niemand/ }))
+    await waitFor(() => expect(listCalls(backend).at(-1)?.params.get('status')).toBe('suspended'))
+    await user.click(await screen.findByRole('button', { name: t('usersAdmin.emptyFilteredState.action') }))
+
+    expect(await screen.findByText('Anna Keller')).toBeInTheDocument()
+    await waitFor(() => expect(tab('all')).toHaveAttribute('aria-pressed', 'true'))
+    expect(screen.getByRole('button', { name: /^Niemand/ })).toHaveAttribute('aria-pressed', 'false')
+  })
+
   it('refresh reads the tabs\' counts again with the rows', async () => {
     const user = userEvent.setup()
     const backend = serve()
