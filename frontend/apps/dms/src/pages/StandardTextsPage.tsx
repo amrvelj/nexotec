@@ -352,7 +352,8 @@ export function StandardTextsPage() {
         {t('standardTexts.disclaimer')}
       </Alert>
 
-      {(library.isError || registry.isError) && (
+      {/* A failed library read is the grid's own error line, with its retry; this alert is the registry's. */}
+      {registry.isError && (
         <Alert color="red" role="alert">
           {t('standardTexts.loadError')}
         </Alert>
@@ -373,6 +374,8 @@ export function StandardTextsPage() {
         density={density}
         // Nothing shown yet: the read is pending, or waits for the signed-in Betrieb (`enabled`), never the empty state.
         loading={!library.data && !library.isError}
+        error={library.isError ? t('standardTexts.loadError') : null}
+        onRetry={() => void library.refetch()}
         fetchingNextPage={false}
         hasNextPage={false}
         onLoadMore={() => {}}

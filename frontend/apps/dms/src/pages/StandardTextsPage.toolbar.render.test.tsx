@@ -139,6 +139,9 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
     renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
     expect(await screen.findByText(t('standardTexts.loadError'))).toBeInTheDocument()
     expect(tab('document')).toBeInTheDocument()
+    // The texts were never read: the grid says so once, and never that the category has none.
+    expect(screen.getAllByText(t('standardTexts.loadError'))).toHaveLength(1)
+    expect(screen.queryByText(t('standardTexts.empty'))).toBeNull()
 
     fail = false
     const before = backend.callsTo(LIBRARY, 'GET').length

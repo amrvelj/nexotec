@@ -69,3 +69,16 @@ test('/administration/texts: a link\'s origin filter shows the Betrieb\'s own te
   await expect(page.getByRole('button', { name: /^Dokumente, 4\b/ })).toBeVisible()
   await shot(page, 'kan1207-standard-texts-filtered-1600')
 })
+
+test('/administration/texts: a failed read keeps the tab line and refresh and says it once, never that a category is empty', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serveStaffSession(page)
+  await page.route('**/v1/dealerships/dealership-1/standard-texts', (route) => route.fulfill({ status: 403, json: { code: 'forbidden', message: 'x' } }))
+  await page.route('**/v1/standard-text-registry', (route) => route.fulfill({ json: REGISTRY }))
+  await page.goto('/administration/texts')
+  await expect(page.getByText('Die Standardtexte konnten nicht geladen werden.').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Dokumente/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Aktualisieren', exact: true })).toBeVisible()
+  await expect(page.getByText('In dieser Kategorie gibt es noch keine Texte.')).toHaveCount(0)
+  await shot(page, 'kan1207-standard-texts-load-error-1600')
+})
