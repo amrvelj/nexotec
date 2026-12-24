@@ -54,6 +54,8 @@ import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
 import { buildLocationFilterFields, filterLocations } from '../components/locations/locationOptions'
 import { location } from '../test/fixtures'
+import { buildReferenceFilterFields, filterReferenceValues } from '../utils/referenceData'
+import type { ReferenceValueRead } from '../api/types'
 import type { LocationRead } from '../api/types'
 
 // KAN-458: the Stock grid offered «Zustand = Neu», showed it as an active
@@ -111,6 +113,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/contact/components/contact-detail/ExternalIdsTab.tsx': 'filterContactExternalIds',
   'modules/contact/components/contact-detail/HistoryTab.tsx': 'filterContactHistory',
   'pages/LocationsListPage.tsx': 'filterLocations',
+  'pages/ReferenceDataPage.tsx': 'filterReferenceValues',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -138,6 +141,7 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterContactExternalIds: { module: 'modules/contact/contactOptions.ts' },
   filterContactHistory: { module: 'modules/contact/contactOptions.ts' },
   filterLocations: { module: 'components/locations/locationOptions.ts' },
+  filterReferenceValues: { module: 'utils/referenceData.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -800,6 +804,29 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterLocations(rows, predicates, fields, shown, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Reference data: every column filters, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    const fields = buildReferenceFilterFields(t, (field) => field)
+    // Every column is filterable (Anto, 2026-10-26): the page's ten columns, by their ids.
+    expect(fields.map((f) => f.id)).toEqual(['code', 'labelDe', 'labelFr', 'labelIt', 'labelEn', 'status', 'active', 'sortOrder', 'createdAt', 'updatedAt'])
+    const empty: ReferenceValueRead = {
+      listCode: 'fuel_type', valueCode: 'v', labelDe: 'a', labelFr: 'b', labelIt: 'c', labelEn: 'd', active: true, sortOrder: 0,
+      createdAt: '2026-01-01T12:00:00Z', updatedAt: '2026-01-01T12:00:00Z', version: 1,
+    } as ReferenceValueRead
+    // A date field's sample is a calendar day: written as noon UTC, its Zurich day is that day.
+    const instant = (value: unknown) => (typeof value === 'string' ? `${value}T12:00:00Z` : null)
+    const rowWith = (fieldId: string, value: unknown): ReferenceValueRead => {
+      switch (fieldId) {
+        case 'code': return { ...empty, valueCode: value as string }
+        case 'status': return value === 'missing' ? { ...empty, labelIt: '' } : value === null ? { ...empty, labelIt: '' } : empty
+        case 'active': return { ...empty, active: value === 'yes' }
+        case 'createdAt': return { ...empty, createdAt: instant(value) as string }
+        case 'updatedAt': return { ...empty, updatedAt: instant(value) as string }
+        default: return { ...empty, [fieldId]: value } as ReferenceValueRead
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterReferenceValues(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
@@ -885,7 +912,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

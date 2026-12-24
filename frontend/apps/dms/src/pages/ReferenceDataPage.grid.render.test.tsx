@@ -110,7 +110,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
     for (const code of ['petrol', 'diesel']) expect(rowOf(code).style.backgroundColor).toBe('')
   })
 
-  it('offers its stored fields as columns in the Columns panel, the bookkeeping ones hidden by default (ADR-060)', async () => {
+  it('offers its stored fields as columns in «Ansicht», the bookkeeping ones hidden by default (ADR-060, KAN-1207)', async () => {
     const user = userEvent.setup()
     install(['contacts'])
     renderWithProviders(<ReferenceDataPage />, { route: '/settings/reference' })
@@ -118,7 +118,7 @@ describe('ReferenceDataPage — the kit grid (KAN-516)', () => {
     const table = await screen.findByRole('table', { name: 'Werte der Referenzliste' })
     await within(table).findByText('petrol')
     expect(within(table).queryByRole('columnheader', { name: 'Reihenfolge' })).toBeNull()
-    await user.click(screen.getByRole('button', { name: 'Spalten' }))
+    await user.click(screen.getByRole('button', { name: 'Ansicht' }))
     for (const name of ['Aktiv', 'Reihenfolge', 'Erstellt', 'Zuletzt geändert']) {
       expect(await screen.findByRole('checkbox', { name })).toBeInTheDocument()
     }
