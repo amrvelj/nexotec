@@ -1,6 +1,9 @@
 {
   "breadcrumb": "Administration",
   "title": "Reference data",
+  "views": {
+    "all": "All"
+  },
   "subtitle": "Canonical reference data and the providers’ mapping gaps.",
   "loadError": "Failed to load reference values.",
   "empty": "This list has no values yet.",
@@ -9,6 +12,7 @@
   "missingTip": "This row cannot be saved while a language is missing.",
   "missingTipReadOnly": "A language is missing in this row.",
   "missingShort": "Language missing",
+  "complete": "Complete",
   "readOnly": "Nexotec maintains these lists for every business. You can view them here, but not change them.",
   "maintainedBy": "Maintained by Nexotec",
   "columns": {
@@ -27,8 +31,7 @@
     "title": "Reference list {{code}}",
     "help": "All four languages are mandatory. A missing language is a row error — never a silent fallback to German.",
     "pickLabel": "Choose a list",
-    "filterLabel": "Filter by code or label",
-    "filterPlaceholder": "Filter…"
+    "searchPlaceholder": "Search code or label …"
   },
   "create": {
     "trigger": "New value",
