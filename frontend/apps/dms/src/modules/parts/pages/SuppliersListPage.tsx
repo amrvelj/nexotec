@@ -263,9 +263,7 @@ export function SuppliersListPage() {
           if (appliedViewId === id) setAppliedViewId(null)
         },
       }}
-      searchValue={query}
-      onSearchChange={search}
-      searchPlaceholder={t('parts.suppliers.searchPlaceholder')}
+      search={{ value: query, onChange: search, placeholder: t('parts.suppliers.searchPlaceholder') }}
       filter={{
         count: predicates.length,
         chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),

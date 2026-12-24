@@ -69,10 +69,9 @@ export interface GridToolbarProps {
   /** Saving, starring and deleting a user's own views (KAN-1284). */
   ownViews?: GridToolbarOwnViews;
 
-  searchValue: string;
-  onSearchChange: (value: string) => void;
-  /** The screen's own search hint, translated — «Suchen: Nummer, Modell, VIN …». */
-  searchPlaceholder: string;
+  /** The search box (KAN-1207): omitted, the line has none — a grid whose endpoint does not search
+   * shows no box that would search nothing. */
+  search?: GridToolbarSearch;
 
   /** «Filter» with the count of filters set. Its popover holds `panel` (`GridFilterPanel`: the
    * fields, each opening the one filter editor), given the popover's close and the field a chip
@@ -140,6 +139,13 @@ export interface GridToolbarLabels {
 // KAN-420: an icon-only button names itself on keyboard focus too.
 const TOOLTIP_EVENTS = { hover: true, focus: true, touch: false };
 
+/** The line's search: the value, its change, the screen's own hint («Suchen: Nummer, Modell, VIN …»). */
+export interface GridToolbarSearch {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}
+
 /**
  * The toolbar line of a list (ADR-377 (1); UI/UX Specification, «The Action Bar», amended
  * 15.12.2026; KAN-1204, UIR-01 PR 2), drawn first on the grid's own card (`DataGrid`'s
@@ -159,9 +165,7 @@ export function GridToolbar({
   activeViewId,
   onSelectView,
   ownViews,
-  searchValue,
-  onSearchChange,
-  searchPlaceholder,
+  search,
   filter,
   switches,
   density,
@@ -251,58 +255,60 @@ export function GridToolbar({
       {/* The search and the controls after it are one cluster at the right end: on a narrow
           window it wraps under the tabs as a whole, never splitting the search from «Filter». */}
       <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "0 1 auto", marginLeft: "auto", minWidth: 0, minHeight: 40 }}>
-      <label
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 6,
-          flex: "0 1 240px",
-          minWidth: 120,
-          height: 28,
-          boxSizing: "border-box",
-          padding: "0 8px",
-          border: `1px solid ${searchFocused || searchValue.trim() ? purple[6] : slate[2]}`,
-          borderRadius: radius.md,
-          backgroundColor: searchFocused ? white : slate[0],
-          boxShadow: searchFocused ? `0 0 0 1px var(--focus-bd), ${focusRing.glow}` : undefined,
-          color: slate[5],
-        }}
-      >
-        <Search size={13} aria-hidden="true" />
-        <input
-          ref={searchRef}
-          data-shortcut="search"
-          value={searchValue}
-          onChange={(e) => onSearchChange(e.target.value)}
-          onFocus={() => setSearchFocused(true)}
-          onBlur={() => setSearchFocused(false)}
-          onKeyDown={(e) => {
-            // Escape clears a typed search and takes the key (KAN-605); on an empty search the
-            // line's handler clears the selection next (KAN-1101).
-            if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
-            if (searchValue !== "") {
-              e.preventDefault();
-              onSearchChange("");
-            }
-          }}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
-          autoComplete="off"
+      {search && (
+        <label
           style={{
-            flex: "1 1 auto",
-            minWidth: 0,
-            height: 24,
-            padding: 0,
-            border: 0,
-            background: "transparent",
-            outline: "none",
-            // The ring is the box's (above); the field's own would sit inside it.
-            boxShadow: "none",
-            fontSize: 13,
-            color: slate[9],
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            flex: "0 1 240px",
+            minWidth: 120,
+            height: 28,
+            boxSizing: "border-box",
+            padding: "0 8px",
+            border: `1px solid ${searchFocused || search.value.trim() ? purple[6] : slate[2]}`,
+            borderRadius: radius.md,
+            backgroundColor: searchFocused ? white : slate[0],
+            boxShadow: searchFocused ? `0 0 0 1px var(--focus-bd), ${focusRing.glow}` : undefined,
+            color: slate[5],
           }}
-        />
-      </label>
+        >
+          <Search size={13} aria-hidden="true" />
+          <input
+            ref={searchRef}
+            data-shortcut="search"
+            value={search.value}
+            onChange={(e) => search.onChange(e.target.value)}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
+            onKeyDown={(e) => {
+              // Escape clears a typed search and takes the key (KAN-605); on an empty search the
+              // line's handler clears the selection next (KAN-1101).
+              if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+              if (search.value !== "") {
+                e.preventDefault();
+                search.onChange("");
+              }
+            }}
+            placeholder={search.placeholder}
+            aria-label={search.placeholder}
+            autoComplete="off"
+            style={{
+              flex: "1 1 auto",
+              minWidth: 0,
+              height: 24,
+              padding: 0,
+              border: 0,
+              background: "transparent",
+              outline: "none",
+              // The ring is the box's (above); the field's own would sit inside it.
+              boxShadow: "none",
+              fontSize: 13,
+              color: slate[9],
+            }}
+          />
+        </label>
+      )}
 
       {filter && (
         <FilterButton

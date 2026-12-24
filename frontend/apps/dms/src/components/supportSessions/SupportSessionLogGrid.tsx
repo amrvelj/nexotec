@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Group, Stack } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Headset, ShieldCheck } from 'lucide-react'
@@ -7,9 +7,14 @@ import {
   Badge,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
   sortSpecToQueryParam,
-  ViewsAndFilters,
+  toggleColumnVisibility,
   type BadgeTone,
   type FilterPredicate,
   type GridColumnDef,
@@ -24,6 +29,9 @@ import { useSortInUrl } from '../../hooks/useSortInUrl'
 import { useSavedViews } from '../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../hooks/useGridFilterLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
 import { sortableFieldsOf } from '../../shared/gridSchema'
 import { useSearchParamsPatch } from '../../shared/useSearchParamsPatch'
@@ -76,9 +84,14 @@ interface Props {
 export function SupportSessionLogGrid({ gridKey, path, showDealership = false }: Props) {
   const { t, i18n } = useTranslation()
   const labels = useDataGridLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
-  const { density } = useUiPreferencesContext()
+  const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(gridKey, { sort: NEWEST_FIRST })
   const savedViews = useSavedViews(gridKey)
   const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
@@ -108,7 +121,11 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
     setPredicates(view.snapshot.filters ?? [])
   }
-  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('supportSessions.log.allView')
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
 
   const log = useInfiniteQuery({
     queryKey: ['support-sessions', path, sortParam, predicates],
@@ -125,6 +142,19 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
     retry: false,
   })
   const rows = useMemo(() => log.data?.pages.flatMap((page) => page.items) ?? [], [log.data])
+  // KAN-1207 (UIR-04): the «Alle» tab counts the whole log by a one-row read — never the filters.
+  const allCount = useQuery({
+    queryKey: ['support-sessions', path, 'view-count'],
+    queryFn: () => {
+      const params = new URLSearchParams(baseQuery)
+      params.set('limit', '1')
+      return api.get<SupportSessionLogPage>(`${basePath}?${params.toString()}`)
+    },
+    select: (page) => ({ total: page.total, totalIsEstimate: page.totalIsEstimate }),
+    // The schema is behind the log's own permission: no count is asked for a log the reader may not see.
+    enabled: gridSchema !== undefined,
+    retry: false,
+  })
   // The schema is behind the same permission as the log: either refusal is the screen's.
   const forbidden =
     (log.error instanceof ApiError && log.error.status === 403) || (schemaError instanceof ApiError && schemaError.status === 403)
@@ -206,6 +236,112 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
   const columnRegistry = useMemo(() => columnRegistryOf(servedColumns), [servedColumns])
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
 
+  // The line: one standard tab «Alle», then the user's own views; one the log narrowed is no tab's (ADR-102).
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    {
+      id: 'all',
+      label: t('supportSessions.log.views.all'),
+      count: allCount.data?.total ?? null,
+      countIsEstimate: allCount.data?.totalIsEstimate ?? false,
+    },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  // The log's column ids predate the schema: a column names its field in `meta.sortField`.
+  const fieldOfColumn = new Map(columns.filter((c) => c.meta?.sortField).map((c) => [String(c.id), c.meta!.sortField!]))
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const columnId = [...fieldOfColumn].find(([, f]) => f === fieldId)?.[0]
+    const shown = columnId !== undefined && !columnLayout.hidden.includes(columnId)
+    const entry = columnRegistry.find((e) => e.id === columnId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked && columnId
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, columnId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const filterFieldIds = new Set(filterFields.map((f) => f.id))
+  const filterableColumnIds = new Set([...fieldOfColumn].filter(([, field]) => filterFieldIds.has(field)).map(([column]) => column))
+  const filteredColumnIds = new Set([...fieldOfColumn].filter(([, field]) => predicates.some((p) => p.fieldId === field)).map(([column]) => column))
+
+  // No search box: the log's endpoint does not search (the kit's `search` omitted, KAN-1207).
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) =>
+          setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => {
+        void log.refetch()
+        void allCount.refetch()
+      }}
+      refreshing={log.isRefetching || allCount.isRefetching}
+      labels={toolbarLabels}
+    />
+  )
+
   if (forbidden) {
     return (
       <Alert color="yellow" icon={<ShieldCheck size={16} />} title={t('supportSessions.log.forbidden.title')}>
@@ -214,32 +350,7 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
     )
   }
   return (
-    <Stack gap="xs" h="100%">
-      <Group gap="xs">
-        <ViewsAndFilters
-          labels={viewsAndFiltersLabels}
-          currentViewName={currentViewName}
-          views={savedViews.views}
-          onApplyView={applyView}
-          onSaveCurrentAsView={(name) =>
-            setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-          }
-          onDeleteView={savedViews.deleteView}
-          onSetDefaultView={savedViews.setDefaultView}
-          fields={filterFields}
-          narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-          predicates={predicates}
-          onPredicatesChange={(next) => {
-            setPredicates(next)
-            setAppliedViewId(null)
-          }}
-          onResetFilters={() => {
-            setPredicates([])
-            setAppliedViewId(null)
-          }}
-        />
-      </Group>
-      <div style={{ flex: 1, minHeight: 0 }}>
+    <div style={{ height: '100%', minHeight: 0 }}>
       <DataGrid<SupportSessionLogEntry>
         ariaLabel={t('supportSessions.log.ariaLabel')}
         columns={servedColumns}
@@ -258,7 +369,14 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
         total={log.data?.pages[0]?.total ?? null}
         totalIsEstimate={log.data?.pages[0]?.totalIsEstimate ?? false}
         isFiltered={predicates.length > 0}
-        labels={labels}
+        labels={{ ...labels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: filterableColumnIds,
+          filteredIds: filteredColumnIds,
+          renderEditor: (columnId, onClose) => renderEditor(fieldOfColumn.get(columnId) ?? columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
         emptyState={{
           icon: <Headset size={24} />,
           title: t('supportSessions.log.empty.title'),
@@ -267,7 +385,6 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
         columnLayout={columnLayout}
         onColumnLayoutChange={gridPrefs.setColumnLayout}
       />
-      </div>
-    </Stack>
+    </div>
   )
 }

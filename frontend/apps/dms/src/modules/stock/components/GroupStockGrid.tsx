@@ -206,9 +206,7 @@ export function GroupStockGrid({
               if (appliedViewId === id) setAppliedViewId(null)
             },
           }}
-          searchValue={query}
-          onSearchChange={onQueryChange}
-          searchPlaceholder={t('stockList.searchPlaceholder')}
+          search={{ value: query, onChange: onQueryChange, placeholder: t('stockList.searchPlaceholder') }}
           filter={{
             count: predicates.length,
             chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),

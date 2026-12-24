@@ -39,9 +39,7 @@ function Toolbar({ initialDensity, onLayout, ...overrides }: Overrides) {
         views={VIEWS}
         activeViewId="all"
         onSelectView={() => {}}
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Rechercher dans le stock…"
+        search={{ value: search, onChange: setSearch, placeholder: "Rechercher dans le stock…" }}
         density={density}
         onDensityChange={setDensity}
         columns={{
@@ -86,6 +84,12 @@ describe("GridToolbar — one line, in the order ADR-377 (1) gives (KAN-1204)", 
       screen.getByRole("button", { name: "Actualiser" }),
     ];
     for (let i = 1; i < inOrder.length; i += 1) expect(follows(inOrder[i - 1], inOrder[i])).toBe(true);
+  });
+
+  it("draws no search box on a grid whose endpoint does not search (KAN-1207)", () => {
+    renderToolbar({ search: undefined });
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("button", { name: FR_GRID_TOOLBAR_LABELS.view })).toBeInTheDocument();
   });
 
   it("draws no «Filter» on a grid without filters", () => {
