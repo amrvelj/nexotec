@@ -10,6 +10,9 @@ import { ContactsListPage } from './ContactsListPage'
 // fills (`unassigned=true`, the API's own flag — never an id).
 
 const page = { items: [], nextCursor: null, total: 0, totalIsEstimate: false }
+/** The list's own reads, apart from a tab's count (`limit=1`, KAN-1206). */
+const listCalls = (backend: ReturnType<typeof installFakeBackend>) =>
+  backend.callsTo(/^\/contacts$/).filter((call) => call.params.get('limit') !== '1')
 const routes = () => [
   { match: /^\/contacts$/, handler: () => page },
   { match: /^\/contacts\/advisor-options$/, handler: () => ({ items: [{ id: 'u-9', label: 'Boss Meier' }] }) },
@@ -20,15 +23,15 @@ describe('ContactsListPage — advisor filter (KAN-200)', () => {
     const forColleague = { id: 'p1', fieldId: 'advisor', type: 'select', condition: 'is', value: 'u-9' }
     const backend = installFakeBackend(routes())
     renderWithProviders(<ContactsListPage />, { route: `/contacts?filters=${encodeURIComponent(JSON.stringify([forColleague]))}` })
-    await waitFor(() => expect(backend.callsTo(/^\/contacts$/).some((c) => c.params.get('advisorUserId') === 'u-9')).toBe(true))
-    expect(backend.callsTo(/^\/contacts$/).some((c) => c.params.get('unassigned') === 'true')).toBe(false)
+    await waitFor(() => expect(listCalls(backend).some((c) => c.params.get('advisorUserId') === 'u-9')).toBe(true))
+    expect(listCalls(backend).some((c) => c.params.get('unassigned') === 'true')).toBe(false)
   })
 
   it('maps the unassigned option to the queue flag', async () => {
     const forQueue = { id: 'p1', fieldId: 'advisor', type: 'select', condition: 'is', value: '__unassigned__' }
     const backend = installFakeBackend(routes())
     renderWithProviders(<ContactsListPage />, { route: `/contacts?filters=${encodeURIComponent(JSON.stringify([forQueue]))}` })
-    await waitFor(() => expect(backend.callsTo(/^\/contacts$/).some((c) => c.params.get('unassigned') === 'true')).toBe(true))
-    expect(backend.callsTo(/^\/contacts$/).some((c) => c.params.has('advisorUserId'))).toBe(false)
+    await waitFor(() => expect(listCalls(backend).some((c) => c.params.get('unassigned') === 'true')).toBe(true))
+    expect(listCalls(backend).some((c) => c.params.has('advisorUserId'))).toBe(false)
   })
 })

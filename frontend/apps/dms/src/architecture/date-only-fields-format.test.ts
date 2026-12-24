@@ -40,7 +40,7 @@ function collectFiles(dir: string, out: string[] = []): string[] {
 
 // `formatDate(row.original.purchaseDate, locale)` → the argument's last
 // identifier, `purchaseDate`; `date('birthDate', …, (row) => row.birthDate)`
-// in ContactsListPage passes its formatter as a fourth argument instead,
+// in the contact list's columns (`contactListColumns.tsx`) passes its formatter as a fourth argument instead,
 // which the second pattern checks.
 const TIMESTAMP_CALL = /\bformatDate(?:Time)?\(\s*([\w.?!]+)/g
 const CONTACT_DATE_COLUMN = /\bdate\('(\w+)',[^\n]*\)\s*,?\s*$/

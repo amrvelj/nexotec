@@ -49,7 +49,8 @@ describe('ContactsListPage — date-only columns keep their day west of Greenwic
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
     await screen.findByText('K-3001')
 
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    // KAN-1206: the column chooser is the toolbar line's «Ansicht».
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     for (const key of ['birthDate', 'contactSince', 'nextFollowUp']) {
       const label = i18n.t(`contactsList.columns.${key}`)
       await userEvent.click(screen.getByRole('checkbox', { name: new RegExp(`^${label}$`, 'i') }))
