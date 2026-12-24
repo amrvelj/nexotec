@@ -46,7 +46,7 @@ KAN-615 (2026-11-13); screens outside src/modules/sales/ listed by file. Last ve
 - **The responsible seller:** `DealOwnerSelect` on the offer workspace, the sent offer and the
   pending contract; «Übernehmen» is one action (`modules/sales/components/dealRowMenu.tsx`) in the Sales list's
   row menu, both detail overflows and the embedded deals grid (KAN-953; ADR-061; it reads every page, `fetchEveryPage`, ADR-264) and takes an unassigned open deal for the signed-in
-  user. The Sales list has the «Nicht zugewiesen» chip and the «Verantwortlich» column.
+  user. The Sales list has the «Nicht zugewiesen» tab and the «Verantwortlich» column.
 - **The stock number is on screen** (Anto): «Lagernummer S-…» (`InventoryNumberLink`) beside the car
   in the offer workspace's and the pending contract's vehicle container and in the header of a sent
   offer and of a contract past editing, opening the stock detail as an overlay (ADR-059); on the

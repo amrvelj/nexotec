@@ -6,8 +6,8 @@ import { serveStaffSession, test } from './fixtures'
 // 1440 px. On every list grid, in each UI language, the trigger shows the applied view's name
 // whole.
 
-// KAN-1205, KAN-1206: /stock and /contacts left the list — their views are tabs of the toolbar line, no trigger.
-const LISTS = ['/sales', '/vehicles', '/valuations', '/administration/users'] as const
+// KAN-1205, KAN-1206, KAN-1207: /stock, /contacts and /sales left the list — their views are tabs of the toolbar line, no trigger.
+const LISTS = ['/vehicles', '/valuations', '/administration/users'] as const
 
 for (const language of ['de', 'fr', 'it', 'en'] as const) {
   for (const path of LISTS) {

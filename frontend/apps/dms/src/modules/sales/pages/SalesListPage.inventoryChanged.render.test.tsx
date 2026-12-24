@@ -65,13 +65,13 @@ describe('SalesListPage — «Fahrzeug geändert» (KAN-553)', () => {
     expect(within(second).queryByText('Fahrzeug geändert')).toBeNull()
   })
 
-  it('the chip sends vehicleChanged=true and lives in the URL', async () => {
+  it('the tab sends vehicleChanged=true and lives in the URL', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([]) }])
     renderWithProviders(<SalesListPage />, { route: '/sales' })
     await waitFor(() => expect(backend.callsTo(/^\/sales\/deals$/).length).toBeGreaterThan(0))
 
-    await user.click(screen.getByRole('button', { name: 'Fahrzeug geändert' }))
+    await user.click(screen.getByRole('button', { name: /^Fahrzeug geändert(,|$)/ }))
     await waitFor(() => {
       const calls = backend.callsTo(/^\/sales\/deals$/).filter((c) => c.params.get('limit') === '50')
       expect(calls[calls.length - 1].params.get('vehicleChanged')).toBe('true')

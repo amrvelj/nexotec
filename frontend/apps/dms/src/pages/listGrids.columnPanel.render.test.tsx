@@ -135,7 +135,6 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
   // what is checked here is that the panel and the grid read the same
   // layout — every ticked column is on screen, every unticked one is not.
   it.each([
-    ['Sales', () => <SalesListPage />, '/sales', { match: /^\/sales\/deals$/, handler: () => page([DEAL]) }, 'O-000361'],
     ['Valuations', () => <ValuationsListPage />, '/valuations', { match: /^\/valuations$/, handler: () => page([VALUATION]) }, 'B-000361'],
   ] as const)('%s: the panel ticks exactly the columns the grid shows', async (_name, ui, route, backendRoute, rowText) => {
     const user = userEvent.setup()
@@ -152,17 +151,35 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
       expect(headers.some((text) => text.startsWith(label)), label).toBe((box as HTMLInputElement).checked)
     }
   })
-})
 
-describe('The Columns panel speaks the UI language (KAN-362)', () => {
-  // KAN-1205: on the Sales list, which keeps the old action bar's «Colonnes» until UIR-04 (the stock
-  // list's chooser is in «Affichage», French in kitLabels.render.test.tsx).
-  it('French UI: trigger, search, reset, pin and move controls are French', async () => {
-    await i18n.changeLanguage('fr')
+  // KAN-1207: the Sales list's chooser is in the toolbar line's «Ansicht».
+  it('Sales: «Ansicht» ticks exactly the columns the grid shows', async () => {
     const user = userEvent.setup()
     installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([DEAL]) }])
     renderWithProviders(<SalesListPage />, { route: '/sales' })
     await screen.findByText('O-000361')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
+    const list = await screen.findByRole('list')
+    const boxes = within(list).getAllByRole('checkbox')
+    expect(boxes.length).toBeGreaterThan(0)
+    const headers = headerTexts()
+    for (const box of boxes) {
+      const label = box.closest('label')?.textContent ?? ''
+      expect(headers.some((text) => text.startsWith(label)), label).toBe((box as HTMLInputElement).checked)
+    }
+  })
+})
+
+describe('The Columns panel speaks the UI language (KAN-362)', () => {
+  // On the valuations list, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the stock,
+  // contact and Sales lists' chooser is in «Affichage», French in kitLabels.render.test.tsx).
+  it('French UI: trigger, search, reset, pin and move controls are French', async () => {
+    await i18n.changeLanguage('fr')
+    const user = userEvent.setup()
+    installFakeBackend([{ match: /^\/valuations$/, handler: () => page([VALUATION]) }])
+    renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
+    await screen.findByText('B-000361')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
     expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
@@ -170,7 +187,7 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
-    const number = i18n.t('salesList.columns.number')
+    const number = i18n.t('valuationsList.columns.number')
     expect(screen.getByRole('button', { name: `Descendre ${number}` })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pin column$|^Move .* (up|down)$|Reset to default/ })).toBeNull()
     expect(screen.queryByPlaceholderText('Find a column…')).toBeNull()

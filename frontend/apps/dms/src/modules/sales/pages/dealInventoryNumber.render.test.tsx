@@ -236,7 +236,7 @@ describe('the Sales grid offers the stock number as a column, hidden by default 
     const header = i18n.t('salesList.columns.stockNumber')
     expect(screen.queryByRole('columnheader', { name: new RegExp(header) })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${header}$`) }))
 
     expect(await screen.findByRole('columnheader', { name: new RegExp(header) })).toBeInTheDocument()

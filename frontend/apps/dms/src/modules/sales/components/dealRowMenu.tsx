@@ -172,7 +172,6 @@ export function useCreateContractRowMenu() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['sales-offer', offerId] }),
         queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
-        queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
       ])
       navigate(`/sales/contracts/${contract.id}`)
     } catch (err) {
@@ -283,7 +282,6 @@ export function useContractLifecycle(options: { onReopened?: (contract: SalesCon
       queryClient.setQueryData(['sales-contract', contractId], reopened)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
-        queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
         ...(reopened.offerId ? [queryClient.invalidateQueries({ queryKey: ['sales-offer', reopened.offerId] })] : []),
       ])
       options.onReopened?.(reopened)
@@ -317,7 +315,6 @@ export function useOfferLifecycle(options: { onReopened?: (offer: SalesOfferRead
   const refreshLists = (offerId: string) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
-      queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
       queryClient.invalidateQueries({ queryKey: ['sales-offers'] }),
       queryClient.invalidateQueries({ queryKey: ['sales-offer', offerId] }),
     ])
@@ -478,7 +475,6 @@ export function useCancelOffer(options: { onCancelled?: (offer: SalesOfferRead) 
       queryClient.setQueryData(['sales-offer', offerId], cancelled)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['sales-deals'] }),
-        queryClient.invalidateQueries({ queryKey: ['sales-deals-counts'] }),
         queryClient.invalidateQueries({ queryKey: ['sales-offers'] }),
       ])
       options.onCancelled?.(cancelled)
