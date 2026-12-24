@@ -480,7 +480,7 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
 
   it("preselects the trade-in's contact as the supplier, which the user can change (KAN-820)", async () => {
     installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => ({ ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller' }) }])
-    renderWithProviders(<RecordPurchaseDialog opened tradeInContactId="c-trade" onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<RecordPurchaseDialog opened preselectedSupplierId="c-trade" preselectedFromTradeIn onClose={() => {}} onSubmit={async () => {}} />)
 
     await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller'))
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.change') }))
@@ -489,6 +489,16 @@ describe('RecordPurchaseDialog — the supplier is a contact picked by search (K
     expect(screen.queryByTestId('purchase-supplier')).toBeNull()
     fireEvent.click(offer)
     expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller')
+  })
+
+  it("preselects an ordered car's supplier (KAN-1265 PR 9a-2), with no «übernehmen» after «Ändern»", async () => {
+    installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-amag$/, handler: () => ({ ...SUPPLIER, id: 'c-amag', contactType: 'business', companyName: 'AMAG Import AG' }) }])
+    renderWithProviders(<RecordPurchaseDialog opened preselectedSupplierId="c-amag" onClose={() => {}} onSubmit={async () => {}} />)
+
+    await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('AMAG Import AG'))
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.supplier.change') }))
+    expect(await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.supplier.search') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: (n) => n.includes('AMAG Import AG') })).toBeNull()
   })
 
   it('preselects nothing on a car that is not a trade-in (the picker contract)', async () => {
@@ -548,7 +558,7 @@ describe('RecordPurchaseDialog — a private seller stays a plain contact (KAN-1
     const anna = { ...SUPPLIER, id: 'c-trade', firstName: 'Anna', lastName: 'Keller', roles: ['customer' as const] }
     const backend = installFakeBackend([{ method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => anna }])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    renderWithProviders(<RecordPurchaseDialog opened tradeInContactId="c-trade" onClose={() => {}} onSubmit={onSubmit} />)
+    renderWithProviders(<RecordPurchaseDialog opened preselectedSupplierId="c-trade" preselectedFromTradeIn onClose={() => {}} onSubmit={onSubmit} />)
 
     await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('Anna Keller (privat)'))
     fireEvent.change(priceField(), { target: { value: '8000' } })

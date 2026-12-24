@@ -130,6 +130,21 @@
       "additionalCosts": "I costi accessori non possono essere inferiori a CHF 0."
     }
   },
+  "order": {
+    "title": "Acquisto · ancora aperto",
+    "record": "Registra ordine",
+    "change": "Modifica ordine",
+    "submit": "Salva ordine",
+    "error": "Non è stato possibile salvare l’ordine. Riprovi.",
+    "week": "settimana {{week}}",
+    "costLater": "Prezzo di costo e margine appaiono non appena l'acquisto è registrato.",
+    "fields": {
+      "orderedFrom": "Ordinato presso",
+      "orderDate": "Ordinato il",
+      "expectedDelivery": "Consegna",
+      "expectedDeliveryHint": "Mostrata come settimana di calendario"
+    }
+  },
   "wagenbuch": {
     "result": "Risultato",
     "recordButton": "Registra movimento",
@@ -309,7 +324,15 @@
     "unfold": "Espandi",
     "notBought": {
       "title": "Non acquistato",
-      "takenIn": "Preso in carico il {{date}}. L'acquisto non è ancora registrato."
+      "takenIn": "Preso in carico il {{date}}. L'acquisto non è ancora registrato.",
+      "ordered": {
+        "supplierOnDate": "Ordinato presso {{supplier}} il {{date}}",
+        "supplier": "Ordinato presso {{supplier}}",
+        "onDate": "Ordinato il {{date}}",
+        "delivery": "Consegna settimana {{week}}",
+        "withDelivery": "{{ordered}}, consegna settimana {{week}}",
+        "line": "{{facts}}. Quando arriva l'auto: verificare la configurazione, registrare VIN e acquisto."
+      }
     },
     "noPrice": {
       "title": "Nessun prezzo di vendita",

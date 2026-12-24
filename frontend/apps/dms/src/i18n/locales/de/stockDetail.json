@@ -130,6 +130,21 @@
       "additionalCosts": "Die Nebenkosten dürfen nicht unter CHF 0 liegen."
     }
   },
+  "order": {
+    "title": "Einkauf · noch offen",
+    "record": "Bestellung erfassen",
+    "change": "Bestellung ändern",
+    "submit": "Bestellung speichern",
+    "error": "Die Bestellung konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    "week": "KW {{week}}",
+    "costLater": "Kostenbasis und Marge gibt es, sobald der Einkauf gebucht ist.",
+    "fields": {
+      "orderedFrom": "Bestellt bei",
+      "orderDate": "Bestellt am",
+      "expectedDelivery": "Liefertermin",
+      "expectedDeliveryHint": "Erscheint als Kalenderwoche"
+    }
+  },
   "wagenbuch": {
     "result": "Ergebnis",
     "recordButton": "Buchung erfassen",
@@ -307,7 +322,15 @@
     "unfold": "Aufklappen",
     "notBought": {
       "title": "Nicht eingekauft",
-      "takenIn": "Aufgenommen am {{date}}. Der Einkauf ist noch nicht erfasst."
+      "takenIn": "Aufgenommen am {{date}}. Der Einkauf ist noch nicht erfasst.",
+      "ordered": {
+        "supplierOnDate": "Bestellt bei {{supplier}} am {{date}}",
+        "supplier": "Bestellt bei {{supplier}}",
+        "onDate": "Bestellt am {{date}}",
+        "delivery": "Liefertermin KW {{week}}",
+        "withDelivery": "{{ordered}}, Liefertermin KW {{week}}",
+        "line": "{{facts}}. Wenn der Wagen kommt: Konfiguration prüfen, VIN und Einkauf erfassen."
+      }
     },
     "noPrice": {
       "title": "Kein Verkaufspreis",

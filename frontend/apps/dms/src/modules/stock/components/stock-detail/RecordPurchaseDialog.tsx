@@ -38,12 +38,17 @@ interface RecordPurchaseDialogProps {
    * `tradeInVin`). It prefills the field when the configuration carries
    * none, and the booking refuses another (422 `trade_in_vin_differs`). */
   tradeInVin?: string | null
-  /** KAN-465: the contact who traded the car in (the item's
-   * `tradeInContactId`). KAN-820 (Anto, 2026-12-11, option B): preselected as
-   * the supplier when the dialog opens — the one exception to the picker
-   * contract's «nothing is preselected» (UI/UX Specification) — and the user
-   * can change it; after «Ändern» it stays offered with one click. */
-  tradeInContactId?: string | null
+  /** The supplier preselected when the dialog opens — the exceptions to the
+   * picker contract's «nothing is preselected» (UI/UX Specification), which
+   * the user can change: KAN-465/KAN-820 (Anto, 2026-12-11, option B) the
+   * contact who traded the car in (the item's `tradeInContactId`), and
+   * KAN-1265 PR 9a-2 (Anto, 24.12.2026) an ordered car's «Bestellt bei»
+   * (`orderedFromContactId`). The trade-in's contact wins (the caller's). */
+  preselectedSupplierId?: string | null
+  /** The preselected supplier is the trade-in's contact: after «Ändern» it
+   * stays offered with one click (KAN-820). An order's supplier is
+   * preselected only. */
+  preselectedFromTradeIn?: boolean
   /** KAN-510, KAN-736: offered beside those refusals — opens the configuration for
    * editing, where a wrong VIN is corrected. Omitted when the user's role
    * may not write configurations. */
@@ -129,7 +134,8 @@ export function RecordPurchaseDialog({
   requiresVin = false,
   configurationId = null,
   tradeInVin = null,
-  tradeInContactId = null,
+  preselectedSupplierId = null,
+  preselectedFromTradeIn = false,
   onEditConfiguration,
   listPrice = null,
   onSubmit,
@@ -148,26 +154,26 @@ export function RecordPurchaseDialog({
     queryFn: () => api.get<ContactPage>(`/contacts?q=${encodeURIComponent(debouncedQuery)}&limit=10`),
     enabled: pickerOpen && debouncedQuery.length > 0,
   })
-  const tradeInContact = useQuery({
-    queryKey: ['contact', tradeInContactId],
-    queryFn: () => api.get<ContactRead>(`/contacts/${tradeInContactId}`),
-    enabled: opened && tradeInContactId != null,
+  const preselectedContact = useQuery({
+    queryKey: ['contact', preselectedSupplierId],
+    queryFn: () => api.get<ContactRead>(`/contacts/${preselectedSupplierId}`),
+    enabled: opened && preselectedSupplierId != null,
   })
   // KAN-820: preselected once per opening, so «Ändern» is not undone by it.
-  const tradeInData = tradeInContact.data ?? null
+  const preselectedData = preselectedContact.data ?? null
   const [preselectedFor, setPreselectedFor] = useState<string | null>(null)
   useEffect(() => {
     if (!opened) {
       setPreselectedFor(null)
       return
     }
-    if (tradeInData == null || preselectedFor === tradeInData.id) return
-    setPreselectedFor(tradeInData.id)
+    if (preselectedData == null || preselectedFor === preselectedData.id) return
+    setPreselectedFor(preselectedData.id)
     if (supplier == null) {
-      setSupplier(tradeInData)
-      setSupplierIsVatRegistered(supplierVatPrefill(tradeInData) ?? false)
+      setSupplier(preselectedData)
+      setSupplierIsVatRegistered(supplierVatPrefill(preselectedData) ?? false)
     }
-  }, [opened, tradeInData, preselectedFor, supplier])
+  }, [opened, preselectedData, preselectedFor, supplier])
   const vatPrefill = supplier ? supplierVatPrefill(supplier) : null
   const lacksSupplierRole = supplier != null && needsSupplierRole(supplier)
   // KAN-1262: a private seller is named «(privat)», never offered as a supplier.
@@ -371,9 +377,9 @@ export function RecordPurchaseDialog({
                 <Button variant="subtle" size="xs" onClick={() => setCreateOpen(true)}>
                   {t('stockDetail.purchase.supplier.create')}
                 </Button>
-                {tradeInContact.data && (
-                  <Button variant="subtle" size="xs" onClick={() => pickSupplier(tradeInContact.data)}>
-                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: sellerName(tradeInContact.data) })}
+                {preselectedFromTradeIn && preselectedContact.data && (
+                  <Button variant="subtle" size="xs" onClick={() => pickSupplier(preselectedContact.data)}>
+                    {t('stockDetail.purchase.supplier.useTradeInContact', { name: sellerName(preselectedContact.data) })}
                   </Button>
                 )}
               </Group>

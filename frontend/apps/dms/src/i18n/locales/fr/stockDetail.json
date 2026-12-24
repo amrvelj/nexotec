@@ -130,6 +130,21 @@
       "additionalCosts": "Les frais annexes ne peuvent pas être inférieurs à CHF 0."
     }
   },
+  "order": {
+    "title": "Achat · encore ouvert",
+    "record": "Saisir la commande",
+    "change": "Modifier la commande",
+    "submit": "Enregistrer la commande",
+    "error": "La commande n’a pas pu être enregistrée. Veuillez réessayer.",
+    "week": "semaine {{week}}",
+    "costLater": "Le prix de revient et la marge s'affichent dès que l'achat est comptabilisé.",
+    "fields": {
+      "orderedFrom": "Commandé chez",
+      "orderDate": "Commandé le",
+      "expectedDelivery": "Livraison",
+      "expectedDeliveryHint": "Affichée en semaine calendaire"
+    }
+  },
   "wagenbuch": {
     "result": "Résultat",
     "recordButton": "Saisir une écriture",
@@ -309,7 +324,15 @@
     "unfold": "Déplier",
     "notBought": {
       "title": "Pas acheté",
-      "takenIn": "Pris en stock le {{date}}. L'achat n'est pas encore saisi."
+      "takenIn": "Pris en stock le {{date}}. L'achat n'est pas encore saisi.",
+      "ordered": {
+        "supplierOnDate": "Commandé chez {{supplier}} le {{date}}",
+        "supplier": "Commandé chez {{supplier}}",
+        "onDate": "Commandé le {{date}}",
+        "delivery": "Livraison semaine {{week}}",
+        "withDelivery": "{{ordered}}, livraison semaine {{week}}",
+        "line": "{{facts}}. À l'arrivée de la voiture : vérifier la configuration, saisir le VIN et l'achat."
+      }
     },
     "noPrice": {
       "title": "Pas de prix de vente",

@@ -34,6 +34,7 @@ import { formatDate } from '../../../../utils/format'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { stockItemWritten } from './stockItemWritten'
+import { useMarginFiguresShown } from './carMargin'
 
 const DEFAULT_TAB = 'details'
 
@@ -335,6 +336,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     ...(salesEntitled ? [{ id: 'offersContracts', label: t('stockDetail.tabs.offersContracts'), count: dealCount }] : []),
   ]
 
+  // KAN-1265 PR 9a-2 (ruling f): the order card's line on cost basis and margin, for a reader shown them.
+  const marginFiguresShown = useMarginFiguresShown(itemQuery.data ?? { purchaseDate: null, purchasePrice: null, costBasis: null })
+
   if (itemQuery.isLoading) return <Loader />
   if (itemQuery.isError || !itemQuery.data) {
     return (
@@ -429,6 +433,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           onReload={reload}
           canEditStockItem={canWriteStockItems}
           canRecordPurchase={canBookPurchase}
+          marginFiguresShown={marginFiguresShown}
           canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
           canEditConfiguration={canWriteConfigurations}
           canCorrectVin={canCorrectVin}

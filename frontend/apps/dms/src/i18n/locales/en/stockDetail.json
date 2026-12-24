@@ -130,6 +130,21 @@
       "additionalCosts": "Additional costs must not be below CHF 0."
     }
   },
+  "order": {
+    "title": "Purchase · still open",
+    "record": "Record order",
+    "change": "Change order",
+    "submit": "Save order",
+    "error": "The order could not be saved. Please try again.",
+    "week": "week {{week}}",
+    "costLater": "Cost basis and margin show once the purchase is booked.",
+    "fields": {
+      "orderedFrom": "Ordered from",
+      "orderDate": "Ordered on",
+      "expectedDelivery": "Delivery",
+      "expectedDeliveryHint": "Shown as a calendar week"
+    }
+  },
   "wagenbuch": {
     "result": "Result",
     "recordButton": "Record entry",
@@ -307,7 +322,15 @@
     "unfold": "Expand",
     "notBought": {
       "title": "Not purchased",
-      "takenIn": "Taken in on {{date}}. The purchase is not recorded yet."
+      "takenIn": "Taken in on {{date}}. The purchase is not recorded yet.",
+      "ordered": {
+        "supplierOnDate": "Ordered from {{supplier}} on {{date}}",
+        "supplier": "Ordered from {{supplier}}",
+        "onDate": "Ordered on {{date}}",
+        "delivery": "Delivery week {{week}}",
+        "withDelivery": "{{ordered}}, delivery week {{week}}",
+        "line": "{{facts}}. When the car arrives: check the configuration, record the VIN and the purchase."
+      }
     },
     "noPrice": {
       "title": "No selling price",
