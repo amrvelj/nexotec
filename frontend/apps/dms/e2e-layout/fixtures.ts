@@ -61,7 +61,7 @@ function referenceValueBatch(search: URLSearchParams): ReferenceValueBatch {
   return { lists: codes.map((listCode) => ({ listCode, items: [] })), unknownListCodes: [] }
 }
 
-function answer(method: string, path: string, search: URLSearchParams): unknown {
+function answer(method: string, path: string, search: URLSearchParams, writableCapabilities: readonly string[]): unknown {
   if (method !== 'GET') return { ok: true }
   if (path === '/reference-data') return referenceValueBatch(search)
   if (path.endsWith('/grid-schema')) {
@@ -74,7 +74,7 @@ function answer(method: string, path: string, search: URLSearchParams): unknown 
       activeDealership: DEALERSHIP,
       memberships: [DEALERSHIP],
       entitlements: ['sales', 'aftersales', 'parts', 'finance', 'reporting'],
-      writableCapabilities: [],
+      writableCapabilities: [...writableCapabilities],
       isActiveDealershipManager: false,
     }
   }
@@ -114,8 +114,9 @@ export const test = base.extend({
   },
 })
 
-/** Answers every `/v1/*` request of the page from the fixtures above. */
-export async function serveStaffSession(page: Page): Promise<void> {
+/** Answers every `/v1/*` request of the page from the fixtures above. `writableCapabilities`: what the
+ * signed-in user may write (none by default), so a screen shows its write controls as a manager sees them. */
+export async function serveStaffSession(page: Page, { writableCapabilities = [] }: { writableCapabilities?: readonly string[] } = {}): Promise<void> {
   // A page from `@playwright/test`'s own `test` collects no page errors: refused, not silent.
   if (!WATCHED.has(page)) {
     throw new Error("a layout test takes `test` from './fixtures', whose page fails the test on a page error (KAN-1218)")
@@ -124,6 +125,6 @@ export async function serveStaffSession(page: Page): Promise<void> {
     const request = route.request()
     const url = new URL(request.url())
     const path = url.pathname.replace(/^\/v1/, '')
-    await route.fulfill({ json: answer(request.method(), path, url.searchParams) })
+    await route.fulfill({ json: answer(request.method(), path, url.searchParams, writableCapabilities) })
   })
 }
