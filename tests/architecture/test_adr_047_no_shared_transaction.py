@@ -372,6 +372,8 @@ _READS = {
     "app.contact.public.get_contact_or_404",
     "app.contact.public.get_contact_sales_labels",  # KAN-590: label read for sales.contact_labels
     "app.contact.public.contact_display_name",  # KAN-465: formats a read ContactRef, no session
+    # KAN-1334: the order's top — the contact's usable phone from its projections, SELECTs only.
+    "app.contact.public.contact_phone_to_call",
     "app.contact.public.supplier_contact",  # KAN-465: the purchase booking's SELECT-only read of its supplier
     # KAN-963: Parts' suppliers list — the group's business contacts holding the role, one SELECT.
     "app.contact.public.list_supplier_businesses",

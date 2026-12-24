@@ -553,5 +553,12 @@
       "cost": "Prix de revient"
     },
     "costMissing": "Prix de revient manquant"
+  },
+  "top": {
+    "label": "Contact et véhicule",
+    "phone": "Téléphone",
+    "plate": "Plaque",
+    "mileage": "Kilométrage",
+    "call": "Appeler le {{phone}}"
   }
 }
