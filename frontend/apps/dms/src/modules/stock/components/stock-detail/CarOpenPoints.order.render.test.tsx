@@ -53,8 +53,20 @@ describe('CarOpenPoints — the order on «Nicht eingekauft»', () => {
     ).toBeInTheDocument()
   })
 
+  // Anto, 24.12.2026 (ruling o): what is not known is left out — every shape short of the whole order.
   it.each([
+    ['the supplier alone', { orderedFromContactId: 'c-amag', orderedFromLabel: 'AMAG Import AG' }, i18n.t(`${K}.supplier`, { supplier: 'AMAG Import AG' })],
     ['the date alone', { orderDate: '2026-11-03' }, i18n.t(`${K}.onDate`, { date: '03.11.2026' })],
+    [
+      'the supplier and the date',
+      { orderedFromContactId: 'c-amag', orderedFromLabel: 'AMAG Import AG', orderDate: '2026-11-03' },
+      i18n.t(`${K}.supplierOnDate`, { supplier: 'AMAG Import AG', date: '03.11.2026' }),
+    ],
+    [
+      'the date and the delivery',
+      { orderDate: '2026-11-03', expectedDelivery: '2026-01-19' },
+      i18n.t(`${K}.withDelivery`, { ordered: i18n.t(`${K}.onDate`, { date: '03.11.2026' }), week: '4' }),
+    ],
     ['the delivery alone', { expectedDelivery: '2027-01-25' }, i18n.t(`${K}.delivery`, { week: '4/2027' })],
     [
       'the supplier and the delivery',

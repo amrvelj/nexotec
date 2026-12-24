@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -82,6 +83,32 @@ describe('OrderDialog', () => {
 
     expect(await screen.findByText(t('common.noChanges'))).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  // The plan's ruling (l): a business created from «Bestellung erfassen» starts with «Lieferant», as the
+  // purchase dialog's (sellerRolesForType), so that the purchase books against it later without asking.
+  it('gives a business created here the «Lieferant» role and takes it as «Bestellt bei»', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([
+      supplierSearchRoute(),
+      { match: /^\/contacts\/duplicate-check$/, handler: () => ({ items: [], nextCursor: null }) },
+      { method: 'POST', match: /^\/contacts$/, handler: (req) => ({ ...SUPPLIER, id: 'c-new', ...(req.body as object) }) },
+    ])
+    const { container } = renderWithProviders(<OrderDialog opened order={EMPTY} onClose={() => {}} onSave={vi.fn()} />)
+
+    await user.click(screen.getByRole('button', { name: t('stockDetail.purchase.supplier.create') }))
+    await user.click(await screen.findByRole('radio', { name: t('contactCreate.type.business.label') }))
+    await user.type(container.ownerDocument.querySelector<HTMLInputElement>('input[data-path="companyName"]')!, 'AMAG Import AG')
+    await user.click(screen.getByRole('button', { name: new RegExp(t('contactDetail.contactPoints.addEmail'), 'i') }))
+    await user.type(container.ownerDocument.querySelector<HTMLInputElement>('input[type="email"]')!, 'import@amag.example.ch')
+    await user.click(screen.getByRole('button', { name: t('contactDetail.contactPoints.save') }))
+    await user.click(screen.getByRole('button', { name: t('contactCreate.actions.submit') }))
+
+    await waitFor(() => expect(backend.callsTo(/^\/contacts$/, 'POST')).toHaveLength(1))
+    const body = backend.callsTo(/^\/contacts$/, 'POST')[0].body as Record<string, unknown>
+    expect(body.contactType).toBe('business')
+    expect(body.roles).toEqual(['supplier'])
+    expect(within(await screen.findByTestId('order-supplier')).getByText(/AMAG Import AG/)).toBeInTheDocument()
   })
 
   it('says a refusal in the UI language and stays open', async () => {

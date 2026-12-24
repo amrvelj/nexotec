@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -92,5 +92,25 @@ describe('StockListPage — date-only columns keep their day west of Greenwich (
     const column = buildStockGroupColumns(i18n.t, 'de-CH').find((c) => c.id === 'firstRegistrationDate')!
     const cell = column.cell as (ctx: { row: { original: StockItemGroupRead } }) => string
     expect(cell({ row: { original: GROUP_ROW } })).toBe('01.03.2021')
+  })
+})
+
+// KAN-1265 PR 9a-2 (ruling j): the column shows the week but sorts by the day underneath — its id stays
+// `expectedDelivery`, and a click on its header asks the server for `sort=expectedDelivery:…`.
+describe('StockListPage — «Liefertermin» sorts by the recorded day', () => {
+  it('sends the header\'s sort to the server as expectedDelivery', async () => {
+    const backend = installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: (): StockItemPage => page([ITEM]) }])
+    renderWithProviders(<StockListPage />, { route: '/stock' })
+    await screen.findByText('ST-3330')
+    await showColumns(['expectedDelivery'])
+
+    const label = i18n.t('stockList.columns.expectedDelivery')
+    const header = screen.getByRole('columnheader', { name: new RegExp(label, 'i') })
+    await userEvent.click(within(header).getByText(label))
+
+    await waitFor(() => {
+      const call = backend.callsTo(/^\/inventory\/stock-items$/, 'GET').at(-1)!
+      expect(call.params.get('sort')).toMatch(/^expectedDelivery:(asc|desc)$/)
+    })
   })
 })
