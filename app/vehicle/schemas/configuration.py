@@ -14,6 +14,7 @@ from app.vehicle.models.configuration import (
 )
 from app.vehicle.schemas.localised import ProviderTextsRead
 from app.vehicle.schemas.spec_block import VehicleSpecBlockInput, VehicleSpecBlockRead
+from app.vehicle.services.host_configuration import PriceLineKind
 
 
 class ConfigurationOptionInput(CamelModel):
@@ -173,6 +174,19 @@ class ConfigurationVehicleLinkRead(CamelModel):
     vehicle_number: str
 
 
+class ConfigurationPriceLineRead(CamelModel):
+    """KAN-1265 PR 9b (ADR-417): one line of what a `build` configuration costs on top of its
+    variant, as `configuration_host.price_lines` reads it — the same lines a host's snapshot
+    itemises. `labels` is an option line's provider text by language; the colour and wheels
+    lines carry `label` alone."""
+
+    kind: PriceLineKind
+    code: str | None
+    label: str
+    price: Decimal
+    labels: ProviderTextsRead = Field(default_factory=ProviderTextsRead)
+
+
 class ConfigurationRead(CamelModel):
     id: uuid.UUID
     tenant_id: uuid.UUID
@@ -217,6 +231,9 @@ class ConfigurationRead(CamelModel):
     catalogue_tyre_specs: list[ConfigurationTyreSpecRead] = Field(default_factory=list)
     overridden_fields: list[str]
     options: list[ConfigurationOptionRead]
+    # KAN-1265 PR 9b (ADR-417) — additive: what a `build` configuration costs on top of its
+    # variant, by the rule a host's snapshot itemises (`configuration_host.price_lines`).
+    price_lines: list[ConfigurationPriceLineRead] = Field(default_factory=list)
     notes: str | None
     version: int
     created_at: dt.datetime

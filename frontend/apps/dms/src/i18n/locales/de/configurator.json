@@ -171,6 +171,9 @@
     }
   },
   "summary": {
+    "paidExtra": "+ {{price}}",
+    "paidCredit": "− {{price}}",
+    "listPriceInclVat": "Listenpreis {{price}} inkl. MWST",
     "firstRegistration": "Erstinverkehrsetzung",
     "mileage": "Kilometerstand",
     "colour": "Farbe",

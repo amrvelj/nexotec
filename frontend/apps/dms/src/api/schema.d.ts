@@ -10888,6 +10888,27 @@ export interface components {
             /** Options */
             options: components["schemas"]["ConfigurationOptionInput"][];
         };
+        /**
+         * ConfigurationPriceLineRead
+         * @description KAN-1265 PR 9b (ADR-417): one line of what a `build` configuration costs on top of its
+         *     variant, as `configuration_host.price_lines` reads it — the same lines a host's snapshot
+         *     itemises. `labels` is an option line's provider text by language; the colour and wheels
+         *     lines carry `label` alone.
+         */
+        ConfigurationPriceLineRead: {
+            /** Code */
+            code: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "option" | "exterior_colour" | "interior_colour" | "wheels";
+            /** Label */
+            label: string;
+            labels?: components["schemas"]["ProviderTextsRead"];
+            /** Price */
+            price: string;
+        };
         /** ConfigurationRead */
         ConfigurationRead: {
             /** Bodystyle */
@@ -10946,6 +10967,8 @@ export interface components {
             options: components["schemas"]["ConfigurationOptionRead"][];
             /** Overriddenfields */
             overriddenFields: string[];
+            /** Pricelines */
+            priceLines?: components["schemas"]["ConfigurationPriceLineRead"][];
             source: components["schemas"]["ConfigurationSource"];
             spec: components["schemas"]["VehicleSpecBlockRead"];
             /** Stammnummer */

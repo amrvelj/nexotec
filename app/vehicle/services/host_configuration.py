@@ -9,7 +9,7 @@ import dataclasses
 import datetime as dt
 import uuid
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from app.core.errors import UnprocessableEntityError
 from app.integration.public import ConnectionRef
@@ -33,13 +33,16 @@ class ConfigurationModeNotAllowedError(UnprocessableEntityError):
         )
 
 
+PriceLineKind = Literal["option", "exterior_colour", "interior_colour", "wheels"]
+
+
 @dataclasses.dataclass(frozen=True)
 class ConfigurationPriceLine:
     """One line of the catalogue's price build-up (FR-C-03): a selected
     option, a colour surcharge or a wheels surcharge. Text is the
     provider's, as delivered (ADR-044)."""
 
-    kind: str  # "option" | "exterior_colour" | "interior_colour" | "wheels"
+    kind: PriceLineKind
     code: str | None
     label: str
     price: Decimal
