@@ -57,6 +57,7 @@ import { AddToPipelineButton } from '../components/AddToPipelineButton'
 import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
 import { useCustomerView } from '../components/useCustomerView'
 import { useCarFactValues } from '../columns/useCarFactValues'
+import { carFactColumns } from '../columns/carFactColumns'
 import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
@@ -299,30 +300,8 @@ export function StockListPage() {
         cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
         meta: { width: 104, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
       },
-      // KAN-1321 (Anto, 22.12.2026, KAN-1205): Treibstoff, Getriebe and PS after «Kilometerstand» —
-      // Vehicle's facts as the server reads them; the codes labelled from the reference data.
-      {
-        id: 'fuelType',
-        header: t('stockList.columns.fuelType'),
-        cell: ({ row }) => (row.original.fuelType ? carFacts.label('fuelType', row.original.fuelType) : '—'),
-        // Wide enough for «Plug-in-Hybrid» and «Wasserstoff», the list's longest labels.
-        meta: { width: 140 },
-      },
-      {
-        id: 'transmission',
-        header: t('stockList.columns.transmission'),
-        cell: ({ row }) =>
-          row.original.transmission ? carFacts.label('transmission', row.original.transmission) : '—',
-        // Wide enough for «Automatikgetriebe»; a longer label ends in «…» and names itself on hover.
-        meta: { width: 176 },
-      },
-      {
-        // The power of the whole car: the system's where it has one, else the engine's (Anto, 24.12.2026).
-        id: 'powerPs',
-        header: t('stockList.columns.powerPs'),
-        cell: ({ row }) => (row.original.powerPs != null ? formatNumber(row.original.powerPs) : '—'),
-        meta: { width: 72, align: 'right' },
-      },
+      // KAN-1321 (Anto, 22.12.2026, KAN-1205): Treibstoff, Getriebe and PS after «Kilometerstand».
+      ...carFactColumns(t, carFacts),
       // KAN-461: the persisted fields the grid did not offer before.
       {
         id: 'exteriorColour',
