@@ -16,6 +16,7 @@ from app.core.auth import AccessRole
 from app.inventory.models.stock_item import StockItem
 from tests.inventory.test_kan1265_cost_basis_margin import _car, _session
 from tests.platform.test_kan872_role_read_access import _betrieb, _headers, _manager, _set
+from tests.stock_support import swiss_days_ago
 
 I, F = AccessRole.INVENTORY, AccessRole.FINANCE
 FIGURES = "/v1/inventory/stock-items/figures"
@@ -27,7 +28,7 @@ def _shape(engine, item_id: str, *, days_on_lot: int | None = None, colour: str 
     try:
         item = session.get(StockItem, uuid.UUID(item_id))
         if days_on_lot is not None:
-            item.in_stock_at = dt.datetime.now(dt.UTC) - dt.timedelta(days=days_on_lot, hours=1)
+            item.in_stock_at = swiss_days_ago(days_on_lot)
             # KAN-1319: a bought car's Standtage count from its purchase date, so it moves too.
             if item.purchase_date is not None:
                 item.purchase_date = dt.datetime.now(ZURICH).date() - dt.timedelta(days=days_on_lot)

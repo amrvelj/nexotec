@@ -97,6 +97,7 @@ valuation is valuation-trade-in.md and valuation-trade-in-contract.md. Last veri
   «Kontakt zuordnen» (overflow and row menu; If-Match, audited) gives a walk-in's valuation its contact —
   409 `valuation_has_contact` / `valuation_used` / `open_contract_carries_it` (an open contract brings its
   buyer at signing — Anto, option 1; the read's `hasPendingContract` disables it first), do-not-contact
-  and merged refused as on the offer.
+  and merged refused as on the offer — and at creation, by the same function (`services/valuation.py::attachable_contact`,
+  under the contact's lock; KAN-1557), said at the create dialog's contact.
   `ValuationCreateDialog` marks VIN, make and model required; its submit is never held back — it says
   what is missing and sends nothing (KAN-847).
