@@ -54,7 +54,7 @@ from app.core.list_query import (
     Registry,
     grid_schema,
 )
-from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
+from app.core.permissions import MARGIN_FIGURE, STOCK_FIGURE, VALUATION_FIGURE
 from app.core.relative_dates import start_of_day, today_in_session_zone
 from app.inventory.models.stock_item import (
     AgeingBucket,
@@ -64,6 +64,7 @@ from app.inventory.models.stock_item import (
     StockItem,
     StockItemCondition,
 )
+from app.inventory.services.margin import GridMargin
 from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, AGEING_GREEN_MAX_DAYS
 from app.vehicle.public import current_plates
 
@@ -255,12 +256,16 @@ def _unbound_plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
     raise AssertionError("the plate column reads the caller's group's plates: run the list on stock_item_columns(…)")
 
 
+def _unbound_margin_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    raise AssertionError("the margin column reads the business's VAT rate: run the list on stock_item_columns(…)")
+
+
 STOCK_ITEM_COLUMNS: Registry = (
     # The documented default-visible set (StockListPage, ADR-060), decided by Anto in the attended
     # session of 22.12.2026 (KAN-1205): the car's facts, then availability, then money —
     # Lagernr., Fahrzeug, Zustand, Erstinverkehrsetzung, Kilometerstand, Aussenfarbe, Lagerstatus,
     # Reservation, Standort, Standtage, Effektivpreis (Treibstoff, Getriebe and PS join when they
-    # are stock columns). Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis and Kontrollschild
+    # are stock columns). Marge (KAN-1322), Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis and Kontrollschild
     # show by themselves as the width allows (the list's `meta.auto`).
     ColumnSpec("stockNumber", StockItem.stock_number, "text", _L + "stockNumber", default_visible=True),
     ColumnSpec("vehicleLabel", StockItem.vehicle_label, "text", _L + "vehicle", default_visible=True),
@@ -305,6 +310,15 @@ STOCK_ITEM_COLUMNS: Registry = (
         # KAN-1205: the list shows it by itself as the width allows (its `meta.auto`), last of those.
         "plate", None, "text", _L + "plate",
         sort_column=StockItem.grid_plate, filter_builder=_unbound_plate_filter,  # type: ignore[attr-defined]
+    ),
+    # KAN-1322 (Anto, 22.12.2026, KAN-1205): «Marge», the first of the columns the list shows by
+    # itself as the width allows — the read's `margin` (services/margin.py, ADR-291), a private
+    # figure of Bestand and Verkauf: withheld «ohne Preise», it neither sorts nor filters
+    # (ADR-370). It needs the Betrieb's VAT rate, so it is bound per request (`stock_item_columns`);
+    # this entry is the schema's.
+    ColumnSpec(
+        "margin", None, "money", _L + "margin", figure=MARGIN_FIGURE,
+        sort_column=StockItem.grid_margin, filter_builder=_unbound_margin_filter,  # type: ignore[attr-defined]
     ),
     # Every other persisted field, one click away.
     ColumnSpec("vin", StockItem.vin, "text", _L + "vin"),
@@ -439,16 +453,29 @@ def names_the_plate(query: ListQuery) -> bool:
     )
 
 
-def stock_item_columns(plates: StockPlates) -> Registry:
-    """The registry a list request that names the plate runs on: `STOCK_ITEM_COLUMNS` with the
-    plate bound to `plates` (KAN-1129 PR-4b)."""
+def names_the_margin(query: ListQuery) -> bool:
+    """The request sorts or filters by the margin, so the list needs the Betrieb's VAT rate."""
 
-    return tuple(
-        dataclasses.replace(spec, sort_column=plates.column, filter_builder=_plate_filter(plates))
-        if spec.api_name == "plate"
-        else spec
-        for spec in STOCK_ITEM_COLUMNS
+    return any(field.api_name == "margin" for field in query.sort_fields) or any(
+        f.spec.api_name == "margin" for f in query.filters
     )
+
+
+def stock_item_columns(plates: StockPlates | None = None, margin: GridMargin | None = None) -> Registry:
+    """The registry a list request that names the plate or the margin runs on: `STOCK_ITEM_COLUMNS`
+    with the plate bound to `plates` (KAN-1129 PR-4b) and the margin to the Betrieb's expression
+    (KAN-1322: filtered by it, sorted by its `grid_margin` label, which the list binds with it)."""
+
+    def bound(spec: ColumnSpec) -> ColumnSpec:
+        if spec.api_name == "plate" and plates is not None:
+            return dataclasses.replace(spec, sort_column=plates.column, filter_builder=_plate_filter(plates))
+        if spec.api_name == "margin" and margin is not None:
+            return dataclasses.replace(
+                spec, column=margin.margin, sort_column=margin.margin.label("grid_margin"), filter_builder=None
+            )
+        return spec
+
+    return tuple(bound(spec) for spec in STOCK_ITEM_COLUMNS)
 
 
 def stock_item_grid_schema() -> GridSchemaRead:

@@ -17,6 +17,7 @@ from app.core.config import get_settings
 from app.core.list_query import ListQuery, filter_clauses, run_list_query
 from app.core.updated_since import updated_since_clause
 from app.inventory.models.stock_item import StockItem
+from app.inventory.services.margin import GridMargin, grid_margin_expression, margin_percent_of
 from app.inventory.services.stock_grid import StockPlates, on_lot_for_at_least
 from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, swiss_days_between
 from app.vehicle.public import search_targets
@@ -78,6 +79,7 @@ def list_stock_items(
     updated_since: dt.datetime | None = None,
     plates: StockPlates | None = None,
     search_in: SearchIn = "all",
+    margin: GridMargin | None = None,
 ) -> tuple[list[StockItem], str | None, int, bool]:
     """The Betrieb's stock grid: its own items not yet out of stock, the
     free-text search, and the grid's filters and sort over the column
@@ -93,13 +95,19 @@ def list_stock_items(
     KAN-1129 PR-4b: `plates` is what a request sorting or filtering by the Kontrollschild was bound
     to (`stock_grid.read_stock_plates`); the list joins those values by `vehicle_id` — Vehicle's
     answer, never Vehicle's table (rule 2) — and each row carries its plate as `grid_plate`, which
-    the next page's cursor reads."""
+    the next page's cursor reads.
+
+    KAN-1322: `margin` is the Betrieb's margin expression a request sorting or filtering by «Marge»
+    was bound to (`stock_grid.stock_item_columns`); each row carries it as `grid_margin`, which the
+    next page's cursor reads."""
 
     stmt = _listed(db, tenant_id=tenant_id, group_id=group_id, q=q, search_in=search_in, updated_since=updated_since)
     if plates is not None:
         if plates.table is not None:
             stmt = stmt.outerjoin(plates.table, plates.table.c.vehicle_id == StockItem.vehicle_id)
         stmt = stmt.options(with_expression(StockItem.grid_plate, plates.column))  # type: ignore[attr-defined]
+    if margin is not None:
+        stmt = stmt.options(with_expression(StockItem.grid_margin, margin.margin))  # type: ignore[attr-defined]
     return run_list_query(
         db,
         stmt,
@@ -127,6 +135,11 @@ class StockFigures:
     """«Ø Tage»: whole days on the lot, averaged over the cars in stock; None when none is."""
     over_red_days: int
     """«Über 120 T.»: the cars on the lot longer than the amber bucket (PRD-Stock's red, from day 121)."""
+    margin: Decimal | None = None
+    """KAN-1322 «Marge»: the sum of the cars' margins (each as its row shows it; a car without one
+    counts nothing); None when no car has one."""
+    margin_percent: Decimal | None = None
+    """The summed margin in percent of the same cars' prices without VAT, to one decimal."""
 
 
 def stock_figures(
@@ -138,8 +151,10 @@ def stock_figures(
     query: ListQuery,
     plates: StockPlates | None = None,
     search_in: SearchIn = "all",
+    vat_rate: Decimal | None = None,
 ) -> StockFigures:
-    """The list's own search and filters (`list_stock_items`), summed instead of paged."""
+    """The list's own search and filters (`list_stock_items`), summed instead of paged. KAN-1322: the
+    margin is summed at the Betrieb's `vat_rate` (none set: no margin)."""
 
     listed = _listed(db, tenant_id=tenant_id, group_id=group_id, q=q, search_in=search_in, updated_since=None)
     if plates is not None and plates.table is not None:
@@ -147,14 +162,18 @@ def stock_figures(
     conditions = [StockItem.tenant_id == tenant_id, *filter_clauses(query.filters)]
     rows = listed.where(*conditions).with_only_columns(StockItem.id).subquery()
     now = utcnow()
+    margin = grid_margin_expression(vat_rate)
     sums = db.execute(
         select(
             func.count(StockItem.id),
             func.coalesce(func.sum(StockItem.purchase_price), 0),
             func.coalesce(func.sum(StockItem.effective_price), 0),
             func.count(StockItem.id).filter(on_lot_for_at_least(AGEING_AMBER_MAX_DAYS + 1, now)),
+            func.sum(margin.margin),
+            func.sum(margin.price_without_vat),
         ).where(StockItem.id.in_(select(rows.c.id)))
     ).one()
+    margin_sum = Decimal(sums[4]).quantize(_CENT) if sums[4] is not None else None
     # KAN-1319: each car's Standtage count from its purchase date where one is recorded, as the
     # column and `compute_days_in_stock` do (`StockItem.grid_on_lot_since`).
     arrivals = db.scalars(
@@ -169,4 +188,6 @@ def stock_figures(
         prices=Decimal(sums[2]).quantize(_CENT),
         average_days_in_stock=round(sum(days) / len(days)) if days else None,
         over_red_days=sums[3],
+        margin=margin_sum,
+        margin_percent=margin_percent_of(margin_sum, Decimal(sums[5]) if sums[5] is not None else None),
     )

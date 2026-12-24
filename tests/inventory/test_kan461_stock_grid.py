@@ -33,7 +33,9 @@ ZURICH = ZoneInfo("Europe/Zurich")
 SPECS = {spec.api_name: spec for spec in STOCK_ITEM_COLUMNS}
 # KAN-1129 PR-4b: the plate is Vehicle's value for cars with a record; the seeded stock below has
 # none, so its every sort and condition is proved in `test_kan1129_stock_plate.py`, over cars that do.
-SEEDED = [name for name in SPECS if name != "plate"]
+# KAN-1322: «Marge» is bound per request to the Betrieb's VAT rate and needs bought, priced cars;
+# its sort, cursor and conditions are proved in `test_kan1322_stock_margin_column.py`.
+SEEDED = [name for name in SPECS if name not in ("plate", "margin")]
 ROWS = 7
 _WORDS = ["Alpha", "beta", "Gamma", "alpha", "Delta", "Epsilon", "Zeta"]
 _DAY_OFFSETS = [0, None, -3, -40, -400, 10, -3]  # days from today; None = no value

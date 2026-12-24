@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test'
 import { serveStaffSession, test } from './fixtures'
 
 // KAN-1205 (UIR-02): the stock list on the new grid in a real browser. jsdom lays nothing out, so
-// whether the columns the list shows by itself (Karosserie, Listenpreis, Einkaufsdatum,
-// Einkaufspreis, Kontrollschild; Anto, 22.12.2026) leave a normal window and join a wide one is
+// whether the columns the list shows by itself (Marge since KAN-1322, Karosserie, Listenpreis,
+// Einkaufsdatum, Einkaufspreis, Kontrollschild; Anto, 22.12.2026) leave a normal window and join a wide one is
 // proved here. `KAN1205_SHOTS=<dir>` also writes the ticket's screenshots (exit criterion 5).
 
 const NOW = '2026-12-22T09:00:00Z'
@@ -31,7 +31,11 @@ function row([stockNumber, vehicleLabel, condition, km, price, colour, lifecycle
     valuationRefValuedAt: null, plate: lifecycle === 'pipeline' ? null : `ZH 12052${i}`, createdAt: NOW, updatedAt: NOW, version: 1,
   }
 }
-const ROWS = CARS.map(row)
+// KAN-1322: the server's margin per car (none for the car without a price or not yet bought).
+const MARGINS = ['4309.07', '-512.40', null, '12960.12', null, '6129.33']
+const ROWS = CARS.map(row).map((r, i) => ({
+  ...r, costBasis: r.purchasePrice, margin: MARGINS[i], marginPercent: MARGINS[i] === null ? null : '16.7',
+}))
 
 async function serveStock(page: Page) {
   await serveStaffSession(page)
@@ -50,11 +54,16 @@ async function serveStock(page: Page) {
     return route.fulfill({ json: { items: params.get('limit') === '1' ? [] : items, nextCursor: null, total: items.length, totalIsEstimate: false } })
   })
   await page.route('**/v1/inventory/stock-items/figures**', (route) =>
-    route.fulfill({ json: { vehicles: 6, stockValue: '107500.00', prices: '189190.00', averageDaysInStock: 76, overRedDays: 2 } }),
+    route.fulfill({
+      json: {
+        vehicles: 6, stockValue: '107500.00', prices: '189190.00', averageDaysInStock: 76, overRedDays: 2, margin: '22886.12',
+        marginPercent: '13.9',
+      },
+    }),
   )
 }
 
-const AUTOMATIC = ['Karosserie', 'Listenpreis', 'Einkaufsdatum', 'Einkaufspreis', 'Kontrollschild']
+const AUTOMATIC = ['Marge', 'Karosserie', 'Listenpreis', 'Einkaufsdatum', 'Einkaufspreis', 'Kontrollschild']
 async function automaticShown(page: Page): Promise<string[]> {
   const headings = await page.getByRole('columnheader').allTextContents()
   return AUTOMATIC.filter((label) => headings.some((h) => h.trim().startsWith(label)))
@@ -119,6 +128,19 @@ test('at a wide window the automatic columns join, in Anto’s order', async ({ 
   await expect.poll(async () => (await automaticShown(page)).length).toBeGreaterThan(0)
   expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-2400')
+})
+
+test('KAN-1322: «Marge» joins first, its sum and percent in the key figures and the totals row', async ({ page }) => {
+  await page.setViewportSize({ width: 2400, height: 900 })
+  await serveStock(page)
+  await page.goto('/stock')
+  await expect(page.getByText('S-000006')).toBeVisible()
+  await expect.poll(async () => (await automaticShown(page))[0]).toBe('Marge')
+  await expect(page.getByRole('group', { name: 'Kennzahlen' })).toContainText("Marge CHF 22'886.12 · 13.9 %")
+  // A loss, as every CHF amount shows one: «− CHF 512.40».
+  await expect(page.getByRole('cell', { name: '− CHF 512.40', exact: true })).toBeVisible()
+  expect(await cutValues(page)).toEqual([])
+  await shot(page, 'kan1322-stock-list-marge-2400')
 })
 
 test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page }) => {
