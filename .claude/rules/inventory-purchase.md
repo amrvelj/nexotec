@@ -39,7 +39,9 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
   On a trade-in's car the dialog preselects the trade-in's contact (`tradeInContactId`; KAN-820, Anto
-  2026-12-11 option B — the one exception to «nothing preselected»), changeable; a private one gets no supplier role (KAN-1262).
+  2026-12-11 option B — an exception to «nothing preselected»), changeable; a private one gets no supplier role (KAN-1262).
+  On an ordered car it preselects the order's «Bestellt bei» (`orderedFromContactId`; KAN-1265 PR 9a-2), with no
+  one-click «übernehmen»; the trade-in's contact wins (prop `preselectedSupplierId`).
   The order's «Bestellt bei» (KAN-1265 PR 9a: `ordered_from_*`, `services/stock_order.py`, no role needed) is kept apart
   (a storno leaves it) and gets the same upkeep: the same lock, nightly job and merge move; one left on a merged contact is
   reported by reconciliation, never moved by the job.

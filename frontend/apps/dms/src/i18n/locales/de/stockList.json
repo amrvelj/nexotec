@@ -26,7 +26,7 @@
     "supplierName": "Lieferant",
     "purchaseDate": "Einkaufsdatum",
     "orderDate": "Bestelldatum",
-    "expectedDelivery": "Voraussichtliche Lieferung",
+    "expectedDelivery": "Liefertermin",
     "pipelineRef": "Pipeline-Referenz",
     "configuration": "Konfiguration",
     "exteriorColour": "Aussenfarbe",
@@ -48,7 +48,8 @@
     "previousOwnerCount": "Vorbesitzer",
     "serviceBookComplete": "Serviceheft lückenlos",
     "internalNote": "Interne Bemerkung",
-    "daysInStock": "Standtage"
+    "daysInStock": "Standtage",
+    "expectedDeliveryWeek": "KW {{week}}"
   },
   "emptyState": {
     "title": "Kein Fahrzeug im Lager",

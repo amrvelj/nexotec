@@ -357,6 +357,7 @@ export type VehicleAccessoryRead = Schemas['VehicleAccessoryRead']
 export type StockItemCondition = Schemas['StockItemCondition']
 export type AgeingBucket = Schemas['AgeingBucket']
 export type StockItemRead = Schemas['StockItemRead']
+export type StockItemOrderUpdate = Schemas['StockItemOrderUpdate']
 export type PurchaseStornoRead = Schemas['PurchaseStornoRead']
 // KAN-1265 PR 4: the price card's margin preview for a typed price.
 export type StockItemMarginRead = Schemas['StockItemMarginRead']

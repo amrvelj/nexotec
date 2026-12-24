@@ -548,6 +548,21 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     expect(backend.callsTo(MARGIN_PATH)).toHaveLength(0)
   })
 
+  // KAN-1265 PR 9a-2 (ruling f): the order card's «Kostenbasis und Marge gibt es, …» follows the same session rule.
+  it("the order card says when cost basis and margin come only to a reader with prices", async () => {
+    const costLater = i18n.t('stockDetail.order.costLater')
+    install({ item: ORDERED })
+    renderPage()
+    expect(await screen.findByText(costLater)).toBeInTheDocument()
+    cleanup()
+
+    const backend = install({ item: ORDERED, readableModules: WITH_PRICES.map((read) => (read.module === 'stock' ? { ...read, withPrices: false } : read)) })
+    renderPage()
+    await screen.findByText(i18n.t('stockDetail.order.title'))
+    await waitFor(() => expect(backend.callsTo(/\/auth\/me$/)).toHaveLength(1))
+    expect(screen.queryByText(costLater)).not.toBeInTheDocument()
+  })
+
   it('a Betrieb without a VAT rate gets no margin: the cost basis alone, no promise', async () => {
     const user = userEvent.setup()
     install({ item: { ...FIGURES, margin: null, marginPercent: null }, margin: () => ({ costBasis: '27500.00', margin: null, marginPercent: null }) })
