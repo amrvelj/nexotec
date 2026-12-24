@@ -2,7 +2,9 @@
   "title": "Integrations",
   "searchPlaceholder": "Search connections",
   "loadError": "The connections could not be loaded.",
-  "allView": "All connections",
+  "views": {
+    "all": "All"
+  },
   "notConnected": "Not connected",
   "connectError": "The connection could not be created.",
   "rotateError": "The secrets could not be rotated.",
