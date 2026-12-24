@@ -231,9 +231,7 @@ export function IntegrationPlatformView() {
           if (appliedViewId === id) setAppliedViewId(null)
         },
       }}
-      searchValue={query}
-      onSearchChange={setQuery}
-      searchPlaceholder={t('integrationsList.searchPlaceholder')}
+      search={{ value: query, onChange: setQuery, placeholder: t('integrationsList.searchPlaceholder') }}
       density={density}
       onDensityChange={setDensity}
       onRefresh={() => {

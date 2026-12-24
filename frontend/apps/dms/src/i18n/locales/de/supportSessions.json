@@ -9,7 +9,9 @@
     "title": "Support-Sitzungen",
     "intro": "Jede Sitzung, in der Nexotec-Mitarbeiter im Konto einer Person dieses Betriebs gearbeitet haben – laufend oder beendet. Beginn und Ende stehen auch im Änderungsprotokoll des Betriebs.",
     "platformTitle": "Support-Sitzungen aller Betriebe",
-    "allView": "Alle Sitzungen",
+    "views": {
+      "all": "Alle"
+    },
     "ariaLabel": "Support-Sitzungen",
     "loadError": "Die Support-Sitzungen konnten nicht geladen werden.",
     "forbidden": {

@@ -5,10 +5,13 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
+import { installFakeBackend, status, type FakeBackend, type FakeRoute } from '../test/fakeBackend'
 import gridSchemas from '../api/gridSchemas.json'
 import { PlatformUsersPage } from './PlatformUsersPage'
 import { SupportSessionLogPage } from './SupportSessionLogPage'
+
+/** The log's own reads: the «Alle» tab's count is a one-row read of its own (KAN-1207). */
+const logReads = (backend: FakeBackend, path: RegExp) => backend.callsTo(path).filter((c) => c.params.get('limit') !== '1')
 
 // KAN-221 PR-6 — the support-session log (the manager's, FR-A-15) and the
 // Platform users panel (staff, grant and revoke; ADR-188).
@@ -102,7 +105,7 @@ describe('SupportSessionLogPage (manager)', () => {
     expect(await within(grid).findByText(i18n.t('supportSessions.log.state.running'))).toBeInTheDocument()
     expect(within(grid).getByText(i18n.t('supportSessions.log.state.user'))).toBeInTheDocument()
     expect(within(grid).getAllByText('Petra Support')).toHaveLength(2)
-    const [call] = backend.callsTo(/\/support-sessions$/)
+    const [call] = logReads(backend, /\/support-sessions$/)
     expect(call.params.get('sort')).toBe('startedAt:desc')
   })
 
@@ -130,7 +133,7 @@ describe('SupportSessionLogPage (manager)', () => {
       ['user', 'targetUserName'],
     ] as const) {
       await userEvent.click(within(grid).getByText(i18n.t(`supportSessions.log.columns.${column}`)))
-      await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
+      await vi.waitFor(() => expect(logReads(backend, /\/support-sessions$/).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
     }
   })
 
@@ -150,7 +153,7 @@ describe('SupportSessionLogPage (manager)', () => {
     await within(grid).findByText('Petra Support')
     await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.staff')))
     await vi.waitFor(() => expect(screen.getByTestId('location-search').textContent).toContain('sessionSort=staffName%3Aasc'))
-    expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe('staffName:asc')
+    expect(logReads(backend, /\/support-sessions$/).at(-1)?.params.get('sort')).toBe('staffName:asc')
     // Never the page's own `sort` key.
     expect(new URLSearchParams(screen.getByTestId('location-search').textContent ?? '').get('sort')).toBeNull()
   })
@@ -163,7 +166,7 @@ describe('SupportSessionLogPage (manager)', () => {
     renderWithProviders(<SupportSessionLogPage />, { route: '/administration/support-sessions?sessionSort=state:desc' })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
-    const calls = backend.callsTo(/\/support-sessions$/)
+    const calls = logReads(backend, /\/support-sessions$/)
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every((call) => call.params.get('sort') === 'state:desc')).toBe(true)
     const stateHeader = within(grid)
@@ -182,7 +185,7 @@ describe('SupportSessionLogPage (manager)', () => {
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
     // The log waited for the schema, so the filter from the link went out with the first page.
-    const calls = backend.callsTo(/\/dealerships\/[^/]+\/support-sessions$/)
+    const calls = logReads(backend, /\/dealerships\/[^/]+\/support-sessions$/)
     expect(calls.every((call) => call.params.getAll('filter').join() === 'state:is:running')).toBe(true)
     expect(backend.callsTo(/\/support-sessions\/grid-schema$/)).toHaveLength(1)
   })
@@ -196,7 +199,7 @@ describe('SupportSessionLogPage (manager)', () => {
     renderWithProviders(<SupportSessionLogPage />, { route: `/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}` })
     const grid = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(grid).findByText('Petra Support')
-    expect(backend.callsTo(/\/dealerships\/[^/]+\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual([])
+    expect(logReads(backend, /\/dealerships\/[^/]+\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual([])
   })
 
   it('a header the schema does not sort sends no sort (KAN-1231)', async () => {
@@ -213,8 +216,8 @@ describe('SupportSessionLogPage (manager)', () => {
     await within(grid).findByText('Petra Support')
     await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.reason')))
     await userEvent.click(within(grid).getByText(i18n.t('supportSessions.log.columns.state')))
-    await vi.waitFor(() => expect(backend.callsTo(/\/support-sessions$/).at(-1)?.params.get('sort')).toBe('state:asc'))
-    expect(backend.callsTo(/\/support-sessions$/).some((call) => call.params.get('sort')?.startsWith('reason'))).toBe(false)
+    await vi.waitFor(() => expect(logReads(backend, /\/support-sessions$/).at(-1)?.params.get('sort')).toBe('state:asc'))
+    expect(logReads(backend, /\/support-sessions$/).some((call) => call.params.get('sort')?.startsWith('reason'))).toBe(false)
   })
 })
 
@@ -264,7 +267,7 @@ describe('PlatformUsersPage (staff)', () => {
     await within(log).findByText('Garage Nord AG')
     await userEvent.click(within(log).getByText(i18n.t('supportSessions.log.columns.dealership')))
     await vi.waitFor(() =>
-      expect(backend.callsTo(/\/platform\/support-sessions$/).at(-1)?.params.get('sort')).toBe('dealershipName:asc'),
+      expect(logReads(backend, /\/platform\/support-sessions$/).at(-1)?.params.get('sort')).toBe('dealershipName:asc'),
     )
   })
 
@@ -278,7 +281,7 @@ describe('PlatformUsersPage (staff)', () => {
     const log = await screen.findByRole('table', { name: i18n.t('supportSessions.log.ariaLabel') })
     await within(log).findByText('Garage Nord AG')
     expect(backend.callsTo(/\/platform\/support-sessions\/grid-schema$/)).toHaveLength(1)
-    expect(backend.callsTo(/\/platform\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual(['dealershipName:contains:Nord'])
+    expect(logReads(backend, /\/platform\/support-sessions$/).at(-1)?.params.getAll('filter')).toEqual(['dealershipName:contains:Nord'])
   })
 
   it('grants access: a new staff account, invited by e-mail', async () => {

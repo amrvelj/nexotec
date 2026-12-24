@@ -69,10 +69,9 @@ export interface GridToolbarProps {
   /** Saving, starring and deleting a user's own views (KAN-1284). */
   ownViews?: GridToolbarOwnViews;
 
-  searchValue: string;
-  onSearchChange: (value: string) => void;
-  /** The screen's own search hint, translated — «Suchen: Nummer, Modell, VIN …». */
-  searchPlaceholder: string;
+  /** The search box (KAN-1207): omitted, the line has none — a grid whose endpoint does not search
+   * shows no box that would search nothing. */
+  search?: GridToolbarSearch;
 
   /** «Filter» with the count of filters set. Its popover holds `panel` (`GridFilterPanel`: the
    * fields, each opening the one filter editor), given the popover's close and the field a chip
@@ -154,14 +153,19 @@ const TOOLTIP_EVENTS = { hover: true, focus: true, touch: false };
  * «⋯» with «Als Standard» and «Löschen» (Anto, KAN-1284, option 1). «Spalten» is the whole column
  * chooser (ADR-396 (3)).
  */
+/** The line's search: the value, its change, the screen's own hint («Suchen: Nummer, Modell, VIN …»). */
+export interface GridToolbarSearch {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}
+
 export function GridToolbar({
   views,
   activeViewId,
   onSelectView,
   ownViews,
-  searchValue,
-  onSearchChange,
-  searchPlaceholder,
+  search,
   filter,
   switches,
   density,
@@ -251,6 +255,7 @@ export function GridToolbar({
       {/* The search and the controls after it are one cluster at the right end: on a narrow
           window it wraps under the tabs as a whole, never splitting the search from «Filter». */}
       <div style={{ display: "flex", alignItems: "center", gap: 6, flex: "0 1 auto", marginLeft: "auto", minWidth: 0, minHeight: 40 }}>
+      {search && (
       <label
         style={{
           display: "flex",
@@ -261,7 +266,7 @@ export function GridToolbar({
           height: 28,
           boxSizing: "border-box",
           padding: "0 8px",
-          border: `1px solid ${searchFocused || searchValue.trim() ? purple[6] : slate[2]}`,
+          border: `1px solid ${searchFocused || search.value.trim() ? purple[6] : slate[2]}`,
           borderRadius: radius.md,
           backgroundColor: searchFocused ? white : slate[0],
           boxShadow: searchFocused ? `0 0 0 1px var(--focus-bd), ${focusRing.glow}` : undefined,
@@ -272,21 +277,21 @@ export function GridToolbar({
         <input
           ref={searchRef}
           data-shortcut="search"
-          value={searchValue}
-          onChange={(e) => onSearchChange(e.target.value)}
+          value={search.value}
+          onChange={(e) => search.onChange(e.target.value)}
           onFocus={() => setSearchFocused(true)}
           onBlur={() => setSearchFocused(false)}
           onKeyDown={(e) => {
             // Escape clears a typed search and takes the key (KAN-605); on an empty search the
             // line's handler clears the selection next (KAN-1101).
             if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
-            if (searchValue !== "") {
+            if (search.value !== "") {
               e.preventDefault();
-              onSearchChange("");
+              search.onChange("");
             }
           }}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
+          placeholder={search.placeholder}
+          aria-label={search.placeholder}
           autoComplete="off"
           style={{
             flex: "1 1 auto",
@@ -303,6 +308,7 @@ export function GridToolbar({
           }}
         />
       </label>
+      )}
 
       {filter && (
         <FilterButton
