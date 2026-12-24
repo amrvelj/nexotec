@@ -459,6 +459,13 @@ StockItem.grid_plate = query_expression(type_coerce(null(), PlateText()))  # typ
 # every other read sees NULL. Named `grid_*` so no from-attributes read picks it up.
 StockItem.grid_margin = query_expression(cast(null(), DECIMAL(12, 2)))  # type: ignore[attr-defined]
 
+# KAN-1321 (Anto, 22.12.2026, KAN-1205): «Treibstoff», «Getriebe» and «PS» when the grid sorts by
+# them — Vehicle's facts as plain values, bound per request (`services/stock_car_facts.py`,
+# `with_expression`). Never stored; every other read sees NULL. Named `grid_*` as above.
+StockItem.grid_fuel_type = query_expression(type_coerce(null(), String()))  # type: ignore[attr-defined]
+StockItem.grid_transmission = query_expression(type_coerce(null(), String()))  # type: ignore[attr-defined]
+StockItem.grid_power_ps = query_expression(type_coerce(null(), Integer()))  # type: ignore[attr-defined]
+
 
 class swiss_day_start(FunctionElement[dt.datetime]):
     """The start of a calendar day in Switzerland (the session zone), as an instant: the moment a

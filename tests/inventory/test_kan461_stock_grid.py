@@ -35,7 +35,9 @@ SPECS = {spec.api_name: spec for spec in STOCK_ITEM_COLUMNS}
 # none, so its every sort and condition is proved in `test_kan1129_stock_plate.py`, over cars that do.
 # KAN-1322: «Marge» is bound per request to the Betrieb's VAT rate and needs bought, priced cars;
 # its sort, cursor and conditions are proved in `test_kan1322_stock_margin_column.py`.
-SEEDED = [name for name in SPECS if name not in ("plate", "margin")]
+# KAN-1321: «Treibstoff», «Getriebe» and «PS» are Vehicle's facts of cars with a configuration or a
+# record; proved in `test_kan1321_stock_car_facts.py`.
+SEEDED = [name for name in SPECS if name not in ("plate", "margin", "fuelType", "transmission", "powerPs")]
 ROWS = 7
 _WORDS = ["Alpha", "beta", "Gamma", "alpha", "Delta", "Epsilon", "Zeta"]
 _DAY_OFFSETS = [0, None, -3, -40, -400, 10, -3]  # days from today; None = no value
@@ -86,9 +88,11 @@ def test_the_grid_schema_serves_the_registry(client):
     # A day's bounds served since UIR-01 PR 3e (KAN-1204); never «Nur leere» on a NOT NULL column.
     assert fields["updatedAt"]["operators"][-6:] == ["on", "before", "after", "atLeast", "atMost", "between"]
     # KAN-1205 (Anto, 22.12.2026, attended session): the car's facts, availability, money; «Geändert»
-    # left the set, the Kontrollschild shows by itself as the width allows (the list's `meta.auto`).
+    # left the set, the Kontrollschild shows by itself as the width allows (the list's `meta.auto`);
+    # Treibstoff, Getriebe and PS joined it after «Kilometerstand» (KAN-1321).
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
         "stockNumber", "vehicleLabel", "condition", "firstRegistrationDate", "odometerKm", "exteriorColour",
+        "fuelType", "transmission", "powerPs",
         "lifecycleStatus", "reservationState", "locationLabel", "daysInStock", "effectivePrice",
     }
 

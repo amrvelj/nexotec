@@ -2506,6 +2506,49 @@
       },
       {
         "defaultVisible": true,
+        "field": "fuelType",
+        "labelKey": "stockList.columns.fuelType",
+        "operators": [
+          "equals",
+          "notEquals",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "transmission",
+        "labelKey": "stockList.columns.transmission",
+        "operators": [
+          "equals",
+          "notEquals",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "text"
+      },
+      {
+        "defaultVisible": true,
+        "field": "powerPs",
+        "labelKey": "stockList.columns.powerPs",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between",
+          "isEmpty"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "number"
+      },
+      {
+        "defaultVisible": true,
         "field": "effectivePrice",
         "labelKey": "stockList.columns.effectivePrice",
         "operators": [

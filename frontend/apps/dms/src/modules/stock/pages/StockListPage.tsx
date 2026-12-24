@@ -56,6 +56,7 @@ import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../comp
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
 import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
 import { useCustomerView } from '../components/useCustomerView'
+import { useCarFactValues } from '../columns/useCarFactValues'
 import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
@@ -97,6 +98,7 @@ export function StockListPage() {
   const rowMenuLinkLabels = useRowMenuLinkLabels()
   const toolbarLabels = useGridToolbarLabels()
   const editorLabels = useFilterEditorLabels()
+  const carFacts = useCarFactValues()
   const filterPanelLabels = useGridFilterPanelLabels()
   const headingFilterLabels = useHeadingFilterLabels()
   const conditionLabels = useViewsAndFiltersLabels().filters
@@ -296,6 +298,28 @@ export function StockListPage() {
         header: t('stockList.columnsShort.odometerKm'),
         cell: ({ row }) => (row.original.odometerKm != null ? formatKilometres(row.original.odometerKm) : '—'),
         meta: { width: 104, align: 'right', columnLabel: t('stockList.columns.odometerKm') },
+      },
+      // KAN-1321 (Anto, 22.12.2026, KAN-1205): Treibstoff, Getriebe and PS after «Kilometerstand» —
+      // Vehicle's facts as the server reads them; the codes labelled from the reference data.
+      {
+        id: 'fuelType',
+        header: t('stockList.columns.fuelType'),
+        cell: ({ row }) => (row.original.fuelType ? carFacts.label('fuelType', row.original.fuelType) : '—'),
+        meta: { width: 120 },
+      },
+      {
+        id: 'transmission',
+        header: t('stockList.columns.transmission'),
+        cell: ({ row }) =>
+          row.original.transmission ? carFacts.label('transmission', row.original.transmission) : '—',
+        meta: { width: 120 },
+      },
+      {
+        // The power of the whole car: the system's where it has one, else the engine's (Anto, 24.12.2026).
+        id: 'powerPs',
+        header: t('stockList.columns.powerPs'),
+        cell: ({ row }) => (row.original.powerPs != null ? formatNumber(row.original.powerPs) : '—'),
+        meta: { width: 72, align: 'right' },
       },
       // KAN-461: the persisted fields the grid did not offer before.
       {
@@ -570,7 +594,7 @@ export function StockListPage() {
         meta: { align: 'right' },
       },
     ]
-  }, [t, locale])
+  }, [t, locale, carFacts])
 
   // KAN-1205: «Kundenansicht»'s own fixed set, its price named for the customer and «auf Anfrage»
   // where the car has none yet.
@@ -703,6 +727,8 @@ export function StockListPage() {
         }
         onClose={nav.onClose}
         onBack={nav.onBack}
+        // KAN-1321: «Treibstoff» and «Getriebe» tick the reference list's values (codes on the wire).
+        values={fieldId === 'fuelType' || fieldId === 'transmission' ? carFacts.values[fieldId] : undefined}
         labels={editorLabels}
       />
     )
