@@ -56,7 +56,9 @@
     "nextFollowUp": "Nächste Kontaktaufnahme",
     "notes": "Notizen",
     "contactGroups": "Kontaktgruppen",
-    "roles": "Rollen"
+    "roles": "Rollen",
+    "blocks": "Sperre",
+    "phone": "Telefon"
   },
   "rowActions": {
     "open": "Öffnen",
@@ -79,7 +81,6 @@
     "changedSince": "Geändert seit",
     "changedSinceChip": "Geändert seit {{date}}"
   },
-  "allContactsView": "Alle Kontakte",
   "selection": {
     "count": "{{count, number}} ausgewählt",
     "clear": "Auswahl aufheben",
@@ -91,5 +92,13 @@
   "doNotContactError": "„Nicht kontaktieren“ konnte nicht gespeichert werden. Bitte erneut versuchen.",
   "advisorFilter": {
     "unassigned": "Nicht zugewiesen"
+  },
+  "phonePreferred": "Bevorzugt",
+  "views": {
+    "all": "Alle",
+    "mine": "Meine",
+    "customerRole": "Kunden",
+    "prospects": "Interessenten",
+    "blocked": "Gesperrt"
   }
 }

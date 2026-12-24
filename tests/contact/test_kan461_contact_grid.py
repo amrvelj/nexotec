@@ -159,9 +159,9 @@ def test_the_grid_schema_serves_the_registry(client):
         {"value": code.value, "labelKey": f"contactEnums.language.{code.value}"} for code in Language
     ]
     assert len(fields["addressCanton"]["options"]) == 26
-    # FR-17 §B's default-visible cells, unchanged.
+    # Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»); the rest the SPA shows as the width allows.
     assert {name for name, field in fields.items() if field["defaultVisible"]} == {
-        "contactNumber", "name", "contactType", "contact", "language", "lifecycleStatus", "advisor", "tags",
+        "contactNumber", "name", "roles", "blocks", "phone", "email", "addressLocality",
     }
     # Filtered through their own parameters, still sorted.
     assert fields["advisor"]["operators"] == [] and fields["advisor"]["sortable"]
@@ -649,3 +649,31 @@ def test_a_cursor_from_another_sort_is_refused_not_a_500(client, contacts):
 
     replay = client.get("/v1/contacts", params={"sort": "birthDate:asc", "limit": 2, "cursor": cursor}, headers=headers)
     assert replay.status_code == 400, replay.text
+
+
+def test_the_phone_and_block_columns_are_worked_out_from_the_contact(contacts, db_session, client):
+    """KAN-1206 (Anto, 22.12.2026, answer 2 «A»): «Telefon» is the usable mobile, else the landline,
+    else the work number; «Sperre» holds «Gesperrt» or the credit block; the view «Gesperrt» is
+    `blocks:is:true`."""
+
+    tenant_id, items, _merged = contacts
+    # One contact «Gesperrt» only, one under the credit block only, the rest under neither.
+    for n, contact in enumerate(items.values()):
+        contact.blocked, contact.credit_block = n == 0, n == 1
+    db_session.commit()
+    rows = db_session.execute(
+        select(Contact.id, Contact.grid_phone, Contact.grid_blocks).where(Contact.id.in_(list(items)))  # type: ignore[attr-defined]
+    ).all()
+    blocked = set()
+    for row in rows:
+        expected = _expected(list(items).index(row.id))
+        assert row.grid_phone == (expected["phoneMobile"] or expected["phoneLandline"] or expected["phoneWork"])
+        contact = items[row.id]
+        assert row.grid_blocks is bool(contact.blocked or contact.credit_block)
+        if row.grid_blocks:
+            blocked.add(str(row.id))
+    assert len(blocked) == 2
+
+    response = client.get("/v1/contacts", headers=_headers(tenant_id, AccessRole.SALES), params={"filter": "blocks:is:true", "limit": 50})
+    assert response.status_code == 200, response.text
+    assert {item["id"] for item in response.json()["items"]} == blocked

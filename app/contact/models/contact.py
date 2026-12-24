@@ -53,6 +53,7 @@ from sqlalchemy import (
     false,
     func,
     null,
+    or_,
     select,
     text,
     type_coerce,
@@ -849,6 +850,9 @@ _GRID_COLUMNS: dict[str, Any] = {
     ),
     # The «Kontakt» cell: the mobile number, else the e-mail address.
     "grid_reach": func.coalesce(_PHONE_MOBILE, _EMAIL),
+    # The «Telefon» cell (KAN-1206; Anto, 22.12.2026, answer 2 «A»): the usable mobile number, else the
+    # landline, else the work number — each picked as its projection is (ADR-067).
+    "grid_phone": func.coalesce(_PHONE_MOBILE, _phone(PhoneType.LANDLINE), _phone(PhoneType.WORK)),
     # A multi-valued field sorts by its first value in its own order: a tag under the text
     # collation (ADR-190), a role or contact-group code in code order.
     "grid_tags_sort": (
@@ -875,3 +879,9 @@ for _name, _expression in _GRID_COLUMNS.items():
     # Each a word column to the sort (`app.core.text_collation`): the grid orders it under the
     # collation, as every text sort.
     setattr(Contact, _name, column_property(type_coerce(_expression, String()).label(_name), deferred=True))
+
+# «Sperre» (KAN-1206; Anto, 22.12.2026, answer 2 «A»): «Gesperrt» or the credit block, one column for
+# both — a boolean, not a word column.
+Contact.grid_blocks = column_property(  # type: ignore[attr-defined]
+    or_(Contact.blocked, Contact.credit_block).label("grid_blocks"), deferred=True
+)

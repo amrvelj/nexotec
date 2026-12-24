@@ -85,5 +85,6 @@ async function atRightEdge(page: Page, name: RegExp): Promise<string> {
 test('a pinned column’s own resize strip, and a scrolling one’s, still take the pointer', async ({ page }) => {
   await openContacts(page)
   expect(await atRightEdge(page, /^Name/)).toContain('dg-resize-handle')
-  expect(await atRightEdge(page, /^Typ/)).toContain('dg-resize-handle')
+  // KAN-1206: «Rollen», a default column (an automatic one, «Typ», is left out where the width does not allow it).
+  expect(await atRightEdge(page, /^Rollen/)).toContain('dg-resize-handle')
 })

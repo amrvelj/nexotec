@@ -10,6 +10,7 @@ paths:
   - "app/contact/models/contact.py"
   - "app/contact/schemas/contact.py"
   - "frontend/apps/dms/src/modules/contact/pages/ContactsListPage.tsx"
+  - "frontend/apps/dms/src/modules/contact/columns/contactListColumns.tsx"
   - "tests/contact/test_kan464_*.py"
   - "tests/contact/test_contact_credit_block.py"
   - "tests/contact/test_kan810_*.py"
