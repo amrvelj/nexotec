@@ -3,7 +3,7 @@ import { summary } from '../src/modules/aftersales/test/serviceOrderFixtures'
 import { serveStaffSession, test } from './fixtures'
 
 // KAN-1207 (UIR-04): the workshop orders on the toolbar line in a real browser — «Alle» and the six
-// queues as one line of tabs with counts, the default columns as before. `KAN1207_SHOTS=<dir>` also
+// queues as one line of tabs with counts (the columns are the render test's). `KAN1207_SHOTS=<dir>` also
 // writes the ticket's screenshots (exit criterion: a screenshot of each list).
 
 const ORDERS: [string, string, string, string, string, string][] = [

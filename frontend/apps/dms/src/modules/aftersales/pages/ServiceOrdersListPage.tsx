@@ -503,78 +503,78 @@ export function ServiceOrdersListPage() {
         {newOrderButton}
       </Group>
 
-        <DataGrid<ServiceOrderSummary>
-          columns={columns}
-          rows={rows}
-          getRowId={(row) => row.id}
-          sort={sort}
-          onSortChange={setSort}
-          sortableFields={sortableFields}
-          density={density}
-          toolbar={toolbar}
-          rowHref={(row) => serviceOrderHref(row.id)}
-          linkComponent={Link}
-          // A failed schema read is said, never an endless skeleton (KAN-848 review).
-          loading={!schemaFailed && (isLoading || gridSchema === undefined)}
-          refetching={isRefetching && !isLoading}
-          fetchingNextPage={isFetchingNextPage}
-          hasNextPage={Boolean(hasNextPage)}
-          onLoadMore={() => fetchNextPage()}
-          error={isError || schemaFailed ? t('serviceOrders.loadError') : null}
-          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-          total={total}
-          totalIsEstimate={totalIsEstimate}
-          isFiltered={isFiltered}
-          columnLayout={columnLayout}
-          onColumnLayoutChange={gridPrefs.setColumnLayout}
-          headingFilters={{
-            columnIds: new Set(filterFields.map((f) => f.id)),
-            filteredIds: new Set(predicates.map((p) => p.fieldId)),
-            renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
-            labels: headingFilterLabels,
-          }}
-          labels={{ ...dataGridLabels, sortedBy }}
-          emptyState={{
-            icon: <Wrench size={24} />,
-            title: t('serviceOrders.emptyState.title'),
-            description: t('serviceOrders.emptyState.description'),
-            action: newOrderButton,
-          }}
-          emptyFilteredState={{
-            icon: <Wrench size={24} />,
-            title: t('serviceOrders.emptyFilteredState.title'),
-            description: t('serviceOrders.emptyFilteredState.description'),
-            action: (
-              <Button
-                variant="default"
-                onClick={() => {
-                  setQuery('')
-                  setPredicates([])
-                  setAppliedViewId(null)
-                  updateUrl({ chip: null })
-                }}
-              >
-                {t('serviceOrders.emptyFilteredState.action')}
-              </Button>
-            ),
-          }}
-          rowMenuLinkLabels={rowMenuLinkLabels}
-          rowActions={(row) =>
-            buildServiceOrderRowMenu(t, row, {
-              onOpen: () => navigate(serviceOrderHref(row.id)),
-              // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
-              onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
-              onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,
-              // KAN-812: PL3 and D16 open on the order page, which holds the order's planning.
-              onPlan: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?tab=planning`) : undefined,
-              onNoShow: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=no-show`) : undefined,
-              // KAN-817: D12 and «Fahrzeug geht: festhalten» open on the order page, which holds the stay.
-              onHandOver: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=handover`) : undefined,
-              onCarLeaves: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=car-leaves`) : undefined,
-              onCancel: canWrite ? () => setCancelOf(row) : undefined,
-            })
-          }
-        />
+      <DataGrid<ServiceOrderSummary>
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        sort={sort}
+        onSortChange={setSort}
+        sortableFields={sortableFields}
+        density={density}
+        toolbar={toolbar}
+        rowHref={(row) => serviceOrderHref(row.id)}
+        linkComponent={Link}
+        // A failed schema read is said, never an endless skeleton (KAN-848 review).
+        loading={!schemaFailed && (isLoading || gridSchema === undefined)}
+        refetching={isRefetching && !isLoading}
+        fetchingNextPage={isFetchingNextPage}
+        hasNextPage={Boolean(hasNextPage)}
+        onLoadMore={() => fetchNextPage()}
+        error={isError || schemaFailed ? t('serviceOrders.loadError') : null}
+        onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
+        total={total}
+        totalIsEstimate={totalIsEstimate}
+        isFiltered={isFiltered}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={gridPrefs.setColumnLayout}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
+        labels={{ ...dataGridLabels, sortedBy }}
+        emptyState={{
+          icon: <Wrench size={24} />,
+          title: t('serviceOrders.emptyState.title'),
+          description: t('serviceOrders.emptyState.description'),
+          action: newOrderButton,
+        }}
+        emptyFilteredState={{
+          icon: <Wrench size={24} />,
+          title: t('serviceOrders.emptyFilteredState.title'),
+          description: t('serviceOrders.emptyFilteredState.description'),
+          action: (
+            <Button
+              variant="default"
+              onClick={() => {
+                setQuery('')
+                setPredicates([])
+                setAppliedViewId(null)
+                updateUrl({ chip: null })
+              }}
+            >
+              {t('serviceOrders.emptyFilteredState.action')}
+            </Button>
+          ),
+        }}
+        rowMenuLinkLabels={rowMenuLinkLabels}
+        rowActions={(row) =>
+          buildServiceOrderRowMenu(t, row, {
+            onOpen: () => navigate(serviceOrderHref(row.id)),
+            // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
+            onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
+            onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,
+            // KAN-812: PL3 and D16 open on the order page, which holds the order's planning.
+            onPlan: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?tab=planning`) : undefined,
+            onNoShow: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=no-show`) : undefined,
+            // KAN-817: D12 and «Fahrzeug geht: festhalten» open on the order page, which holds the stay.
+            onHandOver: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=handover`) : undefined,
+            onCarLeaves: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=car-leaves`) : undefined,
+            onCancel: canWrite ? () => setCancelOf(row) : undefined,
+          })
+        }
+      />
 
       <ServiceOrderCreateDialog
         opened={createOpen}

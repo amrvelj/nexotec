@@ -49,7 +49,9 @@ describe('the workshop order list for a role without workshop orders (KAN-1238)'
     expect(await screen.findByTestId('service-orders-forbidden')).toHaveTextContent(t('serviceOrders.forbidden'))
     expect(screen.queryByText(t('serviceOrders.loadError'))).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('common.retry') })).not.toBeInTheDocument()
-    expect(screen.queryByTestId('order-chips')).not.toBeInTheDocument()
+    // No grid and no toolbar line (KAN-1207: the queues are its tabs).
+    expect(document.querySelector('[data-grid-toolbar]')).toBeNull()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('a 403 on the list itself says the same', async () => {
@@ -57,6 +59,7 @@ describe('the workshop order list for a role without workshop orders (KAN-1238)'
 
     expect(await screen.findByTestId('service-orders-forbidden')).toHaveTextContent(t('serviceOrders.forbidden'))
     expect(screen.queryByText(t('serviceOrders.loadError'))).not.toBeInTheDocument()
+    expect(document.querySelector('[data-grid-toolbar]')).toBeNull()
   })
 
   it('any other failure keeps the failed-load sentence', async () => {

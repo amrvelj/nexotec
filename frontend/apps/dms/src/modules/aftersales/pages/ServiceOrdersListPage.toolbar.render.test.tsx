@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { FilterPredicate } from '@nexotec/ui-kit'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, type FakeBackend } from '../../../test/fakeBackend'
@@ -46,6 +47,10 @@ function backendWithCounts() {
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const tab = (key: string) => screen.getByRole('button', { name: new RegExp(`^${escape(i18n.t(`serviceOrders.views.${key}`))}(,|$)`) })
+
+/** ADR-404: no tab of the line is the current one. */
+const noTabPressed = () =>
+  expect(Array.from(document.querySelectorAll('[data-view-tab]')).filter((el) => el.getAttribute('aria-pressed') === 'true')).toEqual([])
 
 afterEach(() => window.localStorage.clear())
 
@@ -125,6 +130,7 @@ describe('ServiceOrdersListPage — the toolbar line (KAN-1207)', () => {
     await user.click(screen.getByRole('button', { name: /^Alt/ }))
     await waitFor(() => expect(screen.getByRole('button', { name: /^Alt/ })).toHaveAttribute('aria-pressed', 'false'))
     expect(listCalls(backend).every((c) => c.params.getAll('filter').length === 0)).toBe(true)
+    noTabPressed()
   })
 
   it('an own view saved on a tab the list no longer has opens «Alle» and is no tab\'s (ADR-416)', async () => {
@@ -137,20 +143,39 @@ describe('ServiceOrdersListPage — the toolbar line (KAN-1207)', () => {
     await user.click(screen.getByRole('button', { name: /^Alter Tab/ }))
     await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('chip')).toBeNull())
     expect(screen.getByRole('button', { name: /^Alter Tab/ })).toHaveAttribute('aria-pressed', 'false')
+    noTabPressed()
   })
 
   it('the filtered empty state clears the search, the filters, the tab and the applied view', async () => {
+    const filter: FilterPredicate = { id: 'p', fieldId: 'state', type: 'select', condition: 'is', value: 'cancelled' }
+    seedSavedView('serviceOrders.list', { id: 'v-4', name: 'Storniert', snapshot: { filters: [filter], scope: 'waiting_for_answer' } })
     const user = userEvent.setup()
-    installFakeBackend([
+    const backend = installFakeBackend([
       {
         method: 'GET',
         match: /^\/service-orders$/,
-        handler: (req) => ({ items: req.params.get('chip') ? [] : [summary()], nextCursor: null, total: 0, totalIsEstimate: false }),
+        handler: (req) => ({
+          items: req.params.get('chip') || req.params.getAll('filter').length || req.params.get('q') ? [] : [summary()],
+          nextCursor: null, total: 0, totalIsEstimate: false,
+        }),
       },
     ])
-    renderWithProviders(<ServiceOrdersListPage />, { route: '/aftersales?chip=waiting_for_answer' })
+    renderWithProviders(<ServiceOrdersListPage />, { route: '/aftersales' })
+    await screen.findByText('WA-2026-0406')
+    // The own view: its tab, its filter, then a search typed over it.
+    await user.click(screen.getByRole('button', { name: /^Storniert/ }))
+    await user.type(screen.getByPlaceholderText(i18n.t('serviceOrders.searchPlaceholder')), 'Wyss')
+    await waitFor(() => {
+      const last = listCalls(backend).at(-1)!.params
+      expect([last.get('chip'), last.getAll('filter'), last.get('q')]).toEqual(['waiting_for_answer', ['state:is:cancelled'], 'Wyss'])
+    })
+    expect(screen.getByRole('button', { name: /^Storniert/ })).toHaveAttribute('aria-pressed', 'true')
+
     await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.emptyFilteredState.action') }))
     expect(await screen.findByText('WA-2026-0406')).toBeInTheDocument()
+    const last = listCalls(backend).at(-1)!.params
+    expect([last.get('chip'), last.getAll('filter'), last.get('q')]).toEqual([null, [], null])
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^Storniert/ })).toHaveAttribute('aria-pressed', 'false')
   })
 })
