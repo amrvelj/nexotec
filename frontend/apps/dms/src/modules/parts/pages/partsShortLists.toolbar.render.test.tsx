@@ -60,9 +60,9 @@ function serveParts() {
 afterEach(() => window.localStorage.clear())
 
 describe.each([
-  ['suppliers (T14)', () => <SuppliersListPage />, '/parts/suppliers', serveSuppliers, 'Teile Muster AG', 2, 'parts.suppliers.views.all', 'parts.suppliers.columns.name', 'parts.suppliers'],
-  ['parts without an order (T11)', () => <WithoutOrderListPage />, '/parts/without-order', serveParts, 'ZK-BKR6E', 3, 'parts.withoutOrder.views.all', 'parts.withoutOrder.columns.article', 'parts.withoutOrder'],
-] as const)('the %s on the toolbar line (KAN-1207)', (_name, ui, route, serve, firstRow, count, allKey, columnKey, gridKey) => {
+  ['suppliers (T14)', () => <SuppliersListPage />, '/parts/suppliers', serveSuppliers, 'Teile Muster AG', 'Beispiel Autoteile AG', 2, 'parts.suppliers.views.all', 'parts.suppliers.columns.name', 'parts.suppliers'],
+  ['parts without an order (T11)', () => <WithoutOrderListPage />, '/parts/without-order', serveParts, 'ZK-BKR6E', 'OL-5W30', 3, 'parts.withoutOrder.views.all', 'parts.withoutOrder.columns.article', 'parts.withoutOrder'],
+] as const)('the %s on the toolbar line (KAN-1207)', (_name, ui, route, serve, firstRow, otherRow, count, allKey, columnKey, gridKey) => {
   it('one standard tab «Alle» with what the list holds, current while no filter is set; the old panels are gone', async () => {
     serve()
     renderWithProviders(ui(), { route })
@@ -82,12 +82,17 @@ describe.each([
     await user.click(screen.getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t(columnKey) }) }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox'), firstRow)
+    // The rows narrow in the browser; «Alle» still counts what the list holds, whatever the filter.
+    await waitFor(() => expect(screen.queryByText(otherRow)).toBeNull())
+    expect(screen.getAllByText(firstRow).length).toBeGreaterThan(0)
+    expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t(allKey), shown: String(count) }))
     await waitFor(() => expect(all()).toHaveAttribute('aria-pressed', 'false'))
     expect(await screen.findByRole('button', { name: t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
     await user.keyboard('{Escape}')
 
     await user.click(all())
     await waitFor(() => expect(all()).toHaveAttribute('aria-pressed', 'true'))
+    expect(await screen.findByText(otherRow)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.filter') })).toBeInTheDocument()
   })
 

@@ -280,7 +280,7 @@
     "subtitle": "Pièces qui n'appartiennent plus à aucun ordre : ce qu'un emballage a apporté en plus des positions. Ici, vous amortissez une pièce.",
     "searchPlaceholder": "Rechercher article, commande, fournisseur, ordre ou site",
     "views": {
-      "all": "Tous"
+      "all": "Toutes"
     },
     "none": "Aucune pièce sans ordre",
     "noneHint": "Ce qu'un emballage apporte en plus des positions apparaît ici.",

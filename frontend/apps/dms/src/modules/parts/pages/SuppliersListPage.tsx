@@ -52,7 +52,7 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'name', direction: 'asc' }]
  * list: read whole and sorted in the browser (ADR-158), the sort in the URL (ADR-056), every field
  * a column (ADR-060), our customer number and «order by» shown by default, the row menu T15's
  * (ADR-061). A contact that lost the role leaves the list (T15 still reads it). Every column is
- * filterable (KAN-1070): filters and saved views in the one control (ADR-058), the filters in the URL,
+ * filterable (KAN-1070): on the toolbar line (ADR-377 (1), KAN-1207) — «Filter» and each heading's editor, own views as tabs —, the filters in the URL,
  * applied in the browser where the list is sorted (ADR-338). The open purchase
  * orders and returns the design shows come with them (KAN-966, KAN-967).
  */

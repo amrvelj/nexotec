@@ -2,8 +2,8 @@ import { expect, type Page } from '@playwright/test'
 import { serveStaffSession, test } from './fixtures'
 
 // KAN-1207 (UIR-04): the two short parts lists — suppliers (T14) and parts without an order (T11) — on
-// the toolbar line in a real browser: one tab «Alle» with its count, search, «Filter», «Ansicht» on one
-// line. `KAN1207_SHOTS=<dir>` also writes the ticket's screenshots.
+// the toolbar line in a real browser: one tab «Alle» with its count, the search on the tabs' line.
+// `KAN1207_SHOTS=<dir>` also writes the ticket's screenshots.
 
 const SUPPLIERS = [
   ['c-1', 'Teile Muster AG', '104482', 'Bis 11:00 für die Tour 14:00'],
