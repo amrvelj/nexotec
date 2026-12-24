@@ -2,7 +2,6 @@
   "title": "Workshop orders",
   "newOrder": "New order",
   "searchPlaceholder": "Order number, vehicle, VIN, ordering party …",
-  "allView": "All orders",
   "loadError": "The orders could not be loaded.",
   "forbidden": "Your role has no access to workshop orders.",
   "columns": {
@@ -79,7 +78,7 @@
       "keep": "No, another one"
     }
   },
-  "chips": {
+  "views": {
     "all": "All",
     "arriving_today": "Arriving today",
     "pick_up_today": "Pick-up today",

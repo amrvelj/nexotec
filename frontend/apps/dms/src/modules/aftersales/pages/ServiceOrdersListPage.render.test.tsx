@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Route, Routes, useParams } from 'react-router-dom'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeBackend } from '../../../test/fakeBackend'
 import { ServiceOrdersListPage } from './ServiceOrdersListPage'
 import { summary } from '../test/serviceOrderFixtures'
 import type { ServiceOrderSummary } from '../../../api/types'
@@ -31,6 +31,12 @@ vi.mock('@tanstack/react-virtual', () => ({
     }
   },
 }))
+
+/** The list's own reads — not a tab's one-row count (KAN-1207), which carries its chip too. */
+const listCalls = (backend: FakeBackend) => backend.callsTo(/^\/service-orders$/, 'GET').filter((c) => c.params.get('limit') !== '1')
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** A tab of the toolbar line, named with its count. */
+const tab = (key: string) => screen.getByRole('button', { name: new RegExp(`^${escape(i18n.t(`serviceOrders.views.${key}`))}(,|$)`) })
 
 function OrderStandIn() {
   const { id } = useParams<{ id: string }>()
@@ -149,21 +155,22 @@ describe('the workshop order list (KAN-810, D1)', () => {
     expect(screen.getAllByText('Aarau').length).toBe(2)
     // A chip comes with the ticket that builds its fact (Anto, 2026-11-26): KAN-812 brought
     // «Heute erwartet» and «Abholung heute»; KAN-1248 the rest of the slice page's section 4.
-    expect(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.arriving_today') })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.pick_up_today') })).toBeInTheDocument()
+    expect(tab('arriving_today')).toBeInTheDocument()
+    expect(tab('pick_up_today')).toBeInTheDocument()
   })
 
   it('KAN-1248: offers the five chips of the slice page in its order, then «Ohne Berater»', async () => {
     install()
     renderList()
     await screen.findByText('WA-2026-0406')
-    const chips = within(screen.getByTestId('order-chips')).getAllByRole('button').map((button) => button.textContent)
-    expect(chips).toEqual(
-      ['all', 'arriving_today', 'pick_up_today', 'in_workshop', 'waiting_for_answer', 'ready_for_billing', 'unassigned'].map((name) =>
-        i18n.t(`serviceOrders.chips.${name}`),
-      ),
-    )
-    expect(chips.slice(3, 6)).toEqual(['In der Werkstatt', 'Wartet auf Antwort', 'Rechnungsbereit'])
+    // KAN-1207: they are the toolbar line's tabs, in the same order.
+    const tabs = Array.from(document.querySelectorAll<HTMLElement>('[data-view-tab]')).map((el) => el.getAttribute('data-view-tab'))
+    expect(tabs).toEqual(['all', 'arriving_today', 'pick_up_today', 'in_workshop', 'waiting_for_answer', 'ready_for_billing', 'unassigned'])
+    expect(['in_workshop', 'waiting_for_answer', 'ready_for_billing'].map((name) => i18n.t(`serviceOrders.views.${name}`))).toEqual([
+      'In der Werkstatt',
+      'Wartet auf Antwort',
+      'Rechnungsbereit',
+    ])
   })
 
   it.each(['in_workshop', 'waiting_for_answer', 'ready_for_billing'])('KAN-1248: the chip %s asks the server, and lives in the URL', async (name) => {
@@ -172,18 +179,18 @@ describe('the workshop order list (KAN-810, D1)', () => {
     renderList()
     await screen.findByText('WA-2026-0406')
 
-    await user.click(screen.getByRole('button', { name: i18n.t(`serviceOrders.chips.${name}`) }))
+    await user.click(tab(name))
 
     await waitFor(() =>
-      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes(`chip=${name}`))).toBe(true),
+      expect(listCalls(backend).some((c) => c.params.get('chip') === name)).toBe(true),
     )
-    expect(screen.getByRole('button', { name: i18n.t(`serviceOrders.chips.${name}`) })).toHaveAttribute('data-variant', 'filled')
+    expect(tab(name)).toHaveAttribute('aria-pressed', 'true')
   })
 
   it.each(['de', 'fr', 'it', 'en'])('KAN-1248: «%s» names every chip', async (lng) => {
     await i18n.loadLanguages(lng)
     for (const name of ['in_workshop', 'waiting_for_answer', 'ready_for_billing']) {
-      const key = `serviceOrders.chips.${name}`
+      const key = `serviceOrders.views.${name}`
       expect(i18n.exists(key, { lng }), `${lng}:${key}`).toBe(true)
     }
   })
@@ -195,11 +202,11 @@ describe('the workshop order list (KAN-810, D1)', () => {
     renderList(`/aftersales?filters=${encodeURIComponent(filters)}`)
     await screen.findByText('WA-2026-0406')
     // KAN-858: the schema's filter field, sent through the list-query layer.
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.getAll('filter')).toEqual(['state:is:cancelled'])
+    expect(listCalls(backend).at(-1)!.params.getAll('filter')).toEqual(['state:is:cancelled'])
 
     await user.type(screen.getByPlaceholderText(i18n.t('serviceOrders.searchPlaceholder')), 'Wyss')
-    await waitFor(() => expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('q')).toBe('Wyss'))
-    const last = backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!
+    await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('q')).toBe('Wyss'))
+    const last = listCalls(backend).at(-1)!
     expect(last.params.getAll('filter')).toEqual(['state:is:cancelled'])
   })
 
@@ -211,7 +218,7 @@ describe('the workshop order list (KAN-810, D1)', () => {
     ])
     renderList(`/aftersales?filters=${encodeURIComponent(filters)}`)
     await screen.findByText('WA-2026-0406')
-    const calls = backend.callsTo(/^\/service-orders$/, 'GET')
+    const calls = listCalls(backend)
     expect(calls.at(-1)!.params.getAll('filter')).toEqual(['state:isNot:cancelled'])
     expect(calls.every((call) => call.params.getAll('filter').every((f) => !f.startsWith('paymentTerms')))).toBe(true)
   })
@@ -220,7 +227,7 @@ describe('the workshop order list (KAN-810, D1)', () => {
     const backend = install()
     renderList()
     await screen.findByText('WA-2026-0406')
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('createdAt:desc')
+    expect(listCalls(backend).at(-1)!.params.get('sort')).toBe('createdAt:desc')
 
     // Visible by default: number, vehicle · ordering party, state, «Kontrolle» (KAN-815), order date,
     // location — each sorts.
@@ -233,9 +240,9 @@ describe('the workshop order list (KAN-810, D1)', () => {
     }
 
     await userEvent.click(headers.find((h) => h.textContent?.includes(i18n.t('serviceOrders.columns.vehicleAndContact')))!)
-    await waitFor(() => expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('vehicleLabel:asc'))
+    await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('sort')).toBe('vehicleLabel:asc'))
     await userEvent.click(headers.find((h) => h.textContent?.includes(i18n.t('serviceOrders.columns.state')))!)
-    await waitFor(() => expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('state:asc'))
+    await waitFor(() => expect(listCalls(backend).at(-1)!.params.get('sort')).toBe('state:asc'))
   })
 
   it('the order\'s other facts are columns, hidden by default and offered in the column panel (KAN-858, ADR-060)', async () => {
@@ -246,7 +253,7 @@ describe('the workshop order list (KAN-810, D1)', () => {
     for (const key of ['invoiceRecipient', 'driver', 'costCeiling', 'cancelReason', 'updatedAt']) {
       expect(shown.some((text) => text.includes(i18n.t(`serviceOrders.columns.${key}`))), key).toBe(false)
     }
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     for (const key of ['invoiceRecipient', 'driver', 'dropOffAt', 'pickUpAt', 'costCeiling', 'readyForBillingAt', 'cancelledAt', 'cancelReason', 'updatedAt']) {
       expect(await screen.findByText(i18n.t(`serviceOrders.columns.${key}`)), key).toBeInTheDocument()
     }
@@ -256,14 +263,14 @@ describe('the workshop order list (KAN-810, D1)', () => {
     const backend = install()
     renderList('/aftersales?sort=paymentTerms:asc')
     await screen.findByText('WA-2026-0406')
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').every((call) => call.params.get('sort') !== 'paymentTerms:asc')).toBe(true)
+    expect(listCalls(backend).every((call) => call.params.get('sort') !== 'paymentTerms:asc')).toBe(true)
   })
 
   it('a sort from the URL on a served field is sent: the ordering party (KAN-848)', async () => {
     const backend = install()
     renderList('/aftersales?sort=contactLabel:desc')
     await screen.findByText('WA-2026-0406')
-    expect(backend.callsTo(/^\/service-orders$/, 'GET').at(-1)!.params.get('sort')).toBe('contactLabel:desc')
+    expect(listCalls(backend).at(-1)!.params.get('sort')).toBe('contactLabel:desc')
   })
 
   it('a failed read of the grid schema is said, not an endless skeleton (KAN-848)', async () => {
@@ -394,14 +401,14 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
     renderList()
     await screen.findByText('WA-2026-0406')
 
-    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.arriving_today') }))
+    await user.click(tab('arriving_today'))
 
     await waitFor(() =>
-      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes('chip=arriving_today'))).toBe(true),
+      expect(listCalls(backend).some((c) => c.params.get('chip') === 'arriving_today')).toBe(true),
     )
-    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.pick_up_today') }))
+    await user.click(tab('pick_up_today'))
     await waitFor(() =>
-      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes('chip=pick_up_today'))).toBe(true),
+      expect(listCalls(backend).some((c) => c.params.get('chip') === 'pick_up_today')).toBe(true),
     )
   })
 
@@ -411,10 +418,10 @@ describe('the order date is a calendar day (KAN-810, ui-formats.md)', () => {
     renderList()
     await screen.findByText('WA-2026-0406')
 
-    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.chips.unassigned') }))
+    await user.click(tab('unassigned'))
 
     await waitFor(() =>
-      expect(backend.calls.some((c) => c.pathname === '/service-orders' && c.path.includes('chip=unassigned'))).toBe(true),
+      expect(listCalls(backend).some((c) => c.params.get('chip') === 'unassigned')).toBe(true),
     )
   })
 
@@ -444,7 +451,7 @@ describe('the order list reads its times in Zurich (KAN-902)', () => {
     const user = userEvent.setup()
     renderList()
     await screen.findByText('WA-2026-0406')
-    await user.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     for (const key of ['createdAt', 'dropOffAt', 'updatedAt']) {
       await user.click(screen.getByRole('checkbox', { name: new RegExp(`^${i18n.t(`serviceOrders.columns.${key}`)}$`) }))
     }
@@ -470,7 +477,8 @@ describe('the workshop order list — applying a saved view (KAN-1107)', () => {
       { route: '/aftersales?sort=createdAt:asc' },
     )
 
-    await applySavedView(userEvent.setup(), i18n.t('serviceOrders.allView'), 'Offene')
+    // KAN-1207: an own view is a tab of the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Offene/ }))
     await expectViewInUrl('orderNumber:desc', [predicate])
   })
 })
