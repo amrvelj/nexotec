@@ -48,7 +48,8 @@
     "previousOwnerCount": "Proprietari precedenti",
     "serviceBookComplete": "Libretto dei servizi completo",
     "internalNote": "Osservazione interna",
-    "daysInStock": "Giorni a magazzino"
+    "daysInStock": "Giorni a magazzino",
+    "expectedDeliveryWeek": "settimana {{week}}"
   },
   "emptyState": {
     "title": "Nessun veicolo a magazzino",

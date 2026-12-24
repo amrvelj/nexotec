@@ -48,7 +48,8 @@
     "previousOwnerCount": "Propriétaires précédents",
     "serviceBookComplete": "Carnet d'entretien complet",
     "internalNote": "Remarque interne",
-    "daysInStock": "Jours en stock"
+    "daysInStock": "Jours en stock",
+    "expectedDeliveryWeek": "semaine {{week}}"
   },
   "emptyState": {
     "title": "Aucun véhicule en stock",

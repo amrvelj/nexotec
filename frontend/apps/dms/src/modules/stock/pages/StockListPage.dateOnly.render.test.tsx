@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
@@ -29,7 +29,7 @@ const ITEM: StockItemRead = {
   exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, isInvoiceable: true,
   locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
   notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: '2026-08-03',
-  expectedDelivery: '2026-12-01', pipelineRef: null, purchaseDate: '2026-09-15', purchaseInvoiceRef: null,
+  expectedDelivery: '2026-11-30', pipelineRef: null, purchaseDate: '2026-09-15', purchaseInvoiceRef: null,
   purchasePrice: null, supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, valuationRefAmount: null,
   valuationRefId: null, valuationRefSource: null, valuationRefValuedAt: null, createdAt: NOW, updatedAt: NOW,
   version: 1,
@@ -64,8 +64,13 @@ describe('StockListPage — date-only columns keep their day west of Greenwich (
     if (tz === undefined) delete process.env.TZ
     else process.env.TZ = tz
   })
+  afterEach(() => vi.useRealTimers())
 
-  it('own stock: purchase, order and expected-delivery dates render as the recorded day', async () => {
+  // KAN-1265 PR 9a-2 (Anto, 24.12.2026, ruling j): the delivery shows as its calendar week, from the
+  // recorded day: Monday 30.11.2026 is week 49, the Sunday before week 48.
+  it('own stock: purchase and order dates render as the recorded day, the delivery as its week', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-24T10:00:00Z'))
     installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: (): StockItemPage => page([ITEM]) }])
     renderWithProviders(<StockListPage />, { route: '/stock' })
     await screen.findByText('ST-3330')
@@ -74,8 +79,8 @@ describe('StockListPage — date-only columns keep their day west of Greenwich (
 
     expect(screen.getByText('15.09.2026')).toBeInTheDocument()
     expect(screen.getByText('03.08.2026')).toBeInTheDocument()
-    expect(screen.getByText('01.12.2026')).toBeInTheDocument()
-    for (const shifted of ['14.09.2026', '02.08.2026', '30.11.2026']) {
+    expect(screen.getByText(i18n.t('stockList.columns.expectedDeliveryWeek', { week: '49' }))).toBeInTheDocument()
+    for (const shifted of ['14.09.2026', '02.08.2026', '30.11.2026', i18n.t('stockList.columns.expectedDeliveryWeek', { week: '48' })]) {
       expect(screen.queryByText(shifted)).not.toBeInTheDocument()
     }
   })
