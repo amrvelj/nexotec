@@ -84,6 +84,8 @@
     "supplier": {
       "changed": "Ordered from {{to}} instead of {{from}}",
       "set": "Ordered from {{to}}",
+      "changedUnnamed": "Supplier changed",
+      "changedUnnamedFrom": "Supplier changed instead of {{from}}",
       "removed": "Supplier {{from}} removed",
       "removedUnnamed": "Supplier removed"
     },

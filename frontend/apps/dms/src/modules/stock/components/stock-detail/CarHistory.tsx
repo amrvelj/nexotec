@@ -38,13 +38,15 @@ function orderChange(t: Translate, key: 'date' | 'delivery', from: string | null
 
 /**
  * The supplier: removed only when the server says the order names none after it (`supplierRemoved`),
- * never because a name is missing — the server sends the name the row kept when Contact has none now.
- * An old name it cannot send drops «statt …»; a removal naming nobody reads «Lieferant entfernt».
+ * never because a name is missing — a contact Contact no longer has is named by nobody (Anto,
+ * 23.12.2026: an erasure there removes it here). An old name not sent drops «statt …»; a removal
+ * naming nobody reads «Lieferant entfernt»; a change to a contact named by nobody «Lieferant geändert».
  */
 function orderSupplierChange(t: Translate, p: StockItemHistoryEntryRead['params']): string {
   const from = p.fromSupplierLabel ?? null
+  const to = p.supplierLabel ?? null
   if (p.supplierRemoved) return from !== null ? t(`${K}.order.supplier.removed`, { from }) : t(`${K}.order.supplier.removedUnnamed`)
-  const to = p.supplierLabel ?? '—'
+  if (to === null) return from !== null ? t(`${K}.order.supplier.changedUnnamedFrom`, { from }) : t(`${K}.order.supplier.changedUnnamed`)
   return t(from !== null ? `${K}.order.supplier.changed` : `${K}.order.supplier.set`, { from, to })
 }
 

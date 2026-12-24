@@ -69,9 +69,8 @@ class StockItemHistoryParams(CamelModel):
         default=None,
         description=(
             "`purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made "
-            "at the booking) — a stornoed booking's too; null without one, or for a contact Contact no longer has. "
-            "`order_recorded`, `order_supplier_changed`: the contact the order names after it, as Contact names it "
-            "now, else as the row kept its name; null only when the order names none."
+            "at the booking) — a stornoed booking's too; `order_recorded`, `order_supplier_changed`: the contact the "
+            "order names after it, the same way. Null without one, or for a contact Contact no longer has."
         ),
     )
     from_supplier_label: str | None = Field(
@@ -80,7 +79,10 @@ class StockItemHistoryParams(CamelModel):
     )
     supplier_removed: bool | None = Field(
         default=None,
-        description="`order_supplier_changed`: true when the order names no contact after it (cleared).",
+        description=(
+            "`order_supplier_changed`: true when the order names no contact after it (cleared) — never read from a "
+            "missing `supplierLabel`, which is also null for a contact Contact no longer has."
+        ),
     )
     order_date: dt.date | None = Field(
         default=None, description="`order_recorded`, `order_date_changed`: «Bestellt am» after it (null: none)."

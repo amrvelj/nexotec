@@ -86,10 +86,8 @@ def test_the_order_is_recorded_and_answered_with_the_suppliers_name(client, engi
     (row,) = _rows(engine, item_id)
     assert row.action == "order_recorded"
     assert row.actor_id == peter
-    assert row.after == {
-        "orderedFromContactId": str(amag), "orderedFromLabel": "Marco Amag",
-        "orderDate": "2026-11-03", "expectedDelivery": "2027-01-25",
-    }
+    # Ids only, as the booking's row: the Verlauf names the contact as Contact names it now.
+    assert row.after == {"orderedFromContactId": str(amag), "orderDate": "2026-11-03", "expectedDelivery": "2027-01-25"}
 
 
 def test_a_field_left_out_is_kept_and_an_explicit_null_clears_it(client, engine):
@@ -129,16 +127,11 @@ def test_later_saves_write_a_row_per_changed_field_with_before_and_after(client,
         "order_supplier_changed", "order_date_changed", "order_delivery_changed",
         "order_supplier_changed",
     ]
-    assert rows[0].after == {
-        "orderedFromContactId": None, "orderedFromLabel": None, "orderDate": "2026-11-03", "expectedDelivery": None,
-    }
-    assert (rows[1].before, rows[1].after) == (
-        {"orderedFromContactId": None, "orderedFromLabel": None},
-        {"orderedFromContactId": str(amag), "orderedFromLabel": "Marco Amag"},
-    )
+    assert rows[0].after == {"orderedFromContactId": None, "orderDate": "2026-11-03", "expectedDelivery": None}
+    assert (rows[1].before, rows[1].after) == ({"orderedFromContactId": None}, {"orderedFromContactId": str(amag)})
     assert (rows[2].before, rows[2].after) == ({"orderDate": "2026-11-03"}, {"orderDate": "2026-11-04"})
     assert (rows[3].before, rows[3].after) == ({"expectedDelivery": None}, {"expectedDelivery": "2027-01-25"})
-    assert rows[4].after == {"orderedFromContactId": str(emil), "orderedFromLabel": "Emil Frey"}
+    assert rows[4].after == {"orderedFromContactId": str(emil)}
 
 
 def test_a_save_that_changes_nothing_keeps_the_version_and_writes_no_row(client, engine):

@@ -13,11 +13,10 @@ a new audited write fails there until it is worded or excluded).
 - **The supplier as Contact names it now** (Anto, 23.12.2026: an erasure there removes it here):
   every booking, a stornoed one too, names the contact its audit row keeps (`supplierContactId`),
   and every order row the contacts it keeps before and after (`orderedFromContactId`, PR 9a),
-  by `contact.public.get_contact_sales_labels`, one read for the car — never the booking row's copy
-  of the name nor the car's; none for a booking without a contact id or a contact Contact no longer
-  has. An order row's contact Contact no longer names reads by the name the row kept as it stood
-  (`orderedFromLabel`), so a change never reads as a removal; whether it was one is its own fact
-  (`supplierRemoved`: no contact after it).
+  by `contact.public.get_contact_sales_labels`, one read for the car — never the row's copy of the
+  name nor the car's; none for a row without a contact id or a contact Contact no longer has. So an
+  order's supplier change says whether it cleared the supplier as its own fact (`supplierRemoved`:
+  no contact after it), never by a missing name.
 - **A day's photo writes fold** (Anto, 23.12.2026: a day's uploads are one row): the rows of one photo kind
   by one user on one Swiss day are one entry, where the first stands, with their count — a fact, so the
   server folds (ADR-411: the client only words it), the same for every client.
@@ -185,13 +184,6 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         contact = _uuid(snapshot.get(key))
         return suppliers.get(contact) if contact is not None else None
 
-    def order_supplier(snapshot: dict[str, Any]) -> str | None:
-        # The order's contact as Contact names it now, else the name the row kept; none only when the
-        # order named no contact.
-        if _uuid(snapshot.get("orderedFromContactId")) is None:
-            return None
-        return supplier(snapshot, "orderedFromContactId") or _text(snapshot.get("orderedFromLabel"))
-
     def params(row: Any) -> StockItemHistoryParams | None:
         """The row's facts; None for a row its writer cannot have written, which is left out."""
 
@@ -247,14 +239,14 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
             return StockItemHistoryParams(channel=_text(after.get("channel")))
         if row.action == Kind.ORDER_RECORDED.value:
             return StockItemHistoryParams(
-                supplier_label=order_supplier(after),
+                supplier_label=supplier(after, "orderedFromContactId"),
                 order_date=_date(after.get("orderDate")),
                 expected_delivery=_date(after.get("expectedDelivery")),
             )
         if row.action == Kind.ORDER_SUPPLIER_CHANGED.value:
             return StockItemHistoryParams(
-                supplier_label=order_supplier(after),
-                from_supplier_label=order_supplier(before),
+                supplier_label=supplier(after, "orderedFromContactId"),
+                from_supplier_label=supplier(before, "orderedFromContactId"),
                 supplier_removed=_uuid(after.get("orderedFromContactId")) is None,
             )
         if row.action == Kind.ORDER_DATE_CHANGED.value:

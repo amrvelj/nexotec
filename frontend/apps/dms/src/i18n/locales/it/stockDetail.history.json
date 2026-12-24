@@ -86,6 +86,8 @@
     "supplier": {
       "changed": "Ordinato presso {{to}} invece di {{from}}",
       "set": "Ordinato presso {{to}}",
+      "changedUnnamed": "Fornitore modificato",
+      "changedUnnamedFrom": "Fornitore modificato invece di {{from}}",
       "removed": "Fornitore {{from}} rimosso",
       "removedUnnamed": "Fornitore rimosso"
     },

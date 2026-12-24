@@ -86,6 +86,8 @@
     "supplier": {
       "changed": "Commandé chez {{to}} au lieu de {{from}}",
       "set": "Commandé chez {{to}}",
+      "changedUnnamed": "Fournisseur modifié",
+      "changedUnnamedFrom": "Fournisseur modifié au lieu de {{from}}",
       "removed": "Fournisseur {{from}} supprimé",
       "removedUnnamed": "Fournisseur supprimé"
     },
