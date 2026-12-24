@@ -78,15 +78,15 @@ const DEFAULT_SORT: SortSpec[] = [{ field: 'number', direction: 'asc' }]
 
 
 /**
- * T2 — the articles (KAN-963; slice 2, section 3.1). Server-side search (decision 141), chips,
+ * T2 — the articles (KAN-963; slice 2, section 3.1). Server-side search (decision 141), queues,
  * filters, sort and cursor paging over `GET …/parts/articles`, on the list-query layer (ADR-179):
  * the sortable headers, the filter fields and the default visibility are the served schema's
- * (`…/parts/articles/grid-schema`), a column's id is its schema field. Search, chip, filter and
+ * (`…/parts/articles/grid-schema`), a column's id is its schema field. Search, queue (`chip`), filter and
  * sort live in the URL (ADR-056). Without count mode and without stock: «Bestand», «Reserviert»,
  * «Frei», «Unter Minimum», «Bestand prüfen», the stock value and the lists come with the shelf
  * (KAN-965, KAN-1007); «Neuer Artikel» with this ticket's next pull request. A row opens the article (T3).
  *
- * KAN-1076: each chip says how many articles it holds (`…/parts/articles/chip-counts`, the
+ * KAN-1076: each queue's tab (KAN-1207: the toolbar line) says how many articles it holds (`…/parts/articles/chip-counts`, the
  * Betrieb's whole list whatever the search, as the Sales list's «Alle»), and the selected rows
  * export and print in the columns shown, in their order (D-25, as the contacts list). No column
  * carries a price, so no export does (check 152).

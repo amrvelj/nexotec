@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { SuppliersListPage } from './SuppliersListPage'
 import { expectRowMenuLinks } from '../../../test/rowMenuLink'
@@ -176,7 +176,7 @@ describe('the suppliers (KAN-963, T14)', () => {
     await screen.findByText('Teile Muster AG')
     // The shop is hidden by default and can be put on screen (ADR-060).
     expect(screen.queryByText('https://shop.teile-muster.example')).toBeNull()
-    await user.click(screen.getByRole('button', { name: new RegExp(i18n.t('common.columnPanel.trigger')) }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     await user.click(await screen.findByRole('checkbox', { name: t('parts.supplier.shopUrl') }))
     expect(await screen.findByText('https://shop.teile-muster.example')).toBeTruthy()
     await user.keyboard('{Escape}')
@@ -235,7 +235,9 @@ describe('the suppliers (KAN-963, T14)', () => {
     expect(await screen.findByText('Beispiel Autoteile AG')).toBeTruthy()
     // «Teile Muster AG» has no return period: «mindestens 20 Tage» drops it.
     expect(screen.queryByText('Teile Muster AG')).toBeNull()
-    expect(screen.getByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeTruthy()
+    // KAN-1207: a filter set makes the list the user's own: «Alle» is not the current tab, «Filter» counts it.
+    expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeTruthy()
   })
 })
 
@@ -253,7 +255,8 @@ describe('the suppliers — applying a saved view (KAN-1107)', () => {
       { route: '/parts/suppliers?sort=customerNumber:asc' },
     )
 
-    await applySavedView(userEvent.setup(), t('parts.suppliers.allView'), 'Meine Lieferanten')
+    // KAN-1207: an own view is a tab of the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Meine Lieferanten/ }))
     await expectViewInUrl('name:desc', [predicate])
   })
 })
@@ -263,7 +266,7 @@ describe('the suppliers — applying a saved view (KAN-1107)', () => {
 // grid's save goes through `useSavedViews().saveView`, which now returns the id the page applies
 // (`architecture/saved-view-is-applied.test.ts` holds every grid to it).
 describe('the suppliers — saving the current view (KAN-1181)', () => {
-  it('names the just-saved view on the trigger', async () => {
+  it('makes the just-saved view the current tab (KAN-1207: on the toolbar line)', async () => {
     installFakeBackend([
       { method: 'GET', match: SUPPLIERS, handler: () => ({ items: [supplier()], nextCursor: null, total: 1, totalIsEstimate: false }) },
       { method: 'PUT', match: /\/v1\/me\/preferences\/views:parts\.suppliers$/, handler: () => ({ payload: {} }) },
@@ -271,13 +274,12 @@ describe('the suppliers — saving the current view (KAN-1181)', () => {
     renderList()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('button', { name: new RegExp(t('parts.suppliers.allView')) }))
-    await user.click(await screen.findByText(t('common.viewsAndFilters.saveCurrentView')))
-    await user.type(await screen.findByPlaceholderText(t('common.viewsAndFilters.savePlaceholder')), 'Meine Lieferanten')
-    await user.click(screen.getByRole('button', { name: t('common.viewsAndFilters.confirmSaveView') }))
+    await screen.findByText('Teile Muster AG')
+    await user.click(screen.getByRole('button', { name: new RegExp(t('common.viewsAndFilters.confirmSaveView')) }))
+    await user.type(await screen.findByPlaceholderText(t('common.viewsAndFilters.savePlaceholder')), 'Meine Lieferanten{Enter}')
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: new RegExp(t('parts.suppliers.allView')) })).toBeNull())
-    expect(screen.getByRole('button', { name: /Meine Lieferanten/ })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Meine Lieferanten/ })).toHaveAttribute('aria-pressed', 'true'))
+    expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute('aria-pressed', 'false')
   })
 })
 

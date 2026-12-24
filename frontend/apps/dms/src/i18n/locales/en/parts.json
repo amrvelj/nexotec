@@ -231,7 +231,9 @@
     },
     "noneHint": "The role «Supplier» is given to a business contact in Contacts.",
     "searchPlaceholder": "Search supplier, number or «order by» …",
-    "allView": "All suppliers"
+    "views": {
+      "all": "All"
+    }
   },
   "supplier": {
     "accountNumber": "Our customer number",
@@ -276,7 +278,9 @@
     "title": "Parts without an order",
     "subtitle": "Parts that no longer belong to an order: what a pack brought beyond the lines. Here you write a part off.",
     "searchPlaceholder": "Search article, purchase order, supplier, order or location",
-    "allView": "All parts",
+    "views": {
+      "all": "All"
+    },
     "none": "No parts without an order",
     "noneHint": "What a pack brings beyond the lines appears here.",
     "loadError": "The list could not be loaded.",
