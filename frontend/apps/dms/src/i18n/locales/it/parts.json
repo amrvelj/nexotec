@@ -231,7 +231,9 @@
     },
     "noneHint": "Il ruolo «Fornitore» si assegna a un contatto aziendale nei contatti.",
     "searchPlaceholder": "Cerca fornitore, numero o «ordinare entro» …",
-    "allView": "Tutti i fornitori"
+    "views": {
+      "all": "Tutti"
+    }
   },
   "supplier": {
     "accountNumber": "Il nostro numero cliente",
@@ -277,7 +279,9 @@
     "title": "Ricambi senza ordine",
     "subtitle": "Ricambi che non appartengono più a nessun ordine: ciò che una confezione ha portato oltre le posizioni. Qui Lei ammortizza un ricambio.",
     "searchPlaceholder": "Cerca articolo, ordinazione, fornitore, ordine o sede",
-    "allView": "Tutti i ricambi",
+    "views": {
+      "all": "Tutti"
+    },
     "none": "Nessun ricambio senza ordine",
     "noneHint": "Ciò che una confezione porta oltre le posizioni appare qui.",
     "loadError": "Non è stato possibile caricare la lista.",
