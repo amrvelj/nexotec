@@ -19,7 +19,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contact.public import ContactLifecycleStatus, get_contact_or_404, resolve_live_contact_id
+from app.contact.public import ContactLifecycleStatus, ContactRef, get_contact_or_404, resolve_live_contact_id
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
@@ -555,7 +555,7 @@ def revert_use_by_hand(db: Session, *, valuation: Valuation, actor_id: uuid.UUID
     return revert_use(db, valuation=valuation, actor_id=actor_id)
 
 
-def attachable_contact(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID):
+def attachable_contact(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> ContactRef:
     """The one check of a valuation's contact, at creation and at «Kontakt zuordnen» (KAN-1557):
     read in the caller's group (another group's is 404, rule 7) and refused as on the offer
     (ADR-065/S-D19, KAN-656) — do-not-contact is 409 `contact_do_not_contact`, a merged one 409

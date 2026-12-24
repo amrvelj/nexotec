@@ -849,7 +849,11 @@ function Cell({
         display: "flex",
         alignItems: "center",
         fontFamily: mono ? "ui-monospace, SF Mono, Menlo, monospace" : undefined,
-        overflow: "hidden",
+        // Cut at its sides only: `clip` (unlike `hidden`) leaves the other axis visible, so a
+        // control's focus halo (the row menu's «⋯», 28 px in a compact row) is not cut above and
+        // below. The block inside keeps its own `hidden` for the «…».
+        overflowX: "clip",
+        overflowY: "visible",
       }}
     >
       {/* The one line, laid out as the cell itself was before (a block: its text aligned, cut

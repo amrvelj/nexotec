@@ -81,5 +81,21 @@ for (const height of ['Kompakt', 'Luftig'] as const) {
     expect(m.overDivider).toEqual([])
     expect(m.short).toEqual([])
     expect(m.offCentre).toEqual([])
+    // The row menu's «⋯» keeps room for its focus halo (3.5 px, focusRing.css): no box around it
+    // that clips vertically cuts into that room, at either height (review of KAN-1302).
+    const cut = await page.evaluate(() => {
+      const HALO = 3.5
+      const out: string[] = []
+      for (const button of Array.from(document.querySelectorAll<HTMLElement>('[role="row"] [role="cell"] button'))) {
+        const b = button.getBoundingClientRect()
+        for (let el = button.parentElement; el && el.getAttribute('role') !== 'row'; el = el.parentElement) {
+          if (getComputedStyle(el).overflowY === 'visible') continue
+          const r = el.getBoundingClientRect()
+          if (b.top - HALO < r.top - 0.5 || b.bottom + HALO > r.bottom + 0.5) out.push(`${button.getAttribute('aria-label') ?? ''} @${Math.round(b.top)}`)
+        }
+      }
+      return out
+    })
+    expect(cut).toEqual([])
   })
 }
