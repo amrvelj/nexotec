@@ -19976,6 +19976,8 @@ export interface components {
              */
             carStillHere?: boolean;
             contact: components["schemas"]["PartyRead"];
+            /** Contactphone */
+            contactPhone?: string | null;
             /** Costceiling */
             costCeiling?: string | null;
             /**
@@ -20047,6 +20049,8 @@ export interface components {
             vehicleLabel: string;
             /** Vehiclemileage */
             vehicleMileage?: number | null;
+            /** Vehicleplate */
+            vehiclePlate?: string | null;
             /** Version */
             version: number;
             /**

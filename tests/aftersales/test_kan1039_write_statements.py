@@ -35,7 +35,9 @@ LARGE = (3, 3)
 # group's user labels (2), the clocked jobs, the no-show refusal (2), the mileage, the bookings,
 # the no-show history. A new read on the path raises this deliberately, never per job or position.
 # KAN-872 adds one on every road: the Betrieb's read setting, asked once by the module gate (ADR-348).
-ANSWERS_SELECT_CEILING = 23
+# KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
+# before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
+ANSWERS_SELECT_CEILING = 25
 # KAN-1072: the same write when the answers decline — the above and the order's bookings in the
 # planner (`planning.public.bookings_of_reference`), read once for every declined job. Before, each
 # declined job read them twice, and the clocked jobs were asked twice: 25 SELECTs at one job, 29 at three.
@@ -57,7 +59,9 @@ WRITES_PER_ANSWERED_JOB = 5
 # highest addition number and next job sort index (the new «Ergänzung») — each once, never per
 # job or position.
 # KAN-872 adds one on every road: the Betrieb's read setting, asked once by the module gate (ADR-348).
-POSITION_SELECT_CEILING = 39
+# KAN-1334 adds two to the order's read on every road: the car's plate (vehicle's register, or a car
+# before its VIN its configuration's) and the customer's phone to call (contact's phones) — each once.
+POSITION_SELECT_CEILING = 41
 # The statements of `GET …/billing` after KAN-1039 (all SELECTs): the session guard (2), the order,
 # its rows once (jobs, positions, answers, checks, stays), the billing step, the clocks and the
 # chosen times of its labour by time, the cash rounding, the running clock, the payment terms

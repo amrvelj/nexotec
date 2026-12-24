@@ -8,7 +8,7 @@ import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
 import { CODED_FIELDS } from '../../configurationOptions'
 import { installFakeBackend, referenceDataReads, status, type FakeRoute } from '../../../../test/fakeBackend'
-import { PresentMode } from '@nexotec/ui-kit'
+import { PresentMode, radius, semantic } from '@nexotec/ui-kit'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import type { ConfigurationRead } from '../../../../api/types'
 
@@ -233,6 +233,26 @@ describe('ConfigurationSummaryCard', () => {
     renderIn('h', config({ source: 'manual', catalogueMatchStatus: 'unverified', catalogueVariantId: null }))
     expect(screen.getByText(i18n.t('configurator.badges.unverified'))).toBeInTheDocument()
     expect(screen.getByText(i18n.t('configurator.badges.manual'))).toBeInTheDocument()
+  })
+
+  // KAN-947: the card's four marks are the kit's pills in sentence case, never square upper-case
+  // Mantine badges; «Nicht verifiziert» in the warning colour (it blocks valuation and publication).
+  it('draws its marks as the kit pills, «Nicht verifiziert» as the warning pill (KAN-947)', () => {
+    installFakeBackend(listRoutes())
+    const pill = (text: string) => {
+      const element = screen.getByText(text)
+      expect(element.closest('.mantine-Badge-root')).toBeNull()
+      expect(element).toHaveStyle({ borderRadius: radius.full })
+      expect(getComputedStyle(element).textTransform).not.toBe('uppercase')
+      return element
+    }
+    const { unmount } = renderIn('h', config({ source: 'manual', catalogueMatchStatus: 'unverified', catalogueVariantId: null }))
+    expect(pill(i18n.t('configurator.badges.unverified'))).toHaveStyle({ color: semantic.warning.text })
+    pill(i18n.t('configurator.badges.manual'))
+    pill(i18n.t('configurator.mode.build'))
+    unmount()
+    renderIn('h', config({ catalogueMatchStatus: 'best_match_confirmed' }))
+    pill(i18n.t('configurator.badges.bestMatchConfirmed'))
   })
 
   it('hides option prices in record mode', () => {
