@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { serveStaffSession, test } from './fixtures'
 
-// KAN-1207 (UIR-04, PR 1): the Sales list on the toolbar line in a real browser. jsdom lays nothing
+// KAN-1207 (UIR-04, PR 1 and «Meine»): the Sales list on the toolbar line in a real browser. jsdom lays nothing
 // out, so whether the queues show as one line of tabs with their counts, and the list keeps its
 // columns whole at a normal window, is proved here. `KAN1207_SHOTS=<dir>` also writes the ticket's
 // screenshots (exit criterion: a screenshot of each list).
@@ -31,6 +31,7 @@ async function serveDeals(page: Page) {
     const items = ROWS.filter(
       (r) =>
         (!params.get('entityType') || r.entityType === params.get('entityType')) &&
+        (!params.get('ownerUserId') || r.ownerLabel === 'Sara Seller') &&
         (params.get('unassigned') !== 'true' || r.ownerLabel === null) &&
         (params.get('vehicleChanged') !== 'true' || r.vehicleChangedAt !== null) &&
         (params.get('handovers') !== 'true' || (r.entityType === 'contract' && r.status === 'confirmed')) &&
@@ -65,7 +66,7 @@ test('the queues are one line of tabs with counts, the columns as before, nothin
   await serveDeals(page)
   await page.goto('/sales')
   await expect(page.getByText('O-2026-0141')).toBeVisible()
-  for (const [name, count] of [['Alle', 5], ['Offerten', 3], ['Verträge', 2], ['Nicht zugewiesen', 1], ['Fahrzeug geändert', 1], ['Übergaben', 1]] as const) {
+  for (const [name, count] of [['Alle', 5], ['Meine', 2], ['Offerten', 3], ['Verträge', 2], ['Nicht zugewiesen', 1], ['Fahrzeug geändert', 1], ['Übergaben', 1]] as const) {
     await expect(page.getByRole('button', { name: new RegExp(`^${name}, ${count}`) })).toBeVisible()
   }
   // One line: every tab's top edge on the search's line.
