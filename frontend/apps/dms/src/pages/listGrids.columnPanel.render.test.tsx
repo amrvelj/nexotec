@@ -10,20 +10,12 @@ import { StockListPage } from '../modules/stock/pages/StockListPage'
 import { SalesListPage } from '../modules/sales/pages/SalesListPage'
 import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPage'
 import { CatalogueBrowsePage } from '../modules/vehicle/pages/CatalogueBrowsePage'
-import { UsersListPage } from './UsersListPage'
+import { SupplierArticlesGrid } from '../modules/parts/components/SupplierArticlesGrid'
+import { ARTICLES_PATH, summary } from '../modules/parts/test/articleFixtures'
 
-// The users list, which keeps the old views-and-filters panel and action bar until its UIR-04 PR (KAN-1207).
-const ADMIN_USERS = {
-  items: [{
-    id: 'u-1', firstName: 'Anna', lastName: 'Meier', email: 'anna@example.ch', phone: null, directDial: null, jobTitle: null,
-    department: null, employeeNumber: null, lineManagerId: null, lineManagerName: null, otherDealershipNames: [],
-    role: null, accessRoles: ['sales'], isDealerManager: true, status: 'active', validFrom: null, validTo: null,
-    invitedAt: '2026-01-01T00:00:00Z', lastLoginAt: '2026-10-18T08:30:00Z', deactivatedAt: null, deactivationReason: null,
-    hasSignatureImage: false, correspondenceLanguage: null, signatureBlock: null, invitationExpiresAt: null,
-    primaryLocationId: null, additionalLocationIds: [], version: 1,
-  }],
-  nextCursor: null,
-}
+// The supplier's articles tab (T15), which keeps the old views-and-filters panel, action bar and Columns
+// panel until the record-tab grids' UIR-04 PR (KAN-1207).
+const SUPPLIER_ARTICLES = { items: [summary()], nextCursor: null, total: 1, totalIsEstimate: false }
 
 // KAN-361 — Stock, Sales, Valuations and Catalogue passed
 // `gridPrefs.columnLayout ?? undefined` to DataGrid, so a user who never
@@ -169,17 +161,14 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
 })
 
 describe('The Columns panel speaks the UI language (KAN-362)', () => {
-  // On the users list, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the lists on
-  // the toolbar line have their chooser in «Affichage», French in kitLabels.render.test.tsx).
+  // On a supplier's articles tab, which keeps the old action bar's «Colonnes» until the record-tab grids'
+  // UIR-04 PR (the lists on the toolbar line have their chooser in «Affichage», French in kitLabels.render.test.tsx).
   it('French UI: trigger, search, reset, pin and move controls are French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([
-      { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => ADMIN_USERS },
-      { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
-    ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
-    await screen.findByText('anna@example.ch')
+    installFakeBackend([{ method: 'GET', match: ARTICLES_PATH, handler: () => SUPPLIER_ARTICLES }])
+    renderWithProviders(<SupplierArticlesGrid contactId="contact-9" />, { route: '/parts/suppliers/contact-9?tab=articles' })
+    await screen.findByText('OL-5W30-LL')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
     expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
@@ -187,8 +176,8 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
-    const number = i18n.t('usersAdmin.columns.status')
-    expect(screen.getByRole('button', { name: `Descendre ${number}` })).toBeInTheDocument()
+    const name = i18n.t('parts.articles.columns.name')
+    expect(screen.getByRole('button', { name: `Descendre ${name}` })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pin column$|^Move .* (up|down)$|Reset to default/ })).toBeNull()
     expect(screen.queryByPlaceholderText('Find a column…')).toBeNull()
   })

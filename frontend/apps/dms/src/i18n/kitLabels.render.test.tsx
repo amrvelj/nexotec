@@ -13,7 +13,8 @@ import { SalesDocumentsSection } from '../modules/sales/components/SalesDocument
 import { ValuationCreateDialog } from '../modules/valuation/components/ValuationCreateDialog'
 import { DetailsTab } from '../modules/stock/components/stock-detail/DetailsTab'
 import { DmsShell } from '../layout/DmsShell'
-import { UsersListPage } from '../pages/UsersListPage'
+import { SupplierArticlesGrid } from '../modules/parts/components/SupplierArticlesGrid'
+import { ARTICLES_PATH, summary } from '../modules/parts/test/articleFixtures'
 import { StockListPage } from '../modules/stock/pages/StockListPage'
 
 // KAN-364 — four kit components merged English defaults under optional
@@ -80,18 +81,9 @@ const STOCK_PAGE = {
   nextCursor: null, total: 1, totalIsEstimate: false,
 } as unknown as StockItemPage
 
-// The users list, which keeps the old views-and-filters panel and action bar until its UIR-04 PR (KAN-1207).
-const ADMIN_USERS = {
-  items: [{
-    id: 'u-1', firstName: 'Anna', lastName: 'Meier', email: 'anna@example.ch', phone: null, directDial: null, jobTitle: null,
-    department: null, employeeNumber: null, lineManagerId: null, lineManagerName: null, otherDealershipNames: [],
-    role: null, accessRoles: ['sales'], isDealerManager: true, status: 'active', validFrom: null, validTo: null,
-    invitedAt: '2026-01-01T00:00:00Z', lastLoginAt: '2026-10-18T08:30:00Z', deactivatedAt: null, deactivationReason: null,
-    hasSignatureImage: false, correspondenceLanguage: null, signatureBlock: null, invitationExpiresAt: null,
-    primaryLocationId: null, additionalLocationIds: [], version: 1,
-  }],
-  nextCursor: null,
-}
+// The supplier's articles tab (T15), which keeps the old views-and-filters panel, action bar and Columns
+// panel until the record-tab grids' UIR-04 PR (KAN-1207).
+const SUPPLIER_ARTICLES = { items: [summary()], nextCursor: null, total: 1, totalIsEstimate: false }
 
 describe('kit components speak the UI language on the app\'s screens (KAN-364)', () => {
   it('French UI: the Stock list\'s toolbar line, «Filtre» and its filter editor show their labels in French (KAN-1205)', async () => {
@@ -126,19 +118,16 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     expect(englishOnScreen()).toEqual([])
   })
 
-  // KAN-1205/KAN-1207: on the users list, which keeps the old views-and-filters control until its UIR-04
-  // PR (the stock, contact, Sales, valuations, workshop, parts and vehicle lists are on the toolbar line).
-  it('French UI: the users list\'s views-and-filters panel and its filter builder show their labels in French', async () => {
+  // KAN-1205/KAN-1207: on a supplier's articles tab, which keeps the old views-and-filters control until
+  // the record-tab grids' UIR-04 PR (every list page before it is on the toolbar line).
+  it('French UI: a supplier\'s articles tab\'s views-and-filters panel and its filter builder show their labels in French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([
-      { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => ADMIN_USERS },
-      { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
-    ])
-    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
-    await screen.findByText('anna@example.ch')
+    installFakeBackend([{ method: 'GET', match: ARTICLES_PATH, handler: () => SUPPLIER_ARTICLES }])
+    renderWithProviders(<SupplierArticlesGrid contactId="contact-9" />, { route: '/parts/suppliers/contact-9?tab=articles' })
+    await screen.findByText('OL-5W30-LL')
 
-    await user.click(screen.getByRole('button', { name: /Tous les utilisateurs/ }))
+    await user.click(screen.getByRole('button', { name: /Tous les articles/ }))
     expect(await screen.findByText('Vues')).toBeInTheDocument()
     expect(screen.getByText('Gérer les filtres')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' })).toBeInTheDocument()
@@ -149,7 +138,7 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     expect(screen.getByRole('button', { name: 'Enregistrer la vue' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Nouveau filtre…' }))
-    await user.selectOptions(screen.getAllByRole('combobox')[0], 'status')
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'kind')
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'est' }).length).toBeGreaterThan(0)
@@ -158,7 +147,7 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByRole('button', { name: 'Modifier le filtre' })).toBeInTheDocument()
     // KAN-415: the saved filter is French text, not "… is …".
-    expect(screen.getByText(/^Statut : /)).toBeInTheDocument()
+    expect(screen.getByText(/^Type : /)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Supprimer le filtre' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Réinitialiser' })).toBeInTheDocument()
 
