@@ -227,7 +227,8 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     ])
     // And contact's: the Vehicle 360, the deal workspace, the contract page, the offer workspace, valuation,
     // the purchase dialog's supplier (KAN-465), the workshop order's parties (KAN-810), the stock detail's deals
-    // grid (KAN-927) and the valuation's «Kontakt zuordnen» create path (KAN-928).
+    // grid (KAN-927), the valuation's «Kontakt zuordnen» create path (KAN-928) and the order's «Bestellt bei»
+    // (KAN-1265 PR 9a-2).
     const throughContactsDoor = [...realFiles].filter(
       ([path, source]) => moduleOf(path) !== 'contact' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => /(^|\/)(modules\/)?contact$/.test(specifier) && resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/contact/index.ts'),
     )
@@ -236,6 +237,7 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
       'modules/sales/components/deal-workspace/DealWorkspaceContainers.tsx',
       'modules/sales/pages/ContractDetailPage.tsx',
       'modules/sales/pages/OfferWorkspacePage.tsx',
+      'modules/stock/components/stock-detail/OrderDialog.tsx',
       'modules/stock/components/stock-detail/RecordPurchaseDialog.tsx',
       'modules/stock/components/stock-detail/StockDetailContent.tsx',
       'modules/valuation/components/ValuationAttachContactDialog.tsx',

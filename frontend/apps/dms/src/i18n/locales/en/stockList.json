@@ -48,7 +48,8 @@
     "previousOwnerCount": "Previous owners",
     "serviceBookComplete": "Service book complete",
     "internalNote": "Internal remark",
-    "daysInStock": "Days in stock"
+    "daysInStock": "Days in stock",
+    "expectedDeliveryWeek": "Week {{week}}"
   },
   "emptyState": {
     "title": "No vehicles in stock",

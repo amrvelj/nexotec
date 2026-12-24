@@ -47,7 +47,7 @@ import {
   translatedStockReservationLabel,
 } from '../stockOptions'
 import { stockViewOf, stockViews, type StockViewId } from '../stockViews'
-import { formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
+import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly, formatNumber, formatKilometres } from '../../../utils/format'
 import { VIN_LENGTH } from '../../../utils/vin'
 import { GroupStockGrid } from '../components/GroupStockGrid'
 import { buildStockGroupColumns } from '../columns/stockGroupColumns'
@@ -449,7 +449,12 @@ export function StockListPage() {
       {
         id: 'expectedDelivery',
         header: t('stockList.columns.expectedDelivery'),
-        cell: ({ row }) => (row.original.expectedDelivery ? formatDateOnly(row.original.expectedDelivery, locale) : '—'),
+        // KAN-1265 PR 9a-2 (Anto, 24.12.2026, ruling j): the calendar week, as on the car page; sorted
+        // and filtered by the day underneath (the server's).
+        cell: ({ row }) =>
+          row.original.expectedDelivery
+            ? t('stockList.columns.expectedDeliveryWeek', { week: calendarWeek(row.original.expectedDelivery) })
+            : '—',
       },
       {
         id: 'pipelineRef',
