@@ -17,6 +17,11 @@ say).
 - **Margin in percent** of the price without VAT, to one decimal (half away from zero), computed
   here too, so the screen never divides.
 
+- **The Stock grid's «Marge»** (KAN-1322) sorts, filters and sums the same figure in SQL
+  (`grid_margin_expression`): each step of `margin_at` and `cost_basis` as a column expression,
+  rounded where they round (Postgres' `round` on numeric is half away from zero, as `to_rappen`),
+  so a sort, a filter bound and a total see exactly the CHF the row shows.
+
 Sales keeps its own margin, on the gross price, for offers and contracts until Anto's finance
 specification moves them (`app.sales.services.pricing`; KAN-1043): this module is the car page's.
 """
@@ -28,11 +33,13 @@ import uuid
 from decimal import Decimal
 from fractions import Fraction
 
+from sqlalchemy import DECIMAL, ColumnElement, and_, case, cast, func, literal, null, select, type_coerce
 from sqlalchemy.orm import Session
 
 from app.core.errors import NotFoundError
 from app.core.money import included_vat, round_to, to_rappen
 from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item_ledger import LedgerCategory, StockItemLedger
 from app.inventory.services.ledger import landed_cost_totals
 from app.platform.public import get_dealership_or_404
 
@@ -67,8 +74,7 @@ def margin_at(*, price: Decimal | None, basis: Decimal | None, vat_rate: Decimal
     # ADR-291 (4): the one place a figure without VAT is worked out, and only for the margin.
     without_vat = price - included_vat(price, vat_rate)
     margin = to_rappen(without_vat - basis)
-    percent = round_to(Fraction(margin) / Fraction(without_vat) * 100, _ONE_DECIMAL).quantize(_ONE_DECIMAL)
-    return CarMargin(cost_basis=basis, margin=margin, margin_percent=percent)
+    return CarMargin(cost_basis=basis, margin=margin, margin_percent=margin_percent_of(margin, without_vat))
 
 
 def _bases(db: Session, items: list[StockItem]) -> tuple[dict[uuid.UUID, Decimal | None], Decimal | None]:
@@ -89,13 +95,9 @@ def _bases(db: Session, items: list[StockItem]) -> tuple[dict[uuid.UUID, Decimal
         )
         for item in items
     }
-    try:
-        vat_rate = get_dealership_or_404(db, tenant_id).vat_rate
-    except NotFoundError:
-        # A token's tenant is a Betrieb; should its row be missing, the read still answers — with
-        # no rate known, so no margin (never a guessed rate), and the cost basis as it is.
-        vat_rate = None
-    return bases, vat_rate
+    # A token's tenant is a Betrieb; should its row be missing, the read still answers — with no
+    # rate known, so no margin (never a guessed rate), and the cost basis as it is.
+    return bases, betrieb_vat_rate(db, tenant_id)
 
 
 def car_margins(db: Session, items: list[StockItem]) -> dict[uuid.UUID, CarMargin]:
@@ -110,3 +112,63 @@ def car_margin_at(db: Session, item: StockItem, *, price: Decimal) -> CarMargin:
 
     bases, vat_rate = _bases(db, [item])
     return margin_at(price=price, basis=bases[item.id], vat_rate=vat_rate)
+
+
+def betrieb_vat_rate(db: Session, tenant_id: uuid.UUID) -> Decimal | None:
+    """The Betrieb's one VAT rate, as the read's margin takes it; None when none is set (or the row
+    is missing): then no margin, never a guessed rate."""
+
+    try:
+        return get_dealership_or_404(db, tenant_id).vat_rate
+    except NotFoundError:
+        return None
+
+
+@dataclasses.dataclass(frozen=True)
+class GridMargin:
+    """The SQL twins of `margin_at` over a stock row: `margin` (CHF, NULL where the read's margin is
+    None) and `price_without_vat` (NULL on the same rows), which the totals' percent divides by."""
+
+    margin: ColumnElement[Decimal]
+    price_without_vat: ColumnElement[Decimal]
+
+
+def grid_margin_expression(vat_rate: Decimal | None) -> GridMargin:
+    """KAN-1322: the read's margin as a column expression over `StockItem`, for the Betrieb's
+    `vat_rate` (one value per request): the Wagenbuch's landed costs as a correlated sum of the
+    car's own ledger lines (the same context, its own tenant), the VAT included in the gross price
+    to the Rappen (`included_vat`: price × rate / (100 + rate), half away from zero), the margin
+    to the Rappen. NULL exactly where `margin_at` answers None: not bought, no or no positive price,
+    no rate."""
+
+    if vat_rate is None:
+        empty: ColumnElement[Decimal] = cast(null(), DECIMAL(12, 2))
+        return GridMargin(margin=empty, price_without_vat=empty)
+    landed = (
+        select(func.coalesce(func.sum(StockItemLedger.amount), 0))
+        .where(
+            StockItemLedger.tenant_id == StockItem.tenant_id,
+            StockItemLedger.stock_item_id == StockItem.id,
+            StockItemLedger.category == LedgerCategory.LANDED_COST,
+        )
+        .correlate(StockItem)
+        .scalar_subquery()
+    )
+    price = StockItem.effective_price
+    rate: ColumnElement[Decimal] = literal(vat_rate, DECIMAL(5, 2))
+    without_vat = price - func.round(price * rate / (100 + rate), 2)
+    basis = StockItem.purchase_price + landed - func.coalesce(StockItem.notional_input_tax_amount, 0)
+    known = and_(StockItem.purchase_price.is_not(None), price.is_not(None), price > 0)
+    return GridMargin(
+        margin=type_coerce(case((known, func.round(without_vat - basis, 2)), else_=null()), DECIMAL(12, 2)),
+        price_without_vat=type_coerce(case((known, without_vat), else_=null()), DECIMAL(12, 2)),
+    )
+
+
+def margin_percent_of(margin: Decimal | None, price_without_vat: Decimal | None) -> Decimal | None:
+    """A margin in percent of the price without VAT, to one decimal as `margin_at` gives it; None
+    without a margin or without a positive price."""
+
+    if margin is None or price_without_vat is None or price_without_vat <= 0:
+        return None
+    return round_to(Fraction(margin) / Fraction(price_without_vat) * 100, _ONE_DECIMAL).quantize(_ONE_DECIMAL)

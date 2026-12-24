@@ -56,6 +56,7 @@ import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../comp
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
 import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
 import { useCustomerView } from '../components/useCustomerView'
+import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
 import type { GridSchemaRead, StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
@@ -349,38 +350,47 @@ export function StockListPage() {
         cell: ({ row }) => (row.original.effectivePrice != null ? formatCurrencyChf(Number(row.original.effectivePrice)) : '—'),
         meta: { width: 144, align: 'right' },
       },
-      // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order (Marge joins
-      // first when it is a stock column); the user's own on/off lies on top.
+      // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order; the
+      // user's own on/off lies on top.
+      // KAN-1322: «Marge» first — the server's margin (the read's `margin`, ADR-291), never worked out
+      // here; «—» while it is not known or withheld (MARGIN_FIGURE, ADR-370).
+      {
+        id: 'margin',
+        header: t('stockList.columns.margin'),
+        cell: ({ row }) => (row.original.margin != null ? formatCurrencyChf(Number(row.original.margin)) : '—'),
+        // Wide enough for the totals row's «CHF 22'886.12 · 13.9 %» (the layout lane proves it uncut).
+        meta: { auto: 1, width: 192, align: 'right' },
+      },
       {
         id: 'bodyStyle',
         header: t('stockList.columns.bodyStyle'),
         cell: ({ row }) => row.original.bodyStyle ?? '—',
-        meta: { auto: 1, width: 120 },
+        meta: { auto: 2, width: 120 },
       },
       {
         id: 'listPrice',
         header: t('stockList.columns.listPrice'),
         cell: ({ row }) => (row.original.listPrice != null ? formatCurrencyChf(Number(row.original.listPrice)) : '—'),
-        meta: { auto: 2, width: 148, align: 'right' },
+        meta: { auto: 3, width: 148, align: 'right' },
       },
       {
         id: 'purchaseDate',
         header: t('stockList.columns.purchaseDate'),
         cell: ({ row }) => (row.original.purchaseDate ? formatDateOnly(row.original.purchaseDate, locale) : '—'),
-        meta: { auto: 3, width: 140 },
+        meta: { auto: 4, width: 140 },
       },
       {
         id: 'purchasePrice',
         header: t('stockList.columns.purchasePrice'),
         cell: ({ row }) => (row.original.purchasePrice != null ? formatCurrencyChf(Number(row.original.purchasePrice)) : '—'),
-        meta: { auto: 4, width: 148, align: 'right' },
+        meta: { auto: 5, width: 148, align: 'right' },
       },
       // KAN-1129 PR-4b (ADR-361): the car's current Kontrollschild in the group's register, Vehicle's value.
       {
         id: 'plate',
         header: t('stockList.columns.plate'),
         cell: ({ row }) => row.original.plate ?? '—',
-        meta: { auto: 5, width: 148, mono: true },
+        meta: { auto: 6, width: 148, mono: true },
       },
       // Every other column, one click away (ADR-060).
       {
@@ -698,8 +708,14 @@ export function StockListPage() {
     )
   }
 
-  // KAN-1205 (answer 4 «A»): five figures; «Lagerwert» is «–» for a role reading Bestand without prices.
+  // KAN-1205 (answer 4 «A»): five figures, six with KAN-1322's «Marge»; «Lagerwert» is «–» for a role reading
+  // Bestand without prices.
+  // KAN-1322: «Marge» with its percent, «–» while no car has one or it is withheld.
   const money = (value: string | null | undefined) => (value != null ? formatCurrencyChf(Number(value)) : '–')
+  const marginSum =
+    figures?.margin != null && figures.marginPercent != null
+      ? t('stockList.totals.margin', { amount: money(figures.margin), percent: formatMarginPercent(figures.marginPercent) })
+      : null
   const keyFigureLine = figures ? (
     <KeyFigureLine
       label={t('stockList.figures.label')}
@@ -707,6 +723,7 @@ export function StockListPage() {
         { label: t('stockList.figures.vehicles'), value: formatNumber(figures.vehicles) },
         { label: t('stockList.figures.stockValue'), value: money(figures.stockValue) },
         { label: t('stockList.figures.prices'), value: money(figures.prices) },
+        { label: t('stockList.figures.margin'), value: marginSum ?? '–' },
         { label: t('stockList.figures.averageDays'), value: figures.averageDaysInStock != null ? formatNumber(figures.averageDaysInStock) : '–' },
         { label: t('stockList.figures.overRed'), value: formatNumber(figures.overRedDays) },
       ]}
@@ -724,6 +741,7 @@ export function StockListPage() {
               : {}),
             effectivePrice: money(figures.prices),
             ...(figures.stockValue != null ? { purchasePrice: money(figures.stockValue) } : {}),
+            ...(marginSum != null ? { margin: marginSum } : {}),
           },
         }
       : undefined

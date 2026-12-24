@@ -4656,7 +4656,8 @@ export interface paths {
          * Get Stock Figures
          * @description KAN-1205 (UIR-02; Anto, 22.12.2026): the key figures above the stock list — the cars the list
          *     holds with the same search and filters, counted and summed, never a page of them. Reads nothing
-         *     it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is.
+         *     it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is, and
+         *     (KAN-1322) «Marge» with its percent as the margin is (Bestand or Verkauf).
          */
         get: operations["get_stock_figures_v1_inventory_stock_items_figures_get"];
         put?: never;
@@ -21052,6 +21053,16 @@ export interface components {
              * @description Whole days on the lot, averaged; null when no car is.
              */
             averageDaysInStock: number | null;
+            /**
+             * Margin
+             * @description KAN-1322: the sum of the cars' `margin` (each as the list shows it; a car without one counts nothing), CHF; null when no car has one, and for a role reading Bestand or Verkauf «ohne Preise».
+             */
+            margin: string | null;
+            /**
+             * Marginpercent
+             * @description `margin` in percent of the same cars' sale prices without VAT, to one decimal; null with `margin`.
+             */
+            marginPercent: string | null;
             /**
              * Overreddays
              * @description Cars on the lot from day 121 on (PRD-Stock's red bucket).

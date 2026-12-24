@@ -49,7 +49,8 @@
     "serviceBookComplete": "Serviceheft lückenlos",
     "internalNote": "Interne Bemerkung",
     "daysInStock": "Standtage",
-    "expectedDeliveryWeek": "KW {{week}}"
+    "expectedDeliveryWeek": "KW {{week}}",
+    "margin": "Marge"
   },
   "emptyState": {
     "title": "Kein Fahrzeug im Lager",
@@ -80,15 +81,17 @@
     "vehicles": "Fahrzeuge",
     "stockValue": "Lagerwert",
     "prices": "Preise",
+    "margin": "Marge",
     "averageDays": "Ø Tage",
     "overRed": "Über 120 T.",
     "switch": "Kennzahlen",
-    "switchHint": "Die Zeile über der Liste: Anzahl, Lagerwert, Preise, Standtage."
+    "switchHint": "Die Zeile über der Liste: Anzahl, Lagerwert, Preise, Marge, Standtage."
   },
   "totals": {
     "label": "Summen",
     "vehicles": "{{count, number}} Fzg.",
-    "averageDays": "Ø {{days, number}}"
+    "averageDays": "Ø {{days, number}}",
+    "margin": "{{amount}} · {{percent}} %"
   },
   "customerView": {
     "start": "Kundenansicht",
