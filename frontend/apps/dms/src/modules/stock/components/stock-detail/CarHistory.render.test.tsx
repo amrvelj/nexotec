@@ -602,13 +602,13 @@ describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
     ]],
     ['fr', [
       'Commande saisie : chez AMAG Import AG le 03.11.2026, livraison semaine 52 (Peter Keller)',
-      'Commandé chez Emil Frey AG au lieu de AMAG Import AG (Peter Keller)',
+      'Commandé chez Emil Frey AG (auparavant : AMAG Import AG) (Peter Keller)',
       'Date de commande corrigée du 03.11.2026 au 04.11.2026 (Peter Keller)',
       'Livraison déplacée de la semaine 52 à la semaine 4/2027 (Peter Keller)',
     ]],
     ['it', [
       'Ordine registrato: presso AMAG Import AG il 03.11.2026, consegna settimana 52 (Peter Keller)',
-      'Ordinato presso Emil Frey AG invece di AMAG Import AG (Peter Keller)',
+      'Ordinato presso Emil Frey AG (prima: AMAG Import AG) (Peter Keller)',
       'Data d\'ordine corretta dal 03.11.2026 al 04.11.2026 (Peter Keller)',
       'Consegna spostata dalla settimana 52 alla settimana 4/2027 (Peter Keller)',
     ]],
@@ -624,9 +624,9 @@ describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
 
   it.each([
     ['de', ['Lieferant geändert statt AMAG Import AG (Peter Keller)', 'Lieferant geändert (Peter Keller)']],
-    ['fr', ['Fournisseur modifié au lieu de AMAG Import AG (Peter Keller)', 'Fournisseur modifié (Peter Keller)']],
-    ['it', ['Fornitore modificato invece di AMAG Import AG (Peter Keller)', 'Fornitore modificato (Peter Keller)']],
-    ['en', ['Supplier changed instead of AMAG Import AG (Peter Keller)', 'Supplier changed (Peter Keller)']],
+    ['fr', ['Fournisseur modifié (auparavant : AMAG Import AG) (Peter Keller)', 'Fournisseur modifié (Peter Keller)']],
+    ['it', ['Fornitore modificato (prima: AMAG Import AG) (Peter Keller)', 'Fornitore modificato (Peter Keller)']],
+    ['en', ['Supplier changed (previously: AMAG Import AG) (Peter Keller)', 'Supplier changed (Peter Keller)']],
   ])('words a change to a supplier Contact no longer names in %s', async (language, expected) => {
     expect(
       await sentences(

@@ -84,10 +84,10 @@
       "delivery": "consegna settimana {{week}}"
     },
     "supplier": {
-      "changed": "Ordinato presso {{to}} invece di {{from}}",
+      "changed": "Ordinato presso {{to}} (prima: {{from}})",
       "set": "Ordinato presso {{to}}",
       "changedUnnamed": "Fornitore modificato",
-      "changedUnnamedFrom": "Fornitore modificato invece di {{from}}",
+      "changedUnnamedFrom": "Fornitore modificato (prima: {{from}})",
       "removed": "Fornitore {{from}} rimosso",
       "removedUnnamed": "Fornitore rimosso"
     },
