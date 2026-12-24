@@ -38,6 +38,14 @@ class StockItemAuditAction(StrEnum):
     NOTIONAL_INPUT_TAX_OVERRIDE = "notional_input_tax_override"
     VEHICLE_MERGED = "vehicle_merged"
     INVOICING_GATE_ALARM = "invoicing_gate_alarm"
+    SALE_PRICE_CHANGED = "sale_price_changed"
+    LISTING_PUBLISHED = "listing_published"
+    LISTING_WITHDRAWN = "listing_withdrawn"
+    WEBSITE_LISTED = "website_listed"
+    WEBSITE_UNLISTED = "website_unlisted"
+    PHOTOS_ADDED = "photos_added"
+    PHOTOS_REMOVED = "photos_removed"
+    PHOTOS_REORDERED = "photos_reordered"
 
 
 def record_stock_item_audit(

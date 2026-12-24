@@ -45,6 +45,7 @@ from app.inventory.schemas.publishing import BlockingCondition
 from app.inventory.services import not_for_listing
 from app.inventory.services.listing_conditions import Check, unmet
 from app.inventory.services.listing_conditions import listing_checks as any_listing_checks
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 from app.platform.public import publishing_profile_missing_items
 
@@ -176,6 +177,7 @@ def list_on_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | None)
     if not row.is_listed:
         row.is_listed = True
         row.listed_at = utcnow()
+        _audit(db, item, StockItemAuditAction.WEBSITE_LISTED, actor_id)  # KAN-1265 PR 8b: the Verlauf's; a re-state is no change
     row.updated_by = actor_id
     row.version += 1
     # KAN-1265 PR 6 (Anto, 22.12.2026): listing the car withdraws «Nicht inserieren», audited, here.
@@ -199,11 +201,18 @@ def unlist_from_website(db: Session, *, item: StockItem, actor_id: uuid.UUID | N
 
 
 def _unlist(db: Session, item: StockItem, row: StockItemWebsiteListing, actor_id: uuid.UUID | None) -> None:
+    """Every way off the website: the dealer's, a car that left stock, offboarding (those two with no user)."""
+
     row.is_listed = False
     row.unlisted_at = utcnow()
     row.updated_by = actor_id
     row.version += 1
+    _audit(db, item, StockItemAuditAction.WEBSITE_UNLISTED, actor_id)
     _state(db, item, row)
+
+
+def _audit(db: Session, item: StockItem, action: StockItemAuditAction, actor_id: uuid.UUID | None) -> None:
+    record_stock_item_audit(db, item_id=item.id, tenant_id=item.tenant_id, action=action, actor_id=actor_id)
 
 
 def restate_if_listed(db: Session, item: StockItem) -> None:

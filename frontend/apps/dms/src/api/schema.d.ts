@@ -4797,7 +4797,7 @@ export interface paths {
         };
         /**
          * Get Stock Item History
-         * @description KAN-1265 PR 7 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake and Stock's own audited writes of the purchase, its storno, the condition and «Nicht inserieren». Each entry names its `kind` and facts (`params`), never a sentence; who by `actorId` and the name resolved on read (`actorLabel`). The booking's `costBasis` is withheld «ohne Preise»; the purchase price is never sent.
+         * @description KAN-1265 PR 7–8 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake, then every change Stock audits on the car (the kinds `kind` lists). A day's photo writes of one kind by one user are one entry (`photoCount`). Each entry names its `kind` and facts (`params`), never a sentence; who by `actorId` (null for the system) and the name resolved on read (`actorLabel`). The figures a role reads «ohne Preise» are withheld (null); the purchase price is never sent.
          */
         get: operations["get_stock_item_history_v1_inventory_stock_items__stock_item_id__history_get"];
         put?: never;
@@ -21228,7 +21228,7 @@ export interface components {
          * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
          * @enum {string}
          */
-        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged";
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered";
         /**
          * StockItemHistoryParams
          * @description The facts of an entry, each null where its kind has none.
@@ -21236,7 +21236,7 @@ export interface components {
         StockItemHistoryParams: {
             /**
              * Channel
-             * @description `not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`).
+             * @description `not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`); `listing_published`, `listing_withdrawn`: the marketplace.
              */
             channel?: string | null;
             /**
@@ -21251,6 +21251,11 @@ export interface components {
             costBasis?: string | null;
             /** @description `condition_changed`: before. */
             fromCondition?: components["schemas"]["StockItemCondition"] | null;
+            /**
+             * Fromprice
+             * @description `sale_price_changed`: the sale price before (null: none was set). Never withheld.
+             */
+            fromPrice?: string | null;
             /**
              * Fromvin
              * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN before.
@@ -21268,6 +21273,16 @@ export interface components {
              * @description `notional_input_tax_override`: whether the car has a fiktiver Vorsteuerabzug after it (false: switched off). A fact, not a figure: sent to every reader.
              */
             notionalInputTaxApplicable?: boolean | null;
+            /**
+             * Photocount
+             * @description `photos_added`, `photos_removed`, `photos_reordered`: how many such writes of one user on one day (Swiss time) the entry folds.
+             */
+            photoCount?: number | null;
+            /**
+             * Publishedon
+             * @description `sale_price_changed`: the marketplaces the car was published on then (its listing took the price).
+             */
+            publishedOn?: string[] | null;
             /**
              * Purchasedate
              * @description `purchase_booked`: the booked purchase date.
@@ -21290,6 +21305,11 @@ export interface components {
             supplierLabel?: string | null;
             /** @description `condition_changed`: after. */
             toCondition?: components["schemas"]["StockItemCondition"] | null;
+            /**
+             * Toprice
+             * @description `sale_price_changed`: the sale price after.
+             */
+            toPrice?: string | null;
             /**
              * Tovin
              * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN after.

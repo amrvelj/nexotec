@@ -16,5 +16,16 @@ export function stockItemWritten(queryClient: QueryClient, updated: StockItemRea
   queryClient.setQueryData(['stock-item', updated.id], updated)
   void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'publishing'] })
   void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'website-listing'] })
-  void queryClient.invalidateQueries({ queryKey: ['stock-item', updated.id, 'history'] })
+  stockItemHistoryChanged(queryClient, updated.id)
+}
+
+/** The car's «Verlauf» (`CarHistory`). */
+export const stockItemHistoryKey = (stockItemId: string) => ['stock-item', stockItemId, 'history'] as const
+
+/**
+ * KAN-1265 PR 7–8: a write that adds an entry to the car's «Verlauf» has it read again — every
+ * stock write, a listing's publish and unpublish on any channel, a photo's add, removal or reorder.
+ */
+export function stockItemHistoryChanged(queryClient: QueryClient, stockItemId: string): void {
+  void queryClient.invalidateQueries({ queryKey: stockItemHistoryKey(stockItemId) })
 }

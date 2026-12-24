@@ -8,6 +8,7 @@ import { api } from '../../../../api/client'
 import type { WebsiteListingRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useMayAdministerBetrieb } from '../../../../auth/administrationAccess'
+import { stockItemHistoryChanged } from './stockItemWritten'
 
 /**
  * KAN-225 (D-A-26) — the car on the Betrieb's own website, the first
@@ -34,11 +35,9 @@ export function WebsiteListingCard({ stockItemId, canPublish }: { stockItemId: s
       setError(null)
       queryClient.setQueryData(key, data)
       // KAN-1265 PR 6: listing the car withdraws «Nicht inserieren» on the server: read the car again.
-      // KAN-1265 PR 7: and the clearing is an entry of the car's «Verlauf».
-      if (verb === 'publish') {
-        void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
-        void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'history'] })
-      }
+      if (verb === 'publish') void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
+      // KAN-1265 PR 7–8: listing and unlisting (and a clearing) are entries of the car's «Verlauf».
+      stockItemHistoryChanged(queryClient, stockItemId)
     },
     onError: (err) => setError(apiRefusalText(t, err, 'stockDetail.publishing.website.failed')),
   })

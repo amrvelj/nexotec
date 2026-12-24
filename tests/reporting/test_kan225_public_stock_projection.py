@@ -210,7 +210,7 @@ def test_a_car_not_yet_bought_is_shown_on_the_website_once_its_conditions_are_me
         data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=10),
         actor_id=uuid.uuid4(),
     )
-    add_media(db_session, item=item, url="https://example.com/id4.jpg")
+    add_media(db_session, item=item, url="https://example.com/id4.jpg", actor_id=None)
 
     row = website_listing.list_on_website(db_session, item=item, actor_id=uuid.uuid4())
 
@@ -249,7 +249,7 @@ def test_a_price_change_restates_and_a_change_nothing_public_sees_states_nothing
     assert [s.payload["revision"] for s in statements] == [1, 2]  # the list price is not public
     assert statements[1].payload["listing"]["priceChf"] == "18900.00"
 
-    add_media(db_session, item=item, url="https://example.com/photo2.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo2.jpg", actor_id=None)
     assert _statements(db_session, item.id)[-1].payload["listing"]["imageUrls"][-1] == "https://example.com/photo2.jpg"
 
     _deliver_all(db_session, item.id)

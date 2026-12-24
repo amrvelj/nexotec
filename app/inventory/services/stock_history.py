@@ -14,6 +14,9 @@ a new audited write fails there until it is worded or excluded).
   every booking, a stornoed one too, names the contact its audit row keeps (`supplierContactId`)
   by `contact.public.get_contact_sales_labels`, one read for the car — never the row's copy of the
   name nor the car's; none for a row without a contact id or a contact Contact no longer has.
+- **A day's photo writes fold** (Anto, 23.12.2026: a day's uploads are one row): the rows of one photo kind
+  by one user on one Swiss day are one entry, where the first stands, with their count — a fact, so the
+  server folds (ADR-411: the client only words it), the same for every client.
 - **The cost basis as booked** (ADR-254, `margin.cost_basis`): the row's purchase price, its
   Nebenkosten and its fiktiver Vorsteuerabzug. The price itself is never sent; the basis is a
   `MARGIN_FIGURE` (withheld «ohne Preise»).
@@ -25,10 +28,12 @@ import datetime as dt
 import uuid
 from decimal import Decimal, InvalidOperation
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_sales_labels, resolve_live_contact_id
+from app.core.config import get_settings
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_history import (
     StockItemHistoryEntryRead,
@@ -47,6 +52,27 @@ Kind = StockItemHistoryKind
 SHOWN: frozenset[str] = frozenset(kind.value for kind in Kind if kind is not Kind.INTAKE)
 # A merge's row is the system's (no actor); the VIN it names is the one the car holds after it.
 _VIN_CHANGES = frozenset({Kind.VIN_CORRECTED.value, Kind.VIN_CORRECTED_AT_PURCHASE.value, Kind.VEHICLE_MERGED.value})
+_PHOTOS = frozenset({Kind.PHOTOS_ADDED.value, Kind.PHOTOS_REMOVED.value, Kind.PHOTOS_REORDERED.value})
+
+
+def _fold_photos(rows: list[Any]) -> tuple[list[Any], dict[uuid.UUID, int]]:
+    """The rows to show — a photo kind's first row of each (kind, user, Swiss day) — and each such
+    row's count. Other rows pass as they are."""
+
+    zone = ZoneInfo(get_settings().session_timezone)
+    first: dict[tuple[str, uuid.UUID | None, dt.date], Any] = {}
+    counts: dict[uuid.UUID, int] = {}
+    shown: list[Any] = []
+    for row in rows:
+        if row.action not in _PHOTOS:
+            shown.append(row)
+            continue
+        key = (row.action, row.actor_id, row.created_at.astimezone(zone).date())
+        lead = first.setdefault(key, row)
+        if lead is row:
+            shown.append(row)
+        counts[lead.id] = counts.get(lead.id, 0) + 1
+    return shown, counts
 
 
 def _intake_kind(pipeline_ref: str | None) -> StockItemIntakeKind:
@@ -133,6 +159,7 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         for row in list_stock_item_audit(db, item_id=item.id, tenant_id=item.tenant_id)
         if row.action in SHOWN
     ]
+    rows, photo_counts = _fold_photos(rows)
     suppliers = _supplier_labels(
         db,
         group_id=group_id,
@@ -192,6 +219,17 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
             # `supplierIsVatRegistered` is a required bool and `purchase.record_purchase` records it as sent.
             registered = after.get("supplierIsVatRegistered")
             return StockItemHistoryParams(supplier_is_vat_registered=registered) if isinstance(registered, bool) else None
+        if row.action == Kind.SALE_PRICE_CHANGED.value:
+            published_on = after.get("publishedOn")
+            return StockItemHistoryParams(
+                from_price=_amount(before.get("effectivePrice")),
+                to_price=_amount(after.get("effectivePrice")),
+                published_on=[c for c in published_on if isinstance(c, str)] if isinstance(published_on, list) else [],
+            )
+        if row.action in {Kind.LISTING_PUBLISHED.value, Kind.LISTING_WITHDRAWN.value}:
+            return StockItemHistoryParams(channel=_text(after.get("channel")))
+        if row.action in _PHOTOS:
+            return StockItemHistoryParams(photo_count=photo_counts.get(row.id, 1))
         if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:
             applicable = after.get("notionalInputTaxApplicable")
             return StockItemHistoryParams(

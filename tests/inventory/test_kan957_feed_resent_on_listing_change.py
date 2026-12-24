@@ -126,12 +126,12 @@ def test_each_photo_write_on_a_published_car_states_a_fact_and_the_feed_goes_out
         assert message.payload["channel"] == "autoscout24"
         _deliver(db_session, message, handle_stock_item_listing_changed_message)
 
-    add_media(db_session, item=item, url="https://example.com/photo2.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo2.jpg", actor_id=None)
     deliver_latest()
     media = list_media(db_session, tenant_id=item.tenant_id, stock_item_id=item.id)
-    reorder_media(db_session, item=item, ordered_media_ids=[m.id for m in reversed(media)])
+    reorder_media(db_session, item=item, ordered_media_ids=[m.id for m in reversed(media)], actor_id=None)
     deliver_latest()
-    remove_media(db_session, item=item, media_id=media[0].id)
+    remove_media(db_session, item=item, media_id=media[0].id, actor_id=None)
     deliver_latest()
 
     assert len(_messages(db_session, LISTING_CHANGED_EVENT, item.id)) == 3
@@ -164,7 +164,7 @@ def test_a_burst_of_edits_leads_to_one_delivery(db_session, engine, monkeypatch)
         update_listing_text(
             db_session, item=item, channel=AS24, data=ListingTextUpdate(zusatztitel=title), actor_id=uuid.uuid4()
         )
-    add_media(db_session, item=item, url="https://example.com/photo2.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo2.jpg", actor_id=None)
 
     messages = _messages(db_session, LISTING_CHANGED_EVENT, item.id)
     assert len(messages) == 4
@@ -226,7 +226,7 @@ def test_an_edit_on_a_car_not_published_states_nothing(db_session, monkeypatch):
     update_listing_text(
         db_session, item=item, channel=AS24, data=ListingTextUpdate(zusatztitel="Entwurf"), actor_id=uuid.uuid4()
     )
-    add_media(db_session, item=item, url="https://example.com/photo2.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo2.jpg", actor_id=None)
 
     assert _messages(db_session, LISTING_CHANGED_EVENT, item.id) == []
 

@@ -10,6 +10,15 @@ below takes `commercial_state` before its change and calls
 Fields: `listPrice`, `effectivePrice`, the factory-option set (`options`),
 `exteriorColour`, `odometerKm`, `configurationLabel`. Not emitted by a
 purchase booking or a storno — those have their own facts.
+
+KAN-1265 PR 8b: the sale price («Verkaufspreis», `effectivePrice`) is audited
+here too, for the car's «Verlauf» — every write after the create that can
+change it passes this function, so none is missed. Before, after, and the
+channels the car was published on then (the board's «…, Inserat
+aktualisiert»). A price sent with the create (`StockItemCreate.effective_price`,
+`services/stock_item.py::create_stock_item`) writes no row, and no Verlauf
+entry shows it (the intake entry names only how the car came in); only the
+API takes one there, the SPA's intake sends none.
 """
 
 import datetime as dt
@@ -25,6 +34,8 @@ from app.core.outbox import publish
 from app.core.outbox_model import OutboxMessage
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_option import StockItemOption
+from app.inventory.services.publishing import published_channels
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 
 EVENT_TYPE = "inventory.stock_item.commercial_changed"
@@ -65,6 +76,19 @@ def publish_if_changed(
     changed = [field for field in after if after[field] != before.get(field)]
     if not changed:
         return []
+    if "effectivePrice" in changed:
+        record_stock_item_audit(
+            db,
+            item_id=item.id,
+            tenant_id=item.tenant_id,
+            action=StockItemAuditAction.SALE_PRICE_CHANGED,
+            actor_id=actor_id,
+            before={"effectivePrice": before.get("effectivePrice")},
+            after={
+                "effectivePrice": after["effectivePrice"],
+                "publishedOn": [channel.value for channel in published_channels(db, item)],
+            },
+        )
     publish(
         db,
         stock_item_event(

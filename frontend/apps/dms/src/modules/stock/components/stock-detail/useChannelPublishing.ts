@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { MarketplaceChannel } from '../../../../api/types'
+import { stockItemHistoryChanged } from './stockItemWritten'
 
 /**
  * A marketplace listing's publish and unpublish — the Publikation tab's and
@@ -25,8 +26,8 @@ export function useChannelPublishing(stockItemId: string) {
     void invalidate(channel)
     // KAN-1265 PR 6: publishing withdraws «Nicht inserieren» on the server: read the car again.
     void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId], exact: true })
-    // KAN-1265 PR 7: and the clearing is an entry of the car's «Verlauf».
-    void queryClient.invalidateQueries({ queryKey: ['stock-item', stockItemId, 'history'] })
+    // KAN-1265 PR 7–8: the publish (and a clearing) are entries of the car's «Verlauf».
+    stockItemHistoryChanged(queryClient, stockItemId)
   }
 
   const unpublish = async (channel: MarketplaceChannel) => {
@@ -35,6 +36,7 @@ export function useChannelPublishing(stockItemId: string) {
     await api.post(path, body, channelKey.headers([path, body]))
     channelKey.renew()
     void invalidate(channel)
+    stockItemHistoryChanged(queryClient, stockItemId) // KAN-1265 PR 8b: the withdrawal is an entry
   }
 
   return { publish, unpublish }

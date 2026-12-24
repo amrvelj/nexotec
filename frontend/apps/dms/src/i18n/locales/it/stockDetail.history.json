@@ -45,5 +45,34 @@
   },
   "vehicleMerged": {
     "withVin": "Anagrafica veicolo unita, VIN {{vin}}"
+  },
+  "salePrice": {
+    "set": "Prezzo di vendita impostato a {{to}}",
+    "changed": "Prezzo di vendita modificato da {{from}} a {{to}}",
+    "listingUpdated": "{{text}}, annuncio aggiornato",
+    "removed": "Prezzo di vendita di {{from}} rimosso"
+  },
+  "listing": {
+    "published": {
+      "autoscout24": "Pubblicato su AutoScout24",
+      "other": "Pubblicato su {{channel}}"
+    },
+    "withdrawn": {
+      "autoscout24": "Annuncio ritirato da AutoScout24",
+      "other": "Annuncio ritirato da {{channel}}"
+    }
+  },
+  "website": {
+    "listed": "Pubblicato sul sito web proprio dell'azienda",
+    "unlisted": "Tolto dal sito web proprio dell'azienda"
+  },
+  "photos": {
+    "added_one": "{{count, number}} foto aggiunta",
+    "added_many": "{{count, number}} foto aggiunte",
+    "added_other": "{{count, number}} foto aggiunte",
+    "removed_one": "{{count, number}} foto rimossa",
+    "removed_many": "{{count, number}} foto rimosse",
+    "removed_other": "{{count, number}} foto rimosse",
+    "reordered": "Foto riordinate"
   }
 }
