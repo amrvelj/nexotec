@@ -1,6 +1,9 @@
 {
   "breadcrumb": "Administration",
   "title": "Données de référence",
+  "views": {
+    "all": "Toutes"
+  },
   "subtitle": "Données de référence canoniques et lacunes de correspondance des fournisseurs.",
   "loadError": "Impossible de charger les valeurs de référence.",
   "empty": "Cette liste n’a pas encore de valeurs.",
@@ -9,6 +12,7 @@
   "missingTip": "Cette ligne ne peut pas être enregistrée tant qu’une langue manque.",
   "missingTipReadOnly": "Une langue manque dans cette ligne.",
   "missingShort": "Langue manquante",
+  "complete": "Complet",
   "readOnly": "Nexotec gère ces listes pour toutes les entreprises. Vous pouvez les consulter ici, mais pas les modifier.",
   "maintainedBy": "Géré par Nexotec",
   "columns": {
@@ -27,8 +31,7 @@
     "title": "Liste de référence {{code}}",
     "help": "Les quatre langues sont obligatoires. Une langue manquante est une erreur de ligne — jamais un repli silencieux sur l’allemand.",
     "pickLabel": "Choisir une liste",
-    "filterLabel": "Filtrer par code ou libellé",
-    "filterPlaceholder": "Filtrer …"
+    "searchPlaceholder": "Rechercher un code ou un libellé …"
   },
   "create": {
     "trigger": "Nouvelle valeur",

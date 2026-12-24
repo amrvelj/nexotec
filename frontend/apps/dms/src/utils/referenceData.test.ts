@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildReferenceFilterFields,
   deriveReferenceView,
+  filterReferenceValues,
   referenceRowLanguageErrors,
   referenceRowMatchesQuery,
 } from './referenceData'
@@ -94,5 +96,32 @@ describe('REFERENCE_LIST_CODES', () => {
     expect(isReferenceListCode('fuel_type')).toBe(true)
     expect(isReferenceListCode('nope')).toBe(false)
     expect(isReferenceListCode(null)).toBe(false)
+  })
+})
+
+// KAN-1207: «Erstellt» and «Geändert» are instants; they filter by the calendar day each falls on in
+// Europe/Zurich, the day the cell shows there (ADR-389).
+describe('filterReferenceValues — «Erstellt» and «Geändert» by their day in Europe/Zurich', () => {
+  const fields = buildReferenceFilterFields((key) => key, (field) => field)
+  const day = (fieldId: 'createdAt' | 'updatedAt', condition: 'onOrAfter' | 'onOrBefore', value: string) => [
+    { id: 'p', fieldId, type: 'date' as const, condition, value },
+  ]
+
+  it('an instant just before midnight UTC is the next day in Zurich (winter, UTC+1)', () => {
+    // 23:30 UTC on 11 March is 00:30 on 12 March in Zurich.
+    const late = row({ id: 'r-1', createdAt: '2026-03-11T23:30:00Z', updatedAt: '2026-03-11T23:30:00Z' })
+    for (const fieldId of ['createdAt', 'updatedAt'] as const) {
+      expect(filterReferenceValues([late], day(fieldId, 'onOrAfter', '2026-03-12'), fields, 'de-CH')).toEqual([late])
+      expect(filterReferenceValues([late], day(fieldId, 'onOrBefore', '2026-03-11'), fields, 'de-CH')).toEqual([])
+    }
+  })
+
+  it('a summer instant uses Zurich summer time (UTC+2)', () => {
+    // 22:30 UTC on 1 July is 00:30 on 2 July in Zurich.
+    const summer = row({ id: 'r-2', createdAt: '2026-07-01T22:30:00Z', updatedAt: '2026-07-01T22:30:00Z' })
+    for (const fieldId of ['createdAt', 'updatedAt'] as const) {
+      expect(filterReferenceValues([summer], day(fieldId, 'onOrAfter', '2026-07-02'), fields, 'de-CH')).toEqual([summer])
+      expect(filterReferenceValues([summer], day(fieldId, 'onOrBefore', '2026-07-01'), fields, 'de-CH')).toEqual([])
+    }
   })
 })

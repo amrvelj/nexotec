@@ -5,9 +5,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Languages, Pencil, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ColumnConfigPanel,
   DataGrid,
+  FilterEditor,
+  type FilterPredicate,
   FormDialog,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  type SavedView,
+  toggleColumnVisibility,
   InlineEditField,
   defaultColumnLayout,
   semantic,
@@ -20,7 +28,12 @@ import {
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
 import { useCanWrite } from '../auth/useCanWrite'
-import { useColumnPanelLabels } from '../hooks/useColumnPanelLabels'
+import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../hooks/useSavedViews'
+import { parseFiltersParam } from '../shared/filtersParam'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { useGridPreferences } from '../hooks/useGridPreferences'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
@@ -37,7 +50,9 @@ import { columnRegistryOf } from '../utils/columnRegistry'
 import { formatDateTime } from '../utils/format'
 import {
   LANGUAGE_FIELDS,
+  buildReferenceFilterFields,
   deriveReferenceView,
+  filterReferenceValues,
   referenceRowLanguageErrors,
   referenceRowMatchesQuery,
   type LanguageField,
@@ -69,9 +84,16 @@ export function ReferenceDataPage() {
   const queryClient = useQueryClient()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
   const locale = toSwissLocale((SUPPORTED_LANGUAGES as readonly string[]).includes(i18n.language) ? (i18n.language as SupportedLanguage) : 'de')
-  const { density } = useUiPreferencesContext()
+  const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
-  const columnPanelLabels = useColumnPanelLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   // KAN-516 (Anto, 2026-11-13, option C): a reference list is short and the
   // endpoint takes no sort, so the grid sorts in the browser; the sort is in
@@ -94,7 +116,7 @@ export function ReferenceDataPage() {
   }, [debouncedQuery])
 
   const queryKey = useMemo(() => ['reference-data', list] as const, [list])
-  const { data, isLoading, isError, error, refetch } = useQuery({
+  const { data, isLoading, isError, error, refetch, isRefetching } = useQuery({
     queryKey,
     queryFn: () => fetchAllReferenceValues(list),
   })
@@ -102,10 +124,24 @@ export function ReferenceDataPage() {
   const forbidden = error instanceof ApiError && error.status === 403
 
   const rows = useMemo(() => data ?? [], [data])
-  const visibleRows = useMemo(
-    () => (debouncedQuery ? rows.filter((r) => referenceRowMatchesQuery(r, debouncedQuery)) : rows),
-    [rows, debouncedQuery],
+  // KAN-1207 (UIR-04): every column filters, in the browser as the list sorts (ADR-338); the filters are in the URL.
+  const filterFields = useMemo(
+    () => buildReferenceFilterFields(t, (field) => LANGUAGE_ENDONYMS[LANGUAGE_ORDER[LANGUAGE_FIELDS.indexOf(field)]]),
+    [t],
   )
+  const filtersParam = searchParams.get('filters')
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchSearchParams({ filters: next.length > 0 ? JSON.stringify(next) : null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const visibleRows = useMemo(() => {
+    const found = debouncedQuery ? rows.filter((r) => referenceRowMatchesQuery(r, debouncedQuery)) : rows
+    return filterReferenceValues(found, predicates, filterFields, locale)
+  }, [rows, debouncedQuery, predicates, filterFields, locale])
 
   const { mutateAsync: patchLabelAsync } = useMutation({
     mutationFn: (args: { row: ReferenceValueRead; field: LanguageField; value: string }) =>
@@ -220,6 +256,100 @@ export function ReferenceDataPage() {
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
   const gridRows = useMemo(() => sortRowsInBrowser(visibleRows, sort, columns, locale), [visibleRows, sort, columns, locale])
 
+  // The toolbar line (ADR-377 (1)): one standard view, «Alle», with the values the chosen list holds; the
+  // user's own views follow (KAN-1284), one the grid narrowed no tab's (ADR-102). The list picker stays above
+  // the grid: it chooses the data, not a view of it.
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('referenceData.views.all'), count: data ? rows.length : null },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const isShown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={isShown ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) } : undefined}
+        onHide={
+          isShown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      search={{ value: query, onChange: setQuery, placeholder: t('referenceData.list.searchPlaceholder') }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void refetch()}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
+
   // ADR-061: the one definition of what can be done to a value — its labels,
   // for platform staff (KAN-430: a reader is offered no action, so no menu).
   const rowMenu = (value: ReferenceValueRead): RowMenuGroups => ({
@@ -269,20 +399,12 @@ export function ReferenceDataPage() {
               searchable
               w={260}
             />
-            <TextInput
-              aria-label={t('referenceData.list.filterLabel')}
-              placeholder={t('referenceData.list.filterPlaceholder')}
-              value={query}
-              onChange={(e) => setQuery(e.currentTarget.value)}
-              w={260}
-            />
             <Group gap="sm" ml="auto">
               {!canWrite && (
                 <Text c="dimmed" size="sm">
                   {t('referenceData.readOnly')}
                 </Text>
               )}
-              <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
               {canWrite && (
                 <PrimaryActionButton onClick={() => setDialogValue(null)}>{t('referenceData.create.trigger')}</PrimaryActionButton>
               )}
@@ -311,8 +433,15 @@ export function ReferenceDataPage() {
             onLoadMore={() => {}}
             total={gridRows.length}
             totalIsEstimate={false}
-            isFiltered={Boolean(debouncedQuery)}
-            labels={labels}
+            isFiltered={Boolean(debouncedQuery) || predicates.length > 0}
+            labels={{ ...labels, sortedBy }}
+            toolbar={toolbar}
+            headingFilters={{
+              columnIds: new Set(filterFields.map((f) => f.id)),
+              filteredIds: new Set(predicates.map((p) => p.fieldId)),
+              renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+              labels: headingFilterLabels,
+            }}
             emptyState={{ icon: <Languages size={24} />, title: t('referenceData.empty'), description: '' }}
             emptyFilteredState={{ icon: <Languages size={24} />, title: t('referenceData.emptyFiltered'), description: '' }}
             rowActions={canWrite ? rowMenu : undefined}

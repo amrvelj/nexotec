@@ -1,6 +1,9 @@
 {
   "breadcrumb": "Amministrazione",
   "title": "Dati di riferimento",
+  "views": {
+    "all": "Tutti"
+  },
   "subtitle": "Dati di riferimento canonici e lacune di mappatura dei provider.",
   "loadError": "Impossibile caricare i valori di riferimento.",
   "empty": "Questo elenco non ha ancora valori.",
@@ -9,6 +12,7 @@
   "missingTip": "Questa riga non può essere salvata finché manca una lingua.",
   "missingTipReadOnly": "In questa riga manca una lingua.",
   "missingShort": "Lingua mancante",
+  "complete": "Completo",
   "readOnly": "Nexotec gestisce questi elenchi per tutte le aziende. Può consultarli qui, ma non modificarli.",
   "maintainedBy": "Gestito da Nexotec",
   "columns": {
@@ -27,8 +31,7 @@
     "title": "Elenco di riferimento {{code}}",
     "help": "Tutte e quattro le lingue sono obbligatorie. Una lingua mancante è un errore di riga — mai un ripiego silenzioso sul tedesco.",
     "pickLabel": "Scegli un elenco",
-    "filterLabel": "Filtra per codice o etichetta",
-    "filterPlaceholder": "Filtra …"
+    "searchPlaceholder": "Cerca codice o etichetta …"
   },
   "create": {
     "trigger": "Nuovo valore",
