@@ -31,9 +31,7 @@ function Toolbar({ start = [] }: { start?: FilterPredicate[] }) {
       views={[]}
       activeViewId={null}
       onSelectView={() => {}}
-      searchValue=""
-      onSearchChange={() => {}}
-      searchPlaceholder="Rechercher"
+      search={{ value: "", onChange: () => {}, placeholder: "Rechercher" }}
       filter={{
         count: predicates.length,
         chips: gridFilterChips(predicates, [STATUS, KM], FR_CONDITION_LABELS, (id) => setPredicates((ps) => ps.filter((p) => p.fieldId !== id))),

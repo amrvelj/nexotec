@@ -37,7 +37,7 @@ for (const width of [1440, 1600]) {
     await serve(page)
     await page.goto('/platform/providers')
     await expect(page.getByText('auto-i-dat Garage Nord').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Alle, 3/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
     await expect(page.locator('[data-views-trigger-label]')).toHaveCount(0)
     const tab = (await page.locator('[data-view-tab="all"]').boundingBox())!
     const search = (await page.locator('[data-grid-toolbar] input').first().boundingBox())!
@@ -53,7 +53,7 @@ test('/platform/providers: a search narrows the grid, «Alle» keeps counting ev
   await page.goto('/platform/providers?connectionsQ=AutoScout')
   await expect(page.getByText('AutoScout24 Inserate').first()).toBeVisible()
   await expect(page.getByText('auto-i-dat Garage Nord')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Alle, 3/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
   await page.locator('[data-grid-toolbar] input').first().blur()
   await shot(page, 'kan1207-integrations-search-1600')
 })

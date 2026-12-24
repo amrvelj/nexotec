@@ -450,9 +450,7 @@ export function ServiceOrdersListPage() {
           if (appliedViewId === id) setAppliedViewId(null)
         },
       }}
-      searchValue={query}
-      onSearchChange={setQuery}
-      searchPlaceholder={t('serviceOrders.searchPlaceholder')}
+      search={{ value: query, onChange: setQuery, placeholder: t('serviceOrders.searchPlaceholder') }}
       filter={{
         count: predicates.length,
         chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),

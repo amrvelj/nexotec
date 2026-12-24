@@ -746,9 +746,7 @@ export function StockListPage() {
               },
             }
       }
-      searchValue={query}
-      onSearchChange={setQuery}
-      searchPlaceholder={t(customerView ? 'stockList.customerView.searchPlaceholder' : 'stockList.searchPlaceholder')}
+      search={{ value: query, onChange: setQuery, placeholder: t(customerView ? 'stockList.customerView.searchPlaceholder' : 'stockList.searchPlaceholder') }}
       filter={
         customerView
           ? undefined
