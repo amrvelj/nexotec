@@ -93,7 +93,7 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   (`services/purchase.py::record_purchase`) from the purchase price and the dealership's `vat_rate`,
   independent of landed cost, overridable (audited). Stock owns it; Sales only reads it.
 - **Landed cost is Wagenbuch lines** (ADR-254, KAN-920): no landed-cost figure on the stock item.
-  The purchase dialog's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
+  The purchase's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand. The margin's
   cost basis is Einstandspreis + every `landed_cost` line − fiktiver Vorsteuerabzug
   (`get_stock_item_pricing` → `landedCostTotal`); the car page's and its net margin: `services/margin.py`.

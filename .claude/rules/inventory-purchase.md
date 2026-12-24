@@ -11,7 +11,7 @@ paths:
   - "tests/inventory/test_inventory_ledger.py"
   - "tests/inventory/test_kan535_chassis_number_purchase.py"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/PurchaseStorno*"
-  - "frontend/apps/dms/src/modules/stock/components/stock-detail/RecordPurchaseDialog*"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/RecordCostDialog*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/WagenbuchTab.tsx"
   - "app/inventory/services/supplier_*.py"
@@ -34,11 +34,11 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
 - **The supplier is a contact** (KAN-465; Anto, 2026-11-21, A): `supplierContactId` (required; a contact of the
   group — else 422 `supplier_contact_unknown` / `_merged`; a business must hold the supplier role, else
   `supplier_role_missing`, while a private seller stays a plain contact with any role or none, KAN-1262, ADR-380 (4):
-  the dialog gives the role to a business only, presets the inline create by type and names a private person «(privat)»),
+  the purchase gives the role to a business only, presets the inline create by type and names a private person «(privat)»),
   stored with `supplier_label` (three-column pattern; nightly `inventory.supplier_labels`, merge consumer
   `inventory.contact_merged`; both take Stock's advisory lock on the contact first, `supplier_lock.py`); a booking from before keeps its typed label, no contact. A booking against the
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
-  On a trade-in's car the dialog preselects the trade-in's contact (`tradeInContactId`; KAN-820, Anto
+  On a trade-in's car the purchase preselects the trade-in's contact (`tradeInContactId`; KAN-820, Anto
   2026-12-11 option B — an exception to «nothing preselected»), changeable; a private one gets no supplier role (KAN-1262).
   On an ordered car it preselects the order's «Bestellt bei» (`orderedFromContactId`; KAN-1265 PR 9a-2), with no
   one-click «übernehmen»; the trade-in's contact wins (prop `preselectedSupplierId`).
@@ -46,10 +46,12 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   (a storno leaves it) and gets the same upkeep: the same lock, nightly job and merge move; one left on a merged contact is
   reported by reconciliation, never moved by the job.
 - **The price is stored as typed** (ADR-380 (3), KAN-1261): from a supplier who charges VAT it is typed without VAT
-  («Einkaufspreis ohne MWST» while «Lieferant ist MWST-pflichtig» is ticked, «Einkaufspreis (bezahlt)» otherwise; keys
-  `purchasePriceFromVatSupplier` / `…FromOtherSeller`, one stored `purchasePrice`), so the cost basis is net; Stock
+  (the field says so while «Lieferant ist MWST-pflichtig» is ticked; one stored `purchasePrice`), so the cost basis is net; Stock
   stores no VAT. A dealer under margin taxation is VAT-registered and prefills the tick (ADR-380 (7);
-  `tests/cross_context/test_kan1261_purchase_price_basis.py`).
+  `tests/cross_context/test_kan1261_purchase_price_basis.py`). Its label is the board's (KAN-1265 PR 10, ruling v;
+  `purchasePriceLabel.ts`, also the bought car's purchase card): «Einkaufspreis» while no seller is picked, «Einkaufspreis
+  exkl. MWST» from a VAT seller («Einkaufspreis laut Rechnung, ohne MWST» on a used car), «Einkaufspreis (Verkäufer ohne
+  MWST)» otherwise; a trade-in's «Eintauschpreis» / «Eintauschpreis exkl. MWST».
 - **«Einkauf stornieren» reverses it** (`stock_acquisition`, If-Match, a required reason), in one
   transaction: one negated counter-entry per purchase entry not yet reversed — its `einstandspreis`, its
   «Nebenkosten» `landed_cost` line (KAN-920), a hand-booked `einstandspreis` from before — each keyed
@@ -90,4 +92,5 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   record (`uq_stock_item_tenant_id_chassis_vehicle_in_stock`): two makes may share a number.
 - **The purchase starts on the car's own page (ADR-380 (5); Anto, 2026-12-10; built, KAN-1263):** never from a
   search page (the row menu opens the car and runs it there), and «Fahrzeug aufnehmen» ends on that page, never
-  continuing into the purchase (`inventory-screens.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)
+  continuing into the purchase (`inventory-screens.md`). Since KAN-1265 PR 10 it is on that page, no dialog
+  (`CarPurchaseInPlace`; `inventory-car-page.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)

@@ -6,7 +6,6 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
-import { contact } from '../../../../test/fixtures'
 
 // KAN-1265 PR 9a-2 (Anto, 24.12.2026): a car not yet bought shows its order in «Einkauf · noch offen»
 // — «Bestellt bei» (linking to the contact), «Bestellt am», «Liefertermin» as its week, «—» while
@@ -41,13 +40,13 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-function renderTab(item: StockItemRead, { canRecordPurchase = true, marginFiguresShown = true, routes = [] as FakeRoute[] } = {}) {
+function renderTab(item: StockItemRead, { canRecordPurchase = true, marginFiguresShown = true, routes = [] as FakeRoute[], onStartPurchase = vi.fn() } = {}) {
   const backend = installFakeBackend([
     ...routes,
     { method: 'PATCH', match: /^\/inventory\/stock-items\/s1\/order$/, handler: (req) => ({ ...item, ...(req.body as object), version: item.version + 1 }) },
   ])
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canRecordPurchase={canRecordPurchase} marginFiguresShown={marginFiguresShown} />,
+    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onStartPurchase={onStartPurchase} canRecordPurchase={canRecordPurchase} marginFiguresShown={marginFiguresShown} />,
   )
   return backend
 }
@@ -144,19 +143,13 @@ describe('DetailsTab — the order of a car not yet bought', () => {
     expect(screen.queryByText(t('stockDetail.order.costLater'))).toBeNull()
   })
 
-  it.each([
-    ['the order\'s supplier', FILLED, 'AMAG Import AG'],
-    ['the trade-in\'s contact before the order\'s', { ...FILLED, tradeInContactId: 'c-trade' }, 'Anna Keller'],
-  ])('«Einkauf erfassen» preselects %s', async (_, item, name) => {
-    renderTab(item, {
-      routes: [
-        { method: 'GET', match: /^\/contacts\/c-amag$/, handler: () => ({ ...contact({ id: 'c-amag', contactNumber: 'K-1' }), contactType: 'business', companyName: 'AMAG Import AG' }) },
-        { method: 'GET', match: /^\/contacts\/c-trade$/, handler: () => contact({ id: 'c-trade', contactNumber: 'K-2', firstName: 'Anna', lastName: 'Keller' }) },
-      ],
-    })
+  // KAN-1265 PR 10: the purchase is the car page's; which supplier it preselects is held there
+  // (StockDetailPage.purchaseInPlace.render.test.tsx).
+  it('«Einkauf erfassen» starts the purchase on the car page', async () => {
+    const onStartPurchase = vi.fn()
+    renderTab(FILLED, { onStartPurchase })
     fireEvent.click(await screen.findByRole('button', { name: t('stockDetail.purchase.title') }))
     fireEvent.click(await screen.findByRole('button', { name: t('stockDetail.purchase.recordButton') }))
-
-    await vi.waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain(name))
+    expect(onStartPurchase).toHaveBeenCalledOnce()
   })
 })

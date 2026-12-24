@@ -9,7 +9,8 @@ import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 import { DetailsTab } from './DetailsTab'
-import { RecordPurchaseDialog } from './RecordPurchaseDialog'
+import { CarPurchaseInPlace } from './CarPurchaseInPlace'
+import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 
 // KAN-510 (Anto, 2026-11-01: option B, then A) — a pipeline car is bought
@@ -88,11 +89,11 @@ function configurationBackend(configuration: ConfigurationRead, extra: FakeRoute
   return { backend, patches }
 }
 
-describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510)', () => {
+describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)', () => {
   it('prefills the configuration\'s VIN', async () => {
     configurationBackend(configurationRead(RECORDED))
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
@@ -101,7 +102,7 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
   it('leaves the VIN to the user when the configuration has none (a factory order)', async () => {
     const { backend } = configurationBackend(configurationRead({ ...RECORDED, mode: 'build', vin: null }))
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1))
@@ -118,8 +119,7 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
     })
     const onEditConfiguration = vi.fn()
     renderWithProviders(
-      <RecordPurchaseDialog
-        opened
+      <CarPurchaseInPlace
         requiresVin
         configurationId="cfg-1"
         onClose={() => {}}
@@ -132,8 +132,8 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(i18n.t('stockDetail.purchase.configurationVinDiffers'))
@@ -150,13 +150,13 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
     configurationBackend(configurationRead(RECORDED))
     const refused = new ApiError(422, 'unprocessable_entity', 'refused', { field: 'vin', reason: 'configuration_vin_differs' })
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
+      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(i18n.t('stockDetail.purchase.configurationVinDiffers'))
@@ -167,7 +167,7 @@ describe('RecordPurchaseDialog — the VIN comes from the configuration (KAN-510
 // KAN-736 (Anto, 2026-11-15): a VIN only a merged duplicate carries (409
 // `vin_names_merged_vehicle`, KAN-723) is refused naming the record the car
 // lives on and its VIN — and, at the booking, the way out.
-describe('RecordPurchaseDialog — a VIN naming a merged record says the way out (KAN-736)', () => {
+describe('CarPurchaseInPlace — a VIN naming a merged record says the way out (KAN-736)', () => {
   afterEach(async () => {
     await i18n.changeLanguage('de')
   })
@@ -191,8 +191,7 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
     configurationBackend(configurationRead(RECORDED))
     const onEditConfiguration = vi.fn()
     renderWithProviders(
-      <RecordPurchaseDialog
-        opened
+      <CarPurchaseInPlace
         requiresVin
         configurationId="cfg-1"
         onClose={() => {}}
@@ -203,8 +202,8 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
     const text = within(alert).getByText((_, el) => el?.tagName === 'SPAN' && el.textContent?.includes('F-000007') === true).textContent ?? ''
@@ -222,13 +221,13 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
     const user = userEvent.setup()
     installFakeBackend([supplierSearchRoute()])
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin onClose={() => {}} onSubmit={() => Promise.reject(mergedRefusal())} />,
+      <CarPurchaseInPlace requiresVin onClose={() => {}} onSubmit={() => Promise.reject(mergedRefusal())} />,
     )
 
     await user.type(vinField(), 'WVWZZZ1KZAW005103')
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
     expect(alert.textContent).toBe(
@@ -246,7 +245,7 @@ describe('RecordPurchaseDialog — a VIN naming a merged record says the way out
 })
 
 describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
-  const renderDetails = (canEditConfiguration: boolean, onRecordPurchase = vi.fn()) =>
+  const renderDetails = (canEditConfiguration: boolean) =>
     renderWithProviders(
       <DetailsTab
         item={PIPELINE_ITEM}
@@ -254,7 +253,6 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
         onSaveField={vi.fn()}
         onReload={vi.fn()}
         canEditConfiguration={canEditConfiguration}
-        onRecordPurchase={onRecordPurchase}
       />,
     )
 
@@ -279,7 +277,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
   // or in stock, unless a contract reserves it — a contract reserves a car
   // only when it is signed, so the card then offers «Vertrag bearbeiten»
   // disabled, with the reason.
-  const renderItem = (item: StockItemRead, { canEditConfiguration = true, onRecordPurchase = vi.fn() } = {}) =>
+  const renderItem = (item: StockItemRead, { canEditConfiguration = true } = {}) =>
     renderWithProviders(
       <DetailsTab
         item={item}
@@ -287,7 +285,6 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
         onSaveField={vi.fn()}
         onReload={vi.fn()}
         canEditConfiguration={canEditConfiguration}
-        onRecordPurchase={onRecordPurchase}
       />,
     )
   const RESERVED: StockItemRead = { ...PIPELINE_ITEM, pipelineRef: 'contract:k-1:manual', reservationState: 'reserved' }
@@ -374,59 +371,53 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     expect(backend.calls.some((c) => c.pathname.startsWith('/inventory/'))).toBe(false)
   })
 
-  it('on a pipeline car its signed contract reserves, the purchase refusal offers no edit either', async () => {
-    const user = userEvent.setup()
-    const purchaseRefused = new ApiError(422, 'unprocessable_entity', 'refused', { field: 'vin', reason: 'configuration_vin_differs' })
-    configurationBackend(configurationRead(RECORDED))
-    renderItem(RESERVED, { onRecordPurchase: vi.fn().mockRejectedValueOnce(purchaseRefused) })
+  // KAN-1265 PR 10: the purchase is on the car page, so it stays where it is under the
+  // configurator (a layer over the page) and follows the corrected configuration.
+  function PurchaseWithConfigurator({ onRecordPurchase }: { onRecordPurchase: () => Promise<void> }) {
+    const editConfiguration = useStockConfigurationEditor(PIPELINE_ITEM)
+    return (
+      <CarPurchaseInPlace requiresVin configurationId="cfg-1" onEditConfiguration={editConfiguration} onClose={() => {}} onSubmit={onRecordPurchase} />
+    )
+  }
 
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.title') }))
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') }))
-    await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
-    await user.clear(vinField())
-    await user.type(vinField(), CORRECTED_VIN)
-    await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
-
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(i18n.t('stockDetail.purchase.configurationVinDiffers'))
-    expect(within(alert).queryByRole('button', { name: editLabel() })).toBeNull()
-  })
-
-  it('from the purchase refusal: corrects the configuration, then returns to the booking with the corrected VIN', async () => {
+  it('from the purchase refusal: corrects the configuration, then books with the corrected VIN, what was entered kept', async () => {
     const user = userEvent.setup()
     const purchaseRefused = new ApiError(422, 'unprocessable_entity', 'refused', { field: 'vin', reason: 'configuration_vin_differs' })
     const onRecordPurchase = vi.fn().mockRejectedValueOnce(purchaseRefused).mockResolvedValueOnce(undefined)
     const { patches } = configurationBackend(configurationRead(RECORDED))
-    renderDetails(true, onRecordPurchase)
+    renderWithProviders(<PurchaseWithConfigurator onRecordPurchase={onRecordPurchase} />)
 
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.title') }))
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') }))
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await user.clear(vinField())
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
     await user.click(within(alert).getByRole('button', { name: editLabel() }))
 
-    // The configurator, on the stored configuration; the dialog stepped aside.
-    const vin = await screen.findByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.vehicleLink.vin')) })
-    await waitFor(() => expect(screen.queryByRole('button', { name: i18n.t('stockDetail.purchase.submit') })).toBeNull())
+    // The configurator, on the stored configuration, over the page's purchase (its own VIN field).
+    const configuratorVin = () =>
+      screen
+        .queryAllByRole('textbox', { name: (n) => n.startsWith(i18n.t('configurator.vehicleLink.vin')) })
+        .find((input) => !input.hasAttribute('data-purchase-field')) ?? null
+    const vin = await waitFor(() => {
+      const found = configuratorVin()
+      expect(found).not.toBeNull()
+      return found!
+    })
     await user.clear(vin)
     await user.type(vin, CORRECTED_VIN)
     await user.click(screen.getByRole('button', { name: i18n.t('configurator.save') }))
     await waitFor(() => expect(patches).toHaveLength(1))
 
-    // Back in the booking: what was entered is kept, the VIN is the corrected one, the refusal is gone.
-    await waitFor(() => expect(vinField().value).toBe(CORRECTED_VIN))
+    // Back in the booking: what was entered is kept, the VIN is the corrected one.
+    await waitFor(() => expect(configuratorVin()).toBeNull())
+    expect(vinField().value).toBe(CORRECTED_VIN)
     expect(screen.getByTestId('purchase-supplier').textContent).toContain('Hans Muster')
-    expect(screen.queryByRole('alert')).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
     await waitFor(() => expect(onRecordPurchase).toHaveBeenCalledTimes(2))
     expect(onRecordPurchase.mock.calls[1][0]).toMatchObject({ vin: CORRECTED_VIN, supplierContactId: SUPPLIER.id })
   })
@@ -504,7 +495,6 @@ describe('Stock detail — the configurator routes a bought car\'s VIN through �
         onReload={vi.fn()}
         canEditConfiguration
         canCorrectVin={canCorrectVin}
-        onRecordPurchase={vi.fn()}
       />,
     )
 
