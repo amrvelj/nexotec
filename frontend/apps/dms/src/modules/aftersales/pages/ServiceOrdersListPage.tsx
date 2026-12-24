@@ -2,39 +2,42 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
   Badge,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
-  OverviewShellRegion,
   type SavedView,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
+  toggleColumnVisibility,
   useSetBreadcrumb,
-  ViewsAndFilters,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import type { GridSchemaRead, ServiceOrderPage, ServiceOrderSummary } from '../../../api/types'
 import { useCanWrite } from '../../../auth/useCanWrite'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { DOCUMENT_NUMBER_MAX_LENGTH } from '../../../utils/documentNumber'
@@ -69,6 +72,10 @@ const badgeChars = (text: string) => text.length + 2
 // in the workshop (the car is in the house), waiting for answer, ready for billing — then «Ohne Berater».
 const CHIPS = ['arriving_today', 'pick_up_today', 'in_workshop', 'waiting_for_answer', 'ready_for_billing', 'unassigned'] as const
 type Chip = (typeof CHIPS)[number]
+const isChip = (value: string | null | undefined): value is Chip => (CHIPS as readonly string[]).includes(value ?? '')
+// KAN-1207 (UIR-04; ADR-377 (1)): «Alle» and the chips are the toolbar's tabs, one at a time, as today.
+const VIEWS = ['all', ...CHIPS] as const
+type ViewId = (typeof VIEWS)[number]
 
 /**
  * D1 — the workshop orders (KAN-810 criterion 6). Server-side search and
@@ -92,9 +99,12 @@ export function ServiceOrdersListPage() {
   const canWrite = useCanWrite('service_orders')
   const dataGridLabels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
@@ -122,7 +132,8 @@ export function ServiceOrdersListPage() {
   const urlPredicates = parseFiltersParam(searchParams.get('filters'))
   // KAN-812: D1's chips «Heute erwartet» and «Abholung heute» ask the appointment (decision 323).
   const chipParam = searchParams.get('chip')
-  const chip = chipParam && (CHIPS as readonly string[]).includes(chipParam) ? (chipParam as Chip) : null
+  const chip = isChip(chipParam) ? chipParam : null
+  const view: ViewId = chip ?? 'all'
 
   const setSort = (next: SortSpec[]) => {
     gridPrefs.setSort(next)
@@ -327,14 +338,147 @@ export function ServiceOrdersListPage() {
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
   const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== null
-  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('serviceOrders.allView')
 
-  const applyView = (view: SavedView) => {
-    setAppliedViewId(view.id)
-    if (view.snapshot.sort) setSort(view.snapshot.sort)
-    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-    if (view.snapshot.filters) setPredicates(view.snapshot.filters)
+  // Each tab's count, a one-row read of its queue alone — never the current search or filters.
+  const viewCounts = useQueries({
+    queries: VIEWS.map((v) => ({
+      queryKey: ['service-orders', 'view-count', v],
+      queryFn: () => api.get<ServiceOrderPage>(`/service-orders?${new URLSearchParams(v === 'all' ? { limit: '1' } : { chip: v, limit: '1' })}`),
+      // A role without workshop orders reads a 403 here too; the page says so once, above.
+      enabled: gridSchema !== undefined,
+    })),
+    // Only the counts reach the page: a write marking every answer stale (KAN-993) re-renders
+    // nothing, so a column toggle stays one grid commit (KAN-1158).
+    combine: (results) => results.map((result) => (result.data ? { total: result.data.total, totalIsEstimate: result.data.totalIsEstimate } : null)),
+  })
+
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
   }
+
+  // An own view opens the tab it was saved on (`scope`, ADR-416), else «Alle».
+  const applyView = (own: SavedView) => {
+    setAppliedViewId(own.id)
+    if (own.snapshot.sort) gridPrefs.setSort(own.snapshot.sort)
+    if (own.snapshot.columnLayout) gridPrefs.setColumnLayout(own.snapshot.columnLayout)
+    updateUrl({
+      chip: isChip(own.snapshot.scope) ? own.snapshot.scope : null,
+      sort: own.snapshot.sort ? (sortSpecToQueryParam(own.snapshot.sort) ?? null) : null,
+      filters: own.snapshot.filters && own.snapshot.filters.length > 0 ? JSON.stringify(own.snapshot.filters) : null,
+    })
+  }
+  // ADR-102: an own view the grid narrowed — a filter it does not offer, or a tab it no longer has — is
+  // no tab's.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView &&
+    (!appliedView.snapshot.scope || isChip(appliedView.snapshot.scope)) &&
+    offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    ...VIEWS.map((v, i) => ({
+      id: v,
+      label: t(`serviceOrders.views.${v}`),
+      count: viewCounts[i]?.total ?? null,
+      countIsEstimate: viewCounts[i]?.totalIsEstimate ?? false,
+    })),
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all' || isChip(id)) {
+      setAppliedViewId(null)
+      updateUrl({ chip: id === 'all' ? null : id })
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const shown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : view}
+      onSelectView={selectView}
+      ownViews={{
+        // The tab it is saved on is part of the view: opened again, it shows these rows (KAN-1181).
+        onSave: (name) =>
+          setAppliedViewId(
+            savedViews.saveView(name, {
+              sort,
+              columnLayout: gridPrefs.columnLayout ?? undefined,
+              filters: predicates,
+              ...(chip ? { scope: chip } : {}),
+            }),
+          ),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t('serviceOrders.searchPlaceholder')}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void refetch()}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   const newOrderButton = canWrite ? (
     <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('serviceOrders.newOrder')}</PrimaryActionButton>
@@ -359,129 +503,78 @@ export function ServiceOrdersListPage() {
         {newOrderButton}
       </Group>
 
-      <Group gap="xs" data-testid="order-chips">
-        <Button variant={chip === null ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ chip: null })}>
-          {t('serviceOrders.chips.all')}
-        </Button>
-        {CHIPS.map((name) => (
-          <Button
-            key={name}
-            variant={chip === name ? 'filled' : 'default'}
-            size="xs"
-            onClick={() => updateUrl({ chip: chip === name ? null : name })}
-          >
-            {t(`serviceOrders.chips.${name}`)}
-          </Button>
-        ))}
-      </Group>
-
-      <OverviewShellRegion
-        header={<div />}
-        actionBar={
-          <ActionBar
-            labels={actionBarLabels}
-            searchValue={query}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('serviceOrders.searchPlaceholder')}
-            density={density}
-            onDensityChange={setDensity}
-            onRefresh={() => refetch()}
-            refreshing={isRefetching}
-            filterSlot={
-              <ViewsAndFilters
-                labels={viewsAndFiltersLabels}
-                currentViewName={currentViewName}
-                views={savedViews.views}
-                onApplyView={applyView}
-                onSaveCurrentAsView={(name) =>
-                  setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-                }
-                onDeleteView={savedViews.deleteView}
-                onSetDefaultView={savedViews.setDefaultView}
-                fields={filterFields}
-                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-                predicates={predicates}
-                onPredicatesChange={(next) => {
-                  setPredicates(next)
-                  setAppliedViewId(null)
-                }}
-                onResetFilters={() => {
-                  setPredicates([])
-                  setAppliedViewId(null)
-                }}
-              />
-            }
-            columnsSlot={
-              <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
-            }
-          />
+      <DataGrid<ServiceOrderSummary>
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        sort={sort}
+        onSortChange={setSort}
+        sortableFields={sortableFields}
+        density={density}
+        toolbar={toolbar}
+        rowHref={(row) => serviceOrderHref(row.id)}
+        linkComponent={Link}
+        // A failed schema read is said, never an endless skeleton (KAN-848 review).
+        loading={!schemaFailed && (isLoading || gridSchema === undefined)}
+        refetching={isRefetching && !isLoading}
+        fetchingNextPage={isFetchingNextPage}
+        hasNextPage={Boolean(hasNextPage)}
+        onLoadMore={() => fetchNextPage()}
+        error={isError || schemaFailed ? t('serviceOrders.loadError') : null}
+        onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
+        total={total}
+        totalIsEstimate={totalIsEstimate}
+        isFiltered={isFiltered}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={gridPrefs.setColumnLayout}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
+        labels={{ ...dataGridLabels, sortedBy }}
+        emptyState={{
+          icon: <Wrench size={24} />,
+          title: t('serviceOrders.emptyState.title'),
+          description: t('serviceOrders.emptyState.description'),
+          action: newOrderButton,
+        }}
+        emptyFilteredState={{
+          icon: <Wrench size={24} />,
+          title: t('serviceOrders.emptyFilteredState.title'),
+          description: t('serviceOrders.emptyFilteredState.description'),
+          action: (
+            <Button
+              variant="default"
+              onClick={() => {
+                setQuery('')
+                setPredicates([])
+                setAppliedViewId(null)
+                updateUrl({ chip: null })
+              }}
+            >
+              {t('serviceOrders.emptyFilteredState.action')}
+            </Button>
+          ),
+        }}
+        rowMenuLinkLabels={rowMenuLinkLabels}
+        rowActions={(row) =>
+          buildServiceOrderRowMenu(t, row, {
+            onOpen: () => navigate(serviceOrderHref(row.id)),
+            // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
+            onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
+            onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,
+            // KAN-812: PL3 and D16 open on the order page, which holds the order's planning.
+            onPlan: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?tab=planning`) : undefined,
+            onNoShow: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=no-show`) : undefined,
+            // KAN-817: D12 and «Fahrzeug geht: festhalten» open on the order page, which holds the stay.
+            onHandOver: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=handover`) : undefined,
+            onCarLeaves: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=car-leaves`) : undefined,
+            onCancel: canWrite ? () => setCancelOf(row) : undefined,
+          })
         }
-      >
-        <DataGrid<ServiceOrderSummary>
-          columns={columns}
-          rows={rows}
-          getRowId={(row) => row.id}
-          sort={sort}
-          onSortChange={setSort}
-          sortableFields={sortableFields}
-          density={density}
-          rowHref={(row) => serviceOrderHref(row.id)}
-          linkComponent={Link}
-          // A failed schema read is said, never an endless skeleton (KAN-848 review).
-          loading={!schemaFailed && (isLoading || gridSchema === undefined)}
-          refetching={isRefetching && !isLoading}
-          fetchingNextPage={isFetchingNextPage}
-          hasNextPage={Boolean(hasNextPage)}
-          onLoadMore={() => fetchNextPage()}
-          error={isError || schemaFailed ? t('serviceOrders.loadError') : null}
-          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-          total={total}
-          totalIsEstimate={totalIsEstimate}
-          isFiltered={isFiltered}
-          columnLayout={columnLayout}
-          onColumnLayoutChange={gridPrefs.setColumnLayout}
-          labels={dataGridLabels}
-          emptyState={{
-            icon: <Wrench size={24} />,
-            title: t('serviceOrders.emptyState.title'),
-            description: t('serviceOrders.emptyState.description'),
-            action: newOrderButton,
-          }}
-          emptyFilteredState={{
-            icon: <Wrench size={24} />,
-            title: t('serviceOrders.emptyFilteredState.title'),
-            description: t('serviceOrders.emptyFilteredState.description'),
-            action: (
-              <Button
-                variant="default"
-                onClick={() => {
-                  setQuery('')
-                  setPredicates([])
-                  updateUrl({ chip: null })
-                }}
-              >
-                {t('serviceOrders.emptyFilteredState.action')}
-              </Button>
-            ),
-          }}
-          rowMenuLinkLabels={rowMenuLinkLabels}
-          rowActions={(row) =>
-            buildServiceOrderRowMenu(t, row, {
-              onOpen: () => navigate(serviceOrderHref(row.id)),
-              // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
-              onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
-              onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,
-              // KAN-812: PL3 and D16 open on the order page, which holds the order's planning.
-              onPlan: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?tab=planning`) : undefined,
-              onNoShow: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=no-show`) : undefined,
-              // KAN-817: D12 and «Fahrzeug geht: festhalten» open on the order page, which holds the stay.
-              onHandOver: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=handover`) : undefined,
-              onCarLeaves: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=car-leaves`) : undefined,
-              onCancel: canWrite ? () => setCancelOf(row) : undefined,
-            })
-          }
-        />
-      </OverviewShellRegion>
+      />
 
       <ServiceOrderCreateDialog
         opened={createOpen}
