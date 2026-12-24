@@ -302,7 +302,7 @@ export function VehiclesListPage() {
 
   // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. The register has one standard view, «Alle», counted
   // by a one-row read of the whole register (no search, no filter); the user's own views follow (KAN-1284).
-  const { data: allCount } = useQuery({
+  const { data: allCount, refetch: refetchAllCount } = useQuery({
     queryKey: [GRID_KEY, 'view-count', 'all'],
     queryFn: () => api.get<VehicleSearchResult>('/vehicle-mdm/search?q=&limit=1'),
     select: (page) => ({ total: page.filtered.total, totalIsEstimate: page.filtered.totalIsEstimate }),
@@ -378,6 +378,8 @@ export function VehiclesListPage() {
     }
     void searchQuery.refetch()
     if (showsHit) void unfilteredQuery.refetch()
+    // The «Alle» tab's count is read again with the rows it counts (as the articles list, KAN-1076).
+    void refetchAllCount()
   }
 
   const toolbar = (

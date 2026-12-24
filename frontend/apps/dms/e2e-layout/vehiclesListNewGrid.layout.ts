@@ -28,9 +28,13 @@ async function serve(page: Page) {
   await serveStaffSession(page)
   // Registered after the session's: answered first. The schema is named by its list path, `…/search`.
   await page.route('**/v1/vehicle-mdm/grid-schema', (route) => route.fulfill({ json: GRID_SCHEMAS['/v1/vehicle-mdm/search'] }))
-  await page.route('**/v1/vehicle-mdm/search?**', (route) =>
-    route.fulfill({ json: { resolved: null, pickerCandidates: [], filtered: { items: ROWS, nextCursor: null, total: 1284, totalIsEstimate: false } } }),
-  )
+  // The «Alle» tab's count is a one-row read of the whole register; the grid's own read answers its three rows.
+  await page.route('**/v1/vehicle-mdm/search?**', (route) => {
+    const countRead = new URL(route.request().url()).searchParams.get('limit') === '1'
+    return route.fulfill({
+      json: { resolved: null, pickerCandidates: [], filtered: { items: countRead ? ROWS.slice(0, 1) : ROWS, nextCursor: null, total: countRead ? 1284 : ROWS.length, totalIsEstimate: false } },
+    })
+  })
 }
 
 async function shot(page: Page, name: string) {
