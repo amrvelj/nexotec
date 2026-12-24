@@ -5,11 +5,10 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Building2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
   ConnectionStatusBadge,
   DataGrid,
-  OverviewShellRegion,
-  ViewsAndFilters,
+  GridToolbar,
+  type GridToolbarView,
   sortSpecToQueryParam,
   type GridColumnDef,
 } from '@nexotec/ui-kit'
@@ -25,7 +24,7 @@ import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { useSavedViews } from '../hooks/useSavedViews'
 import { useSortInUrl } from '../hooks/useSortInUrl'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
-import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useUiPreferencesContext } from '../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { formatDate } from '../utils/format'
@@ -35,7 +34,6 @@ import type {
   IntegrationConnectionRead,
   IntegrationProviderPage,
 } from '../api/types'
-import { useActionBarLabels } from '../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 
 const CONNECTIONS_GRID_KEY = 'integrations.platform.connections'
@@ -57,8 +55,7 @@ const SEARCH_MAX_LENGTH = 200
 export function IntegrationPlatformView() {
   const { t, i18n } = useTranslation()
   const dataGridLabels = useDataGridLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
+  const toolbarLabels = useGridToolbarLabels()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const { density, setDensity } = useUiPreferencesContext()
   const queryClient = useQueryClient()
@@ -133,6 +130,13 @@ export function IntegrationPlatformView() {
     () => connectionsQuery.data?.pages.flatMap((page) => page.items) ?? [],
     [connectionsQuery.data]
   )
+  // KAN-1207 (UIR-04): the «Alle» tab counts every connection by a one-row read, never the search.
+  const { data: allCount, refetch: refetchAllCount } = useQuery({
+    queryKey: ['integrations', 'connections', 'platform', 'view-count'],
+    queryFn: () => api.get<IntegrationConnectionPage>('/integrations/connections?limit=1'),
+    select: (page) => ({ total: page.total, totalIsEstimate: page.totalIsEstimate }),
+  })
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['integrations'] })
   // KAN-266 — as on the dealer view: one key per kind, passed the request,
@@ -199,80 +203,90 @@ export function IntegrationPlatformView() {
     [t, locale, dealershipNameById]
   )
 
-  const currentViewName = t('integrationsList.allView')
+  // The line (KAN-1207): one standard tab «Alle», then the user's own views. A view here is a sort: the
+  // grid has no filters, and saving one now also applies it (before, a saved view could not be opened).
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('integrationsList.views.all'), count: allCount?.total ?? null, countIsEstimate: allCount?.totalIsEstimate ?? false },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    const own = savedViews.views.find((v) => v.id === id)
+    if (!own) {
+      setAppliedViewId(null)
+      return
+    }
+    setAppliedViewId(own.id)
+    if (own.snapshot.sort) setSort(own.snapshot.sort)
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ?? 'all'}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, filters: [] })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t('integrationsList.searchPlaceholder')}
+      density={density}
+      onDensityChange={setDensity}
+      onRefresh={() => {
+        void connectionsQuery.refetch()
+        void refetchAllCount()
+      }}
+      refreshing={connectionsQuery.isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   return (
     <Stack gap="xl">
       <Stack gap="md">
         <Title order={3}>{t('integrationsList.platformConnectionsTitle')}</Title>
-        <OverviewShellRegion
-          header={<div />}
-          actionBar={
-            <ActionBar
-              labels={actionBarLabels}
-              searchValue={query}
-              onSearchChange={setQuery}
-              searchPlaceholder={t('integrationsList.searchPlaceholder')}
-              density={density}
-              onDensityChange={setDensity}
-              onRefresh={() => connectionsQuery.refetch()}
-              refreshing={connectionsQuery.isRefetching}
-              filterSlot={
-                <ViewsAndFilters
-                  labels={viewsAndFiltersLabels}
-                  currentViewName={currentViewName}
-                  views={savedViews.views}
-                  onApplyView={() => {}}
-                  onSaveCurrentAsView={(name) => savedViews.saveView(name, { sort, filters: [] })}
-                  onDeleteView={savedViews.deleteView}
-                  onSetDefaultView={savedViews.setDefaultView}
-                  fields={[]}
-                  predicates={[]}
-                  onPredicatesChange={() => {}}
-                  onResetFilters={() => {}}
-                />
-              }
-            />
+        <DataGrid<IntegrationConnectionRead>
+          columns={columns}
+          rows={rows}
+          getRowId={(row) => row.id}
+          sort={sort}
+          onSortChange={setSort}
+          density={density}
+          loading={connectionsQuery.isLoading}
+          fetchingNextPage={connectionsQuery.isFetchingNextPage}
+          hasNextPage={Boolean(connectionsQuery.hasNextPage)}
+          onLoadMore={() => connectionsQuery.fetchNextPage()}
+          error={connectionsQuery.isError ? t('integrationsList.loadError') : null}
+          onRetry={() => connectionsQuery.refetch()}
+          total={connectionsQuery.data?.pages[0]?.total ?? null}
+          totalIsEstimate={connectionsQuery.data?.pages[0]?.totalIsEstimate ?? false}
+          toolbar={toolbar}
+          isFiltered={searchTerm.length > 0}
+          labels={dataGridLabels}
+          emptyState={{
+            icon: <Building2 size={24} />,
+            title: t('integrationsList.emptyState.title'),
+            description: t('integrationsList.emptyState.description'),
+          }}
+          emptyFilteredState={{
+            icon: <Building2 size={24} />,
+            title: t('integrationsList.emptyFilteredState.title'),
+            description: t('integrationsList.emptyFilteredState.description'),
+          }}
+          rowActions={(row) =>
+            buildConnectionRowMenu(t, row, {
+              onTest: () => void test(row),
+              onViewUsage: () => setUsageFor(row),
+              onRotateSecret: () => setRotatingFor(row),
+              onToggleEnabled: () => void toggleEnabled(row),
+              onDelete: () => setDeletingFor(row),
+            }, providersById.get(row.providerId)?.requiredSecretSlots)
           }
-        >
-          <DataGrid<IntegrationConnectionRead>
-            columns={columns}
-            rows={rows}
-            getRowId={(row) => row.id}
-            sort={sort}
-            onSortChange={setSort}
-            density={density}
-            loading={connectionsQuery.isLoading}
-            fetchingNextPage={connectionsQuery.isFetchingNextPage}
-            hasNextPage={Boolean(connectionsQuery.hasNextPage)}
-            onLoadMore={() => connectionsQuery.fetchNextPage()}
-            error={connectionsQuery.isError ? t('integrationsList.loadError') : null}
-            onRetry={() => connectionsQuery.refetch()}
-            total={null}
-            totalIsEstimate={false}
-            isFiltered={searchTerm.length > 0}
-            labels={dataGridLabels}
-            emptyState={{
-              icon: <Building2 size={24} />,
-              title: t('integrationsList.emptyState.title'),
-              description: t('integrationsList.emptyState.description'),
-            }}
-            emptyFilteredState={{
-              icon: <Building2 size={24} />,
-              title: t('integrationsList.emptyFilteredState.title'),
-              description: t('integrationsList.emptyFilteredState.description'),
-            }}
-            rowActions={(row) =>
-              buildConnectionRowMenu(t, row, {
-                onTest: () => void test(row),
-                onViewUsage: () => setUsageFor(row),
-                onRotateSecret: () => setRotatingFor(row),
-                onToggleEnabled: () => void toggleEnabled(row),
-                onDelete: () => setDeletingFor(row),
-              }, providersById.get(row.providerId)?.requiredSecretSlots)
-            }
-          />
-        </OverviewShellRegion>
+        />
       </Stack>
       <ConnectionUsageModal connection={usageFor} onClose={() => setUsageFor(null)} />
       <ConnectionTestModal run={connectionTest} name={testedName} />
