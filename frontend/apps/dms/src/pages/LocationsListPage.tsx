@@ -6,8 +6,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
 import {
   Badge,
-  ColumnConfigPanel,
   DataGrid,
+  GridToolbar,
   defaultColumnLayout,
   useSetBreadcrumb,
   type ColumnRegistryEntry,
@@ -22,7 +22,7 @@ import { useCanWrite } from '../auth/useCanWrite'
 import { LocationCreateDialog, DeactivateLocationDialog } from '../components/locations/LocationDialogs'
 import { addressLine, holidayCalendarsKey, labelIn, locationsKey } from '../components/locations/locationOptions'
 import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
-import { useColumnPanelLabels } from '../hooks/useColumnPanelLabels'
+import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../hooks/useGridPreferences'
@@ -55,10 +55,10 @@ export function LocationsListPage() {
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const canWrite = useCanWrite('locations')
-  const { density } = useUiPreferencesContext()
+  const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
-  const columnPanelLabels = useColumnPanelLabels()
+  const toolbarLabels = useGridToolbarLabels()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs)
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -195,7 +195,6 @@ export function LocationsListPage() {
           </Text>
         </div>
         <Group gap="sm">
-          <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
           {canWrite && (
             <PrimaryActionButton onClick={() => setCreating(true)}>{t('locations.new')}</PrimaryActionButton>
           )}
@@ -229,6 +228,21 @@ export function LocationsListPage() {
         totalIsEstimate={false}
         isFiltered={false}
         labels={labels}
+        // KAN-1207 (UIR-04): the toolbar line. The list has no views, no filters and no search (ADR-418):
+        // «Ansicht» (row height and the columns, which the old «Spalten» button held) and refresh.
+        toolbar={
+          <GridToolbar
+            views={[]}
+            activeViewId={null}
+            onSelectView={() => {}}
+            density={density}
+            onDensityChange={setDensity}
+            columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+            onRefresh={() => void locations.refetch()}
+            refreshing={locations.isRefetching}
+            labels={toolbarLabels}
+          />
+        }
         emptyState={{ icon: <MapPin size={24} />, title: t('locations.empty.title'), description: t('locations.empty.description') }}
         rowActions={menu.groups}
         columnLayout={columnLayout}
