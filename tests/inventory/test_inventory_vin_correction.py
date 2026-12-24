@@ -379,7 +379,7 @@ def test_a_stock_write_refused_at_its_flush_is_compensated_under_the_items_lock(
     from sqlalchemy.exc import DataError, OperationalError
 
     item, tenant_id = _bought(client, db_session)
-    real_audit = stock_item_service.record_audit_event
+    real_audit = stock_item_service.record_stock_item_audit
 
     def _overlong_then_audit(db, **kwargs):
         for obj in list(db.identity_map.values()):
@@ -403,7 +403,7 @@ def test_a_stock_write_refused_at_its_flush_is_compensated_under_the_items_lock(
             other.rollback()
         return real_compensate(db, **kwargs)
 
-    monkeypatch.setattr(stock_item_service, "record_audit_event", _overlong_then_audit)
+    monkeypatch.setattr(stock_item_service, "record_stock_item_audit", _overlong_then_audit)
     monkeypatch.setattr(stock_item_service, "_compensate_vin_correction", _compensate_and_probe_the_lock)
 
     with pytest.raises(DataError):

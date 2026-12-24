@@ -15,7 +15,6 @@ from zoneinfo import ZoneInfo
 from sqlalchemy.orm import Session
 
 from app.contact.public import SupplierContact, supplier_contact
-from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, UnprocessableEntityError
@@ -42,6 +41,7 @@ from app.inventory.services.stock_item import (
     trade_in_vin_differs,
     trade_in_vin_differs_error,
 )
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import DealershipSummary, get_dealership_or_404
@@ -199,12 +199,11 @@ def record_purchase(
             first_registration_date=first_registration,
         )
         if corrects_item_vin:
-            record_audit_event(
+            record_stock_item_audit(
                 db,
-                entity_type="stock_item",
-                entity_id=item.id,
+                item_id=item.id,
                 tenant_id=item.tenant_id,
-                action="vin_corrected_at_purchase",
+                action=StockItemAuditAction.VIN_CORRECTED_AT_PURCHASE,
                 actor_id=actor_id,
                 before={"vin": vin_before},
                 after={"vin": item.vin},
@@ -249,12 +248,11 @@ def record_purchase(
         actor_id=actor_id,
         additional_costs=data.additional_costs,
     )
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
-        action="purchase_booked",
+        action=StockItemAuditAction.PURCHASE_BOOKED,
         actor_id=actor_id,
         after={
             **_purchase_facts(item),
@@ -268,12 +266,11 @@ def record_purchase(
         supplier.vat_registered_prefill is not None
         and supplier.vat_registered_prefill != data.supplier_is_vat_registered
     ):
-        record_audit_event(
+        record_stock_item_audit(
             db,
-            entity_type="stock_item",
-            entity_id=item.id,
+            item_id=item.id,
             tenant_id=item.tenant_id,
-            action="supplier_vat_status_overridden",
+            action=StockItemAuditAction.SUPPLIER_VAT_STATUS_OVERRIDDEN,
             actor_id=actor_id,
             before={"supplierContactId": str(supplier.id), "supplierIsVatRegistered": supplier.vat_registered_prefill},
             after={"supplierContactId": str(supplier.id), "supplierIsVatRegistered": data.supplier_is_vat_registered},
@@ -463,12 +460,11 @@ def storno_and_name_listings(
     if website is not None and website.is_listed:
         listed_on.append(WEBSITE_CHANNEL)
 
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
-        action="purchase_storno",
+        action=StockItemAuditAction.PURCHASE_STORNO,
         actor_id=actor_id,
         before=before,
         after={
@@ -527,12 +523,11 @@ def override_notional_input_tax(
     item.version += 1
     db.flush()
 
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
-        action="notional_input_tax_override",
+        action=StockItemAuditAction.NOTIONAL_INPUT_TAX_OVERRIDE,
         actor_id=actor_id,
         before=before,
         after={

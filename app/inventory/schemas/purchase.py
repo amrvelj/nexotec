@@ -73,7 +73,7 @@ class RecordPurchaseRequest(CamelModel):
 class NotionalInputTaxOverrideRequest(CamelModel):
     """FR-I-xx / Art. 28a MWSTG. `reason` is required — an override is
     always an audited entry naming the actor, the prefilled value, the
-    chosen value and why (app/core/audit.py::record_audit_event), never a
+    chosen value and why (the car's audit log, `services/stock_item_audit.py`), never a
     silent overwrite.
     """
 

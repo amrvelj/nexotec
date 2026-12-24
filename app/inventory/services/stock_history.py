@@ -3,8 +3,9 @@ Stock records today — no backfill from the facts it sent elsewhere).
 
 Read from two of Stock's own records, never the outbox: the car's creation stamp (`created_at`,
 `created_by`, `pipeline_ref`) for the intake, and Stock's audit rows of the car
-(`entity_type` `stock_item`, the car's Betrieb). PR 7 shows the kinds `SHOWN` names; every other
-audited action is left out until PR 8 words it.
+(`entity_type` `stock_item`, the car's Betrieb). The kinds `SHOWN` names show; every other audited
+action is left out, each with its reason (`tests/architecture/test_stock_history_shows_every_audited_action.py`:
+a new audited write fails there until it is worded or excluded).
 
 - **Names on read, never stored** (as the service order's history, `aftersales/services/
   order_read.py`): `platform.public.get_group_display_labels` — the Betrieb's own users, a sister
@@ -28,7 +29,6 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_sales_labels, resolve_live_contact_id
-from app.core.audit import list_audit_events
 from app.inventory.models.stock_item import StockItem, StockItemCondition
 from app.inventory.schemas.stock_history import (
     StockItemHistoryEntryRead,
@@ -38,12 +38,15 @@ from app.inventory.schemas.stock_history import (
     StockItemIntakeKind,
 )
 from app.inventory.services.margin import cost_basis
+from app.inventory.services.stock_item_audit import list_stock_item_audit
 from app.platform.public import get_group_display_labels
 
 Kind = StockItemHistoryKind
 
-# The audited actions PR 7 shows, each as its kind (the action's own name).
+# The audited actions the Verlauf shows, each as its kind (the action's own name).
 SHOWN: frozenset[str] = frozenset(kind.value for kind in Kind if kind is not Kind.INTAKE)
+# A merge's row is the system's (no actor); the VIN it names is the one the car holds after it.
+_VIN_CHANGES = frozenset({Kind.VIN_CORRECTED.value, Kind.VIN_CORRECTED_AT_PURCHASE.value, Kind.VEHICLE_MERGED.value})
 
 
 def _intake_kind(pipeline_ref: str | None) -> StockItemIntakeKind:
@@ -127,7 +130,7 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
 
     rows = [
         row
-        for row in list_audit_events(db, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id)
+        for row in list_stock_item_audit(db, item_id=item.id, tenant_id=item.tenant_id)
         if row.action in SHOWN
     ]
     suppliers = _supplier_labels(
@@ -145,7 +148,9 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         contact = _uuid(after.get("supplierContactId"))
         return suppliers.get(contact) if contact is not None else None
 
-    def params(row: Any) -> StockItemHistoryParams:
+    def params(row: Any) -> StockItemHistoryParams | None:
+        """The row's facts; None for a row its writer cannot have written, which is left out."""
+
         after: dict[str, Any] = row.after or {}
         before: dict[str, Any] = row.before or {}
         if row.action == Kind.PURCHASE_BOOKED.value:
@@ -165,6 +170,33 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
             return StockItemHistoryParams(
                 from_condition=_condition(before.get("condition")),
                 to_condition=_condition(after.get("condition")),
+                reason=_text(row.reason),
+            )
+        if row.action == Kind.VEHICLE_MERGED.value and _text(after.get("vin")) is None:
+            # Cannot occur: a merge moves only items with a record, and an item gets one only at promotion,
+            # which gives it the record's VIN (or chassis number); nothing clears it. Anto words no sentence
+            # for a merge without one, so such a row is not shown.
+            return None
+        if row.action in _VIN_CHANGES:
+            # Only «VIN korrigieren»'s reason is a person's (Anto, 23.12.2026: shown); the booking's
+            # (`configuration_vin_wins`) and the merge's (`vehicle_merged`) are system codes, never sent.
+            return StockItemHistoryParams(
+                from_vin=_text(before.get("vin")),
+                to_vin=_text(after.get("vin")),
+                reason=_text(row.reason) if row.action == Kind.VIN_CORRECTED.value else None,
+            )
+        if row.action == Kind.CONFIGURATION_ATTACHED.value:
+            return StockItemHistoryParams(configuration_label=_text(after.get("configurationLabel")))
+        if row.action == Kind.SUPPLIER_VAT_STATUS_OVERRIDDEN.value:
+            # A row whose value is not a bool is not shown. It cannot occur: the booking's
+            # `supplierIsVatRegistered` is a required bool and `purchase.record_purchase` records it as sent.
+            registered = after.get("supplierIsVatRegistered")
+            return StockItemHistoryParams(supplier_is_vat_registered=registered) if isinstance(registered, bool) else None
+        if row.action == Kind.NOTIONAL_INPUT_TAX_OVERRIDE.value:
+            applicable = after.get("notionalInputTaxApplicable")
+            return StockItemHistoryParams(
+                notional_input_tax_applicable=applicable if isinstance(applicable, bool) else None,
+                notional_input_tax_amount=_amount(after.get("notionalInputTaxAmount")),
                 reason=_text(row.reason),
             )
         return StockItemHistoryParams(channel=_text(after.get("channel")))
@@ -196,9 +228,10 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
                 kind=Kind(row.action),
                 actor_id=row.actor_id,
                 actor_label=labels.get(row.actor_id) if row.actor_id is not None else None,
-                params=params(row),
+                params=shown,
             )
             for row in rows
+            if (shown := params(row)) is not None
         ),
     ]
     # Oldest first; the intake leads a write made in the same instant (a stable sort).

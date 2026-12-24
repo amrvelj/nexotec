@@ -31,12 +31,12 @@ import uuid
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import PublishingState, StockItemPublishing
 from app.inventory.models.website_listing import StockItemWebsiteListing
+from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.platform.public import get_user_display_labels
 
 WEBSITE_CHANNEL = "website"
@@ -90,12 +90,11 @@ def mark_not_for_listing(db: Session, *, item: StockItem, actor_id: uuid.UUID | 
     item.updated_by = actor_id
     item.version += 1
     db.flush()
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
-        action="not_for_listing_marked",
+        action=StockItemAuditAction.NOT_FOR_LISTING_MARKED,
         actor_id=actor_id,
         before={"notForListing": False},
         after={"notForListing": True},
@@ -110,7 +109,7 @@ def undo_not_for_listing(db: Session, *, item: StockItem, actor_id: uuid.UUID | 
 
     if item.not_for_listing_at is None:
         return item
-    _clear(db, item=item, actor_id=actor_id, action="not_for_listing_undone", channel=None)
+    _clear(db, item=item, actor_id=actor_id, action=StockItemAuditAction.NOT_FOR_LISTING_UNDONE, channel=None)
     db.commit()
     db.refresh(item)
     return item
@@ -122,10 +121,12 @@ def clear_by_publishing(db: Session, *, item: StockItem, channel: str, actor_id:
 
     if item.not_for_listing_at is None:
         return
-    _clear(db, item=item, actor_id=actor_id, action="not_for_listing_cleared", channel=channel)
+    _clear(db, item=item, actor_id=actor_id, action=StockItemAuditAction.NOT_FOR_LISTING_CLEARED, channel=channel)
 
 
-def _clear(db: Session, *, item: StockItem, actor_id: uuid.UUID | None, action: str, channel: str | None) -> None:
+def _clear(
+    db: Session, *, item: StockItem, actor_id: uuid.UUID | None, action: StockItemAuditAction, channel: str | None
+) -> None:
     before = {
         "notForListing": True,
         "notForListingAt": item.not_for_listing_at.isoformat() if item.not_for_listing_at else None,
@@ -140,10 +141,9 @@ def _clear(db: Session, *, item: StockItem, actor_id: uuid.UUID | None, action: 
     after: dict[str, object] = {"notForListing": False}
     if channel is not None:
         after["channel"] = channel
-    record_audit_event(
+    record_stock_item_audit(
         db,
-        entity_type="stock_item",
-        entity_id=item.id,
+        item_id=item.id,
         tenant_id=item.tenant_id,
         action=action,
         actor_id=actor_id,

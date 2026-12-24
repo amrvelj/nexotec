@@ -409,3 +409,212 @@ def test_another_betriebs_car_is_404_the_technician_403_and_an_unlicensed_betrie
     assert get(_headers(engine, ours), uuid.uuid4()).status_code == 404
     assert get(_headers(engine, ours, T), our_car).status_code == 403
     assert get(_headers(engine, ours, entitlements=set()), our_car).status_code == 404
+
+
+# KAN-1265 PR 8a: the changes Stock already audits (Anto, 23.12.2026: every one shows, but reservations,
+# Wagenbuch lines and listing-text edits), each with its facts and who made it.
+
+
+def test_the_two_vin_corrections_name_the_vin_before_and_after_and_the_users_reason(client, db_session):
+    """Driven through their writers: the booking under the configuration's corrected VIN (KAN-575),
+    then «VIN korrigieren» over HTTP (KAN-557)."""
+
+    from app.core.auth import decode_token_claims
+    from tests.inventory.test_inventory_create_with_vin_is_pipeline import (
+        OTHER_VIN,
+        THIRD_VIN,
+        VIN,
+        _created_on_configuration,
+        _set_configuration_vin,
+    )
+    from tests.inventory.test_inventory_purchase_promotes import _auth, _purchase, _token
+    from tests.inventory.test_inventory_vin_correction import _manager
+
+    token = _token(client)
+    created = _created_on_configuration(client, db_session, token, configuration_vin=VIN)
+    _set_configuration_vin(db_session, token, created["_configurationId"], OTHER_VIN)
+    booked = _purchase(client, token, created)
+    assert booked.status_code == 200, booked.text
+    bought = booked.json()
+    manager = _manager(db_session.get(StockItem, uuid.UUID(bought["id"])).tenant_id)
+    corrected = client.post(
+        f"/v1/inventory/stock-items/{bought['id']}/vin-correction",
+        json={"newVin": THIRD_VIN, "reason": "Tippfehler"},
+        headers=_auth(manager, **{"If-Match": str(bought["version"])}),
+    )
+    assert corrected.status_code == 200, corrected.text
+
+    entries = [e for e in _history(client, _auth(token), bought["id"]) if e["kind"].startswith("vin_corrected")]
+
+    assert _kinds(entries) == ["vin_corrected_at_purchase", "vin_corrected"]
+    at_purchase, by_hand = entries
+    assert (at_purchase["params"]["fromVin"], at_purchase["params"]["toVin"]) == (VIN, OTHER_VIN)
+    assert (by_hand["params"]["fromVin"], by_hand["params"]["toVin"]) == (OTHER_VIN, THIRD_VIN)
+    assert at_purchase["actorId"] == decode_token_claims(token)["sub"]
+    assert by_hand["actorId"] == decode_token_claims(manager)["sub"]
+    # Anto, 23.12.2026: «VIN korrigieren»'s reason shows; the booking's is a system code, never sent.
+    assert (by_hand["params"]["reason"], at_purchase["params"]["reason"]) == ("Tippfehler", None)
+
+
+def test_a_vehicle_merge_names_the_vin_the_car_has_after_it_and_no_user(client, db_session, engine):
+    """Driven: the merge endpoint, then Stock's consumer of `vehicle.vehicle_mdm.merged`."""
+
+    from tests.inventory.test_inventory_purchase_promotes import _auth
+    from tests.vehicle.test_kan524_vehicle_merge import (
+        SURVIVOR_VIN,
+        _bought_with_configuration,
+        _deliver_merged,
+        _merge,
+        _record,
+        _token,
+    )
+
+    item, tenant_id = _bought_with_configuration(client, db_session)
+    duplicate_id = uuid.UUID(item["vehicleId"])
+    survivor = _record(db_session, SURVIVOR_VIN)
+    token = _token(tenant_id)
+    assert _merge(client, token, db_session, duplicate_id, survivor.id).status_code == 200
+    _deliver_merged(engine, db_session, duplicate_id)
+
+    merged = _history(client, _auth(token), item["id"])[-1]
+
+    assert merged["kind"] == "vehicle_merged"
+    assert (merged["params"]["fromVin"], merged["params"]["toVin"]) == (item["vin"], SURVIVOR_VIN)
+    assert (merged["actorId"], merged["actorLabel"]) == (None, None)
+    assert merged["params"]["reason"] is None  # the row's `vehicle_merged` is a system code
+    assert "vehicleId" not in merged["params"] and "mergedVehicleId" not in merged["params"]
+
+
+def test_konfiguration_zuordnen_names_the_configuration(client, engine):
+    from app.inventory.services.stock_item import attach_configuration
+    from tests.configuration_test_support import listing_configuration_id
+
+    betrieb = _garage(client, engine)
+    anna = _user(engine, betrieb, "Anna", "Meier")
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def attach(session):
+        configuration_id = listing_configuration_id(session, uuid.UUID(betrieb), variant="Combi")
+        item = attach_configuration(session, item=session.get(StockItem, item_id), configuration_id=configuration_id, actor_id=anna)
+        return item.configuration_label
+
+    label = _in_session(engine, attach)
+
+    attached = _history(client, _headers(engine, betrieb), item_id)[-1]
+    assert attached["kind"] == "configuration_attached"
+    assert attached["params"]["configurationLabel"] == label and label
+    assert attached["actorLabel"] == "Anna Meier"
+
+
+def test_a_booking_against_the_contacts_vat_status_is_its_own_entry(client, engine):
+    """The contact (a private person) is prefilled as not VAT-registered; the booking says it is."""
+
+    betrieb = _garage(client, engine)
+    marco = _user(engine, betrieb, "Marco", "Bernasconi")
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def book(session):
+        item = session.get(StockItem, item_id)
+        record_purchase(
+            session, item=item, actor_id=marco,
+            data=RecordPurchaseRequest(
+                supplier_contact_id=supplier_contact(session, tenant_id=item.tenant_id, name="Peter Graf"),
+                supplier_is_vat_registered=True, purchase_price=Decimal("20000.00"), purchase_date=dt.date(2026, 11, 2),
+            ),
+        )
+
+    _in_session(engine, book)
+
+    entries = _history(client, _headers(engine, betrieb), item_id)
+    assert _kinds(entries) == ["intake", "purchase_booked", "supplier_vat_status_overridden"]
+    overridden = entries[-1]
+    assert overridden["params"]["supplierIsVatRegistered"] is True
+    assert overridden["actorLabel"] == "Marco Bernasconi"
+
+
+def _override(engine, item_id: uuid.UUID, *, actor_id: uuid.UUID, applicable: bool, reason: str) -> None:
+    from app.inventory.schemas.purchase import NotionalInputTaxOverrideRequest
+    from app.inventory.services.purchase import override_notional_input_tax
+
+    _in_session(
+        engine,
+        lambda session: override_notional_input_tax(
+            session, item=session.get(StockItem, item_id), actor_id=actor_id,
+            data=NotionalInputTaxOverrideRequest(applicable=applicable, rate=Decimal("8.1") if applicable else None, reason=reason),
+        ),
+    )
+
+
+def test_the_notional_input_tax_override_carries_its_amount_and_reason_and_the_amount_is_withheld_without_prices(
+    client, engine
+):
+    betrieb = _garage(client, engine)
+    manager = _manager(engine, betrieb)
+    peter = _user(engine, betrieb, "Peter", "Keller")
+    item_id = _car(engine, betrieb, actor_id=None)
+    _buy(engine, item_id, actor_id=peter)
+    _override(engine, item_id, actor_id=peter, applicable=True, reason="Satz korrigiert")
+    reader = _headers(engine, betrieb, F)
+
+    def override() -> dict:
+        return next(e for e in _history(client, reader, item_id) if e["kind"] == "notional_input_tax_override")
+
+    entry = override()
+    # 20,000 × 8.1 / 108.1
+    assert entry["params"]["notionalInputTaxAmount"] == "1498.61"
+    assert entry["params"]["notionalInputTaxApplicable"] is True
+    assert entry["params"]["reason"] == "Satz korrigiert"
+    assert entry["actorLabel"] == "Peter Keller"
+
+    stored = _set(client, betrieb, manager, "finance", "stock", may_read=True, with_prices=False)
+    assert stored.status_code == 200, stored.text
+    entry = override()
+    assert entry["params"]["notionalInputTaxAmount"] is None
+    assert entry["params"]["notionalInputTaxApplicable"] is True  # a fact, not a figure: the sentence stays «angepasst»
+    assert entry["params"]["reason"] == "Satz korrigiert"
+
+
+def test_an_override_to_no_notional_input_tax_says_it_was_switched_off_and_has_no_amount(client, engine):
+    """Anto, 23.12.2026: it reads «Fiktiver Vorsteuerabzug entfernt», for every reader alike."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+    user = uuid.uuid4()
+    _buy(engine, item_id, actor_id=user)
+    _override(engine, item_id, actor_id=user, applicable=False, reason="Händler MWST-pflichtig")
+
+    entry = _history(client, _headers(engine, betrieb), item_id)[-1]
+    assert entry["kind"] == "notional_input_tax_override"
+    assert entry["params"]["notionalInputTaxApplicable"] is False
+    assert entry["params"]["notionalInputTaxAmount"] is None
+    assert entry["params"]["reason"] == "Händler MWST-pflichtig"
+
+
+def test_a_row_its_writer_cannot_have_written_is_not_shown(client, engine):
+    """Seeded on purpose — no writer can produce these rows: a booking's `supplierIsVatRegistered` is a
+    required bool, recorded as sent; a merged item has a record, so a VIN (or chassis number) after it.
+    The Verlauf words neither without them, so such a row is left out rather than shown wrongly."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, actor_id=None)
+
+    def seed(session):
+        for action, after in (
+            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": None}),
+            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": "yes"}),
+            ("vehicle_merged", {"vin": None, "mergedVehicleId": str(uuid.uuid4())}),
+            ("supplier_vat_status_overridden", {"supplierIsVatRegistered": False}),
+            ("vehicle_merged", {"vin": "WVWZZZ1KZAW000009"}),
+        ):
+            record_audit_event(session, entity_type="stock_item", entity_id=item_id, tenant_id=uuid.UUID(betrieb),
+                               action=action, actor_id=None, before={"vin": None}, after=after)
+        session.commit()
+
+    _in_session(engine, seed)
+
+    entries = _history(client, _headers(engine, betrieb), item_id)[1:]
+
+    assert [(e["kind"], e["params"]["supplierIsVatRegistered"], e["params"]["toVin"]) for e in entries] == [
+        ("supplier_vat_status_overridden", False, None),
+        ("vehicle_merged", None, "WVWZZZ1KZAW000009"),
+    ]
