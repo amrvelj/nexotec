@@ -29,6 +29,9 @@ function asAmount(value: string | number): number | '' {
 interface CarPurchaseInPlaceProps {
   /** Leaves the purchase: after a booking, or by «Abbrechen» (asked first when something was typed). */
   onClose: () => void
+  /** Inside an overlay layer (the car page opened from a deal): the layer's close, so its ✕ and Escape ask
+   * «Eingaben verwerfen?» too (ADR-401) before they throw typed entries away. */
+  closeOverlay?: () => void
   /** KAN-446: a pipeline item is bought with its VIN, which puts it on stock. */
   requiresVin?: boolean
   /** KAN-510: the item's configuration. Its VIN prefills the field, and the
@@ -147,6 +150,7 @@ interface CarPurchaseInPlaceProps {
  */
 export function CarPurchaseInPlace({
   onClose,
+  closeOverlay,
   requiresVin = false,
   configurationId = null,
   tradeInVin = null,
@@ -182,6 +186,8 @@ export function CarPurchaseInPlace({
   const [preselectedFor, setPreselectedFor] = useState<string | null>(null)
   // Something the user chose or typed: leaving then asks first (ADR-401). A preselection is not.
   const [supplierChosen, setSupplierChosen] = useState(false)
+  // Unticking or ticking «Lieferant ist MWST-pflichtig» against the contact is a choice too (it is audited).
+  const [vatChosen, setVatChosen] = useState(false)
   useEffect(() => {
     if (preselectedData == null || preselectedFor === preselectedData.id) return
     setPreselectedFor(preselectedData.id)
@@ -289,12 +295,13 @@ export function CarPurchaseInPlace({
 
   const typed =
     supplierChosen ||
+    vatChosen ||
     purchasePrice !== '' ||
     additionalCosts !== '' ||
     purchaseInvoiceRef.trim() !== '' ||
     purchaseDate !== today ||
     (requiresVin && vin.trim() !== (knownVin ?? ''))
-  const discard = useDiscardQuestion(typed)
+  const discard = useDiscardQuestion(typed, closeOverlay)
 
   const submit = async () => {
     if (!missing.guard()) return
@@ -405,7 +412,7 @@ export function CarPurchaseInPlace({
         <Text c="dimmed">{t('stockDetail.purchase.inPlace.partsHint')}</Text>
       </Group>
       <ProcessParts label={t('stockDetail.purchase.inPlace.partsLabel')} parts={parts} />
-      <Paper withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
+      <Paper withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} role="group" aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
             <Stack gap="md">
               {requiresVin && (
                 <TextInput
@@ -467,7 +474,10 @@ export function CarPurchaseInPlace({
                 <Checkbox
                   label={t('stockDetail.purchase.fields.supplierIsVatRegistered')}
                   checked={supplierIsVatRegistered}
-                  onChange={(e) => setSupplierIsVatRegistered(e.currentTarget.checked)}
+                  onChange={(e) => {
+                    setSupplierIsVatRegistered(e.currentTarget.checked)
+                    setVatChosen(true)
+                  }}
                 />
                 {supplier && (
                   <Text size="xs" c="dimmed">

@@ -14,7 +14,7 @@ import { useStockConfigurationEditor } from './useStockConfigurationEditor'
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 
 // KAN-510 (Anto, 2026-11-01: option B, then A) — a pipeline car is bought
-// with the VIN of its configuration. The purchase dialog prefills it; the
+// with the VIN of its configuration. The car page's purchase prefills it; the
 // server refuses another (422 `configuration_vin_differs`), and the refusal
 // says so in the UI language with «Konfiguration bearbeiten», which opens the
 // configuration in the configurator — in its own mode — where a wrong VIN is

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useEffect } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -10,7 +11,10 @@ import { ALL_ENTITLEMENTS, installFakeBackend, type FakeRoute } from '../../../t
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../test/purchaseSupplier'
 import { contact } from '../../../test/fixtures'
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../vehicle/test/configuratorFixtures'
+import { OverlayContent, useOverlay } from '@nexotec/ui-kit'
 import type { StockItemRead } from '../../../api/types'
+import { StockDetailContent } from '../components/stock-detail/StockDetailContent'
+import { stockOpenState } from '../components/stockRowMenu'
 import { StockDetailPage } from './StockDetailPage'
 
 // KAN-1265 PR 10 (ADR-380 (5), ADR-429; Anto, 24.12.2026, rulings v, w, x): «Einkauf erfassen» is
@@ -86,13 +90,23 @@ function install(item: StockItemRead, extra: FakeRoute[] = []) {
   return { posts }
 }
 
-function renderPage() {
+function renderPage(routeState?: unknown) {
   renderWithProviders(
     <Routes>
       <Route path="/stock/:id" element={<StockDetailPage />} />
     </Routes>,
-    { route: `/stock/${ID}` },
+    { route: `/stock/${ID}`, routeState },
   )
+}
+
+// The car page as a deal opens it: a layer of the overlay stack (ADR-059).
+function InOverlay() {
+  const overlay = useOverlay()
+  useEffect(() => {
+    overlay.push({ key: 'stock', content: <OverlayContent><StockDetailContent stockItemId={ID} embedded /></OverlayContent> })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return null
 }
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
@@ -127,7 +141,6 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     expect(screen.getByTestId('car-hero')).toBeInTheDocument()
     expect(document.querySelector('[data-open-points-box]')).toBeNull()
     expect(screen.queryByRole('tablist')).toBeNull()
-    // The page body's one filled button is the bar's.
     expect(region).toHaveTextContent(t('stockDetail.purchase.inPlace.partsHint'))
 
     const tiles = within(screen.getByRole('navigation', { name: t('stockDetail.purchase.inPlace.partsLabel') })).getAllByRole('button')
@@ -279,5 +292,120 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     const reservedAlert = await book()
     expect(reservedAlert).toHaveTextContent(t('stockDetail.purchase.configurationVinDiffers'))
     expect(within(reservedAlert).queryByRole('button', { name: t('stockDetail.configuration.edit') })).toBeNull()
+  })
+
+  it('opens from the Stock list\'s row menu (its router state), once', async () => {
+    install(PIPELINE)
+    renderPage(stockOpenState('recordPurchase'))
+    expect(await screen.findByRole('region', { name: t('stockDetail.purchase.inPlace.title') })).toBeInTheDocument()
+  })
+
+  it('says a missing purchase date at its field, and an early press focuses the first open field, here the price', async () => {
+    const user = userEvent.setup()
+    const { posts } = install({ ...PIPELINE, vin: VIN, vehicleId: 'v-1' })
+    renderPage()
+    await openFromOpenPoint(user)
+    await pickSupplier()
+    const date = screen.getByLabelText((n) => n.startsWith(t('stockDetail.purchase.fields.purchaseDate'))) as HTMLInputElement
+    await user.clear(date)
+    expect(bar()).toHaveTextContent(words('purchasePrice', 'purchaseDate'))
+
+    await user.click(bookButton())
+    expect(screen.getByText(t('stockDetail.purchase.missing.purchaseDate'))).toBeInTheDocument()
+    expect(textbox('stockDetail.purchase.fields.purchasePrice')).toHaveFocus()
+    expect(posts).toHaveLength(0)
+  })
+
+  it('keeps what was typed under the present mode and keeps the price card\'s draft under the purchase', async () => {
+    const user = userEvent.setup()
+    install(PIPELINE)
+    renderPage()
+    const box = (await waitFor(() => {
+      const found = document.querySelector('[data-open-points-box]')
+      expect(found).not.toBeNull()
+      return found
+    })) as HTMLElement
+    await user.click(within(box).getByRole('button', { name: t('stockDetail.openPoints.noPrice.step') }))
+    const priceField = () => screen.getByRole('textbox', { name: (n) => n.startsWith(t('stockDetail.priceInPlace.field')) }) as HTMLInputElement
+    await user.type(priceField(), '25900')
+
+    await openFromOpenPoint(user)
+    expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(t('stockDetail.priceInPlace.field')) })).toBeNull()
+    await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
+
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('stockDetail.present.action')) }))
+    expect(purchase()).toBeNull()
+    await user.click(await screen.findByRole('button', { name: t('stockDetail.present.exit') }))
+    expect(textbox('stockDetail.purchase.fields.purchasePrice').value).toContain("18'000")
+
+    await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
+    await user.click(
+      within(await screen.findByRole('dialog', { name: t('common.discardQuestion.title') })).getByRole('button', {
+        name: t('common.discardQuestion.discard'),
+      }),
+    )
+    await waitFor(() => expect(purchase()).toBeNull())
+    expect(priceField().value).toContain("25'900")
+  })
+
+  it('runs the header\'s «Konfiguration bearbeiten» at the click, over the purchase, and never again once it closes', async () => {
+    const user = userEvent.setup()
+    install({ ...PIPELINE, configurationId: 'cfg-1' }, [
+      {
+        method: 'GET',
+        match: /^\/configurations\/cfg-1$/,
+        handler: () => configurationRead({ source: 'manual', mode: 'record', catalogueVariantId: null, catalogueVariantLabel: null, ...PICKED_CODED_VALUES, vin: VIN }),
+      },
+      ...CODED_REFERENCE_ROUTES,
+    ])
+    renderPage()
+    await openFromOpenPoint(user)
+
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('stockDetail.configuration.edit')) }))
+    await user.click(await screen.findByRole('button', { name: t('common.overlay.close') }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: t('common.overlay.close') })).toBeNull())
+    expect(purchase()).not.toBeNull()
+
+    await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(purchase()).toBeNull())
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('button', { name: t('common.overlay.close') })).toBeNull()
+  })
+
+  it('inside an overlay its ✕ asks «Eingaben verwerfen?» once something was typed (ADR-401)', async () => {
+    const user = userEvent.setup()
+    install(PIPELINE)
+    renderWithProviders(<InOverlay />)
+    await openFromOpenPoint(user)
+    await user.type(textbox('stockDetail.purchase.fields.purchasePrice'), '18000')
+
+    await user.click(screen.getByRole('button', { name: t('common.overlay.close') }))
+    const question = await screen.findByRole('dialog', { name: t('common.discardQuestion.title') })
+    await user.click(within(question).getByRole('button', { name: t('common.discardQuestion.keep') }))
+    expect(textbox('stockDetail.purchase.fields.purchasePrice').value).toContain("18'000")
+
+    await user.click(screen.getByRole('button', { name: t('common.overlay.close') }))
+    await user.click(
+      within(await screen.findByRole('dialog', { name: t('common.discardQuestion.title') })).getByRole('button', {
+        name: t('common.discardQuestion.discard'),
+      }),
+    )
+    await waitFor(() => expect(purchase()).toBeNull())
+    expect(screen.queryByRole('button', { name: t('common.overlay.close') })).toBeNull()
+  })
+
+  it('a tick against the preselected seller\'s VAT status is typed too: «Abbrechen» asks first', async () => {
+    const user = userEvent.setup()
+    install({ ...PIPELINE, orderedFromContactId: 'c-amag' } as StockItemRead, [
+      { method: 'GET', match: /^\/contacts\/c-amag$/, handler: () => ({ ...contact({ id: 'c-amag', contactNumber: 'K-1' }), contactType: 'business', companyName: 'AMAG Import AG' }) },
+    ])
+    renderPage()
+    await openFromOpenPoint(user)
+    await waitFor(() => expect(screen.getByTestId('purchase-supplier').textContent).toContain('AMAG Import AG'))
+    await user.click(screen.getByRole('checkbox', { name: t('stockDetail.purchase.fields.supplierIsVatRegistered') }))
+    await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
+    expect(await screen.findByRole('dialog', { name: t('common.discardQuestion.title') })).toBeInTheDocument()
   })
 })

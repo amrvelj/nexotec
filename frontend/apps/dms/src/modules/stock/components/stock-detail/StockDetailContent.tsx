@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Loader } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, DetailTabs, typography, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
+import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
@@ -176,6 +176,13 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     if (!item || !canBookPurchase || purchaseBooked(item) || item.leftStockAt != null) return
     setPurchaseOpen(true)
   }
+  // A car bought or gone from stock meanwhile (another session) closes the purchase for good: a later
+  // storno does not bring it back unasked.
+  const purchaseGone = itemQuery.data != null && (purchaseBooked(itemQuery.data) || itemQuery.data.leftStockAt != null)
+  useEffect(() => {
+    if (purchaseGone) setPurchaseOpen(false)
+  }, [purchaseGone])
+  const overlay = useOverlay()
   // KAN-510: beside the purchase's VIN refusal, the car's configuration opens for its correction.
   const editConfiguration = useStockConfigurationEditor(itemQuery.data, canCorrectVin)
 
@@ -409,6 +416,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
         <div hidden={presenting}>
           <CarPurchaseInPlace
             onClose={() => setPurchaseOpen(false)}
+            closeOverlay={embedded ? overlay.pop : undefined}
             // KAN-146: a stornoed car is back in pipeline with its VIN and is
             // bought again under it — the purchase asks for none.
             requiresVin={item.lifecycleStatus === 'pipeline' && item.vin == null}
@@ -469,24 +477,28 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
       {!purchasing && <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />}
 
-      {activeTab === 'details' && !purchasing && (
-        <DetailsTab
-          item={item}
-          locale={locale}
-          onSaveField={saveField}
-          onReload={reload}
-          canEditStockItem={canWriteStockItems}
-          canRecordPurchase={canBookPurchase}
-          marginFiguresShown={marginFiguresShown}
-          canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
-          canEditConfiguration={canWriteConfigurations}
-          canCorrectVin={canCorrectVin}
-          canReloadCatalogueDetails={canReloadCatalogueDetails}
-          onStartPurchase={openPurchase}
-          onPurchaseStornoed={purchaseStornoed}
-          requestedAction={detailsAction}
-          onRequestedActionHandled={() => setDetailsAction(null)}
-        />
+      {/* Hidden, not unmounted, while purchasing: a header action that runs on this tab («Konfiguration
+          bearbeiten», «Konfiguration zuordnen») runs at the click, over the purchase, never later. */}
+      {activeTab === 'details' && (
+        <div hidden={purchasing}>
+          <DetailsTab
+            item={item}
+            locale={locale}
+            onSaveField={saveField}
+            onReload={reload}
+            canEditStockItem={canWriteStockItems}
+            canRecordPurchase={canBookPurchase}
+            marginFiguresShown={marginFiguresShown}
+            canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
+            canEditConfiguration={canWriteConfigurations}
+            canCorrectVin={canCorrectVin}
+            canReloadCatalogueDetails={canReloadCatalogueDetails}
+            onStartPurchase={openPurchase}
+            onPurchaseStornoed={purchaseStornoed}
+            requestedAction={detailsAction}
+            onRequestedActionHandled={() => setDetailsAction(null)}
+          />
+        </div>
       )}
       {/* KAN-1265 PR 7: the «Verlauf», the Details tab's last block — also for a car that left stock,
           never under the present overlay. */}

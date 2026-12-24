@@ -145,12 +145,12 @@
         "purchaseOpen": "Fournisseur, prix, date"
       },
       "book": "Comptabiliser l'achat",
-      "stillOpen": "Encore ouvert : {{fields}}.",
+      "stillOpen": "Encore à saisir : {{fields}}.",
       "missing": "Il manque encore : {{fields}}.",
       "ready": "Tout est là. Vous pouvez comptabiliser l'achat.",
       "open": {
-        "vin": "NIV",
-        "vinInvalid": "NIV valide",
+        "vin": "VIN",
+        "vinInvalid": "VIN valide",
         "supplier": "fournisseur",
         "purchasePrice": "prix d'achat",
         "purchasePriceInvalid": "prix d'achat supérieur à zéro",

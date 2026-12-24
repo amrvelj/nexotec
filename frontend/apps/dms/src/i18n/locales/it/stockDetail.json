@@ -77,7 +77,7 @@
       "additionalCostsHint": "Dogana, trasporto e altri costi di acquisizione del veicolo. Vengono registrati nel registro veicolo come «Costi di trasporto» e rientrano nel prezzo di costo per il margine.",
       "purchasePriceExclVat": "Prezzo di acquisto IVA esclusa",
       "purchasePriceInvoiceExclVat": "Prezzo di acquisto da fattura, IVA esclusa",
-      "purchasePriceNoVatSeller": "Prezzo di acquisto (venditore non assoggettato all'IVA)",
+      "purchasePriceNoVatSeller": "Prezzo di acquisto (venditore non soggetto a IVA)",
       "tradeInPriceExclVat": "Prezzo di permuta IVA esclusa",
       "tradeInPrice": "Prezzo di permuta"
     },
@@ -145,7 +145,7 @@
         "purchaseOpen": "Fornitore, prezzo, data"
       },
       "book": "Contabilizza acquisto",
-      "stillOpen": "Ancora aperto: {{fields}}.",
+      "stillOpen": "Ancora da completare: {{fields}}.",
       "missing": "Manca ancora: {{fields}}.",
       "ready": "Tutto pronto. Può contabilizzare l'acquisto.",
       "open": {
