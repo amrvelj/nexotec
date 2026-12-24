@@ -13,7 +13,7 @@ import { SalesDocumentsSection } from '../modules/sales/components/SalesDocument
 import { ValuationCreateDialog } from '../modules/valuation/components/ValuationCreateDialog'
 import { DetailsTab } from '../modules/stock/components/stock-detail/DetailsTab'
 import { DmsShell } from '../layout/DmsShell'
-import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPage'
+import { VehiclesListPage } from '../modules/vehicle/pages/VehiclesListPage'
 import { StockListPage } from '../modules/stock/pages/StockListPage'
 
 // KAN-364 — four kit components merged English defaults under optional
@@ -80,14 +80,18 @@ const STOCK_PAGE = {
   nextCursor: null, total: 1, totalIsEstimate: false,
 } as unknown as StockItemPage
 
-const VALUATION_PAGE = {
-  items: [{
-    id: 'val-3640', valuationNumber: 'B-003640', status: 'valid', source: 'manual', hasSignedContract: false,
-    contactId: null, contactLabel: null, vehicleId: null, vehicleMake: 'VW', vehicleModel: 'Golf', vehicleTrim: null,
-    vehicleVin: null, finalOffer: '12000.00', deductions: [], version: 1, validFrom: '2026-10-01',
-    validUntil: '2026-10-31', createdAt: NOW, updatedAt: NOW,
-  }],
-  nextCursor: null, total: 1, totalIsEstimate: false,
+const VEHICLE_SEARCH = {
+  resolved: null,
+  pickerCandidates: [],
+  filtered: {
+    items: [{
+      id: '00000000-0000-7000-8000-000000003640', vehicleNumber: 'F-003640', vin: 'WVWZZZ1KZ00003640', stammnummer: null,
+      typeApprovalNumber: null, firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified',
+      vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    }],
+    nextCursor: null, total: 1, totalIsEstimate: false,
+  },
 }
 
 describe('kit components speak the UI language on the app\'s screens (KAN-364)', () => {
@@ -125,14 +129,16 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
 
   // KAN-1205: the old views-and-filters control left the stock list; it still serves Sales,
   // Valuations, the workshop orders, Contacts and Parts until UIR-03/04, so its French is held here.
-  it('French UI: the Valuations list\'s views-and-filters panel and its filter builder show their labels in French', async () => {
+  // KAN-1207: on the vehicle register, which keeps the old views-and-filters control until its UIR-04
+  // PR (the stock, contact, Sales and valuations lists are on the toolbar line).
+  it('French UI: the vehicle register\'s views-and-filters panel and its filter builder show their labels in French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/valuations$/, handler: () => VALUATION_PAGE }])
-    renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
-    await screen.findByText('B-003640')
+    installFakeBackend([{ match: /^\/vehicle-mdm\/search$/, handler: () => VEHICLE_SEARCH }])
+    renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
+    await screen.findByText('F-003640')
 
-    await user.click(screen.getByRole('button', { name: /Toutes les évaluations/ }))
+    await user.click(screen.getByRole('button', { name: /Tous les véhicules/ }))
     expect(await screen.findByText('Vues')).toBeInTheDocument()
     expect(screen.getByText('Gérer les filtres')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' })).toBeInTheDocument()
@@ -143,7 +149,7 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     expect(screen.getByRole('button', { name: 'Enregistrer la vue' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Nouveau filtre…' }))
-    await user.selectOptions(screen.getAllByRole('combobox')[0], 'status')
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'vehicleStatus')
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'est' }).length).toBeGreaterThan(0)
