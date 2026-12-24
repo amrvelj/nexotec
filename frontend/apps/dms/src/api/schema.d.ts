@@ -21355,9 +21355,14 @@ export interface components {
             supplierIsVatRegistered?: boolean | null;
             /**
              * Supplierlabel
-             * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; `order_recorded`, `order_supplier_changed`: the contact the order names after it, the same way. Null without one, or for a contact Contact no longer has.
+             * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; null without one, or for a contact Contact no longer has. `order_recorded`, `order_supplier_changed`: the contact the order names after it, as Contact names it now, else as the row kept its name; null only when the order names none.
              */
             supplierLabel?: string | null;
+            /**
+             * Supplierremoved
+             * @description `order_supplier_changed`: true when the order names no contact after it (cleared).
+             */
+            supplierRemoved?: boolean | null;
             /** @description `condition_changed`: after. */
             toCondition?: components["schemas"]["StockItemCondition"] | null;
             /**

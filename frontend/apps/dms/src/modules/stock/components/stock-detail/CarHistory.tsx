@@ -27,15 +27,25 @@ function sentence(t: Translate, entry: StockItemHistoryEntryRead, head: string, 
 }
 
 /**
- * KAN-1265 PR 9a (Anto, 24.12.2026): a change of one of the order's fields — `set` when it was empty
- * before, `removed` when it is empty after, else `changed`. A value the server cannot name (a
- * supplier Contact no longer has) counts as none: «statt …» goes, and a supplier named on neither side
- * reads «Lieferant entfernt». (A date row always has a side: its writer records only a change.)
+ * KAN-1265 PR 9a (Anto, 24.12.2026): a change of one of the order's dates — `set` when it was empty
+ * before, `removed` when it is empty after, else `changed`. (A date row always has a side: its writer
+ * records only a change.)
  */
-function orderChange(t: Translate, key: 'supplier' | 'date' | 'delivery', from: string | null, to: string | null): string {
+function orderChange(t: Translate, key: 'date' | 'delivery', from: string | null, to: string | null): string {
   if (to !== null) return t(from !== null ? `${K}.order.${key}.changed` : `${K}.order.${key}.set`, { from, to })
-  if (from === null && key === 'supplier') return t(`${K}.order.supplier.removedUnnamed`)
   return t(`${K}.order.${key}.removed`, { from: from ?? '—' })
+}
+
+/**
+ * The supplier: removed only when the server says the order names none after it (`supplierRemoved`),
+ * never because a name is missing — the server sends the name the row kept when Contact has none now.
+ * An old name it cannot send drops «statt …»; a removal naming nobody reads «Lieferant entfernt».
+ */
+function orderSupplierChange(t: Translate, p: StockItemHistoryEntryRead['params']): string {
+  const from = p.fromSupplierLabel ?? null
+  if (p.supplierRemoved) return from !== null ? t(`${K}.order.supplier.removed`, { from }) : t(`${K}.order.supplier.removedUnnamed`)
+  const to = p.supplierLabel ?? '—'
+  return t(from !== null ? `${K}.order.supplier.changed` : `${K}.order.supplier.set`, { from, to })
 }
 
 /** KAN-1265 PR 7: an entry in the user's language. The server sends what happened and its facts. */
@@ -163,7 +173,7 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
       return sentence(t, entry, t(`${K}.order.recorded.head`), [where, delivery])
     }
     case 'order_supplier_changed':
-      return sentence(t, entry, orderChange(t, 'supplier', p.fromSupplierLabel ?? null, p.supplierLabel ?? null))
+      return sentence(t, entry, orderSupplierChange(t, p))
     case 'order_date_changed':
       return sentence(
         t,

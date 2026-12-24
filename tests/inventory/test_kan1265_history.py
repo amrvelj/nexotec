@@ -669,7 +669,7 @@ def test_the_order_entries_carry_their_facts_before_and_after_and_the_user(clien
     assert (entry["actorId"], entry["actorLabel"]) == (str(peter), "Peter Keller")
 
 
-def test_an_order_names_its_supplier_as_contact_names_it_now_and_none_it_no_longer_has(client, engine):
+def test_an_order_names_its_supplier_as_contact_names_it_now_else_as_the_row_kept_it(client, engine):
     betrieb = _garage(client, engine)
     headers = _headers(engine, betrieb)
     item_id = _car(engine, betrieb, actor_id=None)
@@ -692,11 +692,11 @@ def test_an_order_names_its_supplier_as_contact_names_it_now_and_none_it_no_long
 
     _in_session(engine, naming_a_contact_contact_no_longer_has)
 
-    # The rows' own copies of the names are never read.
+    # The live name wins where Contact has one; a contact it no longer has reads as the row kept it.
     assert [(kind, to, before) for kind, to, before, *_ in _order_entries(client, headers, item_id)] == [
         ("order_recorded", "Marco Amag-Huber", None),
         ("order_supplier_changed", "Emil Frey", "Marco Amag-Huber"),
-        ("order_supplier_changed", "Emil Frey", None),
+        ("order_supplier_changed", "Emil Frey", "Alt AG"),
     ]
 
 
@@ -715,4 +715,31 @@ def test_a_reader_without_prices_sees_the_order_entries_whole(client, engine):
 
     assert _order_entries(client, _headers(engine, betrieb, F), item_id) == [
         ("order_recorded", "Marco Amag", None, "2026-11-03", None, "2027-01-25", None),
+    ]
+
+
+def test_a_new_supplier_named_by_nobody_since_still_reads_as_the_order_named_it_and_only_a_clear_as_removed(
+    client, engine
+):
+    """Coordinator's ruling (technical, KAN-1265 PR 9a-1): an order row keeps the names as they stood;
+    the Verlauf sends the live name when Contact resolves the contact, else the stored one, and says a
+    supplier was removed only when the order named none after it — never because a name is missing."""
+
+    betrieb = _garage(client, engine)
+    other = _garage(client, engine, name="Garage Anders AG")
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, actor_id=None)
+    amag = _contact(engine, betrieb, "Marco Amag")
+    emil = _contact(engine, betrieb, "Emil Frey")
+    _order(client, headers, item_id, {"orderedFromContactId": str(amag)})
+    _order(client, headers, item_id, {"orderedFromContactId": str(emil)})
+    _order(client, headers, item_id, {"orderedFromContactId": None})
+    # Merged into a contact outside the group: the chain names nobody here.
+    _merge(engine, emil, into=_contact(engine, other, "Hans Fremd"))
+
+    entries = [e for e in _history(client, headers, item_id) if e["kind"] == "order_supplier_changed"]
+
+    assert [(e["params"]["supplierLabel"], e["params"]["fromSupplierLabel"], e["params"]["supplierRemoved"]) for e in entries] == [
+        ("Emil Frey", "Marco Amag", False),
+        (None, "Emil Frey", True),
     ]

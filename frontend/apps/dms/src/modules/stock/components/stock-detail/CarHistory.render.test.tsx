@@ -568,7 +568,7 @@ describe('CarHistory — read again after the Publikation tab\'s other writes (K
 describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
   const ORDER = [
     entry('o-1', '2026-11-03T09:00:00Z', 'order_recorded', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG', orderDate: '2026-11-03', expectedDelivery: '2026-12-21' }),
-    entry('o-2', '2026-11-04T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { supplierLabel: 'Emil Frey AG', fromSupplierLabel: 'AMAG Import AG' }),
+    entry('o-2', '2026-11-04T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { supplierLabel: 'Emil Frey AG', fromSupplierLabel: 'AMAG Import AG', supplierRemoved: false }),
     entry('o-3', '2026-11-05T09:00:00Z', 'order_date_changed', 'u-peter', 'Peter Keller', { orderDate: '2026-11-04', fromOrderDate: '2026-11-03' }),
     entry('o-4', '2026-11-06T09:00:00Z', 'order_delivery_changed', 'u-peter', 'Peter Keller', { expectedDelivery: '2027-01-25', fromExpectedDelivery: '2026-12-21' }),
   ]
@@ -638,16 +638,18 @@ describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
     ])
   })
 
-  it('says a field filled later is set and a cleared one removed; a supplier Contact no longer names drops «statt»', async () => {
+  it('says a field filled later is set and a cleared one removed — a supplier removed only when the server says so; a missing old name drops «statt»', async () => {
     expect(
       await sentences([
-        entry('o-1', '2026-11-03T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG' }),
+        entry('o-1', '2026-11-03T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG', supplierRemoved: false }),
         entry('o-2', '2026-11-04T09:00:00Z', 'order_date_changed', 'u-peter', 'Peter Keller', { orderDate: '2026-11-03' }),
         entry('o-3', '2026-11-05T09:00:00Z', 'order_delivery_changed', 'u-peter', 'Peter Keller', { expectedDelivery: '2027-02-08' }),
-        entry('o-4', '2026-11-06T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { fromSupplierLabel: 'AMAG Import AG' }),
+        entry('o-4', '2026-11-06T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { fromSupplierLabel: 'AMAG Import AG', supplierRemoved: true }),
         entry('o-5', '2026-11-06T09:00:00Z', 'order_date_changed', 'u-peter', 'Peter Keller', { fromOrderDate: '2026-11-03' }),
         entry('o-6', '2026-11-06T09:00:00Z', 'order_delivery_changed', 'u-peter', 'Peter Keller', { fromExpectedDelivery: '2027-02-08' }),
-        entry('o-7', '2026-11-07T09:00:00Z', 'order_supplier_changed', null, null, {}),
+        entry('o-7', '2026-11-07T09:00:00Z', 'order_supplier_changed', null, null, { supplierRemoved: true }),
+        // Not cleared: a change is never worded as a removal, whatever name is missing.
+        entry('o-8', '2026-11-08T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { fromSupplierLabel: 'AMAG Import AG', supplierRemoved: false }),
       ]),
     ).toEqual([
       'Bestellt bei AMAG Import AG (Peter Keller)',
@@ -657,6 +659,7 @@ describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
       'Bestelldatum 03.11.2026 entfernt (Peter Keller)',
       'Liefertermin KW 6/2027 entfernt (Peter Keller)',
       'Lieferant entfernt (System)',
+      'Bestellt bei — statt AMAG Import AG (Peter Keller)',
     ])
   })
 })
