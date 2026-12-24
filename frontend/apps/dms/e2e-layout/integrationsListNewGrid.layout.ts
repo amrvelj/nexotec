@@ -17,12 +17,12 @@ const CONNECTIONS = [
 
 async function serve(page: Page) {
   await serveStaffSession(page)
-  // Registered after the session's: answered first. A one-row read is the «Alle» tab's count.
+  // Registered after the session's: answered first. A one-row read is the «Alle» tab's count; a search reads
+  // the one connection it matches, so «Alle 3» stays above the searched grid's «1 von 1».
   await page.route('**/v1/integrations/connections?**', (route) => {
-    const countRead = new URL(route.request().url()).searchParams.get('limit') === '1'
-    return route.fulfill({
-      json: { items: countRead ? CONNECTIONS.slice(0, 1) : CONNECTIONS, nextCursor: null, total: countRead ? 37 : CONNECTIONS.length, totalIsEstimate: false },
-    })
+    const params = new URL(route.request().url()).searchParams
+    const rows = params.get('limit') === '1' ? CONNECTIONS.slice(0, 1) : params.get('q') ? CONNECTIONS.slice(1, 2) : CONNECTIONS
+    return route.fulfill({ json: { items: rows, nextCursor: null, total: params.get('q') ? 1 : CONNECTIONS.length, totalIsEstimate: false } })
   })
   await page.route('**/v1/integrations/providers', (route) => route.fulfill({ json: { items: [] } }))
 }
@@ -37,11 +37,23 @@ for (const width of [1440, 1600]) {
     await serve(page)
     await page.goto('/platform/providers')
     await expect(page.getByText('auto-i-dat Garage Nord').first()).toBeVisible()
-    await expect(page.getByRole('button', { name: /^Alle, 37/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /^Alle, 3/ })).toBeVisible()
     await expect(page.locator('[data-views-trigger-label]')).toHaveCount(0)
     const tab = (await page.locator('[data-view-tab="all"]').boundingBox())!
     const search = (await page.locator('[data-grid-toolbar] input').first().boundingBox())!
     expect(search.y).toBeLessThan(tab.y + tab.height)
+    await page.locator('[data-grid-toolbar] input').first().blur()
     await shot(page, `kan1207-integrations-${width}`)
   })
 }
+
+test('/platform/providers: a search narrows the grid, «Alle» keeps counting every connection', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serve(page)
+  await page.goto('/platform/providers?connectionsQ=AutoScout')
+  await expect(page.getByText('AutoScout24 Inserate').first()).toBeVisible()
+  await expect(page.getByText('auto-i-dat Garage Nord')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Alle, 3/ })).toBeVisible()
+  await page.locator('[data-grid-toolbar] input').first().blur()
+  await shot(page, 'kan1207-integrations-search-1600')
+})
