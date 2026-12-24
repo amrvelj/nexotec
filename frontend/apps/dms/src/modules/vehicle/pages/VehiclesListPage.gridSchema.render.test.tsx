@@ -5,7 +5,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { installFakeBackend, type FakeBackend, type FakeRoute } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { formatKilometres } from '../../../utils/format'
@@ -56,6 +56,9 @@ const BARE: VehicleListItem = {
 function page(items: VehicleListItem[]): VehicleSearchResult {
   return { resolved: null, pickerCandidates: [], filtered: { items, nextCursor: null, total: items.length, totalIsEstimate: false } }
 }
+
+/** The grid's own reads: the «Alle» tab's count is a one-row read (KAN-1207). */
+const listCalls = (backend: FakeBackend) => backend.callsTo(SEARCH, 'GET').filter((c) => c.params.get('limit') !== '1')
 
 const searchRoute = (items: VehicleListItem[] = [CAR]): FakeRoute => ({ method: 'GET', match: SEARCH, handler: () => page(items) })
 
@@ -148,7 +151,7 @@ describe('Vehicles grid — the served schema is the column registry (KAN-461 PR
 describe('Vehicles grid — filters are the schema\'s, sent as filter=field:op:value (KAN-461 PR-3)', () => {
   const filtersRoute = (predicates: object[]) => `/vehicles?filters=${encodeURIComponent(JSON.stringify(predicates))}`
 
-  it('a filter chosen in the builder is sent to /vehicle-mdm/search and kept in the URL', async () => {
+  it('a filter chosen from «Filter» is sent to /vehicle-mdm/search, kept in the URL and counted (KAN-1207)', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([searchRoute()])
     renderWithProviders(
@@ -160,27 +163,20 @@ describe('Vehicles grid — filters are the schema\'s, sent as filter=field:op:v
     )
     await screen.findByText('F-000001')
 
-    await user.click(screen.getByRole('button', { name: new RegExp(tr('vehiclesList.allVehiclesView')) }))
-    await user.click(await screen.findByRole('button', { name: tr('common.filterBuilder.addFilter') }))
-    const field = screen.getAllByRole('combobox')[0]
+    await user.click(screen.getByRole('button', { name: tr('common.gridToolbar.filter') }))
+    const fields = await screen.findByRole('group', { name: tr('common.gridFilter.filterBy') })
     // Every schema field is offered, the plate among them (KAN-1168).
-    expect(within(field).getAllByRole('option').map((o) => o.textContent)).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)))
-    await user.selectOptions(field, tr('vehiclesList.columns.identifierKind'))
-    const [, condition, value] = screen.getAllByRole('combobox')
-    expect(within(condition).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      tr('common.filterBuilder.conditions.is'),
-      tr('common.filterBuilder.conditions.isNot'),
-    ])
-    expect(within(value).getAllByRole('option').map((o) => o.textContent)).toEqual(
-      expect.arrayContaining([tr('vehiclesList.identifierKind.vin'), tr('vehiclesList.identifierKind.chassis_number')]),
-    )
-    await user.selectOptions(value, tr('vehiclesList.identifierKind.chassis_number'))
-    await user.click(screen.getByRole('button', { name: tr('common.save') }))
+    expect(within(fields).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)))
+    await user.click(within(fields).getByRole('button', { name: tr('vehiclesList.columns.identifierKind') }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByLabelText(tr('vehiclesList.identifierKind.vin'))).toBeInTheDocument()
+    await user.click(within(dialog).getByLabelText(tr('vehiclesList.identifierKind.chassis_number')))
 
     await waitFor(() =>
-      expect(backend.callsTo(SEARCH, 'GET').at(-1)?.params.getAll('filter')).toEqual(['identifierKind:is:chassis_number']),
+      expect(listCalls(backend).at(-1)?.params.getAll('filter')).toEqual(['identifierKind:in:chassis_number']),
     )
     expect(screen.getByTestId('location-search').textContent).toContain('filters=')
+    expect(await screen.findByRole('button', { name: i18n.t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
   })
 
   it('a link\'s predicates are each sent as one filter parameter', async () => {
@@ -218,7 +214,9 @@ describe('Vehicles grid — filters are the schema\'s, sent as filter=field:op:v
     const calls = backend.callsTo(SEARCH, 'GET')
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every((c) => c.params.getAll('filter').length === 0)).toBe(true)
-    expect(screen.getByRole('button', { name: new RegExp(tr('vehiclesList.allVehiclesView')) }).textContent).not.toMatch(/\d/)
+    // Nothing set: «Filter» carries no count, and «Alle» is the current tab.
+    expect(screen.getByRole('button', { name: tr('common.gridToolbar.filter') })).toBeInTheDocument()
+    expect(document.querySelector('[data-view-tab="all"]')?.getAttribute('aria-pressed')).toBe('true')
   })
 
   it('the grid under a resolved identifier keeps the user\'s filters', async () => {
@@ -238,7 +236,7 @@ describe('Vehicles grid — filters are the schema\'s, sent as filter=field:op:v
 
     await screen.findByText(tr('vehiclesList.resolved.title'))
     await waitFor(() => {
-      const unfiltered = backend.callsTo(SEARCH, 'GET').filter((c) => c.params.get('q') === '')
+      const unfiltered = listCalls(backend).filter((c) => c.params.get('q') === '')
       expect(unfiltered.length).toBeGreaterThan(0)
       expect(unfiltered.every((c) => c.params.getAll('filter').join() === 'make:contains:Alfa')).toBe(true)
     })

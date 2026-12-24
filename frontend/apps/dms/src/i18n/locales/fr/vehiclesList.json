@@ -3,7 +3,9 @@
   "newVehicle": "Nouveau véhicule",
   "searchPlaceholder": "Rechercher n° de châssis, n° de véhicule, numéro souche, plaque, marque ou modèle…",
   "loadError": "Échec du chargement des véhicules.",
-  "allVehiclesView": "Tous les véhicules",
+  "views": {
+    "all": "Tous"
+  },
   "columns": {
     "vehicleNumber": "N° véhicule",
     "plate": "Plaque",

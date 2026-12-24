@@ -10,20 +10,19 @@ import { StockListPage } from '../modules/stock/pages/StockListPage'
 import { SalesListPage } from '../modules/sales/pages/SalesListPage'
 import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPage'
 import { CatalogueBrowsePage } from '../modules/vehicle/pages/CatalogueBrowsePage'
-import { VehiclesListPage } from '../modules/vehicle/pages/VehiclesListPage'
+import { UsersListPage } from './UsersListPage'
 
-const VEHICLE_SEARCH = {
-  resolved: null,
-  pickerCandidates: [],
-  filtered: {
-    items: [{
-      id: '00000000-0000-7000-8000-000000000361', vehicleNumber: 'F-000361', vin: 'WVWZZZ1KZ00000361', stammnummer: null,
-      typeApprovalNumber: null, firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified',
-      vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
-      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-    }],
-    nextCursor: null, total: 1, totalIsEstimate: false,
-  },
+// The users list, which keeps the old views-and-filters panel and action bar until its UIR-04 PR (KAN-1207).
+const ADMIN_USERS = {
+  items: [{
+    id: 'u-1', firstName: 'Anna', lastName: 'Meier', email: 'anna@example.ch', phone: null, directDial: null, jobTitle: null,
+    department: null, employeeNumber: null, lineManagerId: null, lineManagerName: null, otherDealershipNames: [],
+    role: null, accessRoles: ['sales'], isDealerManager: true, status: 'active', validFrom: null, validTo: null,
+    invitedAt: '2026-01-01T00:00:00Z', lastLoginAt: '2026-10-18T08:30:00Z', deactivatedAt: null, deactivationReason: null,
+    hasSignatureImage: false, correspondenceLanguage: null, signatureBlock: null, invitationExpiresAt: null,
+    primaryLocationId: null, additionalLocationIds: [], version: 1,
+  }],
+  nextCursor: null,
 }
 
 // KAN-361 — Stock, Sales, Valuations and Catalogue passed
@@ -170,14 +169,17 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
 })
 
 describe('The Columns panel speaks the UI language (KAN-362)', () => {
-  // On the vehicle register, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the stock,
-  // contact, Sales and valuations lists' chooser is in «Affichage», French in kitLabels.render.test.tsx).
+  // On the users list, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the lists on
+  // the toolbar line have their chooser in «Affichage», French in kitLabels.render.test.tsx).
   it('French UI: trigger, search, reset, pin and move controls are French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/vehicle-mdm\/search$/, handler: () => VEHICLE_SEARCH }])
-    renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
-    await screen.findByText('F-000361')
+    installFakeBackend([
+      { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => ADMIN_USERS },
+      { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
+    ])
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    await screen.findByText('anna@example.ch')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
     expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
@@ -185,7 +187,7 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
-    const number = i18n.t('vehiclesList.columns.vehicleNumber')
+    const number = i18n.t('usersAdmin.columns.status')
     expect(screen.getByRole('button', { name: `Descendre ${number}` })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pin column$|^Move .* (up|down)$|Reset to default/ })).toBeNull()
     expect(screen.queryByPlaceholderText('Find a column…')).toBeNull()
