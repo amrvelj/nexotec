@@ -35,13 +35,14 @@ from app.inventory.schemas.stock_item import (
     StockItemConfigurationAttach,
     StockItemCreateRequest,
     StockItemMarginRead,
+    StockItemOrderUpdate,
     StockItemPage,
     StockItemRead,
     StockItemUpdate,
     StockItemVinCorrectionRequest,
 )
 from app.inventory.services import purchase as purchase_service
-from app.inventory.services import stock_holding, stock_item_condition, stock_list
+from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import car_margin_at
 from app.inventory.services.stock_grid import (
@@ -438,6 +439,32 @@ def record_purchase(
     item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
     check_version(item.version, if_match, entity_name="StockItem")
     item = purchase_service.record_purchase(db, item=item, data=body, actor_id=principal.user_id)
+    return _stock_item_read(db, item, group_id=principal.group_id)
+
+
+@router.patch(
+    "/inventory/stock-items/{stock_item_id}/order",
+    response_model=StockItemRead,
+    description=(
+        "KAN-1265 PR 9a «Bestellung erfassen»: the dealer's order of a car not yet bought — `orderedFromContactId` "
+        "(«Bestellt bei»), `orderDate`, `expectedDelivery`. A field left out is kept, an explicit null clears it; a "
+        "save that changes nothing steps no version. Audited on the car (its «Verlauf»). 409 `order_purchase_booked` "
+        "(the purchase is booked), `order_trade_in` (a trade-in is not ordered); 422 `supplier_contact_unknown`, "
+        "`supplier_contact_merged` (`details.field` `orderedFromContactId`). No supplier role is needed."
+    ),
+)
+def record_order(
+    stock_item_id: uuid.UUID,
+    body: StockItemOrderUpdate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("stock_acquisition")),
+    db: Session = Depends(get_db),
+):
+    if "ordered_from_contact_id" in body.model_fields_set:
+        lock_supplier_contact(db, body.ordered_from_contact_id)  # as the booking: before the item's row lock
+    item = stock_item_service.get_stock_item_for_update_or_404(db, principal.tenant_id, stock_item_id)
+    check_version(item.version, if_match, entity_name="StockItem")
+    item = stock_order.record_order(db, item=item, data=body, actor_id=principal.user_id)
     return _stock_item_read(db, item, group_id=principal.group_id)
 
 

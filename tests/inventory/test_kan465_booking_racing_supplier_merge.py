@@ -96,7 +96,7 @@ def _pause(monkeypatch, module, name: str, thread: str):
 
 def test_a_booking_in_flight_during_the_merge_is_moved_to_the_survivor(_postgres, engine, db_session, monkeypatch):
     dealership, duplicate, survivor, item_id = _setup(db_session)
-    reached, release = _pause(monkeypatch, purchase_service, "_supplier_or_422", "booking")
+    reached, release = _pause(monkeypatch, purchase_service, "supplier_contact_or_422", "booking")
     factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     errors: list[Exception] = []
 
