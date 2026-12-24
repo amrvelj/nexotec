@@ -46,6 +46,7 @@ async function serveStock(page: Page) {
     const items = ROWS.filter((r) =>
       filters.every((f) =>
         f === 'lifecycleStatus:isNot:pipeline' ? r.lifecycleStatus !== 'pipeline'
+          : f === 'effectivePrice:greaterThan:0' ? r.effectivePrice !== null && Number(r.effectivePrice) > 0
           : f === 'effectivePrice:isEmpty' ? r.effectivePrice === null
             : f === 'purchaseDate:isEmpty' ? r.purchaseDate === null
               : f === 'daysInStock:atLeast:121' ? (r.daysInStock ?? 0) >= 121
@@ -161,8 +162,10 @@ test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page
 
   await page.getByRole('button', { name: 'Kundenansicht', exact: true }).click()
   await expect(page.getByText('Kundenansicht: Die Liste zeigt nur Fahrzeuge im Verkauf')).toBeVisible()
-  await expect(page.getByText('S-000010')).toHaveCount(0)
-  await expect(page.getByText('auf Anfrage')).toBeVisible()
+  // KAN-1363 (Anto, option C): the ordered car with a price is listed, a car without a price is not.
+  await expect(page.getByText('S-000010')).toBeVisible()
+  await expect(page.getByText('auf Anfrage')).toHaveCount(0)
+  for (const row of ROWS.filter((r) => r.effectivePrice === null)) await expect(page.getByText(row.stockNumber, { exact: true })).toHaveCount(0)
   expect(await cutValues(page)).toEqual([])
   await shot(page, 'kan1205-stock-list-kundenansicht-1600')
 })
