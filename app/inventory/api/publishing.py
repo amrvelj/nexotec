@@ -183,7 +183,7 @@ def add_media(
     db: Session = Depends(get_db),
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
-    media = publishing_service.add_media(db, item=item, url=body.url)
+    media = publishing_service.add_media(db, item=item, url=body.url, actor_id=principal.user_id)
     return MediaRead.model_validate(media, from_attributes=True)
 
 
@@ -195,7 +195,9 @@ def reorder_media(
     db: Session = Depends(get_db),
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
-    media = publishing_service.reorder_media(db, item=item, ordered_media_ids=body.ordered_media_ids)
+    media = publishing_service.reorder_media(
+        db, item=item, ordered_media_ids=body.ordered_media_ids, actor_id=principal.user_id
+    )
     return [MediaRead.model_validate(m, from_attributes=True) for m in media]
 
 
@@ -207,7 +209,7 @@ def remove_media(
     db: Session = Depends(get_db),
 ):
     item = stock_item_service.get_stock_item_or_404(db, principal.tenant_id, stock_item_id)
-    publishing_service.remove_media(db, item=item, media_id=media_id)
+    publishing_service.remove_media(db, item=item, media_id=media_id, actor_id=principal.user_id)
 
 
 # --- The Betrieb's own website (KAN-225, D-A-26) ------------------------------------------------

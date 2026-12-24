@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import type { StockItemRead } from '../../../../api/types'
+import { stockItemHistoryChanged } from './stockItemWritten'
 
 /**
  * KAN-1265 PR 6 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
@@ -28,7 +29,7 @@ export function useNotForListing(item: StockItemRead) {
     try {
       queryClient.setQueryData(['stock-item', item.id], await write())
       // KAN-1265 PR 7: the choice and its «Rückgängig» are entries of the car's «Verlauf».
-      void queryClient.invalidateQueries({ queryKey: ['stock-item', item.id, 'history'] })
+      stockItemHistoryChanged(queryClient, item.id)
     } catch (err) {
       setRefusal(err)
     } finally {

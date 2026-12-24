@@ -33,6 +33,15 @@ class StockItemHistoryKind(str, enum.Enum):
     SUPPLIER_VAT_STATUS_OVERRIDDEN = "supplier_vat_status_overridden"
     NOTIONAL_INPUT_TAX_OVERRIDE = "notional_input_tax_override"
     VEHICLE_MERGED = "vehicle_merged"
+    # PR 8b: the writes Stock audits for the Verlauf.
+    SALE_PRICE_CHANGED = "sale_price_changed"
+    LISTING_PUBLISHED = "listing_published"
+    LISTING_WITHDRAWN = "listing_withdrawn"
+    WEBSITE_LISTED = "website_listed"
+    WEBSITE_UNLISTED = "website_unlisted"
+    PHOTOS_ADDED = "photos_added"
+    PHOTOS_REMOVED = "photos_removed"
+    PHOTOS_REORDERED = "photos_reordered"
 
 
 class StockItemIntakeKind(str, enum.Enum):
@@ -75,7 +84,10 @@ class StockItemHistoryParams(CamelModel):
     to_condition: StockItemCondition | None = Field(default=None, description="`condition_changed`: after.")
     channel: str | None = Field(
         default=None,
-        description="`not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`).",
+        description=(
+            "`not_for_listing_cleared`: the channel the publish was on (`autoscout24`, `website`); "
+            "`listing_published`, `listing_withdrawn`: the marketplace."
+        ),
     )
     from_vin: str | None = Field(
         default=None, description="`vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN before."
@@ -89,6 +101,21 @@ class StockItemHistoryParams(CamelModel):
     supplier_is_vat_registered: bool | None = Field(
         default=None,
         description="`supplier_vat_status_overridden`: the seller's VAT status the booking recorded, against the contact's.",
+    )
+    from_price: Decimal | None = Field(
+        default=None, description="`sale_price_changed`: the sale price before (null: none was set). Never withheld."
+    )
+    to_price: Decimal | None = Field(default=None, description="`sale_price_changed`: the sale price after.")
+    published_on: list[str] | None = Field(
+        default=None,
+        description="`sale_price_changed`: the marketplaces the car was published on then (its listing took the price).",
+    )
+    photo_count: int | None = Field(
+        default=None,
+        description=(
+            "`photos_added`, `photos_removed`, `photos_reordered`: how many such writes of one user on one day "
+            "(Swiss time) the entry folds."
+        ),
     )
     notional_input_tax_applicable: bool | None = Field(
         default=None,

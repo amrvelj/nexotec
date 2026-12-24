@@ -300,10 +300,11 @@ def get_stock_item(
     "/inventory/stock-items/{stock_item_id}/history",
     response_model=StockItemHistoryRead,
     description=(
-        "KAN-1265 PR 7 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake "
-        "and Stock's own audited writes of the purchase, its storno, the condition and «Nicht inserieren». Each "
-        "entry names its `kind` and facts (`params`), never a sentence; who by `actorId` and the name resolved on "
-        "read (`actorLabel`). The booking's `costBasis` is withheld «ohne Preise»; the purchase price is never sent."
+        "KAN-1265 PR 7–8 «Verlauf»: what happened to the car, every entry oldest first, never paged — its intake, "
+        "then every change Stock audits on the car (the kinds `kind` lists). A day's photo writes of one kind by one "
+        "user are one entry (`photoCount`). Each entry names its `kind` and facts (`params`), never a sentence; who by "
+        "`actorId` (null for the system) and the name resolved on read (`actorLabel`). The figures a role reads «ohne "
+        "Preise» are withheld (null); the purchase price is never sent."
     ),
 )
 def get_stock_item_history(

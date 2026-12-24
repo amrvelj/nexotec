@@ -89,7 +89,7 @@ def _make_ready_item(db_session, tenant_id, *, vin):
         ),
         actor_id=uuid.uuid4(),
     )
-    add_media(db_session, item=item, url="https://example.com/photo1.jpg")
+    add_media(db_session, item=item, url="https://example.com/photo1.jpg", actor_id=None)
     return item
 
 
