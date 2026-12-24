@@ -2,10 +2,9 @@
   "title": "Bewertungen",
   "newValuation": "Bewertung erstellen",
   "searchPlaceholder": "Bewertungsnummer, VIN, Fahrzeug, Kontrollschild, Kontakt …",
-  "allView": "Alle Bewertungen",
   "noContact": "Ohne Kontakt",
   "loadError": "Bewertungen konnten nicht geladen werden.",
-  "chips": {
+  "views": {
     "all": "Alle",
     "valid": "Gültig",
     "expiring_soon": "Läuft ab",

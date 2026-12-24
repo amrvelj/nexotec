@@ -2,10 +2,9 @@
   "title": "Évaluations",
   "newValuation": "Créer une évaluation",
   "searchPlaceholder": "Numéro d’évaluation, VIN, véhicule, plaque, contact …",
-  "allView": "Toutes les évaluations",
   "noContact": "Sans contact",
   "loadError": "Impossible de charger les évaluations.",
-  "chips": {
+  "views": {
     "all": "Toutes",
     "valid": "Valides",
     "expiring_soon": "Expirent bientôt",

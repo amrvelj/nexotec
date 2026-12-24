@@ -10,6 +10,21 @@ import { StockListPage } from '../modules/stock/pages/StockListPage'
 import { SalesListPage } from '../modules/sales/pages/SalesListPage'
 import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPage'
 import { CatalogueBrowsePage } from '../modules/vehicle/pages/CatalogueBrowsePage'
+import { VehiclesListPage } from '../modules/vehicle/pages/VehiclesListPage'
+
+const VEHICLE_SEARCH = {
+  resolved: null,
+  pickerCandidates: [],
+  filtered: {
+    items: [{
+      id: '00000000-0000-7000-8000-000000000361', vehicleNumber: 'F-000361', vin: 'WVWZZZ1KZ00000361', stammnummer: null,
+      typeApprovalNumber: null, firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified',
+      vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    }],
+    nextCursor: null, total: 1, totalIsEstimate: false,
+  },
+}
 
 // KAN-361 — Stock, Sales, Valuations and Catalogue passed
 // `gridPrefs.columnLayout ?? undefined` to DataGrid, so a user who never
@@ -130,34 +145,17 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
     expect(headerTexts().some((text) => text.startsWith(drivetrain))).toBe(true)
   })
 
-  // Sales declares no defaultVisible: false column today (Valuations has one
-  // since KAN-190, its configuration — configurationLabelColumns.render.test.tsx);
-  // what is checked here is that the panel and the grid read the same
-  // layout — every ticked column is on screen, every unticked one is not.
+  // KAN-1207: the Sales and valuations lists' chooser is in the toolbar line's «Ansicht». What is checked
+  // is that the chooser and the grid read the same layout — every ticked column is on screen, every
+  // unticked one is not (valuations hide one by default since KAN-190, its configuration).
   it.each([
+    ['Sales', () => <SalesListPage />, '/sales', { match: /^\/sales\/deals$/, handler: () => page([DEAL]) }, 'O-000361'],
     ['Valuations', () => <ValuationsListPage />, '/valuations', { match: /^\/valuations$/, handler: () => page([VALUATION]) }, 'B-000361'],
-  ] as const)('%s: the panel ticks exactly the columns the grid shows', async (_name, ui, route, backendRoute, rowText) => {
+  ] as const)('%s: «Ansicht» ticks exactly the columns the grid shows', async (_name, ui, route, backendRoute, rowText) => {
     const user = userEvent.setup()
     installFakeBackend([backendRoute as FakeRoute])
     renderWithProviders(ui(), { route })
     await screen.findByText(rowText)
-
-    const list = await openPanel(user)
-    const boxes = within(list).getAllByRole('checkbox')
-    expect(boxes.length).toBeGreaterThan(0)
-    const headers = headerTexts()
-    for (const box of boxes) {
-      const label = box.closest('label')?.textContent ?? ''
-      expect(headers.some((text) => text.startsWith(label)), label).toBe((box as HTMLInputElement).checked)
-    }
-  })
-
-  // KAN-1207: the Sales list's chooser is in the toolbar line's «Ansicht».
-  it('Sales: «Ansicht» ticks exactly the columns the grid shows', async () => {
-    const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([DEAL]) }])
-    renderWithProviders(<SalesListPage />, { route: '/sales' })
-    await screen.findByText('O-000361')
 
     await user.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     const list = await screen.findByRole('list')
@@ -172,14 +170,14 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
 })
 
 describe('The Columns panel speaks the UI language (KAN-362)', () => {
-  // On the valuations list, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the stock,
-  // contact and Sales lists' chooser is in «Affichage», French in kitLabels.render.test.tsx).
+  // On the vehicle register, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the stock,
+  // contact, Sales and valuations lists' chooser is in «Affichage», French in kitLabels.render.test.tsx).
   it('French UI: trigger, search, reset, pin and move controls are French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/valuations$/, handler: () => page([VALUATION]) }])
-    renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
-    await screen.findByText('B-000361')
+    installFakeBackend([{ match: /^\/vehicle-mdm\/search$/, handler: () => VEHICLE_SEARCH }])
+    renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
+    await screen.findByText('F-000361')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
     expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
@@ -187,7 +185,7 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
-    const number = i18n.t('valuationsList.columns.number')
+    const number = i18n.t('vehiclesList.columns.vehicleNumber')
     expect(screen.getByRole('button', { name: `Descendre ${number}` })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pin column$|^Move .* (up|down)$|Reset to default/ })).toBeNull()
     expect(screen.queryByPlaceholderText('Find a column…')).toBeNull()
