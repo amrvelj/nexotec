@@ -12,6 +12,9 @@ export interface SavedViewSnapshot {
   columnLayout?: ColumnLayoutState;
   sort?: SortSpec[];
   filters?: FilterPredicate[];
+  /** The caller's own tab the view was saved on, when its rows are a tab's and not filters (KAN-1207:
+   * a Sales queue); applying the view opens that tab again. Omitted: the whole list. */
+  scope?: string;
 }
 
 export interface SavedView {

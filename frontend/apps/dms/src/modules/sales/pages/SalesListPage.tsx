@@ -53,7 +53,7 @@ import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { buildDealRowActions, useCancelOffer, useContractLifecycle, useCreateContractRowMenu, useOfferLifecycle, useTakeOverDeal } from '../components/dealRowMenu'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
-import { applySalesView, SALES_VIEWS, salesViewFromUrl, salesViewUrlPatch, type SalesViewId } from '../salesViews'
+import { applySalesView, SALES_VIEWS, salesViewFromUrl, salesViewOfScope, salesViewUrlPatch, type SalesViewId } from '../salesViews'
 
 const GRID_KEY = 'sales.deals.list'
 // KAN-1375 (H-11): the view «Übergaben» — by the agreed day and time (the server sorts nulls last).
@@ -390,13 +390,17 @@ export function SalesListPage() {
   const columnOfField = useMemo(() => new Map([...fieldOfColumn].map(([column, field]) => [field, column])), [fieldOfColumn])
   const filterFieldIds = useMemo(() => new Set(filterFields.map((f) => f.id)), [filterFields])
 
+  // An own view opens the tab it was saved on (its `scope`), else «Alle», and writes its layout and
+  // sort to that tab's own preferences — «Übergaben» keeps its own (ADR-414 (4)).
   const applyOwnView = (own: SavedView) => {
     setAppliedViewId(own.id)
-    if (own.snapshot.sort) setSort(own.snapshot.sort)
-    if (own.snapshot.columnLayout) gridPrefs.setColumnLayout(own.snapshot.columnLayout)
-    // An own view is the whole list narrowed by its filters, never a queue.
+    const target = salesViewOfScope(own.snapshot.scope)
+    const prefs = target === 'handovers' ? handoverViewPrefs : listPrefs
+    if (own.snapshot.sort) prefs.setSort(own.snapshot.sort)
+    if (own.snapshot.columnLayout) prefs.setColumnLayout(own.snapshot.columnLayout)
     updateUrl({
-      ...salesViewUrlPatch('all'),
+      ...salesViewUrlPatch(target),
+      sort: own.snapshot.sort ? (sortSpecToQueryParam(own.snapshot.sort) ?? null) : null,
       filters: own.snapshot.filters && own.snapshot.filters.length > 0 ? JSON.stringify(own.snapshot.filters) : null,
     })
   }
@@ -465,7 +469,15 @@ export function SalesListPage() {
       onSelectView={selectView}
       ownViews={{
         onSave: (name) =>
-          setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+          // The queue it is saved on is part of the view: opened again, it shows these rows (KAN-1181).
+          setAppliedViewId(
+            savedViews.saveView(name, {
+              sort,
+              columnLayout: gridPrefs.columnLayout ?? undefined,
+              filters: predicates,
+              ...(view === 'all' ? {} : { scope: view }),
+            }),
+          ),
         onSetDefault: savedViews.setDefaultView,
         onDelete: (id) => {
           savedViews.deleteView(id)

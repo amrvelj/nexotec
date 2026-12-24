@@ -41,6 +41,11 @@ export function salesViewFromUrl(params: URLSearchParams): SalesViewId {
   return 'all'
 }
 
+/** The view an own view was saved on (`SavedViewSnapshot.scope`); unknown or none is «Alle». */
+export function salesViewOfScope(scope: string | undefined): SalesViewId {
+  return scope && IDS.has(scope) ? (scope as SalesViewId) : 'all'
+}
+
 /** The URL patch that makes `id` the current view, dropping the older keys. */
 export function salesViewUrlPatch(id: SalesViewId): Record<string, string | null> {
   return { view: id === 'all' ? null : id, type: null, owner: null, vehicle: null }
