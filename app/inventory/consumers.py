@@ -254,8 +254,8 @@ def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     payload = message.payload or {}
     duplicate_id = uuid.UUID(payload["contactId"])
     survivor_id = uuid.UUID(payload["duplicateOfContactId"])
-    # Before any stock item is read: a booking naming the duplicate in flight
-    # commits first (and is moved below) or waits and reads it merged.
+    # Before any stock item is read: a booking or an order naming the duplicate
+    # in flight commits first (and is moved below) or waits and reads it merged.
     lock_supplier_contact(db, duplicate_id)
     group_id = message.tenant_id
     # KAN-1001: the end of the chain read again under its lock, so a later
