@@ -36,6 +36,7 @@ from sqlalchemy import (
     TypeDecorator,
     UniqueConstraint,
     case,
+    cast,
     func,
     null,
     text,
@@ -451,6 +452,12 @@ class PlateText(TypeDecorator[str]):
 # request (`services/stock_grid.py::read_stock_plates`, `with_expression`). Never stored on the item;
 # every other read sees NULL. Named `grid_*` so no from-attributes read picks it up.
 StockItem.grid_plate = query_expression(type_coerce(null(), PlateText()))  # type: ignore[attr-defined]
+
+# KAN-1322 (Anto, 22.12.2026, KAN-1205): the Stock grid's «Marge» when the grid sorts by it — the
+# margin `services/margin.py::grid_margin_expression` works out in SQL for the Betrieb's VAT rate,
+# bound per request (`with_expression`), the same figure the read's `margin` carries. Never stored;
+# every other read sees NULL. Named `grid_*` so no from-attributes read picks it up.
+StockItem.grid_margin = query_expression(cast(null(), DECIMAL(12, 2)))  # type: ignore[attr-defined]
 
 
 class swiss_day_start(FunctionElement[dt.datetime]):

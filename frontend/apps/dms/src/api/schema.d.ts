@@ -21026,6 +21026,16 @@ export interface components {
              */
             averageDaysInStock: number | null;
             /**
+             * Margin
+             * @description KAN-1322: the sum of the cars' `margin` (each as the list shows it; a car without one counts nothing), CHF; null when no car has one, and for a role reading Bestand or Verkauf «ohne Preise».
+             */
+            margin?: string | null;
+            /**
+             * Marginpercent
+             * @description `margin` in percent of the same cars' sale prices without VAT, to one decimal; null with `margin`.
+             */
+            marginPercent?: string | null;
+            /**
              * Overreddays
              * @description Cars on the lot from day 121 on (PRD-Stock's red bucket).
              */

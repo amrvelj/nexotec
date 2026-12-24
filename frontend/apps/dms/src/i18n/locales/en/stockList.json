@@ -49,7 +49,8 @@
     "serviceBookComplete": "Service book complete",
     "internalNote": "Internal remark",
     "daysInStock": "Days in stock",
-    "expectedDeliveryWeek": "Week {{week}}"
+    "expectedDeliveryWeek": "Week {{week}}",
+    "margin": "Margin"
   },
   "emptyState": {
     "title": "No vehicles in stock",
@@ -80,15 +81,17 @@
     "vehicles": "Vehicles",
     "stockValue": "Stock value",
     "prices": "Prices",
+    "margin": "Margin",
     "averageDays": "Ø days",
     "overRed": "Over 120 d.",
     "switch": "Key figures",
-    "switchHint": "The line above the list: count, stock value, prices, days in stock."
+    "switchHint": "The line above the list: count, stock value, prices, margin, days in stock."
   },
   "totals": {
     "label": "Totals",
     "vehicles": "{{count, number}} veh.",
-    "averageDays": "Ø {{days, number}}"
+    "averageDays": "Ø {{days, number}}",
+    "margin": "{{amount}} · {{percent}} %"
   },
   "customerView": {
     "start": "Customer view",

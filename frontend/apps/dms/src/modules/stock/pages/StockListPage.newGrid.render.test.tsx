@@ -36,12 +36,19 @@ const car = (over: Partial<StockItemRead>): StockItemRead => ({
   purchaseDate: '2026-12-01', purchaseInvoiceRef: 'RE-2026-1205', purchasePrice: '21500.00', supplierIsVatRegistered: true,
   supplierContactId: null, supplierLabel: 'Test Lieferant AG', valuationRefAmount: null, valuationRefId: null,
   valuationRefSource: null, valuationRefValuedAt: null, plate: 'ZH 120522', createdAt: NOW, updatedAt: NOW, version: 1,
+  costBasis: '21500.00', margin: '4309.07', marginPercent: '16.7',
   ...over,
 }) as StockItemRead
 const GOLF = car({})
-const UNPRICED = car({ id: 's2', stockNumber: 'S-000007', vehicleLabel: 'Audi A4 Avant', effectivePrice: null, vin: 'WAUZZZ8K0AA000007' })
+const UNPRICED = car({
+  id: 's2', stockNumber: 'S-000007', vehicleLabel: 'Audi A4 Avant', effectivePrice: null, vin: 'WAUZZZ8K0AA000007', margin: null,
+  marginPercent: null,
+})
 const page = (items: StockItemRead[], total = items.length): StockItemPage => ({ items, nextCursor: null, total, totalIsEstimate: false })
-const FIGURES: StockFiguresRead = { vehicles: 2, stockValue: '43000.00', prices: '27900.00', averageDaysInStock: 51, overRedDays: 1 }
+const FIGURES: StockFiguresRead = {
+  vehicles: 2, stockValue: '43000.00', prices: '27900.00', averageDaysInStock: 51, overRedDays: 1, margin: '4309.07',
+  marginPercent: '16.7',
+}
 
 /** The list's own reads, apart from a tab's count (`limit=1`). */
 const listCalls = (backend: FakeBackend) =>
@@ -98,7 +105,7 @@ describe('StockListPage on the new grid (KAN-1205)', () => {
       i18n.t(k === 'firstRegistrationDate' || k === 'odometerKm' ? `stockList.columnsShort.${k}` : `stockList.columns.${k}`)
     const expected = [
       'stockNumber', 'vehicle', 'condition', 'firstRegistrationDate', 'odometerKm', 'exteriorColour', 'lifecycleStatus',
-      'reservationState', 'location', 'daysInStock', 'effectivePrice', 'bodyStyle', 'listPrice', 'purchaseDate', 'purchasePrice', 'plate',
+      'reservationState', 'location', 'daysInStock', 'effectivePrice', 'margin', 'bodyStyle', 'listPrice', 'purchaseDate', 'purchasePrice', 'plate',
     ].map(key)
     const positions = expected.map((label) => headings.findIndex((h) => h.startsWith(label)))
     expect(positions.every((p) => p >= 0)).toBe(true)
@@ -114,18 +121,35 @@ describe('StockListPage on the new grid (KAN-1205)', () => {
     await screen.findByText('S-000006')
 
     const line = await screen.findByRole('group', { name: i18n.t('stockList.figures.label') })
-    expect(line.textContent).toBe("Fahrzeuge 2·Lagerwert CHF 43'000.00·Preise CHF 27'900.00·Ø Tage 51·Über 120 T. 1")
+    expect(line.textContent).toBe(
+      "Fahrzeuge 2·Lagerwert CHF 43'000.00·Preise CHF 27'900.00·Marge CHF 4'309.07 · 16.7 %·Ø Tage 51·Über 120 T. 1"
+    )
     // The figures follow the list's search and filters.
     expect(backend.callsTo(/^\/inventory\/stock-items\/figures$/, 'GET').at(-1)!.params.get('q')).toBe('golf')
     expect(screen.getByText('2 Fzg.')).toBeInTheDocument()
     expect(screen.getByText('Ø 51')).toBeInTheDocument()
+    // KAN-1322: the margin's sum and percent in the key figures and in the totals row under «Marge».
+    expect(screen.getAllByText("CHF 4'309.07 · 16.7 %")).toHaveLength(2)
   })
 
-  it('shows «–» for Lagerwert when the role reads Bestand without prices', async () => {
-    stockBackend({ ...FIGURES, stockValue: null })
+  it('shows «Marge» first among the automatic columns: the server’s figure, «—» where there is none', async () => {
+    stockBackend()
+    renderWithProviders(<StockListPage />, { route: '/stock' })
+    await screen.findByText('S-000006')
+    const headings = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
+    const margin = headings.findIndex((h) => h.startsWith(i18n.t('stockList.columns.margin')))
+    expect(margin).toBe(headings.findIndex((h) => h.startsWith(i18n.t('stockList.columns.effectivePrice'))) + 1)
+    const [golf, audi] = ['S-000006', 'S-000007'].map((n) => screen.getByText(n).closest('[role="row"]') as HTMLElement)
+    expect(within(golf).getAllByRole('cell')[margin].textContent).toBe("CHF 4'309.07")
+    expect(within(audi).getAllByRole('cell')[margin].textContent).toBe('—')
+  })
+
+  it('shows «–» for Lagerwert and Marge when the role reads Bestand without prices', async () => {
+    stockBackend({ ...FIGURES, stockValue: null, margin: null, marginPercent: null })
     renderWithProviders(<StockListPage />, { route: '/stock' })
     const line = await screen.findByRole('group', { name: i18n.t('stockList.figures.label') })
     expect(line.textContent).toContain('Lagerwert –')
+    expect(line.textContent).toContain('Marge –')
   })
 
   it('folds the key figures away from «Ansicht», and keeps the choice per user', async () => {
