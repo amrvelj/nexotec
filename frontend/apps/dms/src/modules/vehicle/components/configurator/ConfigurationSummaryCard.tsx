@@ -19,6 +19,7 @@ import {
 import { SpecSheet } from './SpecSheet'
 import { useReferenceLabelLookup } from '../../hooks/useReferenceLabelLookup'
 import { providerText } from '../../../../utils/providerText'
+import { optionPriceShown } from '../../configurationExtras'
 import { axleLabel, rimLabel } from './wheelLabels'
 import { vehicleLabelParts, withoutLeadingWords } from '../../vehicleLabels'
 
@@ -307,7 +308,7 @@ export function ConfigurationSummaryCard({
             {c.options.map((o) => (
               <Group key={o.id} justify="space-between">
                 <Text size="sm">{providerText(o.descriptions, i18n.language, o.description)}</Text>
-                {c.mode === 'build' && o.price != null && !o.isIncluded && (
+                {optionPriceShown(c, o) && (
                   <Text size="sm" c="dimmed">
                     {formatCurrencyChf(Number(o.price))}
                   </Text>

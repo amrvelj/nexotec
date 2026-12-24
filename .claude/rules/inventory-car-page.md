@@ -65,5 +65,13 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   only where `useMarginFiguresShown`. «Nicht eingekauft» then says the known order facts, leaving out the unknown, and
   «Wenn der Wagen kommt: …»; a car with no order keeps its line. «Einkauf erfassen» preselects the supplier
   (`inventory-purchase.md`).
+- **Catalogue pictures and «Bestellte Konfiguration» (KAN-1265 PR 9b; Anto, 24.12.2026, rulings r, s):** a new car
+  (`condition` new; never demo, tagesz or used) with no photo of its own shows the catalogue's pictures in the hero, «n
+  Katalogbilder», bought or not, until its first own photo (`useCatalogueCarPhotos`, the present mode's read; nothing
+  claimed before the configuration and the catalogue answered); «Keine Fotos» stays open and no listing carries them. An
+  ordered new car (not bought, not a trade-in) with a paid colour or option shows «Bestellte Konfiguration» above the
+  «Konfiguration» card, which stays as it is: the vehicle module's `ConfigurationPaidExtras` (the paid colour, each selected
+  option that costs extra, «Listenpreis CHF … inkl. MWST»), by `paidExtras`, the summary card's own price rule
+  (`optionPriceShown`) — a list in a card of the host's, not a second configuration card (`configurationHosts.test.ts`).
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).

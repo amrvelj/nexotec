@@ -13,6 +13,7 @@ import { api } from '../../../../api/client'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { useReferenceLabelLookup } from '../../../vehicle'
 import { useCarReadings } from './useCarReadings'
+import { useCatalogueCarPhotos } from './useCatalogueCarPhotos'
 import { isLoss, useMarginFiguresShown } from './carMargin'
 import type { MediaRead, StockItemRead } from '../../../../api/types'
 
@@ -39,13 +40,15 @@ export interface CarHeroProps {
 /**
  * Photo · six key facts · sale price box.
  *
- * The photo is the car's first own photo (the item's media, by position).
- * Catalogue pictures are not counted as photos here: whether an ordered car's
- * catalogue pictures stand in for its own is an open question to Anto.
+ * The photo is the car's first own photo (the item's media, by position). A
+ * new car with none of its own shows the catalogue's pictures, «n Katalogbilder»,
+ * bought or not, until its first own photo (Anto, 24.12.2026, ruling r); a used
+ * car never does — the catalogue's pictures are not that car. They stay the
+ * catalogue's: «Keine Fotos» stays open and no listing carries them.
  */
 export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   const { t } = useTranslation()
-  const { configuration, firstRegistrationDate, odometerKm } = useCarReadings(item)
+  const { configuration, configurationSettled, firstRegistrationDate, odometerKm } = useCarReadings(item)
   // Asked once the configuration names a code, so the lists travel with the
   // configuration card's in one request (KAN-940).
   const labels = useReferenceLabelLookup(configuration?.fuelType || configuration?.transmission ? FACT_LISTS : NO_LISTS)
@@ -58,6 +61,18 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   const photos = photosRead ? [...mediaQuery.data].sort((a, b) => a.position - b.position) : []
 
   const isNew = item.condition === 'new'
+  const wantsCatalogue = isNew && photosRead && photos.length === 0
+  const catalogue = useCatalogueCarPhotos(configuration?.catalogueVariantId ?? null, wantsCatalogue)
+  const heroPhoto = ((): HeroPhotoProps => {
+    if (photos.length > 0) return { url: photos[0].url, count: photos.length, kind: 'own', empty: false }
+    if (!wantsCatalogue) return { url: null, count: 0, kind: 'own', empty: photosRead }
+    // Nothing is claimed until the configuration and its catalogue answered.
+    if (!configurationSettled || !catalogue.answered) return { url: null, count: 0, kind: 'own', empty: false }
+    if (catalogue.photos.length > 0) {
+      return { url: catalogue.photos[0].imageUrl, count: catalogue.photos.length, kind: 'catalogue', empty: false }
+    }
+    return { url: null, count: 0, kind: 'own', empty: true }
+  })()
   // The board's ordered car — new, in the pipeline, with no location yet — is on its way.
   // A trade-in not here yet («Noch bei der Kundin, kommt am …») needs its handover date,
   // which the stock read lacks: «—» until KAN-1265 PR 8 brings it.
@@ -99,7 +114,7 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
     <Card component="section" data-testid="car-hero" aria-label={item.vehicleLabel} withBorder radius="lg" shadow="sm" padding="lg">
       <Grid gutter="lg" align="flex-start">
         <Grid.Col span={{ base: 12, sm: 5, lg: 3 }}>
-          <HeroPhoto url={photos[0]?.url ?? null} count={photos.length} empty={photosRead && photos.length === 0} alt={item.vehicleLabel} />
+          <HeroPhoto {...heroPhoto} alt={item.vehicleLabel} />
         </Grid.Col>
         <Grid.Col span={{ base: 12, sm: 7, lg: 6 }}>
           <SimpleGrid component="dl" data-testid="car-hero-facts" cols={{ base: 2, md: 3 }} spacing="lg" verticalSpacing="md" m={0}>
@@ -125,9 +140,16 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
  * «Noch keine Fotos» only once the photos were read and there are none
  * (`empty`): while the read is on its way, or when it failed or was refused
  * (the publishing routes answer 404 to a Betrieb without the sales module),
- * the placeholder claims nothing.
+ * the placeholder claims nothing. A catalogue picture says so: «n Katalogbilder».
  */
-function HeroPhoto({ url, count, empty, alt }: { url: string | null; count: number; empty: boolean; alt: string }) {
+interface HeroPhotoProps {
+  url: string | null
+  count: number
+  kind: 'own' | 'catalogue'
+  empty: boolean
+}
+
+function HeroPhoto({ url, count, kind, empty, alt }: HeroPhotoProps & { alt: string }) {
   const { t } = useTranslation()
   return (
     <Box pos="relative" data-testid="car-hero-photo">
@@ -142,7 +164,7 @@ function HeroPhoto({ url, count, empty, alt }: { url: string | null; count: numb
       </AspectRatio>
       {(url || empty) && (
         <Box pos="absolute" left="var(--mantine-spacing-xs)" bottom="var(--mantine-spacing-xs)">
-          {url ? <Badge tone="slate">{t('stockDetail.hero.photoCount', { count })}</Badge> : <Badge tone="warning">{t('stockDetail.hero.noPhotos')}</Badge>}
+          {url ? <Badge tone="slate">{t(kind === 'catalogue' ? 'stockDetail.hero.catalogueCount' : 'stockDetail.hero.photoCount', { count })}</Badge> : <Badge tone="warning">{t('stockDetail.hero.noPhotos')}</Badge>}
         </Box>
       )}
     </Box>

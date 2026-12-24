@@ -171,6 +171,8 @@
     }
   },
   "summary": {
+    "paidExtra": "+ {{price}}",
+    "listPriceInclVat": "Prezzo di listino {{price}} IVA incl.",
     "firstRegistration": "Prima immatricolazione",
     "mileage": "Chilometraggio",
     "colour": "Colore",

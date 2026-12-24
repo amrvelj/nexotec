@@ -171,6 +171,8 @@
     }
   },
   "summary": {
+    "paidExtra": "+ {{price}}",
+    "listPriceInclVat": "List price {{price}} incl. VAT",
     "firstRegistration": "First registration",
     "mileage": "Mileage",
     "colour": "Colour",

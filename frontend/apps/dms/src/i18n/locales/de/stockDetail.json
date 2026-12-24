@@ -130,6 +130,9 @@
       "additionalCosts": "Die Nebenkosten dürfen nicht unter CHF 0 liegen."
     }
   },
+  "orderedConfiguration": {
+    "title": "Bestellte Konfiguration"
+  },
   "order": {
     "title": "Einkauf · noch offen",
     "record": "Bestellung erfassen",
@@ -282,6 +285,8 @@
     "noPhotos": "Noch keine Fotos",
     "photoCount_one": "{{count, number}} Foto",
     "photoCount_other": "{{count, number}} Fotos",
+    "catalogueCount_one": "{{count, number}} Katalogbild",
+    "catalogueCount_other": "{{count, number}} Katalogbilder",
     "kind": {
       "used": "Occasion",
       "new": "Neuwagen",

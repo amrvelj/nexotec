@@ -59,8 +59,11 @@ function renderHero(
     onChangePrice,
     queryClient,
     readableModules,
+    specification,
   }: {
     media?: MediaAnswer
+    /** The catalogue's specification of variant v1 (its pictures); unanswered routes fail the test. */
+    specification?: () => unknown
     listing?: PublishingRead
     onChangePrice?: () => void
     queryClient?: QueryClient
@@ -89,6 +92,7 @@ function renderHero(
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/media$`), handler: typeof media === 'function' ? media : () => media },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/publishing/autoscout24$`), handler: () => listing },
     { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configurationRead({ fuelType: 'petrol', transmission: 'manual' }) },
+    ...(specification ? [{ method: 'GET', match: /^\/catalogue\/variants\/v1\/specification$/, handler: specification } satisfies FakeRoute] : []),
   ])
   renderWithProviders(
     <>
@@ -367,5 +371,58 @@ describe('CarHero — the first registration keeps its day under Pacific/Honolul
 
     expect(await screen.findByTestId('car-hero-fact-firstRegistration')).toHaveTextContent('Erstinverkehrsetzung01.03.2021')
     expect(screen.queryByText('28.02.2021')).not.toBeInTheDocument()
+  })
+})
+
+// KAN-1265 PR 9b (Anto, 24.12.2026, ruling r): a new car with no photos of its own shows the catalogue's
+// pictures, «n Katalogbilder», bought or not, until its first own photo; a used car never does.
+describe('CarHero — the catalogue\'s pictures of a new car without photos', () => {
+  const CATALOGUE = {
+    images: [
+      { imageKey: 'int-l', bildTyp: 'L', bildArt: 'I', imageUrl: 'https://img.example/id4-inside.jpg', sequence: 2 },
+      { imageKey: 'ext-l', bildTyp: 'L', bildArt: 'A', imageUrl: 'https://img.example/id4-front.jpg', sequence: 1 },
+      { imageKey: 'ext-s', bildTyp: 'S', bildArt: 'A', imageUrl: 'https://img.example/id4-thumb.jpg', sequence: 3 },
+    ],
+    imagesAvailable: true,
+  }
+  const NEW_ORDERED: StockItemRead = { ...ORDERED, configurationId: 'cfg-1' }
+  const specReads = (backend: ReturnType<typeof renderHero>) =>
+    backend.callsTo(/^\/catalogue\/variants\/v1\/specification$/, 'GET').length
+
+  it('an ordered new car shows the first catalogue picture, «2 Katalogbilder» (schematics left out)', async () => {
+    renderHero(NEW_ORDERED, { specification: () => CATALOGUE })
+    const photo = await screen.findByTestId('car-hero-photo')
+    await waitFor(() => expect(within(photo).getByRole('img')).toHaveAttribute('src', 'https://img.example/id4-front.jpg'))
+    expect(photo).toHaveTextContent('2 Katalogbilder')
+    expect(photo).not.toHaveTextContent('Noch keine Fotos')
+  })
+
+  it('a bought new car without photos shows them too', async () => {
+    renderHero({ ...BOUGHT, condition: 'new' }, { specification: () => CATALOGUE })
+    expect(await screen.findByText('2 Katalogbilder')).toBeInTheDocument()
+  })
+
+  it('its own photos win, and the catalogue is not asked', async () => {
+    const backend = renderHero({ ...BOUGHT, condition: 'new' }, { media: PHOTOS, specification: () => CATALOGUE })
+    expect(await screen.findByText('2 Fotos')).toBeInTheDocument()
+    expect(screen.queryByText(/Katalogbild/)).not.toBeInTheDocument()
+    expect(specReads(backend)).toBe(0)
+  })
+
+  it('a used car never shows them: «Noch keine Fotos», the catalogue not asked', async () => {
+    const backend = renderHero(BOUGHT, { specification: () => CATALOGUE })
+    expect(await screen.findByText('Noch keine Fotos')).toBeInTheDocument()
+    expect(specReads(backend)).toBe(0)
+  })
+
+  it('claims nothing while the catalogue is asked; «Noch keine Fotos» once it has no pictures', async () => {
+    let answer: (value: unknown) => void = () => {}
+    renderHero(NEW_ORDERED, { specification: () => new Promise((resolve) => (answer = resolve)) })
+    const photo = await screen.findByTestId('car-hero-photo')
+    await waitFor(() => expect(photo).toBeInTheDocument())
+    expect(photo).not.toHaveTextContent('Noch keine Fotos')
+    answer({ images: [], imagesAvailable: false })
+    await waitFor(() => expect(photo).toHaveTextContent('Noch keine Fotos'))
+    expect(within(photo).queryByRole('img')).not.toBeInTheDocument()
   })
 })

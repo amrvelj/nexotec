@@ -130,6 +130,9 @@
       "additionalCosts": "I costi accessori non possono essere inferiori a CHF 0."
     }
   },
+  "orderedConfiguration": {
+    "title": "Configurazione ordinata"
+  },
   "order": {
     "title": "Acquisto · ancora aperto",
     "record": "Registra ordine",
@@ -283,6 +286,9 @@
     "photoCount_one": "{{count, number}} foto",
     "photoCount_many": "{{count, number}} foto",
     "photoCount_other": "{{count, number}} foto",
+    "catalogueCount_one": "{{count, number}} immagine del catalogo",
+    "catalogueCount_many": "{{count, number}} immagini del catalogo",
+    "catalogueCount_other": "{{count, number}} immagini del catalogo",
     "kind": {
       "used": "Occasione",
       "new": "Veicolo nuovo",
