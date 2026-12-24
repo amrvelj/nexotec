@@ -75,10 +75,10 @@
       "vinHint": "Un véhicule du pipeline est acheté avec son VIN, ce qui le met en stock.",
       "additionalCosts": "Frais annexes",
       "additionalCostsHint": "Douane, transport et autres frais d'acquisition du véhicule. Ils sont comptabilisés dans le livre de bord comme «Coûts d'acheminement» et entrent dans le prix de revient de la marge.",
-      "purchasePriceExclVat": "Prix d'achat hors TVA",
-      "purchasePriceInvoiceExclVat": "Prix d'achat selon facture, hors TVA",
-      "purchasePriceNoVatSeller": "Prix d'achat (vendeur non assujetti à la TVA)",
-      "tradeInPriceExclVat": "Prix de reprise hors TVA",
+      "purchasePriceFromVatSeller": "Prix d'achat hors TVA",
+      "purchasePriceOnInvoiceFromVatSeller": "Prix d'achat selon facture, hors TVA",
+      "purchasePriceFromNonVatSeller": "Prix d'achat (vendeur non assujetti à la TVA)",
+      "tradeInPriceFromVatSeller": "Prix de reprise hors TVA",
       "tradeInPrice": "Prix de reprise"
     },
     "supplier": {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Alert, Button, Checkbox, Group, Modal, Paper, Stack, Text, TextInput, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
@@ -32,6 +32,8 @@ interface CarPurchaseInPlaceProps {
   /** Inside an overlay layer (the car page opened from a deal): the layer's close, so its ✕ and Escape ask
    * «Eingaben verwerfen?» too (ADR-401) before they throw typed entries away. */
   closeOverlay?: () => void
+  /** What had the focus when the purchase was opened: it gets it back on closing, if it is still on the page. */
+  opener?: Element | null
   /** KAN-446: a pipeline item is bought with its VIN, which puts it on stock. */
   requiresVin?: boolean
   /** KAN-510: the item's configuration. Its VIN prefills the field, and the
@@ -43,7 +45,7 @@ interface CarPurchaseInPlaceProps {
    * `tradeInVin`). It prefills the field when the configuration carries
    * none, and the booking refuses another (422 `trade_in_vin_differs`). */
   tradeInVin?: string | null
-  /** The supplier preselected when the dialog opens — the exceptions to the
+  /** The supplier preselected when the purchase opens — the exceptions to the
    * picker contract's «nothing is preselected» (UI/UX Specification), which
    * the user can change: KAN-465/KAN-820 (Anto, 2026-12-11, option B) the
    * contact who traded the car in (the item's `tradeInContactId`), and
@@ -86,13 +88,13 @@ interface CarPurchaseInPlaceProps {
  * once drafts exist, PR 13), what is still open in words, «Einkauf buchen» at the right. The price
  * field says the board's words (`purchasePriceLabel.ts`).
  *
- * What follows is the dialog's, unchanged in what it sends and refuses.
+ * What follows was the retired dialog's, unchanged in what it sends and refuses.
  *
  * WP-7 PR-3. `supplierIsVatRegistered` drives the backend's own
  * notional-input-tax prefill (Art. 28a MWSTG) — never computed here, this
- * dialog only collects the raw purchase facts.
+ * purchase only collects the raw purchase facts.
  *
- * KAN-272 (ADR-035): a failed save says so and keeps the dialog open with
+ * KAN-272 (ADR-035): a failed save says so and keeps the purchase open with
  * what was entered, so the retry — under the same Idempotency-Key — is one
  * click away.
  *
@@ -151,6 +153,7 @@ interface CarPurchaseInPlaceProps {
 export function CarPurchaseInPlace({
   onClose,
   closeOverlay,
+  opener = null,
   requiresVin = false,
   configurationId = null,
   tradeInVin = null,
@@ -292,6 +295,25 @@ export function CarPurchaseInPlace({
     part?.focus()
   }
   const titleId = useId()
+  // The focus: opened, the title takes it (the button pressed is gone or hidden), so the purchase is
+  // announced; closed, it goes back to that button if it is still on the page, else to the hero's
+  // «Preis ändern» or the selected tab.
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    titleRef.current?.focus()
+  }, [])
+  const close = () => {
+    const back = opener
+    onClose()
+    setTimeout(() => {
+      const target =
+        back instanceof HTMLElement && back !== document.body && back.isConnected
+          ? back
+          : (document.querySelector<HTMLElement>('[data-car-hero-change-price]') ??
+            document.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'))
+      target?.focus()
+    })
+  }
 
   const typed =
     supplierChosen ||
@@ -353,7 +375,7 @@ export function CarPurchaseInPlace({
         ...(requiresVin && vinToSend ? { vin: vinToSend } : {}),
         ...(additionalCosts !== '' && additionalCosts > 0 ? { additionalCosts: String(additionalCosts) } : {}),
       })
-      onClose()
+      close()
     } catch (err) {
       if (err instanceof ApiError && err.status === 422 && err.details?.reason === 'configuration_vin_differs') {
         setVinDiffers(true)
@@ -406,7 +428,7 @@ export function CarPurchaseInPlace({
   return (
     <section aria-labelledby={titleId} data-car-purchase="" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <Group gap="xs" align="baseline">
-        <Title order={2} id={titleId} size="h3">
+        <Title order={2} id={titleId} size="h3" ref={titleRef} tabIndex={-1} style={{ outline: 'none' }}>
           {t('stockDetail.purchase.inPlace.title')}
         </Title>
         <Text c="dimmed">{t('stockDetail.purchase.inPlace.partsHint')}</Text>
@@ -536,7 +558,7 @@ export function CarPurchaseInPlace({
       </Paper>
       <StickyActionFooter
         exitAction={
-          <Button variant="subtle" onClick={() => discard.leave(onClose)} disabled={submitting}>
+          <Button variant="subtle" onClick={() => discard.leave(close)} disabled={submitting}>
             {t('common.cancel')}
           </Button>
         }

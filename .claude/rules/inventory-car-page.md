@@ -85,7 +85,8 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
   focusing the first field; «Alles da. Sie können den Einkauf buchen.»), «Einkauf buchen». A booking closes it; «Konfiguration
   bearbeiten» beside a VIN refusal follows the row menu's rule, and the purchase stays under the configurator; so does a
-  header action run on the Details tab (kept mounted, hidden). Hidden, not unmounted, under the present overlay; inside an
+  header action run on the Details tab (kept mounted, hidden; the tab left open stays). Its title takes the focus on
+  opening; closing gives it back to the opener if still there, else «Preis ändern» or the selected tab. Hidden, not unmounted, under the present overlay; inside an
   overlay layer its ✕ and Escape ask first too. Not yet: «INS WAGENBUCH», the done line, the odd price inline.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).

@@ -75,10 +75,10 @@
       "vinHint": "A pipeline vehicle is purchased with its VIN, which puts it on stock.",
       "additionalCosts": "Additional costs",
       "additionalCostsHint": "Customs, transport and other costs of acquiring the car. They are booked in the Wagenbuch as «Landed cost» and count towards the margin's cost basis.",
-      "purchasePriceExclVat": "Purchase price excl. VAT",
-      "purchasePriceInvoiceExclVat": "Purchase price per invoice, excl. VAT",
-      "purchasePriceNoVatSeller": "Purchase price (seller not VAT-registered)",
-      "tradeInPriceExclVat": "Trade-in price excl. VAT",
+      "purchasePriceFromVatSeller": "Purchase price excl. VAT",
+      "purchasePriceOnInvoiceFromVatSeller": "Purchase price per invoice, excl. VAT",
+      "purchasePriceFromNonVatSeller": "Purchase price (seller not VAT-registered)",
+      "tradeInPriceFromVatSeller": "Trade-in price excl. VAT",
       "tradeInPrice": "Trade-in price"
     },
     "supplier": {

@@ -171,9 +171,11 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   // row menu (here or from the Stock list) and the Details tab all open it here, in place of the
   // open points, the price card and the tabs; the hero stays. Only where the menu would offer it.
   const [purchaseOpen, setPurchaseOpen] = useState(false)
+  const [purchaseOpener, setPurchaseOpener] = useState<Element | null>(null)
   const openPurchase = () => {
     const item = itemQuery.data
     if (!item || !canBookPurchase || purchaseBooked(item) || item.leftStockAt != null) return
+    if (!purchaseOpen) setPurchaseOpener(document.activeElement)
     setPurchaseOpen(true)
   }
   // A car bought or gone from stock meanwhile (another session) closes the purchase for good: a later
@@ -267,7 +269,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   }
 
   const onDetails = (action: DetailsTabAction) => () => {
-    setActiveTab(DEFAULT_TAB)
+    // While purchasing the Details tab is mounted anyway (hidden): the tab left open stays.
+    if (!purchaseOpen) setActiveTab(DEFAULT_TAB)
     setDetailsAction(action)
   }
 
@@ -417,6 +420,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           <CarPurchaseInPlace
             onClose={() => setPurchaseOpen(false)}
             closeOverlay={embedded ? overlay.pop : undefined}
+            opener={purchaseOpener}
             // KAN-146: a stornoed car is back in pipeline with its VIN and is
             // bought again under it — the purchase asks for none.
             requiresVin={item.lifecycleStatus === 'pipeline' && item.vin == null}
@@ -478,8 +482,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
       {!purchasing && <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />}
 
       {/* Hidden, not unmounted, while purchasing: a header action that runs on this tab («Konfiguration
-          bearbeiten», «Konfiguration zuordnen») runs at the click, over the purchase, never later. */}
-      {activeTab === 'details' && (
+          bearbeiten», «Konfiguration zuordnen») runs at the click, over the purchase, never later, whichever tab was open. */}
+      {(activeTab === 'details' || purchasing) && (
         <div hidden={purchasing}>
           <DetailsTab
             item={item}

@@ -408,4 +408,45 @@ describe('StockDetailPage — «Einkauf erfassen» on the car page (KAN-1265 PR 
     await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
     expect(await screen.findByRole('dialog', { name: t('common.discardQuestion.title') })).toBeInTheDocument()
   })
+
+  it('takes the focus when it opens and gives it back when it closes: to the Details card\'s button, else the page', async () => {
+    const user = userEvent.setup()
+    install(PIPELINE)
+    renderPage()
+
+    await openFromOpenPoint(user)
+    expect(screen.getByRole('heading', { name: t('stockDetail.purchase.inPlace.title') })).toHaveFocus()
+    await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(purchase()).toBeNull())
+    // The open point's button was unmounted with the box: the focus goes to the page, never to nothing.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
+
+    await user.click(screen.getByRole('button', { name: t('stockDetail.purchase.title') }))
+    const card = (await screen.findAllByRole('button', { name: t('stockDetail.purchase.recordButton') })).find((b) => !b.closest('[data-open-points-box]'))!
+    await user.click(card)
+    expect(await screen.findByRole('heading', { name: t('stockDetail.purchase.inPlace.title') })).toHaveFocus()
+    await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(card).toHaveFocus())
+  })
+
+  it('a header action keeps the tab the user left open', async () => {
+    const user = userEvent.setup()
+    install({ ...PIPELINE, configurationId: 'cfg-1' }, [
+      {
+        method: 'GET',
+        match: /^\/configurations\/cfg-1$/,
+        handler: () => configurationRead({ source: 'manual', mode: 'record', catalogueVariantId: null, catalogueVariantLabel: null, ...PICKED_CODED_VALUES, vin: VIN }),
+      },
+      ...CODED_REFERENCE_ROUTES,
+    ])
+    renderPage()
+    await user.click(await screen.findByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.wagenbuch')) }))
+    await openFromOpenPoint(user)
+    await user.click(screen.getByRole('button', { name: t('common.moreActions') }))
+    await user.click(await screen.findByRole('menuitem', { name: (n) => n.startsWith(t('stockDetail.configuration.edit')) }))
+    await user.click(await screen.findByRole('button', { name: t('common.overlay.close') }))
+    await user.click(within(bar()).getByRole('button', { name: t('common.cancel') }))
+    await waitFor(() => expect(purchase()).toBeNull())
+    expect(screen.getByRole('tab', { name: (n) => n.startsWith(t('stockDetail.tabs.wagenbuch')) })).toHaveAttribute('aria-selected', 'true')
+  })
 })

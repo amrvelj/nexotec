@@ -615,11 +615,11 @@ describe('CarPurchaseInPlace — the price says whether it is with or without VA
     fireEvent.click(tick())
 
     await pickSupplier()
-    expect(priceLabel()).toBe(label('purchasePriceNoVatSeller'))
+    expect(priceLabel()).toBe(label('purchasePriceFromNonVatSeller'))
     fireEvent.click(tick())
-    expect(priceLabel()).toBe(label('purchasePriceExclVat'))
+    expect(priceLabel()).toBe(label('purchasePriceFromVatSeller'))
     fireEvent.click(tick())
-    expect(priceLabel()).toBe(label('purchasePriceNoVatSeller'))
+    expect(priceLabel()).toBe(label('purchasePriceFromNonVatSeller'))
   })
 
   it('says «laut Rechnung» on a used car from a VAT seller, and a trade-in\'s «Eintauschpreis»', async () => {
@@ -643,7 +643,7 @@ describe('CarPurchaseInPlace — the price says whether it is with or without VA
     await pickSupplier()
     const tick = screen.getByRole('checkbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.supplierIsVatRegistered')) })
     if (!(tick as HTMLInputElement).checked) fireEvent.click(tick)
-    fireEvent.change(priceLabelled('purchasePriceExclVat')!, { target: { value: '18500' } })
+    fireEvent.change(priceLabelled('purchasePriceFromVatSeller')!, { target: { value: '18500' } })
     fireEvent.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())

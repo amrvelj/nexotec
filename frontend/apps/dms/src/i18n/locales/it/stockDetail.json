@@ -75,10 +75,10 @@
       "vinHint": "Un veicolo della pipeline viene acquistato con il suo VIN, che lo mette in stock.",
       "additionalCosts": "Costi accessori",
       "additionalCostsHint": "Dogana, trasporto e altri costi di acquisizione del veicolo. Vengono registrati nel registro veicolo come «Costi di trasporto» e rientrano nel prezzo di costo per il margine.",
-      "purchasePriceExclVat": "Prezzo di acquisto IVA esclusa",
-      "purchasePriceInvoiceExclVat": "Prezzo di acquisto da fattura, IVA esclusa",
-      "purchasePriceNoVatSeller": "Prezzo di acquisto (venditore non soggetto a IVA)",
-      "tradeInPriceExclVat": "Prezzo di permuta IVA esclusa",
+      "purchasePriceFromVatSeller": "Prezzo di acquisto IVA esclusa",
+      "purchasePriceOnInvoiceFromVatSeller": "Prezzo di acquisto da fattura, IVA esclusa",
+      "purchasePriceFromNonVatSeller": "Prezzo di acquisto (venditore non soggetto a IVA)",
+      "tradeInPriceFromVatSeller": "Prezzo di permuta IVA esclusa",
       "tradeInPrice": "Prezzo di permuta"
     },
     "supplier": {

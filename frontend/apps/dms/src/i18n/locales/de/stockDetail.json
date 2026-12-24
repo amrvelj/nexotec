@@ -75,10 +75,10 @@
       "vinHint": "Ein Fahrzeug in der Pipeline wird mit seiner VIN eingekauft und kommt damit an Lager.",
       "additionalCosts": "Nebenkosten",
       "additionalCostsHint": "Zoll, Transport und weitere Kosten für den Erwerb des Fahrzeugs. Sie werden im Wagenbuch als «Landed Cost» gebucht und zählen zum Einstand für die Marge.",
-      "purchasePriceExclVat": "Einkaufspreis exkl. MWST",
-      "purchasePriceInvoiceExclVat": "Einkaufspreis laut Rechnung, ohne MWST",
-      "purchasePriceNoVatSeller": "Einkaufspreis (Verkäufer ohne MWST)",
-      "tradeInPriceExclVat": "Eintauschpreis exkl. MWST",
+      "purchasePriceFromVatSeller": "Einkaufspreis exkl. MWST",
+      "purchasePriceOnInvoiceFromVatSeller": "Einkaufspreis laut Rechnung, ohne MWST",
+      "purchasePriceFromNonVatSeller": "Einkaufspreis (Verkäufer ohne MWST)",
+      "tradeInPriceFromVatSeller": "Eintauschpreis exkl. MWST",
       "tradeInPrice": "Eintauschpreis"
     },
     "supplier": {

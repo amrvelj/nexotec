@@ -8,8 +8,8 @@
  */
 export function purchasePriceLabelKey({ vat, used, tradeIn }: { vat: boolean | null; used: boolean; tradeIn: boolean }): string {
   const key = (name: string) => `stockDetail.purchase.fields.${name}`
-  if (tradeIn) return key(vat ? 'tradeInPriceExclVat' : 'tradeInPrice')
+  if (tradeIn) return key(vat ? 'tradeInPriceFromVatSeller' : 'tradeInPrice')
   if (vat === null) return key('purchasePrice')
-  if (!vat) return key('purchasePriceNoVatSeller')
-  return key(used ? 'purchasePriceInvoiceExclVat' : 'purchasePriceExclVat')
+  if (!vat) return key('purchasePriceFromNonVatSeller')
+  return key(used ? 'purchasePriceOnInvoiceFromVatSeller' : 'purchasePriceFromVatSeller')
 }
