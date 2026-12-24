@@ -1,5 +1,6 @@
 ---
 paths:
+  - "frontend/packages/ui-kit/src/datagrid/filterPredicate*"
   - "frontend/packages/ui-kit/src/datagrid/filterRowsInBrowser*"
   - "frontend/apps/dms/src/modules/parts/partsOptions.ts"
   - "frontend/apps/dms/src/modules/parts/pages/SuppliersListPage*"
