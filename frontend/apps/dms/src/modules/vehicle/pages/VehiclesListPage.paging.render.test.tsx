@@ -75,7 +75,8 @@ describe('VehiclesListPage — server-side sort and cursor paging (KAN-161)', ()
 
     expect(await screen.findByText('F-000003')).toBeInTheDocument()
     expect(screen.getByText('F-000001')).toBeInTheDocument()
-    const calls = backend.callsTo(/^\/vehicle-mdm\/search$/, 'GET')
+    // The grid's own reads: the «Alle» tab's count is a one-row read of its own (KAN-1207).
+    const calls = backend.callsTo(/^\/vehicle-mdm\/search$/, 'GET').filter((c) => c.params.get('limit') !== '1')
     expect(calls[0].params.get('cursor')).toBeNull()
     expect(calls.some((c) => c.params.get('cursor') === 'cursor-2')).toBe(true)
   })

@@ -10,21 +10,12 @@ import { StockListPage } from '../modules/stock/pages/StockListPage'
 import { SalesListPage } from '../modules/sales/pages/SalesListPage'
 import { ValuationsListPage } from '../modules/valuation/pages/ValuationsListPage'
 import { CatalogueBrowsePage } from '../modules/vehicle/pages/CatalogueBrowsePage'
-import { VehiclesListPage } from '../modules/vehicle/pages/VehiclesListPage'
+import { SupplierArticlesGrid } from '../modules/parts/components/SupplierArticlesGrid'
+import { ARTICLES_PATH, summary } from '../modules/parts/test/articleFixtures'
 
-const VEHICLE_SEARCH = {
-  resolved: null,
-  pickerCandidates: [],
-  filtered: {
-    items: [{
-      id: '00000000-0000-7000-8000-000000000361', vehicleNumber: 'F-000361', vin: 'WVWZZZ1KZ00000361', stammnummer: null,
-      typeApprovalNumber: null, firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified',
-      vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
-      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-    }],
-    nextCursor: null, total: 1, totalIsEstimate: false,
-  },
-}
+// The supplier's articles tab (T15), which keeps the old views-and-filters panel, action bar and Columns
+// panel until the record-tab grids' UIR-04 PR (KAN-1207).
+const SUPPLIER_ARTICLES = { items: [summary()], nextCursor: null, total: 1, totalIsEstimate: false }
 
 // KAN-361 — Stock, Sales, Valuations and Catalogue passed
 // `gridPrefs.columnLayout ?? undefined` to DataGrid, so a user who never
@@ -170,14 +161,14 @@ describe('Grids with no saved layout show their default subset (KAN-361)', () =>
 })
 
 describe('The Columns panel speaks the UI language (KAN-362)', () => {
-  // On the vehicle register, which keeps the old action bar's «Colonnes» until its UIR-04 PR (the stock,
-  // contact, Sales and valuations lists' chooser is in «Affichage», French in kitLabels.render.test.tsx).
+  // On a supplier's articles tab, which keeps the old action bar's «Colonnes» until the record-tab grids'
+  // UIR-04 PR (the lists on the toolbar line have their chooser in «Affichage», French in kitLabels.render.test.tsx).
   it('French UI: trigger, search, reset, pin and move controls are French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/vehicle-mdm\/search$/, handler: () => VEHICLE_SEARCH }])
-    renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
-    await screen.findByText('F-000361')
+    installFakeBackend([{ method: 'GET', match: ARTICLES_PATH, handler: () => SUPPLIER_ARTICLES }])
+    renderWithProviders(<SupplierArticlesGrid contactId="contact-9" />, { route: '/parts/suppliers/contact-9?tab=articles' })
+    await screen.findByText('OL-5W30-LL')
 
     // Hardcoded expectations, not i18n.t(): a key missing on both sides must fail here.
     expect(screen.queryByRole('button', { name: 'Columns' })).toBeNull()
@@ -185,8 +176,8 @@ describe('The Columns panel speaks the UI language (KAN-362)', () => {
     expect(screen.getByPlaceholderText('Rechercher une colonne…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Rétablir par défaut/ })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Épingler la colonne' }).length).toBeGreaterThan(0)
-    const number = i18n.t('vehiclesList.columns.vehicleNumber')
-    expect(screen.getByRole('button', { name: `Descendre ${number}` })).toBeInTheDocument()
+    const name = i18n.t('parts.articles.columns.name')
+    expect(screen.getByRole('button', { name: `Descendre ${name}` })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Pin column$|^Move .* (up|down)$|Reset to default/ })).toBeNull()
     expect(screen.queryByPlaceholderText('Find a column…')).toBeNull()
   })

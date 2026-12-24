@@ -119,7 +119,7 @@ def _refresh_stock_location_labels(db: Session) -> None:
 def _refresh_supplier_labels(db: Session) -> None:
     report = refresh_supplier_labels(db)
     logger.info(
-        "inventory.supplier_labels: %d stock item(s) relabelled, %d left alone (no contact, or a merged one)",
+        "inventory.supplier_labels: %d supplier label(s) relabelled, %d left alone (no contact, or a merged one)",
         len(report.changed),
         len(report.unresolved),
     )
@@ -193,7 +193,8 @@ def register_daily_jobs() -> None:
     6c. ``inventory.supplier_labels`` — KAN-465: the same for Stock's copy
        of each booked item's supplier contact name, through
        app.contact.public, so a renamed contact shows in the stock list's
-       «Lieferant» column within a day.
+       «Lieferant» column within a day; and (KAN-1265 PR 9a-2) of an
+       ordered car's «Bestellt bei».
     7. ``integration.location_labels`` — KAN-222: the same for a
        connection's copy of the name of the location it is bound to
        (FR-A-21), through app.platform.public, so a renamed site shows on

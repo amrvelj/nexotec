@@ -40,6 +40,9 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   contact's VAT prefill (`contact.public.supplier_contact`) audits `supplier_vat_status_overridden`.
   On a trade-in's car the dialog preselects the trade-in's contact (`tradeInContactId`; KAN-820, Anto
   2026-12-11 option B — the one exception to «nothing preselected»), changeable; a private one gets no supplier role (KAN-1262).
+  The order's «Bestellt bei» (KAN-1265 PR 9a: `ordered_from_*`, `services/stock_order.py`, no role needed) is kept apart
+  (a storno leaves it) and gets the same upkeep: the same lock, nightly job and merge move; one left on a merged contact is
+  reported by reconciliation, never moved by the job.
 - **The price is stored as typed** (ADR-380 (3), KAN-1261): from a supplier who charges VAT it is typed without VAT
   («Einkaufspreis ohne MWST» while «Lieferant ist MWST-pflichtig» is ticked, «Einkaufspreis (bezahlt)» otherwise; keys
   `purchasePriceFromVatSupplier` / `…FromOtherSeller`, one stored `purchasePrice`), so the cost basis is net; Stock
