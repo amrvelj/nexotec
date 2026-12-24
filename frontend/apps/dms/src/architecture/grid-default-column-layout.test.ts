@@ -110,8 +110,8 @@ describe('a grid with a Columns panel shows its default subset to a user with no
     const files = collectFiles(SRC_ROOT)
     const withPanel = files.filter((file) => /<ColumnConfigPanel\b/.test(readFileSync(file, 'utf-8')))
     // An empty walk would pass vacuously: the six grids still with a panel today
-    // (the others moved to GridToolbar's «Ansicht» in KAN-1207, and the floor
-    // falls with each one until the panel leaves the kit).
+    // (KAN-1207 moves each list's column choice to GridToolbar's «Ansicht»; the
+    // floor falls with each one until the panel leaves the kit).
     expect(withPanel.length).toBeGreaterThanOrEqual(6)
 
     const offenders = withPanel.flatMap((file) =>

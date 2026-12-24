@@ -322,7 +322,7 @@ export function ReferenceDataPage() {
           if (appliedViewId === id) setAppliedViewId(null)
         },
       }}
-      search={{ value: query, onChange: setQuery, placeholder: t('referenceData.list.filterPlaceholder') }}
+      search={{ value: query, onChange: setQuery, placeholder: t('referenceData.list.searchPlaceholder') }}
       filter={{
         count: predicates.length,
         chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),

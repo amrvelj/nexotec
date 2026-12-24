@@ -31,7 +31,7 @@
     "title": "Liste de référence {{code}}",
     "help": "Les quatre langues sont obligatoires. Une langue manquante est une erreur de ligne — jamais un repli silencieux sur l’allemand.",
     "pickLabel": "Choisir une liste",
-    "filterPlaceholder": "Filtrer …"
+    "searchPlaceholder": "Rechercher un code ou un libellé …"
   },
   "create": {
     "trigger": "Nouvelle valeur",

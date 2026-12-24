@@ -66,7 +66,7 @@ describe('Referenzdaten on the toolbar line (KAN-1207)', () => {
 
     await waitFor(() => expect(all()).toHaveAttribute('aria-label', t('common.gridToolbar.viewWithCount', { label: t('referenceData.views.all'), shown: '3' })))
     expect(all()).toHaveAttribute('aria-pressed', 'true')
-    expect(document.querySelector('[data-grid-toolbar] input')).toHaveAttribute('placeholder', t('referenceData.list.filterPlaceholder'))
+    expect(document.querySelector('[data-grid-toolbar] input')).toHaveAttribute('placeholder', t('referenceData.list.searchPlaceholder'))
     expect(screen.queryByRole('button', { name: 'Spalten' })).toBeNull()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.view') })).toBeInTheDocument()
   })

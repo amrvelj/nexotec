@@ -31,7 +31,7 @@
     "title": "Reference list {{code}}",
     "help": "All four languages are mandatory. A missing language is a row error — never a silent fallback to German.",
     "pickLabel": "Choose a list",
-    "filterPlaceholder": "Filter…"
+    "searchPlaceholder": "Search code or label …"
   },
   "create": {
     "trigger": "New value",

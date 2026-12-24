@@ -31,7 +31,7 @@
     "title": "Elenco di riferimento {{code}}",
     "help": "Tutte e quattro le lingue sono obbligatorie. Una lingua mancante è un errore di riga — mai un ripiego silenzioso sul tedesco.",
     "pickLabel": "Scegli un elenco",
-    "filterPlaceholder": "Filtra …"
+    "searchPlaceholder": "Cerca codice o etichetta …"
   },
   "create": {
     "trigger": "Nuovo valore",
