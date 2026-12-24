@@ -235,7 +235,8 @@ def get_stock_figures(
 ):
     """KAN-1205 (UIR-02; Anto, 22.12.2026): the key figures above the stock list — the cars the list
     holds with the same search and filters, counted and summed, never a page of them. Reads nothing
-    it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is."""
+    it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is, and
+    (KAN-1322) «Marge» with its percent as the margin is (Bestand or Verkauf)."""
 
     query, plates, _margin = _parsed_with_plates(db, principal, list(filter or []), None, 1, None)
     figures = stock_list.stock_figures(

@@ -489,14 +489,12 @@ class StockFiguresRead(CamelModel):
     average_days_in_stock: int | None = Field(description="Whole days on the lot, averaged; null when no car is.")
     over_red_days: int = Field(description="Cars on the lot from day 121 on (PRD-Stock's red bucket).")
     margin: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
-        default=None,
         description=(
             "KAN-1322: the sum of the cars' `margin` (each as the list shows it; a car without one counts nothing), "
             "CHF; null when no car has one, and for a role reading Bestand or Verkauf «ohne Preise»."
         ),
     )
     margin_percent: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
-        default=None,
         description="`margin` in percent of the same cars' sale prices without VAT, to one decimal; null with `margin`.",
     )
 

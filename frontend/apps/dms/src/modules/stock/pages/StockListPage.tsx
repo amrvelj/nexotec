@@ -705,7 +705,8 @@ export function StockListPage() {
     )
   }
 
-  // KAN-1205 (answer 4 «A»): five figures; «Lagerwert» is «–» for a role reading Bestand without prices.
+  // KAN-1205 (answer 4 «A»): five figures, six with KAN-1322's «Marge»; «Lagerwert» is «–» for a role reading
+  // Bestand without prices.
   // KAN-1322: «Marge» with its percent, «–» while no car has one or it is withheld.
   const money = (value: string | null | undefined) => (value != null ? formatCurrencyChf(Number(value)) : '–')
   const marginSum =

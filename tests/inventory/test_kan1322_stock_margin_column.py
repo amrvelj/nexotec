@@ -178,3 +178,20 @@ def test_another_betriebs_cars_never_enter_the_margin(client, engine):
     mine = client.get(FIGURES, headers=_headers(engine, dealership_id, I)).json()["margin"]
     headers = _headers(engine, dealership_id, I)
     assert Decimal(mine) == sum(Decimal(m) for _, m in _margins(client, headers, limit=50) if m is not None)
+
+
+def test_marge_is_withheld_from_a_reader_of_verkauf_ohne_preise_too(client, engine):
+    """`MARGIN_FIGURE` is Bestand's and Verkauf's: a role reading Bestand with prices but Verkauf
+    «ohne Preise» sees no margin either, and cannot sort or filter by it."""
+
+    dealership_id, _cars = _stock(client, engine)
+    reader = _headers(engine, dealership_id, F)
+    stored = _set(client, dealership_id, _manager(engine, dealership_id), "finance", "sales", may_read=True, with_prices=False)
+    assert stored.status_code == 200, stored.text
+
+    assert all(margin is None for _, margin in _margins(client, reader, limit=50))
+    figures = client.get(FIGURES, headers=reader).json()
+    assert figures["margin"] is None and figures["marginPercent"] is None
+    assert figures["stockValue"] is not None  # Bestand's own figure still shows
+    refused = client.get(LIST, headers=reader, params={"sort": "margin:desc"})
+    assert refused.status_code == 422 and refused.json()["error"]["details"]["reason"] == "field_withheld", refused.text

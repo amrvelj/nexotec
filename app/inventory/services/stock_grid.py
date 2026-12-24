@@ -257,7 +257,7 @@ def _unbound_plate_filter(operator: str, value: Any) -> ColumnElement[bool]:
 
 
 def _unbound_margin_filter(operator: str, value: Any) -> ColumnElement[bool]:
-    raise AssertionError("the margin column reads the Betrieb's VAT rate: run the list on stock_item_columns(…)")
+    raise AssertionError("the margin column reads the business's VAT rate: run the list on stock_item_columns(…)")
 
 
 STOCK_ITEM_COLUMNS: Registry = (
