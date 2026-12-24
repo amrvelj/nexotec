@@ -18,7 +18,7 @@ from app.core.list_query import ListQuery, filter_clauses, run_list_query
 from app.core.updated_since import updated_since_clause
 from app.inventory.models.stock_item import StockItem
 from app.inventory.services.stock_grid import StockPlates, on_lot_for_at_least
-from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS
+from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, swiss_days_between
 from app.vehicle.public import search_targets
 
 # KAN-1205 (UIR-02): where the free text looks. «all» as ever; «vehicle» only in the car's name and
@@ -162,7 +162,7 @@ def stock_figures(
             StockItem.id.in_(select(rows.c.id)), StockItem.in_stock_at.is_not(None)
         )
     ).all()
-    days = [max((now - arrived).days, 0) for arrived in arrivals if arrived is not None]
+    days = [swiss_days_between(arrived, now) for arrived in arrivals if arrived is not None]
     return StockFigures(
         vehicles=sums[0],
         stock_value=Decimal(sums[1]).quantize(_CENT),

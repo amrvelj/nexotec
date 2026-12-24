@@ -19,7 +19,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.contact.public import ContactLifecycleStatus, get_contact_or_404, resolve_live_contact_id
+from app.contact.public import ContactLifecycleStatus, ContactRef, get_contact_or_404, resolve_live_contact_id
 from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.config import get_settings
@@ -260,7 +260,11 @@ def create_valuation(
 
     contact_label = None
     if data.contact_id is not None:
-        contact = get_contact_or_404(db, group_id, data.contact_id)
+        # KAN-1557: refused as «Kontakt zuordnen» refuses it, by the same function — and, as
+        # there (KAN-945), under the contact's lock, so a create racing a merge of this contact
+        # either commits first (and `valuation.contact_merged` moves it) or reads it merged.
+        lock_valuation_contact(db, data.contact_id)
+        contact = attachable_contact(db, group_id=group_id, contact_id=data.contact_id)
         contact_label = resolve_contact_label(contact)
 
     valid_from = utcnow().date()
@@ -551,6 +555,30 @@ def revert_use_by_hand(db: Session, *, valuation: Valuation, actor_id: uuid.UUID
     return revert_use(db, valuation=valuation, actor_id=actor_id)
 
 
+def attachable_contact(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> ContactRef:
+    """The one check of a valuation's contact, at creation and at «Kontakt zuordnen» (KAN-1557):
+    read in the caller's group (another group's is 404, rule 7) and refused as on the offer
+    (ADR-065/S-D19, KAN-656) — do-not-contact is 409 `contact_do_not_contact`, a merged one 409
+    `contact_merged`, naming the contact the merge ended at. A refusal rolls the caller's work
+    back first (`attach_contact` holds the valuation's row lock)."""
+
+    contact = get_contact_or_404(db, group_id, contact_id)
+    if contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
+        db.rollback()
+        raise ConflictError(
+            f"Contact {contact.contact_number} is do-not-contact — cannot be attached to a valuation.",
+            details={"reason": "contact_do_not_contact", "contactNumber": contact.contact_number},
+        )
+    if contact.lifecycle_status == ContactLifecycleStatus.MERGED:
+        survivor_id = resolve_live_contact_id(db, group_id=group_id, contact_id=contact.id)
+        db.rollback()
+        raise ConflictError(
+            f"Contact {contact.contact_number} has been merged into another — attach the contact it was merged into.",
+            details={"reason": "contact_merged", "mergedIntoContactId": str(survivor_id) if survivor_id else None},
+        )
+    return contact
+
+
 def attach_contact(
     db: Session, *, valuation: Valuation, group_id: uuid.UUID, contact_id: uuid.UUID, actor_id: uuid.UUID | None
 ) -> Valuation:
@@ -613,20 +641,7 @@ def attach_contact(
             "that contract when it is signed.",
             details={"reason": "open_contract_carries_it", "valuationId": str(valuation.id)},
         )
-    contact = get_contact_or_404(db, group_id, contact_id)
-    if contact.lifecycle_status == ContactLifecycleStatus.DO_NOT_CONTACT:
-        db.rollback()
-        raise ConflictError(
-            f"Contact {contact.contact_number} is do-not-contact — cannot be attached to a valuation.",
-            details={"reason": "contact_do_not_contact", "contactNumber": contact.contact_number},
-        )
-    if contact.lifecycle_status == ContactLifecycleStatus.MERGED:
-        survivor_id = resolve_live_contact_id(db, group_id=group_id, contact_id=contact.id)
-        db.rollback()
-        raise ConflictError(
-            f"Contact {contact.contact_number} has been merged into another — attach the contact it was merged into.",
-            details={"reason": "contact_merged", "mergedIntoContactId": str(survivor_id) if survivor_id else None},
-        )
+    contact = attachable_contact(db, group_id=group_id, contact_id=contact_id)
     valuation.contact_id = contact.id
     valuation.contact_label = resolve_contact_label(contact)
     valuation.contact_label_refreshed_at = utcnow()

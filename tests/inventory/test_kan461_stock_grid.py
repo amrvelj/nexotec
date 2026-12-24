@@ -26,6 +26,7 @@ from app.inventory.schemas.stock_item import StockItemRead
 from app.inventory.services.stock_grid import STOCK_ITEM_COLUMNS, STOCK_ITEM_EXCLUDED_COLUMNS
 from app.inventory.services.stock_item import compute_ageing_bucket, compute_days_in_stock, on_lot_since
 from tests.cross_context.test_grid_exclusion_filters import _headers
+from tests.stock_support import swiss_days_ago
 from tests.text_sort_support import text_sort_order
 
 ZURICH = ZoneInfo("Europe/Zurich")
@@ -146,9 +147,10 @@ def stock(db_session):
             if spec.column is not None:
                 setattr(item, spec.column.key, _value(spec, i, now))
         # The ageing bucket reads in_stock_at: green, amber, red and none.
-        item.in_stock_at = [now - dt.timedelta(days=1), None, now - dt.timedelta(days=80),
-                            now - dt.timedelta(days=200), now - dt.timedelta(days=61, hours=1), None,
-                            now - dt.timedelta(days=60)][i]
+        # Swiss calendar days (KAN-1575), so the bounds 60 and 61 hold at any hour.
+        item.in_stock_at = [swiss_days_ago(1), None, swiss_days_ago(80),
+                            swiss_days_ago(200), swiss_days_ago(61), None,
+                            swiss_days_ago(60)][i]
         item.lifecycle_status = LifecycleStatus.IN_STOCK if item.in_stock_at else LifecycleStatus.PIPELINE
         db_session.add(item)
         db_session.flush()

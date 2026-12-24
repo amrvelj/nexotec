@@ -184,8 +184,13 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await setReadyForBilling(page, main)
     await expect(main.getByRole('alert', { name: 'Rechnungsbereit' }).getByText(/Version 1\./)).toBeVisible()
     await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
-    // The package holds the article line with its amount.
-    await expect(packageLine(main, articleName)).toContainText(`CHF ${TWO_NET}`)
+    // The package holds the article line with its quantity and amount (KAN-1364 writes «· 2 Stück»).
+    // One job only: the line names none (KAN-1571).
+    const line = packageLine(main, articleName)
+    await expect(line).toHaveCount(1)
+    await expect(line).toContainText(`${articleName} · 2 Stück`)
+    await expect(line).toContainText(`CHF ${TWO_NET}`)
+    await expect(line.getByTestId('billing-package-line-job')).toHaveCount(0)
     const versions = main.getByTestId('billing-version')
     await expect(versions).toHaveCount(1)
     await expect(versions.first().getByText('Version 1', { exact: true })).toBeVisible()
@@ -259,6 +264,16 @@ test('Ein Artikel am Auftrag, und «Rechnungsbereit» zurückgenommen', async ({
     await expect(versions.nth(1).getByText('Version 2', { exact: true })).toBeVisible()
     await expect(versions.nth(1).getByText('Zurückgenommen', { exact: true })).toHaveCount(0)
     await expect(versions.nth(1).getByText(new RegExp(`^${WHEN}, Claude Geschäftsführer, ${CHF}$`))).toBeVisible()
+    // KAN-1571: version 2 holds both lines of the article, each under its job (KAN-1364): the two
+    // accepted blades under the package's job, the third under «Ergänzung 1: …».
+    const lines = packageLine(main, articleName)
+    await expect(lines).toHaveCount(2)
+    const two = lines.filter({ hasText: '· 2 Stück' })
+    await expect(two.getByTestId('billing-package-line-job')).toHaveText(PACKAGE)
+    await expect(two).toContainText(`CHF ${TWO_NET}`)
+    const one = lines.filter({ hasText: '· 1 Stück' })
+    await expect(one.getByTestId('billing-package-line-job')).toHaveText(ADDITION)
+    await expect(one).toContainText(`CHF ${LIST_PRICE}`)
     await versions.nth(1).scrollIntoViewIfNeeded()
   })
 
@@ -276,9 +291,13 @@ function jobCard(main: Locator, title: string): Locator {
   return main.locator('[data-testid^="job-"]').filter({ has: main.page().getByText(title, { exact: true }) })
 }
 
-/** A line of «Paket zur Verrechnung»: its text and its amount, as one line reads. */
+/**
+ * The lines of «Paket zur Verrechnung» naming `text`, each with its quantity, its job where the
+ * package holds more than one, and its amount. Found by the line's testid, never by its exact text:
+ * the line also says its quantity («… · 2 Stück», KAN-1364; KAN-1571).
+ */
 function packageLine(main: Locator, text: string): Locator {
-  return main.getByText(text, { exact: true }).locator('xpath=..')
+  return main.getByTestId('billing-package-line').filter({ hasText: text })
 }
 
 /** «Position» on a group, kind «Artikel», the article found by its number and chosen. */
