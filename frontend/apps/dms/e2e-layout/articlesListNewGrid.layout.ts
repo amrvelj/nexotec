@@ -9,7 +9,7 @@ import { serveStaffSession, test } from './fixtures'
 const ROWS = [
   summary(),
   summary({ id: 'a-2', number: 'BR-PAD-0451', name: 'Bremsbeläge vorne', articleGroupName: 'Bremsen', unitName: 'Satz', isUnchecked: true }),
-  summary({ id: 'a-3', number: 'FI-AIR-1180', name: 'Luftfilter', articleGroupName: 'Filter', unitName: 'Stk', isListPriceOld: true }),
+  summary({ id: 'a-3', number: 'FI-AIR-1180', name: 'Luftfilter', articleGroupName: 'Filter', unitName: 'Stk', isListPriceOld: true, kind: 'without_stock' }),
   summary({ id: 'a-4', number: 'WI-BLD-0650', name: 'Wischerblatt 650 mm', articleGroupName: 'Zubehör', unitName: 'Stk', isActive: false }),
 ]
 
