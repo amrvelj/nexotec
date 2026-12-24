@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
@@ -59,25 +59,28 @@ function install() {
   ])
 }
 
-function chips() {
-  return within(screen.getByTestId('article-chips'))
+/** A tab of the toolbar line (KAN-1207), by its view id. */
+function tab(id: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(`[data-view-tab="${id}"]`)
+  if (!el) throw new Error(`no tab ${id}`)
+  return el
 }
+/** The tab's name as the line says it: the label and its count («≥ N» above the count threshold, U-07). */
+const named = (id: string, count: string) => i18n.t('common.gridToolbar.viewWithCount', { label: i18n.t(`parts.articles.views.${id}`), shown: count })
 
-describe('the articles list counts its chips and exports (KAN-1076, T2)', () => {
-  it('each chip shows the count the server gives, «N+» above the count threshold', async () => {
+describe('the articles list counts its tabs and exports (KAN-1076, T2; tabs since KAN-1207)', () => {
+  it('each tab shows the count the server gives, «≥ N» above the count threshold', async () => {
     const backend = install()
     renderWithProviders(<ArticlesListPage />, { route: '/parts/articles' })
     await screen.findByText('OL-5W30-LL')
 
-    await waitFor(() =>
-      expect(chips().getByRole('button', { name: `${i18n.t('parts.articles.chips.all')} 12'480` })).toBeTruthy(),
-    )
-    expect(chips().getByRole('button', { name: `${i18n.t('parts.articles.chips.without_stock')} 3` })).toBeTruthy()
-    expect(chips().getByRole('button', { name: `${i18n.t('parts.articles.chips.unchecked')} 10'000+` })).toBeTruthy()
-    expect(chips().getByRole('button', { name: `${i18n.t('parts.articles.chips.inactive')} 0` })).toBeTruthy()
-    expect(chips().getByRole('button', { name: `${i18n.t('parts.articles.chips.list_price_old')} 1` })).toBeTruthy()
-    // Read once for the Betrieb, not per search or chip.
-    await userEvent.click(chips().getByRole('button', { name: new RegExp(`^${i18n.t('parts.articles.chips.inactive')}`) }))
+    await waitFor(() => expect(tab('all')).toHaveAttribute('aria-label', named('all', "12'480")))
+    expect(tab('without_stock')).toHaveAttribute('aria-label', named('without_stock', '3'))
+    expect(tab('unchecked')).toHaveAttribute('aria-label', named('unchecked', "≥ 10'000"))
+    expect(tab('inactive')).toHaveAttribute('aria-label', named('inactive', '0'))
+    expect(tab('list_price_old')).toHaveAttribute('aria-label', named('list_price_old', '1'))
+    // Read once for the Betrieb, not per search or tab.
+    await userEvent.click(tab('inactive'))
     await waitFor(() => expect(backend.callsTo(ARTICLES_PATH).some((call) => call.params.get('chip') === 'inactive')).toBe(true))
     expect(backend.callsTo(CHIP_COUNTS_PATH)).toHaveLength(1)
   })
