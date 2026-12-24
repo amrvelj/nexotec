@@ -87,13 +87,13 @@ describe('DetailsTab — the order of a car not yet bought', () => {
     expect(patch.headers.get('If-Match')).toBe('4')
   })
 
-  // Anto, 24.12.2026 (ruling n): the delivery row is named as the Stock list's column in FR/IT/EN; German
-  // keeps «Liefertermin». The week reads as the list's: «Week 4» standing alone in English, like «KW 4».
+  // Anto, 24.12.2026 (rulings n, p): the delivery row is named as the Stock list's column in every language,
+  // «Liefertermin» in German. The week reads as the list's, capitalised standing alone, like «KW 4».
   it('names the delivery row as the Stock list does, and its week the same way, in every language', async () => {
     const expected: Record<string, [string, string]> = {
       de: ['Liefertermin', 'KW 4/2027'],
-      fr: ['Livraison prévue', 'semaine 4/2027'],
-      it: ['Consegna prevista', 'settimana 4/2027'],
+      fr: ['Livraison prévue', 'Semaine 4/2027'],
+      it: ['Consegna prevista', 'Settimana 4/2027'],
       en: ['Expected delivery', 'Week 4/2027'],
     }
     try {
@@ -102,7 +102,7 @@ describe('DetailsTab — the order of a car not yet bought', () => {
         renderTab(FILLED)
         expect(await within(card()).findByText(label)).toBeInTheDocument()
         expect(within(card()).getByText(week)).toBeInTheDocument()
-        if (language !== 'de') expect(label).toBe(i18n.t('stockList.columns.expectedDelivery'))
+        expect(label).toBe(i18n.t('stockList.columns.expectedDelivery'))
         expect(week).toBe(i18n.t('stockList.columns.expectedDeliveryWeek', { week: '4/2027' }))
         cleanup()
       }

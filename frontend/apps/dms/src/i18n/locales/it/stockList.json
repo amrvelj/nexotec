@@ -49,7 +49,7 @@
     "serviceBookComplete": "Libretto dei servizi completo",
     "internalNote": "Osservazione interna",
     "daysInStock": "Giorni a magazzino",
-    "expectedDeliveryWeek": "settimana {{week}}"
+    "expectedDeliveryWeek": "Settimana {{week}}"
   },
   "emptyState": {
     "title": "Nessun veicolo a magazzino",

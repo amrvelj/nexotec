@@ -136,7 +136,7 @@
     "change": "Modifica ordine",
     "submit": "Salva ordine",
     "error": "Non è stato possibile salvare l'ordine. Riprovi.",
-    "week": "settimana {{week}}",
+    "week": "Settimana {{week}}",
     "costLater": "Prezzo di costo e margine appaiono non appena l'acquisto è registrato.",
     "fields": {
       "orderedFrom": "Ordinato presso",

@@ -57,7 +57,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
 - **The order of a car not yet bought (KAN-1265 PR 9a-2; Anto, 24.12.2026):** the Details tab's «Einkauf · noch
   offen», outside the «Einkauf» fold, on every car not yet bought — never a trade-in's (its seller is the contract's);
   a bought car's purchase card is as before. Rows «Bestellt bei» (linking to the contact), «Bestellt am»,
-  «Liefertermin» (FR/IT/EN the Stock list's column name; its week: `ui-formats.md`), «—» while empty; for
+  «Liefertermin» (the Stock list's column name in every language; its week: `ui-formats.md`), «—» while empty; for
   `stock_acquisition` writers «Bestellung erfassen» while all three are empty, else «Bestellung ändern», opening
   `OrderDialog` (the purchase dialog's picker and inline create, a business preset «Lieferant»; only what changed, an
   emptied field as null, `PATCH …/order` with If-Match; no date checks). «Kostenbasis und Marge gibt es, sobald …»

@@ -26,7 +26,7 @@
     "supplierName": "Lieferant",
     "purchaseDate": "Einkaufsdatum",
     "orderDate": "Bestelldatum",
-    "expectedDelivery": "Voraussichtliche Lieferung",
+    "expectedDelivery": "Liefertermin",
     "pipelineRef": "Pipeline-Referenz",
     "configuration": "Konfiguration",
     "exteriorColour": "Aussenfarbe",

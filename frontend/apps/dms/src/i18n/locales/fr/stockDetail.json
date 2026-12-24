@@ -136,7 +136,7 @@
     "change": "Modifier la commande",
     "submit": "Enregistrer la commande",
     "error": "La commande n'a pas pu être enregistrée. Veuillez réessayer.",
-    "week": "semaine {{week}}",
+    "week": "Semaine {{week}}",
     "costLater": "Le prix de revient et la marge s'affichent dès que l'achat est comptabilisé.",
     "fields": {
       "orderedFrom": "Commandé chez",

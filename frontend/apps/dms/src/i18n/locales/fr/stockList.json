@@ -49,7 +49,7 @@
     "serviceBookComplete": "Carnet d'entretien complet",
     "internalNote": "Remarque interne",
     "daysInStock": "Jours en stock",
-    "expectedDeliveryWeek": "semaine {{week}}"
+    "expectedDeliveryWeek": "Semaine {{week}}"
   },
   "emptyState": {
     "title": "Aucun véhicule en stock",

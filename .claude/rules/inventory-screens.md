@@ -62,5 +62,5 @@ paths:
   figures and totals from `GET …/stock-items/figures` (the list's search and filters; «Lagerwert» a `STOCK_FIGURE`),
   folded from «Ansicht» per user (`list:stock.keyFigures`). «Kundenansicht» (header button, session only, not in
   Gruppenbestand): a fixed customer set, cars not in the pipeline, `searchIn=vehicle`, no figures, filters, row menu or link.
-  Group stock is on the same toolbar line (its Betrieb filter, its own views; ADR-404). «Voraussichtliche Lieferung» shows
+  Group stock is on the same toolbar line (its Betrieb filter, its own views; ADR-404). «Liefertermin» shows
   the week (`ui-formats.md`), sorted and filtered by the day underneath (field `expectedDelivery`; Anto, 24.12.2026).
