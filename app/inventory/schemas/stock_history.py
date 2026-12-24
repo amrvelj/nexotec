@@ -42,6 +42,11 @@ class StockItemHistoryKind(str, enum.Enum):
     PHOTOS_ADDED = "photos_added"
     PHOTOS_REMOVED = "photos_removed"
     PHOTOS_REORDERED = "photos_reordered"
+    # PR 9a: «Bestellung erfassen» (Anto, 24.12.2026).
+    ORDER_RECORDED = "order_recorded"
+    ORDER_SUPPLIER_CHANGED = "order_supplier_changed"
+    ORDER_DATE_CHANGED = "order_date_changed"
+    ORDER_DELIVERY_CHANGED = "order_delivery_changed"
 
 
 class StockItemIntakeKind(str, enum.Enum):
@@ -64,8 +69,30 @@ class StockItemHistoryParams(CamelModel):
         default=None,
         description=(
             "`purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made "
-            "at the booking) — a stornoed booking's too; null for a contact Contact no longer has."
+            "at the booking) — a stornoed booking's too; `order_recorded`, `order_supplier_changed`: the contact the "
+            "order names after it, the same way. Null without one, or for a contact Contact no longer has."
         ),
+    )
+    from_supplier_label: str | None = Field(
+        default=None,
+        description="`order_supplier_changed`: the contact the order named before, as `supplierLabel` names it.",
+    )
+    supplier_removed: bool | None = Field(
+        default=None,
+        description=(
+            "`order_supplier_changed`: true when the order names no contact after it (cleared) — never read from a "
+            "missing `supplierLabel`, which is also null for a contact Contact no longer has."
+        ),
+    )
+    order_date: dt.date | None = Field(
+        default=None, description="`order_recorded`, `order_date_changed`: «Bestellt am» after it (null: none)."
+    )
+    from_order_date: dt.date | None = Field(default=None, description="`order_date_changed`: before (null: none).")
+    expected_delivery: dt.date | None = Field(
+        default=None, description="`order_recorded`, `order_delivery_changed`: «Liefertermin» after it (null: none)."
+    )
+    from_expected_delivery: dt.date | None = Field(
+        default=None, description="`order_delivery_changed`: before (null: none)."
     )
     cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         default=None,

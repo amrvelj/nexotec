@@ -329,8 +329,17 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # configuration carrying it, whose number decides at the booking). Null
     # on every other item and on a trade-in created before KAN-536.
     trade_in_vin: Mapped[str | None] = mapped_column(String(17), nullable=True, info=IDENTIFIER_TEXT)
+    # KAN-1265 PR 9a (Anto, 24.12.2026): «Bestellung erfassen» — the dealer's order of a car not yet
+    # bought: whom from, when, and the delivery date (`services/stock_order.py`, audited). The contact is
+    # the three-column pattern (rule 2), kept apart from `supplier_*`: a storno clears those
+    # (`purchase.storno_purchase`) and the order stays, and the booking may name another seller.
     order_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     expected_delivery: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    ordered_from_contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        GUID(), nullable=True, comment="Owned by the contact context (Contact.id). No DB-level FK."
+    )
+    ordered_from_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    ordered_from_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     # C-F (KAN-10, FR-C-12/FR-C-13) — the configuration this pipeline item
     # points at: a factory order (`build`) or a car being bought in
     # (`record`), added from the Stock list or created by a contract's

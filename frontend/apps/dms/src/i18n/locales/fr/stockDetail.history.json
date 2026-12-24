@@ -74,5 +74,32 @@
     "removed_many": "{{count, number}} photos supprimées",
     "removed_other": "{{count, number}} photos supprimées",
     "reordered": "Photos réordonnées"
+  },
+  "order": {
+    "recorded": {
+      "head": "Commande saisie",
+      "supplierOnDate": "chez {{supplier}} le {{date}}",
+      "supplier": "chez {{supplier}}",
+      "onDate": "le {{date}}",
+      "delivery": "livraison semaine {{week}}"
+    },
+    "supplier": {
+      "changed": "Commandé chez {{to}} (auparavant : {{from}})",
+      "set": "Commandé chez {{to}}",
+      "changedUnnamed": "Fournisseur modifié",
+      "changedUnnamedFrom": "Fournisseur modifié (auparavant : {{from}})",
+      "removed": "Fournisseur {{from}} supprimé",
+      "removedUnnamed": "Fournisseur supprimé"
+    },
+    "date": {
+      "changed": "Date de commande corrigée du {{from}} au {{to}}",
+      "set": "Date de commande fixée au {{to}}",
+      "removed": "Date de commande du {{from}} supprimée"
+    },
+    "delivery": {
+      "changed": "Livraison déplacée de la semaine {{from}} à la semaine {{to}}",
+      "set": "Livraison fixée à la semaine {{to}}",
+      "removed": "Livraison semaine {{from}} supprimée"
+    }
   }
 }

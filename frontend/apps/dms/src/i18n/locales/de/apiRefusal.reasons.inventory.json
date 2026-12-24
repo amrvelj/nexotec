@@ -19,6 +19,8 @@
   "trade_in_vin_differs": "Diese VIN ist nicht die VIN, die im Vertrag für das Eintauschfahrzeug erfasst ist. Ist die VIN im Vertrag falsch, ordnen Sie dem Fahrzeug über «Konfiguration zuordnen» eine Konfiguration mit der richtigen VIN zu – hat es schon eine, tragen Sie die VIN dort über «Konfiguration bearbeiten» ein. Danach gilt deren VIN.",
   "marketplace_connection_disabled": "Die Verbindung zu {{channel}} ist ausgeschaltet. {{channel}} zeigt das Fahrzeug weiterhin an, bis die Verbindung wieder eingeschaltet ist. Schalten Sie sie unter Verwaltung › Integrationen ein und depublizieren Sie das Fahrzeug dann.",
   "not_for_listing_while_listed": "Das Fahrzeug ist noch inseriert ({{channels}}). «Nicht inserieren» geht, wenn das Inserat zurückgezogen ist und nicht mehr erscheint.",
+  "order_purchase_booked": "Der Einkauf dieses Fahrzeugs ist bereits erfasst — die Bestellung lässt sich nicht mehr ändern.",
+  "order_trade_in": "Dieses Fahrzeug ist ein Eintausch und wurde nicht bestellt — es hat keine Bestellung.",
   "vin_correction_left_stock": "Nicht möglich: Das Fahrzeug hat den Bestand verlassen.",
   "vin_correction_needs_vehicle": "Dieses Fahrzeug ist noch nicht eingekauft — die VIN wird in der Konfiguration korrigiert.",
   "vin_unchanged": "Das ist bereits die VIN dieses Fahrzeugs.",

@@ -46,6 +46,10 @@ class StockItemAuditAction(StrEnum):
     PHOTOS_ADDED = "photos_added"
     PHOTOS_REMOVED = "photos_removed"
     PHOTOS_REORDERED = "photos_reordered"
+    ORDER_RECORDED = "order_recorded"
+    ORDER_SUPPLIER_CHANGED = "order_supplier_changed"
+    ORDER_DATE_CHANGED = "order_date_changed"
+    ORDER_DELIVERY_CHANGED = "order_delivery_changed"
 
 
 def record_stock_item_audit(
