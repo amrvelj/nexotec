@@ -250,6 +250,9 @@ export function StockListPage() {
       },
       enabled: scope === 'own' && gridSchema !== undefined && !customerView,
     })),
+    // KAN-1567: only the counts reach the page, structurally shared — a write marking every answer
+    // stale (KAN-993) re-renders no grid (KAN-1158), as ContactsListPage's counts (KAN-1206).
+    combine: (results) => results.map((result) => (result.data ? { total: result.data.total, totalIsEstimate: result.data.totalIsEstimate } : null)),
   })
 
   // § ADR-060 — every persisted field is a column (KAN-461: the served
@@ -653,7 +656,7 @@ export function StockListPage() {
     ? [{ id: 'all', label: t('stockList.views.all'), count: total, countIsEstimate: totalIsEstimate }]
     : [
         ...views.map((view, i) => {
-          const counted = viewCounts[i]?.data
+          const counted = viewCounts[i]
           return {
             id: view.id,
             label: t(`stockList.views.${view.labelKey}`),

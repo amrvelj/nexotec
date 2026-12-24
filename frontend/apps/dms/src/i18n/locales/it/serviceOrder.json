@@ -553,5 +553,12 @@
       "cost": "Costo"
     },
     "costMissing": "Costo mancante"
+  },
+  "top": {
+    "label": "Contatto e veicolo",
+    "phone": "Telefono",
+    "plate": "Targa",
+    "mileage": "Chilometraggio",
+    "call": "Chiama il {{phone}}"
   }
 }

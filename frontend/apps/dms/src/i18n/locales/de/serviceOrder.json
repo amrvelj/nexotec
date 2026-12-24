@@ -549,5 +549,12 @@
       "cost": "Einstand"
     },
     "costMissing": "Einstand fehlt"
+  },
+  "top": {
+    "label": "Kontakt und Fahrzeug",
+    "phone": "Telefon",
+    "plate": "Kontrollschild",
+    "mileage": "Kilometerstand",
+    "call": "{{phone}} anrufen"
   }
 }

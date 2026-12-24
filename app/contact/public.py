@@ -53,6 +53,7 @@ from app.contact.services.message_recipient import (
     message_recipient,
     preselected_message_channel,
 )
+from app.contact.services.projections import contact_phone_to_call
 from app.contact.services.reconciliation_targets import contact_exists, contact_reference_check
 from app.contact.services.supplier_contact import (
     SupplierBusiness,
@@ -97,6 +98,7 @@ __all__ = [
     "contact_grid_schema",
     "contact_in_group",
     "contact_is_merged",
+    "contact_phone_to_call",
     "contact_reference_check",
     "contact_vehicle_page",
     "get_contact_or_404",

@@ -1,10 +1,10 @@
-import { Anchor, Badge, Card, Group, Stack, Text } from '@mantine/core'
+import { Anchor, Card, Group, Stack, Text } from '@mantine/core'
 import { AlertTriangle, PencilRuler } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatCurrencyChf, formatDateOnly, formatNumber } from '../../../../utils/format'
-import { EmptyFieldLabel, FieldGrid, FoldableSection, SpecGrid, SpecValue, usePresentMode } from '@nexotec/ui-kit'
+import { Badge as KitBadge, EmptyFieldLabel, FieldGrid, FoldableSection, SpecGrid, SpecValue, usePresentMode } from '@nexotec/ui-kit'
 import type { ConfigurationRead } from '../../../../api/types'
 import {
   CODED_FIELDS,
@@ -247,22 +247,24 @@ export function ConfigurationSummaryCard({
             </Text>
             {!presenting && (
             <Group gap="xs" data-testid="configuration-internal-badges">
+              {/* KAN-947: the kit's pills in the shared status vocabulary (§ Badges and Status), no
+                  longer square upper-case Mantine badges. «Nicht verifiziert» blocks valuation and
+                  publication, so it warns; a confirmed best match is a settled fact (slate); how the
+                  car was configured and the mode are types (purple). */}
               {c.catalogueMatchStatus === 'unverified' && (
-                <Badge color="yellow" variant="light" leftSection={<AlertTriangle size={12} />}>
+                <KitBadge tone="warning" icon={<AlertTriangle size={14} />}>
                   {t('configurator.badges.unverified')}
-                </Badge>
+                </KitBadge>
               )}
               {c.catalogueMatchStatus === 'best_match_confirmed' && (
-                <Badge color="orange" variant="light">
-                  {t('configurator.badges.bestMatchConfirmed')}
-                </Badge>
+                <KitBadge tone="slate">{t('configurator.badges.bestMatchConfirmed')}</KitBadge>
               )}
               {isManual && (
-                <Badge color="gray" variant="light" leftSection={<PencilRuler size={12} />}>
+                <KitBadge tone="purple" icon={<PencilRuler size={14} />}>
                   {t('configurator.badges.manual')}
-                </Badge>
+                </KitBadge>
               )}
-              <Badge variant="light">{t(`configurator.mode.${c.mode}`)}</Badge>
+              <KitBadge tone="purple">{t(`configurator.mode.${c.mode}`)}</KitBadge>
             </Group>
             )}
           </Stack>
