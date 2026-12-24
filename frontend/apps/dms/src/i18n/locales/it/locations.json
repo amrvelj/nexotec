@@ -1,5 +1,8 @@
 {
   "title": "Sedi",
+  "views": {
+    "all": "Tutte"
+  },
   "subtitle": "Le sedi dell'azienda con indirizzo, contatti, orari, giorni festivi e chiusure. Una sede si disattiva, non si elimina mai.",
   "loadError": "Non è stato possibile caricare le sedi.",
   "notFound": "Questa sede non esiste in questa azienda.",

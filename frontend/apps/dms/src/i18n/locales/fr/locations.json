@@ -1,5 +1,8 @@
 {
   "title": "Sites",
+  "views": {
+    "all": "Tous"
+  },
   "subtitle": "Les sites de l'entreprise avec adresse, contacts, horaires, jours fériés et fermetures. Un site se désactive, il ne se supprime jamais.",
   "loadError": "Les sites n'ont pas pu être chargés.",
   "notFound": "Ce site n'existe pas dans cette entreprise.",

@@ -125,9 +125,9 @@ describe('the support-session log on the toolbar line (KAN-1207)', () => {
     })
     await screen.findByText('Petra Support')
 
-    const reads = backend.callsTo(/^\/platform\/support-sessions$/, 'GET')
-    await waitFor(() => expect(reads.some((c) => c.params.get('limit') === '1')).toBe(true))
-    expect(reads.every((c) => c.params.get('staffUserId') === 's-1')).toBe(true)
+    const reads = () => backend.callsTo(/^\/platform\/support-sessions$/, 'GET')
+    await waitFor(() => expect(reads().some((c) => c.params.get('limit') === '1')).toBe(true))
+    expect(reads().every((c) => c.params.get('staffUserId') === 's-1')).toBe(true)
   })
 
   it('refresh reads the log and the «Alle» count again', async () => {
