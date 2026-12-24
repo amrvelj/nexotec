@@ -36,11 +36,14 @@ describe('filterUiStrings — «Zuletzt geändert» by its day in Europe/Zurich'
 describe('serverNarrowing — what the endpoint may narrow first', () => {
   const p = (fieldId: string, condition: string, valueOf: string) => ({ id: fieldId, fieldId, type: 'select' as const, condition, value: valueOf }) as never
   it('sends an area only for «ist», and «bearbeitet» for «ist ja» or «ist nicht nein»', () => {
-    expect(serverNarrowing([p('namespace', 'is', 'common'), p('edited', 'is', 'yes')])).toEqual({ namespace: 'common', edited: true })
-    expect(serverNarrowing([p('edited', 'isNot', 'no')])).toEqual({ namespace: null, edited: true })
+    expect(serverNarrowing([p('namespace', 'is', 'common'), p('edited', 'is', 'yes')], false)).toEqual({ namespace: 'common', edited: true })
+    expect(serverNarrowing([p('edited', 'isNot', 'no')], false)).toEqual({ namespace: null, edited: true })
   })
   it('leaves to the browser what the endpoint cannot apply: an excluded area, «nicht bearbeitet»', () => {
-    expect(serverNarrowing([p('namespace', 'isNot', 'common'), p('edited', 'is', 'no')])).toEqual({ namespace: null, edited: false })
-    expect(serverNarrowing([])).toEqual({ namespace: null, edited: false })
+    expect(serverNarrowing([p('namespace', 'isNot', 'common'), p('edited', 'is', 'no')], false)).toEqual({ namespace: null, edited: false })
+    expect(serverNarrowing([], false)).toEqual({ namespace: null, edited: false })
+  })
+  it('with a search, leaves «Bearbeitet» to the browser: the endpoint asks the search and «bearbeitet» of one row', () => {
+    expect(serverNarrowing([p('namespace', 'is', 'common'), p('edited', 'is', 'yes')], true)).toEqual({ namespace: 'common', edited: false })
   })
 })

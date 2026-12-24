@@ -126,7 +126,7 @@ export function UiStringsPanel() {
   const filterFields = useMemo(() => buildUiStringFilterFields(t, namespaces.data?.items ?? []), [t, namespaces.data])
   const filtersParam = searchParams.get('filters')
   // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
-  // Until the areas are read, an area filter is not yet offered: it waits for them rather than being dropped.
+  // An area filter from the URL applies at once; its choices fill in when the areas are read.
   const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
   const setPredicates = (next: FilterPredicate[]) => patchSearchParams({ filters: next.length > 0 ? JSON.stringify(next) : null, key: null })
   /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
@@ -134,7 +134,7 @@ export function UiStringsPanel() {
     setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
     setAppliedViewId(null)
   }
-  const { namespace, edited: editedOnly } = serverNarrowing(predicates)
+  const { namespace, edited: editedOnly } = serverNarrowing(predicates, debouncedQuery !== '')
 
   const listKey = ['ui-translations', debouncedQuery, namespace, editedOnly] as const
   const list = useInfiniteQuery({
@@ -389,6 +389,7 @@ export function UiStringsPanel() {
       onRefresh={() => {
         void list.refetch()
         void namespaces.refetch()
+        if (predicates.length > 0) void allTotal.refetch()
       }}
       refreshing={list.isRefetching}
       labels={toolbarLabels}
@@ -424,7 +425,8 @@ export function UiStringsPanel() {
             sort={sort}
             onSortChange={setSort}
             density={density}
-            loading={list.isPending}
+            // Filtered and still reading pages with nothing kept yet: loading, never «nothing matches» (ADR-430).
+            loading={list.isPending || (predicates.length > 0 && Boolean(hasNextPage) && gridRows.length === 0 && !list.isError)}
             refetching={wholeResult && hasNextPage}
             fetchingNextPage={isFetchingNextPage}
             hasNextPage={hasNextPage}
@@ -443,7 +445,8 @@ export function UiStringsPanel() {
               renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
               labels: headingFilterLabels,
             }}
-            emptyState={{ icon: null, title: t('translations.empty'), description: '' }}
+            // Nothing imported yet: the alert above says why, so the grid says nothing more.
+            emptyState={{ icon: null, title: nothingImported ? '' : t('translations.empty'), description: '' }}
             emptyFilteredState={{ icon: null, title: t('translations.emptyFiltered'), description: '' }}
             rowActions={rowMenu}
             columnLayout={columnLayout}

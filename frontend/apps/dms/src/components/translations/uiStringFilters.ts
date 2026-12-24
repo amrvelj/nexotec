@@ -76,12 +76,14 @@ export function filterUiStrings(
   return filterRowsInBrowser(rows, predicates, valueOf, locale)
 }
 
-/** What the server can narrow first, from the predicates: the area it equals, and «bearbeitet» is «ja». */
-export function serverNarrowing(predicates: FilterPredicate[]): { namespace: string | null; edited: boolean } {
+/** What the server can narrow first, exactly, from the predicates: the area it equals, and «bearbeitet» is «ja» —
+ * the latter only without a search, since the endpoint asks both of one language's row (a key matching the search in
+ * German and edited in French would be lost); with one, the browser alone applies «Bearbeitet». */
+export function serverNarrowing(predicates: FilterPredicate[], searching: boolean): { namespace: string | null; edited: boolean } {
   const namespace = predicates.find((p) => p.fieldId === 'namespace' && p.condition === 'is' && typeof p.value === 'string')
   const edited = predicates.find((p) => p.fieldId === 'edited')
   return {
     namespace: namespace ? (namespace.value as string) : null,
-    edited: Boolean(edited && ((edited.condition === 'is' && edited.value === 'yes') || (edited.condition === 'isNot' && edited.value === 'no'))),
+    edited: !searching && Boolean(edited && ((edited.condition === 'is' && edited.value === 'yes') || (edited.condition === 'isNot' && edited.value === 'no'))),
   }
 }
