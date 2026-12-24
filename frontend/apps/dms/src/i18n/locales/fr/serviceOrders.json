@@ -2,7 +2,6 @@
   "title": "Ordres d'atelier",
   "newOrder": "Nouvel ordre",
   "searchPlaceholder": "Numéro d'ordre, véhicule, VIN, donneur d'ordre …",
-  "allView": "Tous les ordres",
   "loadError": "Les ordres n'ont pas pu être chargés.",
   "forbidden": "Votre rôle n'a pas accès aux ordres d'atelier.",
   "columns": {
@@ -79,7 +78,7 @@
       "keep": "Non, un autre"
     }
   },
-  "chips": {
+  "views": {
     "all": "Tous",
     "arriving_today": "Attendus aujourd’hui",
     "pick_up_today": "Retrait aujourd’hui",

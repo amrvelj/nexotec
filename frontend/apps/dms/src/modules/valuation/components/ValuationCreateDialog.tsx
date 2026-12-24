@@ -73,6 +73,14 @@ const QUOTE_REFUSALS: Record<string, string> = {
   no_catalogue_variant: 'valuationCreate.quote.noCatalogueVariant',
 }
 
+// KAN-1557 — the contact refusals «Kontakt zuordnen» says (do-not-contact, merged), which the
+// create now gives too: said at the contact, in the same words (apiRefusalText).
+const CONTACT_REFUSALS = new Set(['contact_do_not_contact', 'contact_merged'])
+
+function isContactRefusal(err: unknown): boolean {
+  return err instanceof ApiError && CONTACT_REFUSALS.has(String(err.details?.reason ?? ''))
+}
+
 /**
  * WP-8 PR-9 — the standalone application's own create dialog. Deductions
  * are a plain local array here, not RepeatableRowGroup: that component's
@@ -171,6 +179,8 @@ export function ValuationCreateDialog({
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // KAN-1557: the server refuses a do-not-contact or merged contact as «Kontakt zuordnen» does; said at the contact.
+  const [contactError, setContactError] = useState<string | null>(null)
   // KAN-351 — a VIN the API refuses (422 on `vin`) is said at the VIN input,
   // in the user's language, not as the API's English message.
   const [vinError, setVinError] = useState<string | null>(null)
@@ -284,6 +294,7 @@ export function ValuationCreateDialog({
     setSubmitting(true)
     setError(null)
     setVinError(null)
+    setContactError(null)
     try {
       const body: ValuationCreate = {
         vin: vinFromConfiguration ? null : vin || null,
@@ -309,6 +320,7 @@ export function ValuationCreateDialog({
     } catch (err) {
       const vinRefusal = vinRefusalKey(err)
       if (vinRefusal) setVinError(t(vinRefusal))
+      else if (isContactRefusal(err)) setContactError(apiRefusalText(t, err, 'valuationCreate.error'))
       else setError(apiRefusalText(t, err, 'valuationCreate.error'))
     } finally {
       setSubmitting(false)
@@ -374,7 +386,7 @@ export function ValuationCreateDialog({
             {contactId ? (
               <Group justify="space-between">
                 <Text size="sm">{contactLabel}</Text>
-                <Button variant="subtle" size="xs" onClick={() => { setContactId(null); setContactLabel(null) }}>
+                <Button variant="subtle" size="xs" onClick={() => { setContactId(null); setContactLabel(null); setContactError(null) }}>
                   {t('common.remove')}
                 </Button>
               </Group>
@@ -387,6 +399,11 @@ export function ValuationCreateDialog({
                   {t('valuationCreate.createContact')}
                 </Button>
               </Group>
+            )}
+            {contactError && (
+              <Text size="xs" c="red" role="alert" data-testid="valuation-create-contact-error">
+                {contactError}
+              </Text>
             )}
           </Stack>
 
@@ -483,6 +500,7 @@ export function ValuationCreateDialog({
             setContactId(row.id)
             setContactLabel(row.label)
             setContactPickerOpen(false)
+            setContactError(null)
           }}
           loading={contactSearch.isFetching}
           placeholder={t('valuationCreate.searchContact')}
@@ -496,6 +514,7 @@ export function ValuationCreateDialog({
         onClose={() => setContactCreateOpen(false)}
         onCreated={(contact) => {
           setContactId(contact.id)
+          setContactError(null)
           setContactLabel(contact.companyName ?? [contact.firstName, contact.lastName].filter(Boolean).join(' '))
           setContactCreateOpen(false)
         }}

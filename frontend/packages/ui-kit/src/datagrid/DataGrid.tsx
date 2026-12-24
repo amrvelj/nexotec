@@ -840,17 +840,40 @@ function Cell({
         width: width ?? "1%",
         flex: columnFlex(width, grow),
         minWidth: width ?? minWidth,
-        padding: `${spacing.sm} ${spacing.md}`,
+        // KAN-1302: the cell fills its row's height above the divider and centres its one line
+        // there, as `SelectCell` does: padded above and below (8 px around a line of about
+        // 20 px) it was taller than a compact row (32 px), and a pinned cell's white background
+        // covered the row's divider. Stretched, a pinned cell also covers the whole height, so
+        // what scrolls under it sideways never shows above or below it.
+        alignSelf: "stretch",
+        display: "flex",
+        alignItems: "center",
         fontFamily: mono ? "ui-monospace, SF Mono, Menlo, monospace" : undefined,
-        textAlign: align ?? "left",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-        whiteSpace: "nowrap",
+        // Cut at its sides only: `clip` (unlike `hidden`) leaves the other axis visible, so a
+        // control's focus halo (the row menu's «⋯», 28 px in a compact row) is not cut above and
+        // below. The block inside keeps its own `hidden` for the «…».
+        overflowX: "clip",
+        overflowY: "visible",
       }}
     >
-      {/* KAN-710: content that shows more than its one line (an inline
-          edit's refusal) shows it outside the clipping cell. */}
-      <GridCellContext.Provider value={true}>{children}</GridCellContext.Provider>
+      {/* The one line, laid out as the cell itself was before (a block: its text aligned, cut
+          with «…»), now the flex cell's only child. It carries the cell's side padding and
+          `CELL_TEXT_FOCUS_ROOM`'s 4 px above and below, so a line's focus ring is never clipped. */}
+      <div
+        style={{
+          flex: "1 1 auto",
+          minWidth: 0,
+          padding: `${CELL_TEXT_FOCUS_ROOM.padding}px ${spacing.md}`,
+          textAlign: align ?? "left",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+        }}
+      >
+        {/* KAN-710: content that shows more than its one line (an inline
+            edit's refusal) shows it outside the clipping cell. */}
+        <GridCellContext.Provider value={true}>{children}</GridCellContext.Provider>
+      </div>
     </div>
   );
 }
