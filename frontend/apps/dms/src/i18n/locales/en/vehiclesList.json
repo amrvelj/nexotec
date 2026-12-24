@@ -3,7 +3,9 @@
   "newVehicle": "New vehicle",
   "searchPlaceholder": "Search VIN, vehicle number, Stammnummer, plate, make or model…",
   "loadError": "Failed to load vehicles.",
-  "allVehiclesView": "All vehicles",
+  "views": {
+    "all": "All"
+  },
   "columns": {
     "vehicleNumber": "Vehicle no.",
     "plate": "Plate",

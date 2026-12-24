@@ -77,7 +77,8 @@ describe('VehiclesListPage — an identifier resolves above a grid that stays wh
     expect(screen.getByText(FLEET[2].vin)).toBeInTheDocument()
     expect(screen.getAllByText(FLEET[1].vin)).toHaveLength(2)
     expect(screen.queryByText(tr('vehiclesList.emptyFilteredState.title'))).not.toBeInTheDocument()
-    const calls = backend.callsTo(/^\/vehicle-mdm\/search$/, 'GET')
+    // The «Alle» tab's count is a one-row read of the whole register (KAN-1207), not the grid's.
+    const calls = backend.callsTo(/^\/vehicle-mdm\/search$/, 'GET').filter((c) => c.params.get('limit') !== '1')
     expect(calls.map((c) => c.params.get('q'))).toEqual(expect.arrayContaining(['ZH 12345', '']))
     // The grid under the hit is the user's grid: it keeps their sort.
     expect(calls.filter((c) => c.params.get('q') === '').every((c) => c.params.get('sort') === 'vin:asc')).toBe(true)

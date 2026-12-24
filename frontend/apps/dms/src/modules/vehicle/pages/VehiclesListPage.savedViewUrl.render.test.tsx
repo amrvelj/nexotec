@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, vi } from 'vitest'
+import { screen } from '@testing-library/react'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
-import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { VehiclesListPage } from './VehiclesListPage'
 
 // KAN-1107 on the Vehicles grid, which KAN-461 PR-3 gave filters and saved
@@ -47,7 +47,8 @@ describe('VehiclesListPage — applying a saved view (KAN-1107)', () => {
       { route: '/vehicles?sort=vin:asc' },
     )
 
-    await applySavedView(userEvent.setup(), i18n.t('vehiclesList.allVehiclesView'), 'Aktive nach Marke')
+    // KAN-1207: an own view is a tab on the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Aktive nach Marke/ }))
     await expectViewInUrl('make:desc', [PREDICATE])
   })
 })

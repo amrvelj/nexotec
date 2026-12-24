@@ -13,7 +13,7 @@ import { SalesDocumentsSection } from '../modules/sales/components/SalesDocument
 import { ValuationCreateDialog } from '../modules/valuation/components/ValuationCreateDialog'
 import { DetailsTab } from '../modules/stock/components/stock-detail/DetailsTab'
 import { DmsShell } from '../layout/DmsShell'
-import { VehiclesListPage } from '../modules/vehicle/pages/VehiclesListPage'
+import { UsersListPage } from '../pages/UsersListPage'
 import { StockListPage } from '../modules/stock/pages/StockListPage'
 
 // KAN-364 — four kit components merged English defaults under optional
@@ -80,18 +80,17 @@ const STOCK_PAGE = {
   nextCursor: null, total: 1, totalIsEstimate: false,
 } as unknown as StockItemPage
 
-const VEHICLE_SEARCH = {
-  resolved: null,
-  pickerCandidates: [],
-  filtered: {
-    items: [{
-      id: '00000000-0000-7000-8000-000000003640', vehicleNumber: 'F-003640', vin: 'WVWZZZ1KZ00003640', stammnummer: null,
-      typeApprovalNumber: null, firstRegistrationDate: null, catalogueVariantId: null, catalogueMatchStatus: 'unverified',
-      vehicleStatus: 'active', identifierKind: 'vin', mergedIntoVehicleId: null, version: 1,
-      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
-    }],
-    nextCursor: null, total: 1, totalIsEstimate: false,
-  },
+// The users list, which keeps the old views-and-filters panel and action bar until its UIR-04 PR (KAN-1207).
+const ADMIN_USERS = {
+  items: [{
+    id: 'u-1', firstName: 'Anna', lastName: 'Meier', email: 'anna@example.ch', phone: null, directDial: null, jobTitle: null,
+    department: null, employeeNumber: null, lineManagerId: null, lineManagerName: null, otherDealershipNames: [],
+    role: null, accessRoles: ['sales'], isDealerManager: true, status: 'active', validFrom: null, validTo: null,
+    invitedAt: '2026-01-01T00:00:00Z', lastLoginAt: '2026-10-18T08:30:00Z', deactivatedAt: null, deactivationReason: null,
+    hasSignatureImage: false, correspondenceLanguage: null, signatureBlock: null, invitationExpiresAt: null,
+    primaryLocationId: null, additionalLocationIds: [], version: 1,
+  }],
+  nextCursor: null,
 }
 
 describe('kit components speak the UI language on the app\'s screens (KAN-364)', () => {
@@ -127,18 +126,19 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     expect(englishOnScreen()).toEqual([])
   })
 
-  // KAN-1205: the old views-and-filters control left the stock list; it still serves Sales,
-  // Valuations, the workshop orders, Contacts and Parts until UIR-03/04, so its French is held here.
-  // KAN-1207: on the vehicle register, which keeps the old views-and-filters control until its UIR-04
-  // PR (the stock, contact, Sales and valuations lists are on the toolbar line).
-  it('French UI: the vehicle register\'s views-and-filters panel and its filter builder show their labels in French', async () => {
+  // KAN-1205/KAN-1207: on the users list, which keeps the old views-and-filters control until its UIR-04
+  // PR (the stock, contact, Sales, valuations, workshop, parts and vehicle lists are on the toolbar line).
+  it('French UI: the users list\'s views-and-filters panel and its filter builder show their labels in French', async () => {
     await i18n.changeLanguage('fr')
     const user = userEvent.setup()
-    installFakeBackend([{ match: /^\/vehicle-mdm\/search$/, handler: () => VEHICLE_SEARCH }])
-    renderWithProviders(<VehiclesListPage />, { route: '/vehicles' })
-    await screen.findByText('F-003640')
+    installFakeBackend([
+      { method: 'GET', match: /\/dealerships\/dealership-1\/users$/, handler: () => ADMIN_USERS },
+      { method: 'GET', match: /\/dealerships\/dealership-1\/locations$/, handler: () => ({ items: [] }) },
+    ])
+    renderWithProviders(<UsersListPage />, { route: '/administration/users' })
+    await screen.findByText('anna@example.ch')
 
-    await user.click(screen.getByRole('button', { name: /Tous les véhicules/ }))
+    await user.click(screen.getByRole('button', { name: /Tous les utilisateurs/ }))
     expect(await screen.findByText('Vues')).toBeInTheDocument()
     expect(screen.getByText('Gérer les filtres')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enregistrer la vue actuelle sous…' })).toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('kit components speak the UI language on the app\'s screens (KAN-364)',
     expect(screen.getByRole('button', { name: 'Enregistrer la vue' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Nouveau filtre…' }))
-    await user.selectOptions(screen.getAllByRole('combobox')[0], 'vehicleStatus')
+    await user.selectOptions(screen.getAllByRole('combobox')[0], 'status')
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'est' }).length).toBeGreaterThan(0)

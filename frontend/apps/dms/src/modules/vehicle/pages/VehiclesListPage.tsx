@@ -6,13 +6,16 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { AlertTriangle, Car, Copy, ExternalLink, Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
   Picker,
   type SavedView,
@@ -20,16 +23,18 @@ import {
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
+  toggleColumnVisibility,
   useSetBreadcrumb,
-  ViewsAndFilters,
   PrimaryActionButton,
   CatalogueMatchBadge,
   VehicleStatusBadge,
 } from '@nexotec/ui-kit'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { useAuth } from '../../../auth/AuthContext'
@@ -51,7 +56,6 @@ import {
   translatedMatchStatusLabel,
   translatedVehicleStatusLabel,
 } from '../vehicleListOptions'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
 import { parseFiltersParam } from '../../../shared/filtersParam'
@@ -82,9 +86,12 @@ export function VehiclesListPage() {
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const dataGridLabels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
-  const actionBarLabels = useActionBarLabels()
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
   useSetBreadcrumb([t('shell.nav.masterData'), t('shell.nav.vehicles')])
   const navigate = useNavigate()
   const { density, setDensity } = useUiPreferencesContext()
@@ -292,14 +299,76 @@ export function VehiclesListPage() {
   )
 
   const isFiltered = (debouncedQuery.length > 0 && !showsHit) || predicates.length > 0
-  const currentViewName =
-    (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('vehiclesList.allVehiclesView')
+
+  // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. The register has one standard view, «Alle», counted
+  // by a one-row read of the whole register (no search, no filter); the user's own views follow (KAN-1284).
+  const { data: allCount } = useQuery({
+    queryKey: [GRID_KEY, 'view-count', 'all'],
+    queryFn: () => api.get<VehicleSearchResult>('/vehicle-mdm/search?q=&limit=1'),
+    select: (page) => ({ total: page.filtered.total, totalIsEstimate: page.filtered.totalIsEstimate }),
+  })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
 
   const applyView = (view: SavedView) => {
     setAppliedViewId(view.id)
     if (view.snapshot.sort) setSort(view.snapshot.sort)
     if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-    if (view.snapshot.filters) setPredicates(view.snapshot.filters)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+
+  // ADR-102: an own view whose filters the grid narrowed is no tab's.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('vehiclesList.views.all'), count: allCount?.total ?? null, countIsEstimate: allCount?.totalIsEstimate ?? false },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const shown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
   }
 
   const refetchAll = () => {
@@ -311,56 +380,57 @@ export function VehiclesListPage() {
     if (showsHit) void unfilteredQuery.refetch()
   }
 
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) =>
+          setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t('vehiclesList.searchPlaceholder')}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={refetchAll}
+      refreshing={searchQuery.isRefetching || (showsHit && unfilteredQuery.isRefetching)}
+      selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
+      labels={toolbarLabels}
+    />
+  )
+
   return (
     <Stack gap="md">
       <Group justify="space-between">
         <Title order={2}>{t('vehiclesList.title')}</Title>
         <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('vehiclesList.newVehicle')}</PrimaryActionButton>
       </Group>
-
-      <ActionBar
-        searchValue={query}
-        onSearchChange={setQuery}
-        selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
-        searchPlaceholder={t('vehiclesList.searchPlaceholder')}
-        density={density}
-        onDensityChange={setDensity}
-        onRefresh={refetchAll}
-        refreshing={searchQuery.isRefetching || (showsHit && unfilteredQuery.isRefetching)}
-        labels={actionBarLabels}
-        filterSlot={
-          <ViewsAndFilters
-            labels={viewsAndFiltersLabels}
-            currentViewName={currentViewName}
-            views={savedViews.views}
-            onApplyView={applyView}
-            onSaveCurrentAsView={(name) =>
-              setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-            }
-            onDeleteView={savedViews.deleteView}
-            onSetDefaultView={savedViews.setDefaultView}
-            fields={filterFields}
-            narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-            predicates={predicates}
-            onPredicatesChange={(next) => {
-              setPredicates(next)
-              setAppliedViewId(null)
-            }}
-            onResetFilters={() => {
-              setPredicates([])
-              setAppliedViewId(null)
-            }}
-          />
-        }
-        columnsSlot={
-          <ColumnConfigPanel
-            registry={columnRegistry}
-            layout={columnLayout}
-            onLayoutChange={gridPrefs.setColumnLayout}
-            labels={columnPanelLabels}
-          />
-        }
-      />
 
       {selectedIds.size > 0 && (
         <SelectionBar
@@ -479,7 +549,14 @@ export function VehiclesListPage() {
         total={gridPage?.filtered.total ?? null}
         totalIsEstimate={gridPage?.filtered.totalIsEstimate ?? false}
         isFiltered={isFiltered}
-        labels={dataGridLabels}
+        labels={{ ...dataGridLabels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
         emptyState={{
           icon: <Car size={24} />,
           title: t('vehiclesList.emptyState.title'),
