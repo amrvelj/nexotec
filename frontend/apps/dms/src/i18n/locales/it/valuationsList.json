@@ -2,10 +2,9 @@
   "title": "Valutazioni",
   "newValuation": "Crea valutazione",
   "searchPlaceholder": "Numero valutazione, VIN, veicolo, targa, contatto …",
-  "allView": "Tutte le valutazioni",
   "noContact": "Senza contatto",
   "loadError": "Impossibile caricare le valutazioni.",
-  "chips": {
+  "views": {
     "all": "Tutte",
     "valid": "Valide",
     "expiring_soon": "In scadenza",

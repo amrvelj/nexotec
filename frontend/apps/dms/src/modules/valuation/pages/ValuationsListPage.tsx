@@ -2,26 +2,28 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CarFront, ExternalLink } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
-  OverviewShellRegion,
   type SavedView,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
+  toggleColumnVisibility,
   useSetBreadcrumb,
   ValuationStatusBadge,
-  ViewsAndFilters,
 } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
 import { buildValuationRowMenu } from '../components/valuationRowMenu'
@@ -34,8 +36,10 @@ import { CreateOfferFromValuationAlert } from '../components/CreateOfferFromValu
 import { ValuationSourceMarker } from '../components/ValuationSourceMarker'
 import { NewValuationButton } from '../components/NewValuationButton'
 import { useGridPreferences } from '../../../hooks/useGridPreferences'
-import { useColumnPanelLabels } from '../../../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../../../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useSavedViews } from '../../../hooks/useSavedViews'
 import { useUiPreferencesContext } from '../../../hooks/UiPreferencesContext'
@@ -45,7 +49,6 @@ import { applyValuationFilters, buildValuationFilterFields, translatedValuationS
 import type { GridSchemaRead, ValuationPage, ValuationRead } from '../../../api/types'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { formatPlate } from '../../../shared/plate'
-import { useActionBarLabels } from '../../../hooks/useActionBarLabels'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
@@ -56,8 +59,11 @@ import { parseFiltersParam } from '../../../shared/filtersParam'
 const GRID_KEY = 'valuations.list'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'createdAt', direction: 'desc' }]
 
-// Confirmed live: Alle / Gültig / Läuft ab / Abgelaufen / Ohne Kunde / Meine.
-type Chip = 'all' | 'valid' | 'expiring_soon' | 'expired' | 'unattached' | 'mine'
+// The list's queues, its tabs (KAN-1207, UIR-04; ADR-377 (1)) as they were its chips: one at a time,
+// answered by the server's `chip` parameter, ANDed with the filters and the search. In the URL as `chip`.
+const VIEWS = ['all', 'valid', 'expiring_soon', 'expired', 'unattached', 'mine'] as const
+type Chip = (typeof VIEWS)[number]
+const isChip = (value: string | null | undefined): value is Chip => VIEWS.includes(value as Chip)
 
 function vehicleLabel(row: ValuationRead): string {
   return [row.vehicleMake, row.vehicleModel, row.vehicleTrim].filter(Boolean).join(' ') || row.vehicleVin || '—'
@@ -109,7 +115,8 @@ export function ValuationsListPage() {
   const sort = (searchParams.get('sort') ? sortSpecFromQueryParam(searchParams.get('sort')) : gridPrefs.sort).filter((s) =>
     sortableFields.has(s.field),
   )
-  const chip = (searchParams.get('chip') as Chip | null) ?? 'all'
+  const chipParam = searchParams.get('chip')
+  const chip: Chip = isChip(chipParam) ? chipParam : 'all'
   const urlPredicates = parseFiltersParam(searchParams.get('filters'))
 
   const updateUrl = patchSearchParams
@@ -125,6 +132,11 @@ export function ValuationsListPage() {
   const filterFields = useMemo(() => buildValuationFilterFields(t, gridSchema), [t, gridSchema])
   // KAN-458: a predicate from the URL or a saved view this grid does not offer is neither sent nor shown.
   const predicates = offeredPredicates(urlPredicates, filterFields)
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
 
   const [query, setQuery] = useState(() => searchParams.get('q') ?? '')
   const [debouncedQuery] = useDebouncedValue(query, 250)
@@ -159,18 +171,30 @@ export function ValuationsListPage() {
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
 
+  // Each tab's count, a one-row read of its queue alone — never the current search or filters.
+  const viewCounts = useQueries({
+    queries: VIEWS.map((v) => ({
+      queryKey: ['valuations', 'view-count', v],
+      queryFn: () => api.get<ValuationPage>(`/valuations?${new URLSearchParams(v === 'all' ? { limit: '1' } : { chip: v, limit: '1' })}`),
+    })),
+    // Only the counts reach the page: a write marking every answer stale (KAN-993) re-renders
+    // nothing, so a column toggle stays one grid commit (KAN-1158).
+    combine: (results) => results.map((result) => (result.data ? { total: result.data.total, totalIsEstimate: result.data.totalIsEstimate } : null)),
+  })
+
   const columns: GridColumnDef<ValuationRead>[] = useMemo(
     () => [
       {
         id: 'valuationNumber',
         header: t('valuationsList.columns.number'),
         cell: ({ row }) => row.original.valuationNumber,
-        meta: { pinned: 'left', mono: true, locked: true },
+        meta: { pinned: 'left', mono: true, locked: true, fitChars: 9 },
       },
       {
         id: 'vehicle',
         header: t('valuationsList.columns.vehicle'),
         cell: ({ row }) => vehicleLabel(row.original),
+        meta: { width: 208 },
       },
       {
         // Anto, 2026-12-15 (KAN-461): the plate typed on the valuation, shown in the register's spelling.
@@ -183,6 +207,7 @@ export function ValuationsListPage() {
         id: 'contactLabel',
         header: t('valuationsList.columns.contact'),
         cell: ({ row }) => row.original.contactLabel ?? t('valuationsList.noContact'),
+        meta: { width: 168, grow: true },
       },
       {
         id: 'mileage',
@@ -305,13 +330,137 @@ export function ValuationsListPage() {
     () => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry),
     [gridPrefs.columnLayout, columnRegistry]
   )
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
 
   const isFiltered = debouncedQuery.length > 0 || predicates.length > 0 || chip !== 'all'
-  const currentViewName =
-    (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('valuationsList.allView')
+
+  // An own view opens the tab it was saved on (`scope`, ADR-416), else «Alle».
+  const applyOwnView = (own: SavedView) => {
+    setAppliedViewId(own.id)
+    if (own.snapshot.sort) gridPrefs.setSort(own.snapshot.sort)
+    if (own.snapshot.columnLayout) gridPrefs.setColumnLayout(own.snapshot.columnLayout)
+    const target = isChip(own.snapshot.scope) ? own.snapshot.scope : 'all'
+    updateUrl({
+      chip: target === 'all' ? null : target,
+      sort: own.snapshot.sort ? (sortSpecToQueryParam(own.snapshot.sort) ?? null) : null,
+      filters: own.snapshot.filters && own.snapshot.filters.length > 0 ? JSON.stringify(own.snapshot.filters) : null,
+    })
+  }
+  // ADR-102: an own view the grid narrowed — a filter it does not offer, or a tab it no longer has — is
+  // no tab's.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView &&
+    (appliedView.snapshot.scope === undefined || isChip(appliedView.snapshot.scope)) &&
+    offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    ...VIEWS.map((v, i) => ({
+      id: v,
+      label: t(`valuationsList.views.${v}`),
+      count: viewCounts[i]?.total ?? null,
+      countIsEstimate: viewCounts[i]?.totalIsEstimate ?? false,
+    })),
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (isChip(id)) {
+      setAppliedViewId(null)
+      updateUrl({ chip: id === 'all' ? null : id })
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyOwnView(own)
+  }
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const shown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : chip}
+      onSelectView={selectView}
+      ownViews={{
+        // The tab it is saved on is part of the view: opened again, it shows these rows (KAN-1181).
+        onSave: (name) =>
+          setAppliedViewId(
+            savedViews.saveView(name, {
+              sort,
+              columnLayout: gridPrefs.columnLayout ?? undefined,
+              filters: predicates,
+              ...(chip === 'all' ? {} : { scope: chip }),
+            }),
+          ),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t('valuationsList.searchPlaceholder')}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void refetch()}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   const rowHref = (row: ValuationRead) => `/valuations/${row.id}`
 
@@ -344,71 +493,6 @@ export function ValuationsListPage() {
       )}
       {createOffer.error && <CreateOfferFromValuationAlert error={createOffer.error} onDismiss={createOffer.dismiss} />}
 
-      <Group gap="xs">
-        {(['all', 'valid', 'expiring_soon', 'expired', 'unattached', 'mine'] as Chip[]).map((c) => (
-          <Button
-            key={c}
-            variant={chip === c ? 'filled' : 'default'}
-            size="xs"
-            onClick={() => updateUrl({ chip: c === 'all' ? null : c })}
-          >
-            {t(`valuationsList.chips.${c}`)}
-          </Button>
-        ))}
-      </Group>
-
-      <OverviewShellRegion
-        header={<div />}
-        actionBar={
-          <ActionBar
-            labels={actionBarLabels}
-            searchValue={query}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('valuationsList.searchPlaceholder')}
-            density={density}
-            onDensityChange={setDensity}
-            onRefresh={() => refetch()}
-            refreshing={isRefetching}
-            filterSlot={
-              <ViewsAndFilters
-                labels={viewsAndFiltersLabels}
-                currentViewName={currentViewName}
-                views={savedViews.views}
-                onApplyView={(view: SavedView) => {
-                  setAppliedViewId(view.id)
-                  if (view.snapshot.sort) setSort(view.snapshot.sort)
-                  if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-                  if (view.snapshot.filters) setPredicates(view.snapshot.filters)
-                }}
-                onSaveCurrentAsView={(name) =>
-                  setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-                }
-                onDeleteView={savedViews.deleteView}
-                onSetDefaultView={savedViews.setDefaultView}
-                fields={filterFields}
-                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-                predicates={predicates}
-                onPredicatesChange={(next) => {
-                  setPredicates(next)
-                  setAppliedViewId(null)
-                }}
-                onResetFilters={() => {
-                  setPredicates([])
-                  setAppliedViewId(null)
-                }}
-              />
-            }
-            columnsSlot={
-              <ColumnConfigPanel
-                registry={columnRegistry}
-                layout={columnLayout}
-                onLayoutChange={gridPrefs.setColumnLayout}
-                labels={columnPanelLabels}
-              />
-            }
-          />
-        }
-      >
         <DataGrid<ValuationRead>
           columns={columns}
           rows={rows}
@@ -417,6 +501,7 @@ export function ValuationsListPage() {
           onSortChange={setSort}
           sortableFields={sortableFields}
           density={density}
+          toolbar={toolbar}
           rowHref={rowHref}
           rowMenuLinkLabels={rowMenuLinkLabels}
           linkComponent={Link}
@@ -433,7 +518,13 @@ export function ValuationsListPage() {
           isFiltered={isFiltered}
           columnLayout={columnLayout}
           onColumnLayoutChange={gridPrefs.setColumnLayout}
-          labels={dataGridLabels}
+          headingFilters={{
+            columnIds: new Set(filterFields.map((f) => f.id)),
+            filteredIds: new Set(predicates.map((p) => p.fieldId)),
+            renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+            labels: headingFilterLabels,
+          }}
+          labels={{ ...dataGridLabels, sortedBy }}
           emptyState={{
             icon: <CarFront size={24} />,
             title: t('valuationsList.emptyState.title'),
@@ -452,6 +543,7 @@ export function ValuationsListPage() {
                 onClick={() => {
                   setQuery('')
                   setPredicates([])
+                  setAppliedViewId(null)
                   updateUrl({ chip: null })
                 }}
               >
@@ -478,7 +570,6 @@ export function ValuationsListPage() {
             return { ...menu.overflow, navigate: [open, ...(menu.overflow.navigate ?? [])] }
           }}
         />
-      </OverviewShellRegion>
       {attachContactOf && (
         <ValuationAttachContactDialog
           opened

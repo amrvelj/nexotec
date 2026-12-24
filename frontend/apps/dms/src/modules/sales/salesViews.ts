@@ -16,7 +16,7 @@ export interface SalesView {
 }
 
 // The tabs Anto chose (24.12.2026, answer C): today's queues and «Meine».
-export const SALES_VIEWS: SalesView[] = [
+const SALES_VIEWS: SalesView[] = [
   { id: 'all', params: {} },
   // «Meine»: I am the responsible seller (`ownerUserId`, KAN-200).
   { id: 'mine', params: { ownerUserId: ME } },
