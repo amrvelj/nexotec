@@ -852,7 +852,8 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
         case 'slot': return { ...entry(4), slot: (value ?? 'closing') as TextEntry['slot'] }
         // template: the seed only; own: the Betrieb's text only; null: neither in any language, so «own» too.
         case 'source': return value === 'own' || value === null ? entry(1, {}, false) : value === 'template' ? entry(1) : { ...entry(1), languages: { ...entry(1).languages, de: { seed: version(), own: version() } } }
-        // The count of languages holding a text: the guard's numbers pass four, so the entry holds that many.
+        // The count of languages holding a text. The guard's numbers (5, 1, 100) pass the four a real text can have,
+        // so this entry is not a real one: it holds that many language slots, which `languageCount` counts.
         case 'languages': return { ...entry(0), languages: Object.fromEntries(Array.from({ length: typeof value === 'number' ? value : 0 }, (_, i) => [`l${i}`, { seed: version(), own: null }])) as unknown as TextEntry['languages'] }
         case 'default': return entry(4, { isDefault: value === 'yes' })
         // A date field's sample is a calendar day: written as noon UTC, its Zurich day is that day.

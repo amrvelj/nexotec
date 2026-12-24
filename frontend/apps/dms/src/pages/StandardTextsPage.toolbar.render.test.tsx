@@ -4,7 +4,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '../test/renderWithProviders'
 import i18n from '../i18n'
-import { installFakeBackend, type FakeBackend } from '../test/fakeBackend'
+import { installFakeBackend, status, type FakeBackend } from '../test/fakeBackend'
 import { StandardTextsPage } from './StandardTextsPage'
 
 // KAN-1207 (UIR-04, ADR-377): Verwaltung › Standardtexte on the toolbar line — the six categories are its tabs,
@@ -127,6 +127,24 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
     await waitFor(() =>
       expect(Array.from(document.querySelectorAll('[data-view-tab]')).filter((el) => el.getAttribute('aria-pressed') === 'true')).toEqual([]),
     )
+  })
+
+  it('a failed read keeps the tab line and refresh, so it can be read again', async () => {
+    const user = userEvent.setup()
+    let fail = true
+    const backend = installFakeBackend([
+      { method: 'GET', match: LIBRARY, handler: () => (fail ? status(403, { code: 'forbidden', message: 'x' }) : { items: ITEMS, writableCategories: [] }) },
+      { method: 'GET', match: /\/standard-text-registry$/, handler: () => ({ placeholders: [], targets: [] }) },
+    ])
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    expect(await screen.findByText(t('standardTexts.loadError'))).toBeInTheDocument()
+    expect(tab('document')).toBeInTheDocument()
+
+    fail = false
+    const before = backend.callsTo(LIBRARY, 'GET').length
+    await user.click(screen.getByRole('button', { name: t('common.refresh') }))
+    await waitFor(() => expect(backend.callsTo(LIBRARY, 'GET').length).toBeGreaterThan(before))
+    expect(await within(await table()).findByText('Einleitung der Offerte')).toBeInTheDocument()
   })
 
   it('refresh reads the library again', async () => {

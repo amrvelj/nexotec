@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Group, Skeleton, Stack, Text, Title } from '@mantine/core'
+import { Alert, Group, Stack, Text, Title } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -357,43 +357,42 @@ export function StandardTextsPage() {
           {t('standardTexts.loadError')}
         </Alert>
       )}
-      {library.isLoading && <Skeleton height={240} radius="md" />}
       {library.data && !categoryWritable && (
         <Text c="dimmed" fz="sm">
           {t('standardTexts.readOnly')}
         </Text>
       )}
-      {library.data && (
-        <DataGrid<TextEntry>
-          ariaLabel={t(`standardTexts.category.${category}`)}
-          columns={columns}
-          rows={rows}
-          getRowId={(entry) => entry.code}
-          sort={sort}
-          onSortChange={setSort}
-          density={density}
-          loading={false}
-          fetchingNextPage={false}
-          hasNextPage={false}
-          onLoadMore={() => {}}
-          total={rows.length}
-          totalIsEstimate={false}
-          isFiltered={predicates.length > 0}
-          labels={{ ...labels, sortedBy }}
-          toolbar={toolbar}
-          headingFilters={{
-            columnIds: new Set(filterFields.map((f) => f.id)),
-            filteredIds: new Set(predicates.map((p) => p.fieldId)),
-            renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
-            labels: headingFilterLabels,
-          }}
-          emptyState={{ icon: null, title: t('standardTexts.empty'), description: '' }}
-          emptyFilteredState={{ icon: null, title: t('standardTexts.emptyFiltered'), description: '' }}
-          rowActions={rowMenu}
-          columnLayout={columnLayout}
-          onColumnLayoutChange={gridPrefs.setColumnLayout}
-        />
-      )}
+      {/* Drawn in every state, so the tab line and refresh stay while loading and after a failed read. */}
+      <DataGrid<TextEntry>
+        ariaLabel={t(`standardTexts.category.${category}`)}
+        columns={columns}
+        rows={rows}
+        getRowId={(entry) => entry.code}
+        sort={sort}
+        onSortChange={setSort}
+        density={density}
+        // Nothing shown yet: the read is pending, or waits for the signed-in Betrieb (`enabled`), never the empty state.
+        loading={!library.data && !library.isError}
+        fetchingNextPage={false}
+        hasNextPage={false}
+        onLoadMore={() => {}}
+        total={rows.length}
+        totalIsEstimate={false}
+        isFiltered={predicates.length > 0}
+        labels={{ ...labels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
+        emptyState={{ icon: null, title: t('standardTexts.empty'), description: '' }}
+        emptyFilteredState={{ icon: null, title: t('standardTexts.emptyFiltered'), description: '' }}
+        rowActions={rowMenu}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={gridPrefs.setColumnLayout}
+      />
 
       {editing && registry.data && (
         <StandardTextEditor
