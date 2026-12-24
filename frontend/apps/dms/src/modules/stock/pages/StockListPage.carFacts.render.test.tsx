@@ -23,7 +23,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 const NOW = '2026-10-01T09:00:00Z'
 const ITEM: StockItemRead = {
   id: 's1', stockNumber: 'ST-3330', vehicleLabel: 'VW Golf GTE', vin: 'WVWZZZ1KZ00000001', vehicleId: 'v1',
-  plate: null, fuelType: 'plug_in_hybrid', transmission: 'automatic', powerPs: 245,
+  plate: null, fuelType: 'plugin_hybrid', transmission: 'automatic', powerPs: 245,
   condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'in_stock', reservationState: 'none', ageingBucket: 'green',
   odometerKm: 12500, listPrice: '42500.00', effectivePrice: '41900.50', basePrice: null, bodyStyle: null,
   exteriorColour: null, firstRegistrationDate: '2021-04-01', inStockAt: NOW, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, isInvoiceable: true,
@@ -47,7 +47,7 @@ const REFERENCE = [
     handler: () => ({
       items: [
         value('fuel_type', 'diesel', 'Diesel', 2),
-        value('fuel_type', 'plug_in_hybrid', 'Plug-in-Hybrid', 1),
+        value('fuel_type', 'plugin_hybrid', 'Plug-in-Hybrid', 1),
         value('fuel_type', 'lpg', 'Autogas', 3, false),
       ],
       nextCursor: null,

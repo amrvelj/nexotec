@@ -27,19 +27,21 @@ LIST = "/v1/inventory/stock-items"
 
 # A car configured: (fuel, gearbox, engine PS, system PS).
 _CONFIGURED: dict[str, tuple[str | None, str | None, int | None, int | None]] = {
-    "phev": ("plug_in_hybrid", "automatic", 150, 204),  # the system power shows, never the engine's
+    "phev": ("plugin_hybrid", "automatic", 150, 204),  # the system power shows, never the engine's
     "diesel": ("diesel", "manual", 150, None),
     "petrol": ("petrol", "automatic", 110, None),
     "bare": (None, None, None, None),  # a configuration that says nothing of the three
 }
 # What each row shows: (fuelType, transmission, powerPs).
 _SHOWN: dict[str, tuple[str | None, str | None, int | None]] = {
-    "phev": ("plug_in_hybrid", "automatic", 204),
+    "phev": ("plugin_hybrid", "automatic", 204),
     "diesel": ("diesel", "manual", 150),
     "petrol": ("petrol", "automatic", 110),
     "bare": (None, None, None),
     "record": ("electric", "automatic", 300),  # no configuration: the record's catalogue variant
     "unmatched": (None, None, None),  # no configuration, a record matched to no variant
+    # A bought car with both: fact by fact, the configuration's, else the record's variant's.
+    "both": ("electric", "manual", 90),
 }
 _FIELD = {"fuelType": 0, "transmission": 1, "powerPs": 2}
 
@@ -70,7 +72,7 @@ def _variant(db) -> ModelVariant:
 
 @pytest.fixture
 def stock(db_session):
-    """Our Betrieb's six cars, and a sister Betrieb's diesel that never shows."""
+    """Our Betrieb's seven cars, and a sister Betrieb's diesel that never shows."""
 
     group = DealerGroup(name="Facts", group_read_enabled=True)
     db_session.add(group)
@@ -92,6 +94,14 @@ def stock(db_session):
             data=StockItemCreate(vehicle_label=f"Car {name}", condition=StockItemCondition.USED, vin=f"WVWZZZ1KZAW{n:06d}"),
         )
     db_session.get(VehicleMdm, cars["record"].vehicle_id).catalogue_variant_id = _variant(db_session).id
+    cars["both"] = create_in_stock_item(
+        db_session, tenant_id=own.id,
+        data=StockItemCreate(
+            vehicle_label="Car both", condition=StockItemCondition.USED, vin="WVWZZZ1KZAW000009",
+            configuration_id=_configuration(db_session, own.id, (None, "manual", 90, None)),
+        ),
+    )
+    db_session.get(VehicleMdm, cars["both"].vehicle_id).catalogue_variant_id = _variant(db_session).id
     theirs = create_stock_item(
         db_session, tenant_id=sister.id, actor_id=None,
         data=StockItemCreate(
@@ -187,9 +197,11 @@ def test_each_fact_sorts_both_ways_across_pages(client, stock, field, direction)
     ("condition", "expected"),
     [
         ("fuelType:equals:diesel", {"diesel"}),
-        ("fuelType:notEquals:diesel", {"phev", "petrol", "bare", "record", "unmatched"}),
+        ("fuelType:notEquals:diesel", {"phev", "petrol", "bare", "record", "unmatched", "both"}),
+        ("fuelType:equals:electric", {"record", "both"}),
         ("fuelType:isEmpty", {"bare", "unmatched"}),
         ("transmission:equals:automatic", {"phev", "petrol", "record"}),
+        ("transmission:equals:manual", {"diesel", "both"}),
         ("transmission:isEmpty", {"bare", "unmatched"}),
         ("powerPs:atLeast:200", {"phev", "record"}),
         ("powerPs:between:100,160", {"diesel", "petrol"}),
@@ -229,7 +241,7 @@ def test_the_key_figures_take_the_same_filter(client, stock):
 
 
 def test_the_sister_betriebs_car_is_neither_listed_nor_read_for_us(client, db_session, stock):
-    group, own, sister, cars, theirs = stock
+    group, own, sister, _cars, theirs = stock
 
     assert "Sister car" not in [
         row["vehicleLabel"]

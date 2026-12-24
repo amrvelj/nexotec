@@ -9,8 +9,8 @@ a join to Vehicle's tables.
   the way the Kontrollschild is (KAN-1129 PR-4b, ADR-384): on Postgres the values travel as four
   array parameters joined by the item's id (`unnest`), so 5'000 cars cost one statement.
 
-A car's facts come from its configuration where the item names one (a pipeline car has nothing
-else, ADR-116), else from its vehicle record's catalogue variant; «PS» is the system power, else the
+Each fact comes from the car's configuration where the item names one that holds it (a pipeline
+car has nothing else, ADR-116), else from its vehicle record's catalogue variant; «PS» is the system power, else the
 engine's (Anto, 24.12.2026). A car Vehicle knows none of them for shows «—»."""
 
 import dataclasses
@@ -24,7 +24,7 @@ from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.selectable import FromClause
 
-from app.inventory.models.stock_item import StockItem
+from app.inventory.models.stock_item import ReferenceCodeText, StockItem
 from app.vehicle.public import CarListFacts, stock_list_facts
 
 NO_FACTS = CarListFacts(fuel_type=None, transmission=None, power_ps=None)
@@ -33,8 +33,9 @@ NO_FACTS = CarListFacts(fuel_type=None, transmission=None, power_ps=None)
 def _facts_by_item(
     db: Session, tenant_id: uuid.UUID, items: Sequence[tuple[uuid.UUID, uuid.UUID | None, uuid.UUID | None]]
 ) -> dict[uuid.UUID, CarListFacts]:
-    """`items` as (stock item id, configuration id, vehicle id): the configuration's facts where
-    the item names one Vehicle knows, else the record's; a car with neither is absent."""
+    """`items` as (stock item id, configuration id, vehicle id): each fact from the configuration
+    where the item names one that holds it, else from the record's catalogue variant; a car with
+    none of the three is absent."""
 
     known = stock_list_facts(
         db,
@@ -44,10 +45,16 @@ def _facts_by_item(
     )
     facts: dict[uuid.UUID, CarListFacts] = {}
     for item_id, configuration_id, vehicle_id in items:
-        found = known.by_configuration.get(configuration_id) if configuration_id is not None else None
-        if found is None and vehicle_id is not None:
-            found = known.by_vehicle.get(vehicle_id)
-        if found is not None:
+        configured = known.by_configuration.get(configuration_id, NO_FACTS) if configuration_id is not None else NO_FACTS
+        recorded = known.by_vehicle.get(vehicle_id, NO_FACTS) if vehicle_id is not None else NO_FACTS
+        # Fact by fact: the configuration's value, else the record's variant's — a bought car whose
+        # configuration names no fuel shows the fuel its catalogue match knows.
+        found = CarListFacts(
+            fuel_type=configured.fuel_type if configured.fuel_type is not None else recorded.fuel_type,
+            transmission=configured.transmission if configured.transmission is not None else recorded.transmission,
+            power_ps=configured.power_ps if configured.power_ps is not None else recorded.power_ps,
+        )
+        if found != NO_FACTS:
             facts[item_id] = found
     return facts
 
@@ -92,8 +99,8 @@ def read_stock_facts(db: Session, *, tenant_id: uuid.UUID) -> StockFacts:
         return StockFacts(
             by_item={},
             table=None,
-            fuel_type=cast(null(), String()),
-            transmission=cast(null(), String()),
+            fuel_type=type_coerce(cast(null(), String()), ReferenceCodeText()),
+            transmission=type_coerce(cast(null(), String()), ReferenceCodeText()),
             power_ps=cast(null(), Integer()),
         )
     if db.get_bind().dialect.name != "postgresql":
@@ -105,8 +112,8 @@ def read_stock_facts(db: Session, *, tenant_id: uuid.UUID) -> StockFacts:
         return StockFacts(
             by_item=by_item,
             table=None,
-            fuel_type=mapped("fuel_type", String()),
-            transmission=mapped("transmission", String()),
+            fuel_type=mapped("fuel_type", ReferenceCodeText()),
+            transmission=mapped("transmission", ReferenceCodeText()),
             power_ps=mapped("power_ps", Integer()),
         )
     ordered = sorted(by_item.items())
@@ -123,7 +130,7 @@ def read_stock_facts(db: Session, *, tenant_id: uuid.UUID) -> StockFacts:
     return StockFacts(
         by_item=by_item,
         table=table,
-        fuel_type=type_coerce(table.c.fuel_type, String()),
-        transmission=type_coerce(table.c.transmission, String()),
+        fuel_type=type_coerce(table.c.fuel_type, ReferenceCodeText()),
+        transmission=type_coerce(table.c.transmission, ReferenceCodeText()),
         power_ps=type_coerce(table.c.power_ps, Integer()),
     )

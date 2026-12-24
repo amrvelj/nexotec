@@ -71,13 +71,13 @@ from app.vehicle.services.record_writer_fence import (
 )
 from app.vehicle.services.stock_holding import CONSUMERS as STOCK_HOLDING_CONSUMERS
 from app.vehicle.services.stock_holding import apply_backfilled_holding
+from app.vehicle.services.stock_list_facts import CarListFacts, StockListFacts
+from app.vehicle.services.stock_list_facts import stock_list_facts as _stock_list_facts
 from app.vehicle.services.stock_purchase_record import (
     StockPurchaseLearned,
     backfill_from_stock_purchase,
     count_unapplied_stock_purchase_facts,
 )
-from app.vehicle.services.stock_list_facts import CarListFacts, StockListFacts
-from app.vehicle.services.stock_list_facts import stock_list_facts as _stock_list_facts
 from app.vehicle.services.vehicle_grid import vehicle_grid_schema
 from app.vehicle.services.vin_correction import VIN_CORRECTED_EVENT, CorrectedVehicleVin
 from app.vehicle.services.vin_correction import correct_vehicle_vin as _correct_vehicle_vin
@@ -717,11 +717,11 @@ def run_daily_plate_lookup_purge(db: Session) -> None:
 __all__ = [
     "CONFIGURATION_MODE_BUILD",
     "CONFIGURATION_MODE_RECORD",
-    "CarListFacts",
     "SPEC_BLOCK_ALL_FIELDS",
     "STOCK_HOLDING_CONSUMERS",
     "VEHICLE_MERGED_EVENT",
     "VIN_CORRECTED_EVENT",
+    "CarListFacts",
     "ConfigurationLabel",
     "ConfigurationListingFacts",
     "ConfigurationModeNotAllowedError",

@@ -45,6 +45,7 @@ from app.inventory.services import purchase as purchase_service
 from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import GridMargin, betrieb_vat_rate, car_margin_at, grid_margin_expression
+from app.inventory.services.stock_car_facts import StockFacts, read_stock_facts
 from app.inventory.services.stock_grid import (
     DEFAULT_STOCK_ITEM_SORT,
     STOCK_ITEM_COLUMNS,
@@ -56,7 +57,6 @@ from app.inventory.services.stock_grid import (
     stock_item_columns,
     stock_item_grid_schema,
 )
-from app.inventory.services.stock_car_facts import StockFacts, read_stock_facts
 from app.inventory.services.stock_history import read_history
 from app.inventory.services.supplier_lock import lock_supplier_contact
 
