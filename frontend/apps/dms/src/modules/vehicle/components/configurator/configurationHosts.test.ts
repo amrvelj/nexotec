@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 // rendered in all four hosts. Asserted, not asserted-by-convention: four
 // renderings of one record produce four different answers about the same
 // car." The render tests prove each host shows the card; this proves no
-// host shows a configuration any other way.
+// host shows a configuration any other way — but for the one ruled list of
+// what it costs on top of its variant (ADR-417), drawn beside the card from
+// the server's price lines (the last tests below).
 
 const SRC = join(__dirname, '..', '..', '..', '..')
 
@@ -59,6 +61,14 @@ describe('one configuration summary card', () => {
     expect(importsHostCard(host('modules/valuation/pages/ValuationDetailPage.tsx'))).toBe(true)
     // Vehicle 360
     expect(host('modules/vehicle/pages/VehicleDetailPage.tsx')).toMatch(/from ['"]\.\.\/components\/vehicle-detail\/SpecificationTab['"]/)
+  })
+
+  // KAN-1265 PR 9b (ADR-417): the car page's «Bestellte Konfiguration» is not a second card but a short
+  // list of what the configuration costs on top of its variant — the server's `priceLines`, the lines an
+  // offer itemises — drawn by the vehicle module beside the summary card; a host puts it in a card of its own.
+  it('one vehicle component draws a configuration\'s paid extras', () => {
+    const renderers = FILES.filter((f) => f.text.includes('data-testid="configuration-paid-extras"')).map((f) => f.path)
+    expect(renderers).toEqual(['modules/vehicle/components/configurator/ConfigurationPaidExtras.tsx'])
   })
 
   it('no second configuration card component exists', () => {

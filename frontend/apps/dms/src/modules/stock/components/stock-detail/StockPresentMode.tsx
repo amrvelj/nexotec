@@ -8,7 +8,8 @@ import { api } from '../../../../api/client'
 import { HostConfigurationCard } from '../../../vehicle'
 import { formatCurrencyChf, formatDateOnly, formatKilometres } from '../../../../utils/format'
 import { translatedStockConditionLabel } from '../../stockOptions'
-import type { CatalogueSpecificationRead, ConfigurationRead, StockItemRead } from '../../../../api/types'
+import { useCatalogueCarPhotos } from './useCatalogueCarPhotos'
+import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 
 export interface StockPresentModeProps {
   /** The live record (FR-I-23: «a render of the live record, not a
@@ -90,16 +91,7 @@ function CarPhotos({ configurationId }: { configurationId: string }) {
     queryKey: ['configuration', configurationId],
     queryFn: () => api.get<ConfigurationRead>(`/configurations/${configurationId}`),
   })
-  const variantId = configuration.data?.catalogueVariantId ?? null
-  const specification = useQuery({
-    queryKey: ['catalogue-variant-specification', variantId],
-    queryFn: () => api.get<CatalogueSpecificationRead>(`/catalogue/variants/${variantId}/specification`),
-    enabled: variantId != null,
-    refetchOnWindowFocus: false,
-  })
-  const photos = [...(specification.data?.images ?? [])]
-    .filter((image) => image.imageUrl && image.bildTyp !== 'S')
-    .sort((a, b) => a.sequence - b.sequence)
+  const { photos } = useCatalogueCarPhotos(configuration.data?.catalogueVariantId ?? null)
   if (photos.length === 0) return null
   const [first, ...rest] = photos
   return (

@@ -130,6 +130,9 @@
       "additionalCosts": "Les frais annexes ne peuvent pas être inférieurs à CHF 0."
     }
   },
+  "orderedConfiguration": {
+    "title": "Configuration commandée"
+  },
   "order": {
     "title": "Achat · encore ouvert",
     "record": "Saisir la commande",
@@ -278,11 +281,15 @@
     "discount": "Vous économisez {{amount}}"
   },
   "hero": {
+    "catalogueAlt": "Image du catalogue : {{car}}",
     "lastChanged": "Dernière modification : {{date}}",
     "noPhotos": "Pas encore de photos",
     "photoCount_one": "{{count, number}} photo",
     "photoCount_many": "{{count, number}} photos",
     "photoCount_other": "{{count, number}} photos",
+    "catalogueCount_one": "{{count, number}} image du catalogue",
+    "catalogueCount_many": "{{count, number}} images du catalogue",
+    "catalogueCount_other": "{{count, number}} images du catalogue",
     "kind": {
       "used": "Occasion",
       "new": "Véhicule neuf",

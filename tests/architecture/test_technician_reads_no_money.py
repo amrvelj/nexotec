@@ -62,6 +62,10 @@ _CONFIGURATION = _CATALOGUE_SPEC | {
     "ConfigurationRead.interior_colour_surcharge",
     "ConfigurationRead.wheels_surcharge",
     "ConfigurationTyreSpecRead.rim_width",
+    # KAN-1265 PR 9b (ADR-417): the same option prices and surcharges, read as the lines a host
+    # snapshot itemises — no figure the ruled fields above do not already carry.
+    "ConfigurationRead.price_lines",
+    "ConfigurationPriceLineRead.price",
 }
 _FINANCING = (
     "delivery_fee_chf",

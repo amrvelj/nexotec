@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
 import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
-import { HostConfigurationCard } from '../../../vehicle'
+import { ConfigurationPaidExtras, HostConfigurationCard, hasPaidExtras } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
@@ -210,7 +210,7 @@ export function DetailsTab({
   // KAN-1065 — a pipeline item's first registration and km come from its
   // configuration or a trade-in's valuation (one reading with the car page's
   // key facts, KAN-1265).
-  const { firstRegistrationDate, odometerKm } = useCarReadings(item)
+  const { configuration, firstRegistrationDate, odometerKm } = useCarReadings(item)
   // KAN-950: a bought car's record holds its readings; the stock odometer is checked against them too.
   const lastKnownMileage = useLastKnownMileage(item.vehicleId, item.odometerKm)
   // KAN-949: the car's vehicle record is named by its number (F-000004) and opens it — never its
@@ -343,6 +343,12 @@ export function DetailsTab({
       />
       {usedCarFacts.internalNote}
 
+      {/* KAN-1265 PR 9b (ruling s): an ordered new car's paid extras, above the full card. */}
+      {ordered && item.condition === 'new' && configuration && hasPaidExtras(configuration) && (
+        <OverviewCard title={t('stockDetail.orderedConfiguration.title')}>
+          <ConfigurationPaidExtras configuration={configuration} listPrice={item.listPrice} />
+        </OverviewCard>
+      )}
       {item.configurationId ? (
         // C-F (KAN-10, FR-C-13) — the configuration this pipeline item points at.
         // KAN-459: it carries block 2 of FR-I-07's order, the technical data,
