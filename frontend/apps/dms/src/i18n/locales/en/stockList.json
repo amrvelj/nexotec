@@ -49,7 +49,7 @@
     "serviceBookComplete": "Service book complete",
     "internalNote": "Internal remark",
     "daysInStock": "Days in stock",
-    "expectedDeliveryWeek": "week {{week}}"
+    "expectedDeliveryWeek": "Week {{week}}"
   },
   "emptyState": {
     "title": "No vehicles in stock",

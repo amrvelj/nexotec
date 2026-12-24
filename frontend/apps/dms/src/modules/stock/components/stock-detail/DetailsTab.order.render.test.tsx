@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
@@ -85,6 +85,30 @@ describe('DetailsTab — the order of a car not yet bought', () => {
     const patch = backend.calls.find((c) => c.method === 'PATCH')!
     expect(patch.body).toEqual({ orderDate: '2026-11-04' })
     expect(patch.headers.get('If-Match')).toBe('4')
+  })
+
+  // Anto, 24.12.2026 (ruling n): the delivery row is named as the Stock list's column in FR/IT/EN; German
+  // keeps «Liefertermin». The week reads as the list's: «Week 4» standing alone in English, like «KW 4».
+  it('names the delivery row as the Stock list does, and its week the same way, in every language', async () => {
+    const expected: Record<string, [string, string]> = {
+      de: ['Liefertermin', 'KW 4/2027'],
+      fr: ['Livraison prévue', 'semaine 4/2027'],
+      it: ['Consegna prevista', 'settimana 4/2027'],
+      en: ['Expected delivery', 'Week 4/2027'],
+    }
+    try {
+      for (const [language, [label, week]] of Object.entries(expected)) {
+        await i18n.changeLanguage(language)
+        renderTab(FILLED)
+        expect(await within(card()).findByText(label)).toBeInTheDocument()
+        expect(within(card()).getByText(week)).toBeInTheDocument()
+        if (language !== 'de') expect(label).toBe(i18n.t('stockList.columns.expectedDelivery'))
+        expect(week).toBe(i18n.t('stockList.columns.expectedDeliveryWeek', { week: '4/2027' }))
+        cleanup()
+      }
+    } finally {
+      await i18n.changeLanguage('de')
+    }
   })
 
   it('offers no edit to a role that may not book the purchase', async () => {

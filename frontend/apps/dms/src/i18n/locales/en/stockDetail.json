@@ -136,12 +136,12 @@
     "change": "Change order",
     "submit": "Save order",
     "error": "The order could not be saved. Please try again.",
-    "week": "week {{week}}",
+    "week": "Week {{week}}",
     "costLater": "Cost basis and margin show once the purchase is booked.",
     "fields": {
       "orderedFrom": "Ordered from",
       "orderDate": "Ordered on",
-      "expectedDelivery": "Delivery",
+      "expectedDelivery": "Expected delivery",
       "expectedDeliveryHint": "Shown as a calendar week"
     }
   },

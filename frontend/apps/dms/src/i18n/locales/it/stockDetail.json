@@ -135,13 +135,13 @@
     "record": "Registra ordine",
     "change": "Modifica ordine",
     "submit": "Salva ordine",
-    "error": "Non è stato possibile salvare l’ordine. Riprovi.",
+    "error": "Non è stato possibile salvare l'ordine. Riprovi.",
     "week": "settimana {{week}}",
     "costLater": "Prezzo di costo e margine appaiono non appena l'acquisto è registrato.",
     "fields": {
       "orderedFrom": "Ordinato presso",
       "orderDate": "Ordinato il",
-      "expectedDelivery": "Consegna",
+      "expectedDelivery": "Consegna prevista",
       "expectedDeliveryHint": "Mostrata come settimana di calendario"
     }
   },

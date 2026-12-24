@@ -135,13 +135,13 @@
     "record": "Saisir la commande",
     "change": "Modifier la commande",
     "submit": "Enregistrer la commande",
-    "error": "La commande n’a pas pu être enregistrée. Veuillez réessayer.",
+    "error": "La commande n'a pas pu être enregistrée. Veuillez réessayer.",
     "week": "semaine {{week}}",
     "costLater": "Le prix de revient et la marge s'affichent dès que l'achat est comptabilisé.",
     "fields": {
       "orderedFrom": "Commandé chez",
       "orderDate": "Commandé le",
-      "expectedDelivery": "Livraison",
+      "expectedDelivery": "Livraison prévue",
       "expectedDeliveryHint": "Affichée en semaine calendaire"
     }
   },
