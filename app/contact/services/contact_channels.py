@@ -48,6 +48,19 @@ def list_contact_phones(db: Session, *, contact_id: uuid.UUID) -> list[ContactPh
     return list(db.scalars(stmt).all())
 
 
+def contact_primary_phone(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID) -> str | None:
+    """KAN-1334: the contact's phone to call, in E.164 — the primary one, else the first entered;
+    None without a phone. Read inside the caller's group only (contacts are group-scoped,
+    ADR-014): a contact of another group answers None, never its phone."""
+    rows = db.scalars(
+        select(ContactPhone)
+        .where(ContactPhone.contact_id == contact_id, ContactPhone.group_id == group_id)
+        .order_by(ContactPhone.is_primary.desc(), ContactPhone.created_at, ContactPhone.id)
+        .limit(1)
+    ).all()
+    return rows[0].phone_e164 if rows else None
+
+
 def get_contact_phone_or_404(
     db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID, phone_id: uuid.UUID
 ) -> ContactPhone:

@@ -794,6 +794,11 @@ class ServiceOrderRead(ServiceOrderSummary):
     # KAN-813: the car's stay (running, else the last), and the car's mileage now (vehicle's).
     stay: StayRead | None = None
     vehicle_mileage: int | None = None
+    # KAN-1334: the top of the order — the car's current plate in the caller's group's register
+    # (vehicle's, ADR-361) and the customer's phone to call (contact's primary, group-scoped);
+    # null without one. Read on every order read, never stored here.
+    vehicle_plate: str | None = None
+    contact_phone: str | None = None
     # KAN-812: the order in the planner (PL3), worked out on read.
     planning: OrderPlanningRead
     # KAN-815 (D10, check 34): every quality check, newest first; a later pass never hides an earlier fail.

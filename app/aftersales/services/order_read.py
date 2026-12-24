@@ -83,12 +83,13 @@ from app.aftersales.services import (
 from app.aftersales.services import answers as answer_service
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, answerable_order_ids, waiting_for_answer_ids
+from app.contact.public import contact_primary_phone
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
 from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
 from app.parts.public import ArticleForLine
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
-from app.vehicle.public import current_mileage
+from app.vehicle.public import current_mileage, current_plates
 
 
 def _unit_price(price: Price | None) -> UnitPriceRead | None:
@@ -555,6 +556,12 @@ def order_read(
         stay=_stay_read(db, order=order, group_id=group_id, stays=stays),
         # KAN-862: without its VIN the car has no record and no mileage of its own yet.
         vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
+        vehicle_plate=(
+            current_plates(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(order.vehicle_id)
+            if order.vehicle_id is not None
+            else None
+        ),
+        contact_phone=contact_primary_phone(db, group_id=group_id, contact_id=order.contact_id),
         planning=planning_read(
             db, order=order, group_id=group_id, jobs=jobs, positions=positions,
             stays=stays, no_show_refusal=no_show_refusal, now=now,

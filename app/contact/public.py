@@ -34,7 +34,7 @@ from app.contact.ownership import ContactOwnershipProvider
 from app.contact.schemas.contact import ContactVehiclePage
 from app.contact.services.advisor_label import oldest_advisor_label_age_seconds, refresh_advisor_labels
 from app.contact.services.contact import has_usable_domicile_address
-from app.contact.services.contact_channels import channel_authorises_marketing
+from app.contact.services.contact_channels import channel_authorises_marketing, contact_primary_phone
 from app.contact.services.contact_grid import contact_grid_schema
 from app.contact.services.contact_refs import (
     ContactRef,
@@ -96,6 +96,7 @@ __all__ = [
     "contact_exists",
     "contact_grid_schema",
     "contact_in_group",
+    "contact_primary_phone",
     "contact_is_merged",
     "contact_reference_check",
     "contact_vehicle_page",

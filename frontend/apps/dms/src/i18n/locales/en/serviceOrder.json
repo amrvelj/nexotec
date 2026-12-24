@@ -549,5 +549,12 @@
       "cost": "Cost"
     },
     "costMissing": "Cost missing"
+  },
+  "top": {
+    "label": "Customer and car",
+    "phone": "Phone",
+    "plate": "Licence plate",
+    "mileage": "Mileage",
+    "call": "Call {{phone}}"
   }
 }

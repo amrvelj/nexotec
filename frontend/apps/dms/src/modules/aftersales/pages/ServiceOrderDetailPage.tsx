@@ -25,6 +25,7 @@ import { BillingTab } from '../components/order-detail/BillingTab'
 import { HistoryTab } from '../components/order-detail/HistoryTab'
 import { NoShowDialog } from '../components/order-detail/NoShowDialog'
 import { OrderAdvisorSelect } from '../components/order-detail/OrderAdvisorSelect'
+import { OrderTopFacts } from '../components/order-detail/OrderTopFacts'
 import { JobNameDialog } from '../components/order-detail/OrderDialogs'
 import { OverviewTab } from '../components/order-detail/OverviewTab'
 import { PartsTab, partLines } from '../components/order-detail/PartsTab'
@@ -294,6 +295,8 @@ export function ServiceOrderDetailPage() {
         alternativeAction={canWrite ? alternative : undefined}
         overflowActions={menu.destructive || menu.edit ? menu : undefined}
       />
+
+      <OrderTopFacts order={order} />
 
       <OrderAdvisorSelect order={order} editable={canWrite && !frozen} onOrder={setOrder} onReload={reload} />
 
