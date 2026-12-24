@@ -6,8 +6,16 @@ import { Link, useNavigate } from 'react-router-dom'
 import { MapPin } from 'lucide-react'
 import {
   Badge,
-  ColumnConfigPanel,
   DataGrid,
+  FilterEditor,
+  type FilterPredicate,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  type SavedView,
+  toggleColumnVisibility,
   defaultColumnLayout,
   useSetBreadcrumb,
   type ColumnRegistryEntry,
@@ -20,9 +28,15 @@ import type { HolidayCalendarList, LocationList, LocationRead } from '../api/typ
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { LocationCreateDialog, DeactivateLocationDialog } from '../components/locations/LocationDialogs'
-import { addressLine, holidayCalendarsKey, labelIn, locationsKey } from '../components/locations/locationOptions'
+import { addressLine, buildLocationFilterFields, filterLocations, geoText, holidayCalendarsKey, labelIn, locationsKey } from '../components/locations/locationOptions'
 import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
-import { useColumnPanelLabels } from '../hooks/useColumnPanelLabels'
+import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../hooks/useSavedViews'
+import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
+import { parseFiltersParam } from '../shared/filtersParam'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../hooks/useRowMenuLinkLabels'
 import { useGridPreferences } from '../hooks/useGridPreferences'
@@ -42,7 +56,7 @@ const letterheadLine = (location: LocationRead) => location.letterheadAddressOve
  * opening its own screen. Any role reads; the manager creates, deactivates
  * and activates (the actions are hidden from a role without the write,
  * KAN-430). Every stored field is a column (ADR-060), a subset visible by
- * default, the layout the user's own (Columns panel). A Betrieb has a
+ * default, the layout the user's own («Ansicht»). A Betrieb has a
  * handful of sites, so the grid holds them all in the API's name order — no
  * paging, no server sort. Every column sorts in the browser (KAN-947,
  * ADR-158): by the value its cell shows (a date by its ISO value), empty
@@ -55,10 +69,18 @@ export function LocationsListPage() {
   const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
   const canWrite = useCanWrite('locations')
-  const { density } = useUiPreferencesContext()
+  const { density, setDensity } = useUiPreferencesContext()
   const labels = useDataGridLabels()
   const rowMenuLinkLabels = useRowMenuLinkLabels()
-  const columnPanelLabels = useColumnPanelLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
+  const [searchParams, patchUrl] = useSearchParamsPatch()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
   const [sort, setSort] = useSortInUrl(gridPrefs)
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
@@ -119,8 +141,7 @@ export function LocationsListPage() {
       {
         id: 'geo',
         header: t('locations.columns.geo'),
-        cell: ({ row }) =>
-          row.original.geoLat !== null && row.original.geoLng !== null ? `${row.original.geoLat.toFixed(6)}, ${row.original.geoLng.toFixed(6)}` : '—',
+        cell: ({ row }) => geoText(row.original) ?? '—',
         meta: { mono: true, defaultVisible: false, sortField: 'geo', sortValue: (r) => (r.geoLat !== null && r.geoLng !== null ? r.geoLat : null) },
       },
       {
@@ -171,7 +192,31 @@ export function LocationsListPage() {
     ],
     [t, calendarLabel, locale, typesLabel],
   )
-  const rows = useMemo(() => sortRowsInBrowser(items, sort, columns, locale), [items, sort, columns, locale])
+  // KAN-1207 (UIR-04): every column filters, in the browser as the list sorts (ADR-338), on what its cell shows.
+  const filterFields = useMemo(() => buildLocationFilterFields(t), [t])
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const filtersParam = searchParams.get('filters')
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchUrl({ filters: next.length > 0 ? JSON.stringify(next) : null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const shown = useMemo(
+    () => ({
+      types: typesLabel,
+      address: addressLine,
+      geo: geoText,
+      holidayCalendar: (r: LocationRead) => calendarLabel(r.holidayCalendarId),
+      letterhead: letterheadLine,
+    }),
+    [typesLabel, calendarLabel],
+  )
+  const rows = useMemo(
+    () => sortRowsInBrowser(filterLocations(items, predicates, filterFields, shown, locale), sort, columns, locale),
+    [items, predicates, filterFields, shown, sort, columns, locale],
+  )
 
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
@@ -185,6 +230,102 @@ export function LocationsListPage() {
   )
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
 
+  // The toolbar line (ADR-377 (1)): one standard view, «Alle», with the Standorte the Betrieb has; the user's own
+  // views follow (KAN-1284); one whose filters the grid narrowed is no tab's (ADR-102). No search box (ADR-418):
+  // the list never searched.
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('locations.views.all'), count: locations.data ? items.length : null },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const isShown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={isShown ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) } : undefined}
+        onHide={
+          isShown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => {
+        void locations.refetch()
+        void calendars.refetch()
+      }}
+      refreshing={locations.isRefetching || calendars.isRefetching}
+      labels={toolbarLabels}
+    />
+  )
+
   return (
     <Stack gap="md">
       <Group justify="space-between" align="flex-start">
@@ -195,7 +336,6 @@ export function LocationsListPage() {
           </Text>
         </div>
         <Group gap="sm">
-          <ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />
           {canWrite && (
             <PrimaryActionButton onClick={() => setCreating(true)}>{t('locations.new')}</PrimaryActionButton>
           )}
@@ -227,8 +367,15 @@ export function LocationsListPage() {
         onLoadMore={() => {}}
         total={rows.length}
         totalIsEstimate={false}
-        isFiltered={false}
-        labels={labels}
+        isFiltered={predicates.length > 0}
+        labels={{ ...labels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
         emptyState={{ icon: <MapPin size={24} />, title: t('locations.empty.title'), description: t('locations.empty.description') }}
         rowActions={menu.groups}
         columnLayout={columnLayout}

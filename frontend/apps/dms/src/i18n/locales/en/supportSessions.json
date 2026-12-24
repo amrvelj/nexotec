@@ -9,7 +9,9 @@
     "title": "Support sessions",
     "intro": "Every session in which Nexotec staff worked in the account of a person of this business – running or over. Each start and end is also in the business's change log.",
     "platformTitle": "Support sessions of every business",
-    "allView": "All sessions",
+    "views": {
+      "all": "All"
+    },
     "ariaLabel": "Support sessions",
     "loadError": "The support sessions could not be loaded.",
     "forbidden": {

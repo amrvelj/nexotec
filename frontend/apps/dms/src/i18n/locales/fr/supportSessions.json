@@ -9,7 +9,9 @@
     "title": "Sessions de support",
     "intro": "Chaque session au cours de laquelle des collaborateurs de Nexotec ont travaillé dans le compte d'une personne de cette entreprise – en cours ou terminée. Le début et la fin figurent aussi dans le journal des modifications de l'entreprise.",
     "platformTitle": "Sessions de support de toutes les entreprises",
-    "allView": "Toutes les sessions",
+    "views": {
+      "all": "Toutes"
+    },
     "ariaLabel": "Sessions de support",
     "loadError": "Les sessions de support n'ont pas pu être chargées.",
     "forbidden": {

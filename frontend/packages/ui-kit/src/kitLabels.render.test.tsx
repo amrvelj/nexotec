@@ -192,9 +192,7 @@ describe("kit components show none of their former English defaults (KAN-364)", 
           views={[{ id: "all", label: "Tous", count: 30 }]}
           activeViewId="all"
           onSelectView={() => {}}
-          searchValue=""
-          onSearchChange={() => {}}
-          searchPlaceholder="Rechercher des véhicules…"
+          search={{ value: "", onChange: () => {}, placeholder: "Rechercher des véhicules…" }}
           filter={{ count: 1, panel: <p>Champs</p> }}
           switches={[{ id: "kpi", label: "Chiffres clés", checked: true, onChange: () => {} }]}
           density="default"
@@ -228,9 +226,7 @@ describe("kit components show none of their former English defaults (KAN-364)", 
           activeViewId="all"
           onSelectView={() => {}}
           ownViews={own}
-          searchValue=""
-          onSearchChange={() => {}}
-          searchPlaceholder="Rechercher des véhicules…"
+          search={{ value: "", onChange: () => {}, placeholder: "Rechercher des véhicules…" }}
           density="default"
           onDensityChange={() => {}}
           onRefresh={() => {}}
