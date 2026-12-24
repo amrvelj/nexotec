@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
+import { calendarWeek, formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
 import { isChassisNumber } from '../../../../utils/vin'
 import { MileageInlineEditor } from '../../../../shared/MileageField'
 import { useLastKnownMileage } from '../../../../shared/useLastKnownMileage'
@@ -26,6 +26,8 @@ import { isTradeInStockItem } from './tradeIn'
 import { useCarReadings } from './useCarReadings'
 import { useUsedCarFacts } from './useUsedCarFacts'
 import { purchaseBooked } from '../stockRowMenu'
+import { OrderDialog } from './OrderDialog'
+import { orderKnown, useCarOrder } from './useCarOrder'
 
 export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
 
@@ -41,6 +43,10 @@ interface DetailsTabProps {
    * (`stock_acquisition`). Hidden when not; the stock detail passes the
    * session's answer. */
   canRecordPurchase?: boolean
+  /** KAN-1265 PR 9a-2 (ruling f): whether the reader is shown cost basis and margin at all
+   * (`carMargin.ts::useMarginFiguresShown`, the stock detail's answer) — the order card's
+   * «Kostenbasis und Marge gibt es, sobald …» only then. */
+  marginFiguresShown?: boolean
   /** KAN-430: whether the user's role may link a configuration
    * (`stock_items` and `configurations`); without, the card only says one is
    * missing. */
@@ -107,6 +113,7 @@ export function DetailsTab({
   onReload,
   canEditStockItem = true,
   canRecordPurchase = true,
+  marginFiguresShown = false,
   canAttachConfiguration = true,
   canEditConfiguration = true,
   canCorrectVin = false,
@@ -142,6 +149,8 @@ export function DetailsTab({
   }
   const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false)
   const [stornoDialogOpen, setStornoDialogOpen] = useState(false)
+  const [orderDialogOpen, setOrderDialogOpen] = useState(false)
+  const saveOrder = useCarOrder(item)
   const stornoReasonId = useId()
   const editConfiguration = useStockConfigurationEditor(item, canCorrectVin)
   // KAN-510 (Anto, 2026-11-02, option A): «Konfiguration bearbeiten» on
@@ -217,6 +226,9 @@ export function DetailsTab({
   // and the «Interne Bemerkung» of every car.
   const usedCarFacts = useUsedCarFacts({ item, locale, canEdit: canEditStockItem, onSaveField, onReload })
   const isTradeIn = isTradeInStockItem(item)
+  // KAN-1265 PR 9a-2 (Anto, 24.12.2026, ruling c): every car not yet bought carries its order, never a
+  // trade-in (its seller comes from the contract).
+  const ordered = !purchaseBooked(item) && !isTradeIn
   const headline: { kind: 'effective' | 'list' | 'tradeInValue'; amount: string } | null =
     item.effectivePrice != null
       ? { kind: 'effective', amount: item.effectivePrice }
@@ -447,6 +459,40 @@ export function DetailsTab({
         </OverviewCard>
       </div>
 
+      {ordered && (
+        // KAN-1265 PR 9a-2: the board's «Einkauf · noch offen» — the order, «—» for what is not known.
+        <div data-testid="order-card">
+          <OverviewCard title={t('stockDetail.order.title')}>
+            <KeyValueRow label={t('stockDetail.order.fields.orderedFrom')}>
+              {item.orderedFromContactId ? (
+                <Anchor component={Link} to={`/contacts/${item.orderedFromContactId}`} fz="sm">
+                  {item.orderedFromLabel ?? '—'}
+                </Anchor>
+              ) : (
+                '—'
+              )}
+            </KeyValueRow>
+            <KeyValueRow label={t('stockDetail.order.fields.orderDate')}>
+              {item.orderDate ? formatDateOnly(item.orderDate, locale) : '—'}
+            </KeyValueRow>
+            <KeyValueRow label={t('stockDetail.order.fields.expectedDelivery')}>
+              {item.expectedDelivery ? t('stockDetail.order.week', { week: calendarWeek(item.expectedDelivery) }) : '—'}
+            </KeyValueRow>
+            {canRecordPurchase && (
+              <Anchor component="button" type="button" fz="sm" fw={600} mt="sm" onClick={() => setOrderDialogOpen(true)}>
+                {t(orderKnown(item) ? 'stockDetail.order.change' : 'stockDetail.order.record')}
+              </Anchor>
+            )}
+            {/* Ruling f: only for a reader shown cost basis and margin at all. */}
+            {marginFiguresShown && (
+              <Text size="xs" c="dimmed" mt="sm">
+                {t('stockDetail.order.costLater')}
+              </Text>
+            )}
+          </OverviewCard>
+        </div>
+      )}
+
       <ProgressiveDisclosure label={t('stockDetail.purchase.title')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {!purchaseBooked(item) ? (
@@ -532,6 +578,9 @@ export function DetailsTab({
           onStornoed={onPurchaseStornoed}
         />
       )}
+      {ordered && canRecordPurchase && (
+        <OrderDialog opened={orderDialogOpen} onClose={() => setOrderDialogOpen(false)} order={item} onSave={saveOrder} />
+      )}
       <RecordPurchaseDialog
         opened={purchaseDialogOpen}
         onClose={() => setPurchaseDialogOpen(false)}
@@ -540,7 +589,9 @@ export function DetailsTab({
         requiresVin={item.lifecycleStatus === 'pipeline' && item.vin == null}
         configurationId={item.configurationId ?? null}
         tradeInVin={item.tradeInVin ?? null}
-        tradeInContactId={item.tradeInContactId ?? null}
+        // KAN-1265 PR 9a-2: the order's supplier, unless the car is a trade-in, whose contact wins.
+        preselectedSupplierId={item.tradeInContactId ?? item.orderedFromContactId ?? null}
+        preselectedFromTradeIn={item.tradeInContactId != null}
         onEditConfiguration={mayEditConfiguration ? editConfigurationFromPurchase : undefined}
         listPrice={item.listPrice ?? null}
         onSubmit={onRecordPurchase}

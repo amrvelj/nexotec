@@ -10,7 +10,7 @@ import { Badge, OpenPointsBox, OpenPointsDone, OpenPointsNote, semantic, spacing
 import { api } from '../../../../api/client'
 import { LIVE_QUERY } from '../../../../api/queryClient'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
-import { formatDate, todayLocalIsoDate } from '../../../../utils/format'
+import { calendarWeek, formatDate, formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
 import { purchaseBooked } from '../stockRowMenu'
 import { blockingConditionLabel, blockingConditionText } from './blockingConditionText'
 import { isTradeInStockItem } from './tradeIn'
@@ -54,6 +54,27 @@ function listingChips(t: TFunction, item: StockItemRead, listing: PublishingRead
     })
   }
   return chips
+}
+
+/**
+ * KAN-1265 PR 9a-2 (the board): «Nicht eingekauft»'s line on an ordered car — «Bestellt bei AMAG
+ * Import AG am 03.11.2026, Liefertermin KW 4. Wenn der Wagen kommt: …», only the parts known; null
+ * while the car carries no order fact (today's line stands).
+ */
+function orderLine(t: TFunction, item: StockItemRead, locale: string): string | null {
+  const K = 'stockDetail.openPoints.notBought.ordered'
+  const supplier = item.orderedFromContactId != null ? item.orderedFromLabel : null
+  const date = item.orderDate ? formatDateOnly(item.orderDate, locale) : null
+  const ordered = supplier
+    ? date
+      ? t(`${K}.supplierOnDate`, { supplier, date })
+      : t(`${K}.supplier`, { supplier })
+    : date
+      ? t(`${K}.onDate`, { date })
+      : null
+  const week = item.expectedDelivery ? calendarWeek(item.expectedDelivery) : null
+  const facts = week ? (ordered ? t(`${K}.withDelivery`, { ordered, week }) : t(`${K}.delivery`, { week })) : ordered
+  return facts ? t(`${K}.line`, { facts }) : null
 }
 
 export interface CarOpenPointsProps {
@@ -116,13 +137,15 @@ export function CarOpenPoints({ item, locale, recordPurchase, onSetPrice, onAddP
   const points: OpenPoint[] = []
 
   if (!purchaseBooked(item)) {
-    // Only what the read carries: the trade-in's contact name and an ordered
-    // car's supplier and delivery week are not on it yet (KAN-1265 PR 8).
+    // Only what the read carries: the trade-in's contact name is not on it yet (KAN-1265 PR 8).
     const takenIn = !isTradeInStockItem(item) && item.condition === 'used'
+    const ordered = orderLine(t, item, locale)
     points.push({
       id: 'notBought',
       title: t('stockDetail.openPoints.notBought.title'),
-      description: takenIn ? t('stockDetail.openPoints.notBought.takenIn', { date: formatDate(item.createdAt, locale) }) : undefined,
+      description:
+        ordered ??
+        (takenIn ? t('stockDetail.openPoints.notBought.takenIn', { date: formatDate(item.createdAt, locale) }) : undefined),
       action: recordPurchase,
     })
   }

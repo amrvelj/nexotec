@@ -31,6 +31,8 @@ paths:
   Betrieb's own day (the planner, KAN-809) uses `wallClockIn(instant, timeZone)` (`utils/format.ts`). `formatDateTime` writes the UI/UX Specification's
   «dd.MM.yyyy HH:mm» in every language, never Intl's joined form (KAN-1214; `utils/formatDateTime.kan1214.test.ts`); the
   planner's and the workshop clock's own day use `zurichDateTime`.
+  `expectedDelivery` (Anto, 24.12.2026) shows as the ISO week of the recorded day through `calendarWeek` («KW 4»,
+  «KW 4/2027» outside today's year) — the Stock list, the order card, «Nicht eingekauft», the Verlauf — never shown as a day (the dialog takes a day, the list filters by one).
   `src/architecture/date-only-fields-format.test.ts` judges a field by its name (`…Date`, `…Since`,
   `…FollowUp`, `expectedDelivery`, `vehicleFirstRegistration`) inside `formatDate`/`formatDateTime`,
   in the contact list's `date('…', …)` helper (`contactListColumns.tsx`), as a raw JSX child and as a grid cell returning the
