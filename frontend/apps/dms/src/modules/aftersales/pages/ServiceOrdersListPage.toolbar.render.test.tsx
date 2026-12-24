@@ -63,8 +63,10 @@ describe('ServiceOrdersListPage — the toolbar line (KAN-1207)', () => {
       await waitFor(() => expect(tab(key).textContent).toContain(String(COUNTS[key])))
     }
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
-    // The old chip row is gone: the queues are the line's tabs, and nothing else holds them.
-    expect(document.querySelectorAll('[data-view-tab]')).toHaveLength(VIEWS.length)
+    // The old chip row is gone: each queue's label names exactly one button, its tab.
+    for (const key of VIEWS) {
+      expect(screen.getAllByRole('button', { name: new RegExp(`^${escape(i18n.t(`serviceOrders.views.${key}`))}(,|$)`) })).toHaveLength(1)
+    }
     expect(screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') })).toBeNull()
   })
 

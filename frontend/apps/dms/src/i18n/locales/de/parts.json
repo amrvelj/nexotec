@@ -231,7 +231,9 @@
     },
     "noneHint": "Die Rolle «Lieferant» geben Sie einem Geschäftskontakt in den Kontakten.",
     "searchPlaceholder": "Lieferant, Nummer oder «Bestellen bis» suchen …",
-    "allView": "Alle Lieferanten"
+    "views": {
+      "all": "Alle"
+    }
   },
   "supplier": {
     "accountNumber": "Unsere Kundennummer",
@@ -276,7 +278,9 @@
     "title": "Teile ohne Auftrag",
     "subtitle": "Teile, die keinem Auftrag mehr gehören: was eine Packung über die Positionen hinaus gebracht hat. Hier schreiben Sie ein Teil ab.",
     "searchPlaceholder": "Artikel, Bestellung, Lieferant, Auftrag oder Standort suchen",
-    "allView": "Alle Teile",
+    "views": {
+      "all": "Alle"
+    },
     "none": "Keine Teile ohne Auftrag",
     "noneHint": "Was eine Packung über die Positionen hinaus bringt, erscheint hier.",
     "loadError": "Die Liste konnte nicht geladen werden.",
