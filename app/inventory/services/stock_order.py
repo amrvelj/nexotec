@@ -56,8 +56,9 @@ def _day(value: dt.date | None) -> str | None:
 
 
 def _supplier(item: StockItem) -> dict[str, Any]:
-    # The id only, as the booking's row: the Verlauf names the contact as Contact names it now (Anto,
-    # 23.12.2026: an erasure there removes it here), so the row keeps no copy of the name.
+    # The id only — stricter than the booking's row, which keeps `supplierLabel` too (unread by the
+    # Verlauf): the Verlauf names the contact as Contact names it now (Anto, 23.12.2026: an erasure
+    # there removes it here), so an order's row keeps no copy of the name.
     return {"orderedFromContactId": str(item.ordered_from_contact_id) if item.ordered_from_contact_id else None}
 
 

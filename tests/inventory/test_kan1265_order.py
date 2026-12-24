@@ -86,7 +86,8 @@ def test_the_order_is_recorded_and_answered_with_the_suppliers_name(client, engi
     (row,) = _rows(engine, item_id)
     assert row.action == "order_recorded"
     assert row.actor_id == peter
-    # Ids only, as the booking's row: the Verlauf names the contact as Contact names it now.
+    # Ids only, stricter than the booking's row (which keeps `supplierLabel`): the Verlauf names the
+    # contact as Contact names it now.
     assert row.after == {"orderedFromContactId": str(amag), "orderDate": "2026-11-03", "expectedDelivery": "2027-01-25"}
 
 

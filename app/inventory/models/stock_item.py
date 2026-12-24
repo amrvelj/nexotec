@@ -333,6 +333,9 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # bought: whom from, when, and the delivery date (`services/stock_order.py`, audited). The contact is
     # the three-column pattern (rule 2), kept apart from `supplier_*`: a storno clears those
     # (`purchase.storno_purchase`) and the order stays, and the booking may name another seller.
+    # The label is refreshed nightly (`inventory.supplier_labels`) and follows a merge to the survivor
+    # (`inventory.contact_merged`), like the booking's (KAN-1265 PR 9a-2); one left on a merged
+    # contact is reported by reconciliation, never moved by the nightly job.
     order_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     expected_delivery: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
     ordered_from_contact_id: Mapped[uuid.UUID | None] = mapped_column(
