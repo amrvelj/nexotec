@@ -63,7 +63,8 @@ describe('ServiceOrdersListPage — the toolbar line (KAN-1207)', () => {
       await waitFor(() => expect(tab(key).textContent).toContain(String(COUNTS[key])))
     }
     expect(tab('all')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByTestId('order-chips')).toBeNull()
+    // The old chip row is gone: the queues are the line's tabs, and nothing else holds them.
+    expect(document.querySelectorAll('[data-view-tab]')).toHaveLength(VIEWS.length)
     expect(screen.queryByRole('button', { name: i18n.t('common.columnPanel.trigger') })).toBeNull()
   })
 

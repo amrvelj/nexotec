@@ -6,10 +6,9 @@
   },
   "articles": {
     "title": "Articles",
-    "allView": "All articles",
     "searchPlaceholder": "Search …",
     "loadError": "The articles could not be loaded.",
-    "chips": {
+    "views": {
       "all": "All",
       "without_stock": "Without stock keeping",
       "unchecked": "New, not checked",
