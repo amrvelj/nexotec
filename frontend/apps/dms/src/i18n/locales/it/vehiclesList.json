@@ -3,7 +3,9 @@
   "newVehicle": "Nuovo veicolo",
   "searchPlaceholder": "Cerca telaio, numero veicolo, numero base, targa, marca o modello…",
   "loadError": "Impossibile caricare i veicoli.",
-  "allVehiclesView": "Tutti i veicoli",
+  "views": {
+    "all": "Tutti"
+  },
   "columns": {
     "vehicleNumber": "N. veicolo",
     "plate": "Targa",

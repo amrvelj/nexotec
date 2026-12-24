@@ -8,7 +8,7 @@ import { installFakeBackend, status, type FakeBackend } from '../test/fakeBacken
 import { location } from '../test/fixtures'
 import { UsersListPage } from './UsersListPage'
 import gridSchemas from '../api/gridSchemas.json'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../test/savedViewUrl'
 
 // KAN-200 — Dealer Administration › Users: the list shows each person's
 // status (an expired invitation as such, FR-A-11), the manager flag and the
@@ -322,7 +322,8 @@ describe('UsersListPage (KAN-200)', () => {
     )
     await screen.findByText('Anna Keller')
 
-    await applySavedView(userEvent.setup(), i18n.t('usersAdmin.allView'), 'Nach Nachname')
+    // KAN-1207: an own view is a tab on the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Nach Nachname/ }))
     await expectViewInUrl('lastName:desc', [])
     // … and into the grid preference (its local mirror), the fallback when a URL carries no sort.
     await waitFor(() => {
@@ -399,7 +400,7 @@ describe('UsersListPage — the user\'s own settings are columns (KAN-413)', () 
     expect(screen.queryByRole('columnheader', { name: new RegExp(language) })).toBeNull()
     expect(screen.queryByRole('columnheader', { name: new RegExp(block) })).toBeNull()
 
-    await ui.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    await ui.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     await ui.click(screen.getByRole('checkbox', { name: new RegExp(`^${language}$`) }))
     await ui.click(screen.getByRole('checkbox', { name: new RegExp(`^${block}$`) }))
 
@@ -504,8 +505,8 @@ describe('UsersListPage — the served schema is the column registry (KAN-461 PR
     renderWithProviders(<UsersListPage />, { route: '/administration/users' })
     await screen.findByText('Anna Keller')
 
-    // Every column on: the panel lists each one by its header.
-    await ui.click(screen.getByRole('button', { name: i18n.t('common.columnPanel.trigger') }))
+    // Every column on: «Ansicht» lists each one by its header (KAN-1207).
+    await ui.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
     for (const box of screen.getAllByRole('checkbox') as HTMLInputElement[]) {
       if (!box.checked && !box.disabled) await ui.click(box)
     }

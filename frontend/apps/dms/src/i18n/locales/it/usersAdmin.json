@@ -1,11 +1,10 @@
 {
   "title": "Utenti",
   "invite": "Invita utente",
-  "allView": "Tutti gli utenti",
   "searchPlaceholder": "Nome o e-mail …",
   "loadError": "Impossibile caricare gli utenti.",
   "managerBadge": "Manager",
-  "chips": {
+  "views": {
     "all": "Tutti"
   },
   "forbidden": {

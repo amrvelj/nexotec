@@ -1,26 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Group, Stack, Title } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck, UserCog, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
-  ActionBar,
   Badge,
-  ColumnConfigPanel,
   type ColumnRegistryEntry,
   DataGrid,
   defaultColumnLayout,
+  FilterEditor,
   type FilterPredicate,
   type GridColumnDef,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
   offeredPredicates,
-  OverviewShellRegion,
   type SavedView,
   type SortSpec,
   sortSpecFromQueryParam,
   sortSpecToQueryParam,
+  toggleColumnVisibility,
   useSetBreadcrumb,
-  ViewsAndFilters,
   PrimaryActionButton,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
@@ -30,8 +32,10 @@ import { UserDeactivateDialog } from '../components/users/UserDeactivateDialog'
 import { UserAvatar } from '../components/users/UserAvatar'
 import { UserFormDialog } from '../components/users/UserFormDialog'
 import { buildUserRowMenu } from '../components/users/userRowMenu'
-import { useColumnPanelLabels } from '../hooks/useColumnPanelLabels'
 import { useViewsAndFiltersLabels } from '../hooks/useViewsAndFiltersLabels'
+import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
 import { useGridPreferences } from '../hooks/useGridPreferences'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { useSavedViews } from '../hooks/useSavedViews'
@@ -52,7 +56,6 @@ import {
   userStatusTone,
 } from '../userOptions'
 import { formatDateOnly, formatDateTime, todayLocalIsoDate } from '../utils/format'
-import { useActionBarLabels } from '../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../hooks/useDataGridLabels'
 import { sortableFieldsOf } from '../shared/gridSchema'
 import { useSearchParamsPatch } from '../shared/useSearchParamsPatch'
@@ -66,11 +69,14 @@ const DEFAULT_SORT: SortSpec[] = [
 ]
 
 type Chip = 'all' | UserStatus
+/** The tabs of the toolbar line (KAN-1207): «Alle», then each status, as the chips were. */
+const VIEWS: Chip[] = ['all', ...USER_STATUS_VALUES]
+const isChip = (value: string | undefined): value is Chip => value !== undefined && (VIEWS as string[]).includes(value)
 
 /**
  * KAN-200 — Dealer Administration › Users (FR-A-09…13, D-A-35): the one
  * screen a manager uses every week. The list is the ordinary overview
- * grid (ADR-056: search and the status chip live in the URL; ADR-060: every
+ * grid (ADR-056: search and the status tab live in the URL; ADR-060: every
  * stored field is a column, a documented subset visible); invite and edit
  * share one dialog; deactivation carries the reassignment step. Manager-
  * only at the API (`dealership_users`): a 403 is said on screen (A-RULE-7);
@@ -79,7 +85,7 @@ type Chip = 'all' | UserStatus
  * KAN-461 PR-4b: on the list-query layer (ADR-179) — which headers sort, the filter
  * fields and the default columns are the served schema's (`…/users/grid-schema`); a
  * column keeps its id (saved layouts name it) and says its schema field as `sortField`.
- * Each filter is sent as `filter=field:op[:value]`, beside the status chip and the search.
+ * Each filter is sent as `filter=field:op[:value]`, beside the status tab and the search.
  * Every column sorts and filters (U-10), those worked out from other records too (access,
  * sites, colleagues' names, the other Betriebe - the last over what the reader may see).
  */
@@ -93,12 +99,16 @@ export function UsersListPage() {
   const { density, setDensity } = useUiPreferencesContext()
   const gridPrefs = useGridPreferences(GRID_KEY, { sort: DEFAULT_SORT })
   const savedViews = useSavedViews(GRID_KEY)
-  const columnPanelLabels = useColumnPanelLabels()
-  const viewsAndFiltersLabels = useViewsAndFiltersLabels()
-  const actionBarLabels = useActionBarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const toolbarLabels = useGridToolbarLabels()
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
   const queryClient = useQueryClient()
   const [searchParams, patchSearchParams] = useSearchParamsPatch()
-  const chip = (searchParams.get('status') as Chip | null) ?? 'all'
+  const statusParam = searchParams.get('status') ?? undefined
+  const chip: Chip = isChip(statusParam) ? statusParam : 'all'
 
   // The served registry: which headers sort, which fields filter, which columns show by default.
   // Fetched once; the list waits for it, so a link's sort is neither dropped nor sent unchecked meanwhile.
@@ -195,6 +205,18 @@ export function UsersListPage() {
     enabled: dealershipId !== '' && !forbidden,
   })
 
+  // Each tab's count, a one-row read of its status alone — never the current search or filters.
+  const viewCounts = useQueries({
+    queries: VIEWS.map((v) => ({
+      queryKey: [...usersKey, 'view-count', v],
+      queryFn: () =>
+        api.get<UserPage>(`/dealerships/${dealershipId}/users?${new URLSearchParams(v === 'all' ? { limit: '1' } : { status: v, limit: '1' })}`),
+      enabled: dealershipId !== '' && !forbidden,
+    })),
+    // Only the counts reach the page, so a write marking every answer stale re-renders nothing (KAN-1158).
+    combine: (results) => results.map((result) => (result.data ? { total: result.data.total, totalIsEstimate: result.data.totalIsEstimate } : null)),
+  })
+
   const rows = useMemo(() => data?.pages.flatMap((page) => page.items) ?? [], [data])
   const total = data?.pages[0]?.total ?? null
   const totalIsEstimate = data?.pages[0]?.totalIsEstimate ?? false
@@ -208,6 +230,8 @@ export function UsersListPage() {
   }, [colleagues.data])
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: usersKey })
+  // Refresh reads the rows and the tabs' counts again (the counts sit under the same key).
+  const refreshAll = () => void invalidate()
 
   const say = (err: unknown, fallbackKey: string) => {
     // A refusal with a reason code (the last-manager rule) in the UI language;
@@ -443,7 +467,142 @@ export function UsersListPage() {
   const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
 
   const isFiltered = debouncedQuery.length > 0 || chip !== 'all' || predicates.length > 0
-  const currentViewName = (appliedViewId && savedViews.views.find((v) => v.id === appliedViewId)?.name) || t('usersAdmin.allView')
+
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  // An own view opens the tab it was saved on (`scope`, ADR-416), else «Alle»; sort and filters in one write.
+  const applyOwnView = (own: SavedView) => {
+    setAppliedViewId(own.id)
+    if (own.snapshot.sort) gridPrefs.setSort(own.snapshot.sort)
+    if (own.snapshot.columnLayout) gridPrefs.setColumnLayout(own.snapshot.columnLayout)
+    const target = isChip(own.snapshot.scope) ? own.snapshot.scope : 'all'
+    updateUrl({
+      status: target === 'all' ? null : target,
+      sort: own.snapshot.sort ? (sortSpecToQueryParam(own.snapshot.sort) ?? null) : null,
+      filters: own.snapshot.filters && own.snapshot.filters.length > 0 ? JSON.stringify(own.snapshot.filters) : null,
+    })
+  }
+  // ADR-102: an own view the grid narrowed — a filter it does not offer, or a tab it no longer has — is no tab's.
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView &&
+    (appliedView.snapshot.scope === undefined || isChip(appliedView.snapshot.scope)) &&
+    offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    ...VIEWS.map((v, i) => ({
+      id: v,
+      label: v === 'all' ? t('usersAdmin.views.all') : userStatusLabel(t, v),
+      count: viewCounts[i]?.total ?? null,
+      countIsEstimate: viewCounts[i]?.totalIsEstimate ?? false,
+    })),
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (isChip(id)) {
+      setAppliedViewId(null)
+      updateUrl({ status: id === 'all' ? null : id })
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyOwnView(own)
+  }
+
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    // The users' column ids predate the schema: a column names its field in `meta.sortField`.
+    const column = columns.find((c) => (c.meta?.sortField ?? c.id) === fieldId)
+    const columnId = column ? String(column.id) : undefined
+    const shown = columnId !== undefined && !columnLayout.hidden.includes(columnId)
+    const entry = columnRegistry.find((e) => e.id === columnId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={
+          shown && sortableFields.has(fieldId)
+            ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) }
+            : undefined
+        }
+        onHide={
+          shown && entry && !entry.locked && columnId
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, columnId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  // A heading's sign opens its field's editor: the column → field map, since the ids differ (above). Read from
+  // the column definitions, not `servedColumns`, which drops `sortField` where the schema does not sort a field.
+  const fieldOfColumn = new Map(columns.filter((c) => c.meta?.sortField).map((c) => [String(c.id), c.meta!.sortField!]))
+  const filterFieldIds = new Set(filterFields.map((f) => f.id))
+  const filterableColumnIds = new Set([...fieldOfColumn].filter(([, field]) => filterFieldIds.has(field)).map(([column]) => column))
+  const filteredColumnIds = new Set([...fieldOfColumn].filter(([, field]) => predicates.some((p) => p.fieldId === field)).map(([column]) => column))
+
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : chip}
+      onSelectView={selectView}
+      ownViews={{
+        // The tab it is saved on is part of the view: opened again, it shows these rows (KAN-1181).
+        onSave: (name) =>
+          setAppliedViewId(
+            savedViews.saveView(name, {
+              sort,
+              columnLayout: gridPrefs.columnLayout ?? undefined,
+              filters: predicates,
+              ...(chip === 'all' ? {} : { scope: chip }),
+            }),
+          ),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      searchValue={query}
+      onSearchChange={setQuery}
+      searchPlaceholder={t('usersAdmin.searchPlaceholder')}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={refreshAll}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   const onSaved = async () => {
     setFormUser(undefined)
@@ -488,129 +647,83 @@ export function UsersListPage() {
         </Alert>
       )}
 
-      <Group gap="xs">
-        {(['all', ...USER_STATUS_VALUES] as Chip[]).map((c) => (
-          <Button key={c} variant={chip === c ? 'filled' : 'default'} size="xs" onClick={() => updateUrl({ status: c === 'all' ? null : c })}>
-            {c === 'all' ? t('usersAdmin.chips.all') : userStatusLabel(t, c)}
-          </Button>
-        ))}
-      </Group>
-
-      <OverviewShellRegion
-        header={<div />}
-        actionBar={
-          <ActionBar
-            labels={actionBarLabels}
-            searchValue={query}
-            onSearchChange={setQuery}
-            searchPlaceholder={t('usersAdmin.searchPlaceholder')}
-            density={density}
-            onDensityChange={setDensity}
-            onRefresh={() => refetch()}
-            refreshing={isRefetching}
-            filterSlot={
-              <ViewsAndFilters
-                labels={viewsAndFiltersLabels}
-                currentViewName={currentViewName}
-                views={savedViews.views}
-                onApplyView={(view: SavedView) => {
-                  setAppliedViewId(view.id)
-                  // KAN-1127 (ADR-058): a view is its sort and its filters as well as its columns.
-                  if (view.snapshot.sort) setSort(view.snapshot.sort)
-                  if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
-                  if (view.snapshot.filters) setPredicates(view.snapshot.filters)
-                }}
-                onSaveCurrentAsView={(name) =>
-                  setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates }))
-                }
-                onDeleteView={savedViews.deleteView}
-                onSetDefaultView={savedViews.setDefaultView}
-                fields={filterFields}
-                narrowPredicates={(stored) => offeredPredicates(stored, filterFields)}
-                predicates={predicates}
-                onPredicatesChange={(next) => {
-                  setPredicates(next)
-                  setAppliedViewId(null)
-                }}
-                onResetFilters={() => {
-                  setPredicates([])
-                  setAppliedViewId(null)
-                }}
-              />
-            }
-            columnsSlot={<ColumnConfigPanel registry={columnRegistry} layout={columnLayout} onLayoutChange={gridPrefs.setColumnLayout} labels={columnPanelLabels} />}
-          />
+      <DataGrid<UserAdminRead>
+        columns={servedColumns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        sort={sort}
+        onSortChange={setSort}
+        density={density}
+        // ADR-061: the row menu is the one definition — a deactivated user is
+        // not edited (the API refuses; the menu says why), so a click does nothing.
+        onRowActivate={(row) => {
+          if (row.status !== 'deactivated') setFormUser(row)
+        }}
+        // A failed schema read is said, never an endless skeleton (as the valuations, KAN-461 PR-4a).
+        loading={!schemaFailed && !forbidden && (isLoading || gridSchema === undefined)}
+        refetching={isRefetching && !isLoading}
+        fetchingNextPage={isFetchingNextPage}
+        hasNextPage={Boolean(hasNextPage)}
+        onLoadMore={() => fetchNextPage()}
+        error={(isError || schemaFailed) && !forbidden ? t('usersAdmin.loadError') : null}
+        onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
+        total={total}
+        totalIsEstimate={totalIsEstimate}
+        isFiltered={isFiltered}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={gridPrefs.setColumnLayout}
+        rowActions={(row) =>
+          buildUserRowMenu(
+            t,
+            row,
+            {
+              onEdit: () => setFormUser(row),
+              onResendInvitation: () => void resendInvitation(row),
+              onSuspend: () => void setStatus(row, 'suspended'),
+              onReactivate: () => void setStatus(row, 'active'),
+              onHandOver: () => setReassigning({ user: row, mode: 'transfer' }),
+              onDeactivate: () => setReassigning({ user: row, mode: 'deactivate' }),
+            },
+            { isSelf: row.id === me?.id },
+          )
         }
-      >
-        <DataGrid<UserAdminRead>
-          columns={servedColumns}
-          rows={rows}
-          getRowId={(row) => row.id}
-          sort={sort}
-          onSortChange={setSort}
-          density={density}
-          // ADR-061: the row menu is the one definition — a deactivated user is
-          // not edited (the API refuses; the menu says why), so a click does nothing.
-          onRowActivate={(row) => {
-            if (row.status !== 'deactivated') setFormUser(row)
-          }}
-          // A failed schema read is said, never an endless skeleton (as the valuations, KAN-461 PR-4a).
-          loading={!schemaFailed && !forbidden && (isLoading || gridSchema === undefined)}
-          refetching={isRefetching && !isLoading}
-          fetchingNextPage={isFetchingNextPage}
-          hasNextPage={Boolean(hasNextPage)}
-          onLoadMore={() => fetchNextPage()}
-          error={(isError || schemaFailed) && !forbidden ? t('usersAdmin.loadError') : null}
-          onRetry={() => (schemaFailed ? void refetchSchema() : void refetch())}
-          total={total}
-          totalIsEstimate={totalIsEstimate}
-          isFiltered={isFiltered}
-          columnLayout={columnLayout}
-          onColumnLayoutChange={gridPrefs.setColumnLayout}
-          rowActions={(row) =>
-            buildUserRowMenu(
-              t,
-              row,
-              {
-                onEdit: () => setFormUser(row),
-                onResendInvitation: () => void resendInvitation(row),
-                onSuspend: () => void setStatus(row, 'suspended'),
-                onReactivate: () => void setStatus(row, 'active'),
-                onHandOver: () => setReassigning({ user: row, mode: 'transfer' }),
-                onDeactivate: () => setReassigning({ user: row, mode: 'deactivate' }),
-              },
-              { isSelf: row.id === me?.id },
-            )
-          }
-          labels={dataGridLabels}
-          emptyState={{
-            icon: <UserCog size={24} />,
-            title: t('usersAdmin.emptyState.title'),
-            description: t('usersAdmin.emptyState.description'),
-            action: (
-              <Button onClick={() => setFormUser(null)} disabled={forbidden}>
-                {t('usersAdmin.invite')}
-              </Button>
-            ),
-          }}
-          emptyFilteredState={{
-            icon: <UserCog size={24} />,
-            title: t('usersAdmin.emptyFilteredState.title'),
-            description: t('usersAdmin.emptyFilteredState.description'),
-            action: (
-              <Button
-                variant="default"
-                onClick={() => {
-                  setQuery('')
-                  updateUrl({ q: null, status: null, filters: null })
-                }}
-              >
-                {t('usersAdmin.emptyFilteredState.action')}
-              </Button>
-            ),
-          }}
-        />
-      </OverviewShellRegion>
+        labels={{ ...dataGridLabels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: filterableColumnIds,
+          filteredIds: filteredColumnIds,
+          renderEditor: (columnId, onClose) => renderEditor(fieldOfColumn.get(columnId) ?? columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
+        emptyState={{
+          icon: <UserCog size={24} />,
+          title: t('usersAdmin.emptyState.title'),
+          description: t('usersAdmin.emptyState.description'),
+          action: (
+            <Button onClick={() => setFormUser(null)} disabled={forbidden}>
+              {t('usersAdmin.invite')}
+            </Button>
+          ),
+        }}
+        emptyFilteredState={{
+          icon: <UserCog size={24} />,
+          title: t('usersAdmin.emptyFilteredState.title'),
+          description: t('usersAdmin.emptyFilteredState.description'),
+          action: (
+            <Button
+              variant="default"
+              onClick={() => {
+                setQuery('')
+                // Every row again: no own view is current any more (as the valuations list).
+                setAppliedViewId(null)
+                updateUrl({ q: null, status: null, filters: null })
+              }}
+            >
+              {t('usersAdmin.emptyFilteredState.action')}
+            </Button>
+          ),
+        }}
+      />
 
       <UserFormDialog
         opened={formUser !== undefined}
