@@ -6,10 +6,9 @@
   },
   "articles": {
     "title": "Articles",
-    "allView": "Tous les articles",
     "searchPlaceholder": "Rechercher …",
     "loadError": "Les articles n'ont pas pu être chargés.",
-    "chips": {
+    "views": {
       "all": "Tous",
       "without_stock": "Sans gestion de stock",
       "unchecked": "Nouveau, non vérifié",

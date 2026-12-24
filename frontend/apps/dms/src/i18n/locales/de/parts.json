@@ -6,10 +6,9 @@
   },
   "articles": {
     "title": "Artikel",
-    "allView": "Alle Artikel",
     "searchPlaceholder": "Suchen …",
     "loadError": "Die Artikel konnten nicht geladen werden.",
-    "chips": {
+    "views": {
       "all": "Alle",
       "without_stock": "Ohne Lagerführung",
       "unchecked": "Neu, nicht geprüft",

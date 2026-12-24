@@ -5,7 +5,7 @@ import { screen, waitFor } from '@testing-library/react'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../test/fakeBackend'
 import gridSchemas from '../../../api/gridSchemas.json'
@@ -130,7 +130,7 @@ describe('the articles list (KAN-963, T2)', () => {
     const backend = install()
     renderList()
     await screen.findByText('OL-5W30-LL')
-    await userEvent.click(screen.getByRole('button', { name: i18n.t('parts.articles.chips.list_price_old') }))
+    await userEvent.click(document.querySelector<HTMLElement>('[data-view-tab="list_price_old"]')!)
     await waitFor(() => expect(backend.callsTo(ARTICLES_PATH).some((call) => call.params.get('chip') === 'list_price_old')).toBe(true))
     await userEvent.type(screen.getByPlaceholderText(i18n.t('parts.articles.searchPlaceholder')), 'oel')
     await waitFor(() => expect(backend.callsTo(ARTICLES_PATH).some((call) => call.params.get('q') === 'oel')).toBe(true))
@@ -234,7 +234,8 @@ describe('the articles list — applying a saved view (KAN-1107)', () => {
       { route: '/parts/articles?sort=number:asc' },
     )
 
-    await applySavedView(userEvent.setup(), i18n.t('parts.articles.allView'), 'Meine Lagerartikel')
+    // KAN-1207: an own view is a tab of the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Meine Lagerartikel/ }))
     await expectViewInUrl('name:desc', [predicate])
   })
 })
