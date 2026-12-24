@@ -1,0 +1,92 @@
+import { expect, type Page } from '@playwright/test'
+import { serveStaffSession, test } from './fixtures'
+
+// KAN-1207 (UIR-04, PR 1): the Sales list on the toolbar line in a real browser. jsdom lays nothing
+// out, so whether the queues show as one line of tabs with their counts, and the list keeps its
+// columns whole at a normal window, is proved here. `KAN1207_SHOTS=<dir>` also writes the ticket's
+// screenshots (exit criterion: a screenshot of each list).
+
+const DEALS: [string, 'offer' | 'contract', string, string, string, string, string | null, string | null][] = [
+  ['O-2026-0141', 'offer', 'open', 'Petra Zahler', 'VW Golf 1.5 TSI Life', '34900.00', 'Sara Seller', null],
+  ['V-2026-0087', 'contract', 'confirmed', 'Garage Gerber AG', 'Skoda Octavia Combi RS', '46500.00', 'Marco Keller', null],
+  ['O-2026-0139', 'offer', 'open', 'Laura Muster', 'Audi A3 Sportback 35 TFSI', '39800.00', null, '2026-12-20T09:00:00Z'],
+  ['V-2026-0085', 'contract', 'open', 'Marco Bernasconi', 'Cupra Formentor VZ', '52300.00', 'Sara Seller', null],
+  ['O-2026-0136', 'offer', 'cancelled', 'Sophie Favre', 'VW ID.4 Pro', '48900.00', 'Marco Keller', null],
+]
+
+const ROWS = DEALS.map(([number, entityType, status, contactLabel, vehicleLabel, grossPrice, ownerLabel, vehicleChangedAt], i) => ({
+  id: `d-${i}`, tenantId: 'dealership-1', entityType, number, status,
+  offerId: entityType === 'offer' ? `o-${i}` : null, offerNumber: entityType === 'offer' ? number : null,
+  contractId: entityType === 'contract' ? `c-${i}` : null, contractNumber: entityType === 'contract' ? number : null,
+  contactId: `k-${i}`, contactLabel, contactLocality: 'Bern', vehicleLabel, stockItemLabel: `S-00${410 + i}`,
+  ownerUserId: ownerLabel ? 'u-1' : null, ownerLabel, grossPrice, margin: '2100.00', documentsCount: i % 3,
+  vehicleChangedAt, contractSignedAt: null, deliveryDate: null, deliveryTime: null, deliveryTentative: false,
+  version: 1, createdAt: `2026-12-${10 + i}T10:00:00Z`, updatedAt: `2026-12-${18 + i}T10:00:00Z`,
+}))
+
+async function serveDeals(page: Page) {
+  await serveStaffSession(page)
+  await page.route('**/v1/sales/deals?**', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const items = ROWS.filter(
+      (r) =>
+        (!params.get('entityType') || r.entityType === params.get('entityType')) &&
+        (params.get('unassigned') !== 'true' || r.ownerLabel === null) &&
+        (params.get('vehicleChanged') !== 'true' || r.vehicleChangedAt !== null) &&
+        (params.get('handovers') !== 'true' || (r.entityType === 'contract' && r.status === 'confirmed')) &&
+        params.getAll('filter').every((f) => (f.startsWith('entityType:in:') ? f.endsWith(r.entityType) : true)),
+    )
+    return route.fulfill({
+      json: { items: params.get('limit') === '1' ? [] : items, nextCursor: null, total: items.length, totalIsEstimate: false },
+    })
+  })
+}
+
+/** Every heading and cell whose content does not fit its box (as the stock and contact lists' layout tests). */
+async function cut(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = []
+    for (const box of Array.from(document.querySelectorAll<HTMLElement>('[role="columnheader"], [role="cell"]'))) {
+      const text = (box.textContent ?? '').trim()
+      if (!text) continue
+      const inner = Array.from(box.querySelectorAll<HTMLElement>('*')).concat(box)
+      if (inner.some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')) out.push(text.slice(0, 40))
+    }
+    return out
+  })
+}
+
+async function shot(page: Page, name: string) {
+  if (process.env.KAN1207_SHOTS) await page.screenshot({ path: `${process.env.KAN1207_SHOTS}/${name}.png` })
+}
+
+test('the queues are one line of tabs with counts, the columns as before, nothing cut', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serveDeals(page)
+  await page.goto('/sales')
+  await expect(page.getByText('O-2026-0141')).toBeVisible()
+  for (const [name, count] of [['Alle', 5], ['Offerten', 3], ['Verträge', 2], ['Nicht zugewiesen', 1], ['Fahrzeug geändert', 1], ['Übergaben', 1]] as const) {
+    await expect(page.getByRole('button', { name: new RegExp(`^${name}, ${count}`) })).toBeVisible()
+  }
+  // One line: every tab's top edge on the search's line.
+  const tops = await Promise.all(
+    ['Alle', 'Übergaben'].map(async (name) => (await page.getByRole('button', { name: new RegExp(`^${name},`) }).boundingBox())!.y),
+  )
+  expect(Math.abs(tops[0] - tops[1])).toBeLessThan(2)
+  await shot(page, 'kan1207-sales-list-1600')
+  expect(await cut(page)).toEqual([])
+})
+
+test('a tab and a heading filter (screenshot)', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serveDeals(page)
+  await page.goto('/sales')
+  await expect(page.getByText('O-2026-0141')).toBeVisible()
+  await page.getByRole('button', { name: /^Offerten,/ }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'V-2026-0087' })).toHaveCount(0)
+  await page.getByRole('button', { name: /^Alle,/ }).click()
+  await page.getByRole('button', { name: 'Filtern, sortieren, ausblenden: Art' }).click()
+  await page.getByLabel('Vertrag', { exact: true }).click()
+  await expect(page.getByRole('row').filter({ hasText: 'O-2026-0141' })).toHaveCount(0)
+  await shot(page, 'kan1207-sales-list-type-filter-1600')
+})

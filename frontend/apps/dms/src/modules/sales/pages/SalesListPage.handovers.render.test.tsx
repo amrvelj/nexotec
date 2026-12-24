@@ -61,13 +61,13 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     else process.env.TZ = tz
   })
 
-  it('the chip sends handovers=true sorted by the day and time, and lives in the URL', async () => {
+  it('the tab sends handovers=true sorted by the day and time, and lives in the URL', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([]) }])
     renderWithProviders(<SalesListPage />, { route: '/sales' })
     await waitFor(() => expect(backend.callsTo(/^\/sales\/deals$/).length).toBeGreaterThan(0))
 
-    await user.click(screen.getByRole('button', { name: 'Übergaben' }))
+    await user.click(screen.getByRole('button', { name: /^Übergaben(,|$)/ }))
     await waitFor(() => {
       const calls = backend.callsTo(/^\/sales\/deals$/).filter((c) => c.params.get('limit') === '50')
       const last = calls[calls.length - 1]
@@ -99,7 +99,7 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
     expect(await screen.findByRole('columnheader', { name: /Übergabe am/ })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Übergaben' }))
+    await user.click(screen.getByRole('button', { name: /^Alle(,|$)/ }))
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: /Übergabe am/ })).toBeNull())
     expect(screen.getByRole('columnheader', { name: /Kontakt/ })).toBeInTheDocument()
   })
