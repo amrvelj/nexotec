@@ -115,6 +115,21 @@ describe('the support-session log on the toolbar line (KAN-1207)', () => {
     )
   })
 
+  it('one staff member\'s log (the platform\'s staff page) counts that member\'s sessions: the path\'s own query stays', async () => {
+    const backend = installFakeBackend([
+      { method: 'GET', match: /^\/platform\/support-sessions\/grid-schema$/, handler: () => gridSchemas['/v1/platform/support-sessions'] },
+      { method: 'GET', match: /^\/platform\/support-sessions$/, handler: () => ({ items: ENTRIES, nextCursor: null, total: 2, totalIsEstimate: false }) },
+    ])
+    renderWithProviders(<SupportSessionLogGrid gridKey={GRID_KEY} path="/platform/support-sessions?staffUserId=s-1" showDealership />, {
+      route: '/platform/users',
+    })
+    await screen.findByText('Petra Support')
+
+    const reads = backend.callsTo(/^\/platform\/support-sessions$/, 'GET')
+    await waitFor(() => expect(reads.some((c) => c.params.get('limit') === '1')).toBe(true))
+    expect(reads.every((c) => c.params.get('staffUserId') === 's-1')).toBe(true)
+  })
+
   it('refresh reads the log and the «Alle» count again', async () => {
     const user = userEvent.setup()
     const backend = serve()

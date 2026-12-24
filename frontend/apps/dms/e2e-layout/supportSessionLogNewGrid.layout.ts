@@ -27,10 +27,12 @@ async function serve(page: Page) {
   await page.route('**/v1/dealerships/*/support-sessions/grid-schema', (route) =>
     route.fulfill({ json: GRID_SCHEMAS['/v1/dealerships/{dealership_id}/support-sessions'] }),
   )
+  // A filter on the state reads the sessions in that state, so «Alle 3» stays above the filtered grid's «1 von 1».
   await page.route('**/v1/dealerships/*/support-sessions?**', (route) => {
     const params = new URL(route.request().url()).searchParams
-    const rows = params.get('limit') === '1' ? ENTRIES.slice(0, 1) : ENTRIES
-    return route.fulfill({ json: { items: rows, nextCursor: null, total: ENTRIES.length, totalIsEstimate: false } })
+    const running = params.getAll('filter').some((f) => f.startsWith('state:'))
+    const rows = params.get('limit') === '1' ? ENTRIES.slice(0, 1) : running ? ENTRIES.filter((e) => e.active) : ENTRIES
+    return route.fulfill({ json: { items: rows, nextCursor: null, total: running ? rows.length : ENTRIES.length, totalIsEstimate: false } })
   })
 }
 
@@ -51,3 +53,36 @@ for (const width of [1440, 1600]) {
     await shot(page, `kan1207-support-log-${width}`)
   })
 }
+
+test('/administration/support-sessions: a link\'s state filter narrows the log, «Alle» keeps counting the whole log', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await serve(page)
+  const filters = JSON.stringify([{ id: 'p', fieldId: 'state', type: 'select', condition: 'is', value: 'running' }])
+  await page.goto(`/administration/support-sessions?sessionFilters=${encodeURIComponent(filters)}`)
+  await expect(page.getByText('Beat Verkauf').first()).toBeVisible()
+  await expect(page.getByText('Anna Keller')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Filter, 1\b|^Filter 1$/ })).toBeVisible()
+  await shot(page, 'kan1207-support-log-filtered-1600')
+})
+
+// The platform's staff page shows every Betrieb's log (or one staff member's) in a fixed box under the staff
+// grid: the same line, with the Betrieb column.
+const STAFF = [
+  { id: '00000000-0000-7000-8000-000000000001', email: 'petra@nexotec.ch', firstName: 'Petra', lastName: 'Support', homeDealershipId: '00000000-0000-7000-8000-000000000002', homeDealershipName: 'Nexotec', inPlatformTenant: true, mfaEnrolled: true, runningSupportSessionId: null, status: 'active', version: 1 },
+]
+test('/platform/users at 1440 px: the support-session log on the line, with its Betrieb column and no search box', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await serveStaffSession(page)
+  await page.route('**/v1/platform/staff?**', (route) => route.fulfill({ json: { items: STAFF, nextCursor: null, total: 1, totalIsEstimate: false } }))
+  await page.route('**/v1/platform/support-sessions/grid-schema', (route) => route.fulfill({ json: GRID_SCHEMAS['/v1/platform/support-sessions'] }))
+  await page.route('**/v1/platform/support-sessions?**', (route) => {
+    const rows = new URL(route.request().url()).searchParams.get('limit') === '1' ? ENTRIES.slice(0, 1) : ENTRIES
+    return route.fulfill({ json: { items: rows, nextCursor: null, total: ENTRIES.length, totalIsEstimate: false } })
+  })
+  await page.goto('/platform/users')
+  await expect(page.getByText('Carla Gross').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
+  await expect(page.locator('[data-grid-toolbar]').last().locator('input')).toHaveCount(0)
+  await shot(page, 'kan1207-support-log-platform-1440')
+})

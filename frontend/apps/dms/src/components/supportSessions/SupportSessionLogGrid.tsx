@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Stack } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Headset, ShieldCheck } from 'lucide-react'
@@ -151,6 +151,8 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
       return api.get<SupportSessionLogPage>(`${basePath}?${params.toString()}`)
     },
     select: (page) => ({ total: page.total, totalIsEstimate: page.totalIsEstimate }),
+    // The schema is behind the log's own permission: no count is asked for a log the reader may not see.
+    enabled: gridSchema !== undefined,
     retry: false,
   })
   // The schema is behind the same permission as the log: either refusal is the screen's.
@@ -335,7 +337,7 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
         void log.refetch()
         void allCount.refetch()
       }}
-      refreshing={log.isRefetching}
+      refreshing={log.isRefetching || allCount.isRefetching}
       labels={toolbarLabels}
     />
   )
@@ -348,8 +350,7 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
     )
   }
   return (
-    <Stack gap="xs" h="100%">
-      <div style={{ flex: 1, minHeight: 0 }}>
+    <div style={{ height: '100%', minHeight: 0 }}>
       <DataGrid<SupportSessionLogEntry>
         ariaLabel={t('supportSessions.log.ariaLabel')}
         columns={servedColumns}
@@ -384,7 +385,6 @@ export function SupportSessionLogGrid({ gridKey, path, showDealership = false }:
         columnLayout={columnLayout}
         onColumnLayoutChange={gridPrefs.setColumnLayout}
       />
-      </div>
-    </Stack>
+    </div>
   )
 }
