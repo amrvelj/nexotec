@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react'
 import { Anchor, Button, Group, Text } from '@mantine/core'
 import { EmptyFieldLabel, FieldLabel, InlineEditField, KeyValueRow, OverviewCard, ProgressiveDisclosure, SpecGrid, chfInlineEditor, slate } from '@nexotec/ui-kit'
-import { ConfigurationPaidExtras, HostConfigurationCard, paidExtras } from '../../../vehicle'
+import { ConfigurationPaidExtras, HostConfigurationCard, hasPaidExtras } from '../../../vehicle'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../../../api/client'
@@ -605,10 +605,4 @@ export function DetailsTab({
       {priceConfirmation.dialog}
     </div>
   )
-}
-
-/** Whether an ordered car's configuration lists anything paid on top of its variant (ruling s). */
-function hasPaidExtras(configuration: ConfigurationRead): boolean {
-  const { colour, options } = paidExtras(configuration)
-  return colour != null || options.length > 0
 }

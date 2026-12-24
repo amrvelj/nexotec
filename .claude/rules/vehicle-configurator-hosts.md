@@ -13,7 +13,6 @@ paths:
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/HostConfigurationCard*"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/?onfigurat*Hosts*"
   - "frontend/apps/dms/src/modules/vehicle/components/configurator/ConfigurationPaidExtras*"
-  - "frontend/apps/dms/src/modules/vehicle/configurationExtras*"
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.configuration*"
   - "frontend/apps/dms/src/modules/stock/**/*onfigurat*"
   - "frontend/apps/dms/src/modules/stock/components/AddToPipeline*"
@@ -41,5 +40,6 @@ vehicle-configurator.md by KAN-615 (2026-11-13). Last verified against main@e3ef
   ADR-250; `vehicle-configurator-record-writers.md`). A bought stock car's VIN is
   corrected through Stock's «VIN korrigieren», never by the PATCH (`inventory-vin-correction.md`).
 - **One card shows a configuration** (KAN-10, `configurationHosts.test.ts`): every host renders `HostConfigurationCard`.
-  The one other drawing is `ConfigurationPaidExtras` (KAN-1265 PR 9b): what a `build` configuration cost on top of its
-  variant, by the summary card's own price rule (`configurationExtras.ts`), a list the host puts in a card of its own.
+  The one other drawing is `ConfigurationPaidExtras` (KAN-1265 PR 9b, ADR-417): the read's `priceLines`, what a `build`
+  configuration costs on top of its variant by the rule a host's snapshot itemises (`configuration_host.price_lines`),
+  a list the host puts in a card of its own.

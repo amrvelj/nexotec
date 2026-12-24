@@ -6,12 +6,12 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
 import { DetailsTab } from './DetailsTab'
-import type { ConfigurationOptionRead, ConfigurationRead, StockItemRead } from '../../../../api/types'
+import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 
 // KAN-1265 PR 9b (Anto, 24.12.2026, ruling s): an ordered new car (not yet bought, not a trade-in)
-// shows «Bestellte Konfiguration» above the «Konfiguration» card, which stays as it is: the paid
-// colour, then each selected option that costs extra with its price, then «Listenpreis CHF … inkl.
-// MWST». Nothing paid on top of the variant, no card.
+// shows «Bestellte Konfiguration» above the «Konfiguration» card, which stays as it is: the server's
+// price lines, the ones an offer itemises (ruling t, ADR-417) — the colours and the rims first, then
+// the options, a credit as «− CHF …» — then «Listenpreis CHF … inkl. MWST». None, no card.
 
 const NOW = '2026-11-01T09:00:00Z'
 const ORDERED: StockItemRead = {
@@ -27,17 +27,19 @@ const ORDERED: StockItemRead = {
   valuationRefValuedAt: null, configurationId: 'cfg-1', createdAt: NOW, updatedAt: NOW, version: 4,
 }
 
-const option = (id: string, sequence: number, description: string, overrides: Partial<ConfigurationOptionRead> = {}): ConfigurationOptionRead => ({
-  id, sequence, description, equipmentFeatures: [], isIncluded: false, isPackage: false, optionCode: null,
-  optionGroup: null, price: '100.00', selected: true, variantOptionId: null, ...overrides,
+type PriceLine = NonNullable<ConfigurationRead['priceLines']>[number]
+const line = (kind: PriceLine['kind'], label: string, price: string, labels: PriceLine['labels'] = {}): PriceLine => ({
+  kind, code: null, label, price, labels,
 })
 
+// The server's lines (`configuration_host.price_lines`), in its order: the options, then the surcharges.
 const PAID = configurationRead({
-  exteriorColour: 'Kings Red Metallic', exteriorColourSurcharge: '890.00',
-  options: [
-    option('o-heat', 2, 'Wärmepumpe', { price: '1450.00' }),
-    option('o-tow', 1, 'Anhängevorrichtung', { price: '980.00' }),
-    option('o-std', 3, 'LED-Scheinwerfer', { isIncluded: true }),
+  priceLines: [
+    line('option', 'Anhängevorrichtung', '980.00', { de: 'Anhängevorrichtung', fr: 'Dispositif d’attelage' }),
+    line('option', 'Wärmepumpe', '1450.00'),
+    line('exterior_colour', 'Kings Red Metallic', '890.00'),
+    line('interior_colour', 'Leder Schwarz', '1200.00'),
+    line('wheels', '19 Zoll Stahl', '-300.00'),
   ],
 })
 
@@ -57,7 +59,7 @@ function renderTab(item: StockItemRead, configuration: ConfigurationRead = PAID)
 afterEach(() => cleanup())
 
 describe('DetailsTab — «Bestellte Konfiguration» of an ordered new car', () => {
-  it('the paid colour, then the paid options in order, then the list price; the full card stays below', async () => {
+  it('the colours and the rims, then the options in the server\'s order, then the list price; the full card stays below', async () => {
     renderTab(ORDERED)
 
     const list = await screen.findByTestId('configuration-paid-extras')
@@ -65,6 +67,8 @@ describe('DetailsTab — «Bestellte Konfiguration» of an ordered new car', () 
     const rows = [...list.children].map((row) => row.textContent)
     expect(rows).toEqual([
       "Kings Red Metallic+ CHF 890.00",
+      "Leder Schwarz+ CHF 1'200.00",
+      "19 Zoll Stahl− CHF 300.00",
       "Anhängevorrichtung+ CHF 980.00",
       "Wärmepumpe+ CHF 1'450.00",
       "Listenpreis CHF 54'900.00 inkl. MWST",
@@ -92,8 +96,20 @@ describe('DetailsTab — «Bestellte Konfiguration» of an ordered new car', () 
     expect(screen.queryByTestId('configuration-paid-extras')).not.toBeInTheDocument()
   })
 
+  it('names an option in the reader\'s language', async () => {
+    await i18n.changeLanguage('fr')
+    try {
+      renderTab(ORDERED)
+      const list = await screen.findByTestId('configuration-paid-extras')
+      expect(list).toHaveTextContent('Dispositif d’attelage')
+      expect(list).not.toHaveTextContent('Anhängevorrichtung')
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  })
+
   it('shows none when nothing was paid on top of the variant', async () => {
-    renderTab(ORDERED, configurationRead({ exteriorColour: 'Weiss', options: [option('o-std', 1, 'LED-Scheinwerfer', { isIncluded: true })] }))
+    renderTab(ORDERED, configurationRead({ exteriorColour: 'Weiss', priceLines: [] }))
     await screen.findByTestId('configuration-summary-card')
     expect(title()).not.toBeInTheDocument()
   })

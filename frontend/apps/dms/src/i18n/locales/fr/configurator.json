@@ -172,6 +172,7 @@
   },
   "summary": {
     "paidExtra": "+ {{price}}",
+    "paidCredit": "− {{price}}",
     "listPriceInclVat": "Prix catalogue {{price}} TVA incl.",
     "firstRegistration": "Première mise en circulation",
     "mileage": "Kilométrage",

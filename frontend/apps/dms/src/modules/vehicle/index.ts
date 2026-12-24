@@ -23,6 +23,6 @@ export { VehicleCreateDialog } from './components/VehicleCreateDialog'
 export { vehicleLabel } from './vehicleLabels'
 // KAN-260: a stored reference code's label (fuel, gearbox …) — the stock car page's key facts (KAN-1265).
 export { useReferenceLabelLookup } from './hooks/useReferenceLabelLookup'
-// KAN-1265 PR 9b: what a built car cost on top of its variant — one rule for the summary card and the car page.
-export { optionPriceShown, paidExtras, type PaidExtras } from './configurationExtras'
+// KAN-1265 PR 9b (ADR-417): what a built car cost on top of its variant, the server's price lines.
 export { ConfigurationPaidExtras } from './components/configurator/ConfigurationPaidExtras'
+export { hasPaidExtras } from './paidExtras'

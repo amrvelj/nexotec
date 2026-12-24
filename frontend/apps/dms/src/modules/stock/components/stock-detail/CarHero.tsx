@@ -41,9 +41,9 @@ export interface CarHeroProps {
  * Photo · six key facts · sale price box.
  *
  * The photo is the car's first own photo (the item's media, by position). A
- * new car with none of its own shows the catalogue's pictures, «n Katalogbilder»,
- * bought or not, until its first own photo (Anto, 24.12.2026, ruling r); a used
- * car never does — the catalogue's pictures are not that car. They stay the
+ * new car, a demo car or a Tageszulassung with none of its own shows the
+ * catalogue's pictures, «n Katalogbilder», bought or not, until its first own
+ * photo (Anto, 24.12.2026, rulings r, u); a used car never does. They stay the
  * catalogue's: «Keine Fotos» stays open and no listing carries them.
  */
 export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
@@ -61,7 +61,8 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   const photos = photosRead ? [...mediaQuery.data].sort((a, b) => a.position - b.position) : []
 
   const isNew = item.condition === 'new'
-  const wantsCatalogue = isNew && photosRead && photos.length === 0
+  // Ruling u: a demo car and a Tageszulassung too; a used car never.
+  const wantsCatalogue = item.condition !== 'used' && photosRead && photos.length === 0
   const catalogue = useCatalogueCarPhotos(configuration?.catalogueVariantId ?? null, wantsCatalogue)
   const heroPhoto = ((): HeroPhotoProps => {
     if (photos.length > 0) return { url: photos[0].url, count: photos.length, kind: 'own', empty: false }

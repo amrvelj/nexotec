@@ -60,10 +60,13 @@ function renderHero(
     queryClient,
     readableModules,
     specification,
+    configuration,
   }: {
     media?: MediaAnswer
     /** The catalogue's specification of variant v1 (its pictures); unanswered routes fail the test. */
     specification?: () => unknown
+    /** The configuration's answer; by default a petrol manual car of variant v1. */
+    configuration?: () => unknown
     listing?: PublishingRead
     onChangePrice?: () => void
     queryClient?: QueryClient
@@ -91,7 +94,7 @@ function renderHero(
     ...CODED_REFERENCE_ROUTES,
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/media$`), handler: typeof media === 'function' ? media : () => media },
     { method: 'GET', match: new RegExp(`^/inventory/stock-items/${item.id}/publishing/autoscout24$`), handler: () => listing },
-    { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configurationRead({ fuelType: 'petrol', transmission: 'manual' }) },
+    { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: configuration ?? (() => configurationRead({ fuelType: 'petrol', transmission: 'manual' })) },
     ...(specification ? [{ method: 'GET', match: /^\/catalogue\/variants\/v1\/specification$/, handler: specification } satisfies FakeRoute] : []),
   ])
   renderWithProviders(
@@ -374,8 +377,9 @@ describe('CarHero — the first registration keeps its day under Pacific/Honolul
   })
 })
 
-// KAN-1265 PR 9b (Anto, 24.12.2026, ruling r): a new car with no photos of its own shows the catalogue's
-// pictures, «n Katalogbilder», bought or not, until its first own photo; a used car never does.
+// KAN-1265 PR 9b (Anto, 24.12.2026, rulings r, u): a new car, a demo car or a Tageszulassung with no
+// photos of its own shows the catalogue's pictures, «n Katalogbilder», bought or not, until its first
+// own photo; a used car never does.
 describe('CarHero — the catalogue\'s pictures of a new car without photos', () => {
   const CATALOGUE = {
     images: [
@@ -415,14 +419,36 @@ describe('CarHero — the catalogue\'s pictures of a new car without photos', ()
     expect(specReads(backend)).toBe(0)
   })
 
+  it.each(['demo', 'tagesz'] as const)('a %s car without photos shows them too', async (condition) => {
+    renderHero({ ...BOUGHT, condition }, { specification: () => CATALOGUE })
+    expect(await screen.findByText('2 Katalogbilder')).toBeInTheDocument()
+  })
+
   it('claims nothing while the catalogue is asked; «Noch keine Fotos» once it has no pictures', async () => {
     let answer: (value: unknown) => void = () => {}
-    renderHero(NEW_ORDERED, { specification: () => new Promise((resolve) => (answer = resolve)) })
-    const photo = await screen.findByTestId('car-hero-photo')
-    await waitFor(() => expect(photo).toBeInTheDocument())
+    const backend = renderHero(NEW_ORDERED, { specification: () => new Promise((resolve) => (answer = resolve)) })
+    // The photos and the configuration have answered: the catalogue is being asked.
+    await waitFor(() => expect(specReads(backend)).toBe(1))
+    const photo = screen.getByTestId('car-hero-photo')
     expect(photo).not.toHaveTextContent('Noch keine Fotos')
     answer({ images: [], imagesAvailable: false })
     await waitFor(() => expect(photo).toHaveTextContent('Noch keine Fotos'))
     expect(within(photo).queryByRole('img')).not.toBeInTheDocument()
+  })
+
+  it('claims nothing while the configuration is still read', async () => {
+    let answer: (value: unknown) => void = () => {}
+    const backend = renderHero(NEW_ORDERED, {
+      configuration: () => new Promise((resolve) => (answer = resolve)),
+      specification: () => ({ images: [], imagesAvailable: false }),
+    })
+    await waitFor(() => expect(backend.callsTo(new RegExp(`^/inventory/stock-items/${NEW_ORDERED.id}/media$`), 'GET')).toHaveLength(1))
+    await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1))
+    // Let the photo read's empty answer land, then check nothing is claimed for the configuration's sake.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const photo = screen.getByTestId('car-hero-photo')
+    expect(photo).not.toHaveTextContent('Noch keine Fotos')
+    answer(configurationRead({ catalogueVariantId: null }))
+    await waitFor(() => expect(photo).toHaveTextContent('Noch keine Fotos'))
   })
 })
