@@ -6,6 +6,7 @@
   "loadError": "Les textes standard n'ont pas pu être chargés.",
   "readOnly": "Vous pouvez lire les textes de cette catégorie, mais pas les modifier.",
   "empty": "Cette catégorie ne contient encore aucun texte.",
+  "emptyFiltered": "Aucun texte ne correspond aux filtres.",
   "inactive": "Inactif",
   "edit": "Modifier",
   "view": "Afficher",

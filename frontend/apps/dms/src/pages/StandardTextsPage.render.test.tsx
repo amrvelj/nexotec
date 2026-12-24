@@ -118,8 +118,8 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(within(table).getAllByText('Vorlage — bitte prüfen')).toHaveLength(2)
     // One entry per code, its four languages beside it — not one line per language.
     expect(within(table).getAllByRole('row')).toHaveLength(3)
-    expect(screen.getByRole('tab', { name: 'Dokumente (2)' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'E-Mail (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Dokumente, 2' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'E-Mail, 1' })).toBeInTheDocument()
     expect(screen.getByText(/keine Rechtsberatung/)).toBeInTheDocument()
   })
 
@@ -296,7 +296,7 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(dialog.getByRole('textbox', { name: 'Text' })).toHaveAttribute('readonly')
     await user.click(dialog.getByRole('button', { name: 'Abbrechen' }))
 
-    await user.click(screen.getByRole('tab', { name: 'E-Mail (1)' }))
+    await user.click(screen.getByRole('button', { name: 'E-Mail, 1' }))
     expect(await screen.findByRole('button', { name: 'Neuer Text' })).toBeInTheDocument()
   })
 
@@ -327,14 +327,14 @@ describe('StandardTextsPage (KAN-208)', () => {
 
     const table = await screen.findByRole('table', { name: 'Dokumente' })
     expect(titlesShown(table)).toEqual(['Einleitung der Offerte', 'Gültigkeit der Offerte'])
-    await user.click(screen.getByRole('tab', { name: 'E-Mail (1)' }))
+    await user.click(screen.getByRole('button', { name: 'E-Mail, 1' }))
     expect(within(await screen.findByRole('table', { name: 'E-Mail' })).getByRole('columnheader', { name: 'Bezeichnung' })).toHaveAttribute(
       'aria-sort',
       'ascending',
     )
   })
 
-  it('offers its stored fields as columns in the Columns panel, the code and last change hidden by default (ADR-060)', async () => {
+  it('offers its stored fields as columns under «Ansicht», the code and last change hidden by default (ADR-060)', async () => {
     installFakeBackend(routes())
     const user = userEvent.setup()
     renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
@@ -345,7 +345,7 @@ describe('StandardTextsPage (KAN-208)', () => {
     expect(headings).not.toContain('Code')
     expect(within(table).queryByText('offer.intro.standard')).toBeNull()
 
-    await user.click(screen.getByRole('button', { name: 'Spalten' }))
+    await user.click(screen.getByRole('button', { name: 'Ansicht' }))
     await user.click(await screen.findByRole('checkbox', { name: 'Code' }))
     expect(await within(table).findByText('offer.intro.standard')).toBeInTheDocument()
   })
