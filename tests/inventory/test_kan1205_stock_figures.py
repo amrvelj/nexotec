@@ -76,6 +76,9 @@ def test_the_figures_count_and_sum_every_car_the_list_holds(client, engine):
         # (10 + 130 + 200) / 3; the pipeline car has no days on the lot.
         "averageDaysInStock": 113,
         "overRedDays": 2,
+        # KAN-1322: no VAT rate set on this Betrieb, so no margin (never a guessed rate).
+        "margin": None,
+        "marginPercent": None,
     }
 
 
@@ -85,16 +88,16 @@ def test_the_figures_follow_the_lists_filters_and_search(client, engine):
 
     # The view «Lange an Lager»: from day 121.
     assert _figures(client, headers, filter="daysInStock:atLeast:121") == {
-        "vehicles": 2, "stockValue": "25000.00", "prices": "19000.00", "averageDaysInStock": 165, "overRedDays": 2,
+        "vehicles": 2, "stockValue": "25000.00", "prices": "19000.00", "averageDaysInStock": 165, "overRedDays": 2, "margin": None, "marginPercent": None,
     }
     # The view «Ohne Preis», and a search on top.
     assert _figures(client, headers, filter="effectivePrice:isEmpty")["vehicles"] == 1
     assert _figures(client, headers, q="golf") == {
-        "vehicles": 1, "stockValue": "20000.00", "prices": "25000.00", "averageDaysInStock": 10, "overRedDays": 0,
+        "vehicles": 1, "stockValue": "20000.00", "prices": "25000.00", "averageDaysInStock": 10, "overRedDays": 0, "margin": None, "marginPercent": None,
     }
     # Nothing found: zeros, and no average.
     assert _figures(client, headers, q="Ferrari") == {
-        "vehicles": 0, "stockValue": "0.00", "prices": "0.00", "averageDaysInStock": None, "overRedDays": 0,
+        "vehicles": 0, "stockValue": "0.00", "prices": "0.00", "averageDaysInStock": None, "overRedDays": 0, "margin": None, "marginPercent": None,
     }
     # The list's refusals hold here too.
     assert client.get(FIGURES, headers=headers, params={"filter": "nope:is:x"}).status_code == 422

@@ -49,7 +49,8 @@
     "serviceBookComplete": "Carnet d'entretien complet",
     "internalNote": "Remarque interne",
     "daysInStock": "Jours en stock",
-    "expectedDeliveryWeek": "Semaine {{week}}"
+    "expectedDeliveryWeek": "Semaine {{week}}",
+    "margin": "Marge"
   },
   "emptyState": {
     "title": "Aucun véhicule en stock",
@@ -80,15 +81,17 @@
     "vehicles": "Véhicules",
     "stockValue": "Valeur du stock",
     "prices": "Prix",
+    "margin": "Marge",
     "averageDays": "Ø jours",
     "overRed": "Plus de 120 j.",
     "switch": "Chiffres clés",
-    "switchHint": "La ligne au-dessus de la liste : nombre, valeur du stock, prix, jours en stock."
+    "switchHint": "La ligne au-dessus de la liste : nombre, valeur du stock, prix, marge, jours en stock."
   },
   "totals": {
     "label": "Totaux",
     "vehicles": "{{count, number}} véh.",
-    "averageDays": "Ø {{days, number}}"
+    "averageDays": "Ø {{days, number}}",
+    "margin": "{{amount}} · {{percent}} %"
   },
   "customerView": {
     "start": "Vue client",

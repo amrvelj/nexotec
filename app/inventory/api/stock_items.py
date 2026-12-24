@@ -44,11 +44,12 @@ from app.inventory.schemas.stock_item import (
 from app.inventory.services import purchase as purchase_service
 from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order
 from app.inventory.services import stock_item as stock_item_service
-from app.inventory.services.margin import car_margin_at
+from app.inventory.services.margin import GridMargin, betrieb_vat_rate, car_margin_at, grid_margin_expression
 from app.inventory.services.stock_grid import (
     DEFAULT_STOCK_ITEM_SORT,
     STOCK_ITEM_COLUMNS,
     StockPlates,
+    names_the_margin,
     names_the_plate,
     read_stock_plates,
     stock_item_columns,
@@ -135,7 +136,7 @@ _SEARCH_IN = (
 
 def _parsed_with_plates(
     db: Session, principal: Principal, filters: list[str], sort: str | None, limit: int, cursor: str | None
-) -> tuple[ListQuery, StockPlates | None]:
+) -> tuple[ListQuery, StockPlates | None, GridMargin | None]:
     def parse(columns: Registry) -> ListQuery:
         return parse_list_query(
             columns, filters=filters, sort=sort, default_sort=DEFAULT_STOCK_ITEM_SORT, limit=limit, cursor=cursor
@@ -143,12 +144,17 @@ def _parsed_with_plates(
 
     query = parse(STOCK_ITEM_COLUMNS)
     # KAN-1129 PR-4b: a sort or filter by the Kontrollschild runs on the Betrieb's plates, read once
-    # from Vehicle (plain values) only when the request names it.
+    # from Vehicle (plain values) only when the request names it. KAN-1322: a sort or filter by
+    # «Marge» runs on the Betrieb's margin expression (its VAT rate, read once) the same way.
     plates = None
+    margin = None
     if names_the_plate(query):
         plates = read_stock_plates(db, tenant_id=principal.tenant_id, group_id=principal.group_id)
-        query = parse(stock_item_columns(plates))
-    return query, plates
+    if names_the_margin(query):
+        margin = grid_margin_expression(betrieb_vat_rate(db, principal.tenant_id))
+    if plates is not None or margin is not None:
+        query = parse(stock_item_columns(plates, margin))
+    return query, plates, margin
 
 
 @router.get("/inventory/stock-items", response_model=StockItemPage)
@@ -199,7 +205,7 @@ def list_stock_items(
 ):
     filters = [*_legacy_filters(lifecycle_status, condition, lifecycle_status_not, condition_not), *(filter or [])]
 
-    query, plates = _parsed_with_plates(db, principal, filters, sort, limit, cursor)
+    query, plates, margin = _parsed_with_plates(db, principal, filters, sort, limit, cursor)
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
         db,
         tenant_id=principal.tenant_id,
@@ -209,6 +215,7 @@ def list_stock_items(
         updated_since=updated_since,
         plates=plates,
         search_in=search_in,
+        margin=margin,
     )
     return StockItemPage(
         items=_stock_item_reads(db, list(rows), group_id=principal.group_id),
@@ -228,9 +235,10 @@ def get_stock_figures(
 ):
     """KAN-1205 (UIR-02; Anto, 22.12.2026): the key figures above the stock list — the cars the list
     holds with the same search and filters, counted and summed, never a page of them. Reads nothing
-    it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is."""
+    it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is, and
+    (KAN-1322) «Marge» with its percent as the margin is (Bestand or Verkauf)."""
 
-    query, plates = _parsed_with_plates(db, principal, list(filter or []), None, 1, None)
+    query, plates, _margin = _parsed_with_plates(db, principal, list(filter or []), None, 1, None)
     figures = stock_list.stock_figures(
         db,
         tenant_id=principal.tenant_id,
@@ -239,6 +247,7 @@ def get_stock_figures(
         query=query,
         plates=plates,
         search_in=search_in,
+        vat_rate=betrieb_vat_rate(db, principal.tenant_id),
     )
     return StockFiguresRead(
         vehicles=figures.vehicles,
@@ -246,6 +255,8 @@ def get_stock_figures(
         prices=figures.prices,
         average_days_in_stock=figures.average_days_in_stock,
         over_red_days=figures.over_red_days,
+        margin=figures.margin,
+        margin_percent=figures.margin_percent,
     )
 
 

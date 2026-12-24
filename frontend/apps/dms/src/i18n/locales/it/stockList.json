@@ -49,7 +49,8 @@
     "serviceBookComplete": "Libretto dei servizi completo",
     "internalNote": "Osservazione interna",
     "daysInStock": "Giorni a magazzino",
-    "expectedDeliveryWeek": "Settimana {{week}}"
+    "expectedDeliveryWeek": "Settimana {{week}}",
+    "margin": "Margine"
   },
   "emptyState": {
     "title": "Nessun veicolo a magazzino",
@@ -80,15 +81,17 @@
     "vehicles": "Veicoli",
     "stockValue": "Valore di stock",
     "prices": "Prezzi",
+    "margin": "Margine",
     "averageDays": "Ø giorni",
     "overRed": "Oltre 120 g.",
     "switch": "Indicatori",
-    "switchHint": "La riga sopra la lista: numero, valore di stock, prezzi, giorni in stock."
+    "switchHint": "La riga sopra la lista: numero, valore di stock, prezzi, margine, giorni in stock."
   },
   "totals": {
     "label": "Totali",
     "vehicles": "{{count, number}} veic.",
-    "averageDays": "Ø {{days, number}}"
+    "averageDays": "Ø {{days, number}}",
+    "margin": "{{amount}} · {{percent}} %"
   },
   "customerView": {
     "start": "Vista cliente",

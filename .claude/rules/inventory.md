@@ -96,7 +96,9 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   The purchase's «Nebenkosten» (`additionalCosts`) book an automatic `landed_cost` line with
   the booking (key `purchase:…`, reversed by its storno); any other is booked by hand. The margin's
   cost basis is Einstandspreis + every `landed_cost` line − fiktiver Vorsteuerabzug
-  (`get_stock_item_pricing` → `landedCostTotal`); the car page's and its net margin: `services/margin.py`.
+  (`get_stock_item_pricing` → `landedCostTotal`); the car page's and its net margin: `services/margin.py`, which also
+  holds its SQL twin for the Stock grid's «Marge» (`grid_margin_expression`, bound per request to the Betrieb's VAT rate
+  like the plate; KAN-1322) — the one module that works it out (ADR-291 (4)).
 - **Prices** (Anto, 2026-12-03, KAN-920): the server refuses only a price at or below zero (422
   `price_not_positive`, naming the field). Plausibility — more than 3× or less than ⅓ of the list or
   purchase price, with neither outside CHF 500 – 1'000'000 — and a reserved car's price change are

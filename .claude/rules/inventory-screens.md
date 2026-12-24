@@ -57,9 +57,10 @@ paths:
   registry per request to the Betrieb's plates (`stock_grid.read_stock_plates`, `stock_item_columns`). The group
   stock row shows it, unsorted like the Betrieb; the stock detail header shows it as a badge (KAN-1129 PR-4c).
 - **The Stock list on the new grid (KAN-1205, UIR-02; Anto, 22.12.2026):** columns in his order (car, availability,
-  money; Lagernr. and Fahrzeug frozen), the automatic ones Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis,
-  Kontrollschild; tabs Alle, Einkauf offen, Ohne Preis, Lange an Lager (from day 121; `stockViews.ts`) with counts; the key
-  figures and totals from `GET …/stock-items/figures` (the list's search and filters; «Lagerwert» a `STOCK_FIGURE`),
+  money; Lagernr. and Fahrzeug frozen), the automatic ones Marge (KAN-1322), Karosserie, Listenpreis, Einkaufsdatum,
+  Einkaufspreis, Kontrollschild; tabs Alle, Einkauf offen, Ohne Preis, Lange an Lager (from day 121; `stockViews.ts`) with counts; the key
+  figures and totals from `GET …/stock-items/figures` (the list's search and filters; «Lagerwert» a `STOCK_FIGURE`, «Marge»
+  with its percent a `MARGIN_FIGURE`),
   folded from «Ansicht» per user (`list:stock.keyFigures`). «Kundenansicht» (header button, session only, not in
   Gruppenbestand): a fixed customer set, cars not in the pipeline, `searchIn=vehicle`, no figures, filters, row menu or link.
   Group stock is on the same toolbar line (its Betrieb filter, its own views; ADR-404). «Liefertermin» shows

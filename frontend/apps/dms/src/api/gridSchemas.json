@@ -2572,6 +2572,22 @@
       },
       {
         "defaultVisible": false,
+        "field": "margin",
+        "labelKey": "stockList.columns.margin",
+        "operators": [
+          "equals",
+          "greaterThan",
+          "lessThan",
+          "atLeast",
+          "atMost",
+          "between"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "money"
+      },
+      {
+        "defaultVisible": false,
         "field": "vin",
         "labelKey": "stockList.columns.vin",
         "operators": [
