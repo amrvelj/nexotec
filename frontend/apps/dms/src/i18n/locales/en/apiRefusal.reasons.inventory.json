@@ -19,6 +19,8 @@
   "trade_in_vin_differs": "This VIN is not the one the contract holds for the trade-in. If the contract's VIN is wrong, use «Assign configuration» to give the vehicle a configuration with the correct VIN – if it already has one, enter the VIN there with «Edit configuration». The configuration's VIN then applies.",
   "marketplace_connection_disabled": "The {{channel}} connection is switched off. {{channel}} still shows the vehicle until the connection is switched on again. Switch it on under Administration › Integrations, then unpublish the vehicle.",
   "not_for_listing_while_listed": "The vehicle is still listed ({{channels}}). «Do not list» works once the listing is withdrawn and no longer shows.",
+  "order_purchase_booked": "The purchase of this vehicle is already booked — its order can no longer be changed.",
+  "order_trade_in": "This vehicle is a trade-in and was not ordered — it has no order.",
   "vin_correction_left_stock": "Not possible: the vehicle has left stock.",
   "vin_correction_needs_vehicle": "This vehicle has not been bought yet — its VIN is corrected in the configuration.",
   "vin_unchanged": "That is already this vehicle's VIN.",

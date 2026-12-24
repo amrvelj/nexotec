@@ -501,6 +501,9 @@ const REASON_KEYS: Record<string, string> = {
       'marketplace_connection_disabled',
       // KAN-1265 PR 6 — «Nicht inserieren» on a car that is listed.
       'not_for_listing_while_listed',
+      // KAN-1265 PR 9a — «Bestellung erfassen» on a car bought, or on a trade-in.
+      'order_purchase_booked',
+      'order_trade_in',
       // KAN-723 — a VIN a merged duplicate still carries.
       'vin_names_merged_vehicle',
       'vin_correction_left_stock',
