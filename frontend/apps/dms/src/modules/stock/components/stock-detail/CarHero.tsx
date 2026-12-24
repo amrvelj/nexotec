@@ -115,7 +115,10 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
     <Card component="section" data-testid="car-hero" aria-label={item.vehicleLabel} withBorder radius="lg" shadow="sm" padding="lg">
       <Grid gutter="lg" align="flex-start">
         <Grid.Col span={{ base: 12, sm: 5, lg: 3 }}>
-          <HeroPhoto {...heroPhoto} alt={item.vehicleLabel} />
+          <HeroPhoto
+            {...heroPhoto}
+            alt={heroPhoto.kind === 'catalogue' ? t('stockDetail.hero.catalogueAlt', { car: item.vehicleLabel }) : item.vehicleLabel}
+          />
         </Grid.Col>
         <Grid.Col span={{ base: 12, sm: 7, lg: 6 }}>
           <SimpleGrid component="dl" data-testid="car-hero-facts" cols={{ base: 2, md: 3 }} spacing="lg" verticalSpacing="md" m={0}>

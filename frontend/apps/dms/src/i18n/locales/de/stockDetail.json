@@ -281,6 +281,7 @@
     "discount": "Sie sparen {{amount}}"
   },
   "hero": {
+    "catalogueAlt": "Katalogbild: {{car}}",
     "lastChanged": "Zuletzt geändert: {{date}}",
     "noPhotos": "Noch keine Fotos",
     "photoCount_one": "{{count, number}} Foto",

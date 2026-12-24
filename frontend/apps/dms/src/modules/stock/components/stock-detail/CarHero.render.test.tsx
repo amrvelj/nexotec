@@ -399,6 +399,8 @@ describe('CarHero — the catalogue\'s pictures of a new car without photos', ()
     await waitFor(() => expect(within(photo).getByRole('img')).toHaveAttribute('src', 'https://img.example/id4-front.jpg'))
     expect(photo).toHaveTextContent('2 Katalogbilder')
     expect(photo).not.toHaveTextContent('Noch keine Fotos')
+    // Not a photo of this car: a screen reader hears it as the catalogue's.
+    expect(within(photo).getByRole('img')).toHaveAccessibleName('Katalogbild: VW ID.4 Pro')
   })
 
   it('a bought new car without photos shows them too', async () => {
@@ -438,14 +440,15 @@ describe('CarHero — the catalogue\'s pictures of a new car without photos', ()
 
   it('claims nothing while the configuration is still read', async () => {
     let answer: (value: unknown) => void = () => {}
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const backend = renderHero(NEW_ORDERED, {
       configuration: () => new Promise((resolve) => (answer = resolve)),
       specification: () => ({ images: [], imagesAvailable: false }),
+      queryClient,
     })
-    await waitFor(() => expect(backend.callsTo(new RegExp(`^/inventory/stock-items/${NEW_ORDERED.id}/media$`), 'GET')).toHaveLength(1))
-    await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1))
-    // Let the photo read's empty answer land, then check nothing is claimed for the configuration's sake.
-    await new Promise((resolve) => setTimeout(resolve, 50))
+    // The photo read has answered (no photos) while the configuration read is still out.
+    await waitFor(() => expect(queryClient.getQueryState(['stock-item', NEW_ORDERED.id, 'media'])?.status).toBe('success'))
+    expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1)
     const photo = screen.getByTestId('car-hero-photo')
     expect(photo).not.toHaveTextContent('Noch keine Fotos')
     answer(configurationRead({ catalogueVariantId: null }))

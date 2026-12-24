@@ -281,6 +281,7 @@
     "discount": "You save {{amount}}"
   },
   "hero": {
+    "catalogueAlt": "Catalogue picture: {{car}}",
     "lastChanged": "Last changed: {{date}}",
     "noPhotos": "No photos yet",
     "photoCount_one": "{{count, number}} photo",

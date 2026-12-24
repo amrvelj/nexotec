@@ -14,8 +14,8 @@ export interface CatalogueCarPhotos {
 /**
  * The catalogue's pictures of a variant, when the Betrieb's licence carries
  * them (FR-C-09): the configurator's read (one cache), asked once. The present
- * mode shows them full width; the car page's hero, for a new car with no
- * photos of its own (KAN-1265 PR 9b, ruling r). They are never the car's own
+ * mode shows them full width; the car page's hero, for a car that is not used
+ * with no photos of its own (KAN-1265 PR 9b, rulings r, u). They are never the car's own
  * photos: none of them is ever sent to a listing.
  */
 export function useCatalogueCarPhotos(variantId: string | null, enabled = true): CatalogueCarPhotos {
