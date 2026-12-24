@@ -2,7 +2,6 @@
   "title": "Werkstattaufträge",
   "newOrder": "Neuer Auftrag",
   "searchPlaceholder": "Auftragsnummer, Fahrzeug, VIN, Auftraggeber …",
-  "allView": "Alle Aufträge",
   "loadError": "Die Aufträge konnten nicht geladen werden.",
   "forbidden": "Ihre Rolle hat keinen Zugriff auf Werkstattaufträge.",
   "columns": {
@@ -79,7 +78,7 @@
       "keep": "Nein, ein anderes"
     }
   },
-  "chips": {
+  "views": {
     "all": "Alle",
     "arriving_today": "Heute erwartet",
     "pick_up_today": "Abholung heute",
