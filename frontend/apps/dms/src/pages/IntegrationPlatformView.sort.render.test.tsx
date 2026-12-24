@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend } from '../test/fakeBackend'
+import { installFakeBackend, type FakeBackend } from '../test/fakeBackend'
 import type { IntegrationConnectionRead, IntegrationProviderRead } from '../api/types'
 import { IntegrationPlatformView } from './IntegrationPlatformView'
 
@@ -33,6 +33,8 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 const LIST = /^\/integrations\/connections$/
+/** The grid's own reads: the «Alle» tab's count is a one-row read of its own (KAN-1207). */
+const gridReads = (backend: FakeBackend) => backend.callsTo(LIST, 'GET').filter((c) => c.params.get('limit') !== '1')
 
 const PROVIDER = {
   id: 'prov-1', providerCode: 'auto_i_dat', displayName: 'auto-i-dat', category: 'vehicle_data',
@@ -114,14 +116,14 @@ describe('IntegrationPlatformView — sorted on the server, searched across ever
       { route: '/platform/providers' },
     )
     await screen.findByText('auto-i-dat Garage Nord')
-    expect(backend.callsTo(LIST, 'GET')[0]?.params.get('sort')).toBeNull()
+    expect(gridReads(backend)[0]?.params.get('sort')).toBeNull()
 
     await userEvent.click(header(label))
 
-    await waitFor(() => expect(backend.callsTo(LIST, 'GET').at(-1)?.params.get('sort')).toBe(`${field}:asc`))
+    await waitFor(() => expect(gridReads(backend).at(-1)?.params.get('sort')).toBe(`${field}:asc`))
     // A new sort reads from the first page (the sort is in the query key).
-    expect(backend.callsTo(LIST, 'GET').at(-1)?.params.get('cursor')).toBeNull()
-    expect(backend.callsTo(LIST, 'GET').filter((c) => c.params.get('cursor') === 'page-2')).toEqual([])
+    expect(gridReads(backend).at(-1)?.params.get('cursor')).toBeNull()
+    expect(gridReads(backend).filter((c) => c.params.get('cursor') === 'page-2')).toEqual([])
     expect(screen.getByTestId('location-search').textContent).toContain(`connectionsSort=${field}%3Aasc`)
   })
 
@@ -130,7 +132,7 @@ describe('IntegrationPlatformView — sorted on the server, searched across ever
     renderWithProviders(<IntegrationPlatformView />, { route: '/platform/providers?connectionsSort=status:desc' })
     await screen.findByText('auto-i-dat Garage Nord')
 
-    expect(backend.callsTo(LIST, 'GET')[0]?.params.get('sort')).toBe('status:desc')
+    expect(gridReads(backend)[0]?.params.get('sort')).toBe('status:desc')
     expect(header('integrationsList.columns.status').getAttribute('aria-sort')).toBe('descending')
   })
 
@@ -142,12 +144,12 @@ describe('IntegrationPlatformView — sorted on the server, searched across ever
     await userEvent.type(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder')), ' zeta ')
 
     expect(await screen.findByText('Zeta Marktplatz')).toBeInTheDocument()
-    const searched = backend.callsTo(LIST, 'GET').filter((c) => c.params.get('q') !== null)
+    const searched = gridReads(backend).filter((c) => c.params.get('q') !== null)
     expect(searched.at(-1)?.params.get('q')).toBe('zeta')
     // With the sort, from the first page; no page is read to filter in the browser.
     expect(searched.at(-1)?.params.get('sort')).toBe('status:asc')
     expect(searched.at(-1)?.params.get('cursor')).toBeNull()
-    expect(backend.callsTo(LIST, 'GET').filter((c) => c.params.get('cursor') === 'page-2')).toEqual([])
+    expect(gridReads(backend).filter((c) => c.params.get('cursor') === 'page-2')).toEqual([])
     expect(screen.queryByText('auto-i-dat Garage Nord')).not.toBeInTheDocument()
   })
 
@@ -179,8 +181,8 @@ describe('IntegrationPlatformView — sorted on the server, searched across ever
     expect(await screen.findByText('Zeta Marktplatz')).toBeInTheDocument()
     expect(screen.getByPlaceholderText(i18n.t('integrationsList.searchPlaceholder'))).toHaveValue('zeta')
     // The very first read already carries the search: no unsearched page is read first.
-    expect(backend.callsTo(LIST, 'GET')[0]?.params.get('q')).toBe('zeta')
-    expect(backend.callsTo(LIST, 'GET').every((c) => c.params.get('q') === 'zeta')).toBe(true)
+    expect(gridReads(backend)[0]?.params.get('q')).toBe('zeta')
+    expect(gridReads(backend).every((c) => c.params.get('q') === 'zeta')).toBe(true)
     expect(screen.queryByText('auto-i-dat Garage Nord')).not.toBeInTheDocument()
   })
 
