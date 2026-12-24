@@ -3,7 +3,6 @@
   "newOffer": "Nouvelle offre",
   "searchPlaceholder": "Plaque, VIN, contact, offre …",
   "loadError": "Impossible de charger les offres et contrats.",
-  "allDealsView": "Toutes les offres et contrats",
   "columns": {
     "number": "Numéro",
     "type": "Type",
@@ -25,7 +24,7 @@
     "deliveryTime": "Heure de remise",
     "deliveryTentative": "Remise provisoire"
   },
-  "chips": {
+  "views": {
     "all": "Tous",
     "offers": "Offres",
     "contracts": "Contrats",

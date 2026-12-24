@@ -52,6 +52,8 @@ function deal(overrides: Record<string, unknown>) {
 
 const page = (items: unknown[]) => ({ items, nextCursor: null, total: items.length, totalIsEstimate: false })
 
+const tab = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}(,|$)`) })
+
 describe('SalesListPage — the responsible seller and the unassigned queue (KAN-200)', () => {
   it('shows who is responsible and "—" for a deal in the queue', async () => {
     installFakeBackend([
@@ -65,13 +67,14 @@ describe('SalesListPage — the responsible seller and the unassigned queue (KAN
     expect(within(second).getAllByText('—').length).toBeGreaterThan(0)
   })
 
-  it('filters the unassigned queue through the chip and the URL', async () => {
+  it('filters the unassigned queue through its tab and the URL; a link from before the tabs still opens it', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([]) }])
     renderWithProviders(<SalesListPage />, { route: '/sales?owner=unassigned' })
     await waitFor(() => expect(backend.callsTo(/^\/sales\/deals$/).some((c) => c.params.get('unassigned') === 'true')).toBe(true))
 
-    await user.click(screen.getByRole('button', { name: 'Nicht zugewiesen' }))
+    expect(tab('Nicht zugewiesen')).toHaveAttribute('aria-pressed', 'true')
+    await user.click(tab('Alle'))
     await waitFor(() => {
       const calls = backend.callsTo(/^\/sales\/deals$/).filter((c) => c.params.get('limit') === '50')
       expect(calls[calls.length - 1].params.get('unassigned')).toBeNull()

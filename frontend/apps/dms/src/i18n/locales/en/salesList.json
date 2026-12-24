@@ -3,7 +3,6 @@
   "newOffer": "New offer",
   "searchPlaceholder": "Plate, VIN, contact, offer …",
   "loadError": "Offers and contracts could not be loaded.",
-  "allDealsView": "All offers and contracts",
   "columns": {
     "number": "Number",
     "type": "Type",
@@ -25,7 +24,7 @@
     "deliveryTime": "Handover time",
     "deliveryTentative": "Handover provisional"
   },
-  "chips": {
+  "views": {
     "all": "All",
     "offers": "Offers",
     "contracts": "Contracts",
