@@ -1,5 +1,8 @@
 {
   "title": "Standorte",
+  "views": {
+    "all": "Alle"
+  },
   "subtitle": "Die Standorte des Betriebs mit Adresse, Kontakten, Öffnungszeiten, Feiertagen und Schliessungen. Ein Standort wird deaktiviert, nie gelöscht.",
   "loadError": "Die Standorte konnten nicht geladen werden.",
   "notFound": "Diesen Standort gibt es in diesem Betrieb nicht.",

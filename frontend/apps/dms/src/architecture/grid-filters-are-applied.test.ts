@@ -52,6 +52,9 @@ import {
 import { applyVehicleFilters, buildVehicleFilterFields } from '../modules/vehicle/vehicleListOptions'
 import type { CatalogueFacetsRead, GridSchemaRead } from '../api/types'
 import gridSchemas from '../api/gridSchemas.json'
+import { buildLocationFilterFields, filterLocations } from '../components/locations/locationOptions'
+import { location } from '../test/fixtures'
+import type { LocationRead } from '../api/types'
 
 // KAN-458: the Stock grid offered «Zustand = Neu», showed it as an active
 // filter, and never sent it — the list still held used cars. A grid may
@@ -107,6 +110,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/contact/components/contact-detail/OffersContractsTab.tsx': 'filterContactDeals',
   'modules/contact/components/contact-detail/ExternalIdsTab.tsx': 'filterContactExternalIds',
   'modules/contact/components/contact-detail/HistoryTab.tsx': 'filterContactHistory',
+  'pages/LocationsListPage.tsx': 'filterLocations',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -133,6 +137,7 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterContactDeals: { module: 'modules/contact/contactOptions.ts' },
   filterContactExternalIds: { module: 'modules/contact/contactOptions.ts' },
   filterContactHistory: { module: 'modules/contact/contactOptions.ts' },
+  filterLocations: { module: 'components/locations/locationOptions.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -761,6 +766,40 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterSuppliers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Standorte: every column filters, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    const fields = buildLocationFilterFields(t)
+    const columns = [
+      'name', 'code', 'types', 'address', 'canton', 'country', 'phone', 'contactPerson', 'email', 'leadEmail', 'geo', 'holidayCalendar', 'letterhead',
+      'validFrom', 'validTo', 'updatedAt', 'status',
+    ]
+    // Every column is filterable (Anto, 2026-10-26): the page's seventeen columns, by their ids.
+    expect([...fields.map((f) => f.id)].sort()).toEqual([...columns].sort())
+    // A row carries the value under test on the field it reads: the worked-out texts through `shown`,
+    // the rest on the row itself.
+    const worked = new WeakMap<LocationRead, Record<string, unknown>>()
+    const shownText = (fieldId: string) => (row: LocationRead) => (worked.get(row)?.[fieldId] as string | null | undefined) ?? null
+    const shown = {
+      types: (row: LocationRead) => shownText('types')(row) ?? '',
+      address: (row: LocationRead) => shownText('address')(row) ?? '',
+      geo: shownText('geo'),
+      holidayCalendar: (row: LocationRead) => shownText('holidayCalendar')(row) ?? '',
+      letterhead: shownText('letterhead'),
+    }
+    const onRow: Record<string, keyof LocationRead> = {
+      name: 'name', code: 'code', canton: 'addressCanton', country: 'addressCountry', phone: 'phone', contactPerson: 'contactPerson',
+      email: 'email', leadEmail: 'leadEmail', validFrom: 'validFrom', validTo: 'validTo', updatedAt: 'updatedAt',
+    }
+    const empty = location({ name: '', code: null, addressCanton: null, addressCountry: null, phone: null, contactPerson: null, email: null, leadEmail: null, validFrom: null, validTo: null })
+    const rowWith = (fieldId: string, value: unknown): LocationRead => {
+      if (fieldId === 'status') return { ...empty, isActive: value === null ? false : value === 'active' }
+      if (fieldId in onRow) return { ...empty, [onRow[fieldId]]: value } as LocationRead
+      const row = { ...empty }
+      worked.set(row, { [fieldId]: value })
+      return row
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterLocations(rows, predicates, fields, shown, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
@@ -846,7 +885,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())
