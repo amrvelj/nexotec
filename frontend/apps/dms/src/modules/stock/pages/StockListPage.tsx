@@ -305,14 +305,16 @@ export function StockListPage() {
         id: 'fuelType',
         header: t('stockList.columns.fuelType'),
         cell: ({ row }) => (row.original.fuelType ? carFacts.label('fuelType', row.original.fuelType) : '—'),
-        meta: { width: 120 },
+        // Wide enough for «Plug-in-Hybrid» and «Wasserstoff», the list's longest labels.
+        meta: { width: 140 },
       },
       {
         id: 'transmission',
         header: t('stockList.columns.transmission'),
         cell: ({ row }) =>
           row.original.transmission ? carFacts.label('transmission', row.original.transmission) : '—',
-        meta: { width: 120 },
+        // Wide enough for «Automatikgetriebe»; a longer label ends in «…» and names itself on hover.
+        meta: { width: 176 },
       },
       {
         // The power of the whole car: the system's where it has one, else the engine's (Anto, 24.12.2026).
