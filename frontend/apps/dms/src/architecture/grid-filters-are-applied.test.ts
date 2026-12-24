@@ -55,6 +55,8 @@ import gridSchemas from '../api/gridSchemas.json'
 import { buildLocationFilterFields, filterLocations } from '../components/locations/locationOptions'
 import { location } from '../test/fixtures'
 import { buildReferenceFilterFields, filterReferenceValues } from '../utils/referenceData'
+import { buildStandardTextFilterFields, filterStandardTexts } from '../components/standardTexts/standardTextFilters'
+import type { TextEntry } from '../components/standardTexts/standardTextModel'
 import type { ReferenceValueRead } from '../api/types'
 import type { LocationRead } from '../api/types'
 
@@ -114,6 +116,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'modules/contact/components/contact-detail/HistoryTab.tsx': 'filterContactHistory',
   'pages/LocationsListPage.tsx': 'filterLocations',
   'pages/ReferenceDataPage.tsx': 'filterReferenceValues',
+  'pages/StandardTextsPage.tsx': 'filterStandardTexts',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -142,6 +145,7 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterContactHistory: { module: 'modules/contact/contactOptions.ts' },
   filterLocations: { module: 'components/locations/locationOptions.ts' },
   filterReferenceValues: { module: 'utils/referenceData.ts' },
+  filterStandardTexts: { module: 'components/standardTexts/standardTextFilters.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -827,6 +831,39 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterReferenceValues(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Standard texts: every column filters, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    const fields = buildStandardTextFilterFields(t)
+    // Every column is filterable (Anto, 2026-10-26): the page's eight columns, by their ids.
+    expect(fields.map((f) => f.id)).toEqual(['title', 'code', 'appliesTo', 'slot', 'source', 'languages', 'default', 'updatedAt'])
+    const version = (overrides: Record<string, unknown> = {}) =>
+      ({ title: 'a', isDefault: false, updatedAt: '2026-01-01T12:00:00Z', source: 'platform_seed', ...overrides }) as never
+    const entry = (languages: number, overrides: Record<string, unknown> = {}, seed = true): TextEntry => ({
+      code: 'c', category: 'document', appliesTo: 'offer', slot: 'intro',
+      languages: Object.fromEntries((['de', 'fr', 'it', 'en'] as const).map((language, i) => [
+        language,
+        i < languages ? (seed ? { seed: version(overrides), own: null } : { seed: null, own: version(overrides) }) : { seed: null, own: null },
+      ])) as TextEntry['languages'],
+    })
+    const rowWith = (fieldId: string, value: unknown): TextEntry => {
+      switch (fieldId) {
+        case 'title': return entry(4, { title: value ?? '' })
+        case 'code': return { ...entry(4), code: value as string }
+        case 'appliesTo': return { ...entry(4), appliesTo: (value ?? 'invoice') as TextEntry['appliesTo'] }
+        case 'slot': return { ...entry(4), slot: (value ?? 'closing') as TextEntry['slot'] }
+        // template: the seed only; own: the Betrieb's text only; null: neither in any language, so «own» too.
+        case 'source': return value === 'own' || value === null ? entry(1, {}, false) : value === 'template' ? entry(1) : { ...entry(1), languages: { ...entry(1).languages, de: { seed: version(), own: version() } } }
+        // The count of languages holding a text. The guard's numbers (5, 1, 100) pass the four a real text can have,
+        // so this entry is not a real one: it holds that many language slots, which `languageCount` counts.
+        case 'languages': return { ...entry(0), languages: Object.fromEntries(Array.from({ length: typeof value === 'number' ? value : 0 }, (_, i) => [`l${i}`, { seed: version(), own: null }])) as unknown as TextEntry['languages'] }
+        case 'default': return entry(4, { isDefault: value === 'yes' })
+        // A date field's sample is a calendar day: written as noon UTC, its Zurich day is that day.
+        case 'updatedAt': return typeof value === 'string' ? entry(4, { updatedAt: `${value}T12:00:00Z` }) : entry(0)
+        default: return entry(4)
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterStandardTexts(rows, predicates, fields, 'de', 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
@@ -912,7 +949,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())
