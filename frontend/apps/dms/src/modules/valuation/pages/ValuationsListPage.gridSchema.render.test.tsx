@@ -146,7 +146,19 @@ describe("Valuations grid — filters are the schema's, sent as filter=field:op:
   const filtersRoute = (predicates: object[], extra = '') =>
     `/valuations?filters=${encodeURIComponent(JSON.stringify(predicates))}${extra}`
 
-  it('a filter chosen in the builder is sent to /valuations and kept in the URL', async () => {
+  // KAN-1207: the one filter editor, from «Filter» (every schema field) and from a heading's sign.
+  it('«Filter» offers every field of the served schema', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([listRoute()])
+    renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
+    await screen.findByText('B-000001')
+
+    await user.click(screen.getByRole('button', { name: tr('common.gridToolbar.filter') }))
+    const fields = await screen.findByRole('group', { name: tr('common.gridFilter.filterBy') })
+    expect(within(fields).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)))
+  })
+
+  it('a status ticked from its heading is sent, kept in the URL and counted on «Filter»', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([listRoute()])
     renderWithProviders(
@@ -158,24 +170,16 @@ describe("Valuations grid — filters are the schema's, sent as filter=field:op:
     )
     await screen.findByText('B-000001')
 
-    await user.click(screen.getByRole('button', { name: new RegExp(tr('valuationsList.allView')) }))
-    await user.click(await screen.findByRole('button', { name: tr('common.filterBuilder.addFilter') }))
-    const field = screen.getAllByRole('combobox')[0]
-    expect(within(field).getAllByRole('option').map((o) => o.textContent)).toEqual(SCHEMA.fields.map((f) => tr(f.labelKey)))
-    await user.selectOptions(field, tr('valuationsList.columns.status'))
-    const [, condition, value] = screen.getAllByRole('combobox')
-    expect(within(condition).getAllByRole('option').map((o) => o.textContent)).toEqual([
-      tr('common.filterBuilder.conditions.is'),
-      tr('common.filterBuilder.conditions.isNot'),
-    ])
-    expect(within(value).getAllByRole('option').map((o) => o.textContent)).toEqual(
-      expect.arrayContaining(['draft', 'valid', 'expired', 'used'].map((s) => tr(`valuationEnums.status.${s}`))),
-    )
-    await user.selectOptions(value, tr('valuationEnums.status.expired'))
-    await user.click(screen.getByRole('button', { name: tr('common.save') }))
+    await user.click(screen.getByRole('button', { name: i18n.t('common.gridFilter.headingOpen', { column: tr('valuationsList.columns.status') }) }))
+    const dialog = await screen.findByRole('dialog')
+    for (const status of ['draft', 'valid', 'expired', 'used']) {
+      expect(within(dialog).getByLabelText(tr(`valuationEnums.status.${status}`))).toBeInTheDocument()
+    }
+    await user.click(within(dialog).getByLabelText(tr('valuationEnums.status.expired')))
 
-    await waitFor(() => expect(backend.callsTo(LIST, 'GET').at(-1)?.params.getAll('filter')).toEqual(['status:is:expired']))
+    await waitFor(() => expect(backend.callsTo(LIST, 'GET').at(-1)?.params.getAll('filter')).toEqual(['status:in:expired']))
     expect(screen.getByTestId('location-search').textContent).toContain('filters=')
+    expect(await screen.findByRole('button', { name: i18n.t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
   })
 
   it("a link's predicates are each sent as one filter parameter, with the chip and the search", async () => {
@@ -208,7 +212,8 @@ describe("Valuations grid — filters are the schema's, sent as filter=field:op:
     const calls = backend.callsTo(LIST, 'GET')
     expect(calls.length).toBeGreaterThan(0)
     expect(calls.every((c) => c.params.getAll('filter').length === 0)).toBe(true)
-    expect(screen.getByRole('button', { name: new RegExp(tr('valuationsList.allView')) }).textContent).not.toMatch(/\d/)
+    // Nothing set: «Filter» carries no count.
+    expect(screen.getByRole('button', { name: tr('common.gridToolbar.filter') })).toBeInTheDocument()
   })
 
   it('the filtered empty state resets the search, the filter and the chip', async () => {
@@ -243,7 +248,8 @@ describe("Valuations grid — filters are the schema's, sent as filter=field:op:
     renderWithProviders(<ValuationsListPage />, { route: '/valuations' })
 
     expect(await screen.findByText(tr('valuationsList.loadError'))).toBeInTheDocument()
-    expect(backend.callsTo(LIST, 'GET')).toHaveLength(0)
+    // The list waits for the schema; only the tabs' one-row counts (KAN-1207) have read.
+    expect(backend.callsTo(LIST, 'GET').filter((c) => c.params.get('limit') !== '1')).toHaveLength(0)
 
     schemaUp = true
     await userEvent.click(screen.getByRole('button', { name: tr('common.retry') }))

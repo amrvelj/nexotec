@@ -2,10 +2,9 @@
   "title": "Valuations",
   "newValuation": "Create valuation",
   "searchPlaceholder": "Valuation number, VIN, vehicle, plate, contact …",
-  "allView": "All valuations",
   "noContact": "No contact",
   "loadError": "Valuations could not be loaded.",
-  "chips": {
+  "views": {
     "all": "All",
     "valid": "Valid",
     "expiring_soon": "Expiring soon",
