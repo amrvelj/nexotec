@@ -40,7 +40,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 
 # Data grids
 
-Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; keys, row links, cut cells and widths: `ui-grid-keys.md`.
+Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md` (in the browser: `ui-grid-browser-filters.md`); keys, row links, cut cells and widths: `ui-grid-keys.md`.
 
 - **Every grid** (UI/UX Core Principles): every column sortable server-side (the short administration lists, a Betrieb's suppliers (T14) and purchases without an order (T11), Standorte, the Wagenbuch and Contact 360's tabs, each read whole, sort in the browser: kit `sortRowsInBrowser`, sort in the URL via `useSortInUrl`; ADR-158, KAN-516); column order,
   visibility, width and pinning configurable and persisted per user; a three-dots row menu on every
