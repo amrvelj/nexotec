@@ -26,6 +26,7 @@
   },
   "views": {
     "all": "Alle",
+    "mine": "Meine",
     "offers": "Offerten",
     "contracts": "Verträge",
     "unassigned": "Nicht zugewiesen",

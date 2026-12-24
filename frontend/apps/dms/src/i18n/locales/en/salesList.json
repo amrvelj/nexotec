@@ -26,6 +26,7 @@
   },
   "views": {
     "all": "All",
+    "mine": "Mine",
     "offers": "Offers",
     "contracts": "Contracts",
     "unassigned": "Unassigned",
