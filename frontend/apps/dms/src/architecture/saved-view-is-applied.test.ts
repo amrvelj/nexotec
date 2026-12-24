@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 // set it. `useSavedViews().saveView` returns the new view's id; every grid that keeps an applied
 // view applies what it saved. A grid's render test shows the behaviour once (SuppliersListPage);
 // this file holds every other grid that keeps an applied view id (`setAppliedViewId`) to it, a new one
-// included. A grid with no applied-view state (IntegrationPlatformView) is outside it.
+// included.
 
 const APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 

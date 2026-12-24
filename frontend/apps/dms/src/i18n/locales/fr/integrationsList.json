@@ -2,7 +2,9 @@
   "title": "Intégrations",
   "searchPlaceholder": "Rechercher des connexions",
   "loadError": "Les connexions n'ont pas pu être chargées.",
-  "allView": "Toutes les connexions",
+  "views": {
+    "all": "Toutes"
+  },
   "notConnected": "Non connecté",
   "connectError": "La connexion n'a pas pu être créée.",
   "rotateError": "Les secrets n'ont pas pu être renouvelés.",
