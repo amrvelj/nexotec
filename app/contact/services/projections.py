@@ -159,3 +159,14 @@ def compute_contact_projections_batch(db: Session, contact_ids: list[uuid.UUID])
             "roles": roles.get(contact_id, []),
         }
     return result
+
+
+def contact_phone_to_call(db: Session, contact_id: uuid.UUID) -> str | None:
+    """KAN-1334: the one phone a workshop advisor calls the customer on, from the contact's
+    projections (ADR-067): only a usable number (not closed, not «Nicht verwenden»), the
+    primary of its type, else the oldest — the mobile first, then the landline, then the
+    work number; None without one. The caller hands in a contact it holds by its own
+    tenant-scoped row (the order's), so no group is read here."""
+
+    projections = compute_contact_projections(db, contact_id)
+    return projections["phone_mobile"] or projections["phone_landline"] or projections["phone_work"]

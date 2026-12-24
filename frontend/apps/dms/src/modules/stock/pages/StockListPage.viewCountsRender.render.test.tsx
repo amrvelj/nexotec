@@ -71,6 +71,8 @@ describe('StockListPage — a write after the counts loaded renders no grid (KAN
     await waitFor(() => expect(screen.getByRole('button', { name: /^Lange an Lager, 1$/ })).toBeInTheDocument())
 
     const before = seen.gridRenders
+    // The counter sees the grid: the page rendered it while the list and the counts loaded.
+    expect(before).toBeGreaterThan(0)
     // Any write the server accepts — here a stand-in for the first column toggle's preference save.
     await act(async () => {
       await api.post('/kan1567-write', {})

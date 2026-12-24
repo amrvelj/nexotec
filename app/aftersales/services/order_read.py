@@ -81,9 +81,10 @@ from app.aftersales.services import (
     workshop_status,
 )
 from app.aftersales.services import answers as answer_service
+from app.aftersales.services.car_before_vin import configuration_plates
 from app.aftersales.services.positions import RateProposal, TimeUnitInForce
 from app.aftersales.services.service_order import ENTITY_TYPE, answerable_order_ids, waiting_for_answer_ids
-from app.contact.public import contact_primary_phone
+from app.contact.public import contact_phone_to_call
 from app.core.audit import list_audit_events
 from app.core.base import utcnow
 from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
@@ -556,12 +557,8 @@ def order_read(
         stay=_stay_read(db, order=order, group_id=group_id, stays=stays),
         # KAN-862: without its VIN the car has no record and no mileage of its own yet.
         vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
-        vehicle_plate=(
-            current_plates(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(order.vehicle_id)
-            if order.vehicle_id is not None
-            else None
-        ),
-        contact_phone=contact_primary_phone(db, group_id=group_id, contact_id=order.contact_id),
+        vehicle_plate=_plate(db, order=order, group_id=group_id),
+        contact_phone=contact_phone_to_call(db, order.contact_id),
         planning=planning_read(
             db, order=order, group_id=group_id, jobs=jobs, positions=positions,
             stays=stays, no_show_refusal=no_show_refusal, now=now,
@@ -575,6 +572,20 @@ def order_read(
         quality_check_refusal=check_refusal,
         quality_check_self=check_refusal is None and quality_checks.reader_clocked(db, order, reader_id),
     )
+
+
+def _plate(db: Session, *, order: ServiceOrder, group_id: uuid.UUID) -> str | None:
+    """KAN-1334: the plate at the top of the order — a known car's current plate in the caller's
+    group's register (ADR-361); a car before its VIN is known by its configuration's plate
+    (`aftersales-car-before-vin.md`), as the technician's phone reads it."""
+
+    if order.vehicle_id is not None:
+        return current_plates(db, group_id=group_id, vehicle_ids=[order.vehicle_id]).get(order.vehicle_id)
+    if order.vehicle_configuration_id is None:
+        return None
+    return configuration_plates(
+        db, tenant_id=order.tenant_id, configuration_ids=[order.vehicle_configuration_id]
+    ).get(order.vehicle_configuration_id)
 
 
 # --- the order in the planner (KAN-812) ---------------------------------------------------------

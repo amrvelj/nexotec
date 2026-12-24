@@ -7,8 +7,10 @@ import { formatKilometres } from '../../../../utils/format'
 
 /**
  * KAN-1334 point 1 — what the service advisor reaches for many times a day, at the top of the
- * order: the customer's phone (a `tel:` link: the contact's primary phone, else the first
- * entered), the car's current plate in the group's register and its mileage now. Each is read
+ * order: the customer's phone (a `tel:` link: a usable number only, the mobile first, then the
+ * landline, then the work number — `contact.public.contact_phone_to_call`), the car's plate (a
+ * known car's current one in the group's register, a car before its VIN its configuration's) and
+ * its mileage now. Each is read
  * from the order's read (`contactPhone`, `vehiclePlate`, `vehicleMileage`); an empty one reads
  * «Nicht angegeben», the ruled wording (KAN-923), never a dash.
  */
