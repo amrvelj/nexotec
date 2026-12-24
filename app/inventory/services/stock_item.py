@@ -15,7 +15,7 @@ from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.errors import ConflictError, NotFoundError, UnprocessableEntityError
 from app.core.outbox import publish
-from app.core.relative_dates import today_in_session_zone
+from app.core.relative_dates import session_zone, today_in_session_zone
 from app.core.validators import is_chassis_number_spelling, is_valid_vin, normalise_vin
 from app.inventory.models.stock_item import (
     AgeingBucket,
@@ -72,7 +72,19 @@ def compute_days_in_stock(item: StockItem) -> int | None:
     if since is None:
         return None
     until = item.left_stock_at if item.left_stock_at is not None else utcnow()
-    return max((until - since).days, 0)
+    return swiss_days_between(since, until)
+
+
+def swiss_days_between(since: dt.datetime, until: dt.datetime) -> int:
+    """KAN-1575: Standtage are Swiss calendar days — the Swiss date of `until` minus the Swiss date
+    of `since` (for a recorded purchase, `since` is the start of its Swiss day, so its date is the
+    purchase date), whatever the time of day. Elapsed 24-hour periods differ from it by one across
+    a daylight-saving change (a car bought in summer time counted one too many in a winter
+    evening's last hour). Never below zero. The grid's filters, sort and figures read the same
+    (`services/stock_grid.py::on_lot_for_at_least`, `services/stock_list.py`)."""
+
+    zone = session_zone()
+    return max((until.astimezone(zone).date() - since.astimezone(zone).date()).days, 0)
 
 
 def compute_ageing_bucket(item: StockItem) -> AgeingBucket | None:

@@ -15,7 +15,7 @@ from app.core.base import utcnow
 from app.inventory.models.stock_item import AgeingBucket, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.stock_item import compute_ageing_bucket, compute_days_in_stock, on_lot_since
-from tests.stock_support import create_in_stock_item
+from tests.stock_support import create_in_stock_item, swiss_days_ago
 from tests.token_support import dealer_group_of
 
 _ZURICH = ZoneInfo("Europe/Zurich")
@@ -44,7 +44,7 @@ def _car(db_session, tenant_id: uuid.UUID, vin: str, *, recorded_days_ago: int, 
         tenant_id=tenant_id,
         data=StockItemCreate(vehicle_label="VW Golf VIII", condition=StockItemCondition.USED, vin=vin),
     )
-    item.in_stock_at = utcnow() - dt.timedelta(days=recorded_days_ago, minutes=5)
+    item.in_stock_at = swiss_days_ago(recorded_days_ago)
     item.purchase_date = None if bought_days_ago is None else _swiss_today() - dt.timedelta(days=bought_days_ago)
     db_session.commit()
     return item

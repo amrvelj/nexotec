@@ -6,10 +6,13 @@ needs a car in stock, so it creates the item and promotes it (FR-V-04) — the
 car is in stock under its VIN, with its vehicle-mdm record, and no purchase
 booked, exactly what a create with a VIN gave before."""
 
+import datetime as dt
 import uuid
 
 from sqlalchemy.orm import Session
 
+from app.core.base import utcnow
+from app.core.relative_dates import start_of_day, today_in_session_zone
 from app.inventory.models.stock_item import StockItem
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.pipeline import promote_to_vehicle_mdm
@@ -112,3 +115,12 @@ def supplier_over_api(client, headers: dict[str, str], *, name: str = "Hans Must
     )
     assert response.status_code == 201, response.text
     return response.json()["id"]
+
+
+def swiss_days_ago(days: int) -> dt.datetime:
+    """Swiss midnight `days` Swiss calendar days before today, as a UTC instant: a car on the lot
+    since then has exactly `days` Standtage, at any time of day and across a daylight-saving change
+    (KAN-1575: Standtage are Swiss calendar days, not elapsed 24-hour periods). Never in the future."""
+
+    today, _zone = today_in_session_zone(utcnow())
+    return start_of_day(today - dt.timedelta(days=days)).astimezone(dt.UTC)

@@ -55,6 +55,7 @@ from app.core.list_query import (
     grid_schema,
 )
 from app.core.permissions import STOCK_FIGURE, VALUATION_FIGURE
+from app.core.relative_dates import start_of_day, today_in_session_zone
 from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
@@ -79,7 +80,12 @@ def on_lot_for_at_least(days: int, now: dt.datetime) -> ColumnElement[bool]:
     from the purchase date where one is recorded (KAN-1319,
     `StockItem.grid_on_lot_since`). False for a pipeline car (no `in_stock_at`)."""
 
-    return and_(StockItem.in_stock_at.is_not(None), _ON_LOT_SINCE <= now - dt.timedelta(days=days))
+    # KAN-1575: Swiss calendar days, as `swiss_days_between` counts them — its Standtage are at
+    # least `days` exactly when its Swiss lot date is on or before today − `days`, i.e. its
+    # `grid_on_lot_since` falls before the Swiss midnight that starts the day after that one.
+    today, _zone = today_in_session_zone(now)
+    day_after = start_of_day(today - dt.timedelta(days=days - 1))
+    return and_(StockItem.in_stock_at.is_not(None), _ON_LOT_SINCE < day_after)
 
 
 def _bucket_clause(bucket: str, now: dt.datetime) -> ColumnElement[bool]:

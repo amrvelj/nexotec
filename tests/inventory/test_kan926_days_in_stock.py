@@ -11,11 +11,10 @@ import datetime as dt
 import uuid
 
 from app.core.auth import AccessRole, create_access_token
-from app.core.base import utcnow
 from app.inventory.models.stock_item import AgeingBucket, StockItem, StockItemCondition
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.stock_item import compute_ageing_bucket, compute_days_in_stock
-from tests.stock_support import create_in_stock_item
+from tests.stock_support import create_in_stock_item, swiss_days_ago
 from tests.token_support import dealer_group_of
 
 
@@ -35,7 +34,7 @@ def _car(db_session, tenant_id: uuid.UUID, vin: str, days: int | None) -> StockI
         tenant_id=tenant_id,
         data=StockItemCreate(vehicle_label="Škoda Octavia", condition=StockItemCondition.USED, vin=vin),
     )
-    item.in_stock_at = None if days is None else utcnow() - dt.timedelta(days=days, hours=1)
+    item.in_stock_at = None if days is None else swiss_days_ago(days)
     db_session.commit()
     return item
 
