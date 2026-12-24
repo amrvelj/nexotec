@@ -355,7 +355,8 @@ export function StockListPage() {
         id: 'margin',
         header: t('stockList.columns.margin'),
         cell: ({ row }) => (row.original.margin != null ? formatCurrencyChf(Number(row.original.margin)) : '—'),
-        meta: { auto: 1, width: 140, align: 'right' },
+        // Wide enough for the totals row's «CHF 22'886.12 · 13.9 %» (the layout lane proves it uncut).
+        meta: { auto: 1, width: 192, align: 'right' },
       },
       {
         id: 'bodyStyle',
