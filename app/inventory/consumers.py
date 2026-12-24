@@ -242,7 +242,7 @@ def handle_vehicle_merged_message(db: Session, message: OutboxMessage) -> None:
 
 def handle_contact_merged_message(db: Session, message: OutboxMessage) -> None:
     """KAN-465 — a contact merge moves the stock items whose supplier is the
-    duplicate to the survivor, in Stock's own transaction (ADR-047; the merge
+    duplicate (the booking's, and since KAN-1265 PR 9a-2 the order's) to the survivor, in Stock's own transaction (ADR-047; the merge
     writes nothing of Stock's). Delivery is unordered, so the survivor is
     re-read from its owner (the end of its merge chain), as Sales' consumer
     does (KAN-185); a chain that leaves the group or does not end falls back
