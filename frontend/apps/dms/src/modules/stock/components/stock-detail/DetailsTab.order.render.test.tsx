@@ -87,8 +87,8 @@ describe('DetailsTab — the order of a car not yet bought', () => {
     expect(patch.headers.get('If-Match')).toBe('4')
   })
 
-  // Anto, 24.12.2026 (rulings n, p): the delivery row is named as the Stock list's column in every language,
-  // «Liefertermin» in German. The week reads as the list's, capitalised standing alone, like «KW 4».
+  // Anto, 24.12.2026: the delivery row is named as the Stock list's column in every language (ruling n),
+  // «Liefertermin» in German (ruling p); the week standing alone is capitalised, like «KW 4» (ruling q).
   it('names the delivery row as the Stock list does, and its week the same way, in every language', async () => {
     const expected: Record<string, [string, string]> = {
       de: ['Liefertermin', 'KW 4/2027'],

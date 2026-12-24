@@ -2,6 +2,7 @@
 paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/**"
   - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage*"
+  - "frontend/apps/dms/src/modules/stock/pricePlausibility*"
   - "app/inventory/services/not_for_listing.py"
   - "app/inventory/services/stock_history.py"
   - "tests/inventory/test_kan1265_*.py"
