@@ -60,6 +60,10 @@ export function mapUrl(lat: number, lng: number): string {
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`
 }
 
+/** A Standort's coordinates as its «Koordinaten» cell shows them, and as that column filters. */
+export const geoText = (location: LocationRead): string | null =>
+  location.geoLat !== null && location.geoLng !== null ? `${location.geoLat.toFixed(6)}, ${location.geoLng.toFixed(6)}` : null
+
 /** The texts a Standorte cell shows that are worked out of the row (a type's name, a calendar's label …):
  * the page knows the labels, so it hands them to the filter — a field filters what its column shows. */
 export interface LocationShownText {
@@ -78,7 +82,7 @@ const LOCATION_DAY_FIELDS = ['validFrom', 'validTo', 'updatedAt'] as const
 /** KAN-1207 (UIR-04): every Standorte column filters (Anto, 2026-10-26), keyed by its column id, with only the
  * conditions `filterLocations` applies: the texts as their cells show them, the days by «ab» / «bis», the
  * status by «ist» / «ist nicht». */
-export function buildLocationFilterFields(t: TFunction): FilterFieldDef[] {
+export function buildLocationFilterFields(t: (key: string) => string): FilterFieldDef[] {
   return [
     ...LOCATION_TEXT_FIELDS.map((id): FilterFieldDef => ({ id, label: t(`locations.columns.${id}`), type: 'text', conditions: ['contains', 'equals', 'notEquals'] })),
     ...LOCATION_DAY_FIELDS.map((id): FilterFieldDef => ({ id, label: t(`locations.columns.${id}`), type: 'date', conditions: ['onOrAfter', 'onOrBefore'] })),

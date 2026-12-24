@@ -28,7 +28,7 @@ import type { HolidayCalendarList, LocationList, LocationRead } from '../api/typ
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { LocationCreateDialog, DeactivateLocationDialog } from '../components/locations/LocationDialogs'
-import { addressLine, buildLocationFilterFields, filterLocations, holidayCalendarsKey, labelIn, locationsKey } from '../components/locations/locationOptions'
+import { addressLine, buildLocationFilterFields, filterLocations, geoText, holidayCalendarsKey, labelIn, locationsKey } from '../components/locations/locationOptions'
 import { useLocationRowMenu } from '../components/locations/useLocationRowMenu'
 import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
@@ -141,8 +141,7 @@ export function LocationsListPage() {
       {
         id: 'geo',
         header: t('locations.columns.geo'),
-        cell: ({ row }) =>
-          row.original.geoLat !== null && row.original.geoLng !== null ? `${row.original.geoLat.toFixed(6)}, ${row.original.geoLng.toFixed(6)}` : '—',
+        cell: ({ row }) => geoText(row.original) ?? '—',
         meta: { mono: true, defaultVisible: false, sortField: 'geo', sortValue: (r) => (r.geoLat !== null && r.geoLng !== null ? r.geoLat : null) },
       },
       {
@@ -208,7 +207,7 @@ export function LocationsListPage() {
     () => ({
       types: typesLabel,
       address: addressLine,
-      geo: (r: LocationRead) => (r.geoLat !== null && r.geoLng !== null ? `${r.geoLat.toFixed(6)}, ${r.geoLng.toFixed(6)}` : null),
+      geo: geoText,
       holidayCalendar: (r: LocationRead) => calendarLabel(r.holidayCalendarId),
       letterhead: letterheadLine,
     }),
