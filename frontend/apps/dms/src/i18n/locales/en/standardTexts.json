@@ -6,6 +6,7 @@
   "loadError": "The standard texts could not be loaded.",
   "readOnly": "You can read the texts of this category but not change them.",
   "empty": "This category has no texts yet.",
+  "emptyFiltered": "No texts match the filters.",
   "inactive": "Inactive",
   "edit": "Edit",
   "view": "View",
