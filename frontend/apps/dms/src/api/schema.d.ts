@@ -4966,6 +4966,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record Order
+         * @description KAN-1265 PR 9a «Bestellung erfassen»: the dealer's order of a car not yet bought — `orderedFromContactId` («Bestellt bei»), `orderDate`, `expectedDelivery`. A field left out is kept, an explicit null clears it; a save that changes nothing steps no version. Audited on the car (its «Verlauf»). 409 `order_purchase_booked` (the purchase is booked), `order_trade_in` (a trade-in is not ordered); 422 `supplier_contact_unknown`, `supplier_contact_merged` (`details.field` `orderedFromContactId`). No supplier role is needed.
+         */
+        patch: operations["record_order_v1_inventory_stock_items__stock_item_id__order_patch"];
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/publishing/{channel}": {
         parameters: {
             query?: never;
@@ -18947,6 +18967,16 @@ export interface components {
             odometerKm: number | null;
             /** Orderdate */
             orderDate: string | null;
+            /**
+             * Orderedfromcontactid
+             * @description KAN-1265 PR 9a: the contact the dealer ordered the car from («Bestellt bei»), kept apart from the booking's `supplierContactId`: a storno leaves it. Null when no order names one.
+             */
+            orderedFromContactId?: string | null;
+            /**
+             * Orderedfromlabel
+             * @description KAN-1265 PR 9a: that contact's name (rule 2's copy).
+             */
+            orderedFromLabel?: string | null;
             /** Pipelineref */
             pipelineRef: string | null;
             /**
@@ -21228,7 +21258,7 @@ export interface components {
          * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
          * @enum {string}
          */
-        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered";
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed";
         /**
          * StockItemHistoryParams
          * @description The facts of an entry, each null where its kind has none.
@@ -21249,13 +21279,33 @@ export interface components {
              * @description `purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver Vorsteuerabzug, as booked); null for a reader without the figure.
              */
             costBasis?: string | null;
+            /**
+             * Expecteddelivery
+             * @description `order_recorded`, `order_delivery_changed`: «Liefertermin» after it (null: none).
+             */
+            expectedDelivery?: string | null;
             /** @description `condition_changed`: before. */
             fromCondition?: components["schemas"]["StockItemCondition"] | null;
+            /**
+             * Fromexpecteddelivery
+             * @description `order_delivery_changed`: before (null: none).
+             */
+            fromExpectedDelivery?: string | null;
+            /**
+             * Fromorderdate
+             * @description `order_date_changed`: before (null: none).
+             */
+            fromOrderDate?: string | null;
             /**
              * Fromprice
              * @description `sale_price_changed`: the sale price before (null: none was set). Never withheld.
              */
             fromPrice?: string | null;
+            /**
+             * Fromsupplierlabel
+             * @description `order_supplier_changed`: the contact the order named before, as `supplierLabel` names it.
+             */
+            fromSupplierLabel?: string | null;
             /**
              * Fromvin
              * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN before.
@@ -21273,6 +21323,11 @@ export interface components {
              * @description `notional_input_tax_override`: whether the car has a fiktiver Vorsteuerabzug after it (false: switched off). A fact, not a figure: sent to every reader.
              */
             notionalInputTaxApplicable?: boolean | null;
+            /**
+             * Orderdate
+             * @description `order_recorded`, `order_date_changed`: «Bestellt am» after it (null: none).
+             */
+            orderDate?: string | null;
             /**
              * Photocount
              * @description `photos_added`, `photos_removed`, `photos_reordered`: how many such writes of one user on one day (Swiss time) the entry folds.
@@ -21300,7 +21355,7 @@ export interface components {
             supplierIsVatRegistered?: boolean | null;
             /**
              * Supplierlabel
-             * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; null for a contact Contact no longer has.
+             * @description `purchase_booked`: the supplier contact the booking named, as Contact names it now (never the copy made at the booking) — a stornoed booking's too; `order_recorded`, `order_supplier_changed`: the contact the order names after it, the same way. Null without one, or for a contact Contact no longer has.
              */
             supplierLabel?: string | null;
             /** @description `condition_changed`: after. */
@@ -21355,6 +21410,29 @@ export interface components {
              * @description `margin` in percent of the price without VAT, to one decimal; null with `margin`.
              */
             marginPercent: string | null;
+        };
+        /**
+         * StockItemOrderUpdate
+         * @description KAN-1265 PR 9a «Bestellung erfassen» (Anto, 24.12.2026): the dealer's order of a car not yet
+         *     bought. A field left out is kept; an explicit null clears it. No date is checked against another
+         *     (Anto: no check).
+         */
+        StockItemOrderUpdate: {
+            /**
+             * Expecteddelivery
+             * @description «Liefertermin»: a day; the screens show its calendar week.
+             */
+            expectedDelivery?: string | null;
+            /**
+             * Orderdate
+             * @description «Bestellt am».
+             */
+            orderDate?: string | null;
+            /**
+             * Orderedfromcontactid
+             * @description «Bestellt bei»: a contact of the group, not merged (422 `supplier_contact_unknown`, `supplier_contact_merged`); no supplier role needed.
+             */
+            orderedFromContactId?: string | null;
         };
         /** StockItemPage */
         StockItemPage: {
@@ -21461,6 +21539,16 @@ export interface components {
             odometerKm: number | null;
             /** Orderdate */
             orderDate: string | null;
+            /**
+             * Orderedfromcontactid
+             * @description KAN-1265 PR 9a: the contact the dealer ordered the car from («Bestellt bei»), kept apart from the booking's `supplierContactId`: a storno leaves it. Null when no order names one.
+             */
+            orderedFromContactId?: string | null;
+            /**
+             * Orderedfromlabel
+             * @description KAN-1265 PR 9a: that contact's name (rule 2's copy).
+             */
+            orderedFromLabel?: string | null;
             /** Pipelineref */
             pipelineRef: string | null;
             /**
@@ -36741,6 +36829,46 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetOptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_order_v1_inventory_stock_items__stock_item_id__order_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockItemOrderUpdate"];
             };
         };
         responses: {

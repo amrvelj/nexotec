@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -561,5 +561,102 @@ describe('CarHistory — read again after the Publikation tab\'s other writes (K
     await waitFor(() => expect(writes()).toBe(1))
     await waitFor(() => expect(backend.callsTo(/\/history$/, 'GET').length).toBeGreaterThan(reads))
     vi.restoreAllMocks()
+  })
+})
+
+// KAN-1265 PR 9a-1 (Anto, 24.12.2026): «Bestellung erfassen» in the Verlauf, the delivery as its calendar week.
+describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
+  const ORDER = [
+    entry('o-1', '2026-11-03T09:00:00Z', 'order_recorded', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG', orderDate: '2026-11-03', expectedDelivery: '2026-12-21' }),
+    entry('o-2', '2026-11-04T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { supplierLabel: 'Emil Frey AG', fromSupplierLabel: 'AMAG Import AG' }),
+    entry('o-3', '2026-11-05T09:00:00Z', 'order_date_changed', 'u-peter', 'Peter Keller', { orderDate: '2026-11-04', fromOrderDate: '2026-11-03' }),
+    entry('o-4', '2026-11-06T09:00:00Z', 'order_delivery_changed', 'u-peter', 'Peter Keller', { expectedDelivery: '2027-01-25', fromExpectedDelivery: '2026-12-21' }),
+  ]
+
+  async function sentences(history: StockItemHistoryEntryRead[], language = 'de'): Promise<(string | undefined)[]> {
+    install(() => [INTAKE, ...history])
+    await i18n.loadLanguages(language)
+    await i18n.changeLanguage(language)
+    try {
+      renderWithProviders(<CarHistory stockItemId={ID} locale="de-CH" />)
+      const texts = (await screen.findByTestId('car-history')).querySelectorAll('li')
+      return [...texts].slice(1).map((row) => row.textContent?.slice('dd.mm.yyyy'.length))
+    } finally {
+      await i18n.changeLanguage('de')
+    }
+  }
+
+  // «Today» decides whether a week names its year (`calendarWeek`).
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 24, 12))
+  })
+  afterAll(() => vi.useRealTimers())
+
+  it.each([
+    ['de', [
+      'Bestellung erfasst: bei AMAG Import AG am 03.11.2026, Liefertermin KW 52 (Peter Keller)',
+      'Bestellt bei Emil Frey AG statt AMAG Import AG (Peter Keller)',
+      'Bestelldatum von 03.11.2026 auf 04.11.2026 korrigiert (Peter Keller)',
+      'Liefertermin von KW 52 auf KW 4/2027 verschoben (Peter Keller)',
+    ]],
+    ['fr', [
+      'Commande saisie : chez AMAG Import AG le 03.11.2026, livraison semaine 52 (Peter Keller)',
+      'Commandé chez Emil Frey AG au lieu de AMAG Import AG (Peter Keller)',
+      'Date de commande corrigée du 03.11.2026 au 04.11.2026 (Peter Keller)',
+      'Livraison déplacée de la semaine 52 à la semaine 4/2027 (Peter Keller)',
+    ]],
+    ['it', [
+      'Ordine registrato: presso AMAG Import AG il 03.11.2026, consegna settimana 52 (Peter Keller)',
+      'Ordinato presso Emil Frey AG invece di AMAG Import AG (Peter Keller)',
+      'Data d\'ordine corretta dal 03.11.2026 al 04.11.2026 (Peter Keller)',
+      'Consegna spostata dalla settimana 52 alla settimana 4/2027 (Peter Keller)',
+    ]],
+    ['en', [
+      'Order recorded: from AMAG Import AG on 03.11.2026, delivery week 52 (Peter Keller)',
+      'Ordered from Emil Frey AG instead of AMAG Import AG (Peter Keller)',
+      'Order date corrected from 03.11.2026 to 04.11.2026 (Peter Keller)',
+      'Delivery moved from week 52 to week 4/2027 (Peter Keller)',
+    ]],
+  ])('words the order, a new supplier, a corrected date and a moved delivery in %s', async (language, expected) => {
+    expect(await sentences(ORDER, language)).toEqual(expected)
+  })
+
+  it('leaves out of the first entry what the order did not give', async () => {
+    expect(
+      await sentences([
+        entry('o-1', '2026-11-03T09:00:00Z', 'order_recorded', 'u-peter', 'Peter Keller', { orderDate: '2026-11-03' }),
+        entry('o-2', '2026-11-04T09:00:00Z', 'order_recorded', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG', expectedDelivery: '2027-01-25' }),
+        entry('o-3', '2026-11-05T09:00:00Z', 'order_recorded', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG' }),
+        entry('o-4', '2026-11-06T09:00:00Z', 'order_recorded', 'u-peter', 'Peter Keller', { orderDate: '2026-11-03', expectedDelivery: '2026-12-21' }),
+      ]),
+    ).toEqual([
+      'Bestellung erfasst: am 03.11.2026 (Peter Keller)',
+      'Bestellung erfasst: bei AMAG Import AG, Liefertermin KW 4/2027 (Peter Keller)',
+      'Bestellung erfasst: bei AMAG Import AG (Peter Keller)',
+      'Bestellung erfasst: am 03.11.2026, Liefertermin KW 52 (Peter Keller)',
+    ])
+  })
+
+  it('says a field filled later is set and a cleared one removed; a supplier Contact no longer names drops «statt»', async () => {
+    expect(
+      await sentences([
+        entry('o-1', '2026-11-03T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { supplierLabel: 'AMAG Import AG' }),
+        entry('o-2', '2026-11-04T09:00:00Z', 'order_date_changed', 'u-peter', 'Peter Keller', { orderDate: '2026-11-03' }),
+        entry('o-3', '2026-11-05T09:00:00Z', 'order_delivery_changed', 'u-peter', 'Peter Keller', { expectedDelivery: '2027-02-08' }),
+        entry('o-4', '2026-11-06T09:00:00Z', 'order_supplier_changed', 'u-peter', 'Peter Keller', { fromSupplierLabel: 'AMAG Import AG' }),
+        entry('o-5', '2026-11-06T09:00:00Z', 'order_date_changed', 'u-peter', 'Peter Keller', { fromOrderDate: '2026-11-03' }),
+        entry('o-6', '2026-11-06T09:00:00Z', 'order_delivery_changed', 'u-peter', 'Peter Keller', { fromExpectedDelivery: '2027-02-08' }),
+        entry('o-7', '2026-11-07T09:00:00Z', 'order_supplier_changed', null, null, {}),
+      ]),
+    ).toEqual([
+      'Bestellt bei AMAG Import AG (Peter Keller)',
+      'Bestelldatum 03.11.2026 gesetzt (Peter Keller)',
+      'Liefertermin KW 6/2027 gesetzt (Peter Keller)',
+      'Lieferant AMAG Import AG entfernt (Peter Keller)',
+      'Bestelldatum 03.11.2026 entfernt (Peter Keller)',
+      'Liefertermin KW 6/2027 entfernt (Peter Keller)',
+      'Lieferant entfernt (System)',
+    ])
   })
 })

@@ -72,5 +72,30 @@
     "removed_one": "{{count, number}} Foto entfernt",
     "removed_other": "{{count, number}} Fotos entfernt",
     "reordered": "Fotos neu geordnet"
+  },
+  "order": {
+    "recorded": {
+      "head": "Bestellung erfasst",
+      "supplierOnDate": "bei {{supplier}} am {{date}}",
+      "supplier": "bei {{supplier}}",
+      "onDate": "am {{date}}",
+      "delivery": "Liefertermin KW {{week}}"
+    },
+    "supplier": {
+      "changed": "Bestellt bei {{to}} statt {{from}}",
+      "set": "Bestellt bei {{to}}",
+      "removed": "Lieferant {{from}} entfernt",
+      "removedUnnamed": "Lieferant entfernt"
+    },
+    "date": {
+      "changed": "Bestelldatum von {{from}} auf {{to}} korrigiert",
+      "set": "Bestelldatum {{to}} gesetzt",
+      "removed": "Bestelldatum {{from}} entfernt"
+    },
+    "delivery": {
+      "changed": "Liefertermin von KW {{from}} auf KW {{to}} verschoben",
+      "set": "Liefertermin KW {{to}} gesetzt",
+      "removed": "Liefertermin KW {{from}} entfernt"
+    }
   }
 }

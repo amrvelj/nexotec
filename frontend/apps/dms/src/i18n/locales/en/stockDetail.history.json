@@ -72,5 +72,30 @@
     "removed_one": "{{count, number}} photo removed",
     "removed_other": "{{count, number}} photos removed",
     "reordered": "Photos reordered"
+  },
+  "order": {
+    "recorded": {
+      "head": "Order recorded",
+      "supplierOnDate": "from {{supplier}} on {{date}}",
+      "supplier": "from {{supplier}}",
+      "onDate": "on {{date}}",
+      "delivery": "delivery week {{week}}"
+    },
+    "supplier": {
+      "changed": "Ordered from {{to}} instead of {{from}}",
+      "set": "Ordered from {{to}}",
+      "removed": "Supplier {{from}} removed",
+      "removedUnnamed": "Supplier removed"
+    },
+    "date": {
+      "changed": "Order date corrected from {{from}} to {{to}}",
+      "set": "Order date set to {{to}}",
+      "removed": "Order date {{from}} removed"
+    },
+    "delivery": {
+      "changed": "Delivery moved from week {{from}} to week {{to}}",
+      "set": "Delivery set to week {{to}}",
+      "removed": "Delivery week {{from}} removed"
+    }
   }
 }
