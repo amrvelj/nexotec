@@ -2,11 +2,11 @@
 import { describe, it } from 'vitest'
 import type { FilterPredicate } from '@nexotec/ui-kit'
 import userEvent from '@testing-library/user-event'
-import i18n from '../../../i18n'
+import { screen } from '@testing-library/react'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import { contact, contactPage } from '../../../test/fixtures'
-import { SavedViewUrlProbe, applySavedView, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
+import { SavedViewUrlProbe, expectViewInUrl, seedSavedView } from '../../../test/savedViewUrl'
 import { ContactsListPage } from './ContactsListPage'
 
 // KAN-1107: applying a saved view wrote its sort, then its filters, each with
@@ -31,7 +31,8 @@ describe('ContactsListPage — applying a saved view (KAN-1107)', () => {
       { route: '/contacts?sort=name:asc' },
     )
 
-    await applySavedView(userEvent.setup(), i18n.t('contactsList.allContactsView'), 'Berner nach Ort')
+    // KAN-1206: an own view is a tab on the toolbar line.
+    await userEvent.setup().click(await screen.findByRole('button', { name: /^Berner nach Ort/ }))
     await expectViewInUrl('addressLocality:desc', [PREDICATE])
   })
 })

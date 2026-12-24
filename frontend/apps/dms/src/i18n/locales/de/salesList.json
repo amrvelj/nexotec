@@ -3,7 +3,6 @@
   "newOffer": "Neue Offerte",
   "searchPlaceholder": "Kontrollschild, VIN, Kontakt, Offerte …",
   "loadError": "Offerten und Verträge konnten nicht geladen werden.",
-  "allDealsView": "Alle Offerten und Verträge",
   "columns": {
     "number": "Nummer",
     "type": "Art",
@@ -25,8 +24,9 @@
     "deliveryTime": "Übergabezeit",
     "deliveryTentative": "Übergabe voraussichtlich"
   },
-  "chips": {
+  "views": {
     "all": "Alle",
+    "mine": "Meine",
     "offers": "Offerten",
     "contracts": "Verträge",
     "unassigned": "Nicht zugewiesen",

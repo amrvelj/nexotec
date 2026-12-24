@@ -33,7 +33,7 @@ paths:
   planner's and the workshop clock's own day use `zurichDateTime`.
   `src/architecture/date-only-fields-format.test.ts` judges a field by its name (`…Date`, `…Since`,
   `…FollowUp`, `expectedDelivery`, `vehicleFirstRegistration`) inside `formatDate`/`formatDateTime`,
-  in ContactsListPage's `date('…', …)` helper, as a raw JSX child and as a grid cell returning the
+  in the contact list's `date('…', …)` helper (`contactListColumns.tsx`), as a raw JSX child and as a grid cell returning the
   bare field. **It is a source scan with known misses** (listed in its comment) and cannot judge
   `validFrom`/`validTo` at all (a date on a plate, an accessory, a user's access window, a
   location's validity (KAN-204), a valuation; a timestamp on a contact channel and on a

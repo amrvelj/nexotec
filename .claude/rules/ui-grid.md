@@ -53,8 +53,8 @@ Filters, saved views, URL state and the list-query layer: `ui-grid-filters.md`; 
   renders every column (ADR-092).
 - **The toolbar line** (ADR-377 (1), ADR-396; kit `GridToolbar`, labels `useGridToolbarLabels`): `DataGrid`'s
   `toolbar` — view tabs with counts, search, «Filter» (the caller's panel), «Ansicht» (switches, row height
-  Kompakt/Luftig; `ColumnChooser`), export, refresh. Stock is on it (KAN-1205, `StockListPage` the pattern), the
-  other lists move in UIR-03/04; `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
+  Kompakt/Luftig; `ColumnChooser`), export, refresh. Stock, Contacts and Sales are on it (KAN-1205, KAN-1206, KAN-1207; `StockListPage` the pattern), the
+  other lists move in UIR-04 (KAN-1207); `ownViews` (KAN-1284): ★, «⋯», «+ Ansicht speichern» — an own view the grid narrowed is no
   tab's (ADR-102 on the line, ADR-404); key figures: kit `KeyFigureLine`.
 - **Rows** (ADR-377 (6), (7)): one line, two heights (`comfortable` draws as `default`); `meta.grow` shares
   the spare width; `meta.auto` (rank) shows as the width allows, the user's on/off on top (`hidden`; `shown` pins one on, Anto); «Ansicht» shows one the width leaves out unticked, «passt nicht» (KAN-1305); sums: `totals`.

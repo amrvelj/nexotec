@@ -3,7 +3,6 @@
   "newOffer": "Nuova offerta",
   "searchPlaceholder": "Targa, VIN, contatto, offerta …",
   "loadError": "Impossibile caricare offerte e contratti.",
-  "allDealsView": "Tutte le offerte e i contratti",
   "columns": {
     "number": "Numero",
     "type": "Tipo",
@@ -25,8 +24,9 @@
     "deliveryTime": "Ora di consegna",
     "deliveryTentative": "Consegna provvisoria"
   },
-  "chips": {
+  "views": {
     "all": "Tutti",
+    "mine": "I miei",
     "offers": "Offerte",
     "contracts": "Contratti",
     "unassigned": "Non assegnato",
