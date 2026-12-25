@@ -134,15 +134,17 @@ describe('TranslationsPage (KAN-209)', () => {
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Übersetzungen' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'UI-Texte' })).toHaveAttribute('aria-selected', 'true')
+    // KAN-1207: the grid is drawn while it loads, so its rows are waited for; the count is the «Alle» tab's.
     const table = (await screen.findAllByRole('table'))[0]
-    expect(within(table).getByText('shell.nav.business')).toBeInTheDocument()
+    expect(await within(table).findByText('shell.nav.business')).toBeInTheDocument()
     expect(within(table).getByText('Entreprise')).toBeInTheDocument()
-    expect(screen.getByText('1 Schlüssel')).toBeInTheDocument()
+    expect(document.querySelector('[data-view-tab="all"]')).toHaveAttribute('aria-label', 'Alle, 1')
     expect(await screen.findByText('kan209.gone')).toBeInTheDocument()
     expect(screen.getByText("1'234")).toBeInTheDocument()
-    // KAN-516: both lists are the kit's grid, each with its Columns panel;
-    // the area and the last change are columns, hidden by default (ADR-060).
-    expect(screen.getAllByRole('button', { name: 'Spalten' })).toHaveLength(2)
+    // KAN-516: both lists are the kit's grid; the area and the last change are columns, hidden by default
+    // (ADR-060). KAN-1207: the keys choose their columns under «Ansicht»; the log keeps its Columns panel.
+    expect(screen.getAllByRole('button', { name: 'Spalten' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Ansicht' })).toBeInTheDocument()
     const keys = screen.getByRole('table', { name: 'UI-Texte' })
     expect(within(keys).queryByRole('columnheader', { name: 'Bereich' })).toBeNull()
     expect(within(screen.getByRole('table', { name: 'Fehlende Schlüssel' })).queryByRole('columnheader', { name: 'Zuerst gemeldet' })).toBeNull()
@@ -153,7 +155,7 @@ describe('TranslationsPage (KAN-209)', () => {
     const backend = install()
     renderPage()
     await screen.findByText('shell.nav.business')
-    await user.type(screen.getByRole('textbox', { name: 'Suchen' }), 'nav.bus')
+    await user.type(screen.getByRole('textbox', { name: 'Schlüssel oder Text' }), 'nav.bus')
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('q=nav.bus'))
     await waitFor(() =>
       expect(backend.callsTo(/^\/platform\/ui-translations$/).some((c) => c.params.get('q') === 'nav.bus')).toBe(true),
@@ -272,7 +274,7 @@ describe('TranslationsPage (KAN-209)', () => {
     const secondPageAsked = () => backend.callsTo(/^\/platform\/ui-translations$/).some((c) => c.params.get('cursor') === 'page-2')
 
     const table = await screen.findByRole('table', { name: 'UI-Texte' })
-    expect(within(table).getByText('common.filler00')).toBeInTheDocument()
+    expect(await within(table).findByText('common.filler00')).toBeInTheDocument()
     expect(secondPageAsked()).toBe(false)
 
     // German, ascending: «Betrieb» (second page) before «Text 0» — so the
