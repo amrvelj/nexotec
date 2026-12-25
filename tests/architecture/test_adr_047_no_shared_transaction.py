@@ -471,6 +471,7 @@ _READS = {
     # Builds a PDF from content Sales supplies; persists nothing.
     "app.platform.public.render_document",
     "app.platform.public.render_standard_text",  # KAN-208: resolves and renders a text, writes nothing
+    "app.platform.public.list_standard_text_choices",  # KAN-1329: lists and renders a slot's texts, writes nothing
     # KAN-217 PR-5: the send's reads — the registry (in-process), Contacts'
     # recipient and verdict, integration's refusals before anything is written.
     "app.platform.public.get_message_type",

@@ -100,4 +100,22 @@ describe('SalesVersionsSection (FR-S-13)', () => {
     expect(screen.getByTestId('compare-grossPrice').dataset.differs).toBe('false')
     expect(screen.getByText(t('salesDocuments.versions.linesNote'))).toBeInTheDocument()
   })
+  it('compares a contract version’s legal texts, and none on a version written before them (KAN-1329)', async () => {
+    const user = userEvent.setup()
+    const worded = { ...version(2, '34000.00'), terms: { warranty: { code: 'w', language: 'de', text: 'Ohne Garantie.' } } }
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [worded, { ...version(1, '34000.00'), terms: null }] }) },
+    ])
+    const now = [{ slot: 'warranty' as const, code: 'w12', text: 'Zwölf Monate.', chosenCode: 'w12', chosenUnavailable: false, choices: [] }]
+    renderWithProviders(<SalesVersionsSection ownerType="contract" ownerId="k1" current={CURRENT} currentTerms={now} />)
+
+    await user.click(within(await screen.findByTestId('sales-version-2')).getByRole('button', { name: t('salesDocuments.versions.compare') }))
+    const row = await screen.findByTestId('compare-warranty')
+    expect(row).toHaveTextContent('Ohne Garantie.')
+    expect(row).toHaveTextContent('Zwölf Monate.')
+    expect(row.dataset.differs).toBe('true')
+
+    await user.click(within(screen.getByTestId('sales-version-1')).getByRole('button', { name: t('salesDocuments.versions.compare'), hidden: true }))
+    expect(screen.queryByTestId('compare-warranty')).toBeNull()
+  })
 })

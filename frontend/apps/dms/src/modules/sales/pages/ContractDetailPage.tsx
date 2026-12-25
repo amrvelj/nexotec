@@ -27,6 +27,8 @@ import { SalesDocumentsSection } from '../components/SalesDocumentsSection'
 import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { HandoverSection } from '../components/contract-detail/HandoverSection'
+import { ContractTermsSection } from '../components/contract-detail/ContractTermsSection'
+import { contractTermsBlocked, useContractTerms } from '../components/contract-detail/useContractTerms'
 import { ConfirmContractDialog, type ConfirmContractBody } from '../components/contract-detail/ConfirmContractDialog'
 import { DealOwnerSelect } from '../components/deal-workspace/DealOwnerSelect'
 import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingContainer'
@@ -109,6 +111,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     enabled: Boolean(id),
   })
 
+  // KAN-1329 — the legal texts: what would print now, or what was signed.
+  const termsQuery = useContractTerms(id, contractQuery.data)
+
   // KAN-101 — the trade-in figure is marked manual where it is (ADR-048).
   const tradeInValuationId = contractQuery.data?.tradeInValuationId ?? null
   const tradeInValuationQuery = useQuery({
@@ -147,6 +152,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       if (details.reason === 'contract_not_pending') return t('apiRefusal.reasons.contract_not_pending')
       if (details.reason === 'contract_priced_without_inputs') return t('apiRefusal.reasons.contract_priced_without_inputs')
     }
+    if (err instanceof ApiError && err.details?.reason === 'contract_text_unknown') {
+      return t('apiRefusal.reasons.contract_text_unknown')
+    }
     // KAN-656: the buyer chosen was merged into another; the contact
     // container offers the survivor.
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'contact_merged') {
@@ -175,6 +183,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // — the localised sentence is built here, and an unknown 409 falls back
   // to the localised generic, never the backend string.
   const confirmRefusalMessage = (err: unknown): string => {
+    // KAN-1329: a legal text without a value for one of its placeholders (422) names the placeholder.
+    if (err instanceof ApiError && err.details?.reason === 'standard_text_placeholder_unresolved') {
+      return apiRefusalText(t, err, 'contractDetail.errors.confirmRefused.generic')
+    }
     if (!(err instanceof ApiError) || err.status !== 409) {
       return t('contractDetail.errors.confirmRefused.generic')
     }
@@ -204,6 +216,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         return t('apiRefusal.reasons.credit_block', {
           reason: String(details.creditBlockReason ?? '—'),
         })
+      case 'contract_text_unavailable':
+        void termsQuery.refetch()
+        return t('apiRefusal.reasons.contract_text_unavailable')
       case 'bad_status':
         return t('apiRefusal.reasons.bad_status')
       default:
@@ -318,6 +333,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // only its buyer can still be picked, when it has none (KAN-315).
   const pricedWithoutInputs = contract.vehicleSnapshotFrozenAt == null && contract.grossPrice != null
   const isSaving = pricingUnsaved || leasingUnsaved || saves.pending > 0
+  // KAN-1329 — the server refuses to sign a contract one of whose texts cannot print.
+  const termsBlocked = isPending && contractTermsBlocked(termsQuery.data)
   const confirmDisabledReason = !isPending
     ? t('contractDetail.actions.confirmDisabledReason')
     : hasNoBuyer
@@ -330,7 +347,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
           : isSaving
             ? t('contractDetail.actions.confirmDisabledReasonSaving')
-            : undefined
+            : termsBlocked
+              ? t('contractDetail.terms.confirmBlocked')
+              : undefined
 
   // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»
   // (ADR-061: one primary action); the server's gates are mirrored so the
@@ -478,7 +497,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           onClick: runPrimaryAction,
           disabled: isConfirmed
             ? requestInvoiceDisabledReason !== undefined
-            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving,
+            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving || termsBlocked,
           disabledReason: isConfirmed ? requestInvoiceDisabledReason : confirmDisabledReason,
         }}
         overflowActions={overflowActions}
@@ -576,13 +595,17 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <DealLeasingContainer deal={contract} patch={patchContract} readOnly />
       )}
 
+      {/* KAN-1329 (FR-S-15): the warranty and payment line the seller picks, with the two fixed
+          texts, also on a contract priced without inputs; afterwards the words that were signed. */}
+      <ContractTermsSection query={termsQuery} isPending={isPending} canWrite={canWriteContracts} onPick={patchContract} />
+
       {/* KAN-1375 (HO-01, H-11): the region «Übergabe» of a signed contract, a section of its own. */}
       {(contract.status === 'confirmed' || contract.status === 'invoiced') && (
         <HandoverSection contractId={id} canWrite={canWriteContracts} />
       )}
 
       <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} />
-      <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} />
+      <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} currentTerms={termsQuery.data?.terms} />
 
       <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
       <RequestInvoiceDialog opened={invoiceDialogOpen} onClose={() => setInvoiceDialogOpen(false)} onRequest={requestInvoice} />

@@ -90,6 +90,24 @@
     "saved": "Salvato.",
     "loadFailed": "Non è stato possibile caricare la data di consegna."
   },
+  "terms": {
+    "title": "Testi del contratto",
+    "hint": "Questi testi figurano sul contratto di vendita, sopra le firme. Scelga la garanzia e il pagamento; la riserva di proprietà e le condizioni generali vengono sempre stampate.",
+    "signedHint": "Il contratto è stato firmato con questo testo.",
+    "sample": "Modello — da verificare",
+    "sampleHint": "Modelli di Nexotec, non una consulenza legale. Inserisca il testo della sua azienda in Amministrazione › Testi standard.",
+    "none": "Nessun testo disponibile; il contratto non stampa nulla qui.",
+    "noValue": "Questo testo contiene un segnaposto senza valore per questo contratto e non può essere stampato.",
+    "unavailable": "Il testo scelto non è più nell'elenco dell'azienda. Ne scelga un altro.",
+    "loadFailed": "Non è stato possibile caricare i testi del contratto.",
+    "confirmBlocked": "Un testo del contratto non può essere stampato. Verifichi i testi del contratto.",
+    "slot": {
+      "warranty": "Garanzia",
+      "payment": "Pagamento",
+      "title_retention": "Riserva di proprietà",
+      "general_terms": "Condizioni generali (CG)"
+    }
+  },
   "confirmDialog": {
     "title": "Confermare il contratto?",
     "what": "Con la conferma il contratto è considerato firmato dall’acquirente: viene congelato e il veicolo gli viene riservato. In seguito non può più essere modificato.",

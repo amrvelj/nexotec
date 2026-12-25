@@ -90,6 +90,24 @@
     "saved": "Enregistré.",
     "loadFailed": "La date de remise n'a pas pu être chargée."
   },
+  "terms": {
+    "title": "Textes du contrat",
+    "hint": "Ces textes figurent sur le contrat de vente, au-dessus des signatures. Choisissez la garantie et le paiement ; la réserve de propriété et les conditions générales sont toujours imprimées.",
+    "signedHint": "Le contrat a été signé avec ce texte.",
+    "sample": "Modèle — à vérifier",
+    "sampleHint": "Modèles de Nexotec, pas un conseil juridique. Saisissez le texte propre à votre entreprise sous Administration › Textes standard.",
+    "none": "Aucun texte disponible ; le contrat n'imprime rien ici.",
+    "noValue": "Ce texte contient un espace réservé sans valeur pour ce contrat et ne peut pas être imprimé.",
+    "unavailable": "Le texte choisi ne figure plus dans la liste de l'entreprise. Choisissez-en un autre.",
+    "loadFailed": "Les textes du contrat n'ont pas pu être chargés.",
+    "confirmBlocked": "Un texte du contrat ne peut pas être imprimé. Vérifiez les textes du contrat.",
+    "slot": {
+      "warranty": "Garantie",
+      "payment": "Paiement",
+      "title_retention": "Réserve de propriété",
+      "general_terms": "Conditions générales (CG)"
+    }
+  },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",
     "what": "Une fois confirmé, le contrat est considéré comme signé par l'acheteur : il est figé et le véhicule lui est réservé. Il ne peut plus être modifié ensuite.",

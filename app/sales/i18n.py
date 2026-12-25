@@ -53,6 +53,11 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Käufer",
         "signature.placeAndDate": "Ort, Datum",
+        # KAN-1329: the headings of the contract's legal texts.
+        "terms.warranty": "Garantie",
+        "terms.payment": "Zahlung",
+        "terms.title_retention": "Eigentumsvorbehalt",
+        "terms.general_terms": "Allgemeine Geschäftsbedingungen (AGB)",
         "handover.date": "Übergabe am",
         "handover.dateTime": "{date}, {time} Uhr",
         "handover.tentative": "{value} (voraussichtlich)",
@@ -105,6 +110,11 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Acheteur",
         "signature.placeAndDate": "Lieu, date",
+        # KAN-1329: the headings of the contract's legal texts.
+        "terms.warranty": "Garantie",
+        "terms.payment": "Paiement",
+        "terms.title_retention": "Réserve de propriété",
+        "terms.general_terms": "Conditions générales (CG)",
         "handover.date": "Remise le",
         "handover.dateTime": "{date}, {time}",
         "handover.tentative": "{value} (provisoire)",
@@ -155,6 +165,11 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Acquirente",
         "signature.placeAndDate": "Luogo, data",
+        # KAN-1329: the headings of the contract's legal texts.
+        "terms.warranty": "Garanzia",
+        "terms.payment": "Pagamento",
+        "terms.title_retention": "Riserva di proprietà",
+        "terms.general_terms": "Condizioni generali (CG)",
         "handover.date": "Consegna il",
         "handover.dateTime": "{date}, ore {time}",
         "handover.tentative": "{value} (provvisoria)",
@@ -205,6 +220,11 @@ _STRINGS: dict[SwissLanguage, DocumentStrings] = {
         # KAN-206: the signature lines' labels (Q2 A).
         "signature.buyer": "Buyer",
         "signature.placeAndDate": "Place, date",
+        # KAN-1329: the headings of the contract's legal texts.
+        "terms.warranty": "Warranty",
+        "terms.payment": "Payment",
+        "terms.title_retention": "Reservation of ownership",
+        "terms.general_terms": "General terms and conditions",
         "handover.date": "Handover on",
         "handover.dateTime": "{date}, {time}",
         "handover.tentative": "{value} (provisional)",

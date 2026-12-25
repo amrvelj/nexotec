@@ -90,6 +90,24 @@
     "saved": "Saved.",
     "loadFailed": "The handover date could not be loaded."
   },
+  "terms": {
+    "title": "Contract texts",
+    "hint": "These texts are printed on the purchase contract above the signatures. Choose the warranty and the payment; the reservation of ownership and the general terms are always printed.",
+    "signedHint": "The contract was signed with this wording.",
+    "sample": "Template — please review",
+    "sampleHint": "Templates from Nexotec, not legal advice. Enter your business's own wording under Administration › Standard texts.",
+    "none": "No text available; the contract prints nothing here.",
+    "noValue": "This text contains a placeholder that has no value for this contract and cannot be printed.",
+    "unavailable": "The chosen text is no longer in the business's list. Choose another one.",
+    "loadFailed": "The contract texts could not be loaded.",
+    "confirmBlocked": "A contract text cannot be printed. Check the contract texts.",
+    "slot": {
+      "warranty": "Warranty",
+      "payment": "Payment",
+      "title_retention": "Reservation of ownership",
+      "general_terms": "General terms and conditions"
+    }
+  },
   "confirmDialog": {
     "title": "Confirm the contract?",
     "what": "Once confirmed, the contract counts as signed by the buyer: it is frozen and the car is reserved for them. It can no longer be edited afterwards.",

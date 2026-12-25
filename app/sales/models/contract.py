@@ -200,6 +200,23 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     leasing_term_months: Mapped[int | None] = mapped_column(Integer, nullable=True)
     leasing_km_per_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
+    # KAN-1329 (Anto, 2026-12-22, option A; ADR-NEW-1329a): the warranty and the payment line the
+    # seller picked for the Kaufvertrag, by the code of the Betrieb's standard text; null prints
+    # the Betrieb's default line. Editable while pending. The wording signed is the confirmed
+    # version's (`SalesContractVersion.terms`), never read from the library again.
+    warranty_text_code: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+        info=IDENTIFIER_TEXT,
+        comment="Owned by the platform context (StandardText.code). No DB-level FK.",
+    )
+    payment_text_code: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+        info=IDENTIFIER_TEXT,
+        comment="Owned by the platform context (StandardText.code). No DB-level FK.",
+    )
+
     # WP-8 PR-6 (ADR-047, Pattern B) — set by confirm_contract's own
     # reserve_for_contract() call; opaque, matches app.inventory's own
     # StockItem.active_reservation_id shape (no DB FK, cross-context id).

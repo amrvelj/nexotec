@@ -497,3 +497,32 @@ def test_a_boxed_block_never_breaks_across_two_pages(db_session):
         assert first == last, f"{paragraphs} paragraphs"
         moved += first > 0
     assert 0 < moved
+
+
+def test_the_signatures_never_stand_on_a_page_without_contract_text(db_session):
+    """KAN-1329 slice B: what both sides sign stands above their signatures — the end of the last
+    legal text goes along onto the signatures' page, one line or a long AGB alike, and a heading
+    never stays behind without its text."""
+
+    dealership = _make_dealership(db_session)
+    signed_later = 0
+    for lines in (1, 3, *range(14, 60, 3)):
+        content = _content(
+            blocks=[
+                ParagraphBlock(heading="Zahlung", text="Bei Übergabe."),
+                *[ParagraphBlock(text=f"Zeile {n}") for n in range(8)],
+                ParagraphBlock(heading="Bedingungen", text="\n".join(f"Ziffer-{n}" for n in range(1, lines + 1))),
+                SignatureBlock(labels=["Ort, Datum", "Ort, Datum"]),
+                SignatureBlock(labels=["Käufer", "Verkäufer"]),
+            ]
+        )
+        html_out = compose_document_html(
+            db_session, dealership_id=dealership.id, correspondence_language=SwissLanguage.DE, content=content
+        )
+        pages = [_page_text(page) for page in layout_document(html_out).pages]
+        (signed,) = [n for n, text in enumerate(pages) if "Verkäufer" in text]
+        assert f"Ziffer-{lines}" in pages[signed], f"{lines} lines"
+        (headed,) = [n for n, text in enumerate(pages) if "Bedingungen" in text]
+        assert "Ziffer-1 " in pages[headed] + " ", f"{lines} lines"
+        signed_later += signed > 0
+    assert 0 < signed_later

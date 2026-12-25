@@ -26,7 +26,7 @@ from app.sales.models.contract import FinancingKind
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.schemas.line_item import LineItemAccessoryInput, LineItemFactoryOptionPatch, LineItemsReplaceRequest
 from app.sales.schemas.offer import OfferUpdate
-from app.sales.services import document as document_service
+from app.sales.services import document_basics
 from app.sales.services.contract import confirm_contract, create_contract
 from app.sales.services.document import (
     build_contract_content,
@@ -405,7 +405,7 @@ def test_a_stock_car_adds_its_configurations_options_once(db_session):
 
 def test_the_day_is_the_swiss_one_written_the_swiss_way(monkeypatch):
     monkeypatch.setattr(
-        document_service, "today_in_session_zone", lambda: (dt.date(2026, 12, 22), relative_dates.today_in_session_zone()[1])
+        document_basics, "today_in_session_zone", lambda: (dt.date(2026, 12, 22), relative_dates.today_in_session_zone()[1])
     )
     for content in (
         build_offer_content(_bare_offer(), language=DE, vat_rate=None),

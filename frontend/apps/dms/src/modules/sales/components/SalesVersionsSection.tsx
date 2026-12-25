@@ -4,7 +4,7 @@ import { Button, Group, Loader, Modal, Stack, Table, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../../../api/client'
 import { formatCurrencyChf, formatDateTime, formatNumber } from '../../../utils/format'
-import type { SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
+import type { SalesContractTermRead, SalesDocumentOwnerType, SalesVersionPage, SalesVersionRead } from '../../../api/types'
 
 /** What the current offer or contract says now, for the side-by-side view (the same keys a version keeps). */
 export interface SalesVersionCurrent {
@@ -30,6 +30,8 @@ export interface SalesVersionsSectionProps {
   ownerType: SalesDocumentOwnerType
   ownerId: string
   current: SalesVersionCurrent
+  /** KAN-1329 — a contract's legal texts as they read now; the version's own are its `terms`. */
+  currentTerms?: SalesContractTermRead[]
 }
 
 type Row = { key: string; label: string; then: string; now: string }
@@ -59,7 +61,7 @@ function snapshotVehicle(snapshot: Record<string, unknown> | null | undefined): 
  * read-only beside the offer or contract as it is now; a figure that differs is marked.
  * Every version is the server's, never worked out here.
  */
-export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersionsSectionProps) {
+export function SalesVersionsSection({ ownerType, ownerId, current, currentTerms }: SalesVersionsSectionProps) {
   const { t } = useTranslation()
   const [compared, setCompared] = useState<SalesVersionRead | null>(null)
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
@@ -72,6 +74,16 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
   const rows = (version: SalesVersionRead): Row[] => {
     const pricing = version.pricing as Record<string, unknown>
     const tradeIn = (version.tradeIn ?? null) as Record<string, unknown> | null
+    // A version written before the contract held legal texts has none to compare.
+    const terms = version.terms as Record<string, { text?: string }> | null | undefined
+    const termRows: Row[] = terms
+      ? (['warranty', 'payment', 'title_retention', 'general_terms'] as const).map((slot) => ({
+          key: slot,
+          label: t(`contractDetail.terms.slot.${slot}`),
+          then: text(terms[slot]?.text),
+          now: text(currentTerms?.find((term) => term.slot === slot)?.text),
+        }))
+      : []
     return [
       { key: 'vehicle', label: t('salesDocuments.versions.fields.vehicle'), then: snapshotVehicle(version.vehicleSnapshot as Record<string, unknown> | null), now: text(current.vehicleLabel) },
       { key: 'basePrice', label: t('salesDocuments.versions.fields.basePrice'), then: money(pricing.basePrice), now: money(current.basePrice) },
@@ -87,6 +99,7 @@ export function SalesVersionsSection({ ownerType, ownerId, current }: SalesVersi
       { key: 'leasingDownPayment', label: t('salesDocuments.versions.fields.leasingDownPayment'), then: money(pricing.leasingDownPayment), now: money(current.leasingDownPayment) },
       { key: 'leasingTermMonths', label: t('salesDocuments.versions.fields.leasingTermMonths'), then: count(pricing.leasingTermMonths), now: count(current.leasingTermMonths) },
       { key: 'leasingKmPerYear', label: t('salesDocuments.versions.fields.leasingKmPerYear'), then: count(pricing.leasingKmPerYear), now: count(current.leasingKmPerYear) },
+      ...(currentTerms ? termRows : []),
     ]
   }
 

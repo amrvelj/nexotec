@@ -42,6 +42,9 @@ class VersionRead(CamelModel):
     vehicle_snapshot: Annotated[dict[str, Any] | None, _SNAPSHOT_FIGURES]
     pricing: Annotated[dict[str, Any], _PRICING_FIGURES]
     trade_in: Annotated[dict[str, Any] | None, _TRADE_IN_FIGURES]
+    # KAN-1329: a contract version's legal texts, `{slot: {code, language, text}}`; null on an
+    # offer's version and on one written before them.
+    terms: dict[str, Any] | None = None
     created_at: dt.datetime
     created_by: uuid.UUID | None
     created_by_label: str | None

@@ -45,6 +45,11 @@ completed when an unsigned deal is printed; an older snapshot prints what it
 holds — name the buyer at his domicile address (D-20), and carry the trade-in
 car and the leasing figures alike. The day printed is the Swiss one.
 
+KAN-1329 (ADR-NEW-1329a): the contract also prints its four legal texts above
+the signatures — the warranty and payment line the seller picked, the
+reservation of ownership and the general terms (`services/contract_terms.py`);
+a signed contract prints the words it was signed with.
+
 ADR-057: exactly one VAT line, computed at the dealership's own
 dealer_settings.vat_rate — never a second source of truth, never a net
 price, never a rate breakdown across multiple lines.
@@ -65,7 +70,6 @@ from app.core.base import utcnow
 from app.core.errors import ConflictError, NotFoundError
 from app.core.i18n import SwissLanguage, format_currency_chf, format_date_ch, format_number_ch
 from app.core.money import included_vat
-from app.core.relative_dates import today_in_session_zone
 from app.platform.public import (
     Addressee,
     ContentDefinition,
@@ -82,7 +86,6 @@ from app.platform.public import (
     StandardTextAppliesTo,
     StandardTextCategory,
     StandardTextSlot,
-    get_dealership_default_correspondence_language,
     get_dealership_or_404,
     get_primary_location_id,
     get_reference_value_label,
@@ -99,8 +102,10 @@ from app.sales.models.version import VersionKind
 from app.sales.services.car_facts import bring_car_facts_up_to_date
 from app.sales.services.contract_completeness import require_complete
 from app.sales.services.contract_handover import handover_of
+from app.sales.services.contract_terms import FrozenTerms, contract_text_values, printed_terms, terms_of
 from app.sales.services.deal_editing import financing_of
 from app.sales.services.deal_projection import upsert_deal_projection
+from app.sales.services.document_basics import document_language, printed_day
 from app.sales.services.priced_deal import (
     PricedDeal,
     line_item_owner_clause,
@@ -108,25 +113,6 @@ from app.sales.services.priced_deal import (
     vehicle_condition,
 )
 from app.sales.services.versions import record_contract_version, record_offer_version
-
-
-def _document_language(db: Session, *, tenant_id: uuid.UUID, contact_language: str | None) -> SwissLanguage:
-    """The language a document is printed in: the contact's correspondence
-    language, else the Betrieb's own default for contacts (KAN-104 item 5,
-    Anto 2026-11-03, decision 3 A; Contacts FR-13) — never a silent German."""
-
-    if contact_language:
-        return SwissLanguage(contact_language)
-    return get_dealership_default_correspondence_language(db, tenant_id)
-
-
-def _today() -> str:
-    """The day a document is generated, as a Swiss reader writes it: the
-    calendar day in Switzerland, never the UTC one (yesterday until 01:00 or
-    02:00)."""
-
-    return format_date_ch(today_in_session_zone()[0])
-
 
 _CONDITIONS = frozenset({"new", "used", "demo", "tagesz"})
 
@@ -335,7 +321,7 @@ def build_offer_content(
     intro_blocks = [ParagraphBlock(text=intro)] if intro else []
     return ContentDefinition(
         title=t(language, "offer.title", number=offer.offer_number),
-        metadata=[KeyValueRow(label=t(language, "date"), value=_today())],
+        metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
         addressee=Addressee(lines=[offer.contact_label or "—", *address]),
         footer_text=footer,
         blocks=[
@@ -379,17 +365,20 @@ def build_contract_content(
     address: Sequence[str] = (),
     footer: str | None = None,
     handover: SalesContractHandover | None = None,
+    terms: FrozenTerms | None = None,
 ) -> ContentDefinition:
     """See build_offer_content's own docstring — same explicit-language,
     explicit-rate posture. `footer` is the contract's footer standard text,
     already rendered (KAN-208, `contract_footer`); None prints none.
     `handover` is the contract's agreed handover (KAN-1375), read by the
     caller: its day prints under the price when one is set (KAN-1563).
+    `terms` are the contract's legal texts, already rendered or signed
+    (`contract_terms.terms_of`); a place without a text prints nothing.
     """
 
     return ContentDefinition(
         title=t(language, "contract.title", number=contract.contract_number),
-        metadata=[KeyValueRow(label=t(language, "date"), value=_today())],
+        metadata=[KeyValueRow(label=t(language, "date"), value=printed_day())],
         addressee=Addressee(lines=[contract.contact_label or "—", *address]),
         footer_text=footer,
         blocks=[
@@ -412,6 +401,11 @@ def build_contract_content(
             *_trade_in_blocks(contract, language=language),
             *_leasing_blocks(contract, language=language),
             *_handover_blocks(handover, language=language),
+            # KAN-1329 (Anto, 2026-12-22, A): what both sides sign stands above their signatures.
+            *(
+                ParagraphBlock(heading=t(language, f"terms.{slot.value}"), text=text)
+                for slot, text in printed_terms(terms or {})
+            ),
             # KAN-1563 (Anto, 24.12.2026, A): the real day of a signature on paper is
             # written on the paper — a blank «Ort, Datum» line above each signature.
             SignatureBlock(labels=[t(language, "signature.placeAndDate"), t(language, "signature.placeAndDate")]),
@@ -605,7 +599,7 @@ def offer_placeholder_values(offer: SalesOffer) -> dict[str, str | None]:
 
     return {
         Placeholder.DOCUMENT_NUMBER.value: offer.offer_number,
-        Placeholder.DOCUMENT_DATE.value: _today(),
+        Placeholder.DOCUMENT_DATE.value: printed_day(),
         Placeholder.VEHICLE_MAKE_MODEL.value: offer.vehicle_label,
         Placeholder.USER_FULL_NAME.value: offer.owner_label,
     }
@@ -634,8 +628,7 @@ def offer_standard_texts(db: Session, *, offer: SalesOffer, language: SwissLangu
 def contract_footer(db: Session, *, contract: SalesContract, language: SwissLanguage) -> str | None:
     """The contract's footer (`contract` / `footer`), through platform's
     resolver — the footer the contract printed from the document template
-    before KAN-208 is the Betrieb's default footer text since then. The same
-    facts the offer supplies, the contract's own."""
+    before KAN-208 is the Betrieb's default footer text since then."""
 
     rendered = render_standard_text(
         db,
@@ -644,12 +637,7 @@ def contract_footer(db: Session, *, contract: SalesContract, language: SwissLang
         applies_to=StandardTextAppliesTo.CONTRACT,
         slot=StandardTextSlot.FOOTER,
         language=language,
-        values={
-            Placeholder.DOCUMENT_NUMBER.value: contract.contract_number,
-            Placeholder.DOCUMENT_DATE.value: _today(),
-            Placeholder.VEHICLE_MAKE_MODEL.value: contract.vehicle_label,
-            Placeholder.USER_FULL_NAME.value: contract.owner_label,
-        },
+        values=contract_text_values(contract),
     )
     return rendered.text if rendered is not None else None
 
@@ -676,7 +664,7 @@ def generate_offer_document(db: Session, *, offer: SalesOffer, actor_id: uuid.UU
             f"Offer {offer.offer_number} is cancelled; no document can be generated from it.",
             details={"reason": "offer_cancelled", "offerNumber": offer.offer_number},
         )
-    language = _document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
+    language = document_language(db, tenant_id=offer.tenant_id, contact_language=offer.contact_language)
     dealership = get_dealership_or_404(db, offer.tenant_id)
     # An offer is never signed: every print names the car as it is known now (KAN-1329).
     bring_car_facts_up_to_date(db, deal=offer)
@@ -728,11 +716,12 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     # KAN-67 — a contract with no vehicle or no price is refused by reason,
     # never rendered as an empty document; the same rule confirmation uses.
     require_complete(contract, action="printed")
-    language = _document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
+    language = document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
     dealership = get_dealership_or_404(db, contract.tenant_id)
     if contract.status == ContractStatus.PENDING:
         bring_car_facts_up_to_date(db, deal=contract)  # KAN-1329; a signed contract stays as signed
     footer = contract_footer(db, contract=contract, language=language)
+    terms = terms_of(db, contract)
     content = build_contract_content(
         contract,
         language=language,
@@ -742,6 +731,7 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
         address=_buyer_address(db, deal=contract, group_id=dealership.dealer_group_id, language=language),
         footer=footer,
         handover=handover_of(db, contract),
+        terms=terms,
     )
     document = SalesDocument(
         tenant_id=contract.tenant_id,
@@ -760,7 +750,7 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     db.flush()
     # FR-S-13 (KAN-928 PR-3): a version is written on generation, in the document's transaction.
     record_contract_version(
-        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id
+        db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id, terms=terms
     )
     upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
     db.commit()

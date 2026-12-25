@@ -90,6 +90,24 @@
     "saved": "Gespeichert.",
     "loadFailed": "Der Übergabetermin konnte nicht geladen werden."
   },
+  "terms": {
+    "title": "Vertragstexte",
+    "hint": "Diese Texte stehen auf dem Kaufvertrag über den Unterschriften. Wählen Sie Garantie und Zahlung; Eigentumsvorbehalt und AGB werden immer gedruckt.",
+    "signedHint": "Mit diesem Wortlaut wurde der Vertrag unterzeichnet.",
+    "sample": "Vorlage — bitte prüfen",
+    "sampleHint": "Vorlagen von Nexotec, keine Rechtsberatung. Den eigenen Wortlaut Ihres Betriebs erfassen Sie unter Verwaltung › Standardtexte.",
+    "none": "Kein Text vorhanden; der Vertrag druckt hier nichts.",
+    "noValue": "Dieser Text enthält einen Platzhalter, der für diesen Vertrag keinen Wert hat, und kann nicht gedruckt werden.",
+    "unavailable": "Der gewählte Text steht nicht mehr in der Liste des Betriebs. Wählen Sie einen anderen.",
+    "loadFailed": "Die Vertragstexte konnten nicht geladen werden.",
+    "confirmBlocked": "Ein Vertragstext kann nicht gedruckt werden. Prüfen Sie die Vertragstexte.",
+    "slot": {
+      "warranty": "Garantie",
+      "payment": "Zahlung",
+      "title_retention": "Eigentumsvorbehalt",
+      "general_terms": "Allgemeine Geschäftsbedingungen (AGB)"
+    }
+  },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",
     "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren und das Fahrzeug für ihn reserviert. Danach lässt er sich nicht mehr bearbeiten.",

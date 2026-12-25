@@ -6524,6 +6524,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contract Terms
+         * @description KAN-1329 (FR-S-15): the contract's legal texts — while it is pending the Betrieb's lists
+         *     and what would print now, afterwards the words it was signed with.
+         */
+        get: operations["get_contract_terms_v1_sales_contracts__contract_id__terms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/trade-in": {
         parameters: {
             query?: never;
@@ -12439,6 +12460,8 @@ export interface components {
             ownerUserId?: string | null;
             /** Payable */
             payable: string | null;
+            /** Paymenttextcode */
+            paymentTextCode?: string | null;
             /** Reservationid */
             reservationId: string | null;
             /** Signedat */
@@ -12483,12 +12506,59 @@ export interface components {
             vehicleSource: string | null;
             /** Version */
             version: number;
+            /** Warrantytextcode */
+            warrantyTextCode?: string | null;
         };
         /**
          * ContractStatus
          * @enum {string}
          */
         ContractStatus: "pending" | "confirmed" | "cancelled" | "invoiced";
+        /**
+         * ContractTermChoiceRead
+         * @description One text of the Betrieb's list, as it would print on this contract.
+         */
+        ContractTermChoiceRead: {
+            /** Code */
+            code: string;
+            /** Isdefault */
+            isDefault: boolean;
+            /** Issample */
+            isSample: boolean;
+            /** Text */
+            text: string | null;
+            /** Titles */
+            titles: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * ContractTermRead
+         * @description One of the contract's legal texts (KAN-1329, FR-S-15), in the order they print.
+         */
+        ContractTermRead: {
+            /** Choices */
+            choices: components["schemas"]["ContractTermChoiceRead"][];
+            /** Chosencode */
+            chosenCode: string | null;
+            /** Chosenunavailable */
+            chosenUnavailable: boolean;
+            /** Code */
+            code: string | null;
+            slot: components["schemas"]["StandardTextSlot"];
+            /** Text */
+            text: string | null;
+        };
+        /** ContractTermsRead */
+        ContractTermsRead: {
+            /**
+             * Contractid
+             * Format: uuid
+             */
+            contractId: string;
+            /** Terms */
+            terms: components["schemas"]["ContractTermRead"][];
+        };
         /**
          * ContractUpdate
          * @description KAN-67 (ADR-083) — completes or adjusts a PENDING contract: its
@@ -12529,12 +12599,16 @@ export interface components {
             manualVehicleCondition?: string | null;
             /** Owneruserid */
             ownerUserId?: string | null;
+            /** Paymenttextcode */
+            paymentTextCode?: string | null;
             /** Stockitemid */
             stockItemId?: string | null;
             /** Vehiclelabel */
             vehicleLabel?: string | null;
             /** Vehiclesource */
             vehicleSource?: ("stock" | "manual") | null;
+            /** Warrantytextcode */
+            warrantyTextCode?: string | null;
         };
         /**
          * ContrastCheckRead
@@ -20793,7 +20867,7 @@ export interface components {
          * @description Where on the document or message the text sits (PRD).
          * @enum {string}
          */
-        StandardTextSlot: "header" | "intro" | "body" | "footer" | "terms" | "closing";
+        StandardTextSlot: "header" | "intro" | "body" | "footer" | "terms" | "closing" | "warranty" | "payment" | "title_retention" | "general_terms";
         /**
          * StandardTextSource
          * @enum {string}
@@ -23808,6 +23882,10 @@ export interface components {
             pricing: {
                 [key: string]: unknown;
             };
+            /** Terms */
+            terms?: {
+                [key: string]: unknown;
+            } | null;
             /** Tradein */
             tradeIn: {
                 [key: string]: unknown;
@@ -40549,6 +40627,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contract_terms_v1_sales_contracts__contract_id__terms_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractTermsRead"];
                 };
             };
             /** @description Validation Error */
