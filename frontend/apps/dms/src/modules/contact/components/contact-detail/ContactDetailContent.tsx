@@ -1,7 +1,7 @@
 // The Contact 360 content (ADR-059's prop-driven entry point), out of
 // pages/ContactDetailPage.tsx so other screens render it without importing a
 // page (ADR-161 amendment, KAN-636 step 2a: a module's door never names a page).
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Loader, User } from 'lucide-react'
@@ -475,6 +475,18 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
     [t, vehiclesQuery.data, salesEntitled, offersQuery.data, contractsQuery.data, dealRows.length, historyQuery.data, externalIdsQuery.data]
   )
 
+  // KAN-1331: an overlay opens on the contact's first field. Its fields are values at rest, no
+  // inputs, so the layer's own rule (KAN-946) found the first input further down, «Rollen», and
+  // nothing while the contact was loading. A focus already inside the overlay is left alone.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const shown = contact !== undefined
+  useEffect(() => {
+    if (!embedded || !shown) return
+    const layer = contentRef.current?.closest('[role="dialog"]')
+    if (!layer || layer.contains(document.activeElement)) return
+    contentRef.current?.querySelector<HTMLElement>('[data-inline-editable]')?.focus({ preventScroll: true })
+  }, [embedded, shown])
+
   if (contactQuery.isLoading) return <Loader />
   if (contactQuery.isError || !contact) {
     return (
@@ -516,7 +528,7 @@ export function ContactDetailContent({ contactId: id, embedded = false }: Contac
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+    <div ref={contentRef} style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <DetailHeader
         labels={{ moreActions: t('common.moreActions') }}
         entityMark={contact.contactType === 'business' ? <Building2 size={24} /> : <User size={24} />}

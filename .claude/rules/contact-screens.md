@@ -54,6 +54,6 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   automatic Typ, Sprache, Status, Betreuer, Tags, Geändert; what were chips (type, role) are filters on their columns; the
   search and Export / Print of ticked rows (D-25) as before.
 - **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer and the
-  workshop order's parties (`aftersales/components/ContactChooseDialog.tsx`): number, name, postal code and locality
-  per row; «Keine Treffer» only once a search answered; its create path opens the Contacts module's own
+  workshop order's parties (`aftersales/components/ContactChooseDialog.tsx`): number, name, postal code, locality and
+  phone (as the list picks it) per row; «Keine Treffer» only once a search answered; its create path opens the Contacts module's own
   `ContactCreateDialog`. Never hand-build another picker over `GET /contacts`.
