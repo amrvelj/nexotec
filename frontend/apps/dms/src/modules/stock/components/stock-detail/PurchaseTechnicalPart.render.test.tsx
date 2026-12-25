@@ -62,7 +62,11 @@ describe('CarPurchaseInPlace — «Technische Angaben» (KAN-1265 PR 12b)', () =
     fireEvent.change(kmField(), { target: { value: '12.5' } })
     expect(document.body).toHaveTextContent(t('stockDetail.purchase.inPlace.open.odometerKmInvalid'))
     fireEvent.change(kmField(), { target: { value: "12'000'000" } })
-    expect(document.body).toHaveTextContent(t('stockDetail.purchase.inPlace.open.odometerKmTooHigh'))
+    expect(document.body).toHaveTextContent(t('stockDetail.purchase.inPlace.open.odometerKmTooHigh', { limit: "9'999'999 km" }))
+    expect(tile()).toHaveAttribute('data-part-state', 'open')
+    keysField().focus()
+    fireEvent.click(submitButton())
+    expect(kmField()).toHaveFocus()
     fireEvent.change(kmField(), { target: { value: "42'000" } })
     fireEvent.change(keysField(), { target: { value: '' } })
     // Pressed once already: the bar says it red, «Es fehlt noch: …».

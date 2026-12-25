@@ -328,6 +328,18 @@ def test_the_purchase_request_needs_the_km_and_the_keys():
     assert RecordPurchaseRequest.model_validate({**body, "odometerKm": 0, "keyCount": 0}).key_count == 0
 
 
+def test_the_km_takes_the_spas_one_mileage_bound():
+    """0 to 9'999'999 km, the bound the shared mileage field says («Höchstens …», `MAX_MILEAGE_KM`), so the field and
+    the booking never disagree (ADR-432, addendum (10)); the keys 0 to 20."""
+
+    body = {"supplierContactId": str(uuid.uuid4()), "supplierIsVatRegistered": False,
+            "purchasePrice": "1.00", "purchaseDate": "2026-12-20", "keyCount": 2}
+    assert RecordPurchaseRequest.model_validate({**body, "odometerKm": 9_999_999}).odometer_km == 9_999_999
+    for refused in ({"odometerKm": 10_000_000}, {"odometerKm": -1}, {"odometerKm": 0, "keyCount": 21}):
+        with pytest.raises(ValidationError):
+            RecordPurchaseRequest.model_validate({**body, **refused})
+
+
 def test_the_website_follows_the_booked_km(db_session):
     """A car not yet bought may be listed on the website (KAN-1264): the booking's km is restated there, as the
     PATCH's is — every write that changes the snapshot restates it."""

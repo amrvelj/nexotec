@@ -102,7 +102,7 @@
       "configuration": "conferma della configurazione",
       "odometerKm": "chilometraggio",
       "odometerKmInvalid": "chilometraggio solo in cifre",
-      "odometerKmTooHigh": "chilometraggio al massimo 9'999'999 km",
+      "odometerKmTooHigh": "chilometraggio al massimo {{limit}}",
       "keyCount": "numero di chiavi"
     },
     "configuration": {

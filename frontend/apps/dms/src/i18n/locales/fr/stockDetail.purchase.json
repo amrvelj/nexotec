@@ -102,7 +102,7 @@
       "configuration": "confirmation de la configuration",
       "odometerKm": "kilométrage",
       "odometerKmInvalid": "kilométrage en chiffres uniquement",
-      "odometerKmTooHigh": "kilométrage de 9'999'999 km au plus",
+      "odometerKmTooHigh": "kilométrage de {{limit}} au plus",
       "keyCount": "nombre de clés"
     },
     "configuration": {

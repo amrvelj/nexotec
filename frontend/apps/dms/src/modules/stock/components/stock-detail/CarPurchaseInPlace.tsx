@@ -8,7 +8,8 @@ import { api, ApiError } from '../../../../api/client'
 import type { ConfigurationRead, ContactPage, ContactRead } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
 import { needsSupplierRole, sellerRolesForType, supplierLabel, supplierVatPrefill } from './supplierContact'
-import { todayLocalIsoDate } from '../../../../utils/format'
+import { formatKilometres, todayLocalIsoDate } from '../../../../utils/format'
+import { MAX_MILEAGE_KM } from '../../../../shared/mileage'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { normalisedVin, normalisedVinOrChassisNumber, vinRefusalKey } from '../../../../utils/vin'
 import { priceReference } from '../../pricePlausibility'
@@ -332,12 +333,14 @@ export function CarPurchaseInPlace({
     p.additionalCosts === undefined ? null : 'additionalCosts',
     p.purchaseDate === undefined ? null : 'purchaseDate',
   ].filter((word): word is string => word !== null)
-  const openWords = open.map((word) => t(`stockDetail.purchase.inPlace.open.${word}`)).join(', ')
+  const openWords = open
+    .map((word) => t(`stockDetail.purchase.inPlace.open.${word}`, { limit: formatKilometres(MAX_MILEAGE_KM) }))
+    .join(', ')
   const goToFirstOpen = () => {
     missing.guard()
     // «gültige VIN» is the VIN field, «Einkaufspreis als Betrag über null» the price field, «Kilometerstand
     // nur in Ziffern» the km.
-    const field = open[0]?.replace(/Invalid$/, '')
+    const field = open[0]?.replace(/(Invalid|TooHigh)$/, '')
     const target = document.querySelector<HTMLElement>(`[data-purchase-field="${field}"]`)
     target?.scrollIntoView?.({ block: 'center' })
     ;(target?.querySelector<HTMLElement>('input, button') ?? target)?.focus()
@@ -487,7 +490,7 @@ export function CarPurchaseInPlace({
 
   // The three parts of the board as tiles.
   const CONFIGURATION_PART = ['vin', 'vinInvalid', 'configuration']
-  const TECHNICAL_PART: string[] = ['odometerKm', 'odometerKmInvalid', 'keyCount']
+  const TECHNICAL_PART: string[] = ['odometerKm', 'odometerKmInvalid', 'odometerKmTooHigh', 'keyCount']
   const configurationDone = !open.some((word) => CONFIGURATION_PART.includes(word))
   const technicalDone = !open.some((word) => TECHNICAL_PART.includes(word))
   const purchaseDone = !open.some((word) => !CONFIGURATION_PART.includes(word) && !TECHNICAL_PART.includes(word))

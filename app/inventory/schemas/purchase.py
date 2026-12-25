@@ -83,7 +83,9 @@ class RecordPurchaseRequest(CamelModel):
             "read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh)."
         ),
     )
-    key_count: int = Field(ge=0, le=20, description="KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20), required.")
+    key_count: int = Field(
+        ge=0, le=20, description="KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20), required."
+    )
     tyres: TakeOverTyres | None = Field(default=None, description="KAN-1265 PR 12: «Reifen dabei».")
     take_over_condition: str | None = Field(
         default=None,

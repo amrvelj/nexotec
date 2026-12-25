@@ -101,7 +101,7 @@
       "configuration": "Konfiguration bestätigen",
       "odometerKm": "Kilometerstand",
       "odometerKmInvalid": "Kilometerstand nur in Ziffern",
-      "odometerKmTooHigh": "Kilometerstand höchstens 9'999'999 km",
+      "odometerKmTooHigh": "Kilometerstand höchstens {{limit}}",
       "keyCount": "Anzahl Schlüssel"
     },
     "configuration": {

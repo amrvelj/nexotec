@@ -101,7 +101,7 @@
       "configuration": "confirmation of the configuration",
       "odometerKm": "mileage",
       "odometerKmInvalid": "mileage in digits only",
-      "odometerKmTooHigh": "mileage of at most 9'999'999 km",
+      "odometerKmTooHigh": "mileage of at most {{limit}}",
       "keyCount": "number of keys"
     },
     "configuration": {
