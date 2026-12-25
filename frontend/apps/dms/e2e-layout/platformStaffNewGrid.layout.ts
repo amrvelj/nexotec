@@ -44,8 +44,9 @@ for (const width of [1440, 1600]) {
     await expect(staffToolbar(page).getByRole('button', { name: /^Alle, 3\b/ })).toBeVisible()
     await expect(staffToolbar(page).locator('input')).toHaveCount(0)
     await expect(staffToolbar(page).getByRole('button', { name: 'Filter', exact: true })).toBeVisible()
-    // The always-shown columns; «Zweiter Faktor» and «Support-Sitzung» join as the width allows.
-    for (const column of ['Name', 'E-Mail', 'Status', 'Konto']) {
+    // The always-shown columns; «Zweiter Faktor» and «Support-Sitzung» join as the width allows — both at 1600 px.
+    const shown = width >= 1600 ? ['Name', 'E-Mail', 'Status', 'Konto', 'Zweiter Faktor', 'Support-Sitzung'] : ['Name', 'E-Mail', 'Status', 'Konto']
+    for (const column of shown) {
       await expect(staffGrid(page).getByRole('button', { name: `Filtern, sortieren, ausblenden: ${column}`, exact: true })).toBeAttached()
     }
     const cut = await staffGrid(page).locator('[role="cell"]').evaluateAll((cells) =>

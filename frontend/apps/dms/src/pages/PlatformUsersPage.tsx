@@ -25,7 +25,7 @@ import {
 import { api, ApiError } from '../api/client'
 import { fetchEveryPage } from '../api/fetchEveryPage'
 import type { PlatformStaffEntry, PlatformStaffRevoked } from '../api/types'
-import { buildStaffFilterFields, filterStaff, staffFullName, staffHome, staffStatusRank } from '../components/supportSessions/staffFilters'
+import { buildStaffFilterFields, filterStaff, staffFullName, staffHomeSortValue, staffStatusRank } from '../components/supportSessions/staffFilters'
 import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
@@ -166,7 +166,7 @@ export function PlatformUsersPage() {
             <Badge tone="warning">{t('supportSessions.staff.home.legacy', { name: row.original.homeDealershipName })}</Badge>
           ),
         // Wide enough for «Im Betrieb … – noch zu verschieben» with a Betrieb's name; a longer one ends in «…» (KAN-1207).
-        meta: { width: 340, sortField: 'home', sortValue: (row) => staffHome(t, row) },
+        meta: { width: 340, sortField: 'home', sortValue: staffHomeSortValue },
       },
       {
         id: 'mfa',

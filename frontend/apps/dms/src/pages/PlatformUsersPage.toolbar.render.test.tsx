@@ -110,6 +110,47 @@ describe('Plattform-Benutzer on the toolbar line (KAN-1207)', () => {
     expect(within(staffGrid()).queryByText('Anna Keller')).toBeNull()
   })
 
+  it('«Konto» with «Nexotec» finds the accounts in the platform tenant, as the cell reads', async () => {
+    serve()
+    const filters = JSON.stringify([{ id: 'p', fieldId: 'home', type: 'text', condition: 'contains', value: 'Nexotec' }])
+    render(`/platform/users?staffFilters=${encodeURIComponent(filters)}`)
+    expect(await screen.findByText('Anna Keller')).toBeInTheDocument()
+    expect(within(staffGrid()).queryByText('Beat Frei')).toBeNull()
+  })
+
+  it('«Konto» sorts Nexotec\'s own accounts first, then the legacy holders by their Betrieb', async () => {
+    installFakeBackend([
+      {
+        method: 'GET',
+        match: STAFF,
+        handler: () => ({
+          items: [
+            ...ROWS,
+            holder('s-4', 'Zora', 'Alt', { inPlatformTenant: false, homeDealershipId: 'd-2', homeDealershipName: 'Autohaus Ost AG' }),
+          ],
+          nextCursor: null,
+        }),
+      },
+      { method: 'GET', match: /\/platform\/support-sessions\/grid-schema$/, handler: () => gridSchemas['/v1/platform/support-sessions'] },
+      { method: 'GET', match: LOG, handler: () => ({ items: [], nextCursor: null, total: 0, totalIsEstimate: false }) },
+    ])
+    render('/platform/users?platformStaffSort=home%3Aasc')
+    await screen.findByText('Anna Keller')
+    await waitFor(() => expect(names(staffGrid()).map((n) => n.split('@')[0])).toEqual([
+      expect.stringContaining('Anna Keller'), expect.stringContaining('Chiara Rossi'), expect.stringContaining('Zora Alt'), expect.stringContaining('Beat Frei'),
+    ]))
+  })
+
+  it('«Status» sorts by rank, so its editor says «Aufsteigend» / «Absteigend» (ADR-397)', async () => {
+    const user = userEvent.setup()
+    serve()
+    render()
+    await screen.findByText('Anna Keller')
+    await user.click(within(staffGrid()).getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('supportSessions.staff.columns.status') }) }))
+    expect(await screen.findByRole('button', { name: t('common.filterEditor.sortAscending.rank') })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: t('common.filterEditor.sortAscending.text') })).toBeNull()
+  })
+
   it('«Status» sorts by the lifecycle, invited before active, the sort in the URL', async () => {
     const user = userEvent.setup()
     serve()
