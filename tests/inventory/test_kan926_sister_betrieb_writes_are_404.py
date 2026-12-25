@@ -95,6 +95,7 @@ _CASES: dict[tuple[str, str], Callable[[dict], dict | None]] = {
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/purchase"): lambda ids: _PURCHASE,
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/purchase/storno"): lambda ids: {"reason": "Fehlbuchung"},
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/order"): lambda ids: {"orderDate": "2026-11-03"},
+    ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/take-over"): lambda ids: {"keyCount": 1},
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/purchase/notional-input-tax"): lambda ids: {
         "applicable": False,
         "reason": "Händler ist Margenbesteuerer",

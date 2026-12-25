@@ -27,7 +27,9 @@ valuation.
 
 `list_valuations_for_car` (KAN-927 PR-2, FR-I-16) is Stock's valuations
 tab: every valuation of the Betrieb on one car, newest first, as frozen
-`CarValuation` values (date, actor id, source, figure, derived status).
+`CarValuation` values (date, actor id, source, figure, derived status);
+`valuation_mileage` (KAN-1265 PR 12) the km of one of them, which a trade-in's purchase compares its
+take-over km with.
 
 `referenced_configuration_ids` (KAN-270) is vehicle's read for its daily purge of
 configurations no host ever took: which of the ids it names a valuation
@@ -76,6 +78,7 @@ from app.valuation.services.valuation_refs import (
     list_valid_valuations_for_vin,
     list_valuations_for_car,
     summarise,
+    valuation_mileage,
 )
 
 
@@ -180,6 +183,7 @@ __all__ = [
     "valuation_exists",
     "valuation_final_offer_differs",
     "valuation_grid_schema",
+    "valuation_mileage",
     "valuation_not_used",
     "valuation_reference_check",
 ]

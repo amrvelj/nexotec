@@ -64,9 +64,19 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
     for (const line of await priceLines.all()) await expect(line).toHaveText(`Verkaufspreis${price}`)
   })
 
-  await step(page, testInfo, 'Er bestätigt den Vertrag: er ist eingefroren, Version 1 ist festgehalten', async () => {
+  // KAN-1563: «Vertrag bestätigen» asks once, in a dialog that says the contract counts as signed
+  // today; the delivery day in it is optional and left empty here. KAN-1607: the drive presses its
+  // «Bestätigen».
+  await step(page, testInfo, 'Er bestätigt den Vertrag: unterzeichnet heute, eingefroren, Version 1 ist festgehalten', async () => {
     await main.getByRole('button', { name: 'Vertrag bestätigen' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Vertrag bestätigen?' })
+    const signedOn = dialog.getByText(/^Unterzeichnet am: heute, \d{2}\.\d{2}\.\d{4}$/)
+    await expect(signedOn).toBeVisible()
+    const signedDay = ((await signedOn.textContent()) ?? '').replace('Unterzeichnet am: heute,', '').trim()
+    await dialog.getByRole('button', { name: 'Bestätigen', exact: true }).click()
+    await expect(dialog).toBeHidden()
     await expect(header.getByText('Bestätigt', { exact: true })).toBeVisible()
+    await expect(main.getByText(`Unterzeichnet am ${signedDay}`, { exact: true })).toBeVisible()
     await expect(main.getByRole('heading', { name: 'Vertrag vervollständigen' })).toHaveCount(0)
     await expect(main.getByRole('row', { name: /^Version 1/ })).toBeVisible()
   })

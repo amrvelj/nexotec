@@ -471,6 +471,12 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
     "ordered_from_contact_id": "«Bestellt bei» (KAN-1265 PR 9a): the contact's id; the car page names it by `ordered_from_label`",
     "ordered_from_label": "«Bestellt bei» (KAN-1265 PR 9a), on the car page only; no list column asked",
     "ordered_from_label_refreshed_at": "label bookkeeping (rule 2's three-column pattern), no business fact",
+    # KAN-1265 PR 12 (Anto, 25.12.2026, rulings cc, dd): the car page's «Einkauf» card shows them; not on the list.
+    "key_count": "take-over fact (KAN-1265 PR 12): the «Einkauf» card shows it, not the Stock list (ruling dd)",
+    "tyres": "take-over fact (KAN-1265 PR 12): the «Einkauf» card shows it, not the Stock list (ruling dd)",
+    "take_over_condition": "take-over fact (KAN-1265 PR 12): internal free text on the «Einkauf» card (ruling dd)",
+    "odometer_earlier_km": "the low-km mark (KAN-1265 PR 12): the car page's note, never the Stock list (ruling cc)",
+    "odometer_earlier_source": "the low-km mark's source (KAN-1265 PR 12): the car page's note only (ruling cc)",
     "location_id": "the location's id; shown by `locationLabel` (KAN-739)",
     "location_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
 }

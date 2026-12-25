@@ -488,5 +488,10 @@
     },
     "confirm": "Sì, il prezzo è corretto",
     "saveFailed": "Non è stato possibile salvare il prezzo di vendita."
+  },
+  "tyres": {
+    "summer_mounted": "Pneumatici estivi montati",
+    "summer_and_winter": "Estivi e invernali",
+    "winter_mounted": "Pneumatici invernali montati"
   }
 }

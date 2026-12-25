@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { HistoryList, HistoryRow, OverviewCard } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
-import type { StockItemHistoryEntryRead, StockItemHistoryRead } from '../../../../api/types'
+import type { StockItemHistoryEntryRead, StockItemHistoryRead, TakeOverTyres } from '../../../../api/types'
 import { calendarWeek, formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
 import { translatedStockConditionLabel } from '../../stockOptions'
 import { stockItemHistoryKey } from './stockItemWritten'
@@ -198,6 +198,37 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
           p.expectedDelivery ? calendarWeek(p.expectedDelivery) : null,
         ),
       )
+    // KAN-1265 PR 12 (Anto, 25.12.2026, rulings cc, dd): a booking below the km known before, and the
+    // take-over facts changed later. The condition is the car's internal note: only that it changed.
+    case 'odometer_below_at_purchase':
+      return sentence(
+        t,
+        entry,
+        t(`${K}.takeOver.odometerBelow.${p.earlierOdometerSource === 'valuation' ? 'valuation' : 'recorded'}`, {
+          km: p.odometerKm ?? 0,
+          earlier: p.earlierOdometerKm ?? 0,
+        }),
+      )
+    case 'key_count_changed':
+      return sentence(
+        t,
+        entry,
+        p.fromKeyCount != null
+          ? t(`${K}.takeOver.keys.changed`, { from: p.fromKeyCount, to: p.keyCount ?? 0 })
+          : t(`${K}.takeOver.keys.set`, { to: p.keyCount ?? 0 }),
+      )
+    case 'tyres_changed': {
+      const tyres = (value: TakeOverTyres) => t(`stockDetail.tyres.${value}`)
+      const head =
+        p.tyres == null
+          ? t(`${K}.takeOver.tyres.removed`)
+          : p.fromTyres != null
+            ? t(`${K}.takeOver.tyres.changed`, { from: tyres(p.fromTyres), to: tyres(p.tyres) })
+            : t(`${K}.takeOver.tyres.set`, { to: tyres(p.tyres) })
+      return sentence(t, entry, head)
+    }
+    case 'take_over_condition_changed':
+      return sentence(t, entry, t(`${K}.takeOver.condition`))
   }
 }
 

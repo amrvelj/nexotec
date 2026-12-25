@@ -62,7 +62,8 @@ import { buildStandardTextSeedFilterFields, filterStandardTextSeeds } from '../c
 import { buildMissingTranslationFilterFields, filterMissingTranslations } from '../components/translations/missingTranslationFilters'
 import { buildBrandFilterFields, filterBrands } from '../modules/vehicle/components/catalogue/brandFilters'
 import { buildMappingGapFilterFields, filterMappingGaps } from '../modules/vehicle/components/mappingGapFilters'
-import type { BrandRead, MappingGapRead } from '../api/types'
+import { buildExportFilterFields, filterExports } from '../components/dataExport/exportFilters'
+import type { BrandRead, ExportRead, MappingGapRead } from '../api/types'
 import type { MissingTranslationRead } from '../api/types'
 import type { StandardTextSeedGroup } from '../api/types'
 import type { UiTranslationKeyRead } from '../api/types'
@@ -131,6 +132,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'components/translations/MissingTranslationsCard.tsx': 'filterMissingTranslations',
   'modules/vehicle/components/catalogue/BrandsAdmin.tsx': 'filterBrands',
   'modules/vehicle/components/MappingGapsQueue.tsx': 'filterMappingGaps',
+  'components/dataExport/ExportsGrid.tsx': 'filterExports',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -165,6 +167,7 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterMissingTranslations: { module: 'components/translations/missingTranslationFilters.ts' },
   filterBrands: { module: 'modules/vehicle/components/catalogue/brandFilters.ts' },
   filterMappingGaps: { module: 'modules/vehicle/components/mappingGapFilters.ts' },
+  filterExports: { module: 'components/dataExport/exportFilters.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -993,6 +996,33 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterMappingGaps(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Exports: every column filters on both hosts, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    // Every column is filterable (Anto, 2026-10-26): the manager's list, and the platform's with the kind and the reason.
+    expect(buildExportFilterFields(t, false).map((f) => f.id)).toEqual(['createdAt', 'status', 'producedAt', 'downloadExpiresAt', 'byteSize', 'acknowledgedAt'])
+    expect(buildExportFilterFields(t, true).map((f) => f.id)).toEqual(['createdAt', 'kind', 'reason', 'status', 'producedAt', 'downloadExpiresAt', 'byteSize', 'acknowledgedAt'])
+    const row = {
+      id: 'e', dealershipId: 'd', kind: 'self_service', status: 'ready', reason: 'r', requestedBy: 'u', version: 1, byteSize: 1,
+      createdAt: '2026-01-01T12:00:00Z', producedAt: '2026-01-01T12:00:00Z', downloadExpiresAt: '2026-01-01T12:00:00Z',
+      acknowledgedAt: '2026-01-01T12:00:00Z', acknowledgedBy: null, expiredAt: null, failureReason: null,
+    } as ExportRead
+    // A date field's sample is a calendar day: written as noon UTC, its Zurich day is that day. «Download bis» is read
+    // while the export is ready, as its cell shows it.
+    const rowWith = (fieldId: string, value: unknown): ExportRead => {
+      switch (fieldId) {
+        case 'createdAt': case 'producedAt': case 'downloadExpiresAt': case 'acknowledgedAt':
+          return { ...row, [fieldId]: typeof value === 'string' ? `${value}T12:00:00Z` : null } as ExportRead
+        case 'reason': return { ...row, reason: (value as string | null) ?? null }
+        // «Grösse» filters in megabytes, as its cell shows the size: the sample is a size of that many megabytes.
+        case 'byteSize': return { ...row, byteSize: typeof value === 'number' ? value * 1024 * 1024 : null }
+        default: return { ...row, [fieldId]: value } as ExportRead
+      }
+    }
+    for (const showKind of [false, true]) {
+      const fields = buildExportFilterFields(t, showKind)
+      expect(unappliedInBrowser(fields, (rows, predicates) => filterExports(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+    }
+  })
+
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
@@ -1078,7 +1108,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

@@ -363,6 +363,7 @@ export type VehicleAccessoryRead = Schemas['VehicleAccessoryRead']
 
 // Stock / inventory
 export type StockItemCondition = Schemas['StockItemCondition']
+export type TakeOverTyres = Schemas['TakeOverTyres']
 export type AgeingBucket = Schemas['AgeingBucket']
 export type StockItemRead = Schemas['StockItemRead']
 export type StockItemOrderUpdate = Schemas['StockItemOrderUpdate']

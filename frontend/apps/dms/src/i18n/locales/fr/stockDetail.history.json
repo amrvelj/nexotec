@@ -101,5 +101,21 @@
       "set": "Livraison fixée à la semaine {{to}}",
       "removed": "Livraison semaine {{from}} supprimée"
     }
+  },
+  "takeOver": {
+    "odometerBelow": {
+      "valuation": "Repris à {{km, number}} km, moins qu'à l'évaluation ({{earlier, number}} km)",
+      "recorded": "Repris à {{km, number}} km, moins que précédemment saisi ({{earlier, number}} km)"
+    },
+    "keys": {
+      "changed": "Nombre de clés changé de {{from, number}} à {{to, number}}",
+      "set": "Nombre de clés : {{to, number}}"
+    },
+    "tyres": {
+      "changed": "Pneus fournis changés de « {{from}} » à « {{to}} »",
+      "set": "Pneus fournis : {{to}}",
+      "removed": "Pneus fournis supprimés"
+    },
+    "condition": "État à la reprise modifié"
   }
 }
