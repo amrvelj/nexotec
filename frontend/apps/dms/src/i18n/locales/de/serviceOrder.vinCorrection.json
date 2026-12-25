@@ -15,7 +15,7 @@
     "loadError": "Die weiteren Aufträge dieses Fahrzeugs konnten nicht geladen werden.",
     "follow": "Diese Aufträge gehen mit",
     "choose": "Weitere Aufträge im selben Aufenthalt",
-    "chooseHint": "Haken Sie an, was zum Fahrzeug im Haus gehört. Ohne Haken gehört ein Auftrag zum Fahrzeug mit der bisherigen VIN.",
+    "chooseHint": "Haken Sie an, was zum Fahrzeug mit der neuen VIN gehört. Ohne Haken gehört ein Auftrag zum Fahrzeug mit der bisherigen VIN.",
     "apart": "Bleibt beim Fahrzeug mit der bisherigen VIN und wird von diesem Auftrag getrennt."
   }
 }

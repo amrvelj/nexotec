@@ -15,7 +15,7 @@
     "loadError": "Les autres ordres de ce véhicule n'ont pas pu être chargés.",
     "follow": "Ces ordres suivent",
     "choose": "Autres ordres du même séjour",
-    "chooseHint": "Cochez ce qui appartient au véhicule à l'atelier. Un ordre non coché appartient au véhicule portant le VIN actuel.",
+    "chooseHint": "Cochez ce qui appartient au véhicule portant le nouveau VIN. Un ordre non coché appartient au véhicule portant le VIN actuel.",
     "apart": "Reste au véhicule portant le VIN actuel et est séparé de cet ordre."
   }
 }
