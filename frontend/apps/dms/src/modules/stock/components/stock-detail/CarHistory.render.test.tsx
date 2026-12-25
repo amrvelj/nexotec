@@ -688,7 +688,7 @@ describe('CarHistory — the order\'s entries (KAN-1265 PR 9a)', () => {
 describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
   const TAKE_OVER = [
     entry('t-1', '2026-11-02T09:00:00Z', 'odometer_below_at_purchase', 'u-peter', 'Peter Keller', { odometerKm: 48000, earlierOdometerKm: 50000, earlierOdometerSource: 'valuation' }),
-    entry('t-2', '2026-11-02T09:00:00Z', 'odometer_below_at_purchase', 'u-peter', 'Peter Keller', { odometerKm: 48000, earlierOdometerKm: 50000, earlierOdometerSource: 'intake' }),
+    entry('t-2', '2026-11-02T09:00:00Z', 'odometer_below_at_purchase', 'u-peter', 'Peter Keller', { odometerKm: 48000, earlierOdometerKm: 50000, earlierOdometerSource: 'recorded' }),
     entry('t-3', '2026-11-03T09:00:00Z', 'key_count_changed', 'u-peter', 'Peter Keller', { keyCount: 1, fromKeyCount: 2 }),
     entry('t-4', '2026-11-03T09:00:00Z', 'key_count_changed', 'u-peter', 'Peter Keller', { keyCount: 2 }),
     entry('t-5', '2026-11-04T09:00:00Z', 'tyres_changed', 'u-peter', 'Peter Keller', { tyres: 'summer_and_winter', fromTyres: 'summer_mounted' }),
@@ -713,7 +713,7 @@ describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
   it.each([
     ['de', [
       "Übernommen mit 48'000 km, weniger als bei der Bewertung (50'000 km) (Peter Keller)",
-      "Übernommen mit 48'000 km, weniger als bei der Aufnahme (50'000 km) (Peter Keller)",
+      "Übernommen mit 48'000 km, weniger als zuvor erfasst (50'000 km) (Peter Keller)",
       'Anzahl Schlüssel von 2 auf 1 geändert (Peter Keller)',
       'Anzahl Schlüssel: 2 (Peter Keller)',
       'Reifen dabei von «Sommerreifen montiert» auf «Sommer und Winter» geändert (Peter Keller)',
@@ -723,7 +723,7 @@ describe('CarHistory — the take-over\'s entries (KAN-1265 PR 12)', () => {
     ]],
     ['it', [
       "Ripreso a 48'000 km, meno che alla valutazione (50'000 km) (Peter Keller)",
-      "Ripreso a 48'000 km, meno che alla presa in carico (50'000 km) (Peter Keller)",
+      "Ripreso a 48'000 km, meno di quanto registrato in precedenza (50'000 km) (Peter Keller)",
       'Numero di chiavi cambiato da 2 a 1 (Peter Keller)',
       'Numero di chiavi: 2 (Peter Keller)',
       'Pneumatici forniti cambiati da «Pneumatici estivi montati» a «Estivi e invernali» (Peter Keller)',

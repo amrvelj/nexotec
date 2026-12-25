@@ -102,11 +102,11 @@ class TakeOverTyres(str, enum.Enum):
 
 
 class EarlierOdometerSource(str, enum.Enum):
-    """KAN-1265 PR 12 (ruling cc): where the km a booking went below came from — the trade-in's
-    valuation, else the car's intake (the item's own km, else its configuration's)."""
+    """KAN-1265 PR 12 (rulings cc, gg): where the km a booking went below came from — the trade-in's
+    valuation, else what was recorded of the car before (its own km, else its configuration's)."""
 
     VALUATION = "valuation"
-    INTAKE = "intake"
+    RECORDED = "recorded"
 
 
 class AgeingBucket(str, enum.Enum):

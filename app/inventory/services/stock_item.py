@@ -23,14 +23,10 @@ from app.inventory.models.stock_item import (
     StockItem,
     StockNumberSequence,
 )
-from app.inventory.schemas.stock_item import (
-    OdometerBelowEarlierRead,
-    StockItemCreate,
-    StockItemUpdate,
-    StockItemVinCorrectionRequest,
-)
+from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
 from app.inventory.services.location_labels import location_label_for, set_location
+from app.inventory.services.odometer_mark import odometer_below_earlier
 from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
@@ -116,15 +112,6 @@ def derived_read_fields(item: StockItem) -> dict[str, object]:
         "odometer_below_earlier": odometer_below_earlier(item),
     }
 
-
-def odometer_below_earlier(item: StockItem) -> OdometerBelowEarlierRead | None:
-    """KAN-1265 PR 12 (Anto, 25.12.2026, ruling cc): the mark a booking below the km known before left,
-    while the car's km stays below it — gone once the km is corrected upwards."""
-
-    earlier, source = item.odometer_earlier_km, item.odometer_earlier_source
-    if earlier is None or source is None or item.odometer_km is None or item.odometer_km >= earlier:
-        return None
-    return OdometerBelowEarlierRead(earlier_km=earlier, source=source)
 
 
 def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:

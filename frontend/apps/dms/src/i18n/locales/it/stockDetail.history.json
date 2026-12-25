@@ -105,7 +105,7 @@
   "takeOver": {
     "odometerBelow": {
       "valuation": "Ripreso a {{km, number}} km, meno che alla valutazione ({{earlier, number}} km)",
-      "intake": "Ripreso a {{km, number}} km, meno che alla presa in carico ({{earlier, number}} km)"
+      "recorded": "Ripreso a {{km, number}} km, meno di quanto registrato in precedenza ({{earlier, number}} km)"
     },
     "keys": {
       "changed": "Numero di chiavi cambiato da {{from, number}} a {{to, number}}",

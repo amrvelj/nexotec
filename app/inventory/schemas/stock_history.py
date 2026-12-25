@@ -107,7 +107,7 @@ class StockItemHistoryParams(CamelModel):
     )
     earlier_odometer_source: EarlierOdometerSource | None = Field(
         default=None,
-        description="`odometer_below_at_purchase`: where that km came from (the valuation, the intake).",
+        description="`odometer_below_at_purchase`: where that km came from (the valuation, else recorded before).",
     )
     key_count: int | None = Field(default=None, description="`key_count_changed`: «Anzahl Schlüssel» after it.")
     from_key_count: int | None = Field(default=None, description="`key_count_changed`: before (null: none).")

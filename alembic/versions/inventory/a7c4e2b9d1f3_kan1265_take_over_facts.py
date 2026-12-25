@@ -26,7 +26,7 @@ depends_on: str | Sequence[str] | None = None
 
 # Literals, as the migration stands (ADR-133): `TakeOverTyres` and `EarlierOdometerSource`.
 _TYRES = ["summer_mounted", "summer_and_winter", "winter_mounted"]
-_SOURCES = ["valuation", "intake"]
+_SOURCES = ["valuation", "recorded"]
 _TYRES_CHECK = enum_check_name("stock_item", "tyres")
 _SOURCE_CHECK = enum_check_name("stock_item", "odometer_earlier_source")
 

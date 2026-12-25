@@ -17,14 +17,20 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest.mock import patch
 
 from sqlalchemy import select
 
 from app.core.audit import list_audit_events
 from app.core.outbox_model import OutboxMessage
-from app.inventory.models.stock_item import StockItem, StockItemCondition
+from app.inventory.models.stock_item import EarlierOdometerSource, StockItem, StockItemCondition
+from app.inventory.schemas.purchase import RecordPurchaseRequest
 from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.odometer_mark import earlier_odometer
+from app.inventory.services.purchase import record_purchase
 from app.inventory.services.stock_item import create_stock_item
+from app.inventory.services.website_listing import list_on_website
 from app.valuation.models.valuation import ValuationSource
 from app.valuation.public import valuation_mileage
 from app.valuation.schemas.valuation import ValuationCreate
@@ -33,6 +39,7 @@ from tests.inventory.test_kan1265_history import _buy, _garage, _headers, _histo
 from tests.stock_support import supplier_contact
 from tests.token_support import dealer_group_of
 from tests.vin_support import unique_vin
+from tests.website_listing_support import ready_item, website_ready_dealership
 
 
 def _car(engine, betrieb: str, *, odometer_km: int | None = None) -> uuid.UUID:
@@ -136,7 +143,7 @@ def test_a_booking_that_leaves_the_km_out_keeps_the_cars_and_publishes_no_change
     assert _events(engine, item_id, "inventory.stock_item.commercial_changed") == []
 
 
-def test_a_km_below_the_intakes_is_booked_marked_and_shown_until_corrected(client, engine):
+def test_a_km_below_the_one_recorded_is_booked_marked_and_shown_until_corrected(client, engine):
     betrieb = _garage(client, engine)
     headers = _headers(engine, betrieb)
     item_id = _car(engine, betrieb, odometer_km=50_000)
@@ -144,12 +151,12 @@ def test_a_km_below_the_intakes_is_booked_marked_and_shown_until_corrected(clien
     response = _book(client, engine, headers, betrieb, item_id, odometerKm=48_000, keyCount=1)
 
     assert response.status_code == 200, response.text
-    assert response.json()["odometerBelowEarlier"] == {"earlierKm": 50_000, "source": "intake"}
+    assert response.json()["odometerBelowEarlier"] == {"earlierKm": 50_000, "source": "recorded"}
     [mark] = _rows(engine, item_id, "odometer_below_at_purchase")
-    assert (mark.before, mark.after) == ({"odometerKm": 50_000, "source": "intake"}, {"odometerKm": 48_000})
+    assert (mark.before, mark.after) == ({"odometerKm": 50_000, "source": "recorded"}, {"odometerKm": 48_000})
     [entry] = [e for e in _history(client, headers, item_id) if e["kind"] == "odometer_below_at_purchase"]
     assert {k: entry["params"][k] for k in ("odometerKm", "earlierOdometerKm", "earlierOdometerSource")} == {
-        "odometerKm": 48_000, "earlierOdometerKm": 50_000, "earlierOdometerSource": "intake",
+        "odometerKm": 48_000, "earlierOdometerKm": 50_000, "earlierOdometerSource": "recorded",
     }
 
     version = _read(client, headers, item_id)["version"]
@@ -255,3 +262,48 @@ def test_the_services_booking_without_the_take_over_still_books(client, engine):
     item = _in_session(engine, lambda s: s.get(StockItem, item_id))
     assert (item.odometer_km, item.key_count, item.odometer_earlier_km) == (12_000, None, None)
     assert item.purchase_date == dt.date(2026, 11, 2)
+
+
+def test_the_website_follows_the_booked_km(db_session):
+    """A car not yet bought may be listed on the website (KAN-1264): the booking's km is restated there, as the
+    PATCH's is — every write that changes the snapshot restates it."""
+
+    dealership = website_ready_dealership(db_session)
+    item = ready_item(db_session, dealership)
+    list_on_website(db_session, item=item, actor_id=uuid.uuid4())
+    contact = supplier_contact(db_session, tenant_id=dealership.id, name="Peter Graf")
+    db_session.commit()
+    before = item.odometer_km
+    record_purchase(
+        db_session,
+        item=item,
+        data=RecordPurchaseRequest(
+            supplier_contact_id=contact, supplier_is_vat_registered=False, purchase_price=Decimal("15000.00"),
+            purchase_date=dt.date(2026, 12, 20), odometer_km=(before or 0) + 1_000,
+        ),
+        actor_id=uuid.uuid4(),
+    )
+
+    statements = db_session.scalars(
+        select(OutboxMessage)
+        .where(
+            OutboxMessage.event_type == "inventory.stock_item.website_listing_changed",
+            OutboxMessage.aggregate_id == item.id,
+        )
+        .order_by(OutboxMessage.occurred_at)
+    ).all()
+    assert statements[-1].payload["listing"]["odometerKm"] == (before or 0) + 1_000
+
+
+def test_the_configurations_km_counts_when_the_car_records_none(db_session):
+    """Without a valuation and with no km on the car, the configuration's is the one recorded before (ruling cc)."""
+
+    dealership = website_ready_dealership(db_session)
+    item = ready_item(db_session, dealership)
+    item.odometer_km = None
+    configuration = SimpleNamespace(mileage_km=25_000)
+    with patch("app.inventory.services.odometer_mark.get_configuration_for_host", return_value=configuration):
+        item.configuration_id = uuid.uuid4()
+        assert earlier_odometer(db_session, item) == (25_000, EarlierOdometerSource.RECORDED)
+        configuration.mileage_km = None
+        assert earlier_odometer(db_session, item) is None

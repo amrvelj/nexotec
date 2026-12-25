@@ -13294,11 +13294,11 @@ export interface components {
         };
         /**
          * EarlierOdometerSource
-         * @description KAN-1265 PR 12 (ruling cc): where the km a booking went below came from — the trade-in's
-         *     valuation, else the car's intake (the item's own km, else its configuration's).
+         * @description KAN-1265 PR 12 (rulings cc, gg): where the km a booking went below came from — the trade-in's
+         *     valuation, else what was recorded of the car before (its own km, else its configuration's).
          * @enum {string}
          */
-        EarlierOdometerSource: "valuation" | "intake";
+        EarlierOdometerSource: "valuation" | "recorded";
         /**
          * EffectiveProfileRead
          * @description What a channel publishes for a site: the override over the Betrieb.
@@ -15976,7 +15976,7 @@ export interface components {
         OdometerBelowEarlierRead: {
             /**
              * Earlierkm
-             * @description The km before: the valuation's or the intake's.
+             * @description The km before: the valuation's, else the one recorded of the car.
              */
             earlierKm: number;
             source: components["schemas"]["EarlierOdometerSource"];
@@ -19423,7 +19423,7 @@ export interface components {
             keyCount?: number | null;
             /**
              * Odometerkm
-             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the intake's (the car's km before, else its configuration's), it is booked and marked, never refused: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (ruling cc). Left out: the car keeps its km.
+             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, else its configuration's), it is booked and marked, never refused, on every car: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh). Left out: the car keeps its km.
              */
             odometerKm?: number | null;
             /**
@@ -21385,7 +21385,7 @@ export interface components {
              * @description `odometer_below_at_purchase`: the higher km known before.
              */
             earlierOdometerKm?: number | null;
-            /** @description `odometer_below_at_purchase`: where that km came from (the valuation, the intake). */
+            /** @description `odometer_below_at_purchase`: where that km came from (the valuation, else recorded before). */
             earlierOdometerSource?: components["schemas"]["EarlierOdometerSource"] | null;
             /**
              * Expecteddelivery

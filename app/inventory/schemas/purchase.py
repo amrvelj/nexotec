@@ -78,9 +78,10 @@ class RecordPurchaseRequest(CamelModel):
         le=2_000_000,
         description=(
             "KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its "
-            "inline edit later). Below the trade-in's valuation's km, else the intake's (the car's km before, else "
-            "its configuration's), it is booked and marked, never refused: the read's `odometerBelowEarlier` and "
-            "the audit `odometer_below_at_purchase` (ruling cc). Left out: the car keeps its km."
+            "inline edit later). Below the trade-in's valuation's km, else the one recorded before (the car's km, "
+            "else its configuration's), it is booked and marked, never refused, on every car: the read's "
+            "`odometerBelowEarlier` and the audit `odometer_below_at_purchase` (rulings cc, hh). Left out: the car "
+            "keeps its km."
         ),
     )
     key_count: int | None = Field(

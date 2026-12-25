@@ -103,7 +103,7 @@
   "takeOver": {
     "odometerBelow": {
       "valuation": "Taken over at {{km, number}} km, less than at the valuation ({{earlier, number}} km)",
-      "intake": "Taken over at {{km, number}} km, less than at intake ({{earlier, number}} km)"
+      "recorded": "Taken over at {{km, number}} km, less than recorded before ({{earlier, number}} km)"
     },
     "keys": {
       "changed": "Number of keys changed from {{from, number}} to {{to, number}}",

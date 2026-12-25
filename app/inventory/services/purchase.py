@@ -20,7 +20,7 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.outbox import publish
 from app.core.validators import is_chassis_number
-from app.inventory.models.stock_item import EarlierOdometerSource, LifecycleStatus, StockItem
+from app.inventory.models.stock_item import LifecycleStatus, StockItem
 from app.inventory.schemas.purchase import (
     NotionalInputTaxOverrideRequest,
     PurchaseStornoRequest,
@@ -28,6 +28,7 @@ from app.inventory.schemas.purchase import (
 )
 from app.inventory.services import commercial_change, website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
+from app.inventory.services.odometer_mark import earlier_odometer
 from app.inventory.services.pipeline import promote_and_flush
 from app.inventory.services.price_rules import refuse_amount_negative, refuse_price_not_positive
 from app.inventory.services.publishing import published_channels
@@ -45,7 +46,6 @@ from app.inventory.services.stock_item_audit import StockItemAuditAction, record
 from app.inventory.services.stock_item_events import stock_item_event
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import DealershipSummary, get_dealership_or_404
-from app.valuation.public import valuation_mileage
 from app.vehicle.public import get_configuration_for_host
 
 
@@ -107,12 +107,12 @@ def record_purchase(
 
     # KAN-1265 PR 12 (Anto, 25.12.2026, ruling cc): the take-over km is the car's km from now on,
     # set before promotion, whose `vin_assigned` hands it to Vehicle as the record's reading. Below
-    # the km known before (the trade-in's valuation's, else the intake's) it is booked and marked,
-    # never refused. A changed km is a commercial change (ADR-115): open offers learn it.
+    # the km known before (`odometer_mark.py`) it is booked and marked, never refused (ruling hh:
+    # every car). A changed km is a commercial change (ADR-115): open offers learn it.
     commercial_before = earlier = None
     if data.odometer_km is not None:
         commercial_before = commercial_change.commercial_state(db, item)
-        earlier = _earlier_odometer(db, item)
+        earlier = earlier_odometer(db, item)
         item.odometer_km = data.odometer_km
 
     if item.lifecycle_status == LifecycleStatus.PIPELINE and item.vehicle_id is not None:
@@ -306,27 +306,12 @@ def record_purchase(
         )
     if commercial_before is not None:
         commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
+        # The website's snapshot carries the km too (a car not yet bought may be listed, KAN-1264).
+        website_listing.restate_if_listed(db, item)
     mark_purchased_if_ready(db, item)
     db.commit()
     db.refresh(item)
     return item
-
-
-def _earlier_odometer(db: Session, item: StockItem) -> tuple[int, EarlierOdometerSource] | None:
-    """KAN-1265 PR 12 (ruling cc): the km known of the car before its booking — a trade-in's
-    valuation's, else the intake's: the car's own km, else its configuration's. None when none is."""
-
-    if item.valuation_ref_id is not None:
-        km = valuation_mileage(db, tenant_id=item.tenant_id, valuation_id=item.valuation_ref_id)
-        if km is not None:
-            return km, EarlierOdometerSource.VALUATION
-    if item.odometer_km is not None:
-        return item.odometer_km, EarlierOdometerSource.INTAKE
-    if item.configuration_id is not None:
-        configuration = get_configuration_for_host(db, tenant_id=item.tenant_id, configuration_id=item.configuration_id)
-        if configuration.mileage_km is not None:
-            return configuration.mileage_km, EarlierOdometerSource.INTAKE
-    return None
 
 
 def blank_is_none(text: str | None) -> str | None:

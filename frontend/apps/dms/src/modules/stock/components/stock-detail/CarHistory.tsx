@@ -204,7 +204,7 @@ function historyText(t: Translate, entry: StockItemHistoryEntryRead, locale: str
       return sentence(
         t,
         entry,
-        t(`${K}.takeOver.odometerBelow.${p.earlierOdometerSource === 'valuation' ? 'valuation' : 'intake'}`, {
+        t(`${K}.takeOver.odometerBelow.${p.earlierOdometerSource === 'valuation' ? 'valuation' : 'recorded'}`, {
           km: p.odometerKm ?? 0,
           earlier: p.earlierOdometerKm ?? 0,
         }),

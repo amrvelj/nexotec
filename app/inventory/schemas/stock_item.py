@@ -233,7 +233,6 @@ class StockItemOrderUpdate(CamelModel):
     )
 
 
-
 class StockItemTakeOverUpdate(CamelModel):
     """KAN-1265 PR 12 (Anto, 25.12.2026, ruling dd): the take-over facts of a bought car, changed in its
     «Einkauf» card — a key lost, the tyres swapped. A field left out is kept; `tyres` and
@@ -247,7 +246,7 @@ class StockItemTakeOverUpdate(CamelModel):
 
     @field_validator("key_count")
     @classmethod
-    def _key_count_not_cleared(cls, value: int | None, info: ValidationInfo) -> int | None:
+    def _key_count_not_cleared(cls, value: int | None) -> int | None:
         if value is None:
             raise ValueError("keyCount cannot be cleared — send a value or leave the field out.")
         return value
@@ -256,7 +255,7 @@ class StockItemTakeOverUpdate(CamelModel):
 class OdometerBelowEarlierRead(CamelModel):
     """KAN-1265 PR 12 (ruling cc): the higher km the booking went below, while the car's km is below it."""
 
-    earlier_km: int = Field(description="The km before: the valuation's or the intake's.")
+    earlier_km: int = Field(description="The km before: the valuation's, else the one recorded of the car.")
     source: EarlierOdometerSource
 
 
