@@ -14,6 +14,8 @@ export { ConfiguratorOverlay, type HostOwnedVin } from './components/configurato
 export { type ConfiguratorFindPhaseProps } from './components/configurator/ConfiguratorFindPhase'
 export { IdentificationPanel, type IdentificationGate } from './components/configurator/IdentificationPanel'
 export { CatalogueBrowseGrid } from './components/catalogue/CatalogueBrowseGrid'
+// KAN-948: a make typed by hand proposes the catalogue's brands — the valuation dialog, later the guide (KAN-1553).
+export { BrandField } from './components/catalogue/BrandField'
 export { HostCommitError } from './components/configurator/hostCommitError'
 export { HostConfigurationCard } from './components/configurator/HostConfigurationCard'
 export { CANTON_CODES, holdersOf, type PlateHolder } from './components/vehicle-detail/plateRefusal'

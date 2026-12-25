@@ -153,14 +153,21 @@ def _variant_read(variant: ModelVariant, *, tree_price: tuple[Decimal, int] | No
 @router.get("/catalogue/brands", response_model=CatalogueBrandPage)
 def list_brands(
     vehicle_kind: str = Query(default=DEFAULT_VEHICLE_KIND, alias="vehicleKind", max_length=64),
+    stored_only: bool = Query(
+        default=False,
+        alias="storedOnly",
+        description="Only the list already stored, however old: the provider is never asked, and with nothing "
+        "stored the answer is `unavailable` (KAN-948).",
+    ),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
     """Every brand the provider lists for a vehicle kind, with its model
-    names — live, one request, not stored (ADR-112)."""
+    names — from the shared brand list (KAN-892): one request when it is
+    absent or older than 30 days, none with `storedOnly`."""
 
     result = catalogue_browse.list_brands(
-        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind
+        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind, stored_only=stored_only
     )
     return CatalogueBrandPage(
         items=[CatalogueBrandRead(name=b.name, brand_nr=b.brand_nr, models=list(b.models)) for b in result.items],

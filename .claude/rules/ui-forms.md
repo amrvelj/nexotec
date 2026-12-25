@@ -63,7 +63,8 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   (ADR-360). A type-ahead that fills the form's own fields from an external
   service and selects no record — the app's `src/components/AddressSearchField.tsx` (ADR-101), on
   Mantine's `Combobox` — is a form input like `PhoneInput` and lives in the app, every string from
-  the bundles. A second such field reuses it, never a second local combobox.
+  the bundles. A second such field reuses it, never a second local
+  combobox; proposals from a list already loaded are Mantine's `Autocomplete` (`BrandField`, KAN-948).
 - **Inline edit:** `InlineEditField` and `InlineEditDisplay` take a required `editLabel` — the
   value's accessible name, the app's `common.editField` with the field's translated label
   (KAN-1113); `InlineEditField` also a required `describeError` and, beside an

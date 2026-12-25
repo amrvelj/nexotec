@@ -56,7 +56,8 @@ describe('ValuationDetailPage — the auto-i-dat quote (KAN-552)', () => {
     render(valuation({ source: 'manual', providerValue: '16500.00' }))
 
     await screen.findByTestId('provider-quote')
-    expect(screen.getByText(formatCurrencyChf(16500))).toBeInTheDocument()
+    // The Rohwert and, with no deduction, the value after deductions (KAN-948).
+    expect(screen.getAllByText(formatCurrencyChf(16500))).toHaveLength(2)
     expect(screen.getAllByText(i18n.t('valuationQuote.exchange')).length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText(i18n.t('valuationSource.manual'))).toBeInTheDocument()
   })

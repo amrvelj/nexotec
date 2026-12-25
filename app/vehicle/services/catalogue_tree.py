@@ -875,6 +875,28 @@ def to_master(row: CatalogueTreeVersion, *, brand: str, vehicle_kind_code: str) 
 # -- the brand list ----------------------------------------------------------------------
 
 
+def _brand_list_row(db: Session, *, provider_code: str, vehicle_kind_code: str) -> CatalogueBrandList | None:
+    return db.scalar(
+        select(CatalogueBrandList)
+        .where(
+            CatalogueBrandList.provider_code == provider_code,
+            CatalogueBrandList.vehicle_kind_code == vehicle_kind_code,
+        )
+        .execution_options(populate_existing=True)
+    )
+
+
+def stored_brand_list(db: Session, *, provider_code: str, vehicle_kind_code: str) -> BrandListOutcome:
+    """The brand list as some Betrieb's browse stored it, however old — **never a provider request**
+    (KAN-948: a form field that proposes brands is no reason to send a counted one). Nothing stored
+    yet, or only a failed fetch: `unavailable`."""
+
+    row = _brand_list_row(db, provider_code=provider_code, vehicle_kind_code=vehicle_kind_code)
+    if row is None or row.fetched_at is None:
+        return BrandListOutcome(state=CatalogueBrowseState.UNAVAILABLE, items=[])
+    return BrandListOutcome(state=CatalogueBrowseState.OK, items=_brands(row.items))
+
+
 def ensure_brand_list(
     db: Session,
     *,
@@ -891,14 +913,7 @@ def ensure_brand_list(
     list keeps serving and the next open asks again."""
 
     def find() -> CatalogueBrandList | None:
-        return db.scalar(
-            select(CatalogueBrandList)
-            .where(
-                CatalogueBrandList.provider_code == provider_code,
-                CatalogueBrandList.vehicle_kind_code == vehicle_kind_code,
-            )
-            .execution_options(populate_existing=True)
-        )
+        return _brand_list_row(db, provider_code=provider_code, vehicle_kind_code=vehicle_kind_code)
 
     def create() -> CatalogueBrandList:
         row = CatalogueBrandList(provider_code=provider_code, vehicle_kind_code=vehicle_kind_code, items=[])

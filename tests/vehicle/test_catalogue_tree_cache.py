@@ -24,6 +24,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.auth import create_access_token
 from app.core.base import utcnow
 from app.integration.models.call_log import CallStatus, IntegrationCallLog
 from app.integration.models.provider import IntegrationProvider
@@ -467,6 +468,70 @@ def test_a_betrieb_without_a_connection_reads_no_cached_brand_list(db_session, m
         db_session, tenant_id=uuid.uuid4(), actor_id=None, vehicle_kind="passenger_car"
     )
     assert (contract_less.state, contract_less.items) == (CatalogueBrowseState.NOT_CONFIGURED, [])
+
+
+def _stored_brands(db_session, s: fx.Setup):
+    return catalogue_browse.list_brands(
+        db_session, tenant_id=s.connection.tenant_id, actor_id=s.user.id, vehicle_kind="passenger_car", stored_only=True
+    )
+
+
+def test_the_stored_brand_list_is_read_without_ever_asking_the_provider(db_session, monkeypatch):
+    """KAN-948: «Marke» in the valuation proposes the catalogue's brands. Using a form field sends no
+    counted request, whatever is stored: nothing, a fresh list, one older than 30 days."""
+
+    s = _connected_with_codes(db_session, monkeypatch, FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body()}))
+
+    absent = _stored_brands(db_session, s)
+    assert (absent.state, absent.items) == (CatalogueBrowseState.UNAVAILABLE, [])
+    assert s.fake.api_requests() == [] and db_session.scalars(select(CatalogueBrandList)).all() == []
+
+    _brands(db_session, s)  # a browse stores the list, for every Betrieb
+    assert [b.name for b in _stored_brands(db_session, s).items] == ["Testmarke", "Zweitmarke"]
+    _age(db_session, CatalogueBrandList, days=31)
+    stale = _stored_brands(db_session, s)
+
+    assert stale.state is CatalogueBrowseState.OK and [b.name for b in stale.items] == ["Testmarke", "Zweitmarke"]
+    assert len(s.fake.api_requests_to(BRANDS_PATH)) == 1, "the browse's own request and no other"
+
+
+def test_a_failed_first_fetch_leaves_no_stored_brand_list_to_read(db_session, monkeypatch):
+    """The row of a fetch that failed holds no list: it is not read as an empty one."""
+
+    s = _connected_with_codes(db_session, monkeypatch, FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body()}))
+    s.fake.api_status[BRANDS_PATH] = 403
+    _brands(db_session, s)
+    asked = len(s.fake.api_requests_to(BRANDS_PATH))
+
+    refused = _stored_brands(db_session, s)
+
+    assert (refused.state, refused.items) == (CatalogueBrowseState.UNAVAILABLE, [])
+    assert len(s.fake.api_requests_to(BRANDS_PATH)) == asked
+
+
+def test_the_stored_brand_list_needs_the_betriebs_own_connection(client, db_session, monkeypatch):
+    """Over HTTP, `storedOnly=true`: the shared list is no way around a missing connection, and a
+    Betrieb that never looked up a brand itself reads what another one's browse stored."""
+
+    s = _connected_with_codes(db_session, monkeypatch, FakeAutoi(api_bodies={BRANDS_PATH: fix.brands_body()}))
+    _brands(db_session, s)
+    contract_less = catalogue_browse.list_brands(
+        db_session, tenant_id=uuid.uuid4(), actor_id=None, vehicle_kind="passenger_car", stored_only=True
+    )
+    assert (contract_less.state, contract_less.items) == (CatalogueBrowseState.NOT_CONFIGURED, [])
+
+    provider = db_session.get(IntegrationProvider, s.connection.provider_id)
+    newcomer = fx.make_connection(db_session, provider, tenant_id=uuid.uuid4(), secrets=s.secrets)
+    token = create_access_token(
+        user_id=uuid.uuid4(), tenant_id=newcomer.tenant_id, group_id=uuid.uuid4(), roles=frozenset(), is_dealer_manager=False
+    )
+    answer = client.get(
+        "/v1/catalogue/brands", params={"storedOnly": "true"}, headers={"Authorization": f"Bearer {token}"}
+    )
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["state"] == "ok"
+    assert [b["name"] for b in answer.json()["items"]] == ["Testmarke", "Zweitmarke"]
+    assert len(s.fake.api_requests_to(BRANDS_PATH)) == 1, "the first Betrieb's browse and no other request"
 
 
 # -- every claim ends (review of PR-2, F1/F2) ------------------------------------------------------
