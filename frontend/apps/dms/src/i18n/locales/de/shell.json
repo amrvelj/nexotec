@@ -78,7 +78,8 @@
     "placeholder": "Suchen…",
     "recents": "Kürzlich",
     "noResults": "Keine Treffer",
-    "error": "Suche fehlgeschlagen — bitte erneut versuchen."
+    "error": "Suche fehlgeschlagen — bitte erneut versuchen.",
+    "serviceOrders": "Werkstattaufträge"
   },
   "switchDealershipError": {
     "notAMember": "Wechsel nicht möglich: Sie sind diesem Betrieb nicht mehr zugeordnet. Sie bleiben im aktuellen Betrieb.",

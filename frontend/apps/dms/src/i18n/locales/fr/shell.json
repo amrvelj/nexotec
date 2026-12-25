@@ -78,7 +78,8 @@
     "placeholder": "Rechercher…",
     "recents": "Récents",
     "noResults": "Aucun résultat",
-    "error": "La recherche a échoué — veuillez réessayer."
+    "error": "La recherche a échoué — veuillez réessayer.",
+    "serviceOrders": "Ordres d'atelier"
   },
   "switchDealershipError": {
     "notAMember": "Changement refusé : vous n'êtes plus rattaché à cette entreprise. Vous restez dans l'entreprise actuelle.",

@@ -92,6 +92,15 @@ def test_the_manufacturers_name_is_no_part_of_the_search(client, shelf):
     assert a.found(client, shelf, filter="manufacturer:contains:bosch") == ["BB-V-1182"]
 
 
+def test_the_article_of_a_number_is_read_by_it_beside_the_many_that_hold_it(client, shelf):
+    """KAN-1332: ⌘K shows five articles, so the one whose number was typed is asked for by it."""
+
+    for number in ("FI-1", "0-FI-1", "FI-10"):
+        a.create(client, shelf, number, "Innenraumfilter")
+    assert a.found(client, shelf, "fi-1", limit=1) == ["0-FI-1"]
+    assert a.found(client, shelf, filter="number:equals:fi-1", limit=1) == ["FI-1"]
+
+
 def test_the_search_follows_the_article_and_its_numbers(client, db_session, shelf):
     keller = str(supplier_contact(db_session, tenant_id=shelf.dealership_id, name="Zweite AG", business=True))
     db_session.commit()

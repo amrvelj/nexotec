@@ -78,7 +78,8 @@
     "placeholder": "Search…",
     "recents": "Recent",
     "noResults": "No matches",
-    "error": "Search failed — try again."
+    "error": "Search failed — try again.",
+    "serviceOrders": "Workshop orders"
   },
   "switchDealershipError": {
     "notAMember": "Switch refused: you are no longer a member of this business. You remain in the current business.",
