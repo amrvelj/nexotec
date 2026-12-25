@@ -62,6 +62,7 @@ import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { ScopeSwitchMenu, type StockScope } from '../components/ScopeSwitchMenu'
 import type { GridSchemaRead, StockFiguresRead, StockItemPage, StockItemRead } from '../../../api/types'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
@@ -605,16 +606,16 @@ export function StockListPage() {
     [columns, t]
   )
 
-  // KAN-461: default visibility is the served registry's — a column the
-  // schema does not show by default is one click away.
+  // KAN-461: default visibility is the registry's — a column it does not show by
+  // default is one click away. The bundled copy says it until the served one answers (KAN-946).
   const defaultVisible = useMemo(
-    () => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])),
+    () => defaultVisibilityOf(gridSchema, '/v1/inventory/stock-items'),
     [gridSchema]
   )
 
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
-      // The served schema decides (KAN-461); a column it does not know is hidden. A column the list
+      // The registry decides (KAN-461); a column it does not know is hidden. A column the list
       // shows by itself as the width allows (`meta.auto`) is shown by default while it fits.
       registryFromColumns(columns).map((entry) => ({ ...entry, defaultVisible: defaultVisible.get(entry.id) ?? false })),
     [columns, defaultVisible]

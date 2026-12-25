@@ -52,6 +52,7 @@ import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
+import { defaultVisibilityOf } from '../../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../../shared/gridSchema'
 import { parseFiltersParam } from '../../../../shared/filtersParam'
 
@@ -495,13 +496,14 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     [t, labelFor],
   )
 
-  // The registry's default columns (the variant stays, locked); the cells are this grid's own.
+  // The registry's default columns (the variant stays, locked), its bundled copy's until the served
+  // one answers (KAN-946); the cells are this grid's own.
   const servedColumns: GridColumnDef<CatalogueVariantRead>[] = useMemo(() => {
-    const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
-    return columns.map((c) => {
-      const field = served.get(String(c.id))
-      return { ...c, meta: { ...c.meta, defaultVisible: Boolean(c.meta?.locked) || (field?.defaultVisible ?? c.meta?.defaultVisible ?? true) } }
-    })
+    const defaults = defaultVisibilityOf(gridSchema, '/v1/catalogue/variants')
+    return columns.map((c) => ({
+      ...c,
+      meta: { ...c.meta, defaultVisible: Boolean(c.meta?.locked) || (defaults.get(String(c.id)) ?? c.meta?.defaultVisible ?? true) },
+    }))
   }, [columns, gridSchema])
 
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
