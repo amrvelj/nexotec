@@ -58,7 +58,8 @@ export interface DateInputProps
   /** Draws the calendar in place instead of in a portal: for a field inside a popover, which reads a
    * click in a portal as a click outside itself and closes. */
   calendarInPlace?: boolean;
-  /** For a form whose «Save» waits for a day: told while typing, whenever the text reads as one. */
+  /** Told while typing, whenever the text reads as a day. For a form with a button: what depends on
+   * the day has moved before the button is pressed, not under the press that leaves the field. */
   onReadable?: (value: string) => void;
   ref?: Ref<HTMLInputElement>;
 }

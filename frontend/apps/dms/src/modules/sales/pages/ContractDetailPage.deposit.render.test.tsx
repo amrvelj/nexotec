@@ -180,7 +180,8 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     await waitFor(() => expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(1), { timeout: 2000 })
     await waitFor(() => expect(confirmButton()).toBeEnabled())
 
-    fireEvent.change(dueDayIn(deposit), { target: { value: '15.01.2099' } })
+    // A day corrected before the field is left is never sent (KAN-1045).
+    for (const typed of ['16.01.2099', '1.01.2099', '15.01.2099']) fireEvent.change(dueDayIn(deposit), { target: { value: typed } })
     expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(1)
     fireEvent.blur(dueDayIn(deposit))
     expect(confirmButton()).toBeDisabled()

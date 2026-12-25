@@ -246,8 +246,8 @@ async function setValue(field: ReturnType<Page['getByLabel']>, value: string, ti
 }
 
 /** KAN-1045: enters a day (`2026-12-20`) or a time (`08:00`) in the app's date or time field as a
- * person does: typed as the screen writes it, then the field is left, which hands the value to the
- * form. The app has no native date or time field any more, so nothing depends on the language of
+ * person does: typed as the screen writes it, then the field is left; by then the form has the
+ * value. The app has no native date or time field any more, so nothing depends on the language of
  * the browser that runs the drive (KAN-1255, KAN-1298). */
 export async function enterDate(field: Locator, isoDay: string): Promise<void> {
   await field.fill(isoDay.split('-').reverse().join('.'))

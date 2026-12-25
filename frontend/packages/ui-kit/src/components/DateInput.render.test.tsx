@@ -556,6 +556,26 @@ describe("TimeInput", () => {
     expect(time()).toHaveValue(typed);
   });
 
+  it("tells `onReadable` each time the text reads as a time, while it is typed", async () => {
+    const user = userEvent.setup();
+    const onReadable = vi.fn();
+    function Form() {
+      const [value, setValue] = useState("07:00");
+      const take = (next: string) => {
+        onReadable(next);
+        setValue(next);
+      };
+      return <TimeInput label="Heure" labels={FR_TIME_INPUT_LABELS} value={value} onChange={setValue} onReadable={take} />;
+    }
+    wrap(<Form />);
+    await user.clear(time());
+    await user.type(time(), "16:0");
+    expect(onReadable.mock.calls).toEqual([[""]]);
+    await user.type(time(), "0");
+    expect(onReadable.mock.calls).toEqual([[""], ["16:00"]]);
+    expect(time()).toHaveValue("16:00");
+  });
+
   it("can be emptied", () => {
     const onChange = vi.fn();
     wrap(<Time start="07:00" onChange={onChange} />);
