@@ -5,6 +5,8 @@ import { ChfInput } from '@nexotec/ui-kit'
 import { unitSection } from './specUnit'
 import type { Draft } from './configuratorDraft'
 import { specRefOptionsOf, specRefRetiredOf, specRefWillBeSent, type RefLabelRows } from './configuratorFieldRules'
+import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { unmappedCodeOf, unmappedCodeText, type UnmappedCodes } from '../../unmappedCodes'
 import { formatYearMonth, parseYearMonth, specFieldLabelKey, type SpecFieldDef } from '../../configurationOptions'
 import type { VehicleSpecBlockRead } from '../../../../api/types'
 
@@ -22,6 +24,8 @@ import type { VehicleSpecBlockRead } from '../../../../api/types'
 interface SpecFieldInputProps {
   field: SpecFieldDef
   value: VehicleSpecBlockRead[keyof VehicleSpecBlockRead] | undefined
+  /** KAN-1604: the draft's empty coded fields the provider did send. */
+  unmappedCodes: UnmappedCodes
   marked: boolean
   source: Draft['source']
   refLabels: RefLabelRows | undefined
@@ -35,6 +39,7 @@ function specFieldInputPropsEqual(prev: SpecFieldInputProps, next: SpecFieldInpu
   return (
     prev.field === next.field &&
     prev.value === next.value &&
+    prev.unmappedCodes === next.unmappedCodes &&
     prev.marked === next.marked &&
     prev.source === next.source &&
     prev.refLabels === next.refLabels &&
@@ -93,20 +98,26 @@ function YearMonthInput({
 export const SpecFieldInput = memo(function SpecFieldInput({
   field: f,
   value: stored,
+  unmappedCodes,
   marked,
   source,
   refLabels,
   onSpecChange,
 }: SpecFieldInputProps) {
   const { t } = useTranslation()
+  const hint = useFieldHint()
   const label = t(specFieldLabelKey(f.key as string))
   const value = (stored ?? '') as string | number
   const withMark = marked ? `${label} • ${t('configurator.spec.overridden')}` : label
   if (f.kind === 'ref') {
     const current = (stored as string | null | undefined) ?? null
+    // KAN-1604: empty because Nexotec has not mapped the provider's code — said in the empty field, never as a
+    // value; a field the advisor set or cleared is theirs.
+    const unmapped = current == null && !marked ? unmappedCodeOf(unmappedCodes, f.key as string) : undefined
     return (
       <Select
-        label={withMark}
+        {...hint(withMark, unmapped && t('configurator.unmapped.hint'))}
+        placeholder={unmapped && unmappedCodeText(t, unmapped)}
         // KAN-1208: the process bar's early press focuses a retired value here.
         data-spec-field={f.key as string}
         data={specRefOptionsOf(refLabels, f.listCode!, current)}

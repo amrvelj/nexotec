@@ -56,6 +56,7 @@ import type {
 } from '../../../../api/types'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
 import { vehicleLabel } from '../../vehicleLabels'
+import { UnmappedCodeValue } from '../UnmappedCodeValue'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 import { sortableFieldsOf } from '../../../../shared/gridSchema'
 import { parseFiltersParam } from '../../../../shared/filtersParam'
@@ -413,23 +414,23 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       {
         id: 'fuelType',
         header: t('catalogueBrowse.columns.fuelType'),
-        cell: ({ row }) => codeLabel(labelFor, 'fuel_type', row.original.fuelType),
+        cell: ({ row }) => codedCell(labelFor, 'fuel_type', row.original, 'fuelType'),
       },
       {
         id: 'bodyStyle',
         header: t('catalogueBrowse.columns.bodyStyle'),
-        cell: ({ row }) => codeLabel(labelFor, 'body_style', row.original.bodyStyle),
+        cell: ({ row }) => codedCell(labelFor, 'body_style', row.original, 'bodyStyle'),
       },
       {
         id: 'drivetrain',
         header: t('catalogueBrowse.columns.drivetrain'),
-        cell: ({ row }) => codeLabel(labelFor, 'drivetrain', row.original.drivetrain),
+        cell: ({ row }) => codedCell(labelFor, 'drivetrain', row.original, 'drivetrain'),
         meta: { defaultVisible: false },
       },
       {
         id: 'transmission',
         header: t('catalogueBrowse.columns.transmission'),
-        cell: ({ row }) => codeLabel(labelFor, 'transmission', row.original.transmission),
+        cell: ({ row }) => codedCell(labelFor, 'transmission', row.original, 'transmission'),
       },
       {
         id: 'ps',
@@ -921,12 +922,15 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   )
 }
 
-function codeLabel(
+function codedCell(
   labelFor: (l: string, v: string) => string,
   listCode: string,
-  valueCode: string | null | undefined,
-): string {
-  return valueCode ? labelFor(listCode, valueCode) : '—'
+  variant: CatalogueVariantRead,
+  field: 'fuelType' | 'bodyStyle' | 'drivetrain' | 'transmission',
+) {
+  const valueCode = variant[field]
+  // KAN-1604: a code Nexotec has not mapped is told apart from a value the provider did not send.
+  return valueCode ? labelFor(listCode, valueCode) : <UnmappedCodeValue codes={variant.unmappedCodes} field={field} absent="—" />
 }
 
 function formatChf(amount: string): string {

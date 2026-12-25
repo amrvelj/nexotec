@@ -14,6 +14,7 @@ from app.vehicle.models.configuration import (
 )
 from app.vehicle.schemas.localised import ProviderTextsRead
 from app.vehicle.schemas.spec_block import VehicleSpecBlockInput, VehicleSpecBlockRead
+from app.vehicle.schemas.unmapped_code import UnmappedCodeRead
 from app.vehicle.services.host_configuration import PriceLineKind
 
 
@@ -230,6 +231,9 @@ class ConfigurationRead(CamelModel):
     # KAN-596 — additive: the catalogue variant's approved wheels, this Betrieb's rows.
     catalogue_tyre_specs: list[ConfigurationTyreSpecRead] = Field(default_factory=list)
     overridden_fields: list[str]
+    # KAN-1604 — additive: the coded fields (the five and the spec block's) that
+    # are null because the variant's code is not mapped yet; none on a manual one.
+    unmapped_codes: list[UnmappedCodeRead] = Field(default_factory=list)
     options: list[ConfigurationOptionRead]
     # KAN-1265 PR 9b (ADR-417) — additive: what a `build` configuration costs on top of its
     # variant, by the rule a host's snapshot itemises (`configuration_host.price_lines`).

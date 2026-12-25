@@ -57,6 +57,7 @@ export * from "./datagrid/types";
 export * from "./datagrid/sorting";
 export * from "./datagrid/columnLayout";
 export * from "./datagrid/DataGrid";
+export { CELL_TEXT_ATTRIBUTE } from "./datagrid/cellTitle";
 export * from "./datagrid/ColumnConfigPanel";
 export * from "./datagrid/ActionBar";
 export * from "./datagrid/GridToolbar";

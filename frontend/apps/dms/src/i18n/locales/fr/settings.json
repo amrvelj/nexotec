@@ -35,6 +35,7 @@
     "parts": {
       "prices_entered": {
         "label": "Prix des articles saisis",
+        "hint": "Les prix des articles sont généralement saisis TVA incluse ; c'est le réglage par défaut. Pour chaque prix, vous pourrez ensuite saisir le montant avec ou sans TVA, Nexotec calcule l'autre.",
         "options": {
           "net": "nets",
           "gross": "TVA incluse"

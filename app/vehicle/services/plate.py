@@ -16,9 +16,12 @@ confirms the move (`move_from`, each other assignment at the version the
 refusal showed — it ends the day before the new one starts; rows are never
 deleted) or forms the Wechselschild (`wechselschild_with`, likewise).
 
-Audit rows of a write carry the validity and the plate group, never the plate
-value: the audit log is listable by a manager, and plate values in it would
-make the register enumerable through the back door (ADR-039).
+Audit rows of a write carry the plate with its canton, beside the validity and
+the plate group (Anto, 2026-12-24, KAN-1169): a plate is no restricted
+information (ADR-361), and the row says by itself which plate was changed, on
+which car, by whom. The log is append-only, so a plate written there stays as
+long as the log is kept; rows written before the ruling carry none and stay as
+they are.
 
 Nothing here commits: the route does, so a refusal leaves nothing behind.
 """
@@ -123,6 +126,8 @@ def _lock_plate(db: Session, *, group_id: uuid.UUID, plate: str, canton: str) ->
 
 def _audit_after(row: VehiclePlate) -> dict[str, object]:
     return {
+        "plate": row.plate,
+        "canton": row.canton,
         "vehicleId": str(row.vehicle_id),
         "validFrom": row.valid_from.isoformat(),
         "validTo": row.valid_to.isoformat() if row.valid_to else None,

@@ -35,6 +35,7 @@
     "parts": {
       "prices_entered": {
         "label": "Artikelpreise erfasst",
+        "hint": "Artikelpreise sind üblicherweise inkl. MWST erfasst; das ist voreingestellt. Bei jedem Preis können Sie später den Betrag mit oder ohne MWST eintippen, Nexotec rechnet den anderen aus.",
         "options": {
           "net": "netto",
           "gross": "inkl. MWST"

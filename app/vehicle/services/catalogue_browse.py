@@ -428,7 +428,7 @@ def browse_variants(
     rows, total = catalogue_tree.variant_page(db, snapshot_id=outcome.snapshot_id, query=query, page=page)
     stored_brand = catalogue_tree.snapshot_brand(db, snapshot_id=outcome.snapshot_id)
     masters = [catalogue_tree.to_master(row, brand=stored_brand, vehicle_kind_code=kind_code) for row in rows]
-    variants = store_seen_variants(db, provider_code=provider.provider_code, masters=masters, ends_from_tree=True)
+    variants = store_seen_variants(db, provider_code=provider.provider_code, masters=masters, from_tree=True)
     prices = {variant.id: price for variant, row in zip(variants, rows, strict=True) if (price := catalogue_tree.latest_price(row))}
     db.commit()
     return VariantsResult(

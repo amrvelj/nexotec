@@ -87,7 +87,10 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   connection's probed `vin` row is granted (no row is not granted; not in the test licence) — else
   the note `vin_decode_not_entitled` and no call. **Kontrollschild** → the provider first (ADR-114,
   never vehicle-mdm's plate register) behind the per-tenant plate-lookup cache (30-day TTL, daily
-  purge, never enumerable). A Vehicle Build answer is read **by car** (ADR-252: key Stammnummer, else VIN,
+  purge). It is listed once, to its own Betrieb (Anto, 24.12.2026, KAN-1169): `GET …/vehicle-identification/plate-lookups`
+  under the identification's gate, one line per plate and car, newest first, shown under the empty field (`PlateLookupList`; a
+  click looks the plate up as typed, from the kept answer) — no export, no second listing
+  (`test_plate_lookup_is_not_enumerable.py`). A Vehicle Build answer is read **by car** (ADR-252: key Stammnummer, else VIN,
   else Typenschein + first registration): one car's named variants are its candidates — several are
   «Ausstattung wählen», never a Wechselschild; several cars the picker, each with its variants and VIN;
   a conflict is each Stammnummer–Typenschein pair, so its two sides are never merged. **Stammnummer**
@@ -114,7 +117,8 @@ Which host offers which mode, and how a host reads and copies a configuration: `
   are never empty by an advisor's hand (Anto): locked on a provider configuration (422
   `coded_field_locked`; the same value is accepted); a manual configuration needs all five (422
   `coded_fields_required`) and cannot clear one. They and the spec-block reference fields take only
-  an active value of their reference list.
+  an active value of their reference list. An empty one whose code Nexotec has not mapped says so
+  (`unmappedCodes`, `vehicle-catalogue.md`), except where the advisor set or cleared it and under PresentMode.
 - Every other nullable field clears with an explicit `null` on PATCH; an absent field is left alone.
   The configure phase's VIN field, emptied, saves `vin: null`, which drops the vehicle link.
   `catalogueVariantId`, `catalogueMatchStatus` and `spec: null` still mean "leave alone".

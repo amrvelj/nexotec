@@ -653,9 +653,9 @@ export function ConfiguratorOverlay({
       const key = field.def.key as string
       return (
         <SpecFieldInput
-          key={key}
-          field={field.def}
+          key={key} field={field.def}
           value={draft.spec[field.def.key]}
+          unmappedCodes={draft.unmappedCodes}
           marked={draft.overridden.has(key)}
           source={draft.source}
           refLabels={refLabels.data}
@@ -675,7 +675,7 @@ export function ConfiguratorOverlay({
           onPick={setCodedField}
         />
       ) : (
-        <ProviderCodedField key={def.key} field={def} code={draft.coded[def.key]} />
+        <ProviderCodedField key={def.key} field={def} code={draft.coded[def.key]} unmappedCodes={draft.unmappedCodes} />
       )
     }
     switch (field.key) {

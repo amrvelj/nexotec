@@ -7,6 +7,7 @@ from pydantic import Field
 
 from app.core.schemas import CamelModel
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
+from app.vehicle.schemas.unmapped_code import UnmappedCodeRead
 
 
 class BrandCreate(CamelModel):
@@ -173,6 +174,9 @@ class CatalogueVariantRead(CamelModel):
     type_approval_numbers: list[str]
     current_price: CatalogueVariantPrice | None
     spec: VehicleSpecBlockRead
+    # KAN-1604 — additive: the coded fields above and in `spec` that are null
+    # because the provider's code is not mapped yet, never those it did not send.
+    unmapped_codes: list[UnmappedCodeRead] = Field(default_factory=list)
     updated_at: dt.datetime
 
 
