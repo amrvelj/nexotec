@@ -10,7 +10,7 @@ import i18n from '../i18n'
 import App from '../App'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { installFakeBackend, status } from '../test/fakeBackend'
-import { LoginPage } from './LoginPage'
+import { LoginPage } from '../modules/account/components/LoginPage'
 import { PrivacyPolicyPage } from './PrivacyPolicyPage'
 import { TermsOfUsePage } from './TermsOfUsePage'
 

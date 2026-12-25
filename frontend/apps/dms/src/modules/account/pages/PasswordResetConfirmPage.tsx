@@ -2,9 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Alert, Anchor, Button, PasswordInput, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { api } from '../api/client'
-import { AuthScreen } from './auth/AuthScreen'
-import { passwordErrorMessage } from './auth/passwordErrors'
+import { api } from '../../../api/client'
+import { AuthScreen } from '../components/AuthScreen'
+import { passwordErrorMessage } from '../passwordErrors'
 
 /** KAN-196 (FR-AU-14): the link from the reset mail lands here with its
  * single-use token; the new password is set and every session ended. */

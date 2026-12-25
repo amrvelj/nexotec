@@ -100,7 +100,7 @@ describe('the declared chunk groups', () => {
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en.ts')).toBe(true)
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en/common.json')).toBe(true)
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/index.ts')).toBe(false)
-    expect(LOCALE.test('/repo/frontend/apps/dms/src/pages/LoginPage.tsx')).toBe(false)
+    expect(LOCALE.test('/repo/frontend/apps/dms/src/modules/account/components/LoginPage.tsx')).toBe(false)
   })
 })
 
@@ -300,8 +300,8 @@ describe('the chunks of a production build', () => {
   it('no start-up file holds a screen that loads on demand', () => {
     // KAN-233: the sign-in is the one page of the first download (lazy-routes.test.ts).
     const startUp = chunks.filter((chunk) => chunk.isEntry || ['vendor', 'shared'].includes(chunk.name))
-    // A screen is a file named …Page.tsx; pages/auth/AuthScreen.tsx is the sign-in's own frame.
+    // A screen is a file named …Page.tsx; AuthScreen.tsx beside LoginPage.tsx is the sign-in's own frame.
     const pages = startUp.flatMap((chunk) => chunk.moduleIds.filter((id) => /[\\/]src[\\/].*Page\.tsx$/.test(id)))
-    expect(pages.map((id) => id.replace(/^.*[\\/]src[\\/]/, 'src/'))).toEqual(['src/pages/LoginPage.tsx'])
+    expect(pages.map((id) => id.replace(/^.*[\\/]src[\\/]/, 'src/'))).toEqual(['src/modules/account/components/LoginPage.tsx'])
   })
 })
