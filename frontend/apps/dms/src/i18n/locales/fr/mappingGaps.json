@@ -1,8 +1,11 @@
 {
   "title": "Écarts de correspondance",
-  "searchPlaceholder": "Rechercher par fournisseur ou code…",
+  "searchPlaceholder": "Chercher fournisseur ou code …",
   "resolve": "Résoudre",
   "loadError": "Impossible de charger les écarts de correspondance.",
+  "views": {
+    "all": "Tous"
+  },
   "columns": {
     "provider": "Fournisseur",
     "vehicleKind": "Type de véhicule",
@@ -17,8 +20,8 @@
   },
   "emptyFilteredState": {
     "title": "Aucun résultat",
-    "description": "Aucun écart de correspondance ne correspond à votre recherche.",
-    "action": "Effacer la recherche"
+    "description": "Aucun écart de correspondance ne correspond à la recherche ou aux filtres.",
+    "action": "Effacer la recherche et les filtres"
   },
   "resolveModal": {
     "title": "Résoudre l'écart de correspondance",
