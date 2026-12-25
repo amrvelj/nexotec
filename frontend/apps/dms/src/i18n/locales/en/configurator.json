@@ -213,6 +213,11 @@
       "typenschein": "Typenschein",
       "werkscode": "Factory code"
     },
+    "plateLookups": {
+      "title": "Recently looked-up licence plates",
+      "showAll": "Show all",
+      "allFailed": "The other lookups could not be loaded."
+    },
     "existingVehicle": {
       "title": "Vehicle already known — {{number}}",
       "reuse": "Reuse its configuration",

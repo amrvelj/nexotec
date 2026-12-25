@@ -35,6 +35,7 @@
     "parts": {
       "prices_entered": {
         "label": "Prezzi degli articoli inseriti",
+        "hint": "I prezzi degli articoli sono di solito inseriti IVA inclusa; è l'impostazione predefinita. Per ogni prezzo potrà poi inserire l'importo con o senza IVA, Nexotec calcola l'altro.",
         "options": {
           "net": "al netto",
           "gross": "IVA inclusa"

@@ -213,6 +213,11 @@
       "typenschein": "Typenschein",
       "werkscode": "Werkscode"
     },
+    "plateLookups": {
+      "title": "Zuletzt abgefragte Kontrollschilder",
+      "showAll": "Alle anzeigen",
+      "allFailed": "Die weiteren Abfragen konnten nicht geladen werden."
+    },
     "existingVehicle": {
       "title": "Fahrzeug bereits bekannt — {{number}}",
       "reuse": "Seine Konfiguration übernehmen",

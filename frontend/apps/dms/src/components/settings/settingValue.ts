@@ -1,4 +1,4 @@
-import type { TFunction } from 'i18next'
+import type { i18n as I18n, TFunction } from 'i18next'
 import { formatCurrencyChf, formatNumber } from '../../utils/format'
 import type { SettingDeclarationRead, SettingValueBody } from '../../api/types'
 
@@ -18,6 +18,13 @@ export const SWITCH_OFF = 'off'
 
 export function settingLabel(t: TFunction, key: string): string {
   return t(`settings.keys.${key}.label`)
+}
+
+/** What a setting's info icon explains (KAN-1294); null for a setting whose bundle entry has no
+ * `hint`, which is most of them. */
+export function settingHint(i18n: I18n, key: string): string | null {
+  const hintKey = `settings.keys.${key}.hint`
+  return i18n.exists(hintKey) ? i18n.t(hintKey) : null
 }
 
 /** The value in the UI language: a switch's word, a number with its unit, an

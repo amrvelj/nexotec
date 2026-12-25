@@ -134,8 +134,12 @@ function install(options: { canWrite?: boolean; extra?: FakeRoute[] } = {}) {
   ])
 }
 
-afterEach(() => {
+// Mantine opens a tooltip on focus only under `:focus-visible`, which jsdom does not implement.
+const nativeMatches = Element.prototype.matches
+afterEach(async () => {
+  Element.prototype.matches = nativeMatches
   cleanup()
+  await i18n.changeLanguage('de')
 })
 
 const calls = (backend: { calls: RecordedCall[] }, method: string, path: RegExp) =>
@@ -388,6 +392,45 @@ describe('Verwaltung › Werkstatt › Teile (KAN-963)', () => {
     // The reason lists share one note; no list asks for a text the bundles do not hold.
     expect(screen.getAllByText(i18n.t('partsAdmin.reasons.note'))).toHaveLength(1)
     expect(within(document.body).queryByText(/MISSING I18N KEY/)).not.toBeInTheDocument()
+  })
+
+  // KAN-1294 (Anto, 2026-12-24, option 1): why prices open «inkl. MWST», beside P7's name.
+  const P7_HINT = {
+    de: 'Artikelpreise sind üblicherweise inkl. MWST erfasst; das ist voreingestellt. Bei jedem Preis können Sie später den Betrag mit oder ohne MWST eintippen, Nexotec rechnet den anderen aus.',
+    fr: "Les prix des articles sont généralement saisis TVA incluse ; c'est le réglage par défaut. Pour chaque prix, vous pourrez ensuite saisir le montant avec ou sans TVA, Nexotec calcule l'autre.",
+    it: "I prezzi degli articoli sono di solito inseriti IVA inclusa; è l'impostazione predefinita. Per ogni prezzo potrà poi inserire l'importo con o senza IVA, Nexotec calcola l'altro.",
+    en: 'Article prices are usually entered with VAT; this is preset. For each price you can later type the amount with or without VAT, and Nexotec works out the other.',
+  }
+  const p7Name = async () =>
+    (await screen.findByText(i18n.t('settings.keys.parts.prices_entered.label'))).closest('td') as HTMLElement
+
+  it.each(Object.entries(P7_HINT))('explains P7 beside its name on hover and to a screen reader (%s)', async (lng, sentence) => {
+    await i18n.changeLanguage(lng)
+    install()
+    renderWithProviders(<PartsSettingsPage />, { route: '/administration/workshop/parts' })
+    const name = await p7Name()
+    expect(within(name).getByText(sentence)).toHaveStyle({ position: 'absolute', width: '1px' })
+    await userEvent.hover(within(name).getByRole('img', { name: i18n.t('common.fieldHintIcon') }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(sentence)
+    // No other setting of the area carries an explanation.
+    const other = screen.getByText(i18n.t('settings.keys.parts.not_fitted_days.label')).closest('td') as HTMLElement
+    expect(within(other).queryByRole('img')).toBeNull()
+  })
+
+  it('shows P7\'s explanation on keyboard focus, to who may only read too', async () => {
+    Element.prototype.matches = function (this: Element, selector: string) {
+      return selector === ':focus-visible' ? document.activeElement === this : nativeMatches.call(this, selector)
+    } as typeof Element.prototype.matches
+    install({ canWrite: false })
+    renderWithProviders(<PartsSettingsPage />)
+    const icon = within(await p7Name()).getByRole('img', { name: i18n.t('common.fieldHintIcon') })
+    const user = userEvent.setup()
+    while (document.activeElement !== icon) {
+      await user.tab()
+      if (document.activeElement === document.body) break
+    }
+    expect(icon).toHaveFocus()
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(P7_HINT.de)
   })
 
   it('adds a reason under its kind and a unit with «nimmt Dezimalstellen»', async () => {
