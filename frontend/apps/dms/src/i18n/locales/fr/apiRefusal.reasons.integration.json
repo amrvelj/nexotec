@@ -13,7 +13,7 @@
   "provider_sandbox_connections_exist": "{{count, number}} connexions d'accès de test à ce fournisseur existent encore. Supprimez-les d'abord.",
   "recipient_refused": "Ce contact ne peut pas recevoir ce message sur ce canal. Vérifiez ses coordonnées et ses consentements.",
   "channel_not_offered": "Ce message n'est pas envoyé sur ce canal. Choisissez un autre canal.",
-  "whatsapp_template_not_approved": "WhatsApp n'envoie que les textes que le fournisseur a approuvés comme modèle, et celui-ci ne l'est pas. Vérifiez-le dans l'administration, sous Textes standard.",
+  "whatsapp_template_not_approved": "WhatsApp n'envoie que les textes que le fournisseur a approuvés comme modèle, et celui-ci ne l'est pas. Vérifiez-le sous Administration › Entreprise › Textes standard.",
   "message_invalid": "Le message ne peut pas être envoyé ainsi : il ne respecte pas les règles du canal (numéro de téléphone, longueur du texte ou modèle WhatsApp).",
   "ai_prompt_code_unknown": "Ce prompt n'existe pas.",
   "ai_prompt_empty": "Les instructions et la demande ne peuvent pas être vides.",

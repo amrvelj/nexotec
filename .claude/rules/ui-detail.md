@@ -40,5 +40,5 @@ paths:
 - **Breadcrumb:** a page's segment that names a screen is a `{ label, href }`
   (`BreadcrumbSegment`) and renders as a link — the list segment on every entity detail, the
   create screens, the offer workspace, a location's detail; a nav group or a section without a
-  screen of its own (Stammdaten, Verwaltung, Mein Konto) and the current screen stay text. The
+  screen of its own (Stammdaten, Verwaltung and its menus, Mein Konto) and the current screen stay text. The
   root is the dashboard (`ui-shell.md`).

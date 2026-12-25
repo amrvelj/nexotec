@@ -38,7 +38,7 @@ function app(route: string, me: ReturnType<typeof session>) {
   return renderWithProviders(
     <Routes>
       <Route element={<RequireBetriebsAdmin />}>
-        <Route path="/administration/users" element={<div>the users screen</div>} />
+        <Route path="/administration/business/users" element={<div>the users screen</div>} />
       </Route>
       <Route path="/status" element={<Where />} />
       <Route path="/administration/status" element={<MovedAddress to="/status" />} />
@@ -51,7 +51,7 @@ function app(route: string, me: ReturnType<typeof session>) {
 describe('a Verwaltung address without the Betriebs-Admin flag (KAN-910 criterion 9)', () => {
   it('shows the refusal page with a way to the Dashboard, not the screen', async () => {
     // The home Betrieb's flag does not count: only the active one's.
-    app('/administration/users', session({ manager: false, homeManager: true }))
+    app('/administration/business/users', session({ manager: false, homeManager: true }))
     expect(await screen.findByRole('heading', { name: 'Diese Seite gehört dem Betriebs-Admin' })).toBeInTheDocument()
     expect(screen.queryByText('the users screen')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('link', { name: 'Zum Dashboard' }))
@@ -59,13 +59,13 @@ describe('a Verwaltung address without the Betriebs-Admin flag (KAN-910 criterio
   })
 
   it('shows the Betriebs-Admin of the active Betrieb the screen', async () => {
-    app('/administration/users', session({ manager: true }))
+    app('/administration/business/users', session({ manager: true }))
     expect(await screen.findByText('the users screen')).toBeInTheDocument()
     expect(screen.queryByTestId('administration-refusal')).not.toBeInTheDocument()
   })
 
   it('shows platform staff the screen', async () => {
-    app('/administration/users', session({ manager: false, staff: true }))
+    app('/administration/business/users', session({ manager: false, staff: true }))
     expect(await screen.findByText('the users screen')).toBeInTheDocument()
   })
 })

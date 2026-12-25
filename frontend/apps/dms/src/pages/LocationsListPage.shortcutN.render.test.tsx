@@ -54,7 +54,7 @@ function renderLocations() {
     <DmsShell>
       <LocationsListPage />
     </DmsShell>,
-    { route: '/administration/locations' },
+    { route: '/administration/business/locations' },
   )
 }
 

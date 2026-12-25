@@ -13,7 +13,7 @@
   "provider_sandbox_connections_exist": "Zu diesem Anbieter bestehen noch {{count, number}} Testzugangs-Verbindungen. Löschen Sie diese zuerst.",
   "recipient_refused": "Dieser Kontakt kann diese Nachricht auf diesem Kanal nicht erhalten. Prüfen Sie seine Kontaktangaben und Einwilligungen.",
   "channel_not_offered": "Diese Nachricht wird auf diesem Kanal nicht gesendet. Wählen Sie einen anderen Kanal.",
-  "whatsapp_template_not_approved": "WhatsApp sendet nur Texte, die der Anbieter als Vorlage freigegeben hat, und dieser ist nicht freigegeben. Prüfen Sie ihn in der Verwaltung unter Standardtexte.",
+  "whatsapp_template_not_approved": "WhatsApp sendet nur Texte, die der Anbieter als Vorlage freigegeben hat, und dieser ist nicht freigegeben. Prüfen Sie ihn unter Verwaltung › Betrieb › Standardtexte.",
   "message_invalid": "Die Nachricht kann so nicht gesendet werden: Sie entspricht nicht den Vorgaben des Kanals (Telefonnummer, Länge des Textes oder WhatsApp-Vorlage).",
   "ai_prompt_code_unknown": "Diesen Prompt gibt es nicht.",
   "ai_prompt_empty": "Anweisungen und Anfrage dürfen nicht leer sein.",

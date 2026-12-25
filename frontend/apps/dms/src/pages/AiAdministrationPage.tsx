@@ -6,12 +6,12 @@ import { Link } from 'react-router-dom'
 import { ConnectionStatusBadge, KeyValueRow, slate, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { AiPromptList, AiPromptRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { useFieldHint } from '../hooks/useFieldHint'
 import { useIdempotencyKey } from '../hooks/useIdempotencyKey'
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n'
 import { translatedConnectionStatusLabel } from '../integrationOptions'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 
@@ -32,8 +32,7 @@ const promptsKey = (dealershipId: string) => ['ai-prompts', dealershipId]
 export function AiAdministrationPage() {
   const { t } = useTranslation()
   useSetBreadcrumb([t('shell.nav.administration'), t('aiPrompts.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('ai_prompts')
   const library = useQuery({
     queryKey: promptsKey(dealershipId),

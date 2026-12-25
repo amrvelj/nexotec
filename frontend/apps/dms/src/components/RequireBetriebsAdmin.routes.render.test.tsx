@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18n from '../i18n'
@@ -23,9 +23,13 @@ const OUTSIDE_THE_GUARD = new Set([
 
 const APP_SOURCE = readFileSync(join(__dirname, '..', 'App.tsx'), 'utf8')
 
-/** The tabs of Verwaltung › Werkstatt (KAN-963, ADR-266): children of the layout route
- *  `/administration/workshop`, so their paths are relative to it. */
-const WORKSHOP_TABS = ['labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts']
+/** The pages inside the menus of Verwaltung (KAN-910 PR-2, ADR-266): children of a menu's
+ *  layout route, so their paths are relative to it. */
+const PAGES_IN_MENUS = [
+  'company', 'locations', 'locations/:locationId', 'users', 'contact-groups', 'texts',
+  'publishing',
+  'labour-rates', 'service-catalogue', 'planner-resources', 'article-groups', 'parts',
+]
 
 // An opening or self-closing <Route …> (an attribute may hold JSX in braces), or </Route>.
 const ROUTE_TAG = /<Route\b(?:[^{}>]|\{(?:[^{}]|\{[^{}]*\})*\})*>|<\/Route>/g
@@ -47,19 +51,19 @@ function guardedBlock(): string {
 const administrationPaths = (source: string) => [...source.matchAll(/path="(\/administration\/[^"]*)"/g)].map((m) => m[1])
 
 describe('App.tsx: every Verwaltung address sits under RequireBetriebsAdmin (KAN-910 criterion 9)', () => {
-  it('guards the twenty-two dealer addresses and nothing else', () => {
+  it('guards the twenty-three dealer addresses and nothing else', () => {
     const guarded = administrationPaths(guardedBlock())
-    // KAN-910's twenty-one — three of them (labour rates, planner resources, service catalogue)
-    // now addresses that redirect into the menu «Werkstatt» — and the menu's own layout route
-    // `/administration/workshop` (KAN-963, ruling 197).
-    expect(guarded).toHaveLength(22)
-    expect(guarded).toContain('/administration/workshop')
+    // KAN-910 PR-2: the three menus, the nine addresses that redirect to one of their tabs
+    // (components/MovedAddress.render.test.tsx) — `/administration/business` is a menu's own
+    // address still — and the eleven addresses that wait for the menu «Erweitert» (PR-3).
+    expect(guarded).toHaveLength(23)
+    expect(guarded).toEqual(expect.arrayContaining(['/administration/business', '/administration/sales', '/administration/workshop']))
     expect(guarded.filter((path) => OUTSIDE_THE_GUARD.has(path))).toEqual([])
-    // Every other route of the block is an /administration/ address too — the Werkstatt
-    // layout's tabs, relative to it, are the only other paths: no module screen is refused
-    // by accident.
+    // Every other route of the block is an /administration/ address too — the pages inside
+    // the menus, relative to their layout, are the only other paths: no module screen is
+    // refused by accident.
     const paths = [...guardedBlock().matchAll(/path="([^"]*)"/g)].map((m) => m[1])
-    expect(paths.filter((path) => !path.startsWith('/administration/'))).toEqual(WORKSHOP_TABS)
+    expect(paths.filter((path) => !path.startsWith('/administration/'))).toEqual(PAGES_IN_MENUS)
     expect(paths.filter((path) => path.startsWith('/administration/'))).toEqual(guarded)
   })
 
@@ -98,6 +102,7 @@ function signedIn(manager: boolean) {
     },
     { method: 'GET', match: /^\/dealerships\/d-1\/status$/, handler: () => ({ dealershipId: 'd-1', state: 'ok', attentionCount: 0, items: [] }) },
     { method: 'GET', match: /\/number-ranges$/, handler: () => ({ items: [] }) },
+    { method: 'GET', match: /\/contact-groups$/, handler: () => ({ items: [] }) },
   ])
 }
 
@@ -122,9 +127,17 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
     expect(screen.getByRole('link', { name: i18n.t('shell.administrationRefusal.toDashboard') })).toHaveAttribute('href', '/')
   })
 
-  // KAN-963: the menu «Werkstatt» is a layout route inside the guard — a tab's address and an
-  // address one of its screens had before are refused like every other Verwaltung screen.
-  it.each(['/administration/workshop/parts', '/administration/workshop/labour-rates', '/administration/labour-rates'])(
+  // A menu is a layout route inside the guard (KAN-963, KAN-910 PR-2) — a tab's address, a
+  // page beneath a tab and an address a screen had before are refused like every other
+  // Verwaltung screen.
+  it.each([
+    '/administration/business/users',
+    '/administration/business/locations/loc-1',
+    '/administration/sales/publishing',
+    '/administration/workshop/parts',
+    '/administration/users',
+    '/administration/labour-rates',
+  ])(
     'refuses %s to a user without the flag',
     async (path) => {
       signedIn(false)
@@ -138,6 +151,22 @@ describe('the real route table (KAN-910 criteria 8, 9, 34)', () => {
     renderApp('/administration/number-ranges')
     expect(await screen.findByRole('heading', { level: 2, name: i18n.t('numberRanges.title') })).toBeInTheDocument()
     expect(screen.queryByTestId('administration-refusal')).not.toBeInTheDocument()
+  })
+
+  // KAN-910 criteria 13 to 15, 34 and 37 on the real app: an address stored before the move
+  // opens the tab, inside its menu, and the browser's tab is titled by it.
+  it('sends an old address on to its tab and shows it inside the menu', async () => {
+    signedIn(true)
+    renderApp('/administration/contact-groups?from=notification#list')
+    expect(await screen.findByRole('heading', { level: 2, name: 'Betrieb' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/administration/business/contact-groups')
+    expect(window.location.search).toBe('?from=notification')
+    expect(window.location.hash).toBe('#list')
+    const tabs = screen.getByRole('navigation', { name: 'Betrieb' })
+    expect(within(tabs).getByRole('link', { name: 'Kontaktgruppen' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByText(i18n.t('contactGroups.subtitle'))).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    await waitFor(() => expect(document.title).toBe('Kontaktgruppen · Nexotec'))
   })
 
   it('sends the old status address to /status with its query and anchor', async () => {

@@ -3,14 +3,13 @@ import { Alert, Anchor, Card, Grid, Group, List, Select, Skeleton, Stack, Switch
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleCheck, TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api } from '../api/client'
 import type { ProfileValidationRead, PublicStockRead, PublishingProfileRead } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { ImagerySection } from '../components/publishing/ImagerySection'
 import { LeadRoutingSection } from '../components/publishing/LeadRoutingSection'
 import { FinancingSection, IdentitySection, LegalSection, ListingDefaultsSection } from '../components/publishing/ProfileSections'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 import { apiRefusalText } from '../utils/apiRefusal'
 
 const BETRIEB = 'betrieb'
@@ -28,9 +27,7 @@ const BETRIEB = 'betrieb'
  */
 export function PublishingPage() {
   const { t } = useTranslation()
-  useSetBreadcrumb([t('shell.nav.administration'), t('publishing.title')])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const queryClient = useQueryClient()
   const canWrite = useCanWrite('publishing_profile')
   // KAN-734: the lead e-mail follows the Locations row (the manager only).
@@ -80,12 +77,9 @@ export function PublishingPage() {
 
   return (
     <Stack gap="md">
-      <div>
-        <Title order={2}>{t('publishing.title')}</Title>
-        <Text c="dimmed" fz="sm">
-          {t('publishing.subtitle')}
-        </Text>
-      </div>
+      <Text c="dimmed" fz="sm">
+        {t('publishing.subtitle')}
+      </Text>
       {profile.isError && (
         <Alert color="red" role="alert">
           {t('publishing.loadError')}

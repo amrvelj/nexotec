@@ -32,7 +32,8 @@
     "valuationSource",
     "vehicleCreate",
     "vehicleDetail",
-    "vehiclesList"
+    "vehiclesList",
+    "workshopAdmin"
   ],
   "parts": {
     "sales": [
@@ -81,7 +82,6 @@
       "serviceCatalogue",
       "labourRates",
       "partsAdmin",
-      "workshopAdmin",
       "business",
       "usersAdmin",
       "integrationsList",

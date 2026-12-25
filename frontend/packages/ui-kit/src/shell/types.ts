@@ -4,6 +4,10 @@ export type NavIcon = ComponentType<{ size?: number; strokeWidth?: number }>;
 
 export interface NavItemConfig {
   label: string;
+  /** The entry's accessible name where its label alone does not say where it
+   * leads: two groups may each hold a «Verkauf» (KAN-910). It contains the
+   * label, so speech control still finds the entry by what is on screen. */
+  accessibleName?: string;
   href: string;
   icon: NavIcon;
   /** "soon" renders at 42% opacity with a SOON chip and isn't clickable —

@@ -337,7 +337,7 @@ def test_one_image_google_refuses_never_holds_the_others(db_session, site, store
     [item] = status.items(db_session, dealership_id=binding.tenant_id, now=utcnow())
     assert item.message_key == "statusPage.items.googleBusinessProfilePhotos.refused"
     assert item.params == {"location": "Zürich", "count": 1}
-    assert item.link == "/administration/publishing"
+    assert item.link == "/administration/sales/publishing"
 
     # Not sent again on the next pass.
     before = len(fake.requests)

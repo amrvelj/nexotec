@@ -57,7 +57,7 @@ afterEach(() => {
 describe('Standardtexte on the toolbar line (KAN-1207)', () => {
   it('the six categories are the tabs, each with its count; «Dokumente» current; the old «Spalten» is gone', async () => {
     serve()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     await within(await table()).findByText('Einleitung der Offerte')
 
     await waitFor(() => expect(tab('document')).toHaveAttribute('aria-label', tabLabel('document', 2)))
@@ -73,7 +73,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
   it('a tab chooses the category; an empty one keeps the line, so another tab can be chosen', async () => {
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     await within(await table()).findByText('Einleitung der Offerte')
 
     await user.click(tab('email'))
@@ -89,7 +89,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
   it('the «Position» heading filters in the browser; the tab keeps counting every text of its category', async () => {
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     const grid = await table()
     await within(grid).findByText('Einleitung der Offerte')
 
@@ -116,7 +116,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
     )
     const user = userEvent.setup()
     serve()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     await within(await table()).findByText('Einleitung der Offerte')
 
     await user.click(screen.getByRole('button', { name: /^Mails/ }))
@@ -136,7 +136,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
       { method: 'GET', match: LIBRARY, handler: () => (fail ? status(403, { code: 'forbidden', message: 'x' }) : { items: ITEMS, writableCategories: [] }) },
       { method: 'GET', match: /\/standard-text-registry$/, handler: () => ({ placeholders: [], targets: [] }) },
     ])
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     expect(await screen.findByText(t('standardTexts.loadError'))).toBeInTheDocument()
     expect(tab('document')).toBeInTheDocument()
     // The texts were never read: the grid says so once, and never that the category has none.
@@ -153,7 +153,7 @@ describe('Standardtexte on the toolbar line (KAN-1207)', () => {
   it('refresh reads the library again', async () => {
     const user = userEvent.setup()
     const backend = serve()
-    renderWithProviders(<StandardTextsPage />, { route: '/administration/texts' })
+    renderWithProviders(<StandardTextsPage />, { route: '/administration/business/texts' })
     await within(await table()).findByText('Einleitung der Offerte')
     const before = backend.callsTo(LIBRARY, 'GET').length
 

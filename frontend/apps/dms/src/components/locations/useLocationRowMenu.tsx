@@ -58,7 +58,7 @@ export function useLocationRowMenu(dealershipId: string, activeCount: number) {
     (location: LocationRead): RowMenuGroups => {
       const out: RowMenuGroups = {
         navigate: [
-          { label: t('locations.actions.open'), icon: <ExternalLink size={16} />, onClick: () => navigate(`/administration/locations/${location.id}`) },
+          { label: t('locations.actions.open'), icon: <ExternalLink size={16} />, onClick: () => navigate(`/administration/business/locations/${location.id}`) },
         ],
       }
       if (!canWrite) return out
