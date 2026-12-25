@@ -94,7 +94,9 @@
       "discount": "Rabais (saisi)",
       "leasingDownPayment": "Leasing : acompte",
       "leasingTermMonths": "Leasing : durée (mois)",
-      "leasingKmPerYear": "Leasing : km par an"
+      "leasingKmPerYear": "Leasing : km par an",
+      "depositAmount": "Acompte",
+      "depositDueDate": "Acompte payable jusqu'au"
     },
     "linesNote": "Les options et accessoires détaillés figurent dans le document de la version."
   }

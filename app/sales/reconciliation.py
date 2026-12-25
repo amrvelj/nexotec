@@ -53,7 +53,7 @@ import datetime as dt
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import ColumnElement, String, cast, func, or_, select
+from sqlalchemy import ColumnElement, String, case, cast, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
@@ -77,6 +77,7 @@ from app.platform.public import (
     user_reference_check,
 )
 from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
@@ -235,13 +236,17 @@ def _row_differs_from(entity: _Deal) -> ColumnElement[bool]:
         documents = _documents(SalesContract, DocumentOwnerType.OFFER, SalesContract.offer_id) + _documents(
             SalesContract, DocumentOwnerType.CONTRACT, SalesContract.id
         )
-        handover = _handover_differs()  # KAN-1375
+        handover = or_(_handover_differs(), _deposit_differs())  # KAN-1375, KAN-1376
     else:
         number = SalesOffer.offer_number
         documents = _documents(SalesOffer, DocumentOwnerType.OFFER, SalesOffer.id)
         signed = SalesDeal.contract_signed_at.is_not(None)
         handover = or_(
-            SalesDeal.delivery_date.is_not(None), SalesDeal.delivery_time.is_not(None), SalesDeal.delivery_tentative
+            SalesDeal.delivery_date.is_not(None),
+            SalesDeal.delivery_time.is_not(None),
+            SalesDeal.delivery_tentative,
+            SalesDeal.deposit_amount.is_not(None),
+            SalesDeal.deposit_due_date.is_not(None),
         )
     return or_(
         SalesDeal.number.is_distinct_from(number),
@@ -285,12 +290,57 @@ def _handover_differs() -> ColumnElement[bool]:
     )
 
 
+def _deposit_differs() -> ColumnElement[bool]:
+    """KAN-1376 (HO-02): a contract's deal row against the deposit asked for now, as
+    `contract_deposit.agreed_deposit` answers it — the latest agreement after signing, whole (one
+    without a due day has none), else the contract's own two figures."""
+
+    of_contract = (
+        SalesContractDepositAgreement.tenant_id == SalesContract.tenant_id,
+        SalesContractDepositAgreement.contract_id == SalesContract.id,
+    )
+
+    def latest(column: InstrumentedAttribute[Any]) -> Any:
+        return (
+            select(column)
+            .where(*of_contract)
+            .order_by(SalesContractDepositAgreement.agreed_at.desc(), SalesContractDepositAgreement.id.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+
+    agreed_later = select(SalesContractDepositAgreement.id).where(*of_contract).exists()
+    return or_(
+        SalesDeal.deposit_amount.is_distinct_from(
+            case((agreed_later, latest(SalesContractDepositAgreement.amount)), else_=SalesContract.deposit_amount)
+        ),
+        SalesDeal.deposit_due_date.is_distinct_from(
+            case((agreed_later, latest(SalesContractDepositAgreement.due_date)), else_=SalesContract.deposit_due_date)
+        ),
+    )
+
+
 def _live_contract_of_the_offer() -> ColumnElement[bool]:
     return (
         select(SalesContract.id)
         .where(SalesContract.offer_id == SalesOffer.id, SalesContract.status != ContractStatus.CANCELLED)
         .correlate(SalesOffer)
         .exists()
+    )
+
+
+def _names_no_contract(model: type[SalesContractHandover] | type[SalesContractDepositAgreement]) -> StateCheck:
+    """KAN-1375, KAN-1376: a row beside a signed contract is that contract's alone (same context,
+    no FK by convention)."""
+
+    return StateCheck(
+        label=f"{model.__tablename__} names no contract of its dealership",
+        source_model=model,
+        source_row_id_column=model.id,
+        where=lambda: ~select(SalesContract.id)
+        .where(SalesContract.id == model.contract_id, SalesContract.tenant_id == model.tenant_id)
+        .correlate(model)
+        .exists(),
     )
 
 
@@ -585,18 +635,21 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
         source_row_id_column=SalesContractHandover.id,
         source_fk_column=SalesContractHandover.tenant_id,
     ),
-    StateCheck(
-        # KAN-1375: the handover row is the contract's alone (same context, no FK by convention).
-        label="sales_contract_handover names no contract of its dealership",
-        source_model=SalesContractHandover,
-        source_row_id_column=SalesContractHandover.id,
-        where=lambda: ~select(SalesContract.id)
-        .where(
-            SalesContract.id == SalesContractHandover.contract_id,
-            SalesContract.tenant_id == SalesContractHandover.tenant_id,
-        )
-        .correlate(SalesContractHandover)
-        .exists(),
+    _names_no_contract(SalesContractHandover),
+    dealership_reference_check(
+        label="sales_contract_deposit_agreement.tenant_id -> dealership.id",
+        source_model=SalesContractDepositAgreement,
+        source_row_id_column=SalesContractDepositAgreement.id,
+        source_fk_column=SalesContractDepositAgreement.tenant_id,
+    ),
+    _names_no_contract(SalesContractDepositAgreement),
+    user_reference_check(
+        # KAN-1376: who agreed the deposit after signing; null for a system write.
+        label="sales_contract_deposit_agreement.agreed_by -> user.id",
+        source_model=SalesContractDepositAgreement,
+        source_row_id_column=SalesContractDepositAgreement.id,
+        source_fk_column=SalesContractDepositAgreement.agreed_by,
+        nullable=True,
     ),
     dealership_reference_check(
         label="sales_line_item.tenant_id -> dealership.id",

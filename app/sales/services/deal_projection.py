@@ -28,6 +28,7 @@ from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.deal import SalesDeal
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.offer import SalesOffer
+from app.sales.services.contract_deposit import agreed_deposit
 
 
 def count_documents(db: Session, *, tenant_id: uuid.UUID, owner_type: DocumentOwnerType, owner_id: uuid.UUID) -> int:
@@ -165,6 +166,9 @@ def _project_contract(db: Session, contract: SalesContract) -> SalesDeal:
     deal.delivery_date = handover.delivery_date if handover is not None else None
     deal.delivery_time = handover.delivery_time.strftime("%H:%M") if handover and handover.delivery_time else None
     deal.delivery_tentative = handover.delivery_tentative if handover is not None else False
+    deposit = agreed_deposit(db, contract)  # KAN-1376 (HO-02): what is asked for now
+    deal.deposit_amount = deposit.amount
+    deal.deposit_due_date = deposit.due_date
     offer_docs = (
         count_documents(
             db, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.OFFER, owner_id=contract.offer_id
@@ -198,6 +202,8 @@ def _project_offer(db: Session, offer: SalesOffer) -> SalesDeal:
     deal.delivery_date = None  # KAN-1375: an offer has no handover
     deal.delivery_time = None
     deal.delivery_tentative = False
+    deal.deposit_amount = None  # KAN-1376: nor a deposit
+    deal.deposit_due_date = None
     deal.contact_id = offer.contact_id
     deal.contact_label = offer.contact_label
     deal.contact_locality = offer.contact_locality

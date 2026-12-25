@@ -90,6 +90,24 @@
     "saved": "Saved.",
     "loadFailed": "The handover date could not be loaded."
   },
+  "deposit": {
+    "amount": "Deposit",
+    "amountHint": "Money the buyer pays the garage before the handover. The leasing down payment is under «Leasing».",
+    "dueDate": "Payable by",
+    "none": "No deposit agreed.",
+    "summary": "Deposit {{amount}}",
+    "summaryDue": "Deposit {{amount}}, payable by {{date}}",
+    "withheld": "Deposit agreed",
+    "withheldDue": "Deposit agreed, payable by {{date}}",
+    "agreedAfter": "agreed after signing on {{date}}",
+    "agreedAfterBy": "agreed after signing on {{date}} by {{name}}",
+    "signed": "In the signed contract: {{amount}}",
+    "signedDue": "In the signed contract: {{amount}}, payable by {{date}}",
+    "overdue": "Deposit overdue",
+    "agree": "Agree deposit",
+    "amountMissing": "Enter an amount above zero.",
+    "saveFailed": "The deposit could not be saved."
+  },
   "confirmDialog": {
     "title": "Confirm the contract?",
     "what": "Once confirmed, the contract counts as signed by the buyer: it is frozen and the car is reserved for them. It can no longer be edited afterwards.",

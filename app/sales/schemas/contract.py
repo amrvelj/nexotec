@@ -75,6 +75,9 @@ class ContractUpdate(LeasingFiguresUpdate):
 
     KAN-943: the three leasing figures, with the offer's own bounds
     (LeasingFiguresUpdate); `financing` follows the term.
+
+    KAN-1376 (HO-02): the agreed deposit and its due day
+    (services/contract_deposit.py); a null amount takes the day with it.
     """
 
     contact_id: uuid.UUID | None = None
@@ -91,6 +94,8 @@ class ContractUpdate(LeasingFiguresUpdate):
     discount_value: DecimalStr | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     # KAN-200 (FR-A-37): the responsible seller, as on the offer.
     owner_user_id: uuid.UUID | None = None
+    deposit_amount: DecimalStr | None = Field(default=None, gt=0, max_digits=12, decimal_places=2)
+    deposit_due_date: dt.date | None = None
 
 
 class ContractRead(CamelModel):
@@ -147,6 +152,10 @@ class ContractRead(CamelModel):
     leasing_down_payment: Decimal | None = None
     leasing_term_months: int | None = None
     leasing_km_per_year: int | None = None
+    # KAN-1376 (HO-02) — the deposit as agreed in the contract, frozen at signing; what is asked
+    # for since is on ContractHandoverRead. A private figure (slice H-1); the day is none.
+    deposit_amount: Annotated[Decimal | None, SALES_FIGURE] = None
+    deposit_due_date: dt.date | None = None
     reservation_id: uuid.UUID | None
     signed_at: dt.datetime | None
     delivery_date: dt.date | None
@@ -225,13 +234,22 @@ class ContractConfirmRequest(CamelModel):
 
 class ContractHandoverRead(CamelModel):
     """KAN-1375 (HO-01): the contract's agreed handover (ADR-408 (1)). `version` is the
-    handover row's own, sent back as `If-Match`; 0 while the contract has none."""
+    handover row's own, sent back as `If-Match`; 0 while the contract has none.
+
+    KAN-1376 (HO-02): with the deposit asked for now — the signed one, or the latest agreed after
+    signing (`depositAgreedAt` and by whom, the name as it stood; both null for the signed one)."""
 
     contract_id: uuid.UUID
     delivery_date: dt.date | None = None
     # «HH:MM», Swiss wall-clock time.
     delivery_time: str | None = None
     delivery_tentative: bool = False
+    deposit_amount: Annotated[Decimal | None, SALES_FIGURE] = None
+    deposit_due_date: dt.date | None = None
+    # «Anzahlung überfällig»: due before today in Switzerland, on a signed contract.
+    deposit_overdue: bool = False
+    deposit_agreed_at: dt.datetime | None = None
+    deposit_agreed_by_label: str | None = None
     version: int = 0
     updated_at: dt.datetime | None = None
 
@@ -254,3 +272,11 @@ class ContractHandoverUpdate(CamelModel):
         if self.delivery_time is not None and self.delivery_time.tzinfo is not None:
             raise ValueError("deliveryTime is Swiss wall-clock time, without a zone")
         return self
+
+
+class ContractDepositAgreementUpdate(CamelModel):
+    """KAN-1376 (HO-02, H-1b): the whole amount asked for from now on, never above «Zu bezahlen»
+    nor below what was signed, and its due day; without a day it has none."""
+
+    deposit_amount: DecimalStr = Field(gt=0, max_digits=12, decimal_places=2)
+    deposit_due_date: dt.date | None = None

@@ -30,6 +30,7 @@ from app.sales.schemas.contract import (
     ContractCancelRequest,
     ContractConfirmRequest,
     ContractCreate,
+    ContractDepositAgreementUpdate,
     ContractHandoverRead,
     ContractHandoverUpdate,
     ContractInvoiceRequest,
@@ -40,7 +41,7 @@ from app.sales.schemas.contract import (
 from app.sales.schemas.line_item import LineItemPage, LineItemRead, LineItemsReplaceRequest
 from app.sales.schemas.offer import AttachValuationRequest, TradeInRequest
 from app.sales.services import contract as contract_service
-from app.sales.services import contract_handover, contract_reopen, vehicle_change
+from app.sales.services import contract_deposit, contract_handover, contract_reopen, vehicle_change
 from app.sales.services import line_items as line_items_service
 from app.sales.services import offer as offer_service
 from app.sales.services import trade_in as trade_in_service
@@ -154,17 +155,26 @@ def update_contract(
     return _contract_read(contract)
 
 
-def _handover_read(contract: SalesContract, handover: SalesContractHandover | None) -> ContractHandoverRead:
-    if handover is None:
-        return ContractHandoverRead(contract_id=contract.id)
-    return ContractHandoverRead(
+def _handover_read(
+    db: Session, contract: SalesContract, handover: SalesContractHandover | None
+) -> ContractHandoverRead:
+    deposit = contract_deposit.agreed_deposit(db, contract)
+    read = ContractHandoverRead(
         contract_id=contract.id,
-        delivery_date=handover.delivery_date,
-        delivery_time=contract_handover.format_time(handover.delivery_time),
-        delivery_tentative=handover.delivery_tentative,
-        version=handover.version,
-        updated_at=handover.updated_at,
+        deposit_amount=deposit.amount,
+        deposit_due_date=deposit.due_date,
+        deposit_overdue=contract.status in contract_handover.SIGNED_STATUSES
+        and contract_deposit.is_overdue(deposit.due_date),
+        deposit_agreed_at=deposit.agreed_at,
+        deposit_agreed_by_label=deposit.agreed_by_label,
     )
+    if handover is not None:
+        read.delivery_date = handover.delivery_date
+        read.delivery_time = contract_handover.format_time(handover.delivery_time)
+        read.delivery_tentative = handover.delivery_tentative
+        read.version = handover.version
+        read.updated_at = handover.updated_at
+    return read
 
 
 @router.get("/sales/contracts/{contract_id}/handover", response_model=ContractHandoverRead)
@@ -176,7 +186,7 @@ def get_contract_handover(
     """KAN-1375 (HO-01): the contract's agreed handover, version 0 while none is set."""
 
     contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id)
-    return _handover_read(contract, contract_handover.handover_of(db, contract))
+    return _handover_read(db, contract, contract_handover.handover_of(db, contract))
 
 
 @router.put("/sales/contracts/{contract_id}/handover", response_model=ContractHandoverRead)
@@ -201,7 +211,32 @@ def set_contract_handover(
         delivery_tentative=body.delivery_tentative,
         actor_id=principal.user_id,
     )
-    return _handover_read(contract, handover)
+    return _handover_read(db, contract, handover)
+
+
+@router.put("/sales/contracts/{contract_id}/handover/deposit", response_model=ContractHandoverRead)
+def agree_contract_deposit(
+    contract_id: uuid.UUID,
+    body: ContractDepositAgreementUpdate,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+):
+    """KAN-1376 (HO-02, H-1b): the deposit asked for after signing, beside the signed figures.
+    `If-Match` is the handover's version, as for «Übergabe am»; the contract does not move. 422
+    `deposit_above_payable`, `deposit_below_signed` or `deposit_due_date_past`; 409
+    `contract_not_signed`."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
+    handover = contract_handover.agree_deposit(
+        db,
+        contract=contract,
+        if_match=if_match,
+        amount=body.deposit_amount,
+        due_date=body.deposit_due_date,
+        actor_id=principal.user_id,
+    )
+    return _handover_read(db, contract, handover)
 
 
 @router.post("/sales/contracts/{contract_id}/trade-in", response_model=ContractRead)

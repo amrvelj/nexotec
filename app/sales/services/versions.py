@@ -15,6 +15,7 @@ the trade-in.
 from __future__ import annotations
 
 import copy
+import datetime as dt
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -45,6 +46,9 @@ PRICING_FIELDS = (
     "leasing_down_payment",
     "leasing_term_months",
     "leasing_km_per_year",
+    # KAN-1376: a contract's deposit; null on an offer's version, which has none.
+    "deposit_amount",
+    "deposit_due_date",
 )
 TRADE_IN_FIELDS = (
     "trade_in_label",
@@ -60,6 +64,8 @@ def _plain(value: Any) -> Any:
         return str(value)
     if isinstance(value, uuid.UUID):
         return str(value)
+    if isinstance(value, dt.date):
+        return value.isoformat()
     return value
 
 
@@ -77,7 +83,10 @@ def trade_in_block(deal: SalesOffer | SalesContract) -> dict[str, Any] | None:
     return block if any(value is not None for value in block.values()) else None
 
 
-def _actor_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
+def actor_label(db: Session, actor_id: uuid.UUID | None) -> str | None:
+    """The actor's «First Last» through platform's door, as it stands now; None for a system
+    write or an id naming nobody."""
+
     if actor_id is None:
         return None
     found = get_user_display_labels(db, [actor_id]).get(actor_id)
@@ -102,7 +111,7 @@ def record_offer_version(
         pricing=pricing_block(offer),
         trade_in=trade_in_block(offer),
         created_by=actor_id,
-        created_by_label=_actor_label(db, actor_id),
+        created_by_label=actor_label(db, actor_id),
     )
     db.add(version)
     return version
@@ -134,7 +143,7 @@ def record_contract_version(
         pricing=pricing_block(contract),
         trade_in=trade_in_block(contract),
         created_by=actor_id,
-        created_by_label=_actor_label(db, actor_id),
+        created_by_label=actor_label(db, actor_id),
     )
     db.add(version)
     return version

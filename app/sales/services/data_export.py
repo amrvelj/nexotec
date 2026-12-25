@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.export import ROW_BATCH, ExportDocument, ExportedTable, ExportScope, TableExporter, table_of
 from app.sales.models.contract import SalesContract
+from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
@@ -60,8 +61,9 @@ class SalesExporter(TableExporter):
                 # offer and contract it records (the same figures, ADR-049).
                 SalesOfferVersion,
                 SalesContractVersion,
-                # KAN-1375: the agreed handover beside a signed contract (ADR-408 (1)).
+                # KAN-1375, KAN-1376: what was agreed beside a signed contract (ADR-408 (1)).
                 SalesContractHandover,
+                SalesContractDepositAgreement,
                 SalesNumberSequence,
                 SalesStockItemPurchase,
             )

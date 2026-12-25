@@ -23,6 +23,11 @@ const REASON_KEYS: Record<string, string> = {
   confirmation_required: 'apiRefusal.reasons.confirmation_required',
   contract_not_pending: 'apiRefusal.reasons.contract_not_pending',
   contract_not_signed: 'apiRefusal.reasons.contract_not_signed',
+  // KAN-1376 — the deposit agreed on a contract.
+  deposit_above_payable: 'apiRefusal.reasons.deposit_above_payable',
+  deposit_below_signed: 'apiRefusal.reasons.deposit_below_signed',
+  deposit_due_date_past: 'apiRefusal.reasons.deposit_due_date_past',
+  deposit_due_date_without_amount: 'apiRefusal.reasons.deposit_due_date_without_amount',
   contract_priced_without_inputs: 'apiRefusal.reasons.contract_priced_without_inputs',
   creditor_prefix_needs_scor: 'apiRefusal.reasons.creditor_prefix_needs_scor',
   credit_block: 'apiRefusal.reasons.credit_block',

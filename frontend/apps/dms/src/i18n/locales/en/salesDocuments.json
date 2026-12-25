@@ -94,7 +94,9 @@
       "discount": "Discount (as entered)",
       "leasingDownPayment": "Leasing: down payment",
       "leasingTermMonths": "Leasing: term (months)",
-      "leasingKmPerYear": "Leasing: km per year"
+      "leasingKmPerYear": "Leasing: km per year",
+      "depositAmount": "Deposit",
+      "depositDueDate": "Deposit payable by"
     },
     "linesNote": "The individual options and accessories are in the version's document."
   }

@@ -7,7 +7,7 @@ paths:
   - "app/sales/services/priced_deal.py"
   - "app/sales/services/deal_projection.py"
   - "app/sales/services/pipeline_link.py"
-  - "app/sales/models/contract.py"
+  - "app/sales/models/contract*.py"
   - "app/sales/models/deal.py"
   - "app/sales/schemas/deal.py"
   - "app/sales/models/stock_item_purchase.py"
@@ -31,6 +31,7 @@ paths:
   - "tests/sales/test_kan555_*.py"
   - "tests/sales/test_kan943_contract_*.py"
   - "tests/sales/test_kan1176_*.py"
+  - "tests/sales/test_kan1376_*.py"
   - "app/finance/**"
 ---
 <!-- Maintainer note. PRD-Sales v2; ADR-046, ADR-050, ADR-052, ADR-347, ADR-361. Split out of sales.md by
@@ -78,6 +79,13 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   confirm body's optional `deliveryDate` fills the handover row in the signing's own transaction
   (`contract_handover.write_handover`); the Kaufvertrag prints that day and a blank «Ort, Datum» line
   above each signature.
+- **The agreed deposit** (KAN-1376, H-1, H-1b; `contract_deposit.py` holds its rules): `deposit_amount` (free, above
+  zero, at most `payable`) and `deposit_due_date`, edited while pending and frozen, in the version row
+  and in the confirmed event. **The limit is judged where `payable` is written**, so a price, trade-in, line or
+  car cannot leave a deposit above it, and again at confirmation with the due day. After signing each
+  amount is an append-only `sales_contract_deposit_agreement` row (`PUT …/handover/deposit`, the
+  handover's `If-Match`), never below the signed one. The amount is a private figure; no money, tick or
+  event is recorded and nothing waits for it (ADR-408 (3)). It is not the leasing down payment.
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.

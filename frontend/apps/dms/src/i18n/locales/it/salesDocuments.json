@@ -94,7 +94,9 @@
       "discount": "Sconto (inserito)",
       "leasingDownPayment": "Leasing: anticipo",
       "leasingTermMonths": "Leasing: durata (mesi)",
-      "leasingKmPerYear": "Leasing: km all'anno"
+      "leasingKmPerYear": "Leasing: km all'anno",
+      "depositAmount": "Acconto",
+      "depositDueDate": "Acconto pagabile entro il"
     },
     "linesNote": "Le singole opzioni e gli accessori sono nel documento della versione."
   }

@@ -13,15 +13,15 @@ finds both, and the column sorts in the order a deal passes it (open, confirmed,
 cancelled; ADR-375). The chips («Offerten», «Verträge», «Nicht zugewiesen», «Fahrzeug geändert»), the
 search box and the incremental-sync parameter stay as they were; a filter is ANDed with them.
 
-The margin is a private figure (ADR-370): while a request withholds it, it neither sorts nor
-filters. Word columns sort under `nexotec_text_sort` (ADR-190, applied by `SortField`); the
+The margin and the deposit are private figures (ADR-370): while a request withholds one, it
+neither sorts nor filters. Word columns sort under `nexotec_text_sort` (ADR-190, applied by `SortField`); the
 numbers keep byte order.
 """
 
 import enum
 
 from app.core.list_query import ColumnSpec, GridSchemaRead, Registry, grid_schema
-from app.core.permissions import MARGIN_FIGURE
+from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
 from app.sales.models.deal import SalesDeal
 
 
@@ -72,6 +72,10 @@ DEAL_COLUMNS: Registry = (
     ColumnSpec("deliveryDate", SalesDeal.delivery_date, "date", _L + "deliveryDate"),
     ColumnSpec("deliveryTime", SalesDeal.delivery_time, "text", _L + "deliveryTime"),
     ColumnSpec("deliveryTentative", SalesDeal.delivery_tentative, "boolean", _L + "deliveryTentative"),
+    # KAN-1376 (HO-02): the deposit asked for now, and whether its day has passed.
+    ColumnSpec("depositAmount", SalesDeal.deposit_amount, "money", _L + "depositAmount", figure=SALES_FIGURE),
+    ColumnSpec("depositDueDate", SalesDeal.deposit_due_date, "date", _L + "depositDueDate"),
+    ColumnSpec("depositOverdue", SalesDeal.deposit_overdue, "boolean", _L + "depositOverdue"),  # type: ignore[attr-defined]
     ColumnSpec("createdAt", SalesDeal.created_at, "datetime", _L + "createdAt"),
 )
 
