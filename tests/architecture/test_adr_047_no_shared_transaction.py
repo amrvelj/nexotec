@@ -464,6 +464,7 @@ _READS = {
     "app.platform.public.list_user_dealership_ids",
     # Builds a PDF from content Sales supplies; persists nothing.
     "app.platform.public.render_document",
+    "app.platform.public.get_reference_value_label",  # KAN-1310: one label of one code, a select
     "app.platform.public.render_standard_text",  # KAN-208: resolves and renders a text, writes nothing
     # KAN-217 PR-5: the send's reads — the registry (in-process), Contacts'
     # recipient and verdict, integration's refusals before anything is written.

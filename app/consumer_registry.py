@@ -49,6 +49,9 @@ from app.integration.consumers import (
 )
 from app.integration.consumers import handle_dealership_offboarded_message as disable_connections_on_offboarded
 from app.inventory.consumers import (
+    handle_configuration_updated_message as follow_configuration_on_updated,
+)
+from app.inventory.consumers import (
     handle_contact_merged_message as move_stock_suppliers_on_contact_merged,
 )
 from app.inventory.consumers import (
@@ -298,6 +301,13 @@ def _inventory(transport: InProcessTransport) -> None:
         "inventory.stock_item.commercial_changed",
         consumer_name="inventory.marketplace_transmission_on_commercial_changed",
         handler=handle_stock_item_commercial_changed_for_feed_message,
+    )
+    # KAN-1310 (ADR-NEW-1310) — a configuration was edited: the stock car it
+    # describes takes its name, colour and body.
+    transport.register(
+        "configuration.updated",
+        consumer_name="inventory.configuration_on_updated",
+        handler=follow_configuration_on_updated,
     )
     # KAN-524 (Anto, Q2 A, Q3 A) — a vehicle merge moves Stock's items onto
     # the survivor, a car in stock taking its VIN (and its configuration's).

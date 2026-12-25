@@ -253,28 +253,19 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     location_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     odometer_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    # KAN-27 — a genuine, previously-undiscovered gap: no field anywhere in
-    # this codebase (StockItem, VehicleMdm's spec block, or the catalogue
-    # mirror) ever carried a stock item's own colour. AS24i's `Aussenfarbe`
-    # is a mandatory field whose value has to name the car's basic colour
-    # (Schnittstellenbeschrieb v34 §4.8.1), so publishing could never
-    # succeed without it. A configuration's own `exterior_colour` (KAN-43) is a different
-    # fact on a different entity — StockItem has no configuration_id to
-    # join through (KAN-27's wording; C-F added `configuration_id` below,
-    # which describes the ordered/recorded car, not this unit's paint), and
-    # a colour is per-unit even for the same catalogue variant, so it
-    # belongs here, free text, same posture as the
-    # Configurator's own "free text is always the primary input."
+    # KAN-1310 (ADR-NEW-1310) — the car's colour. On a configured car a copy
+    # of its configuration's own text (rule 2), written with the
+    # configuration and following it (`services/configuration_facts.py`);
+    # without a configuration, or while it names no colour, Stock's own text.
+    # Stored, not read live: open offers learn a change (ADR-115), the feed
+    # and the website snapshot state it, the grid sorts and filters by it.
+    # AS24i's `Aussenfarbe` is mandatory and has to name the car's basic
+    # colour (Schnittstellenbeschrieb v34 §4.8.1; KAN-27).
     exterior_colour: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    # KAN-27 — a second, adjacent gap found while wiring the same AS24i
-    # mandatory field set: `vehicle_label` is one denormalized display
-    # string ("Volkswagen Käfer 1303 LS Cabriolet"), and `VehicleMdm` (the
-    # only thing `vehicle_id` points to) carries no body-style/structured
-    # make-model breakdown at all — `body_style` as a resolved column
-    # exists only on `ModelVariant`/`VehicleConfiguration`, neither of
-    # which a `StockItem` references. Same free-text, per-unit posture as
-    # `exterior_colour` above, for the same reason: AS24i's `Aufbau` is
-    # mandatory (p8) and there is nowhere else for it to come from.
+    # The body, under the same rule: on a configured car the configuration's
+    # canonical `body_style` reference code (`sedan`; ADR-044), labelled by
+    # the screen and mapped by the marketplace adapter; on a car without one,
+    # Stock's own text. AS24i's `Aufbau` is mandatory (p8; KAN-27).
     body_style: Mapped[str | None] = mapped_column(String(64), nullable=True)
     list_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     effective_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)

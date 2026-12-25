@@ -9,6 +9,8 @@
   "configuration_already_linked": "Diesem Fahrzeug ist bereits eine Konfiguration zugeordnet. Bitte die Seite neu laden.",
   "configuration_held_by_stock_item": "Diese Konfiguration gehört bereits zum Fahrzeug {{stockNumber}} im Bestand. Jedes Fahrzeug hat seine eigene Konfiguration.",
   "vehicle_label_follows_configuration": "Der Name dieses Fahrzeugs ist der seiner Konfiguration und folgt ihr. Ändern Sie die Konfiguration.",
+  "exterior_colour_follows_configuration": "Die Farbe dieses Fahrzeugs ist die seiner Konfiguration und folgt ihr. Ändern Sie die Konfiguration.",
+  "body_style_follows_configuration": "Die Karosserie dieses Fahrzeugs ist die seiner Konfiguration und folgt ihr. Ändern Sie die Konfiguration.",
   "vehicle_label_blank": "Ein Fahrzeug braucht einen Namen. Bitte eine Bezeichnung eingeben.",
   "purchase_already_booked": "Der Einkauf dieses Fahrzeugs ist bereits erfasst. Stornieren Sie ihn, bevor Sie ihn neu erfassen.",
   "purchase_not_booked": "Für dieses Fahrzeug ist kein Einkauf erfasst, der storniert werden könnte.",

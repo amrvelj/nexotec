@@ -104,7 +104,7 @@ def _refresh_contact_labels(db: Session) -> None:
 
 def _refresh_configuration_labels(db: Session) -> None:
     changed = refresh_configuration_labels(db)
-    logger.info("inventory.configuration_labels: %d stock item(s) relabelled", changed)
+    logger.info("inventory.configuration_labels: %d stock item(s) brought in line with their configuration", changed)
 
 
 def _refresh_stock_location_labels(db: Session) -> None:
@@ -186,7 +186,8 @@ def register_daily_jobs() -> None:
        copy of each stock item's configuration label, so a configuration
        edited after it was attached («Konfiguration bearbeiten», KAN-510)
        shows its new label in the stock list's «Konfiguration» column within
-       a day. The item's own ``vehicle_label`` («Fahrzeug») is not touched.
+       a day. The item's name («Fahrzeug», ADR-117 (2)), colour and body
+       (KAN-1310) follow it too.
     6b. ``inventory.location_labels`` — KAN-739: the same for Stock's copy
        of each stock item's location name, through app.platform.public, so a
        renamed site shows in the stock list's «Standort» column within a day.

@@ -56,7 +56,7 @@ import { buildStockRowMenu, stockOpenState, type StockOpenAction } from '../comp
 import { AddToPipelineButton } from '../components/AddToPipelineButton'
 import { useStockKeyFiguresFold } from '../components/useStockKeyFiguresFold'
 import { useCustomerView } from '../components/useCustomerView'
-import { useCarFactValues } from '../columns/useCarFactValues'
+import { isCarFactField, useCarFactValues } from '../columns/useCarFactValues'
 import { carFactColumns } from '../columns/carFactColumns'
 import { formatMarginPercent } from '../components/stock-detail/carMargin'
 import { useCanWrite } from '../../../auth/useCanWrite'
@@ -369,7 +369,7 @@ export function StockListPage() {
       {
         id: 'bodyStyle',
         header: t('stockList.columns.bodyStyle'),
-        cell: ({ row }) => row.original.bodyStyle ?? '—',
+        cell: ({ row }) => (row.original.bodyStyle ? carFacts.label('bodyStyle', row.original.bodyStyle) : '—'),
         meta: { auto: 2, width: 120 },
       },
       {
@@ -708,8 +708,8 @@ export function StockListPage() {
         }
         onClose={nav.onClose}
         onBack={nav.onBack}
-        // KAN-1321: «Treibstoff» and «Getriebe» tick the reference list's values (codes on the wire).
-        values={fieldId === 'fuelType' || fieldId === 'transmission' ? carFacts.values[fieldId] : undefined}
+        // KAN-1321, KAN-1310: these three tick the reference list's values (codes on the wire).
+        values={isCarFactField(fieldId) ? carFacts.values[fieldId] : undefined}
         labels={editorLabels}
       />
     )

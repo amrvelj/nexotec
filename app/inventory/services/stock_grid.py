@@ -268,6 +268,10 @@ def _unbound_fact_filter(operator: str, value: Any) -> ColumnElement[bool]:
 # KAN-1321: the three facts Vehicle holds (`services/stock_car_facts.py`), each bound per request.
 CAR_FACT_FIELDS: tuple[str, ...] = ("fuelType", "transmission", "powerPs")
 _CODE_OPERATORS = ("equals", "notEquals", "isEmpty")
+_BODY_REASON = (
+    "KAN-1310: a configured car's body is its configuration's canonical reference code (ADR-044) — the "
+    "screen ticks the list's values, so «enthält» would match a code nobody sees"
+)
 _CODE_REASON = (
     "KAN-1321: a canonical reference code (ADR-044) — the screen ticks the list's values, so «enthält» "
     "would match a code nobody sees; «Nur leere» finds the cars Vehicle knows none for"
@@ -403,7 +407,10 @@ STOCK_ITEM_COLUMNS: Registry = (
     ColumnSpec("configurationLabel", StockItem.configuration_label, "text", _L + "configuration"),
     # KAN-461: the persisted fields the grid did not offer yet.
     ColumnSpec("exteriorColour", StockItem.exterior_colour, "text", _L + "exteriorColour", default_visible=True),
-    ColumnSpec("bodyStyle", StockItem.body_style, "text", _L + "bodyStyle"),
+    ColumnSpec(
+        "bodyStyle", StockItem.body_style, "text", _L + "bodyStyle",
+        operators=_CODE_OPERATORS, operators_reason=_BODY_REASON,
+    ),
     ColumnSpec(
         "firstRegistrationDate",
         StockItem.first_registration_date,

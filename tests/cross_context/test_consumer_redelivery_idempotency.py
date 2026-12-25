@@ -805,6 +805,33 @@ def _stock_item_listing_changed(db_session, engine, monkeypatch):
     return message, _feed_due_changes
 
 
+def _configuration_updated(db_session, engine, monkeypatch):
+    """KAN-1310: a stock car's configuration got another colour — the car takes it, and says so once."""
+
+    from app.vehicle.schemas.configuration import ConfigurationUpdate
+    from app.vehicle.services.configuration import get_configuration_or_404, update_configuration
+    from tests.configuration_test_support import listing_configuration_id
+
+    dealership = _dealership(db_session)
+    configuration_id = listing_configuration_id(db_session, dealership.id)
+    item = create_stock_item(
+        db_session, tenant_id=dealership.id, actor_id=None,
+        data=StockItemCreate(vehicle_label="Car", condition=StockItemCondition.USED, configuration_id=configuration_id),
+    )
+    update_configuration(
+        db_session, actor_id=uuid.uuid4(), data=ConfigurationUpdate(exterior_colour="Tornadorot"),
+        configuration=get_configuration_or_404(db_session, tenant_id=dealership.id, configuration_id=configuration_id),
+    )
+    message = _message(db_session, "configuration.updated", configuration_id)
+    return message, lambda db: db.scalar(
+        select(func.count())
+        .select_from(OutboxMessage)
+        .where(
+            OutboxMessage.event_type == "inventory.stock_item.commercial_changed", OutboxMessage.aggregate_id == item.id
+        )
+    )
+
+
 def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
     """KAN-957: a published car's price changed — its feed is due again."""
 
@@ -1874,6 +1901,7 @@ _FIXTURES: dict[str, Fixture] = {
     "contact.vehicle_party_labels_on_summary_changed": _vehicle_summary_changed,
     "contact.vehicle_parties_on_vehicle_merged": _vehicle_merged,
     "inventory.stock_items_on_vehicle_merged": _stock_items_on_vehicle_merged,
+    "inventory.configuration_on_updated": _configuration_updated,
     "vehicle.configuration_taken_by_offer": _configuration_taken("sales.offer.configuration_attached", _offer_takes),
     "vehicle.configuration_taken_by_contract": _configuration_taken(
         "sales.contract.configuration_attached", _contract_takes

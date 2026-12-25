@@ -188,8 +188,17 @@ class StockItemUpdate(CamelModel):
     )
     location_id: uuid.UUID | None = None
     odometer_km: int | None = Field(default=None, ge=0)  # KAN-950: never negative
-    exterior_colour: str | None = None
-    body_style: str | None = None
+    exterior_colour: str | None = Field(
+        default=None,
+        description=(
+            "On a car whose configuration names a colour, only that colour may be resent (KAN-1310): another one is "
+            "422 `exterior_colour_follows_configuration` — change the configuration."
+        ),
+    )
+    body_style: str | None = Field(
+        default=None,
+        description="As `exteriorColour`, for the configuration's body: 422 `body_style_follows_configuration`.",
+    )
     list_price: DecimalStr | None = None
     effective_price: DecimalStr | None = None
     first_registration_date: dt.date | None = None
@@ -286,8 +295,18 @@ class StockItemRead(CamelModel):
             "engine's (Anto, 24.12.2026) — read as `fuelType` is."
         ),
     )
-    exterior_colour: str | None
-    body_style: str | None
+    exterior_colour: str | None = Field(
+        description=(
+            "«Aussenfarbe» (KAN-1310): the configuration's own text on a configured car, which it follows; the stock "
+            "item's own text on a car without a configuration, or while its configuration names none."
+        ),
+    )
+    body_style: str | None = Field(
+        description=(
+            "«Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its "
+            "configuration, which it follows; else the stock item's own text."
+        ),
+    )
     list_price: Decimal | None
     effective_price: Decimal | None
     first_registration_date: dt.date | None

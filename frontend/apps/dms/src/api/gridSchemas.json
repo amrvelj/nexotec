@@ -2895,7 +2895,6 @@
         "field": "bodyStyle",
         "labelKey": "stockList.columns.bodyStyle",
         "operators": [
-          "contains",
           "equals",
           "notEquals",
           "isEmpty"
