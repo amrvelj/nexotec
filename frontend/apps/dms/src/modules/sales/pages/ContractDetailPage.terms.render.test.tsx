@@ -147,6 +147,77 @@ describe('ContractDetailPage — the contract texts (KAN-1329)', () => {
     expect(confirm.getAttribute('data-disabled') ?? confirm.getAttribute('disabled')).not.toBeNull()
   })
 
+  it('reads the texts again when the print is refused for one, and names it as still open', async () => {
+    const user = userEvent.setup()
+    // The Betrieb switches the general terms off while the page is open.
+    let switchedOff = false
+    const backend = installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => PENDING },
+      {
+        match: /^\/sales\/contracts\/k1\/terms$/,
+        handler: () => ({ contractId: 'k1', terms: [WARRANTY, PAYMENT, RETENTION, ...(switchedOff ? [AGB] : [])] }),
+      },
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/documents$/,
+        handler: () => status(409, { error: { code: 'conflict', message: 'english', details: { reason: 'contract_text_missing', slot: 'general_terms' } } }),
+      },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    const region = await openSection()
+    await within(region).findByTestId('contract-term-warranty')
+    expect(screen.getByTestId('contract-missing').textContent).not.toContain(i18n.t('contractDetail.missing.terms'))
+
+    switchedOff = true
+    const generate = screen.getByRole('button', { name: i18n.t('salesDocuments.generate') })
+    await user.click(generate)
+
+    expect(await screen.findByText(i18n.t('apiRefusal.reasons.contract_text_missing'))).toBeTruthy()
+    expect((await within(region).findByTestId('contract-term-general_terms')).textContent).toContain(i18n.t('contractDetail.terms.missing'))
+    expect(screen.getByTestId('contract-missing').textContent).toContain(i18n.t('contractDetail.missing.terms'))
+    await waitFor(() => expect(generate).toHaveProperty('disabled', true))
+    expect(backend.callsTo(/\/documents$/, 'POST')).toHaveLength(1)
+  })
+
+  it('reads the texts again when the signing is refused for a placeholder without a value', async () => {
+    const user = userEvent.setup()
+    let changed = false
+    installFakeBackend([
+      { match: /^\/sales\/contracts\/k1$/, handler: () => ({ ...PENDING, contactId: 'c1', contactLabel: 'Ursula Vogt' }) },
+      {
+        match: /^\/sales\/contracts\/k1\/terms$/,
+        handler: () => ({ contractId: 'k1', terms: [WARRANTY, PAYMENT, changed ? { ...RETENTION, text: null } : RETENTION] }),
+      },
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/confirm$/,
+        handler: () =>
+          status(422, {
+            error: {
+              code: 'unprocessable_entity',
+              message: 'english',
+              details: { reason: 'standard_text_placeholder_unresolved', placeholders: [{ token: 'user.full_name', problem: 'unresolved' }] },
+            },
+          }),
+      },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    const region = await openSection()
+    await within(region).findByTestId('contract-term-title_retention')
+
+    changed = true
+    await user.click(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('contractDetail.confirmDialog.title') })
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('contractDetail.confirmDialog.submit') }))
+
+    expect(
+      await screen.findByText(i18n.t('apiRefusal.reasons.standard_text_placeholder_unresolved', { placeholders: '{{user.full_name}}' })),
+    ).toBeTruthy()
+    expect(await within(region).findByText(i18n.t('contractDetail.terms.noValue'))).toBeTruthy()
+  })
+
   it('says a refused pick in the UI language', async () => {
     const user = userEvent.setup()
     install(PENDING, () => [WARRANTY], () =>

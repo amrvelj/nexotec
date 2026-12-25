@@ -259,3 +259,45 @@ describe('SalesDocumentsSection — a cancelled offer generates no document (KAN
     expect(screen.queryByText(/no document can be generated/)).not.toBeInTheDocument()
   })
 })
+
+// KAN-1329 — the print refuses on a legal text for the same reasons as the signing.
+describe('SalesDocumentsSection — a contract text that cannot print (KAN-1329)', () => {
+  it.each([
+    [409, { reason: 'contract_text_missing', slot: 'title_retention' }, {}],
+    [409, { reason: 'contract_text_unavailable', slot: 'warranty', code: 'w.12' }, {}],
+    [
+      422,
+      { reason: 'standard_text_placeholder_unresolved', placeholders: [{ token: 'vehicle.make_model', problem: 'unresolved' }] },
+      { placeholders: '{{vehicle.make_model}}' },
+    ],
+  ])('a %s %o says its reason, not the generic sentence', async (code, details, params) => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/documents$/,
+        handler: () => status(code, { error: { code: 'conflict', message: 'english', details } }),
+      },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" />)
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') }))
+
+    expect(await screen.findByText(i18n.t(`apiRefusal.reasons.${details.reason}`, params))).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('salesDocuments.errors.generic'))).not.toBeInTheDocument()
+  })
+
+  it('disables «Dokument erzeugen» with the reason once the page knows it, on a contract only', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/(contracts\/k1|offers\/o1)\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" contractTextsBlocked />)
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
+    expect(screen.getByText(i18n.t('contractDetail.terms.confirmBlocked'))).toBeInTheDocument()
+    cleanup()
+
+    renderWithProviders(<SalesDocumentsSection ownerType="offer" ownerId="o1" contractTextsBlocked />)
+    expect(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeEnabled()
+  })
+})

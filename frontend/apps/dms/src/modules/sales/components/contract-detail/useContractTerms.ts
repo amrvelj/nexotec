@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { api } from '../../../../api/client'
+import { api, ApiError } from '../../../../api/client'
 import type { SalesContractRead, SalesContractTermRead, SalesContractTermsRead } from '../../../../api/types'
 
 /** The contract field that holds the seller's pick; the other two places are fixed texts. */
@@ -18,6 +18,18 @@ export function useContractTerms(contractId: string, contract: SalesContractRead
     enabled: contract !== undefined && (contract.status === 'pending' || contract.signedAt != null),
     placeholderData: keepPreviousData,
   })
+}
+
+const TEXT_REFUSALS: readonly unknown[] = [
+  'contract_text_missing',
+  'contract_text_unavailable',
+  'standard_text_placeholder_unresolved',
+]
+
+/** Whether the server refused a print or a signing because of a text: `apiRefusalText` says which
+ * reason, and what the page shows of the texts is out of date. */
+export function isContractTextRefusal(err: unknown): boolean {
+  return err instanceof ApiError && TEXT_REFUSALS.includes(err.details?.reason)
 }
 
 /** A fixed text (reservation of ownership, general terms) the Betrieb has none for: it is always on

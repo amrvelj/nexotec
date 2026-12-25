@@ -28,7 +28,7 @@ import { SalesVersionsSection } from '../components/SalesVersionsSection'
 import { RequestInvoiceDialog, type RequestInvoiceBody } from '../components/contract-detail/RequestInvoiceDialog'
 import { HandoverSection } from '../components/contract-detail/HandoverSection'
 import { ContractTermsSection } from '../components/contract-detail/ContractTermsSection'
-import { contractTermsBlocked, useContractTerms } from '../components/contract-detail/useContractTerms'
+import { contractTermsBlocked, isContractTextRefusal, useContractTerms } from '../components/contract-detail/useContractTerms'
 import { ConfirmContractDialog, type ConfirmContractBody } from '../components/contract-detail/ConfirmContractDialog'
 import { CancelContractDialog } from '../components/contract-detail/CancelContractDialog'
 import { ContractMissingLine, type ContractMissingItem } from '../components/contract-detail/ContractMissingLine'
@@ -189,8 +189,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // — the localised sentence is built here, and an unknown 409 falls back
   // to the localised generic, never the backend string.
   const confirmRefusalMessage = (err: unknown): string => {
-    // KAN-1329: a legal text without a value for one of its placeholders (422) names the placeholder.
-    if (err instanceof ApiError && err.details?.reason === 'standard_text_placeholder_unresolved') {
+    // KAN-1329: a legal text that cannot print — a 409, or a 422 naming its placeholder without a
+    // value. The Betrieb changed it after this page loaded, so the texts are read again.
+    if (isContractTextRefusal(err)) {
+      void termsQuery.refetch()
       return apiRefusalText(t, err, 'contractDetail.errors.confirmRefused.generic')
     }
     if (!(err instanceof ApiError) || err.status !== 409) {
@@ -222,10 +224,6 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         return t('apiRefusal.reasons.credit_block', {
           reason: String(details.creditBlockReason ?? '—'),
         })
-      case 'contract_text_unavailable':
-      case 'contract_text_missing':
-        void termsQuery.refetch()
-        return apiRefusalText(t, err, 'contractDetail.errors.confirmRefused.generic')
       case 'bad_status':
         return t('apiRefusal.reasons.bad_status')
       default:
@@ -635,7 +633,12 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         <HandoverSection contractId={id} canWrite={canWriteContracts} />
       )}
 
-      <SalesDocumentsSection ownerType="contract" ownerId={id} contractCancelled={contract.status === 'cancelled'} />
+      <SalesDocumentsSection
+        ownerType="contract"
+        ownerId={id}
+        contractCancelled={contract.status === 'cancelled'}
+        contractTextsBlocked={termsBlocked}
+      />
       <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} currentTerms={termsQuery.data?.terms} />
 
       <ConfirmContractDialog opened={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} onConfirm={confirm} />
