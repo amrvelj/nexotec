@@ -258,33 +258,32 @@ export function PlatformUsersPage() {
       )}
       {!forbidden && (
         <>
-          <div style={{ height: 320 }}>
-            <DataGrid<PlatformStaffEntry>
-              ariaLabel={t('supportSessions.staff.ariaLabel')}
-              columns={columns}
-              rows={rows}
-              getRowId={(row) => row.id}
-              sort={sort}
-              onSortChange={setSort}
-              density={density}
-              loading={staff.isLoading}
-              fetchingNextPage={false}
-              hasNextPage={false}
-              onLoadMore={() => {}}
-              total={rows.length}
-              totalIsEstimate={false}
-              isFiltered={false}
-              labels={labels}
-              emptyState={{
-                icon: <ShieldUser size={24} />,
-                title: t('supportSessions.staff.empty.title'),
-                description: t('supportSessions.staff.empty.description'),
-              }}
-              rowActions={rowMenu}
-              columnLayout={columnLayout}
-              onColumnLayoutChange={gridPrefs.setColumnLayout}
-            />
-          </div>
+          {/* KAN-1583: no fixed box — the staff grid's card sizes to its rows, as the log's below. */}
+          <DataGrid<PlatformStaffEntry>
+            ariaLabel={t('supportSessions.staff.ariaLabel')}
+            columns={columns}
+            rows={rows}
+            getRowId={(row) => row.id}
+            sort={sort}
+            onSortChange={setSort}
+            density={density}
+            loading={staff.isLoading}
+            fetchingNextPage={false}
+            hasNextPage={false}
+            onLoadMore={() => {}}
+            total={rows.length}
+            totalIsEstimate={false}
+            isFiltered={false}
+            labels={labels}
+            emptyState={{
+              icon: <ShieldUser size={24} />,
+              title: t('supportSessions.staff.empty.title'),
+              description: t('supportSessions.staff.empty.description'),
+            }}
+            rowActions={rowMenu}
+            columnLayout={columnLayout}
+            onColumnLayoutChange={gridPrefs.setColumnLayout}
+          />
           <Group justify="space-between">
             <Title order={4}>
               {picked ? t('supportSessions.staff.sessionsOf', { name: fullName(picked) }) : t('supportSessions.log.platformTitle')}
@@ -295,13 +294,14 @@ export function PlatformUsersPage() {
               </Button>
             )}
           </Group>
-          <div style={{ height: 360 }}>
-            <SupportSessionLogGrid
-              gridKey="platformSupportSessionLog"
-              path={picked ? `/platform/support-sessions?staffUserId=${picked.id}` : '/platform/support-sessions'}
-              showDealership
-            />
-          </div>
+          {/* KAN-1583: the log takes the page's flow. A fixed box never held it: the kit's card sizes to its
+              rows and scrolls inside its own 70vh scroller, so a box left space under a short log and was
+              overrun by a long one. */}
+          <SupportSessionLogGrid
+            gridKey="platformSupportSessionLog"
+            path={picked ? `/platform/support-sessions?staffUserId=${picked.id}` : '/platform/support-sessions'}
+            showDealership
+          />
         </>
       )}
 

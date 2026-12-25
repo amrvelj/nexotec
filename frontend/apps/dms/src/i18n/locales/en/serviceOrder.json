@@ -27,11 +27,11 @@
   },
   "timeUnit": {
     "hours": "h",
-    "work_units": "AW"
+    "work_units": "WU"
   },
   "unitName": {
     "hours": "hours",
-    "work_units": "work units (AW)"
+    "work_units": "work units (WU)"
   },
   "rateSource": {
     "agreement": "rate agreed with the invoice recipient",
@@ -126,7 +126,7 @@
     "quantity": "Quantity",
     "quantityIn": "Quantity ({{unit}})",
     "quantityHint": "With a fixed price the time is a guide for planning; the amount is the fixed price.",
-    "workUnitsPerHour": "{{count, number}} AW per hour",
+    "workUnitsPerHour": "{{count, number}} WU per hour",
     "chooseCategoryFirst": "Choose the labour category first.",
     "rateNet": "Hourly rate net",
     "rateGross": "Hourly rate incl. VAT",
