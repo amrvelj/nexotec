@@ -90,8 +90,8 @@
   },
   "emptyFilteredState": {
     "title": "No results",
-    "description": "No variant matches these filters.",
-    "action": "Reset filters"
+    "description": "No variant matches your search or filters.",
+    "action": "Clear search and filters"
   },
   "selection": {
     "count": "{{count, number}} selected",
