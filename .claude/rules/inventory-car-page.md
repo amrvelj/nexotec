@@ -34,7 +34,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   of a bought car the margin at the typed price (debounced 300 ms; «Kostenbasis CHF …, die Marge wird gleich gerechnet»
   while it is asked) and, below the cost basis, the amber «Unter der Kostenbasis: …» — no tick, saving goes. The rows,
   the footnote and those lines (and a car not bought's «Die Marge zeigt sich …») are drawn only for a session reading
-  Bestand and Verkauf «mit Preisen» (`readableModules`, `auth/useReadsWithPrices.ts`; `MARGIN_FIGURE`'s rule; the
+  Bestand or Verkauf «mit Preisen» (`readableModules`, `auth/useReadsWithPrices.ts`; `MARGIN_FIGURE`'s rule, the looser setting deciding; the
   manager and staff read every module with prices), and not for a bought car whose cost basis arrives withheld — never
   «offen» for a figure that exists (`carMargin.ts::useMarginFiguresShown`); the server's withholding stays the authority.
   Present mode shows none of it.

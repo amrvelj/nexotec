@@ -6,7 +6,7 @@ paths:
   - "tests/architecture/test_module_routers_carry_read_gate.py"
 ---
 <!-- Maintainer note. KAN-872 PR-2, PR-3, PR-3b; ADR-348, ADR-349, ADR-370. Split out of platform-permissions.md (KAN-872,
-2026-12-11). Last verified against main@e3ef324 (2026-12-21). -->
+2026-12-11). Last verified against main@baa16f5 (2026-12-25). -->
 
 # What each role may read (KAN-872, ADR-348, ADR-349, ADR-370)
 

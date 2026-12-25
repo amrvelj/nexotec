@@ -103,9 +103,10 @@ def test_finance_cannot_be_set_ohne_preise_or_closed_and_its_cell_says_it_is_fix
     # Another role's cell is not fixed.
     assert _cell(client, dealership_id, manager, "auditor", "workshop")["isFixed"] is False
 
-    # Werkstatt in full through the API: the planner, which finance did not read before.
+    # Werkstatt in full through the API: the planner's resources, which finance did not read before.
     finance = _headers(engine, dealership_id, F)
-    assert client.get(f"/v1/dealerships/{dealership_id}/planning/day", headers=finance).status_code != 403
+    planner = client.get(f"/v1/dealerships/{dealership_id}/planning/resources", headers=finance)
+    assert planner.status_code == 200, planner.text
     assert client.get("/v1/service-orders", headers=finance).status_code == 200
 
 

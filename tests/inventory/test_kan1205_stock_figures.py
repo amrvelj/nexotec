@@ -106,10 +106,10 @@ def test_the_figures_follow_the_lists_filters_and_search(client, engine):
 def test_lagerwert_is_withheld_from_a_reader_of_bestand_ohne_preise(client, engine):
     dealership_id, _cars = _stock(client, engine)
     manager = _manager(engine, dealership_id)
-    reader = _headers(engine, dealership_id, F)
+    reader = _headers(engine, dealership_id, AccessRole.AUDITOR)
 
     assert _figures(client, reader)["stockValue"] == "45000.00"
-    stored = _set(client, dealership_id, manager, "finance", "stock", may_read=True, with_prices=False)
+    stored = _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=False)
     assert stored.status_code == 200, stored.text
 
     figures = _figures(client, reader)

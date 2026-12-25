@@ -346,20 +346,25 @@ def test_a_reader_without_prices_sees_the_entry_without_the_cost_basis(client, e
     manager = _manager(engine, betrieb)
     item_id = _car(engine, betrieb, actor_id=None)
     _buy(engine, item_id, actor_id=uuid.uuid4())
-    reader = _headers(engine, betrieb, F)  # finance reads Bestand and Verkauf and writes neither
+    reader = _headers(engine, betrieb, AccessRole.AUDITOR)  # the auditor reads Bestand and Verkauf and writes neither
 
     def booked() -> dict:
         return next(e for e in _history(client, reader, item_id) if e["kind"] == "purchase_booked")
 
     assert booked()["params"]["costBasis"] == "19151.39"
+    # The cost basis is a MARGIN_FIGURE, Bestand's and Verkauf's: one of them «ohne Preise» alone
+    # keeps it (the looser setting decides, KAN-872 Q2); both withhold it.
     for module in ("stock", "sales"):
-        stored = _set(client, betrieb, manager, "finance", module, may_read=True, with_prices=False)
+        stored = _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=False)
         assert stored.status_code == 200, stored.text
-        entry = booked()
-        assert entry["params"]["costBasis"] is None, module
-        assert entry["params"]["supplierLabel"] == "Auto Zentrum Aarau AG", module
-        assert entry["params"]["purchaseDate"] == "2026-11-02", module
-        _set(client, betrieb, manager, "finance", module, may_read=True, with_prices=True)
+        assert booked()["params"]["costBasis"] == "19151.39", module
+        _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=True)
+    for module in ("stock", "sales"):
+        assert _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=False).status_code == 200
+    entry = booked()
+    assert entry["params"]["costBasis"] is None
+    assert entry["params"]["supplierLabel"] == "Auto Zentrum Aarau AG"
+    assert entry["params"]["purchaseDate"] == "2026-11-02"
 
 
 def test_a_write_without_a_user_and_an_id_naming_nobody_carry_no_name(client, engine):
@@ -554,7 +559,7 @@ def test_the_notional_input_tax_override_carries_its_amount_and_reason_and_the_a
     item_id = _car(engine, betrieb, actor_id=None)
     _buy(engine, item_id, actor_id=peter)
     _override(engine, item_id, actor_id=peter, applicable=True, reason="Satz korrigiert")
-    reader = _headers(engine, betrieb, F)
+    reader = _headers(engine, betrieb, AccessRole.AUDITOR)
 
     def override() -> dict:
         return next(e for e in _history(client, reader, item_id) if e["kind"] == "notional_input_tax_override")
@@ -566,7 +571,7 @@ def test_the_notional_input_tax_override_carries_its_amount_and_reason_and_the_a
     assert entry["params"]["reason"] == "Satz korrigiert"
     assert entry["actorLabel"] == "Peter Keller"
 
-    stored = _set(client, betrieb, manager, "finance", "stock", may_read=True, with_prices=False)
+    stored = _set(client, betrieb, manager, "auditor", "stock", may_read=True, with_prices=False)
     assert stored.status_code == 200, stored.text
     entry = override()
     assert entry["params"]["notionalInputTaxAmount"] is None
@@ -710,10 +715,10 @@ def test_a_reader_without_prices_sees_the_order_entries_whole(client, engine):
     )
     manager = _manager(engine, betrieb)
     for module in ("stock", "sales"):
-        stored = _set(client, betrieb, manager, "finance", module, may_read=True, with_prices=False)
+        stored = _set(client, betrieb, manager, "auditor", module, may_read=True, with_prices=False)
         assert stored.status_code == 200, stored.text
 
-    assert _order_entries(client, _headers(engine, betrieb, F), item_id) == [
+    assert _order_entries(client, _headers(engine, betrieb, AccessRole.AUDITOR), item_id) == [
         ("order_recorded", "Marco Amag", None, "2026-11-03", None, "2027-01-25", None),
     ]
 

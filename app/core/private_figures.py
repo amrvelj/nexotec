@@ -1,7 +1,7 @@
 """«Ohne Preise»: the private figures a role reading a module without prices never receives
 (KAN-872 PR-3; ADR-348, ADR-370; the Dealer Administration PRD, «Read access per role»).
 
-A private figure — purchase price, cost, margin, commission, discount granted, a valuation —
+A private figure — purchase price, cost, margin, commission, a valuation —
 is marked once, in its response schema, with the modules it belongs to; it is hidden only from
 a reader who has every one of them «ohne Preise» or closed (the looser setting decides):
 

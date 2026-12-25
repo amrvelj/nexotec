@@ -148,15 +148,18 @@ def test_without_a_vat_rate_there_is_no_margin_to_sort_filter_or_sum(client, eng
     assert figures["margin"] is None and figures["marginPercent"] is None
 
 
-def test_marge_is_withheld_from_a_reader_of_bestand_ohne_preise(client, engine):
+def test_marge_is_withheld_from_a_reader_of_bestand_and_verkauf_ohne_preise(client, engine):
     """ADR-370: null in the row and the figures, neither offered nor taken as a sort or a filter —
-    a sort or a bracketing filter would give the figure back."""
+    a sort or a bracketing filter would give the figure back. `MARGIN_FIGURE` is Bestand's and
+    Verkauf's, so it takes both «ohne Preise» (the looser setting decides, KAN-872 Q2)."""
 
     dealership_id, _cars = _stock(client, engine)
-    reader = _headers(engine, dealership_id, F)
+    reader = _headers(engine, dealership_id, AccessRole.AUDITOR)
     assert client.get(FIGURES, headers=reader).json()["margin"] is not None
-    stored = _set(client, dealership_id, _manager(engine, dealership_id), "finance", "stock", may_read=True, with_prices=False)
-    assert stored.status_code == 200, stored.text
+    for module in ("stock", "sales"):
+        stored = _set(client, dealership_id, _manager(engine, dealership_id), "auditor", module, may_read=True,
+                      with_prices=False)
+        assert stored.status_code == 200, stored.text
 
     field = next(f for f in client.get(SCHEMA, headers=reader).json()["fields"] if f["field"] == "margin")
     assert field["sortable"] is False and field["operators"] == []
@@ -180,18 +183,16 @@ def test_another_betriebs_cars_never_enter_the_margin(client, engine):
     assert Decimal(mine) == sum(Decimal(m) for _, m in _margins(client, headers, limit=50) if m is not None)
 
 
-def test_marge_is_withheld_from_a_reader_of_verkauf_ohne_preise_too(client, engine):
-    """`MARGIN_FIGURE` is Bestand's and Verkauf's: a role reading Bestand with prices but Verkauf
-    «ohne Preise» sees no margin either, and cannot sort or filter by it."""
+def test_marge_shows_to_a_reader_of_bestand_with_prices_and_verkauf_ohne_preise(client, engine):
+    """`MARGIN_FIGURE` is Bestand's and Verkauf's: the looser setting decides (KAN-872 Q2, Anto
+    24.12.2026) — Bestand read with prices shows the margin, and it sorts and filters."""
 
     dealership_id, _cars = _stock(client, engine)
-    reader = _headers(engine, dealership_id, F)
-    stored = _set(client, dealership_id, _manager(engine, dealership_id), "finance", "sales", may_read=True, with_prices=False)
+    reader = _headers(engine, dealership_id, AccessRole.AUDITOR)
+    stored = _set(client, dealership_id, _manager(engine, dealership_id), "auditor", "sales", may_read=True, with_prices=False)
     assert stored.status_code == 200, stored.text
 
-    assert all(margin is None for _, margin in _margins(client, reader, limit=50))
+    assert any(margin is not None for _, margin in _margins(client, reader, limit=50))
     figures = client.get(FIGURES, headers=reader).json()
-    assert figures["margin"] is None and figures["marginPercent"] is None
-    assert figures["stockValue"] is not None  # Bestand's own figure still shows
-    refused = client.get(LIST, headers=reader, params={"sort": "margin:desc"})
-    assert refused.status_code == 422 and refused.json()["error"]["details"]["reason"] == "field_withheld", refused.text
+    assert figures["margin"] is not None and figures["stockValue"] is not None
+    assert client.get(LIST, headers=reader, params={"sort": "margin:desc"}).status_code == 200

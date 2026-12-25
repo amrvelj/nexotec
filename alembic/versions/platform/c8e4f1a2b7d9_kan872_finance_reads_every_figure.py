@@ -69,9 +69,9 @@ def reset_finance_cells(conn: sa.engine.Connection) -> int:
     )
     audit = sa.text(
         "INSERT INTO audit_event (id, entity_type, entity_id, tenant_id, action, actor_id,"
-        " acting_dealership_id, before, after, reason, created_at)"
+        " before, after, reason, created_at)"
         " VALUES (:id, 'dealership', :dealership_id, :dealership_id, :action, NULL,"
-        " :dealership_id, CAST(:before AS JSON), CAST(:after AS JSON), :reason, now())"
+        " CAST(:before AS JSON), CAST(:after AS JSON), :reason, now())"
     )
     for row in rows:
         conn.execute(

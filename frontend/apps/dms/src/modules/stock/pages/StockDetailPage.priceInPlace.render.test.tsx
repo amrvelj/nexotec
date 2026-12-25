@@ -522,12 +522,10 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
   })
 
-  it.each([
-    ['Bestand', 'stock'],
-    ['Verkauf', 'sales'],
-  ])('a reader of %s «ohne Preise» gets no margin line, no loss line and nothing asked', async (_name, withheld) => {
+  it('a reader of Bestand and Verkauf «ohne Preise» gets no margin line, no loss line and nothing asked', async () => {
     const user = userEvent.setup()
-    const readableModules = WITH_PRICES.map((read) => (read.module === withheld ? { ...read, withPrices: false } : read))
+    // Both: the margin is withheld only when every module it belongs to is «ohne Preise» (KAN-872 Q2).
+    const readableModules = WITH_PRICES.map((read) => (['stock', 'sales'].includes(read.module) ? { ...read, withPrices: false } : read))
     // Not bought: no «Die Marge zeigt sich …», only what the price is compared with.
     let backend = install({ item: ORDERED, readableModules, margin: answer })
     renderPage()
@@ -556,7 +554,7 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     expect(await screen.findByText(costLater)).toBeInTheDocument()
     cleanup()
 
-    const backend = install({ item: ORDERED, readableModules: WITH_PRICES.map((read) => (read.module === 'stock' ? { ...read, withPrices: false } : read)) })
+    const backend = install({ item: ORDERED, readableModules: WITH_PRICES.map((read) => (['stock', 'sales'].includes(read.module) ? { ...read, withPrices: false } : read)) })
     renderPage()
     await screen.findByText(i18n.t('stockDetail.order.title'))
     await waitFor(() => expect(backend.callsTo(/\/auth\/me$/)).toHaveLength(1))
