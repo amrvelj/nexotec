@@ -52,7 +52,7 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   `purchasePriceLabel.ts`, also the bought car's purchase card): «Einkaufspreis» while no seller is picked, «Einkaufspreis
   exkl. MWST» from a VAT seller («Einkaufspreis laut Rechnung, ohne MWST» on a used car), «Einkaufspreis (Verkäufer ohne
   MWST)» otherwise; a trade-in's «Eintauschpreis» / «Eintauschpreis exkl. MWST».
-- **«Technische Angaben» (KAN-1265 PR 12a, ADR-430; Anto, 25.12.2026, rulings bb–ee):** the booking takes
+- **«Technische Angaben» (KAN-1265 PR 12a, ADR-432; Anto, 25.12.2026, rulings bb–ee):** the booking takes
   `odometerKm`, `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
   blank is none) — optional until the part on screen ships (PR 12b), which makes the km and the keys required (bb). The
   km becomes the car's, set before promotion so `vin_assigned` hands it to Vehicle, and a changed km is
