@@ -531,7 +531,8 @@ describe('«Abschluss» (KAN-1266): D11 «Rechnungsbereit» (KAN-816)', () => {
     const user = userEvent.setup()
     await user.click(await readyButton())
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: t('serviceOrderBilling.confirm.submit') }))
-    expect(await screen.findByText(t('apiRefusal.reasons.service_order_not_ready_for_billing'))).toBeInTheDocument()
+    // Pinned as written: it names this page, not the former tab.
+    expect(await screen.findByText('Der Auftrag ist noch nicht rechnungsbereit. Was fehlt, steht auf der Seite «Abschluss».')).toBeInTheDocument()
     expect(await (await bar()).findByText('Noch offen: laufende Stempeluhr.')).toBeInTheDocument()
   })
 
