@@ -90,7 +90,7 @@ from app.core.base import utcnow
 from app.core.money import MoneyLine, PayerTotal, Price, to_rappen
 from app.parts.public import ArticleForLine
 from app.platform.public import get_dealership_cash_rounding, get_group_display_labels
-from app.vehicle.public import current_mileage, current_plates
+from app.vehicle.public import current_mileage, current_plates, stammnummern
 
 
 def _unit_price(price: Price | None) -> UnitPriceRead | None:
@@ -558,6 +558,10 @@ def order_read(
         # KAN-862: without its VIN the car has no record and no mileage of its own yet.
         vehicle_mileage=current_mileage(db, order.vehicle_id) if order.vehicle_id is not None else None,
         vehicle_plate=_plate(db, order=order, group_id=group_id),
+        vehicle_stammnummer=(
+            stammnummern(db, vehicle_ids=[order.vehicle_id]).get(order.vehicle_id)
+            if order.vehicle_id is not None else None
+        ),
         contact_phone=contact_phone_to_call(db, order.contact_id),
         planning=planning_read(
             db, order=order, group_id=group_id, jobs=jobs, positions=positions,

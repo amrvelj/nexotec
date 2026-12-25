@@ -6,7 +6,7 @@ import { Badge, OverviewCard, slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ServiceOrderPartiesUpdate, ServiceOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { ContactChooseDialog } from '../ContactChooseDialog'
 import { RefusalAlert } from './RefusalAlert'
@@ -37,8 +37,9 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * D3 «Übersicht» (KAN-810): the parties — ordering party, invoice recipient
  * and driver, each changeable by contact search (`PATCH`, If-Match; table 3.1:
  * refused once the order is frozen, a «Gesperrt» contact refused with its
- * reason) — the vehicle, with «VIN eintragen» while its VIN is missing
- * (KAN-862), and the order's location, date and creation.
+ * reason) — the vehicle with its Stammnummer beside the VIN (KAN-950), or
+ * «VIN eintragen» while its VIN is missing (KAN-862), and the order's
+ * location, date and creation.
  */
 export function OverviewTab({
   order,
@@ -154,6 +155,20 @@ export function OverviewTab({
               )}
             </Group>
           </Row>
+          {/* KAN-950 (Anto, 2026-11-13): the vehicle record's Stammnummer; a car before its VIN has no record. */}
+          {order.vehicleId && (
+            <Row label={t('serviceOrder.overview.stammnummer')}>
+              {order.vehicleStammnummer ? (
+                <Text size="sm" ff="monospace" data-testid="overview-stammnummer">
+                  {formatStammnummer(order.vehicleStammnummer)}
+                </Text>
+              ) : (
+                <Text size="sm" fs="italic" c="dimmed" data-testid="overview-stammnummer">
+                  {t('common.notSet')}
+                </Text>
+              )}
+            </Row>
+          )}
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.orderCard')}>
           <Row label={t('serviceOrder.overview.orderNumber')}>

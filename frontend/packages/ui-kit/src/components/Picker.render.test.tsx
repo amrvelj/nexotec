@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { MantineProvider } from "@mantine/core";
 import { Picker, type PickerRow } from "./Picker";
 import { testTheme } from "../test/testTheme";
+import { semantic, slate } from "../tokens";
 
 // KAN-920 — a search-backed picker opened with nothing typed said «Keine
 // Treffer» before any search ran. With a `promptLabel` it asks for a search
@@ -60,5 +61,31 @@ describe("Picker — busy while the caller's search runs (KAN-1213)", () => {
     cleanup();
     renderPicker("Mu", [{ id: "c-1", label: "Laura Muster" }]);
     expect(screen.getByRole("listbox").hasAttribute("aria-busy")).toBe(false);
+  });
+});
+
+describe("Picker — the error mark (KAN-950)", () => {
+  function renderWithError(error?: boolean) {
+    render(
+      <MantineProvider theme={testTheme}>
+        <Picker rows={[]} query="" inputLabel="Kontrollschild, Kontakt oder VIN" onQueryChange={() => {}} onSelect={() => {}} emptyLabel="Keine Treffer" error={error} />
+      </MantineProvider>,
+    );
+    return screen.getByRole("textbox", { name: "Kontrollschild, Kontakt oder VIN" });
+  }
+
+  it("marks the search field red and invalid when the form says a pick is missing", () => {
+    const field = renderWithError(true);
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field.style.border).toContain(semantic.destructive.text);
+  });
+
+  it("carries no mark otherwise", () => {
+    for (const error of [undefined, false]) {
+      const field = renderWithError(error);
+      expect(field.hasAttribute("aria-invalid")).toBe(false);
+      expect(field.style.border).toContain(slate[2]);
+      cleanup();
+    }
   });
 });

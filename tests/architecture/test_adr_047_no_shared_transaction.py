@@ -543,6 +543,7 @@ _READS = {
     "app.vehicle.public.get_configuration_listing_facts",
     # KAN-925: the feed's fallback for a car without a configuration — the record's catalogue make, model and kind; SELECTs only.
     "app.vehicle.public.get_vehicle_listing_facts",
+    "app.vehicle.public.stammnummern",  # KAN-950: the Stammnummer of each record named, a SELECT
     "app.vehicle.public.has_vehicle_data_connection",  # KAN-862: is a vehicle-data connection enabled, a read
     # KAN-552: the valuation's provider quote reads the car's FzKey, OptKeys and connection; a SELECT only.
     "app.vehicle.public.get_provider_valuation_input",

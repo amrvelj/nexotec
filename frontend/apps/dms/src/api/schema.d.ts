@@ -20106,6 +20106,8 @@ export interface components {
             vehicleMileage?: number | null;
             /** Vehicleplate */
             vehiclePlate?: string | null;
+            /** Vehiclestammnummer */
+            vehicleStammnummer?: string | null;
             /** Version */
             version: number;
             /**

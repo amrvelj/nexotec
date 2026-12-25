@@ -800,6 +800,9 @@ class ServiceOrderRead(ServiceOrderSummary):
     # order read, never stored here.
     vehicle_plate: str | None = None
     contact_phone: str | None = None
+    # KAN-950: the car's Stammnummer, shown beside its VIN — the vehicle record's, read likewise;
+    # null when the record has none and for a car before its VIN (no record yet).
+    vehicle_stammnummer: str | None = None
     # KAN-812: the order in the planner (PL3), worked out on read.
     planning: OrderPlanningRead
     # KAN-815 (D10, check 34): every quality check, newest first; a later pass never hides an earlier fail.

@@ -234,6 +234,28 @@ def get_vehicle_listing_facts(
     }
 
 
+def stammnummern(db: Session, *, vehicle_ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """KAN-950 — the Stammnummer (nine digits, as stored) of each vehicle record named, shown beside
+    the VIN; a record without one and an id naming nothing are absent. Master data, the same for
+    every dealer (ADR-013). One query per 500 ids. A read. Not a field of `VehicleSummary`, whose
+    shape is an event payload (ADR-119)."""
+
+    from sqlalchemy import select
+
+    from app.vehicle.models.vehicle_mdm import VehicleMdm
+
+    ids = list(dict.fromkeys(vehicle_ids))
+    found: dict[uuid.UUID, str] = {}
+    for start in range(0, len(ids), _SUMMARY_BATCH):
+        rows = db.execute(
+            select(VehicleMdm.id, VehicleMdm.stammnummer).where(
+                VehicleMdm.id.in_(ids[start : start + _SUMMARY_BATCH]), VehicleMdm.stammnummer.is_not(None)
+            )
+        )
+        found.update({vehicle_id: stammnummer for vehicle_id, stammnummer in rows})
+    return found
+
+
 def create_or_get_vehicle_mdm(
     db: Session, *, vin: str, catalogue_variant_id: uuid.UUID | None = None, actor_id: uuid.UUID | None = None
 ) -> tuple[ResolvedVehicleMdm, bool]:
@@ -784,6 +806,7 @@ __all__ = [
     "search_targets",
     "spec_block_as_dict",
     "spec_block_field_names",
+    "stammnummern",
     "stock_list_facts",
     "vehicle_grid_schema",
     "vehicle_is_merged",

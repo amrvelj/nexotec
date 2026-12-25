@@ -289,6 +289,36 @@ describe('the workshop order page (KAN-810, D3)', () => {
     expect(screen.queryByText(i18n.t('serviceOrders.vinMissing.badge'))).not.toBeInTheDocument()
   })
 
+  it('KAN-950: the overview shows the car’s Stammnummer beside its VIN, written as on the Fahrzeugausweis', async () => {
+    install({ current: order({ vehicleStammnummer: '900911001' }) })
+    renderPage('?tab=overview')
+
+    const stammnummer = await screen.findByTestId('overview-stammnummer')
+    expect(stammnummer).toHaveTextContent('900.911.001')
+    const label = screen.getByText(t('serviceOrder.overview.stammnummer'))
+    // The row right after the car's, whose name carries the VIN.
+    const car = screen.getByRole('link', { name: 'Mercedes-Benz GLC · W1KBMRB80MN6DTN3X' })
+    expect(label.parentElement?.previousElementSibling).toContainElement(car)
+  })
+
+  it('KAN-950: a record without a Stammnummer reads «Nicht angegeben»', async () => {
+    install({ current: order({ vehicleStammnummer: null }) })
+    renderPage('?tab=overview')
+
+    expect(await screen.findByTestId('overview-stammnummer')).toHaveTextContent(t('common.notSet'))
+  })
+
+  it('KAN-950: a car before its VIN has no record, so no Stammnummer row says anything about it', async () => {
+    install({
+      current: order({ vehicleId: null, vehicleConfigurationId: 'configuration-1', vinMissing: true, vehicleLabel: 'ZH 862 001 · Volkswagen Golf' }),
+    })
+    renderPage('?tab=overview')
+
+    expect(await screen.findByText(t('serviceOrder.overview.orderCard'))).toBeInTheDocument()
+    expect(screen.queryByTestId('overview-stammnummer')).not.toBeInTheDocument()
+    expect(screen.queryByText(t('serviceOrder.overview.stammnummer'))).not.toBeInTheDocument()
+  })
+
   it('a frozen order shows the party changes disabled (ADR-061/104: a state disables, only a role hides)', async () => {
     install({ current: order({ version: 4, state: 'cancelled' }) })
     renderPage('?tab=overview')

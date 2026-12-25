@@ -260,6 +260,23 @@ describe('«Neuer Auftrag» (KAN-810, D2)', () => {
     expect(screen.queryByText(i18n.t('serviceOrders.create.missing.vehicle'))).not.toBeInTheDocument()
   })
 
+  it('KAN-950: the search field is marked when a submit found car and ordering party missing, and not before', async () => {
+    const user = userEvent.setup()
+    install([])
+    renderDialog()
+
+    const searchField = () => screen.findByRole('textbox', { name: i18n.t('serviceOrders.create.searchLabel') })
+    expect(await searchField()).not.toHaveAttribute('aria-invalid')
+
+    await user.click(screen.getByRole('button', { name: i18n.t('serviceOrders.create.submit') }))
+    expect(await searchField()).toHaveAttribute('aria-invalid', 'true')
+
+    // A car chosen and started over: the search is asked afresh, without the mark.
+    await searchAndPick(user, 'AG 525440', /AG 525440/)
+    await user.click(await screen.findByRole('button', { name: i18n.t('serviceOrders.create.otherVehicle') }))
+    expect(await searchField()).not.toHaveAttribute('aria-invalid')
+  })
+
   it('an ordering party chosen while the keeper is read is kept; the keeper is not proposed over it', async () => {
     const user = userEvent.setup()
     let release: (value: unknown) => void = () => {}
