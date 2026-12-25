@@ -5,9 +5,9 @@ it is not a column. `tests/inventory/test_kan461_stock_grid.py` holds the two li
 the model: a new column fails until someone decides.
 
 The default-visible set is the grid's documented one (unchanged by
-KAN-461; KAN-739 adds «Standort», Anto's ruling of 2026-11-15). Stock's technical columns (fuel, power …) are not here: they need
-inventory's own specification snapshot (a separate ticket) — Stock never
-reads vehicle-mdm's tables (rule 2).
+KAN-461; KAN-739 adds «Standort», Anto's ruling of 2026-11-15). KAN-1321 adds the car's
+«Treibstoff», «Getriebe» and «PS»: Vehicle's facts, asked through `vehicle.public` and bound per
+request (`services/stock_car_facts.py`) — Stock never reads vehicle-mdm's tables (rule 2).
 
 KAN-1129 PR-4b (ADR-361): «Kontrollschild» is the car's current plate in the caller's group's
 register. Stock holds no plate and never queries Vehicle's tables: when a request sorts or filters
@@ -65,6 +65,7 @@ from app.inventory.models.stock_item import (
     StockItemCondition,
 )
 from app.inventory.services.margin import GridMargin
+from app.inventory.services.stock_car_facts import StockFacts
 from app.inventory.services.stock_item import AGEING_AMBER_MAX_DAYS, AGEING_GREEN_MAX_DAYS
 from app.vehicle.public import current_plates
 
@@ -260,12 +261,25 @@ def _unbound_margin_filter(operator: str, value: Any) -> ColumnElement[bool]:
     raise AssertionError("the margin column reads the business's VAT rate: run the list on stock_item_columns(…)")
 
 
+def _unbound_fact_filter(operator: str, value: Any) -> ColumnElement[bool]:
+    raise AssertionError("the car's facts are Vehicle's: run the list on stock_item_columns(…)")
+
+
+# KAN-1321: the three facts Vehicle holds (`services/stock_car_facts.py`), each bound per request.
+CAR_FACT_FIELDS: tuple[str, ...] = ("fuelType", "transmission", "powerPs")
+_CODE_OPERATORS = ("equals", "notEquals", "isEmpty")
+_CODE_REASON = (
+    "KAN-1321: a canonical reference code (ADR-044) — the screen ticks the list's values, so «enthält» "
+    "would match a code nobody sees; «Nur leere» finds the cars Vehicle knows none for"
+)
+
+
 STOCK_ITEM_COLUMNS: Registry = (
     # The documented default-visible set (StockListPage, ADR-060), decided by Anto in the attended
     # session of 22.12.2026 (KAN-1205): the car's facts, then availability, then money —
     # Lagernr., Fahrzeug, Zustand, Erstinverkehrsetzung, Kilometerstand, Aussenfarbe, Lagerstatus,
-    # Reservation, Standort, Standtage, Effektivpreis (Treibstoff, Getriebe and PS join when they
-    # are stock columns). Marge (KAN-1322), Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis and Kontrollschild
+    # Reservation, Standort, Standtage, Effektivpreis; Treibstoff, Getriebe and PS after
+    # Kilometerstand (KAN-1321). Marge (KAN-1322), Karosserie, Listenpreis, Einkaufsdatum, Einkaufspreis and Kontrollschild
     # show by themselves as the width allows (the list's `meta.auto`).
     ColumnSpec("stockNumber", StockItem.stock_number, "text", _L + "stockNumber", default_visible=True),
     ColumnSpec("vehicleLabel", StockItem.vehicle_label, "text", _L + "vehicle", default_visible=True),
@@ -297,6 +311,25 @@ STOCK_ITEM_COLUMNS: Registry = (
         enum_label_prefix="stockEnums.reservationState",
     ),
     ColumnSpec("odometerKm", StockItem.odometer_km, "number", _L + "odometerKm", default_visible=True),
+    # KAN-1321 (Anto, 22.12.2026, KAN-1205): Treibstoff, Getriebe and PS after «Kilometerstand», in
+    # the default set — Vehicle's facts, never stored here (rules 1–2), read per request.
+    ColumnSpec(
+        "fuelType", None, "text", _L + "fuelType", default_visible=True,
+        operators=_CODE_OPERATORS, operators_reason=_CODE_REASON,
+        sort_column=StockItem.grid_fuel_type, filter_builder=_unbound_fact_filter,  # type: ignore[attr-defined]
+    ),
+    ColumnSpec(
+        "transmission", None, "text", _L + "transmission", default_visible=True,
+        operators=_CODE_OPERATORS, operators_reason=_CODE_REASON,
+        sort_column=StockItem.grid_transmission, filter_builder=_unbound_fact_filter,  # type: ignore[attr-defined]
+    ),
+    ColumnSpec(
+        # The power of the whole car: the system's where it has one, else the engine's (Anto, 24.12.2026).
+        "powerPs", None, "number", _L + "powerPs", default_visible=True,
+        operators=OPERATORS_BY_TYPE["number"],
+        operators_reason="KAN-1321: every number condition, «Nur leere» included — a car Vehicle knows no power for",
+        sort_column=StockItem.grid_power_ps, filter_builder=_unbound_fact_filter,  # type: ignore[attr-defined]
+    ),
     ColumnSpec("effectivePrice", StockItem.effective_price, "money", _L + "effectivePrice", default_visible=True),
     # KAN-1205 (Anto, 22.12.2026, attended session): «Geändert» leaves the default set.
     ColumnSpec("updatedAt", StockItem.updated_at, "datetime", _L + "changed"),
@@ -461,12 +494,38 @@ def names_the_margin(query: ListQuery) -> bool:
     )
 
 
-def stock_item_columns(plates: StockPlates | None = None, margin: GridMargin | None = None) -> Registry:
-    """The registry a list request that names the plate or the margin runs on: `STOCK_ITEM_COLUMNS`
-    with the plate bound to `plates` (KAN-1129 PR-4b) and the margin to the Betrieb's expression
-    (KAN-1322: filtered by it, sorted by its `grid_margin` label, which the list binds with it)."""
+def names_the_car_facts(query: ListQuery) -> bool:
+    """The request sorts or filters by «Treibstoff», «Getriebe» or «PS» (KAN-1321), so the list
+    needs the facts of the Betrieb's cars."""
+
+    return any(field.api_name in CAR_FACT_FIELDS for field in query.sort_fields) or any(
+        f.spec.api_name in CAR_FACT_FIELDS for f in query.filters
+    )
+
+
+def stock_item_columns(
+    plates: StockPlates | None = None, margin: GridMargin | None = None, facts: StockFacts | None = None
+) -> Registry:
+    """The registry a list request that names the plate, the margin or a car fact runs on:
+    `STOCK_ITEM_COLUMNS` with the plate bound to `plates` (KAN-1129 PR-4b), the margin to the
+    Betrieb's expression (KAN-1322: filtered by it, sorted by its `grid_margin` label, which the list
+    binds with it) and the car's facts to `facts` (KAN-1321: filtered and sorted by Vehicle's values,
+    each sorted by its `grid_*` label, which the list binds with them)."""
+
+    fact_columns = (
+        {
+            "fuelType": (facts.fuel_type, "grid_fuel_type"),
+            "transmission": (facts.transmission, "grid_transmission"),
+            "powerPs": (facts.power_ps, "grid_power_ps"),
+        }
+        if facts is not None
+        else {}
+    )
 
     def bound(spec: ColumnSpec) -> ColumnSpec:
+        if spec.api_name in fact_columns:
+            expression, label = fact_columns[spec.api_name]
+            return dataclasses.replace(spec, column=expression, sort_column=expression.label(label), filter_builder=None)
         if spec.api_name == "plate" and plates is not None:
             return dataclasses.replace(spec, sort_column=plates.column, filter_builder=_plate_filter(plates))
         if spec.api_name == "margin" and margin is not None:

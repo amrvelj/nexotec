@@ -577,6 +577,8 @@ _READS = {
     "app.vehicle.public.current_plates",
     "app.vehicle.public.current_plate_for_billing_package",
     "app.vehicle.public.search_targets",
+    # KAN-1321: «Treibstoff», «Getriebe» and «PS» of Stock's cars — SELECTs of configurations and variants.
+    "app.vehicle.public.stock_list_facts",
     "app.vehicle.public.vin_targets",  # KAN-1263: the cars a whole VIN names, SELECTs only
     # KAN-812: the order's bookings as planning holds them now (a SELECT), and what Aftersales'
     # reconciliation checks against `planning_booking`, built by planning (ADR-221 T6).

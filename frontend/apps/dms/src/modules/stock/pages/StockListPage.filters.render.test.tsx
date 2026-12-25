@@ -85,12 +85,12 @@ describe('StockListPage — every filter it shows is sent (KAN-458)', () => {
     const backend = installFakeBackend([{ match: /^\/inventory\/stock-items$/, handler: () => EMPTY_PAGE }])
 
     renderWithProviders(<StockListPage />, {
-      route: routeWith([{ id: 'p2', fieldId: 'fuelType', type: 'select', condition: 'is', value: 'petrol' }]),
+      route: routeWith([{ id: 'p2', fieldId: 'driveType', type: 'select', condition: 'is', value: 'awd' }]),
     })
 
     await waitFor(() => expect(listCalls(backend).length).toBeGreaterThan(0))
     const call = listCalls(backend).at(-1)!
-    expect(call.params.get('fuelType')).toBeNull()
+    expect(call.params.get('driveType')).toBeNull()
     expect(call.params.getAll('filter')).toEqual([])
     expect(await filterCount(0)).toBeInTheDocument()
   })
