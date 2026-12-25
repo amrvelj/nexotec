@@ -446,7 +446,7 @@ export function ServiceOrderCreateDialog({ opened, onClose, onCreated }: Service
         }
       }
       // KAN-942: so is the plate that is on a known car.
-      const plateFields = await knownCars.confirm(found !== null ? plate : (vehicle?.plate ?? ''))
+      const plateFields = await knownCars.confirm(found !== null ? plate : (vehicle?.plate ?? ''), orderCar.beforeVin === true)
       if (plateFields === null) {
         setMissing(true)
         return

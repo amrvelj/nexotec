@@ -683,6 +683,52 @@ describe('a plate that is on a known car (KAN-942)', () => {
     })
   })
 
+  /** The other car's assignment ends after the desk was asked: `free` empties the register's answer. */
+  function plateThatBecomesFree(post: FakeRoute['handler']) {
+    let known: unknown[] = [KNOWN_CAR]
+    const routes: FakeRoute[] = [
+      { method: 'GET', match: /^\/service-orders\/known-cars$/, handler: () => known },
+      { method: 'POST', match: /^\/service-orders$/, handler: post },
+      patched,
+    ]
+    return { routes, free: () => { known = [] } }
+  }
+
+  it('a plate that became free since the answer still goes with the order, also on the second try', async () => {
+    let tries = 0
+    const { routes, free } = plateThatBecomesFree(() =>
+      ++tries > 1 ? order() : status(409, { error: { code: 'conflict', message: 'x', details: { reason: 'service_order_contact_blocked' } } }),
+    )
+    const { user, backend, onCreated } = await foundByPlate(routes)
+    await answerPlate(user, q('new'))
+    await press(user, i18n.t('serviceOrders.create.createVehicle'))
+    await press(user, 'create new vehicle')
+    free()
+    await submit(user)
+    await waitFor(() => expect(posts(backend)).toHaveLength(1))
+    expect(await screen.findByTestId('head-vehicle')).toHaveTextContent('AG 525440 · WVWZZZCDZMW942001')
+
+    await submit(user)
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    const body = { locationId: 'loc-1', contactId: 'contact-1k', vehicleId: 'vehicle-new', ...MOVE }
+    expect(posts(backend).map((post) => post.body)).toEqual([body, body])
+  })
+
+  it('before the VIN a plate that became free states nothing: the VIN records it', async () => {
+    const { routes, free } = plateThatBecomesFree(() => order())
+    const { user, backend, onCreated } = await foundByPlate(routes)
+    await answerPlate(user, WECHSELSCHILD)
+    await press(user, i18n.t('serviceOrders.create.withoutVin'))
+    await press(user, 'commit without plate')
+    free()
+    await submit(user)
+
+    await waitFor(() => expect(onCreated).toHaveBeenCalled())
+    expect(posts(backend)[0].body).toEqual({
+      locationId: 'loc-1', contactId: 'contact-1k', vehicleConfigurationId: 'configuration-1',
+    })
+  })
+
   it('a VIN entered for the «new» car that is the known car\'s is that car', async () => {
     const { user, backend, onCreated } = await foundByPlate()
     await answerPlate(user, q('new'))

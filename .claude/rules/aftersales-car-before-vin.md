@@ -96,7 +96,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   at the car the search found by its plate and under «Kontrollschild». `POST /service-orders` with `plateMoveFrom` /
   `plateWechselschildWith`; a car before its VIN whose plate is on another car is 409 without an answer. The order states it
   (`aftersales.service_order.plate_answered`, `plateAnswer`: assignments, never the plate) and `vehicle.plate_on_order_answered`
-  writes the register: a car with its record takes the plate (source `register`), one before its VIN ends the other's, and a
+  writes the register: a car with its record takes the plate (source `register`; alone, if the other's ended meanwhile), one before its VIN ends the other's, and a
   Wechselschild waits on the configuration (`plate_shared_with_id`) for the VIN, which then asks nothing.
 - **The screens** (PR-3b): D3 «Übersicht» offers «VIN eintragen» beside «VIN fehlt» (`VinEntryDialog`), and D14 «Fahrzeug
   ist da» an optional VIN field (`ArrivalDialog`); both list the car's other orders before its VIN, each ticked

@@ -24,10 +24,13 @@ function signature(cars: KnownCarRead[]): string {
  * says about them — this car, a new one, or a Wechselschild — before the order is saved. The answer
  * holds for exactly the cars it was given about. `configurationId`: a car before its VIN that is here
  * already; its Wechselschild, answered once, is not asked again.
+ *
+ * An answered plate that became free meanwhile stays answered: the new car carries it all the same, so
+ * the question stays on screen as answered and a car with its record still takes the plate.
  */
 export function useKnownCars({ enabled, plate, configurationId }: { enabled: boolean; plate: string; configurationId?: string }) {
   const queryClient = useQueryClient()
-  const [given, setGiven] = useState<{ about: string; value: string } | null>(null)
+  const [given, setGiven] = useState<{ about: KnownCarRead[]; value: string } | null>(null)
   const query = (typed: string) => ({
     queryKey: ['service-order-create', 'known-cars', plateKey(typed), configurationId],
     queryFn: () =>
@@ -39,8 +42,12 @@ export function useKnownCars({ enabled, plate, configurationId }: { enabled: boo
       ),
   })
   const search = useQuery({ ...query(plate), enabled: enabled && isSwissPlate(plate) })
-  const cars = enabled && isSwissPlate(plate) ? (search.data ?? []) : []
-  const answerAbout = (about: KnownCarRead[]) => (given?.about === signature(about) ? given.value : null)
+  /** The cars the question is about: those that carry the plate now, else those an answer was given about. */
+  const askedAbout = (typed: string, carrying: KnownCarRead[]) =>
+    carrying.length === 0 && given !== null && plateKey(given.about[0]?.plate ?? '') === plateKey(typed) ? given.about : carrying
+  const cars = enabled && isSwissPlate(plate) ? askedAbout(plate, search.data ?? []) : []
+  const answerAbout = (about: KnownCarRead[]) =>
+    given !== null && signature(given.about) === signature(about) ? given.value : null
   const answer = cars.length > 0 ? answerAbout(cars) : null
   const known = cars.find((car) => knownCar(car) === answer) ?? null
   const reset = useCallback(() => setGiven(null), [])
@@ -53,14 +60,16 @@ export function useKnownCars({ enabled, plate, configurationId }: { enabled: boo
     known,
     /** «Nein, neues Fahrzeug» or «Wechselschild». */
     newCar: newCarFields(answer, cars) !== null,
-    choose: (value: string) => setGiven({ about: signature(cars), value }),
+    choose: (value: string) => setGiven({ about: cars, value }),
     /** Another search, another order: nothing is answered yet. */
     reset,
-    /** Asked now, never from the cache: what goes with the order, or null while a question is open. */
-    confirm: async (typed: string): Promise<PlateFields | null> => {
+    /** Asked now, never from the cache: what goes with the order, or null while a question is open.
+     * `beforeVin`: the order's car has no record yet; a free plate enters the register with its VIN. */
+    confirm: async (typed: string, beforeVin: boolean): Promise<PlateFields | null> => {
       if (!isSwissPlate(typed)) return {}
       const now = await queryClient.fetchQuery({ ...query(typed), staleTime: 0 })
-      if (now.length === 0) return {}
+      const about = askedAbout(typed, now)
+      if (now.length === 0) return beforeVin ? {} : (newCarFields(answerAbout(about), about) ?? {})
       const value = answerAbout(now)
       if (value === null) return null
       // «This car» holds only while the form shows it as the order's car.

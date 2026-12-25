@@ -135,7 +135,7 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
   The Vehicles grid shows each car's current plate (Anto, 2026-12-15, KAN-1168): `plate.current_plate_column`, a correlated expression,
   and its filter's `current_plate_candidates` - never the register listed alone.
   Other contexts read a car's current plate through `vehicle.public.current_plates` (plain values,
-  the caller's group): the workshop for every order's car and its name (`car_names.py`), the billing package (`current_plate_for_billing_package`), and
+  the caller's group): the workshop (`car_names.py`, `technician_day`, `workshop_read`), the billing package (`current_plate_for_billing_package`), and
   Stock's grid, item reads (the detail header) and group stock row (ADR-384: Stock binds its sort and filter per
   request from those values and stores no plate).
 

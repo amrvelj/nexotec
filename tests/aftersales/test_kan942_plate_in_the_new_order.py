@@ -295,6 +295,62 @@ def test_a_new_car_with_its_record_takes_the_plate_and_its_name_at_once(
     assert read["vehiclePlate"] == PLATE
 
 
+@pytest.mark.parametrize("answer", ["move", "wechselschild"])
+@pytest.mark.parametrize("ended", [2, 1, 0], ids=["ended_before", "ended_yesterday", "leaves_today"])
+def test_a_plate_that_became_free_between_the_answer_and_the_save_still_goes_to_the_new_car(
+    client, db_session, betrieb, contact, ended, answer
+):
+    """Both answers say the new car carries the plate: that the other car's assignment ended meanwhile
+    leaves nothing to end or to join there, and the order never names a plate the register has not got."""
+
+    today = swiss_today()
+    held = _held(db_session, betrieb, valid_from=today - ended * A_DAY, valid_to=today - ended * A_DAY)
+    vehicle_id = make_vehicle(db_session)
+    vin = db_session.get(VehicleMdm, vehicle_id).vin
+
+    body = {"plateMoveFrom": [_ref(held)]} if answer == "move" else {"plateWechselschildWith": _ref(held)}
+    order = _ok(create_order(client, betrieb, contact.id, vehicle_id, **body), 201)
+    assert _deliver(db_session) == 1
+
+    [plate] = _plates_of(db_session, vehicle_id)
+    # A plate that leaves the other car today starts here tomorrow, and names the order from then.
+    starts = today if ended else today + A_DAY
+    assert (plate.plate, plate.valid_from, plate.valid_to) == (PLATE, starts, None)
+    assert (plate.is_interchangeable, plate.plate_group_id) == (False, None)
+    assert order["vehicleLabel"] == (f"{PLATE} · {vin}" if ended else vin)
+    assert db_session.get(VehiclePlate, held.id).valid_to == today - ended * A_DAY
+
+
+def test_a_wechselschild_before_the_vin_with_a_plate_that_ended_meanwhile_is_the_new_cars_alone(
+    client, db_session, betrieb, contact
+):
+    held = _held(db_session, betrieb, valid_to=swiss_today() - A_DAY)
+
+    order = _ok(
+        create_order(client, betrieb, contact.id, None, vehicleConfigurationId=_before_vin(db_session, betrieb),
+                     plateWechselschildWith=_ref(held)),
+        201,
+    )
+    assert _deliver(db_session) == 0
+
+    entered = _ok(_enter_vin(client, betrieb, order, unique_vin()))
+    [plate] = _plates_of(db_session, entered["vehicleId"])
+    assert (plate.plate, plate.valid_from, plate.plate_group_id) == (PLATE, swiss_today(), None)
+
+
+def test_an_answer_the_register_already_bears_out_states_nothing(client, db_session, betrieb, contact):
+    """The plate was recorded on the new car itself meanwhile: named by it, nothing left to write."""
+
+    held = _held(db_session, betrieb, valid_to=swiss_today() - A_DAY)
+    vehicle_id = make_vehicle(db_session)
+    seed_plate(db_session, vehicle_id=vehicle_id, group_id=betrieb.group_id, plate=PLATE, valid_from=swiss_today())
+
+    order = _ok(create_order(client, betrieb, contact.id, vehicle_id, plateMoveFrom=[_ref(held)]), 201)
+
+    assert order["vehicleLabel"].startswith(f"{PLATE} · ")
+    assert _deliver(db_session) == 0
+
+
 def test_the_known_car_needs_no_answer_and_its_plate_stands(client, db_session, betrieb, contact, held):
     order = _ok(create_order(client, betrieb, contact.id, held.vehicle_id), 201)
 

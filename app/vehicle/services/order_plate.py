@@ -15,6 +15,9 @@ neues Fahrzeug» or «Wechselschild». The last two change the register, which i
 | has its record | the plate moves to it, source `register` | the pair is formed |
 | before its VIN | the other car's assignment ends; the VIN records the plate here | kept on the configuration (`plate_shared_with_id`) until the VIN |
 
+An answer whose other car lost the plate meanwhile still says that the new car carries it: a car with its
+record takes the plate alone, one before its VIN gets it with the VIN.
+
 `register` on purpose: «Werkstatt, vor der VIN» marks a plate typed for a car nobody had identified yet;
 here the car has its record and the desk answered about both cars. The assignment names its Betrieb, and
 its audit row who answered.
@@ -152,8 +155,9 @@ def check_order_plate(
 
     A car before its VIN (`configuration_id`) is asked about by its own typed plate: 409
     `plate_current_on_other_vehicle` while another car carries it and no answer is given. A car with its
-    record (`vehicle_id`) takes the plate of the assignments the answer names (404 outside the group);
-    without an answer there is nothing to ask, its plate is the register's."""
+    record (`vehicle_id`) takes the plate of the assignments the answer names (404 outside the group),
+    also when they ended between the answer and here: the plate that names the order is always one the
+    order's fact records. Without an answer there is nothing to ask, its plate is the register's."""
 
     shared_with_id = None
     if configuration_id is not None:
@@ -163,12 +167,16 @@ def check_order_plate(
         typed = assignments_named(db, group_id=group_id, plate_ids=_answered_ids(answer))[0].plate
     else:
         return OrderPlate(answer=answer)
+    carried = bool(_asked_about(db, group_id=group_id, typed=typed))
+    if not carried and not answer.move_from and answer.wechselschild_with is not None:
+        # A pair needs the other car, and its assignment ended meanwhile: the plate is this car's alone.
+        answer = PlateAnswer(move_from=(answer.wechselschild_with,))
     starts = check_workshop_plate(
         db, vehicle_id=vehicle_id, group_id=group_id, typed=typed, answer=answer, shared_with_id=shared_with_id
     )
-    # The check held the answer against the cars carrying the plate now; with none left (it ended
-    # meanwhile, or the car carries it already) the ids were compared with nothing, so none is stated.
-    if starts is None or (not _asked_about(db, group_id=group_id, typed=typed)):
+    # Nothing to state when the car carries the plate already; nor, before its VIN, when no car carries
+    # the typed plate: the ids were compared with nothing, and the VIN records the plate anyway.
+    if starts is None or (vehicle_id is None and not carried):
         answer = PlateAnswer()
     if vehicle_id is None or starts is None or starts > swiss_today():
         return OrderPlate(answer=answer)
