@@ -15,7 +15,8 @@ ADR-NEW-1327; KAN-1067, Anto, 15.12.2026, option 1; ADR-NEW-1067).
   the figure again, so commission rests on one figure.
 - **Fixed already: a contract signed with a figure before KAN-1327's formula.** Confirmed contracts
   keep their stored figure (Anto, 24.12.2026; ADR-041): migration 7d3b9e1f4a60 set its
-  `margin_fixed_at` to the signature, so no cost, storno or invoice request rewrites it.
+  `margin_fixed_at` to the signature, so no cost, storno or invoice request rewrites it. One the old
+  instance confirmed after the migration: `scripts/backfill_open_deal_margins.py --signed-before`.
 - **Never the price** (ADR-041, ADR-115): the margin is internal, on no customer
   document, so a refresh is no change of the deal. It bumps no version — no user
   edited the deal, and an open screen's next save must not meet a 409 for it — and

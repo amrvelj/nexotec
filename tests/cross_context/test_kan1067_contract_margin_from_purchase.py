@@ -574,6 +574,61 @@ def test_a_contract_signed_with_a_figure_before_the_new_formula_keeps_it(db_sess
     assert len(_refreshes(db_session, contract)) == audited
 
 
+def test_the_backfill_keeps_the_figure_of_a_contract_the_old_instance_confirmed_during_the_deploy(db_session, engine):
+    """The migration runs while the old instance serves: what that one confirms has the old formula's
+    figure and no `margin_fixed_at`. `--signed-before` fixes it, and nothing the new code handled."""
+
+    dealership = _dealership(db_session)
+    old = (Decimal("19889.00"), Decimal("8011.00"))
+
+    def signed_by_the_old_instance() -> tuple[StockItem, SalesContract]:
+        item = _car(db_session, dealership)
+        _buy(db_session, item)
+        contract = _signed(db_session, engine, dealership, item)
+        _deliver(db_session, engine)
+        contract.cost_basis, contract.margin = old
+        db_session.commit()
+        return item, contract
+
+    kept_car, kept = signed_by_the_old_instance()
+    # Signed without a figure and bought since: its figure is by the new formula and follows the cost.
+    bought_later_car = _car(db_session, dealership)
+    bought_later = _signed(db_session, engine, dealership, bought_later_car)
+    _buy(db_session, bought_later_car)
+    _deliver(db_session, engine)
+    switched_over = dt.datetime.now(dt.UTC)
+    new_car, new = signed_by_the_old_instance()  # signed after it, so by the new code
+
+    script = _script()
+    assert script.backfill(db_session, commit=True).fixed == [], "only when asked for"
+    assert script.backfill(db_session, commit=False, signed_before=switched_over).fixed == [kept.id]
+    db_session.expire_all()
+    assert kept.margin_fixed_at is None, "a dry run writes nothing"
+    done = script.backfill(db_session, commit=True, signed_before=switched_over)
+    assert (done.fixed, done.refreshed, done.skipped) == ([kept.id], [], {})
+    assert "8011" not in script.render(done, committed=True)
+    db_session.expire_all()
+    assert kept.margin_fixed_at == kept.signed_at is not None
+    audit = db_session.scalars(
+        select(AuditEvent).where(AuditEvent.entity_id == kept.id, AuditEvent.action == "margin_fixed")
+    ).one()
+    assert audit.reason == "backfill:KAN-1067"
+    assert script.backfill(db_session, commit=True, signed_before=switched_over).fixed == []
+
+    for item in (kept_car, bought_later_car, new_car):
+        _book(db_session, item, "350.00")
+    _deliver(db_session, engine)
+    assert _figures(db_session, kept) == old
+    for contract in (bought_later, new):
+        assert _figures(db_session, contract) == (Decimal("21850.00"), Decimal("6050.00"))
+
+
+@pytest.mark.parametrize("moment", ["2026-12-28T21:14:00", "2999-01-01T00:00:00+00:00", "gestern"])
+def test_the_backfill_takes_only_a_past_moment_with_its_offset(moment):
+    with pytest.raises(SystemExit):
+        _script().main(["--signed-before", moment])
+
+
 def test_a_deal_moved_from_a_stock_car_to_a_manual_one_lets_the_stock_car_go(db_session, engine):
     """The id left behind would give the signed contract another car's cost, and keep its own
     pipeline car from linking."""
