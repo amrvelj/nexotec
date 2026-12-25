@@ -13,7 +13,7 @@ from pydantic import Field
 
 from app.core.permissions import MARGIN_FIGURE, STOCK_FIGURE
 from app.core.schemas import CamelModel
-from app.inventory.models.stock_item import StockItemCondition
+from app.inventory.models.stock_item import EarlierOdometerSource, StockItemCondition, TakeOverTyres
 
 
 class StockItemHistoryKind(str, enum.Enum):
@@ -47,6 +47,11 @@ class StockItemHistoryKind(str, enum.Enum):
     ORDER_SUPPLIER_CHANGED = "order_supplier_changed"
     ORDER_DATE_CHANGED = "order_date_changed"
     ORDER_DELIVERY_CHANGED = "order_delivery_changed"
+    # PR 12: «Technische Angaben» (Anto, 25.12.2026, rulings cc, dd).
+    ODOMETER_BELOW_AT_PURCHASE = "odometer_below_at_purchase"
+    KEY_COUNT_CHANGED = "key_count_changed"
+    TYRES_CHANGED = "tyres_changed"
+    TAKE_OVER_CONDITION_CHANGED = "take_over_condition_changed"
 
 
 class StockItemIntakeKind(str, enum.Enum):
@@ -94,6 +99,20 @@ class StockItemHistoryParams(CamelModel):
     from_expected_delivery: dt.date | None = Field(
         default=None, description="`order_delivery_changed`: before (null: none)."
     )
+    odometer_km: int | None = Field(
+        default=None, description="`odometer_below_at_purchase`: the km the booking took the car over at."
+    )
+    earlier_odometer_km: int | None = Field(
+        default=None, description="`odometer_below_at_purchase`: the higher km known before."
+    )
+    earlier_odometer_source: EarlierOdometerSource | None = Field(
+        default=None,
+        description="`odometer_below_at_purchase`: where that km came from (the valuation, the intake).",
+    )
+    key_count: int | None = Field(default=None, description="`key_count_changed`: «Anzahl Schlüssel» after it.")
+    from_key_count: int | None = Field(default=None, description="`key_count_changed`: before (null: none).")
+    tyres: TakeOverTyres | None = Field(default=None, description="`tyres_changed`: «Reifen dabei» after it (null: none).")
+    from_tyres: TakeOverTyres | None = Field(default=None, description="`tyres_changed`: before (null: none).")
     cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         default=None,
         description=(

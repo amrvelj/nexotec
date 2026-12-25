@@ -5111,6 +5111,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/inventory/stock-items/{stock_item_id}/take-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record Take Over
+         * @description KAN-1265 PR 12 (ruling dd): a bought car's take-over facts, changed in its «Einkauf» card — `keyCount`, `tyres`, `takeOverCondition`. A field left out is kept; `tyres` and `takeOverCondition` clear with null, `keyCount` cannot (422). A save that changes nothing steps no version. Audited on the car (its «Verlauf»). 409 `take_over_needs_purchase` before the booking, which records them.
+         */
+        patch: operations["record_take_over_v1_inventory_stock_items__stock_item_id__take_over_patch"];
+        trace?: never;
+    };
     "/v1/inventory/stock-items/{stock_item_id}/valuation": {
         parameters: {
             query?: never;
@@ -13273,6 +13293,13 @@ export interface components {
             pageNumbers?: boolean | null;
         };
         /**
+         * EarlierOdometerSource
+         * @description KAN-1265 PR 12 (ruling cc): where the km a booking went below came from — the trade-in's
+         *     valuation, else the car's intake (the item's own km, else its configuration's).
+         * @enum {string}
+         */
+        EarlierOdometerSource: "valuation" | "intake";
+        /**
          * EffectiveProfileRead
          * @description What a channel publishes for a site: the override over the Betrieb.
          */
@@ -15941,6 +15968,18 @@ export interface components {
             vin: string | null;
             /** Werkscode */
             werkscode: string | null;
+        };
+        /**
+         * OdometerBelowEarlierRead
+         * @description KAN-1265 PR 12 (ruling cc): the higher km the booking went below, while the car's km is below it.
+         */
+        OdometerBelowEarlierRead: {
+            /**
+             * Earlierkm
+             * @description The km before: the valuation's or the intake's.
+             */
+            earlierKm: number;
+            source: components["schemas"]["EarlierOdometerSource"];
         };
         /**
          * OdometerSource
@@ -18944,6 +18983,8 @@ export interface components {
             internalNote?: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
+            /** Keycount */
+            keyCount?: number | null;
             /**
              * Lastmfkdate
              * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
@@ -18987,6 +19028,8 @@ export interface components {
             notionalInputTaxOverridden: boolean;
             /** Notionalinputtaxrate */
             notionalInputTaxRate: string | null;
+            /** @description KAN-1265 PR 12: the booking's km was below the valuation's (a trade-in) or the intake's — shown while the car's `odometerKm` stays below it; null otherwise (computed on read). */
+            odometerBelowEarlier?: components["schemas"]["OdometerBelowEarlierRead"] | null;
             /** Odometerkm */
             odometerKm: number | null;
             /** Orderdate */
@@ -19049,6 +19092,8 @@ export interface components {
              * @description KAN-465: the supplier's name beside `supplierContactId` (rule 2's copy, refreshed nightly); on a booking from before KAN-465, the name typed then.
              */
             supplierLabel?: string | null;
+            /** Takeovercondition */
+            takeOverCondition?: string | null;
             /**
              * Tradeincontactid
              * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» opens with this contact preselected as the supplier, which the user can change (KAN-820). Null on every other item.
@@ -19064,6 +19109,7 @@ export interface components {
              * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
              */
             tradeInVin?: string | null;
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Updatedat
              * Format: date-time
@@ -19371,6 +19417,16 @@ export interface components {
              */
             additionalCosts?: string | null;
             /**
+             * Keycount
+             * @description KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20).
+             */
+            keyCount?: number | null;
+            /**
+             * Odometerkm
+             * @description KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its inline edit later). Below the trade-in's valuation's km, else the intake's (the car's km before, else its configuration's), it is booked and marked, never refused: the read's `odometerBelowEarlier` and the audit `odometer_below_at_purchase` (ruling cc). Left out: the car keeps its km.
+             */
+            odometerKm?: number | null;
+            /**
              * Purchasedate
              * Format: date
              */
@@ -19394,6 +19450,13 @@ export interface components {
              * @description Whether the supplier is VAT-registered — it drives the notional input tax prefill (Art. 28a MWSTG). The dialog prefills it from the contact (a confirmed VAT status says it; an unconfirmed private individual is not registered; an unconfirmed business is the user's call). A value other than the contact's own (when the contact tells one) is audited as `supplier_vat_status_overridden` (KAN-465).
              */
             supplierIsVatRegistered: boolean;
+            /**
+             * Takeovercondition
+             * @description KAN-1265 PR 12: «Zustand bei der Übernahme», free text, internal; blank is none.
+             */
+            takeOverCondition?: string | null;
+            /** @description KAN-1265 PR 12: «Reifen dabei». */
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Vin
              * @description KAN-446 (ADR-045, FR-V-04): the car's VIN. Required to book the purchase of a pipeline item, which the booking promotes into stock with it (422 `purchase_requires_vin` without one; 409 `vin_already_in_stock` when another item of this dealership holds it in stock) — unless the item already carries its VIN (created with one, KAN-554; or stornoed, KAN-146): then it may be left out and, when sent, must be the item's own (422 `purchase_vin_mismatch`). One created with its VIN and never bought is the exception: when its configuration's VIN has changed since, the configuration's wins and the booking corrects the item's (audited `vin_corrected_at_purchase`, KAN-575). When the item's configuration carries a VIN, it must be that one (422 `configuration_vin_differs`, KAN-510; the VIN is corrected on the configuration). A trade-in whose configuration carries none is bought under the VIN its contract holds (the item's `tradeInVin`; 422 `trade_in_vin_differs`, KAN-536). On an item already in stock it may be sent and must be the item's own (422 `purchase_vin_mismatch`). KAN-535 (ADR-103 as amended): a car first registered before 1981 may be bought under its chassis number (1 to 17 letters and digits) instead: its configuration must carry that number (422 `chassis_number_requires_configuration`), a first registration before 1981 (422 `chassis_number_requires_pre_1981_registration`) and the make (422 `chassis_number_requires_make`); its vehicle-mdm record is the number together with the make.
@@ -21296,7 +21359,7 @@ export interface components {
          * @description What an entry says happened. Closed: a new one is a contract change (the SPA words each).
          * @enum {string}
          */
-        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed";
+        StockItemHistoryKind: "intake" | "purchase_booked" | "purchase_storno" | "condition_changed" | "not_for_listing_marked" | "not_for_listing_undone" | "not_for_listing_cleared" | "vin_corrected" | "vin_corrected_at_purchase" | "configuration_attached" | "supplier_vat_status_overridden" | "notional_input_tax_override" | "vehicle_merged" | "sale_price_changed" | "listing_published" | "listing_withdrawn" | "website_listed" | "website_unlisted" | "photos_added" | "photos_removed" | "photos_reordered" | "order_recorded" | "order_supplier_changed" | "order_date_changed" | "order_delivery_changed" | "odometer_below_at_purchase" | "key_count_changed" | "tyres_changed" | "take_over_condition_changed";
         /**
          * StockItemHistoryParams
          * @description The facts of an entry, each null where its kind has none.
@@ -21318,6 +21381,13 @@ export interface components {
              */
             costBasis?: string | null;
             /**
+             * Earlierodometerkm
+             * @description `odometer_below_at_purchase`: the higher km known before.
+             */
+            earlierOdometerKm?: number | null;
+            /** @description `odometer_below_at_purchase`: where that km came from (the valuation, the intake). */
+            earlierOdometerSource?: components["schemas"]["EarlierOdometerSource"] | null;
+            /**
              * Expecteddelivery
              * @description `order_recorded`, `order_delivery_changed`: «Liefertermin» after it (null: none).
              */
@@ -21329,6 +21399,11 @@ export interface components {
              * @description `order_delivery_changed`: before (null: none).
              */
             fromExpectedDelivery?: string | null;
+            /**
+             * Fromkeycount
+             * @description `key_count_changed`: before (null: none).
+             */
+            fromKeyCount?: number | null;
             /**
              * Fromorderdate
              * @description `order_date_changed`: before (null: none).
@@ -21344,6 +21419,8 @@ export interface components {
              * @description `order_supplier_changed`: the contact the order named before, as `supplierLabel` names it.
              */
             fromSupplierLabel?: string | null;
+            /** @description `tyres_changed`: before (null: none). */
+            fromTyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Fromvin
              * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN before.
@@ -21351,6 +21428,11 @@ export interface components {
             fromVin?: string | null;
             /** @description `intake`: how the car came in. */
             intakeKind?: components["schemas"]["StockItemIntakeKind"] | null;
+            /**
+             * Keycount
+             * @description `key_count_changed`: «Anzahl Schlüssel» after it.
+             */
+            keyCount?: number | null;
             /**
              * Notionalinputtaxamount
              * @description `notional_input_tax_override`: the fiktiver Vorsteuerabzug the override set; null when it set none, or for a reader without the figure.
@@ -21361,6 +21443,11 @@ export interface components {
              * @description `notional_input_tax_override`: whether the car has a fiktiver Vorsteuerabzug after it (false: switched off). A fact, not a figure: sent to every reader.
              */
             notionalInputTaxApplicable?: boolean | null;
+            /**
+             * Odometerkm
+             * @description `odometer_below_at_purchase`: the km the booking took the car over at.
+             */
+            odometerKm?: number | null;
             /**
              * Orderdate
              * @description `order_recorded`, `order_date_changed`: «Bestellt am» after it (null: none).
@@ -21413,6 +21500,8 @@ export interface components {
              * @description `vin_corrected`, `vin_corrected_at_purchase`, `vehicle_merged`: the VIN after.
              */
             toVin?: string | null;
+            /** @description `tyres_changed`: «Reifen dabei» after it (null: none). */
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
         };
         /** StockItemHistoryRead */
         StockItemHistoryRead: {
@@ -21540,6 +21629,8 @@ export interface components {
             internalNote?: string | null;
             /** Isinvoiceable */
             isInvoiceable: boolean;
+            /** Keycount */
+            keyCount?: number | null;
             /**
              * Lastmfkdate
              * @description KAN-1263 «Letzte MFK»: the day of the car's last Motorfahrzeugkontrolle. Never in the future (the Swiss day decides): 422 `last_mfk_date_in_future`. Null when not recorded.
@@ -21578,6 +21669,8 @@ export interface components {
             notionalInputTaxOverridden: boolean;
             /** Notionalinputtaxrate */
             notionalInputTaxRate: string | null;
+            /** @description KAN-1265 PR 12: the booking's km was below the valuation's (a trade-in) or the intake's — shown while the car's `odometerKm` stays below it; null otherwise (computed on read). */
+            odometerBelowEarlier?: components["schemas"]["OdometerBelowEarlierRead"] | null;
             /** Odometerkm */
             odometerKm: number | null;
             /** Orderdate */
@@ -21640,6 +21733,8 @@ export interface components {
              * @description KAN-465: the supplier's name beside `supplierContactId` (rule 2's copy, refreshed nightly); on a booking from before KAN-465, the name typed then.
              */
             supplierLabel?: string | null;
+            /** Takeovercondition */
+            takeOverCondition?: string | null;
             /**
              * Tradeincontactid
              * @description KAN-465: the contact who traded the car in (KAN-632, from Sales' confirmation) — «Einkauf erfassen» opens with this contact preselected as the supplier, which the user can change (KAN-820). Null on every other item.
@@ -21655,6 +21750,7 @@ export interface components {
              * @description KAN-536: the VIN the contract holds for a trade-in, kept on its pipeline item. «Einkauf buchen» prefills it, and the booking refuses another (422 `trade_in_vin_differs`) unless the item's configuration carries a VIN, which then decides (`configuration_vin_differs`). Null on every other item. It is not the item's `vin`, which stays empty until the purchase is booked.
              */
             tradeInVin?: string | null;
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
             /**
              * Updatedat
              * Format: date-time
@@ -21676,6 +21772,26 @@ export interface components {
             version: number;
             /** Vin */
             vin: string | null;
+        };
+        /**
+         * StockItemTakeOverUpdate
+         * @description KAN-1265 PR 12 (Anto, 25.12.2026, ruling dd): the take-over facts of a bought car, changed in its
+         *     «Einkauf» card — a key lost, the tyres swapped. A field left out is kept; `tyres` and
+         *     `takeOverCondition` clear with an explicit null (a blank condition too), `keyCount` cannot.
+         */
+        StockItemTakeOverUpdate: {
+            /**
+             * Keycount
+             * @description «Anzahl Schlüssel» (0 to 20).
+             */
+            keyCount?: number | null;
+            /**
+             * Takeovercondition
+             * @description «Zustand bei der Übernahme», free text, internal.
+             */
+            takeOverCondition?: string | null;
+            /** @description «Reifen dabei». */
+            tyres?: components["schemas"]["TakeOverTyres"] | null;
         };
         /** StockItemUpdate */
         StockItemUpdate: {
@@ -21957,6 +22073,12 @@ export interface components {
              */
             dealershipId: string;
         };
+        /**
+         * TakeOverTyres
+         * @description KAN-1265 PR 12 «Reifen dabei» (the board's three; Anto, 25.12.2026, ruling bb).
+         * @enum {string}
+         */
+        TakeOverTyres: "summer_mounted" | "summer_and_winter" | "winter_mounted";
         /**
          * TakerKind
          * @description Who took the car (KAN-817, criterion 3): the order's contact («Auftraggeber»), the
@@ -37244,6 +37366,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReservationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_take_over_v1_inventory_stock_items__stock_item_id__take_over_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                stock_item_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockItemTakeOverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockItemRead"];
                 };
             };
             /** @description Validation Error */

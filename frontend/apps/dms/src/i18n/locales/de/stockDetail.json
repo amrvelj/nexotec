@@ -483,5 +483,10 @@
     },
     "confirm": "Ja, der Preis stimmt",
     "saveFailed": "Der Verkaufspreis konnte nicht gespeichert werden."
+  },
+  "tyres": {
+    "summer_mounted": "Sommerreifen montiert",
+    "summer_and_winter": "Sommer und Winter",
+    "winter_mounted": "Winterreifen montiert"
   }
 }

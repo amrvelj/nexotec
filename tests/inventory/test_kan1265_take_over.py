@@ -1,0 +1,257 @@
+"""KAN-1265 PR 12a: «Technische Angaben» — what the purchase records of the car's take-over (Anto,
+25.12.2026, rulings bb–dd). Over HTTP, on Postgres.
+
+- The booking takes `odometerKm`, `keyCount`, `tyres` and `takeOverCondition` (optional until the
+  part on screen ships, PR 12b). The km becomes the car's (and so the record's reading, through
+  `vin_assigned`), and a changed km is `commercial_changed` (ADR-115).
+- A km below the one known before — the trade-in's valuation's, else the intake's — is booked and
+  marked, never refused: the read's `odometerBelowEarlier` (while the km stays below) and its own
+  audit row, shown in the «Verlauf» (ruling cc).
+- Keys, tyres and the condition change later on a bought car (`PATCH …/take-over`, If-Match,
+  `stock_acquisition`), one audit row per changed field (ruling dd); the storno clears them, the km
+  stays.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.core.audit import list_audit_events
+from app.core.outbox_model import OutboxMessage
+from app.inventory.models.stock_item import StockItem, StockItemCondition
+from app.inventory.schemas.stock_item import StockItemCreate
+from app.inventory.services.stock_item import create_stock_item
+from app.valuation.models.valuation import ValuationSource
+from app.valuation.public import valuation_mileage
+from app.valuation.schemas.valuation import ValuationCreate
+from app.valuation.services.valuation import create_valuation
+from tests.inventory.test_kan1265_history import _buy, _garage, _headers, _history, _in_session, _storno
+from tests.stock_support import supplier_contact
+from tests.token_support import dealer_group_of
+from tests.vin_support import unique_vin
+
+
+def _car(engine, betrieb: str, *, odometer_km: int | None = None) -> uuid.UUID:
+    def work(session):
+        return create_stock_item(
+            session,
+            tenant_id=uuid.UUID(betrieb),
+            data=StockItemCreate(
+                vehicle_label="Škoda Kodiaq", condition=StockItemCondition.USED, vin=unique_vin(), odometer_km=odometer_km
+            ),
+            actor_id=None,
+        ).id
+
+    return _in_session(engine, work)
+
+
+def _read(client, headers, item_id) -> dict:
+    response = client.get(f"/v1/inventory/stock-items/{item_id}", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _book(client, engine, headers, betrieb: str, item_id, **take_over):
+    contact_id = _in_session(engine, lambda s: supplier_contact(s, tenant_id=uuid.UUID(betrieb), name="Peter Graf"))
+    body = {
+        "supplierContactId": str(contact_id),
+        "supplierIsVatRegistered": False,
+        "purchasePrice": "20000.00",
+        "purchaseDate": "2026-12-20",
+        **take_over,
+    }
+    version = _read(client, headers, item_id)["version"]
+    return client.post(
+        f"/v1/inventory/stock-items/{item_id}/purchase", json=body, headers={**headers, "If-Match": str(version)}
+    )
+
+
+def _take_over(client, headers, item_id, body: dict):
+    version = _read(client, headers, item_id)["version"]
+    return client.patch(
+        f"/v1/inventory/stock-items/{item_id}/take-over", json=body, headers={**headers, "If-Match": str(version)}
+    )
+
+
+def _rows(engine, item_id, *actions: str) -> list:
+    def work(session):
+        item = session.get(StockItem, item_id)
+        rows = list_audit_events(session, entity_type="stock_item", entity_id=item.id, tenant_id=item.tenant_id)
+        return [row for row in rows if row.action in actions]
+
+    return _in_session(engine, work)
+
+
+def _events(engine, item_id, event_type: str) -> list[dict]:
+    return _in_session(
+        engine,
+        lambda s: [
+            m.payload
+            for m in s.scalars(
+                select(OutboxMessage).where(OutboxMessage.event_type == event_type, OutboxMessage.aggregate_id == item_id)
+            )
+        ],
+    )
+
+
+def test_the_booking_records_the_take_over_and_the_km_becomes_the_cars(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb)
+
+    response = _book(
+        client, engine, headers, betrieb, item_id,
+        odometerKm=41_000, keyCount=2, tyres="summer_and_winter", takeOverCondition="  Kratzer hinten links ",
+    )
+
+    assert response.status_code == 200, response.text
+    read = response.json()
+    assert (read["odometerKm"], read["keyCount"], read["tyres"]) == (41_000, 2, "summer_and_winter")
+    assert read["takeOverCondition"] == "Kratzer hinten links"
+    assert read["odometerBelowEarlier"] is None  # nothing was known before
+    [booked] = _rows(engine, item_id, "purchase_booked")
+    assert {k: booked.after[k] for k in ("odometerKm", "keyCount", "tyres", "takeOverCondition")} == {
+        "odometerKm": 41_000, "keyCount": 2, "tyres": "summer_and_winter", "takeOverCondition": "Kratzer hinten links",
+    }
+    # The record learns the km from the promotion's fact; open offers from the commercial change.
+    [assigned] = _events(engine, item_id, "inventory.pipeline_vehicle.vin_assigned")
+    assert assigned["odometerKm"] == 41_000
+    [changed] = _events(engine, item_id, "inventory.stock_item.commercial_changed")
+    assert changed["changedFields"] == ["odometerKm"]
+
+
+def test_a_booking_that_leaves_the_km_out_keeps_the_cars_and_publishes_no_change(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, odometer_km=30_000)
+
+    response = _book(client, engine, headers, betrieb, item_id)
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["odometerKm"], response.json()["keyCount"]) == (30_000, None)
+    assert _events(engine, item_id, "inventory.stock_item.commercial_changed") == []
+
+
+def test_a_km_below_the_intakes_is_booked_marked_and_shown_until_corrected(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, odometer_km=50_000)
+
+    response = _book(client, engine, headers, betrieb, item_id, odometerKm=48_000, keyCount=1)
+
+    assert response.status_code == 200, response.text
+    assert response.json()["odometerBelowEarlier"] == {"earlierKm": 50_000, "source": "intake"}
+    [mark] = _rows(engine, item_id, "odometer_below_at_purchase")
+    assert (mark.before, mark.after) == ({"odometerKm": 50_000, "source": "intake"}, {"odometerKm": 48_000})
+    [entry] = [e for e in _history(client, headers, item_id) if e["kind"] == "odometer_below_at_purchase"]
+    assert {k: entry["params"][k] for k in ("odometerKm", "earlierOdometerKm", "earlierOdometerSource")} == {
+        "odometerKm": 48_000, "earlierOdometerKm": 50_000, "earlierOdometerSource": "intake",
+    }
+
+    version = _read(client, headers, item_id)["version"]
+    patched = client.patch(
+        f"/v1/inventory/stock-items/{item_id}", json={"odometerKm": 50_500}, headers={**headers, "If-Match": str(version)}
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["odometerBelowEarlier"] is None
+
+
+def test_a_trade_ins_valuation_km_is_the_one_compared(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    below, above = _car(engine, betrieb, odometer_km=30_000), _car(engine, betrieb, odometer_km=30_000)
+
+    def valued(session):
+        valuation = create_valuation(
+            session,
+            tenant_id=uuid.UUID(betrieb),
+            group_id=dealer_group_of(betrieb),
+            data=ValuationCreate(
+                vin=unique_vin(), vehicle_make="Škoda", vehicle_model="Kodiaq", mileage=60_000,
+                source=ValuationSource.MANUAL, final_offer=Decimal("18000.00"),
+            ),
+            actor_id=uuid.uuid4(),
+        )
+        for item_id in (below, above):
+            session.get(StockItem, item_id).valuation_ref_id = valuation.id
+        session.commit()
+        return valuation.id
+
+    valuation_id = _in_session(engine, valued)
+
+    assert _book(client, engine, headers, betrieb, below, odometerKm=55_000, keyCount=2).json()[
+        "odometerBelowEarlier"
+    ] == {"earlierKm": 60_000, "source": "valuation"}
+    assert _book(client, engine, headers, betrieb, above, odometerKm=60_000, keyCount=2).json()["odometerBelowEarlier"] is None
+    assert _rows(engine, above, "odometer_below_at_purchase") == []
+    # Tenant-private (ADR-029): another Betrieb's valuation reads as none.
+    assert _in_session(engine, lambda s: valuation_mileage(s, tenant_id=uuid.uuid4(), valuation_id=valuation_id)) is None
+
+
+def test_keys_tyres_and_the_condition_change_later_each_audited(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb)
+
+    refused = _take_over(client, headers, item_id, {"keyCount": 1})
+    assert refused.status_code == 409, refused.text
+    assert refused.json()["error"]["details"]["reason"] == "take_over_needs_purchase"
+
+    assert _book(client, engine, headers, betrieb, item_id, odometerKm=20_000, keyCount=2, tyres="summer_mounted").status_code == 200
+    version = _read(client, headers, item_id)["version"]
+    changed = _take_over(client, headers, item_id, {"keyCount": 1, "tyres": "summer_and_winter", "takeOverCondition": "Delle"})
+    assert changed.status_code == 200, changed.text
+    assert (changed.json()["keyCount"], changed.json()["tyres"], changed.json()["takeOverCondition"]) == (
+        1, "summer_and_winter", "Delle",
+    )
+    assert changed.json()["version"] == version + 1
+    rows = _rows(engine, item_id, "key_count_changed", "tyres_changed", "take_over_condition_changed")
+    assert sorted((r.action, r.before, r.after) for r in rows) == [
+        ("key_count_changed", {"keyCount": 2}, {"keyCount": 1}),
+        ("take_over_condition_changed", {"takeOverCondition": None}, {"takeOverCondition": "Delle"}),
+        ("tyres_changed", {"tyres": "summer_mounted"}, {"tyres": "summer_and_winter"}),
+    ]
+    [keys] = [e for e in _history(client, headers, item_id) if e["kind"] == "key_count_changed"]
+    assert (keys["params"]["fromKeyCount"], keys["params"]["keyCount"]) == (2, 1)
+
+    # The same again changes nothing: no version, no row. A blank condition clears it; the keys cannot be cleared.
+    same = _take_over(client, headers, item_id, {"keyCount": 1, "tyres": "summer_and_winter"})
+    assert same.json()["version"] == version + 1
+    assert _take_over(client, headers, item_id, {"takeOverCondition": "  "}).json()["takeOverCondition"] is None
+    assert _take_over(client, headers, item_id, {"keyCount": None}).status_code == 422
+    assert _take_over(client, headers, item_id, {"keyCount": 21}).status_code == 422
+
+
+def test_the_storno_clears_the_take_over_and_keeps_the_km(client, engine):
+    betrieb = _garage(client, engine)
+    headers = _headers(engine, betrieb)
+    item_id = _car(engine, betrieb, odometer_km=50_000)
+    assert _book(
+        client, engine, headers, betrieb, item_id, odometerKm=45_000, keyCount=2, tyres="winter_mounted",
+        takeOverCondition="Steinschlag",
+    ).status_code == 200
+
+    _storno(engine, item_id, actor_id=uuid.uuid4())
+
+    read = _read(client, headers, item_id)
+    assert (read["keyCount"], read["tyres"], read["takeOverCondition"], read["odometerBelowEarlier"]) == (None,) * 4
+    assert read["odometerKm"] == 45_000
+    [storno] = _rows(engine, item_id, "purchase_storno")
+    assert (storno.before["keyCount"], storno.before["tyres"], storno.before["takeOverCondition"]) == (
+        2, "winter_mounted", "Steinschlag",
+    )
+
+
+def test_the_services_booking_without_the_take_over_still_books(client, engine):
+    """The booking's callers that send none of the new fields (the consumers' tests, scripts) book as before."""
+
+    betrieb = _garage(client, engine)
+    item_id = _car(engine, betrieb, odometer_km=12_000)
+    _buy(engine, item_id, actor_id=uuid.uuid4())
+    item = _in_session(engine, lambda s: s.get(StockItem, item_id))
+    assert (item.odometer_km, item.key_count, item.odometer_earlier_km) == (12_000, None, None)
+    assert item.purchase_date == dt.date(2026, 11, 2)

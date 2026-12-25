@@ -29,9 +29,11 @@ from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVin, NormalisedVinOrChassisNumber
 from app.inventory.models.stock_item import (
     AgeingBucket,
+    EarlierOdometerSource,
     LifecycleStatus,
     ReservationState,
     StockItemCondition,
+    TakeOverTyres,
     condition_change_targets,
 )
 
@@ -231,6 +233,33 @@ class StockItemOrderUpdate(CamelModel):
     )
 
 
+
+class StockItemTakeOverUpdate(CamelModel):
+    """KAN-1265 PR 12 (Anto, 25.12.2026, ruling dd): the take-over facts of a bought car, changed in its
+    «Einkauf» card — a key lost, the tyres swapped. A field left out is kept; `tyres` and
+    `takeOverCondition` clear with an explicit null (a blank condition too), `keyCount` cannot."""
+
+    key_count: int | None = Field(default=None, ge=0, le=20, description="«Anzahl Schlüssel» (0 to 20).")
+    tyres: TakeOverTyres | None = Field(default=None, description="«Reifen dabei».")
+    take_over_condition: str | None = Field(
+        default=None, max_length=2000, description="«Zustand bei der Übernahme», free text, internal."
+    )
+
+    @field_validator("key_count")
+    @classmethod
+    def _key_count_not_cleared(cls, value: int | None, info: ValidationInfo) -> int | None:
+        if value is None:
+            raise ValueError("keyCount cannot be cleared — send a value or leave the field out.")
+        return value
+
+
+class OdometerBelowEarlierRead(CamelModel):
+    """KAN-1265 PR 12 (ruling cc): the higher km the booking went below, while the car's km is below it."""
+
+    earlier_km: int = Field(description="The km before: the valuation's or the intake's.")
+    source: EarlierOdometerSource
+
+
 class StockItemRead(CamelModel):
     id: uuid.UUID
     stock_number: str
@@ -345,6 +374,18 @@ class StockItemRead(CamelModel):
     not_for_listing_at: dt.datetime | None
     not_for_listing_by: uuid.UUID | None
     not_for_listing_by_label: str | None
+    # KAN-1265 PR 12 (Anto, 25.12.2026, rulings cc, dd): the take-over facts the booking recorded,
+    # internal (not on the group read); null before a booking and after its storno.
+    key_count: int | None = None
+    tyres: TakeOverTyres | None = None
+    take_over_condition: str | None = None
+    odometer_below_earlier: OdometerBelowEarlierRead | None = Field(
+        default=None,
+        description=(
+            "KAN-1265 PR 12: the booking's km was below the valuation's (a trade-in) or the intake's — shown while "
+            "the car's `odometerKm` stays below it; null otherwise (computed on read)."
+        ),
+    )
     # WP-7 PR-9 (FR-I-22) — the base price a factory-option list adds to.
     base_price: Decimal | None
     # WP-7 PR-9 (ADR-066/ADR-048) — a denormalized pointer only; the

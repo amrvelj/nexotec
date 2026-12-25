@@ -5,6 +5,7 @@ from pydantic import Field, field_validator
 
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr, NormalisedVinOrChassisNumber
+from app.inventory.models.stock_item import TakeOverTyres
 
 
 class RecordPurchaseRequest(CamelModel):
@@ -67,6 +68,29 @@ class RecordPurchaseRequest(CamelModel):
             "1981 (422 `chassis_number_requires_pre_1981_registration`) and the make (422 "
             "`chassis_number_requires_make`); its vehicle-mdm record is the number together with the make."
         ),
+    )
+
+    # KAN-1265 PR 12 «Technische Angaben» (Anto, 25.12.2026, rulings bb–dd). Optional here until the
+    # purchase's part on screen ships (PR 12b), which makes the km and the keys required (ruling bb).
+    odometer_km: int | None = Field(
+        default=None,
+        ge=0,
+        le=2_000_000,
+        description=(
+            "KAN-1265 PR 12: «Kilometerstand bei der Übernahme» — the car's km, set on it with the booking (its "
+            "inline edit later). Below the trade-in's valuation's km, else the intake's (the car's km before, else "
+            "its configuration's), it is booked and marked, never refused: the read's `odometerBelowEarlier` and "
+            "the audit `odometer_below_at_purchase` (ruling cc). Left out: the car keeps its km."
+        ),
+    )
+    key_count: int | None = Field(
+        default=None, ge=0, le=20, description="KAN-1265 PR 12: «Anzahl Schlüssel» handed over (0 to 20)."
+    )
+    tyres: TakeOverTyres | None = Field(default=None, description="KAN-1265 PR 12: «Reifen dabei».")
+    take_over_condition: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="KAN-1265 PR 12: «Zustand bei der Übernahme», free text, internal; blank is none.",
     )
 
 

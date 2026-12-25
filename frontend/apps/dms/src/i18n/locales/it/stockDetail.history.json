@@ -101,5 +101,21 @@
       "set": "Consegna impostata alla settimana {{to}}",
       "removed": "Consegna settimana {{from}} rimossa"
     }
+  },
+  "takeOver": {
+    "odometerBelow": {
+      "valuation": "Ripreso a {{km, number}} km, meno che alla valutazione ({{earlier, number}} km)",
+      "intake": "Ripreso a {{km, number}} km, meno che alla presa in carico ({{earlier, number}} km)"
+    },
+    "keys": {
+      "changed": "Numero di chiavi cambiato da {{from, number}} a {{to, number}}",
+      "set": "Numero di chiavi: {{to, number}}"
+    },
+    "tyres": {
+      "changed": "Pneumatici forniti cambiati da «{{from}}» a «{{to}}»",
+      "set": "Pneumatici forniti: {{to}}",
+      "removed": "Pneumatici forniti rimossi"
+    },
+    "condition": "Stato alla presa in carico modificato"
   }
 }

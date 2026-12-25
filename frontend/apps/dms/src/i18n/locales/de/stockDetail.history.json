@@ -99,5 +99,21 @@
       "set": "Liefertermin KW {{to}} gesetzt",
       "removed": "Liefertermin KW {{from}} entfernt"
     }
+  },
+  "takeOver": {
+    "odometerBelow": {
+      "valuation": "Übernommen mit {{km, number}} km, weniger als bei der Bewertung ({{earlier, number}} km)",
+      "intake": "Übernommen mit {{km, number}} km, weniger als bei der Aufnahme ({{earlier, number}} km)"
+    },
+    "keys": {
+      "changed": "Anzahl Schlüssel von {{from, number}} auf {{to, number}} geändert",
+      "set": "Anzahl Schlüssel: {{to, number}}"
+    },
+    "tyres": {
+      "changed": "Reifen dabei von «{{from}}» auf «{{to}}» geändert",
+      "set": "Reifen dabei: {{to}}",
+      "removed": "Reifen dabei entfernt"
+    },
+    "condition": "Zustand bei der Übernahme geändert"
   }
 }

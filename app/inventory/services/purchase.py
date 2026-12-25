@@ -20,13 +20,13 @@ from app.core.config import get_settings
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.outbox import publish
 from app.core.validators import is_chassis_number
-from app.inventory.models.stock_item import LifecycleStatus, StockItem
+from app.inventory.models.stock_item import EarlierOdometerSource, LifecycleStatus, StockItem
 from app.inventory.schemas.purchase import (
     NotionalInputTaxOverrideRequest,
     PurchaseStornoRequest,
     RecordPurchaseRequest,
 )
-from app.inventory.services import website_listing
+from app.inventory.services import commercial_change, website_listing
 from app.inventory.services.ledger import post_purchase_entries, reverse_purchase_entries
 from app.inventory.services.pipeline import promote_and_flush
 from app.inventory.services.price_rules import refuse_amount_negative, refuse_price_not_positive
@@ -45,6 +45,7 @@ from app.inventory.services.stock_item_audit import StockItemAuditAction, record
 from app.inventory.services.stock_item_events import stock_item_event
 from app.inventory.services.supplier_lock import lock_supplier_contact
 from app.platform.public import DealershipSummary, get_dealership_or_404
+from app.valuation.public import valuation_mileage
 from app.vehicle.public import get_configuration_for_host
 
 
@@ -103,6 +104,16 @@ def record_purchase(
     supplier = supplier_contact_or_422(
         db, dealership=dealership, contact_id=data.supplier_contact_id, role_required=True, field="supplierContactId"
     )
+
+    # KAN-1265 PR 12 (Anto, 25.12.2026, ruling cc): the take-over km is the car's km from now on,
+    # set before promotion, whose `vin_assigned` hands it to Vehicle as the record's reading. Below
+    # the km known before (the trade-in's valuation's, else the intake's) it is booked and marked,
+    # never refused. A changed km is a commercial change (ADR-115): open offers learn it.
+    commercial_before = earlier = None
+    if data.odometer_km is not None:
+        commercial_before = commercial_change.commercial_state(db, item)
+        earlier = _earlier_odometer(db, item)
+        item.odometer_km = data.odometer_km
 
     if item.lifecycle_status == LifecycleStatus.PIPELINE and item.vehicle_id is not None:
         # A stornoed car (KAN-146): it kept its VIN and its vehicle-mdm record
@@ -226,6 +237,11 @@ def record_purchase(
     item.purchase_price = data.purchase_price
     item.purchase_date = data.purchase_date
     item.purchase_invoice_ref = data.purchase_invoice_ref
+    item.key_count = data.key_count
+    item.tyres = data.tyres
+    item.take_over_condition = blank_is_none(data.take_over_condition)
+    below = earlier is not None and data.odometer_km is not None and data.odometer_km < earlier[0]
+    item.odometer_earlier_km, item.odometer_earlier_source = earlier if below and earlier else (None, None)
     item.notional_input_tax_applicable = applicable
     item.notional_input_tax_rate = dealership.vat_rate if applicable else None
     item.notional_input_tax_amount = (
@@ -259,8 +275,19 @@ def record_purchase(
         after={
             **_purchase_facts(item),
             "additionalCosts": str(data.additional_costs) if data.additional_costs else None,
+            "odometerKm": item.odometer_km,
         },
     )
+    if item.odometer_earlier_km is not None and item.odometer_earlier_source is not None:
+        record_stock_item_audit(
+            db,
+            item_id=item.id,
+            tenant_id=item.tenant_id,
+            action=StockItemAuditAction.ODOMETER_BELOW_AT_PURCHASE,
+            actor_id=actor_id,
+            before={"odometerKm": item.odometer_earlier_km, "source": item.odometer_earlier_source.value},
+            after={"odometerKm": item.odometer_km},
+        )
     # KAN-465 (PRD-Stock, fiktiver Vorsteuerabzug): the contact's own VAT
     # status prefills the dialog; a booking that says otherwise is audited
     # as an override — prefilled value, chosen value, actor.
@@ -277,10 +304,36 @@ def record_purchase(
             before={"supplierContactId": str(supplier.id), "supplierIsVatRegistered": supplier.vat_registered_prefill},
             after={"supplierContactId": str(supplier.id), "supplierIsVatRegistered": data.supplier_is_vat_registered},
         )
+    if commercial_before is not None:
+        commercial_change.publish_if_changed(db, item=item, before=commercial_before, actor_id=actor_id)
     mark_purchased_if_ready(db, item)
     db.commit()
     db.refresh(item)
     return item
+
+
+def _earlier_odometer(db: Session, item: StockItem) -> tuple[int, EarlierOdometerSource] | None:
+    """KAN-1265 PR 12 (ruling cc): the km known of the car before its booking — a trade-in's
+    valuation's, else the intake's: the car's own km, else its configuration's. None when none is."""
+
+    if item.valuation_ref_id is not None:
+        km = valuation_mileage(db, tenant_id=item.tenant_id, valuation_id=item.valuation_ref_id)
+        if km is not None:
+            return km, EarlierOdometerSource.VALUATION
+    if item.odometer_km is not None:
+        return item.odometer_km, EarlierOdometerSource.INTAKE
+    if item.configuration_id is not None:
+        configuration = get_configuration_for_host(db, tenant_id=item.tenant_id, configuration_id=item.configuration_id)
+        if configuration.mileage_km is not None:
+            return configuration.mileage_km, EarlierOdometerSource.INTAKE
+    return None
+
+
+def blank_is_none(text: str | None) -> str | None:
+    """A free text as stored: trimmed, and none when nothing is left."""
+
+    stripped = text.strip() if text is not None else ""
+    return stripped or None
 
 
 def supplier_contact_or_422(
@@ -337,6 +390,9 @@ def _purchase_facts(item: StockItem) -> dict[str, Any]:
         "purchasePrice": text(item.purchase_price),
         "purchaseDate": item.purchase_date.isoformat() if item.purchase_date else None,
         "purchaseInvoiceRef": item.purchase_invoice_ref,
+        "keyCount": item.key_count,
+        "tyres": item.tyres.value if item.tyres else None,
+        "takeOverCondition": item.take_over_condition,
         "notionalInputTaxApplicable": item.notional_input_tax_applicable,
         "notionalInputTaxRate": text(item.notional_input_tax_rate),
         "notionalInputTaxAmount": text(item.notional_input_tax_amount),
@@ -447,6 +503,12 @@ def storno_and_name_listings(
     item.purchase_price = None
     item.purchase_date = None
     item.purchase_invoice_ref = None
+    # KAN-1265 PR 12: the take-over facts go with the booking (its `before` keeps them); the km stays.
+    item.key_count = None
+    item.tyres = None
+    item.take_over_condition = None
+    item.odometer_earlier_km = None
+    item.odometer_earlier_source = None
     item.notional_input_tax_applicable = None
     item.notional_input_tax_rate = None
     item.notional_input_tax_amount = None

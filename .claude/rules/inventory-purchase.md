@@ -52,6 +52,18 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
   `purchasePriceLabel.ts`, also the bought car's purchase card): «Einkaufspreis» while no seller is picked, «Einkaufspreis
   exkl. MWST» from a VAT seller («Einkaufspreis laut Rechnung, ohne MWST» on a used car), «Einkaufspreis (Verkäufer ohne
   MWST)» otherwise; a trade-in's «Eintauschpreis» / «Eintauschpreis exkl. MWST».
+- **«Technische Angaben» (KAN-1265 PR 12a, ADR-430; Anto, 25.12.2026, rulings bb–ee):** the booking takes
+  `odometerKm`, `keyCount` (0–20), `tyres` (`TakeOverTyres`: the board's three) and `takeOverCondition` (free text,
+  blank is none) — optional until the part on screen ships (PR 12b), which makes the km and the keys required (bb). The
+  km becomes the car's, set before promotion so `vin_assigned` hands it to Vehicle, and a changed km is
+  `commercial_changed`. Below the km known before — the trade-in's valuation's (`valuation.public.valuation_mileage`),
+  else the intake's (the car's km, else its configuration's) — it is booked and marked, never refused (cc):
+  `odometer_earlier_*` on the item, audited `odometer_below_at_purchase`, the read's `odometerBelowEarlier` while the
+  km stays below. Keys, tyres and the condition change later on a bought car only (`PATCH …/take-over`, If-Match,
+  `stock_acquisition`; 409 `take_over_needs_purchase`), one audit row per changed field (dd; `services/take_over.py`);
+  internal: no event, not on the group read or the Stock list. The storno clears them and the mark; the km stays. The
+  Typenschein-Nr. is the configuration's: the SPA saves it there by the configuration PATCH before the booking (ee),
+  never in the booking (rule 12).
 - **«Einkauf stornieren» reverses it** (`stock_acquisition`, If-Match, a required reason), in one
   transaction: one negated counter-entry per purchase entry not yet reversed — its `einstandspreis`, its
   «Nebenkosten» `landed_cost` line (KAN-920), a hand-booked `einstandspreis` from before — each keyed
