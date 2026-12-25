@@ -5,6 +5,7 @@ permission matrix the signed-in user may write from the session read
 computed from `CAPABILITY_MATRIX` — never a second role table in the
 frontend. `may_write` is the one rule; `require_write` enforces it."""
 
+import inspect
 import re
 import uuid
 from pathlib import Path
@@ -122,11 +123,14 @@ def test_require_write_lets_through_exactly_the_listed_rows(role, manager):
 
     for name in CAPABILITY_MATRIX:
         check = require_write(name)
+        # A row of a module the Betrieb sets reading for takes the Betrieb's stored cells too
+        # (KAN-872: no write while reading the module «ohne Preise»); none stored here, the defaults.
+        arguments = (principal, {}) if len(inspect.signature(check).parameters) == 2 else (principal,)
         if name in writable:
-            assert check(principal) is principal
+            assert check(*arguments) is principal
         else:
             with pytest.raises(ForbiddenError):
-                check(principal)
+                check(*arguments)
 
 
 def test_switching_to_a_sister_betrieb_follows_the_manager_flag_held_there(client, login):

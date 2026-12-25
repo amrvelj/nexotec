@@ -162,5 +162,6 @@
   "use_offboarding_procedure": "Un'azienda viene chiusa con «Chiudi l'azienda», non con questa modifica.",
   "user_last_manager_of_sister": "Un utente di questa azienda è l'ultimo gerente di un'altra azienda. Dia prima a quell'azienda un'altra direzione.",
   "vat_rate_out_of_range": "L'aliquota IVA è compresa tra 0 e meno del 100 % e ha al massimo due decimali, p. es. 8.10.",
-  "read_without_prices_writer": "«Può leggere, senza prezzi» non è ancora possibile per un ruolo che lavora esso stesso in questo modulo."
+  "read_without_prices_writer": "«Può leggere, senza prezzi» non è possibile per un ruolo che lavora esso stesso in questo modulo.",
+  "finance_reads_every_figure": "Il ruolo «Finanze» legge ogni modulo con i prezzi; questa impostazione non si può modificare."
 }

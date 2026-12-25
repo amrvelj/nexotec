@@ -142,8 +142,9 @@ class OfferRead(CamelModel):
     accessories_total: Decimal | None
     total_before_discount: Decimal | None
     discount_type: str | None
-    discount_value: Annotated[Decimal | None, SALES_FIGURE]
-    discount_amount: Annotated[Decimal | None, SALES_FIGURE]
+    # The discount stands on the customer's offer: shown in Verkauf «ohne Preise» too (Anto, 24.12.2026, Q3 A).
+    discount_value: Decimal | None
+    discount_amount: Decimal | None
     gross_price: Decimal | None
     # ADR-049/029 — entity-private; never exposed via any group-scoped
     # endpoint (none exists for sales_offer/sales_deal at all).

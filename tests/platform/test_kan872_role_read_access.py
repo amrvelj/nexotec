@@ -114,13 +114,16 @@ def _passes(call, principal: Principal, settings) -> bool:
 
 
 def _matrix_only(kind: str, env: dict, principal: Principal) -> bool:
-    """The gate as it decided before KAN-872: the matrix alone, no module gate."""
+    """The gate as it decided before KAN-872: the matrix alone, no module gate — except that finance
+    reads every row of the four modules (its fixed cell, Anto 24.12.2026)."""
 
     if kind == "require_module_read":
         return True
     if kind == "require_write":
         return True  # unchanged by KAN-872; compared by calling it on both sides
     cap = env["cap"]
+    if F in principal.roles and env.get("capability") in set().union(*READ_MODULE_ROWS.values()):
+        return True
     if AccessRole.PLATFORM_ADMIN in principal.roles:
         return True
     if cap.read_roles is None or principal.roles & cap.read_roles:
@@ -226,9 +229,8 @@ def test_the_settable_roles_and_modules_are_the_cores():
 def test_the_default_per_role_and_module_is_the_prds_table():
     """The PRD's «Default (no row stored)» column: Bestand, Verkauf, Bewertungen every role but the
     technician; Werkstatt aftersales, parts, finance, auditor (the technician keeps his phone,
-    which is no read of the module); Kontakte and Fahrzeuge every role — with prices, except finance
-    on Werkstatt: the matrix shows it workshop orders but no purchase price or cost, so its default is
-    «ohne Preise» (the review of 2026-12-11; the PRD table corrected the same day)."""
+    which is no read of the module); Kontakte and Fahrzeuge every role — all with prices. Finance's
+    Werkstatt was «ohne Preise» until Anto's ruling of 24.12.2026: Finanzen reads every figure."""
 
     expected = {
         STOCK: {S, AS, P, I, F, AU},
@@ -241,14 +243,20 @@ def test_the_default_per_role_and_module_is_the_prds_table():
     for module, readers in expected.items():
         for role in CONFIGURABLE_READ_ROLES:
             reads = role in readers
-            prices = reads and (role, module) != (F, WORKSHOP)
+            prices = reads
             assert default_read_setting(role, module) == ReadSetting(may_read=reads, with_prices=prices), (role, module)
 
 
 @pytest.mark.parametrize("role", CONFIGURABLE_READ_ROLES)
 def test_every_rows_default_read_is_the_matrix_cell(role):
+    """Finance excepted: its fixed cell opens every row of the four modules that has a reader
+    (Anto, 24.12.2026), the planner and the purchase prices of parts among them."""
+
+    module_rows = set().union(*READ_MODULE_ROWS.values())
     for name, cap in CAPABILITY_MATRIX.items():
         matrix = cap.read_roles is None or role in cap.read_roles
+        if role is F and name in module_rows:
+            matrix = True
         assert may_read(name, roles=frozenset({role}), is_dealer_manager=False) is matrix, name
 
 
@@ -375,7 +383,7 @@ def test_contacts_and_vehicles_cannot_be_switched_off(client, engine):
         assert _set(client, dealership_id, manager, "technician", module, may_read=False, with_prices=False).status_code == 422
         cell = _cell(client, dealership_id, manager, "technician", module)
         assert cell == {"role": "technician", "module": module, "mayRead": True, "withPrices": True,
-                        "isDefault": True, "alwaysReadable": True, "isPartial": False}
+                        "isDefault": True, "alwaysReadable": True, "isPartial": False, "isFixed": False}
     assert _set(client, dealership_id, manager, "platform_admin", "stock", may_read=False, with_prices=False).status_code == 422
 
     session = _session(engine)
@@ -404,7 +412,7 @@ def test_the_manager_reads_every_module_whatever_his_roles_are_set_to(client, en
     for role in CONFIGURABLE_READ_ROLES:
         for module in CONFIGURABLE_READ_MODULES:
             assert _set(client, dealership_id, manager, role.value, module.value,
-                        may_read=False, with_prices=False).status_code == 200
+                        may_read=False, with_prices=False).status_code == (422 if role is F else 200)
 
     assert client.get("/v1/inventory/stock-items", headers=manager).status_code == 200
     assert client.get("/v1/sales/offers", headers=manager).status_code == 200
@@ -602,26 +610,26 @@ def test_may_read_without_prices_is_stored_now_that_the_figures_are_withheld(cli
 
 
 def test_a_cell_goes_back_to_its_default_and_the_matrix_decides_again(client, engine):
-    """The review of 2026-12-11: closing finance's Werkstatt could be undone only «mit Preisen», which
-    opens purchase prices and the planner the default never showed. DELETE puts the cell back."""
+    """The review of 2026-12-11: closing a partial default (the auditor's Werkstatt) could be undone
+    only «mit Preisen», which opens the planner the default never showed. DELETE puts the cell back.
+    (Finance was the example until it became fixed, 24.12.2026.)"""
 
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
-    finance = _headers(engine, dealership_id, F)
-    shown = _cell(client, dealership_id, manager, "finance", "workshop")
-    assert (shown["mayRead"], shown["withPrices"], shown["isDefault"]) == (True, False, True)
-    assert client.get("/v1/service-orders", headers=finance).status_code == 200
+    auditor = _headers(engine, dealership_id, AU)
+    shown = _cell(client, dealership_id, manager, "auditor", "workshop")
+    assert (shown["mayRead"], shown["isDefault"], shown["isPartial"]) == (True, True, True)
+    assert client.get("/v1/service-orders", headers=auditor).status_code == 200
 
-    assert _set(client, dealership_id, manager, "finance", "workshop", may_read=False, with_prices=False).status_code == 200
-    assert client.get("/v1/service-orders", headers=finance).status_code == 403
+    assert _set(client, dealership_id, manager, "auditor", "workshop", may_read=False, with_prices=False).status_code == 200
+    assert client.get("/v1/service-orders", headers=auditor).status_code == 403
 
-    reset = client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop", headers=manager)
+    reset = client.delete(f"/v1/dealerships/{dealership_id}/read-access/auditor/workshop", headers=manager)
     assert reset.status_code == 200, reset.text
-    assert (reset.json()["mayRead"], reset.json()["withPrices"], reset.json()["isDefault"],
-            reset.json()["isPartial"]) == (True, False, True, True)
-    assert client.get("/v1/service-orders", headers=finance).status_code == 200
-    # The default again, read from the database: the planner stays shut to finance, as the matrix keeps it.
-    assert client.get(f"/v1/dealerships/{dealership_id}/planning/day", headers=finance).status_code == 403
+    assert (reset.json()["mayRead"], reset.json()["isDefault"], reset.json()["isPartial"]) == (True, True, True)
+    assert client.get("/v1/service-orders", headers=auditor).status_code == 200
+    # The default again, read from the database: the planner stays shut to the auditor, as the matrix keeps it.
+    assert client.get(f"/v1/dealerships/{dealership_id}/planning/day", headers=auditor).status_code == 403
     session = sessionmaker(bind=engine)()
     try:
         assert session.scalars(select(RoleReadAccess).where(
@@ -634,8 +642,8 @@ def test_a_cell_goes_back_to_its_default_and_the_matrix_decides_again(client, en
     assert len(reset_rows) == 1
     assert reset_rows[0].before["role_read_access"]["mayRead"] is False
     # Nothing stored, nothing to reset: still 200, nothing written.
-    assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop", headers=manager).status_code == 200
-    assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/finance/workshop",
+    assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/auditor/workshop", headers=manager).status_code == 200
+    assert client.delete(f"/v1/dealerships/{dealership_id}/read-access/auditor/workshop",
                          headers=_headers(engine, dealership_id, S)).status_code == 403
 
 
@@ -646,7 +654,7 @@ def test_a_default_that_reads_part_of_a_module_says_so(client, engine):
 
     partial = {(role, module) for role in CONFIGURABLE_READ_ROLES for module in ReadModule
                if default_is_partial(role, module)}
-    assert partial == {(AccessRole.PARTS, WORKSHOP), (AccessRole.AUDITOR, WORKSHOP), (F, WORKSHOP)}
+    assert partial == {(AccessRole.PARTS, WORKSHOP), (AccessRole.AUDITOR, WORKSHOP)}
     dealership_id = _betrieb(client, engine)
     manager = _manager(engine, dealership_id)
     cell = _cell(client, dealership_id, manager, "parts", "workshop")

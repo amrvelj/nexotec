@@ -89,7 +89,7 @@ Rendering, wording and sending: `sales-documents.md`.
   (`test_kan665_stock_options_four_languages.py`).
 
 ## Visibility and numbers
-- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: discount, margin, cost basis, trade-in purchase price null), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
+- **ADR-049** — full commercial visibility in the dealership, the technician aside (KAN-869), unless the Betrieb sets a role to read Verkauf «ohne Preise» (ADR-348, ADR-370: the trade-in purchase price null; margin and cost basis only with Bestand «ohne Preise» too — the looser setting decides; the customer's prices and the discount stay), or closes it (403, writes too; `require_module_read(ReadModule.SALES)`, every Sales router; `platform-read-access.md`); **ADR-029** at the group boundary.
 - Offer and contract numbers are working business keys; the gapless legal number is the
   invoice's (ADR-032, `finance.md`). The contract's: Sales' own counter, in the caller's transaction. **The offer's comes from the Betrieb's `offer` range** (ADR-109,
   `platform.public.allocate_number`, inside the offer's transaction) alone: Sales' old `offer`

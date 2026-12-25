@@ -13,13 +13,13 @@ export interface MarginFigures {
   marginPercent?: string | null
 }
 
-// The modules whose «ohne Preise» withholds the margin and its cost basis: `MARGIN_FIGURE` in
-// `app/core/permissions.py` (Bestand and Verkauf).
+// The modules the margin and its cost basis belong to: `MARGIN_FIGURE` in `app/core/permissions.py`
+// (Bestand and Verkauf). Withheld only when both are read «ohne Preise» (KAN-872 Q2).
 const MARGIN_FIGURE_MODULES = ['stock', 'sales'] as const
 
 /**
  * Whether the reader is shown the margin's figures at all — whether their rows are drawn, never
- * the figures themselves (the server withholds them, ADR-370). A reader of Bestand or Verkauf
+ * the figures themselves (the server withholds them, ADR-370). A reader of Bestand and Verkauf both
  * «ohne Preise» (the session's `readableModules`) sees no row, on a car bought or not; and a bought
  * car (told by its purchase date) whose cost basis still arrives withheld — the setting changed
  * since the session was read — draws none either, never «offen» for a figure that exists.

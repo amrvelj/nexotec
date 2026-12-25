@@ -421,7 +421,8 @@ def test_the_role_parts_writes_as_the_manager_does(client, db_session, shop):
     assert _save(client, dealership_id, contact_id, {"accountNumber": "1"}, store)["version"] == 1
 
 
-@pytest.mark.parametrize("roles", [{AccessRole.TECHNICIAN}, {AccessRole.SALES}, {AccessRole.FINANCE}, {AccessRole.INVENTORY}])
+# Finanzen is not among them: it reads Werkstatt in full, with prices (KAN-872, Anto 24.12.2026).
+@pytest.mark.parametrize("roles", [{AccessRole.TECHNICIAN}, {AccessRole.SALES}, {AccessRole.INVENTORY}])
 def test_the_technician_and_the_other_roles_read_nothing(client, db_session, shop, roles):
     dealership_id, _boss = shop
     contact_id = _business(db_session, dealership_id)
