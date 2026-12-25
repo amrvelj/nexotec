@@ -14,11 +14,12 @@ const TONE: Record<WorkshopStatus, BadgeTone> = {
 }
 
 /** KAN-813 — the order's workshop status (section 3.9): worked out by the server, never set here. An order
- * may have none (KAN-950: cancelled, its car never came); the caller then shows no badge. */
+ * may have none (KAN-950: cancelled, its car never came); the caller then shows no badge. A tab opened
+ * before a deploy may read a status its version does not know: grey, never a page that breaks. */
 export function WorkshopStatusBadge({ status }: { status: WorkshopStatus }) {
   const { t } = useTranslation()
   return (
-    <Badge tone={TONE[status]} dot>
+    <Badge tone={TONE[status] ?? 'slate'} dot>
       {t(`serviceOrder.workshopStatus.${status}`)}
     </Badge>
   )
