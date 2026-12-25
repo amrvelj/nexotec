@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { useFieldHint } from '../hooks/useFieldHint'
+import { useFieldHint } from '../../../hooks/useFieldHint'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Alert, Anchor, Button, PasswordInput, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { api } from '../api/client'
-import type { LoginStepResponse } from '../api/types'
-import { useAuth } from '../auth/AuthContext'
-import { ACCOUNT_SECURITY_PATH } from '../components/ProtectedRoute'
-import { AuthScreen } from './auth/AuthScreen'
-import { passwordErrorMessage } from './auth/passwordErrors'
+import { api } from '../../../api/client'
+import type { LoginStepResponse } from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { ACCOUNT_SECURITY_PATH } from '../../../components/ProtectedRoute'
+import { AuthScreen } from '../components/AuthScreen'
+import { passwordErrorMessage } from '../passwordErrors'
 
 /** KAN-196 (FR-AU-13): the invited person sets their own password through
  * the link in the invitation mail and is signed in — straight into MFA

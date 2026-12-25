@@ -35,7 +35,7 @@ paths:
   - "frontend/apps/dms/src/pages/mail/**"
   - "frontend/apps/dms/src/pages/MailAdministrationPage*"
   - "frontend/apps/dms/src/pages/MailLinkCallbackPage*"
-  - "frontend/apps/dms/src/pages/account/AccountMailboxPage*"
+  - "frontend/apps/dms/src/modules/account/pages/AccountMailboxPage*"
   - "app/integration/services/webhook_guard.py"
   - "app/integration/settings.py"
   - "tests/integration/test_kan1137_*.py"

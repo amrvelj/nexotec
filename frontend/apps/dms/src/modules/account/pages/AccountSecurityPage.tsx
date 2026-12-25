@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, ShieldCheck, Smartphone, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
-import { api, ApiError } from '../api/client'
+import { api, ApiError } from '../../../api/client'
 import type {
   MfaStatusRead,
   PasskeyOptionsResponse,
@@ -12,11 +12,11 @@ import type {
   RecoveryCodesRead,
   SessionList,
   TotpEnrolmentRead,
-} from '../api/types'
-import { useAuth } from '../auth/AuthContext'
-import { createPasskey, passkeysSupported } from '../auth/webauthn'
-import { formatDateTime } from '../utils/format'
-import { apiRefusalText } from '../utils/apiRefusal'
+} from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { createPasskey, passkeysSupported } from '../../../auth/webauthn'
+import { formatDateTime } from '../../../utils/format'
+import { apiRefusalText } from '../../../utils/apiRefusal'
 
 const MFA_KEY = ['auth', 'mfa'] as const
 const SESSIONS_KEY = ['auth', 'sessions'] as const

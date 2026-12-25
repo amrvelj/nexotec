@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
-import i18n from '../i18n'
-import { renderWithProviders } from '../test/renderWithProviders'
-import { installFakeBackend, status } from '../test/fakeBackend'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend, status } from '../../../test/fakeBackend'
 import { LoginPage } from './LoginPage'
 
 // KAN-196 — Nexotec's own sign-in screen (D-A-07): e-mail and password, the

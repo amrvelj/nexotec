@@ -8,7 +8,7 @@ import { MovedAddress } from './components/MovedAddress'
 import { DmsShell } from './layout/DmsShell'
 import { PhoneLayout } from './layout/PhoneLayout'
 import { PhoneStart } from './shared/PhoneStart'
-import { LoginPage } from './pages/LoginPage'
+import { LoginPage } from './modules/account'
 import { lazyPage } from './layout/lazyPage'
 import { RouteSuspense } from './layout/RouteSuspense'
 import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from './config/legalPages'
@@ -16,19 +16,19 @@ import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from './config/legalPages'
 // KAN-233: the sign-in screen, the session guard and the shell stay in the
 // entry chunk, so signing in never waits on a chunk fetch; every other screen
 // is fetched when its route is first opened.
-const PasswordResetRequestPage = lazyPage(() => import('./pages/PasswordResetRequestPage'), 'PasswordResetRequestPage', [])
-const PasswordResetConfirmPage = lazyPage(() => import('./pages/PasswordResetConfirmPage'), 'PasswordResetConfirmPage', [])
-const InvitationAcceptPage = lazyPage(() => import('./pages/InvitationAcceptPage'), 'InvitationAcceptPage', [])
+const PasswordResetRequestPage = lazyPage(() => import('./modules/account/pages/PasswordResetRequestPage'), 'PasswordResetRequestPage', [])
+const PasswordResetConfirmPage = lazyPage(() => import('./modules/account/pages/PasswordResetConfirmPage'), 'PasswordResetConfirmPage', [])
+const InvitationAcceptPage = lazyPage(() => import('./modules/account/pages/InvitationAcceptPage'), 'InvitationAcceptPage', [])
 const DocumentLinkPage = lazyPage(() => import('./pages/DocumentLinkPage'), 'DocumentLinkPage', [])
 const TermsOfUsePage = lazyPage(() => import('./pages/TermsOfUsePage'), 'TermsOfUsePage', [])
 const PrivacyPolicyPage = lazyPage(() => import('./pages/PrivacyPolicyPage'), 'PrivacyPolicyPage', [])
-const AccountSecurityPage = lazyPage(() => import('./pages/AccountSecurityPage'), 'AccountSecurityPage', ['account'])
-const AccountConnectedAccountsPage = lazyPage(() => import('./pages/account/AccountConnectedAccountsPage'), 'AccountConnectedAccountsPage', ['account'])
-const AccountMailboxPage = lazyPage(() => import('./pages/account/AccountMailboxPage'), 'AccountMailboxPage', ['account', 'admin'])
-const AccountLayout = lazyPage(() => import('./pages/account/AccountLayout'), 'AccountLayout', ['account'])
-const AccountProfilePage = lazyPage(() => import('./pages/account/AccountProfilePage'), 'AccountProfilePage', ['account'])
-const AccountSignaturePage = lazyPage(() => import('./pages/account/AccountSignaturePage'), 'AccountSignaturePage', ['account'])
-const AccountNotificationsPage = lazyPage(() => import('./pages/account/AccountNotificationsPage'), 'AccountNotificationsPage', ['account'])
+const AccountSecurityPage = lazyPage(() => import('./modules/account/pages/AccountSecurityPage'), 'AccountSecurityPage', ['account'])
+const AccountConnectedAccountsPage = lazyPage(() => import('./modules/account/pages/AccountConnectedAccountsPage'), 'AccountConnectedAccountsPage', ['account'])
+const AccountMailboxPage = lazyPage(() => import('./modules/account/pages/AccountMailboxPage'), 'AccountMailboxPage', ['account', 'admin'])
+const AccountLayout = lazyPage(() => import('./modules/account/pages/AccountLayout'), 'AccountLayout', ['account'])
+const AccountProfilePage = lazyPage(() => import('./modules/account/pages/AccountProfilePage'), 'AccountProfilePage', ['account'])
+const AccountSignaturePage = lazyPage(() => import('./modules/account/pages/AccountSignaturePage'), 'AccountSignaturePage', ['account'])
+const AccountNotificationsPage = lazyPage(() => import('./modules/account/pages/AccountNotificationsPage'), 'AccountNotificationsPage', ['account'])
 const NotificationsPage = lazyPage(() => import('./pages/NotificationsPage'), 'NotificationsPage', [])
 const DashboardPage = lazyPage(() => import('./pages/DashboardPage'), 'DashboardPage', [])
 const ContactsListPage = lazyPage(() => import('./modules/contact/pages/ContactsListPage'), 'ContactsListPage', ['sales'])

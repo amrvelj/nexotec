@@ -4,22 +4,22 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
-import { api, ApiError } from '../../api/client'
+import { api, ApiError } from '../../../api/client'
 import type {
   NotificationPreferenceList,
   NotificationPreferenceRead,
   NotificationPreferenceUpdate,
   NotificationTiming,
   PushConfigRead,
-} from '../../api/types'
-import { NOTIFICATION_PREFERENCES_KEY, PUSH_CONFIG_KEY } from '../../hooks/useNotifications'
+} from '../../../api/types'
+import { NOTIFICATION_PREFERENCES_KEY, PUSH_CONFIG_KEY } from '../../../hooks/useNotifications'
 import {
   PushPermissionDenied,
   deviceSubscribed,
   disablePushOnThisDevice,
   enablePushOnThisDevice,
   pushSupported,
-} from '../../utils/webPush'
+} from '../../../utils/webPush'
 
 const TIMINGS: NotificationTiming[] = ['immediate', 'digest', 'off']
 

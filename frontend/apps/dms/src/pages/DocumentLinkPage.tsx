@@ -3,7 +3,7 @@ import { Alert, Button, Group, Image, Loader, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import { SUPPORTED_LANGUAGES } from '../i18n'
-import { AuthScreen } from './auth/AuthScreen'
+import { AuthScreen } from '../modules/account'
 
 const TOKEN_KEY = 'nexotec.documentLink'
 

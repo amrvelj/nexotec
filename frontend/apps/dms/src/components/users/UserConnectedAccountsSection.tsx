@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, ApiError } from '../../api/client'
 import type { ConnectedAccountManagerListRead, ConnectedAccountManagerRead } from '../../api/types'
-import { ConnectedAccountsTable } from '../account/ConnectedAccountsTable'
+import { ConnectedAccountsTable } from '../../modules/account'
 
 /**
  * The Users screen's view of a user's connected accounts (KAN-201; FR-AU-24,

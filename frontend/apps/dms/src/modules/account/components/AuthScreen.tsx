@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Anchor, Center, Group, Paper, Stack, Text, Title } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../config/legalPages'
-import { useDocumentTitle } from '../../shared/documentTitle'
+import { LEGAL_PRIVACY_PATH, LEGAL_TERMS_PATH } from '../../../config/legalPages'
+import { useDocumentTitle } from '../../../shared/documentTitle'
 
 /** The layout every unauthenticated identity screen shares (KAN-196): one
  * card, centred, the product name above it. Layout only — the components
