@@ -304,6 +304,54 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
     await waitFor(() => expect(fake.callsTo(REGISTRATION, 'PATCH').map((c) => c.body)).toEqual([{ remark: 'Schilder im Tresor' }]))
   })
 
+  // Each control saves on its own, so a second one is pressed while the first is still on its way.
+  it.each([
+    { said: 'the seller’s own quick second save is stored', foreignBefore: 0, versions: ['1', '2'], refused: false },
+    { said: 'a save by somebody else between the two is still refused', foreignBefore: 2, versions: ['1', '2'], refused: true },
+    { said: 'a save by somebody else before both refuses both', foreignBefore: 1, versions: ['1', '1'], refused: true },
+  ])('$said', async ({ foreignBefore, versions, refused }) => {
+    const user = userEvent.setup()
+    let current: SalesContractRegistrationRead = { ...GARAGE, version: 1, keeperContactId: 'cust-9', keeperLabel: 'Nora Keller' }
+    let arrived = 0
+    let answerFirst = () => {}
+    const firstMayAnswer = new Promise<void>((resolve) => { answerFirst = resolve })
+    const fake = backend(GARAGE, undefined, [
+      { method: 'GET', match: REGISTRATION, handler: () => current },
+      {
+        method: 'PATCH',
+        match: REGISTRATION,
+        handler: async (req) => {
+          arrived += 1
+          if (arrived === foreignBefore) current = { ...current, version: (current.version ?? 0) + 1 }
+          if (arrived === 1) await firstMayAnswer
+          if (req.headers.get('If-Match') !== String(current.version)) {
+            return status(409, { error: { code: 'conflict', message: 'english, never shown', details: { currentVersion: current.version } } })
+          }
+          current = { ...current, ...(req.body as object), version: (current.version ?? 0) + 1 }
+          return current
+        },
+      },
+    ])
+    renderPage()
+    const registration = await block()
+    const remark = within(registration.getByTestId('registration-remark'))
+    await user.type(remark.getByRole('textbox'), 'Schilder im Tresor')
+    await user.click(registration.getByRole('button', { name: 'Käufer ist Halter' }))
+    await user.click(remark.getByRole('button', { name: /^Speichern/ }))
+    answerFirst()
+
+    const patches = () => fake.callsTo(REGISTRATION, 'PATCH')
+    await waitFor(() => expect(patches()).toHaveLength(2))
+    expect(patches().map((c) => [c.headers.get('If-Match'), c.body])).toEqual([
+      [versions[0], { keeperContactId: null }], [versions[1], { remark: 'Schilder im Tresor' }],
+    ])
+    await waitFor(() => expect(remark.getByRole('button', { name: /^Speichern/ })).toBeEnabled())
+    if (refused) expect(await remark.findByRole('alert')).toHaveTextContent('in der Zwischenzeit geändert')
+    else expect(remark.queryByRole('alert')).toBeNull()
+    expect(current.remark).toBe(refused ? null : 'Schilder im Tresor')
+    expect(remark.getByRole('textbox')).toHaveValue('Schilder im Tresor')
+  })
+
   it('takes no point while the car has no vehicle record, and says why', async () => {
     backend({ ...GARAGE, vehicleKnown: false, paper: null })
     renderPage()

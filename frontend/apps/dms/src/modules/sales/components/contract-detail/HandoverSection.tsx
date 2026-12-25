@@ -190,7 +190,7 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
         </Group>
       )}
       {handover && <HandoverDeposit contract={contract} handover={handover} queryKey={queryKey} canWrite={canWrite} />}
-      <HandoverRegistration contractId={contractId} canWrite={canWrite} />
+      <HandoverRegistration key={contractId} contractId={contractId} canWrite={canWrite} />
     </Card>
   )
 }

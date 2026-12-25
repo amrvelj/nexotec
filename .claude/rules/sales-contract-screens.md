@@ -26,5 +26,6 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   passed, and sets or raises it («nach Vertragsabschluss vereinbart am … von …»). Any edit can be
   refused over it: `depositRefusalText`.
 - **«Einlösung»** (KAN-1378; `HandoverRegistration`, below the deposit): who registers, the points, the
-  keeper and the remark, each control saving on its own through `useContractRegistration` (saves leave one
-  after the other). A car without its vehicle record shows the note and disabled points.
+  keeper and the remark, each control saving on its own through `useContractRegistration` (one save after the
+  other; the next takes the version our own last one returned, never one read from the cache). A car without
+  its vehicle record shows the note and disabled points.
