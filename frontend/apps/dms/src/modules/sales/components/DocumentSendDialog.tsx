@@ -77,8 +77,9 @@ function ScreenLink({ to, children }: { to: string; children?: ReactNode }) {
   )
 }
 
-/** Nothing connected: where a channel is connected, each screen a link (KAN-1331). «Integrationen»
- * only for whom Verwaltung is shown (`useMayAdministerBetrieb`), the same words for anyone else. */
+/** Nothing connected: where a channel is connected, each screen a link (KAN-1331): the Betrieb's
+ * mailbox under «Mails an Kontakte» («Integrationen» lists no mailbox, KAN-787). Verwaltung's two
+ * only for whom it is shown (`useMayAdministerBetrieb`), the same words for anyone else. */
 function NoChannelText() {
   const mayAdminister = useMayAdministerBetrieb()
   return (
@@ -86,6 +87,7 @@ function NoChannelText() {
       i18nKey="salesDocuments.send.noChannel"
       components={{
         mailbox: <ScreenLink to="/account/mailbox" />,
+        businessMailbox: mayAdminister ? <ScreenLink to="/administration/mail" /> : <span />,
         integrations: mayAdminister ? <ScreenLink to="/administration/integrations" /> : <span />,
       }}
     />

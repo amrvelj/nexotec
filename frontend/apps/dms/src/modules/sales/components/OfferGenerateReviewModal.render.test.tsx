@@ -223,6 +223,65 @@ describe('OfferGenerateReviewModal — straight to the review (KAN-1331)', () =>
   })
 })
 
+// ADR-063: the rendered document is reviewed first. A PDF that could not be read showed a spinner
+// for ever, beside a «Bestätigen» that finalised the offer nobody had seen.
+describe('OfferGenerateReviewModal — nothing to confirm before the document is seen (KAN-1331)', () => {
+  const PREVIEW = () => i18n.t('offerWorkspace.generate.previewTitle', { number: 'O-000001' })
+  const noConfirm = () => expect(screen.queryByRole('button', { name: i18n.t('offerWorkspace.generate.confirm') })).toBeNull()
+
+  it('a document that cannot be read says so; read again it can be confirmed, without a second build', async () => {
+    const user = userEvent.setup()
+    let reads = 0
+    const backend = installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }) },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => ((reads += 1) === 1 ? unavailable() : {}) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+
+    expect(await screen.findByText(i18n.t('salesDocuments.previewError'))).toBeInTheDocument()
+    noConfirm()
+    expect(screen.getByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') })).toBeInTheDocument()
+
+    await user.click(await retryButton())
+    expect(await screen.findByTitle(PREVIEW())).toBeInTheDocument()
+    expect(await confirmButton()).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('salesDocuments.previewError'))).toBeNull()
+    expect(reads).toBe(2)
+    expect(buildKeys(backend)).toHaveLength(1)
+  })
+
+  it('«Neu erzeugen» after a failed reading reads the new document', async () => {
+    const user = userEvent.setup()
+    let builds = 0
+    const backend = installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: `d${(builds += 1)}`, version: builds, correspondenceLanguage: 'de' } }) },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: unavailable },
+      { method: 'GET', match: /^\/sales\/documents\/d2\/pdf$/, handler: () => ({}) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    await screen.findByText(i18n.t('salesDocuments.previewError'))
+    await user.click(screen.getByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') }))
+
+    expect(await screen.findByTitle(PREVIEW())).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('salesDocuments.previewError'))).toBeNull()
+    expect(buildKeys(backend)).toHaveLength(2)
+  })
+
+  it('a document still loading cannot be confirmed yet', async () => {
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    installFakeBackend([
+      { method: 'POST', match: /^\/sales\/offers\/o1\/documents$/, handler: () => ({ __status: 201, body: { id: 'd1', version: 1, correspondenceLanguage: 'de' } }) },
+      { method: 'GET', match: /^\/sales\/documents\/d1\/pdf$/, handler: () => held.then(() => ({})) },
+    ])
+    renderWithProviders(<OfferGenerateReviewModal opened offer={OFFER} onClose={() => {}} onFinalized={() => {}} />)
+    expect(await screen.findByRole('button', { name: i18n.t('offerWorkspace.generate.regenerate') })).toBeInTheDocument()
+    noConfirm()
+    release()
+    expect(await confirmButton()).toBeInTheDocument()
+  })
+})
+
 describe('OfferGenerateReviewModal — a refusal in the UI language (KAN-437)', () => {
   afterEach(async () => {
     await i18n.changeLanguage('de')

@@ -22,6 +22,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
 - **A link into Verwaltung from a screen outside it is rendered only for `useMayAdministerBetrieb`** (KAN-987;
   Anto, 2026-12-15, option B: hide it). The text around it stays. Places: the status page's item buttons
   (a link under `/administration`), the planner (two), the stock item's website card and listing-text suggestion,
-  the own mailbox and the mail-link callback, the workshop order's position dialog (two) and the configurator's
-  notice (KAN-1030). A new such link follows the same rule, with a render test for each kind of user
+  the own mailbox and the mail-link callback, the workshop order's position dialog (two), the configurator's
+  notice (KAN-1030) and the «no channel connected» text of Sales' send dialog (two,
+  KAN-1331). A new such link follows the same rule, with a render test for each kind of user
   (`BETRIEBS_ADMIN_SESSION` in `test/fakeBackend.ts` is the admin's session; the default session holds no flag).
