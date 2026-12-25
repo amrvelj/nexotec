@@ -142,7 +142,14 @@
         "later": "kommt bald",
         "open": "offen",
         "done": "erledigt",
-        "purchaseOpen": "Lieferant, Preis, Datum"
+        "purchaseOpen": "Lieferant, Preis, Datum",
+        "configurationOpen": "prüfen, VIN",
+        "configurationCheck": "prüfen",
+        "configurationVin": "VIN",
+        "configurationNone": "ohne Konfiguration",
+        "configurationConfirmed": "bestätigt",
+        "configurationChanged_one": "{{count, number}} Änderung, bestätigt",
+        "configurationChanged_other": "{{count, number}} Änderungen, bestätigt"
       },
       "book": "Einkauf buchen",
       "stillOpen": "Noch offen: {{fields}}.",
@@ -155,7 +162,35 @@
         "purchasePrice": "Einkaufspreis",
         "purchasePriceInvalid": "Einkaufspreis als Betrag über null",
         "additionalCosts": "Nebenkosten als Betrag",
-        "purchaseDate": "Einkaufsdatum"
+        "purchaseDate": "Einkaufsdatum",
+        "configuration": "Konfiguration bestätigen"
+      },
+      "configuration": {
+        "title": "Konfiguration prüfen",
+        "none": "Diesem Fahrzeug ist keine Konfiguration zugeordnet. Eingekauft wird es auch ohne.",
+        "retry": "Erneut laden",
+        "loadError": "Die Konfiguration konnte nicht geladen werden.",
+        "intro": {
+          "orderedFrom": "So wurde der Wagen bei {{supplier}} bestellt. Hat der Importeur etwas geändert, hier anpassen. Sonst einfach bestätigen.",
+          "ordered": "So wurde der Wagen bestellt. Hat der Importeur etwas geändert, hier anpassen. Sonst einfach bestätigen.",
+          "tradeIn": "So steht der Wagen in der Bewertung. Stimmen Farbe und VIN mit dem Fahrzeug überein?",
+          "used": "So wurde der Wagen aufgenommen. Stimmen Farbe und VIN mit dem Fahrzeug überein?"
+        },
+        "exteriorColour": "Aussenfarbe",
+        "change": {
+          "open": "Konfiguration ändern",
+          "colour": "Aussenfarbe {{from}} → {{to}}",
+          "added": "{{option}} dazu",
+          "removed": "{{option}} entfällt",
+          "vin": "VIN geändert"
+        },
+        "changeNote": {
+          "ordered": "Geändert gegenüber der Bestellung: {{changes}}. Das wird mit Name und Zeit festgehalten.",
+          "tradeIn": "Geändert gegenüber der Bewertung: {{changes}}. Das wird mit Name und Zeit festgehalten.",
+          "used": "Geändert gegenüber der Aufnahme: {{changes}}. Das wird mit Name und Zeit festgehalten."
+        },
+        "confirm": "Konfiguration stimmt",
+        "missing": "Bitte die Konfiguration bestätigen."
       }
     }
   },

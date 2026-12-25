@@ -1,3 +1,4 @@
+import { expect, vi } from 'vitest'
 import { fireEvent, screen } from '@testing-library/react'
 import type { ContactRead } from '../api/types'
 import i18n from '../i18n'
@@ -29,4 +30,12 @@ export async function pickSupplier(contact: ContactRead = SUPPLIER): Promise<voi
   const input = await screen.findByRole('textbox', { name: i18n.t('stockDetail.purchase.supplier.search') })
   fireEvent.change(input, { target: { value: contact.lastName ?? contact.contactNumber } })
   fireEvent.click(await screen.findByRole('option', { name: new RegExp(contact.contactNumber) }, { timeout: 3000 }))
+}
+
+/** KAN-1265 PR 11 (ruling aa): presses «Konfiguration stimmt» once the configuration is read — a car
+ * with a configuration is booked only then. */
+export async function confirmConfiguration(): Promise<void> {
+  const button = await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.configuration.confirm') })
+  await vi.waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
 }

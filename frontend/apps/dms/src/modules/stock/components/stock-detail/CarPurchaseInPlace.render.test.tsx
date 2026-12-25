@@ -7,7 +7,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { ApiError } from '../../../../api/client'
 import { BlockingConditionBanner } from './BlockingConditionBanner'
 import { CarPurchaseInPlace } from './CarPurchaseInPlace'
-import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
+import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 import { needsSupplierRole, sellerRolesForType } from './supplierContact'
 import type { ContactRole } from '../../../../api/types'
 import { configurationRead } from '../../../vehicle/test/configuratorFixtures'
@@ -163,6 +163,7 @@ describe('CarPurchaseInPlace — a pipeline item is bought with its VIN (KAN-446
 
     await vi.waitFor(() => expect((field('stockDetail.purchase.fields.vin') as HTMLInputElement).value).toBe('1130101234567'))
     await fillPurchase()
+    await confirmConfiguration()
     fireEvent.click(submitButton())
 
     expect((await screen.findByRole('alert')).textContent).toBe(i18n.t(key))
