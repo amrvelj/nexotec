@@ -155,17 +155,6 @@ const REFUSED_OPERATION_KEYS: Record<CatalogueBrowseOperation, string> = {
   catalogueTree: 'catalogueBrowse.notInContract.operation.catalogueTree',
 }
 
-/**
- * The catalogue results grid — the drill-down (vehicle kind → brand →
- * model group), the provider's facets, saved views, column config,
- * selection. **Live on the identAPI** (ADR-112, KAN-548): the brands, the
- * model groups, each facet field and each page of variants are one provider
- * request each, made only once the user has chosen enough — a brand at least
- * — so nothing is fetched for a page nobody asked for. The provider's states
- * (`notConfigured`, `notInContract`, `unavailable`) are alerts, never a
- * broken grid. Standalone on `/catalogue`, and embedded in the configurator
- * overlay's "Find the car" phase (C-C).
- */
 /** Mounted with the filter panel and each heading's filter editor: the user opened the filters, so the
  * facets of this scope are asked for (ADR-112 (4)) — never before, never for a scope nobody filtered. */
 function FiltersShown({ onShown }: { onShown: () => void }) {
@@ -176,6 +165,17 @@ function FiltersShown({ onShown }: { onShown: () => void }) {
   return null
 }
 
+/**
+ * The catalogue results grid — the drill-down (vehicle kind → brand →
+ * model group), the provider's facets, the toolbar line (views,
+ * search, filters, «Ansicht»), selection. **Live on the identAPI** (ADR-112, KAN-548): the brands, the
+ * model groups, each facet field and each page of variants are one provider
+ * request each, made only once the user has chosen enough — a brand at least
+ * — so nothing is fetched for a page nobody asked for. The provider's states
+ * (`notConfigured`, `notInContract`, `unavailable`) are alerts, never a
+ * broken grid. Standalone on `/catalogue`, and embedded in the configurator
+ * overlay's "Find the car" phase (C-C).
+ */
 // The «Alle» chip's value: no generation key is this (keys are digits or `m-…`).
 const ALL_GENERATIONS = '*'
 
@@ -296,16 +296,16 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const model = modelParam ?? offeredGroups?.find((g) => g.key === modelGroupKey)?.model ?? null
   const scopeModel = brand ? modelParam : null
   // One request per facet field, only once a brand is chosen **and the user
-  // opened the views-and-filters control in this scope** (ADR-112 (4)): a
+  // opened a filter in this scope** — «Filter» or a heading's sign (ADR-112 (4)): a
   // scope change — kind, brand, model group — costs its page and its model
   // groups, never four facet requests nobody looked at; the facets come when
-  // the control is clicked open again.
+  // a filter is opened again.
   const facetsScope = `${vehicleKind}|${brand ?? ''}|${scopeModel ?? ''}|${modelGroupKey ?? ''}`
   const [facetsOpenedFor, setFacetsOpenedFor] = useState<string | null>(null)
   // The memory is cleared the moment the scope changes — during this very
   // render (React's derived-state pattern), so the query never sees "opened"
-  // for a scope the user has not clicked the control in. Coming back to a
-  // scope opened earlier costs nothing until the next click, even once the
+  // for a scope the user has not opened a filter in. Coming back to a
+  // scope opened earlier costs nothing until a filter is opened again, even once the
   // cached facets have gone stale.
   if (facetsOpenedFor !== null && facetsOpenedFor !== facetsScope) {
     setFacetsOpenedFor(null)
@@ -548,17 +548,22 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
   const narrowed = debouncedQuery.length > 0 || predicates.length > 0
 
   // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. One standard view, «Alle Varianten», counted over the
-  // drill-down's scope without the search and the filters: the page's own total when nothing narrows it, else a
-  // one-page read of the scope — from the stored brand tree, no provider request while it is fresh (KAN-892).
-  const allCountQuery = useQuery({
-    queryKey: ['catalogue-variants', 'view-count', vehicleKind, brand, scopeModel, modelGroupKey, mode, currentOnly],
-    queryFn: () =>
-      api.get<CatalogueVariantPage>(`/catalogue/variants?${scopeParams({ mode, currentOnly: currentOnlyParam, model: scopeModel }).toString()}`),
-    enabled: scoped && narrowed,
-    ...PROVIDER_QUERY,
-  })
-  const allCountPage = narrowed ? allCountQuery.data : firstPage
-  const allCount = allCountPage?.state === 'ok' ? allCountPage.total : null
+  // drill-down's scope without the search and the filters: the total of the last page read with nothing narrowing
+  // it, kept per scope. No read of its own — a page read stores every row it returns as master data, and a row only
+  // counted is never shown (ADR-112 (4); «a shown row is stored once»). A link that opens narrowed shows no count
+  // until a page of the whole scope has been read.
+  const countScope = `${facetsScope}|${mode}|${currentOnly}`
+  const [scopeCounts, setScopeCounts] = useState<Record<string, { total: number; totalIsEstimate: boolean }>>({})
+  useEffect(() => {
+    if (narrowed || !firstPage || firstPage.state !== 'ok' || firstPage.total === null || firstPage.total === undefined) return
+    const total = firstPage.total
+    setScopeCounts((counts) =>
+      counts[countScope]?.total === total && counts[countScope]?.totalIsEstimate === firstPage.totalIsEstimate
+        ? counts
+        : { ...counts, [countScope]: { total, totalIsEstimate: firstPage.totalIsEstimate ?? false } },
+    )
+  }, [narrowed, firstPage, countScope])
+  const allCount = scopeCounts[countScope] ?? null
 
   /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
   const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
@@ -583,8 +588,8 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
     {
       id: 'all',
       label: t('catalogueBrowse.allVariantsView'),
-      count: allCount,
-      countIsEstimate: (narrowed ? allCountQuery.data?.totalIsEstimate : firstPage?.totalIsEstimate) ?? false,
+      count: allCount?.total ?? null,
+      countIsEstimate: allCount?.totalIsEstimate ?? false,
     },
     ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
   ]
@@ -697,10 +702,7 @@ export function CatalogueBrowseGrid({ mode, onSelectVariant }: CatalogueBrowseGr
       density={density}
       onDensityChange={setDensity}
       columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
-      onRefresh={() => {
-        void variantsQuery.refetch()
-        if (narrowed) void allCountQuery.refetch()
-      }}
+      onRefresh={() => void variantsQuery.refetch()}
       refreshing={variantsQuery.isRefetching}
       selection={{ count: selectedIds.size, onClear: () => setSelectedIds(new Set()) }}
       labels={toolbarLabels}

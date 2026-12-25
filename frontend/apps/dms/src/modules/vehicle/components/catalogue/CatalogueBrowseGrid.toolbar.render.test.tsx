@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { useLocation } from 'react-router-dom'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend, type FakeBackend, type FakeRequest } from '../../../../test/fakeBackend'
+import { installFakeBackend, type FakeBackend, type FakeRequest, type FakeRoute } from '../../../../test/fakeBackend'
 import { CatalogueBrowseGrid } from './CatalogueBrowseGrid'
 
 // KAN-1207 (UIR-04, ADR-377): the catalogue grid on the toolbar line — «Alle Varianten» counted over the drill-down's
@@ -44,13 +44,14 @@ function LocationProbe() {
 }
 
 /** The scope holds 48 variants; a narrowed page (a search or a filter) holds one — or none for «leer». */
-function serve(): FakeBackend {
+function serve(first: FakeRoute[] = []): FakeBackend {
   const page = (req: FakeRequest) => {
     const narrowed = req.params.has('q') || req.params.has('filter') || req.params.has('yearMin')
     const empty = req.params.get('q') === 'leer'
     return { items: empty ? [] : [VARIANT], nextCursor: null, total: empty ? 0 : narrowed ? 1 : 48, totalIsEstimate: false, browseAvailable: true, state: 'ok' }
   }
   return installFakeBackend([
+    ...first,
     { method: 'GET', match: /\/catalogue\/brands$/, handler: () => BRANDS },
     { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => MODEL_GROUPS },
     { method: 'GET', match: FACETS_PATH, handler: () => FACETS },
@@ -87,19 +88,66 @@ describe('the catalogue grid on the toolbar line (KAN-1207)', () => {
     expect(backend.callsTo(VARIANTS, 'GET')).toHaveLength(1)
   })
 
-  it('with a filter set, «Alle Varianten» still counts the whole scope: one read of it, without the filter', async () => {
+  it('a filter keeps the count of the scope read before it, and asks for no read of its own', async () => {
+    const user = userEvent.setup()
+    const backend = serve()
+    render()
+    await screen.findByText('Golf GTI')
+    await waitFor(() => expect(all()).toHaveAttribute('aria-label', expect.stringMatching(/48/)))
+
+    await user.type(document.querySelector<HTMLInputElement>('[data-grid-toolbar] input')!, 'gti')
+    await waitFor(() => expect(backend.callsTo(VARIANTS, 'GET').some((c) => c.params.get('q') === 'gti')).toBe(true))
+    expect(await screen.findByText('Golf GTI')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    // The scope's count stays: no read of the whole scope while the search narrows it.
+    expect(all()).toHaveAttribute('aria-label', expect.stringMatching(/48/))
+    expect(backend.callsTo(VARIANTS, 'GET').filter((c) => !c.params.has('q'))).toHaveLength(1)
+  })
+
+  it('a link that opens narrowed shows «Alle Varianten» without a count — no read stores rows nobody sees', async () => {
     const backend = serve()
     const filters = JSON.stringify([{ id: 'a', fieldId: 'kw', type: 'number', condition: 'atLeast', value: 110 }])
     render(`${SCOPED}&filters=${encodeURIComponent(filters)}`)
     await screen.findByText('Golf GTI')
-    await waitFor(() => expect(all()).toHaveAttribute('aria-label', expect.stringMatching(/48/)))
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(backend.callsTo(VARIANTS, 'GET').map((c) => c.params.getAll('filter'))).toEqual([['kw:atLeast:110']])
+    expect(all()).not.toHaveAttribute('aria-label')
     expect(all()).toHaveAttribute('aria-pressed', 'false')
-    const reads = backend.callsTo(VARIANTS, 'GET')
-    expect(reads.map((c) => c.params.getAll('filter'))).toEqual(expect.arrayContaining([['kw:atLeast:110'], []]))
-    const countRead = reads.find((c) => !c.params.has('filter'))!
-    expect(countRead.params.get('brand')).toBe('Volkswagen')
-    expect(countRead.params.get('q')).toBeNull()
     expect(screen.getByRole('button', { name: t('common.gridToolbar.filterWithCount', { count: 1 }) })).toBeInTheDocument()
+  })
+
+  it('a coded heading says «Lädt…» until the facets arrive, then offers their values', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const facetsHeld = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    serve([{ method: 'GET', match: FACETS_PATH, handler: async () => {
+      await facetsHeld
+      return FACETS
+    } }])
+    render()
+    await screen.findByText('Golf GTI')
+    await user.click(within(screen.getByRole('table')).getByRole('button', { name: t('common.gridFilter.headingOpen', { column: t('catalogueBrowse.columns.transmission') }) }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(t('common.loading'))).toBeInTheDocument()
+    release()
+    expect(await within(dialog).findByText('⚠ manual')).toBeInTheDocument()
+  })
+
+  it('a coded field the facets leave without a value offers no heading filter', async () => {
+    const user = userEvent.setup()
+    serve()
+    render()
+    await screen.findByText('Golf GTI')
+    const grid = screen.getByRole('table')
+    const heading = (key: string) => t('common.gridFilter.headingOpen', { column: t(`catalogueBrowse.columns.${key}`) })
+    // Before the facets: every coded column offers its filter.
+    expect(within(grid).getByRole('button', { name: heading('bodyStyle') })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('common.gridToolbar.filter') }))
+    // The facets hold the gearbox only: the body style has nothing to pick.
+    await waitFor(() => expect(within(grid).queryByRole('button', { name: heading('bodyStyle') })).toBeNull())
+    expect(within(grid).getByRole('button', { name: heading('transmission') })).toBeInTheDocument()
   })
 
   it('a coded column\'s heading filter asks for the facets — once, not before — and offers their values', async () => {

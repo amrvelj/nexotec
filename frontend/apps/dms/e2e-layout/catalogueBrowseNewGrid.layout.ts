@@ -76,14 +76,14 @@ for (const width of [1440, 1600]) {
   })
 }
 
-test('/catalogue: a link\'s «PS mindestens 200»; «Alle Varianten» still counts the scope', async ({ page }) => {
+test('/catalogue: a link\'s «PS mindestens 200»; «Alle Varianten» without a count until the whole scope was read', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   const filters = JSON.stringify([{ id: 'p', fieldId: 'ps', type: 'number', condition: 'atLeast', value: 200 }])
   await page.goto(`/catalogue?brand=Volkswagen&filters=${encodeURIComponent(filters)}`)
   await expect(page.getByText('Golf 1.4 eHybrid')).toBeVisible()
   await expect(page.getByText('Golf 2.0 TDI Style')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: /^Alle Varianten, 86\b/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Alle Varianten', exact: true })).toBeVisible()
   await shot(page, 'kan1207-catalogue-filtered-1600')
 })
 
