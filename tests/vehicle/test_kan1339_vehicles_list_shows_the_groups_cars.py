@@ -130,15 +130,22 @@ def test_a_plate_of_the_groups_register_still_finds_its_car(client, db_session, 
     assert _search(client, ours, q="ZH 133901")["resolved"]["id"] == str(our_car.id)
 
 
-def test_a_vehicle_number_finds_only_a_car_the_group_knows(client, garages):
-    """The numbers run on: one that named any car would let a dealer count through the register."""
+def test_a_whole_vehicle_number_still_finds_any_car_in_the_search_box_and_the_lookup(client, garages):
+    """ADR-043 and FR-V-14 name the vehicle number among the lookup's identifiers, and «looking a car up
+    stays as it is» (Anto, 2026-12-22). Part of a number is no lookup: it filters the group's list."""
 
-    ours, _theirs, our_car, their_car = garages
+    ours, _theirs, _our_car, their_car = garages
 
-    assert _search(client, ours, q=our_car.vehicle_number)["resolved"]["id"] == str(our_car.id)
-    unknown = _search(client, ours, q=their_car.vehicle_number)
-    assert unknown["resolved"] is None
-    assert unknown["filtered"]["items"] == []
+    found = _search(client, ours, q=their_car.vehicle_number.lower())
+    assert found["resolved"]["id"] == str(their_car.id)
+    assert found["filtered"]["items"] == []
+    looked_up = client.get(
+        "/v1/vehicle-mdm/lookup", params={"vehicle_number": their_car.vehicle_number}, headers=_headers(ours)
+    )
+    assert (looked_up.status_code, looked_up.json()["vin"]) == (200, THEIRS_VIN)
+    assert _listed(client, ours, q="F-") == [OURS_VIN]
+    # Looking it up touched nothing: it is still not one of our cars.
+    assert _listed(client, ours) == [OURS_VIN]
 
 
 # --- what brings a car into the list ----------------------------------------------------------

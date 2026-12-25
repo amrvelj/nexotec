@@ -19,7 +19,7 @@ from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
-from app.vehicle.services.group_vehicle import group_knows, known_vehicles_only
+from app.vehicle.services.group_vehicle import known_vehicles_only
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import resolve_plate
 
@@ -141,10 +141,10 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
     the shapes are loose, so "no identifier hit" is not "no vehicle".
 
     A plate resolves in the caller's group's register only (`group_id`,
-    from the token; KAN-467, ADR-039 as amended). A whole VIN and a
-    Stammnummer name any car (ADR-043). A vehicle number names only a car the
-    caller's group knows (KAN-1339): it is Nexotec's own running number, so
-    one that named any car would let a dealer count through the register.
+    from the token; KAN-467, ADR-039 as amended). A whole VIN, a
+    Stammnummer and a whole vehicle number name any car, as
+    `/vehicle-mdm/lookup` does (ADR-043, FR-V-14): KAN-1339 narrowed the
+    list, not the lookup.
     """
 
     q = query.strip()
@@ -160,8 +160,6 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
 
     if _VEHICLE_NUMBER_RE.fullmatch(q):
         vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.vehicle_number == q.upper()))
-        if vehicle is not None and not group_knows(db, group_id=group_id, vehicle_id=vehicle.id):
-            vehicle = None
         return SearchResolution(resolved=vehicle, picker_candidates=[])
 
     stammnummer = normalise_stammnummer(q)

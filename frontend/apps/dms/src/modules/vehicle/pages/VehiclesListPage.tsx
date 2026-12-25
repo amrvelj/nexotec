@@ -181,7 +181,7 @@ export function VehiclesListPage() {
   // entry as an empty search box. An identifier that matches nothing has
   // neither hit nor picker; its `filtered` page is filtered by that
   // identifier, so a real one shows the no-match state (there is no such
-  // car, or its vehicle number is of one the group never dealt with, KAN-1339) and a half-typed one still filters.
+  // car) and a half-typed one still filters.
   const showsHit = Boolean(result && (result.resolved || result.pickerCandidates.length > 0))
   const unfilteredQuery = useInfiniteQuery({
     queryKey: [GRID_KEY, '', sortParam, predicates],

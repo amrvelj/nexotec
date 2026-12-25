@@ -1,8 +1,8 @@
 """The vehicle records a dealer group knows (KAN-1339, KAN-1112; ADR-043 as amended).
 
-Looking a car up is global: a full VIN finds any record, for any dealer. The list «Fahrzeuge» is
-not: it shows only the cars the caller's group has dealt with (Anto, 2026-12-15 and 2026-12-22), so
-no dealer can browse the platform's cars. This module keeps that knowledge in Vehicle's own table
+Looking a car up is global: a full VIN, a Stammnummer or a whole vehicle number finds any record, for
+any dealer. The list «Fahrzeuge» is not: it shows only the cars the caller's group has dealt with
+(Anto, 2026-12-15 and 2026-12-22), so no dealer can browse the platform's cars. This module keeps that knowledge in Vehicle's own table
 (`vehicle_group_vehicle`) and answers the list's one question (`known_vehicles_only`).
 
 **Known** is a car one of the group's Betriebe has or had in stock, in a workshop order, in a
@@ -190,7 +190,7 @@ def apply_group_vehicle_message(db: Session, message: OutboxMessage) -> None:
         note_betrieb_knows(db, tenant_id=message.tenant_id, vehicle_id=vehicle_id)
 
 
-# --- what the list and the search box ask ------------------------------------------------------------
+# --- what the list asks ------------------------------------------------------------------------------
 
 
 def known_vehicles_only(db: Session, *, group_id: uuid.UUID) -> ColumnElement[bool]:
@@ -208,15 +208,6 @@ def known_vehicles_only(db: Session, *, group_id: uuid.UUID) -> ColumnElement[bo
     if not group_vehicle_fill_recorded(db):
         known += _own_rows_of(group_id=group_id, dealership_ids=dealership_ids)
     return VehicleMdm.id.in_(union(*known) if len(known) > 1 else known[0])
-
-
-def group_knows(db: Session, *, group_id: uuid.UUID, vehicle_id: uuid.UUID) -> bool:
-    """Whether the caller's group knows this car (a merged record: the one it lives on)."""
-
-    live_id = merged_vehicle_chain(db, vehicle_id)[-1]
-    return db.scalar(
-        select(VehicleMdm.id).where(VehicleMdm.id == live_id, known_vehicles_only(db, group_id=group_id))
-    ) is not None
 
 
 def known_to_group(vehicle_id: Any, group_id: Any) -> ColumnElement[bool]:

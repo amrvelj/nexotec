@@ -19,10 +19,10 @@ ADR-043 as amended. -->
 # Which cars the list «Fahrzeuge» shows (KAN-1339, ADR-043 as amended)
 
 - **Lookup yes, list no** (ADR-043 as amended): the list, its count, its filters and free text show only the
-  cars the Betrieb or its dealer group has dealt with. Any other car is found by its full VIN (or
-  Stammnummer), and then shows what ADR-043 allows. A Kontrollschild resolves in the group's register
-  (KAN-467). A vehicle number resolves in the search box only for a car the group knows: it runs on, so it
-  could be counted through.
+  cars the Betrieb or its dealer group has dealt with. Any other car is found by its full VIN, its
+  Stammnummer or its whole vehicle number, in the search box as in `/vehicle-mdm/lookup`, and then shows
+  what ADR-043 allows. A Kontrollschild resolves in the group's register (KAN-467). Narrowing a lookup is
+  Anto's to rule («looking a car up stays as it is», 2026-12-22), and then on both routes.
 - «Dealt with» is `vehicle_group_vehicle` (group, record), Vehicle's own table, only ever added to: a sold
   car stays. Written in the same transaction by Vehicle's own writes (create, plate, mileage, accessory,
   configuration link) and by seven idempotent consumers of the other contexts' facts

@@ -8229,9 +8229,9 @@ export interface paths {
          *
          *     KAN-1339 (Anto, 2026-12-22): `filtered` holds only the cars the caller's
          *     dealer group has dealt with; it never browses the platform's cars. Any
-         *     other car is found by its full VIN or its Stammnummer, or by a plate in
-         *     the group's register, as `resolved`. A vehicle number (F-000123) resolves only for a
-         *     car the group knows: numbers run on, so an open one could be counted through.
+         *     other car is found by its full VIN, its Stammnummer or its whole vehicle
+         *     number (F-000123), as `resolved` (ADR-043); a plate resolves in the
+         *     group's register.
          *
          *     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
          *     "resolves above the grid") by reading the unfiltered page itself.
