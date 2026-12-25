@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Alert, Button, Group, List, Loader, NumberInput, Paper, Select, SimpleGrid, Stack, Table, Text, Textarea } from '@mantine/core'
 import { CircleAlert, OctagonX, ReceiptText, Undo2 } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Badge, ChfInput, FormDialog, slate, typography } from '@nexotec/ui-kit'
-import { api } from '../../../../api/client'
+import { ApiError, api } from '../../../../api/client'
 import type {
   BillingAddressRead,
   BillingFindingRead,
@@ -42,7 +42,7 @@ function Line({ label, amount, strong, testId }: { label: ReactNode; amount: str
   )
 }
 
-function Findings({ kind, findings }: { kind: 'stops' | 'warnings'; findings: BillingFindingRead[] }) {
+function Findings({ kind, findings, boxRef }: { kind: 'stops' | 'warnings'; findings: BillingFindingRead[]; boxRef?: Ref<HTMLDivElement> }) {
   const { t } = useTranslation()
   if (findings.length === 0) return null
   const stop = kind === 'stops'
@@ -52,6 +52,9 @@ function Findings({ kind, findings }: { kind: 'stops' | 'warnings'; findings: Bi
       icon={stop ? <OctagonX size={18} /> : <CircleAlert size={18} />}
       title={t(`serviceOrderBilling.${kind}.title`)}
       data-testid={`billing-${kind}`}
+      ref={boxRef}
+      // KAN-1333: focused by hand when a press is refused for these stops, never reached by Tab.
+      tabIndex={boxRef ? -1 : undefined}
     >
       <List size="sm" spacing={2}>
         {findings.map((finding) => (
@@ -227,9 +230,15 @@ function TimeRow({
   )
 }
 
+/** The refusal of «Rechnungsbereit» that names the open stops (check 35, `billing.py`). */
+function namesTheStops(error: unknown): boolean {
+  return error instanceof ApiError && error.details?.reason === 'service_order_not_ready_for_billing'
+}
+
 /**
- * With a stop open, «Rechnungsbereit» is still offered (KAN-847: never held back): it is sent,
- * and the server's refusal says so beside the stops already listed.
+ * With a stop open, «Rechnungsbereit» is still offered (KAN-847: never held back): it is sent, and
+ * refused. KAN-1333: that refusal says what the red box of the stops says, so the box is read afresh
+ * and brought to the user — scrolled into view, focused —, and no second red box stands beside it.
  *
  * The tab «Verrechnung» with D11 «Rechnungsbereit» (KAN-816; the slice page, sections 3.3
  * and 3.7). On top what stops (red) and what only warns (yellow) — the server's one review,
@@ -363,6 +372,9 @@ export function BillingTab({
   const [ceiling, setCeiling] = useState<number | ''>('')
   const [terms, setTerms] = useState<string>('')
   const confirmButton = useRef<HTMLButtonElement>(null)
+  const stopsBox = useRef<HTMLDivElement>(null)
+  // KAN-1333: counts the presses refused for the stops; each brings their box to the user.
+  const [stopsRefused, setStopsRefused] = useState(0)
 
   const load = useCallback(async () => {
     try {
@@ -379,6 +391,26 @@ export function BillingTab({
   useEffect(() => {
     void load()
   }, [load, order.version])
+
+  useEffect(() => {
+    if (stopsRefused === 0) return
+    stopsBox.current?.scrollIntoView?.({ block: 'center' })
+    stopsBox.current?.focus({ preventScroll: true })
+  }, [stopsRefused])
+
+  /** The stops as they are now, in their red box; the typed ceiling and terms stay as typed. False when
+   * there is none to show (resolved meanwhile, or not readable): the refusal is then said itself. */
+  const showStops = async (): Promise<boolean> => {
+    try {
+      const read = await api.get<BillingRead>(`/service-orders/${order.id}/billing`)
+      setBilling(read)
+      if (read.stops.length === 0) return false
+      setStopsRefused((count) => count + 1)
+      return true
+    } catch {
+      return false
+    }
+  }
 
   const confirm = async () => {
     const path = `/service-orders/${order.id}/ready-for-billing`
@@ -420,7 +452,7 @@ export function BillingTab({
       onChanged()
       return true
     } catch (err) {
-      setError(err)
+      if (!namesTheStops(err) || !(await showStops())) setError(err)
       return false
     } finally {
       setBusy(null)
@@ -487,7 +519,7 @@ export function BillingTab({
         </Alert>
       ) : (
         <>
-          <Findings kind="stops" findings={billing.stops} />
+          <Findings kind="stops" findings={billing.stops} boxRef={stopsBox} />
           <Findings kind="warnings" findings={billing.warnings} />
         </>
       )}

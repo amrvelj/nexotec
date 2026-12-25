@@ -115,6 +115,6 @@ Last verified against main@e3ef324 (2026-12-21). -->
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
 - **Built (KAN-1173):** the order page's one filled action is the due step (`serviceOrderDueStep.ts::dueStep`,
-  from the order's read alone; the earliest open step wins — read the function for the order). **Ruled, not
+  from the order's read alone; the earliest open step wins — read the function for the order; none once the car was handed over, KAN-1333). **Ruled, not
   built (ADR-380 (9)):** one page instead of `ServiceOrderDetailPage`'s tabs, a progress line, and that due
   step in the bottom bar (KAN-1266).
