@@ -195,7 +195,7 @@ def test_a_retried_recording_under_one_idempotency_key_records_once(client, db_s
     assert db_session.scalar(select(func.count()).select_from(VehiclePlate)) == 1
 
 
-def test_a_recording_is_audited_with_its_author_and_without_the_plate_value(client, db_session):
+def test_a_recording_is_audited_with_its_author_and_the_plate(client, db_session):
     [car] = _cars(db_session, 1)
     user = uuid.uuid4()
     row = _record(client, car, user=user).json()
@@ -204,7 +204,8 @@ def test_a_recording_is_audited_with_its_author_and_without_the_plate_value(clie
         select(AuditEvent).where(AuditEvent.entity_id == uuid.UUID(row["id"]), AuditEvent.action == "plate_recorded")
     ).all()
     assert (event.actor_id, event.tenant_id) == (user, OUR_BETRIEB)
-    assert "123456" not in repr((event.before, event.after, event.reason))
+    # Anto, 2026-12-24 (KAN-1169): the plate with its canton, in the register's one spelling.
+    assert (event.after["plate"], event.after["canton"]) == ("ZH 123456", "ZH")
 
 
 # --- the refusal names the other car, plainly (KAN-1129, superseding ADR-085) ------------------
