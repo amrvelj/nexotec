@@ -135,9 +135,59 @@ def test_an_amount_kept_as_a_percentage_is_refused(deal):
     _refused(deal.patch({"discountType": "percent"}), discountType="percent", maximum="100")
 
 
-def test_without_a_price_only_the_percentage_has_a_bound(deal):
-    _refused(deal.patch({"discountType": "percent", "discountValue": "150"}), discountType="percent", maximum="100")
-    assert deal.patch({"discountType": "amount", "discountValue": "5000.00"}).status_code == 200
+@pytest.mark.parametrize(
+    ("discount_type", "value", "maximum"),
+    [("amount", "50500.00", "0.00"), ("amount", "0.01", "0.00"), ("percent", "150", "100")],
+)
+def test_before_the_car_a_discount_is_refused_and_the_car_then_has_its_full_price(deal, discount_type, value, maximum):
+    """An amount typed before the car was saved unchecked, and the write that
+    adds the car does not touch the discount: CHF 50'500 off a car of CHF 3'000."""
+
+    refused = deal.patch({"discountType": discount_type, "discountValue": value})
+    _refused(refused, discountType=discount_type, maximum=maximum)
+
+    priced = deal.patch(CAR)
+    assert priced.status_code == 200, priced.text
+    assert (priced.json()["discountValue"], priced.json()["grossPrice"]) == (None, "3000.00")
+
+
+@pytest.mark.parametrize(
+    ("before", "gross"),
+    [
+        ({"discountType": "percent", "discountValue": "10"}, "2700.00"),
+        ({"discountType": "amount"}, "3000.00"),
+        ({"discountType": "amount", "discountValue": "0.00"}, "3000.00"),
+    ],
+)
+def test_before_the_car_what_can_exceed_no_price_is_taken(deal, before, gross):
+    assert deal.patch(before).status_code == 200
+    assert deal.patch(CAR).json()["grossPrice"] == gross
+
+
+def test_the_car_and_its_discount_in_one_write_are_judged_on_that_car(deal):
+    _refused(
+        deal.patch({**CAR, "discountType": "amount", "discountValue": "3000.01"}), discountType="amount", maximum="3000.00"
+    )
+    taken = deal.patch({**CAR, "discountType": "amount", "discountValue": "1000.00"})
+    assert taken.status_code == 200, taken.text
+    assert taken.json()["grossPrice"] == "2000.00"
+
+
+def test_a_discount_kept_over_a_change_of_car_is_capped_and_locks_nothing(deal):
+    """KAN-948: the discount stays when the car is taken off. A cheaper next
+    car is a price that fell: refusing it would leave the deal without a car,
+    where the screen offers no discount field to correct."""
+
+    deal.patch(CAR)
+    deal.patch({"discountType": "amount", "discountValue": "2000.00"})
+    assert deal.patch({"vehicleSource": None}).status_code == 200
+    _refused(deal.patch({"discountValue": "1900.00"}), discountType="amount", maximum="0.00")
+
+    cheaper = deal.patch({**CAR, "vehicleLabel": "VW Up", "manualBasePrice": "1500.00"})
+
+    assert cheaper.status_code == 200, cheaper.text
+    body = cheaper.json()
+    assert (body["discountValue"], body["discountAmount"], body["grossPrice"]) == ("2000.00", "1500.00", "0.00")
 
 
 def test_a_price_that_falls_below_the_discount_caps_it_and_locks_nothing(deal):

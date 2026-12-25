@@ -25,7 +25,9 @@ up, and a contract it confirms in between has a figure by the old formula and no
 `margin_fixed_at`. `--signed-before <when the old instance stopped>` fixes those at
 their signature too (audit `margin_fixed`, reason `backfill:KAN-1067`), figure
 untouched. Left alone: one the new code has already refreshed or filled — its figure
-is by the new formula and follows the car's cost. So run it right after the switch-over.
+is by the new formula and follows the car's cost. So run it right after the switch-over
+and before the new outbox worker starts: a purchase still queued for such a car
+refreshes its contract as soon as the worker drains it.
 
 MANDATORY DRY RUN. The default writes nothing: the real path runs in one
 transaction that is rolled back. Re-run with --commit after reading it.

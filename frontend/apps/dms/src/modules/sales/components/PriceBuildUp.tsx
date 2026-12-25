@@ -59,10 +59,11 @@ function asDecimalString(value: number | null): string | null {
 }
 
 /** The most a discount of `type` may be: 100 %, or the price it is taken off — car and
- * accessories (KAN-1328). Undefined while there is no such bound (no discount, no price yet). */
+ * accessories (KAN-1328), 0 while the deal has no price: the server refuses an amount then too.
+ * Undefined without a discount type. */
 function discountMax(type: string, deal: SalesPricedDealRead): number | undefined {
   if (type === 'percent') return 100
-  return type === 'amount' && deal.totalBeforeDiscount != null ? Number(deal.totalBeforeDiscount) : undefined
+  return type === 'amount' ? Number(deal.totalBeforeDiscount ?? 0) : undefined
 }
 
 export function PriceBuildUp({ deal, onDiscountChange, onManualBasePriceChange, onUnsavedChange, onHeldChange, disabled = false }: PriceBuildUpProps) {

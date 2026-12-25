@@ -9,6 +9,7 @@ differently.
 """
 
 import uuid
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import delete
@@ -30,8 +31,9 @@ def apply_vehicle_and_pricing_changes(
     """`changes` is the request's `model_dump(exclude_unset=True)` with any
     host-specific keys already taken out; every remaining key is a plain
     column on both SalesOffer and SalesContract. A discount this write sets is
-    refused when larger than the price the same write leaves (KAN-1328);
-    one sent as it stands is not. `host` names the caller in
+    refused when larger than the price the same write leaves (KAN-1328) — so
+    an amount is refused on a deal without a car, which has no price yet; a
+    discount sent as it stands is not. `host` names the caller in
     a configuration-mode refusal ("offer workspace", "contract"). Bumps the
     version and flushes; does not commit — the caller owns the transaction.
     """
@@ -88,11 +90,8 @@ def apply_vehicle_and_pricing_changes(
         apply_build_up(db, deal=deal)
         db.flush()
     if (deal.discount_type, deal.discount_value) != discount_before:
-        require_discount_within(
-            deal.discount_type,
-            deal.discount_value,
-            deal.total_before_discount if deal.vehicle_snapshot is not None else None,
-        )
+        # No car, no price: judged as 0, since the write that adds the car would not judge it.
+        require_discount_within(deal.discount_type, deal.discount_value, deal.total_before_discount or Decimal(0))
 
 
 def financing_of(deal: PricedDeal) -> FinancingKind:

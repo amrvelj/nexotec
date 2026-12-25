@@ -60,7 +60,8 @@ for the pricing and document files. Last verified against main@e3ef324 (2026-12-
   `test_sales_offer_pricing_bounds.py`).
 - **A discount never exceeds what it is taken off** (KAN-1328, ADR-NEW-1328): the total one the car and its accessories, a
   line's its line. Written, a larger one is 422 `discount_exceeds_price` (`pricing.require_discount_within`; the field holds
-  it with the reason). One that stands is never refused: a price that falls later caps it (`resolve_discount`), the typed value kept.
+  it with the reason); on a deal without a price any amount is. One that stands is never refused: a price that falls later, a
+  cheaper next car's too, caps it (`resolve_discount`), the typed value kept.
 - **A negative margin is said, never blocked** (KAN-1328, D-A-18): `NegativeMarginNotice` on the price card and in the generate
   dialog, in words without the figure, which stays behind the closed disclosure; nothing for a role without the margin.
 - **Sales rounds through `app/core/money.py`** (KAN-824, ADR-215; Anto, 2026-11-25, option A): a percent

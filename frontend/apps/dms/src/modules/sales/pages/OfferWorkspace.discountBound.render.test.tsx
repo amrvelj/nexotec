@@ -163,9 +163,12 @@ describe('OfferWorkspace — a discount above the price is never sent (KAN-1328)
     expect(patches(backend).map((p) => p.body)).toEqual([{ discountType: 'amount', discountValue: '10' }])
   })
 
-  it('a discount typed before its price is saved once the price takes it in', async () => {
+  it.each([
+    ['a car without a price', { totalBeforeDiscount: '0.00', grossPrice: '0.00' }],
+    ['a car not described yet: no price at all', { vehicleLabel: null, vehicleSnapshotFrozenAt: null, basePrice: null, listPrice: null, totalBeforeDiscount: null, discountAmount: null, grossPrice: null }],
+  ])('a discount typed before its price is held, and saved once the price takes it in (%s)', async (_case, noPrice) => {
     const backend = backendFor(
-      offerAt(1, { vehicleSource: 'manual', stockItemId: null, manualBasePrice: null, totalBeforeDiscount: '0.00', grossPrice: '0.00', margin: null, costBasis: null }),
+      offerAt(1, { vehicleSource: 'manual', stockItemId: null, manualBasePrice: null, margin: null, costBasis: null, ...noPrice }),
       { totalBeforeDiscount: '30000.00' },
     )
     renderWorkspace()
@@ -182,6 +185,14 @@ describe('OfferWorkspace — a discount above the price is never sent (KAN-1328)
       { discountType: 'amount', discountValue: '500' },
     ])
     expect(screen.queryByText(atMost('CHF 0.00'))).not.toBeInTheDocument()
+  })
+
+  it('without a car there is no discount to type: the card says to choose one first', async () => {
+    backendFor(offerAt(1, { vehicleSource: null, stockItemId: null, vehicleLabel: null, vehicleSnapshotFrozenAt: null, basePrice: null, listPrice: null, totalBeforeDiscount: null, discountAmount: null, grossPrice: null, margin: null, costBasis: null }))
+    renderWorkspace()
+
+    expect(await screen.findByText(i18n.t('offerWorkspace.pricing.emptyHint'))).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })).not.toBeInTheDocument()
   })
 
   it('a saved discount the price has fallen below is marked and holds nothing back', async () => {

@@ -54,21 +54,19 @@ def resolve_discount(discount_type: str | None, discount_value: Decimal | None, 
 def require_discount_within(
     discount_type: str | None,
     discount_value: Decimal | None,
-    base_amount: Decimal | None,
+    base_amount: Decimal,
     **details: Any,
 ) -> None:
     """Refuses a discount larger than what it is taken off (KAN-1328,
-    ADR-NEW-1328): a percentage over 100, an amount over `base_amount`. None
-    is a price not known yet, which bounds no amount. Called where the seller
-    writes the discount, never for a stored one: a price that falls later is
+    ADR-NEW-1328): a percentage over 100, an amount over `base_amount`. A
+    deal without a price passes 0. Called where the seller writes the
+    discount, never for a stored one: a price that falls later is
     `resolve_discount`'s cap, so no deal is locked by it."""
 
     if discount_type is None or discount_value is None:
         return
     if discount_type == "percent":
         maximum, stated = Decimal(100), "100"
-    elif base_amount is None:
-        return
     else:
         maximum = max(base_amount, Decimal(0))
         stated = f"{maximum:.2f}"
