@@ -142,7 +142,15 @@
         "later": "bientôt disponible",
         "open": "ouvert",
         "done": "terminé",
-        "purchaseOpen": "Fournisseur, prix, date"
+        "purchaseOpen": "Fournisseur, prix, date",
+        "configurationOpen": "vérifier, VIN",
+        "configurationCheck": "vérifier",
+        "configurationVin": "VIN",
+        "configurationNone": "sans configuration",
+        "configurationConfirmed": "confirmée",
+        "configurationChanged_one": "{{count, number}} modification, confirmée",
+        "configurationChanged_other": "{{count, number}} modifications, confirmée",
+        "configurationChanged_many": "{{count, number}} modifications, confirmée"
       },
       "book": "Comptabiliser l'achat",
       "stillOpen": "Encore à saisir : {{fields}}.",
@@ -155,7 +163,35 @@
         "purchasePrice": "prix d'achat",
         "purchasePriceInvalid": "prix d'achat supérieur à zéro",
         "additionalCosts": "frais annexes sous forme de montant",
-        "purchaseDate": "date d'achat"
+        "purchaseDate": "date d'achat",
+        "configuration": "confirmation de la configuration"
+      },
+      "configuration": {
+        "title": "Vérifier la configuration",
+        "none": "Aucune configuration n'est attribuée à ce véhicule. Il peut être acheté sans.",
+        "retry": "Recharger",
+        "loadError": "La configuration n'a pas pu être chargée.",
+        "intro": {
+          "orderedFrom": "Voici le véhicule tel qu'il a été commandé chez {{supplier}}. Si l'importateur a modifié quelque chose, adaptez-le ici. Sinon, confirmez simplement.",
+          "ordered": "Voici le véhicule tel qu'il a été commandé. Si l'importateur a modifié quelque chose, adaptez-le ici. Sinon, confirmez simplement.",
+          "tradeIn": "Voici le véhicule tel qu'il figure dans l'évaluation. La couleur et le VIN correspondent-ils au véhicule ?",
+          "used": "Voici le véhicule tel qu'il a été saisi. La couleur et le VIN correspondent-ils au véhicule ?"
+        },
+        "exteriorColour": "Couleur extérieure",
+        "change": {
+          "open": "Modifier la configuration",
+          "colour": "couleur extérieure {{from}} → {{to}}",
+          "added": "{{option}} ajouté",
+          "removed": "{{option}} supprimé",
+          "vin": "VIN modifié"
+        },
+        "changeNote": {
+          "ordered": "Modifié par rapport à la commande : {{changes}}. C'est enregistré avec le nom et l'heure.",
+          "tradeIn": "Modifié par rapport à l'évaluation : {{changes}}. C'est enregistré avec le nom et l'heure.",
+          "used": "Modifié par rapport à la saisie : {{changes}}. C'est enregistré avec le nom et l'heure."
+        },
+        "confirm": "La configuration est correcte",
+        "missing": "Veuillez confirmer la configuration."
       }
     }
   },

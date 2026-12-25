@@ -71,16 +71,8 @@
   "seeds": {
     "subtitle": "I modelli che Nexotec fornisce a ogni azienda. Una modifica non sovrascrive mai l'adattamento di un'azienda; l'azienda vede che il modello è cambiato.",
     "search": {
-      "label": "Cerca",
       "placeholder": "Codice, titolo o testo"
     },
-    "category": {
-      "label": "Categoria",
-      "all": "Tutte le categorie"
-    },
-    "count_one": "{{count, number}} modello",
-    "count_other": "{{count, number}} modelli",
-    "count_many": "{{count, number}} modelli",
     "columns": {
       "code": "Codice",
       "target": "Utilizzo",
@@ -91,6 +83,10 @@
     "fieldTitle": "Titolo",
     "fieldBody": "Testo",
     "empty": "Nessun modello trovato.",
+    "emptyFiltered": "Nessun modello corrisponde ai filtri.",
+    "views": {
+      "all": "Tutti"
+    },
     "loadError": "Non è stato possibile caricare i modelli.",
     "gridLabel": "Modelli di testi standard"
   },
