@@ -78,6 +78,7 @@
       "renameTitle": "Rename group",
       "name": "Name",
       "add": "Add",
+      "namePlaceholder": "e.g. Rear brakes",
       "nameMissing": "Enter a name."
     }
   },
@@ -231,6 +232,7 @@
     }
   },
   "workshopStatus": {
+    "not_planned": "Not planned",
     "planned": "Planned",
     "car_here": "Car is here",
     "in_work": "In work",
@@ -279,7 +281,7 @@
     "figures_other": "Sold {{sold}} · planned {{planned}} · {{count, number}} people",
     "notBookable": "The group is declined or stopped and is no longer planned.",
     "book": "Plan",
-    "nothingPlanned": "Not planned yet.",
+    "nothingPlanned": "No work is planned for this group yet.",
     "columns": {
       "time": "Time",
       "resources": "People and workplace",

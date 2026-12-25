@@ -1,17 +1,19 @@
 """The workshop status of an order (KAN-813 criterion 5; build slice 1,
 section 3.9; ADR-213).
 
-planned, car here, in work, work done, checked, ready for pick-up, handed
-over — **worked out, never set**: from the stay (here, left), the clocks
-and the positions done (KAN-814), the check (KAN-815) and the
-commercial state of the order. `work_out` is the one rule; `refresh` writes
+not planned, planned, car here, in work, work done, checked, ready for pick-up,
+handed over — **worked out, never set**: from the bookings (KAN-950), the stay
+(here, left), the clocks and the positions done (KAN-814), the check (KAN-815) and
+the commercial state of the order. `work_out` is the one rule; `refresh` writes
 its answer into the projection `service_order_workshop_status` that the
 order list reads, and is the projection's only writer
 (`test_kan813_stay.py::test_no_write_path_sets_the_workshop_status`).
 
 `refresh` runs inside every write that changes an input: every change of
 the order goes through `service_order.record_order_change`, which calls it,
-and the creation of an order and the arrival of its car call it too.
+and the creation of an order and the arrival of its car call it too. A booking that
+changes in the planner outside such a write (a release carried out after the commit,
+a fact of the planner page) goes through `apply_bookings`.
 
 KAN-1039: `refresh` reads each of the order's tables once (`read_rows`) and works every input out
 of those rows (`counted_labour_of`, `labour_to_check_of`, `current_check`, `fail_positions_of`); a
@@ -48,7 +50,8 @@ from app.aftersales.models.service_stay import (
     ServiceStay,
     WorkshopStatus,
 )
-from app.aftersales.services import work_guard
+from app.aftersales.services import order_bookings, work_guard
+from app.aftersales.services.order_bookings import BookingState
 from app.core.base import utcnow
 
 _LABOUR = frozenset({PositionKind.LABOUR_FIXED, PositionKind.LABOUR_TIME})
@@ -71,15 +74,22 @@ class StatusInputs:
     fail_open: bool = False
 
 
-def work_out(inputs: StatusInputs) -> WorkshopStatus:
-    """Section 3.9. A car that left is handed over; a car not here is planned; then the
+def work_out(inputs: StatusInputs, *, planned: bool) -> WorkshopStatus | None:
+    """Section 3.9. A car that left is handed over. A car that never came is planned while a
+    live booking plans the order (`planned`: `order_bookings.is_planned`), else not planned; a
+    cancelled order whose car never came has no workshop status (KAN-950; Anto, 2026-12-25).
+    From its arrival on the bookings say nothing, a walk-in included. Then the
     work: a clock or done labour is «in work», all labour of the accepted jobs done is
     «work done», checked when no position needs the check (decision 50) or the check
     that still holds passed — back «in work» when it failed (decision 58) — ready for
     pick-up once the order is ready for billing."""
 
     if not inputs.car_here:
-        return WorkshopStatus.HANDED_OVER if inputs.car_left else WorkshopStatus.PLANNED
+        if inputs.car_left:
+            return WorkshopStatus.HANDED_OVER
+        if inputs.order_state is ServiceOrderState.CANCELLED:
+            return None
+        return WorkshopStatus.PLANNED if planned else WorkshopStatus.NOT_PLANNED
     if inputs.clock_running or inputs.check_failed:
         # A failed check that still holds sends the car back to work whatever the labour says
         # (section 3.6; e.g. its job waits for the answer to a priced rework).
@@ -424,7 +434,7 @@ class Refreshed:
     """What `refresh_with` read and worked out, for the order's read at the end of the same write
     (KAN-1039): current as long as the write adds or deletes no row of `rows` after it."""
 
-    status: WorkshopStatus
+    status: WorkshopStatus | None
     inputs: StatusInputs
     rows: OrderRows
     # The live jobs with a clock entry, when the write asked it for all of them and added or
@@ -434,7 +444,7 @@ class Refreshed:
 
 def refresh(
     db: Session, order: ServiceOrder, *, rows: OrderRows | None = None, inputs: StatusInputs | None = None
-) -> WorkshopStatus:
+) -> WorkshopStatus | None:
     """Works the status and the mark «Kontrolle nicht bestanden» out and writes them into the
     projection. Inside the caller's transaction; flushes, does not commit. `rows`: the order's
     rows when the caller has read them and they are current (`OrderRows`); else read here,
@@ -457,7 +467,8 @@ def refresh_with(
         inputs = inputs_for(db, order, rows=rows)
     else:
         inputs = dataclasses.replace(inputs, order_state=order.state)
-    status = work_out(inputs)
+    # The bookings are asked only while they decide: before the car came.
+    status = work_out(inputs, planned=not rows.stays and order_bookings.is_planned(db, order.id))
     row = db.scalar(
         select(ServiceOrderWorkshopStatus).where(ServiceOrderWorkshopStatus.service_order_id == order.id)
     )
@@ -474,3 +485,20 @@ def refresh_with(
     elif row.status is not status or row.quality_check_failed != inputs.fail_open:
         row.status, row.quality_check_failed, row.refreshed_at = status, inputs.fail_open, utcnow()
     return Refreshed(status=status, inputs=inputs, rows=rows)
+
+
+def apply_bookings(db: Session, order: ServiceOrder, states: Iterable[BookingState | None]) -> bool:
+    """Bookings of the order as the planner now holds them, outside a write of the order itself:
+    into the projection (`order_bookings.apply`), then the status is worked out again when one
+    changed and the car never came — the last live booking released makes the order «Nicht
+    eingeplant» (KAN-950). A state of none, or of another order, is left alone. The caller holds
+    the order's row lock and commits. Returns whether the projection changed."""
+
+    changed = [
+        order_bookings.apply(db, order, state) for state in states if state is not None and state.order_id == order.id
+    ]
+    if not any(changed):
+        return False
+    if not stays_of(db, order.id):
+        refresh(db, order)
+    return True

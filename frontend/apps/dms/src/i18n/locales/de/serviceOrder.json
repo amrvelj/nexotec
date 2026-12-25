@@ -78,7 +78,8 @@
       "renameTitle": "Gruppe umbenennen",
       "name": "Bezeichnung",
       "add": "Hinzufügen",
-      "nameMissing": "Geben Sie einen Namen ein."
+      "namePlaceholder": "z. B. Bremsen hinten",
+      "nameMissing": "Geben Sie eine Bezeichnung ein."
     }
   },
   "positions": {
@@ -231,6 +232,7 @@
     }
   },
   "workshopStatus": {
+    "not_planned": "Nicht eingeplant",
     "planned": "Geplant",
     "car_here": "Fahrzeug ist da",
     "in_work": "In Arbeit",
@@ -279,7 +281,7 @@
     "figures_other": "Verkauft {{sold}} · geplant {{planned}} · {{count, number}} Personen",
     "notBookable": "Die Gruppe ist abgelehnt oder gestoppt und wird nicht mehr eingeplant.",
     "book": "Einplanen",
-    "nothingPlanned": "Noch nicht eingeplant.",
+    "nothingPlanned": "Für diese Gruppe ist noch keine Arbeit eingeplant.",
     "columns": {
       "time": "Zeit",
       "resources": "Personen und Arbeitsplatz",

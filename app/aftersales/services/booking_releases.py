@@ -19,7 +19,8 @@ transaction (rule 12). It runs in two steps:
    own: the booking is read again for its current version and released
    through `planning.public.release` (its own transaction, an idempotency key
    per row and version); then, in Aftersales' own transaction, the row is
-   stamped and the projection takes the released booking. A booking somebody
+   stamped, the projection takes the released booking and the workshop status
+   is worked out again (`workshop_status.apply_bookings`). A booking somebody
    already released in the planner is stamped `already_released`. A failure is
    counted on the row (`attempts`, `last_error`) and logged; nothing is
    undone on the order — the decision stands.
@@ -50,7 +51,7 @@ from sqlalchemy.orm import Session
 
 from app.aftersales.models.order_planning import ReleaseCause, ReleaseOutcome, ServiceOrderBookingRelease
 from app.aftersales.models.service_order import ServiceOrder, ServiceOrderJob
-from app.aftersales.services import order_bookings
+from app.aftersales.services import order_bookings, workshop_status
 from app.core.base import utcnow
 from app.core.errors import ConflictError
 from app.core.outbox import OutboxEvent, publish
@@ -254,9 +255,7 @@ def _stamp(
     else:
         row.last_error = (error or "failed")[:_ERROR_LENGTH]
     if record is not None:
-        state = order_bookings.state_of_record(record)
-        if state is not None and state.order_id == order.id:
-            order_bookings.apply(session, order, state)
+        workshop_status.apply_bookings(session, order, [order_bookings.state_of_record(record)])
     session.commit()
 
 

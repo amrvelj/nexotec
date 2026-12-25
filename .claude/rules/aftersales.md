@@ -47,8 +47,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   second order for a car in the house joins its stay. **Every departure, whichever screen records
   it, is one service function** that checks the stay's orders and the time against the arrival (later
   also the «nicht verkehrssicher» mark, which is aftersales data per vehicle and Betrieb, never a
-  field of the shared vehicle record). The **workshop status is worked out** from the stay, the
-  clocks, the positions and the check — never set by hand, never a reception field or a status
+  field of the shared vehicle record). The **workshop status is worked out** from the live
+  bookings until the car comes, then the stay, the clocks, the positions and the check — never set by hand, never a reception field or a status
   column on the order; lists read a projection of it. The mileage read at arrival or departure goes
   to `vehicle` as an odometer reading through an event (source «service visit»).
 - **Settings (ADR-214, Decision D).** Aftersales declares its settings in Platform's settings store

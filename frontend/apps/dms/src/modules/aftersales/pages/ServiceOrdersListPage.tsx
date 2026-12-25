@@ -194,10 +194,12 @@ export function ServiceOrdersListPage() {
         ),
       },
       {
-        // KAN-813, criterion 5: read from the server's projection, worked out, never set.
+        // KAN-813, criterion 5: read from the server's projection, worked out, never set. None for a
+        // cancelled order whose car never came (KAN-950).
         id: 'workshopStatus',
         header: t('serviceOrders.columns.workshopStatus'),
-        cell: ({ row }) => <WorkshopStatusBadge status={row.original.workshopStatus ?? 'planned'} />,
+        cell: ({ row }) =>
+          row.original.workshopStatus ? <WorkshopStatusBadge status={row.original.workshopStatus} /> : null,
       },
       {
         // KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a failed check still open, worked out by the server.

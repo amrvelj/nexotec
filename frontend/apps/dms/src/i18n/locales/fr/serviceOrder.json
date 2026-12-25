@@ -78,7 +78,8 @@
       "renameTitle": "Renommer le groupe",
       "name": "Désignation",
       "add": "Ajouter",
-      "nameMissing": "Saisissez un nom."
+      "namePlaceholder": "p. ex. Freins arrière",
+      "nameMissing": "Saisissez une désignation."
     }
   },
   "positions": {
@@ -231,6 +232,7 @@
     }
   },
   "workshopStatus": {
+    "not_planned": "Non planifié",
     "planned": "Planifié",
     "car_here": "Véhicule arrivé",
     "in_work": "En travail",
@@ -281,7 +283,7 @@
     "figures_many": "Vendu {{sold}} · planifié {{planned}} · {{count, number}} personnes",
     "notBookable": "Le groupe est refusé ou arrêté et n’est plus planifié.",
     "book": "Planifier",
-    "nothingPlanned": "Pas encore planifié.",
+    "nothingPlanned": "Aucun travail n’est encore planifié pour ce groupe.",
     "columns": {
       "time": "Heure",
       "resources": "Personnes et poste",

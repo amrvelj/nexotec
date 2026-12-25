@@ -20223,8 +20223,7 @@ export interface components {
              * @default false
              */
             workWithoutAnswer?: boolean;
-            /** @default planned */
-            workshopStatus?: components["schemas"]["WorkshopStatus"];
+            workshopStatus?: components["schemas"]["WorkshopStatus"] | null;
         };
         /**
          * ServiceOrderState
@@ -20315,8 +20314,7 @@ export interface components {
             vinMissing?: boolean;
             /** Waitingforanswer */
             waitingForAnswer: boolean;
-            /** @default planned */
-            workshopStatus?: components["schemas"]["WorkshopStatus"];
+            workshopStatus?: components["schemas"]["WorkshopStatus"] | null;
         };
         /** ServicePackageList */
         ServicePackageList: {
@@ -24357,7 +24355,7 @@ export interface components {
          * @description Criterion 5, section 3.9: worked out, never set.
          * @enum {string}
          */
-        WorkshopStatus: "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
+        WorkshopStatus: "not_planned" | "planned" | "car_here" | "in_work" | "work_done" | "checked" | "ready_for_pickup" | "handed_over";
     };
     responses: never;
     parameters: never;
