@@ -108,4 +108,4 @@ Moved out of inventory.md by KAN-615 (2026-11-13). Last verified against main@e3
 - **The purchase starts on the car's own page (ADR-380 (5); Anto, 2026-12-10; built, KAN-1263):** never from a
   search page (the row menu opens the car and runs it there), and «Fahrzeug aufnehmen» ends on that page, never
   continuing into the purchase (`inventory-screens.md`). Since KAN-1265 PR 10 it is on that page, no dialog
-  (`CarPurchaseInPlace`; `inventory-car-page.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)
+  (`CarPurchaseInPlace`; `inventory-car-purchase.md`). (ADR-380 (3), (4), (7): above, KAN-1261 and KAN-1262.)
