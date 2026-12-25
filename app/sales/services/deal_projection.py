@@ -29,6 +29,7 @@ from app.sales.models.deal import SalesDeal
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.offer import SalesOffer
 from app.sales.services.contract_deposit import agreed_deposit
+from app.sales.services.contract_registration import is_registration_open
 
 
 def count_documents(db: Session, *, tenant_id: uuid.UUID, owner_type: DocumentOwnerType, owner_id: uuid.UUID) -> int:
@@ -169,6 +170,7 @@ def _project_contract(db: Session, contract: SalesContract) -> SalesDeal:
     deposit = agreed_deposit(db, contract)  # KAN-1376 (HO-02): what is asked for now
     deal.deposit_amount = deposit.amount
     deal.deposit_due_date = deposit.due_date
+    deal.papers_open = is_registration_open(db, contract)  # KAN-1378 (HO-04)
     offer_docs = (
         count_documents(
             db, tenant_id=contract.tenant_id, owner_type=DocumentOwnerType.OFFER, owner_id=contract.offer_id
@@ -204,6 +206,7 @@ def _project_offer(db: Session, offer: SalesOffer) -> SalesDeal:
     deal.delivery_tentative = False
     deal.deposit_amount = None  # KAN-1376: nor a deposit
     deal.deposit_due_date = None
+    deal.papers_open = False  # KAN-1378: nor a registration
     deal.contact_id = offer.contact_id
     deal.contact_label = offer.contact_label
     deal.contact_locality = offer.contact_locality

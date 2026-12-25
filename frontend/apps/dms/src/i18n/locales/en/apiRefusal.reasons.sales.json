@@ -26,9 +26,16 @@
   "trade_in_valuation_expired": "The trade-in valuation on this contract has expired, so the contract cannot be confirmed. Cancel it and create a new contract from an offer with a current valuation.",
   "contract_not_cancelled": "This contract is not cancelled – only a cancelled contract can be reopened.",
   "contract_signed_before_cancel": "This contract was signed and then cancelled – it stays closed. Create a new contract.",
-  "contract_not_signed": "The contract is not signed. The handover date and a deposit are agreed under «Handover» once it is signed.",
+  "contract_not_signed": "The contract is not signed. The handover date, the deposit and the registration are kept under «Handover» once it is signed.",
   "deposit_above_payable": "The deposit ({{depositAmount}}) is higher than «Payable» ({{payable}}). Adjust the deposit.",
   "deposit_below_signed": "The signed contract states a deposit of {{signedAmount}}. Less can no longer be agreed afterwards.",
   "deposit_due_date_past": "«Payable by» ({{date}}) is in the past. Choose today or a later day.",
-  "deposit_due_date_without_amount": "«Payable by» needs an amount. Enter the deposit."
+  "deposit_due_date_without_amount": "«Payable by» needs an amount. Enter the deposit.",
+  "registration_day_future": "The date is in the future. Choose today or an earlier day.",
+  "registration_day_missing": "Enter the date on which this point was completed.",
+  "registration_field_not_of_point": "One of these details does not belong to this point. Reload the page.",
+  "registration_keeper_is_buyer": "This contact is the buyer and so already the keeper. Choose a keeper only if it is somebody else.",
+  "registration_keeper_merged": "This contact has been merged into another. Choose the contact it was merged into as the keeper.",
+  "registration_point_not_listed": "This point is no longer on the list, because somebody has changed who registers the vehicle. The list has been reloaded.",
+  "registration_vehicle_unknown": "This vehicle has no vehicle record yet. The points can be completed as soon as it has one."
 }

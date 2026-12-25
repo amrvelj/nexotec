@@ -6499,6 +6499,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sales/contracts/{contract_id}/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Contract Registration
+         * @description The list as it stands: «Garage löst ein» with every point open while nothing was saved.
+         */
+        get: operations["get_contract_registration_v1_sales_contracts__contract_id__registration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Contract Registration
+         * @description Who registers, «Halter, falls abweichend» and the remark. `If-Match` is the registration's
+         *     own version (0 for the first). 409 `contract_not_signed`, `registration_keeper_merged`; 422
+         *     `registration_keeper_is_buyer`.
+         */
+        patch: operations["update_contract_registration_v1_sales_contracts__contract_id__registration_patch"];
+        trace?: never;
+    };
+    "/v1/sales/contracts/{contract_id}/registration/points/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save Contract Registration Point
+         * @description One point, whole, under its own `If-Match` (0 for the first), so two people ticking two
+         *     points never collide. «MFK» is added to the garage's list by saving it open. 409
+         *     `contract_not_signed`, `registration_point_not_listed`, `registration_vehicle_unknown`; 422
+         *     `registration_field_not_of_point`, `registration_day_missing`, `registration_day_future`.
+         */
+        put: operations["save_contract_registration_point_v1_sales_contracts__contract_id__registration_points__code__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sales/contracts/{contract_id}/reopen": {
         parameters: {
             query?: never;
@@ -12552,6 +12601,108 @@ export interface components {
             version: number;
         };
         /**
+         * ContractRegistrationPointRead
+         * @description One point of the list. `version` is the point's own, sent back as `If-Match`; 0 while nobody
+         *     saved it. `closedAt` and by whom (the name as it stood) are set while it is done or «entfällt».
+         */
+        ContractRegistrationPointRead: {
+            /** Closedat */
+            closedAt?: string | null;
+            /** Closedbylabel */
+            closedByLabel?: string | null;
+            code: components["schemas"]["RegistrationPointCode"];
+            /** Date */
+            date?: string | null;
+            /**
+             * Expired
+             * @default false
+             */
+            expired?: boolean;
+            /** Insurer */
+            insurer?: string | null;
+            /**
+             * Optional
+             * @default false
+             */
+            optional?: boolean;
+            plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
+            /**
+             * Previousdocumentreceived
+             * @default false
+             */
+            previousDocumentReceived?: boolean;
+            state: components["schemas"]["RegistrationPointState"];
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+        };
+        /**
+         * ContractRegistrationPointUpdate
+         * @description One point, replaced whole; an empty body is an open point without a date. A field the point
+         *     does not have is refused.
+         */
+        ContractRegistrationPointUpdate: {
+            /** Date */
+            date?: string | null;
+            /** Insurer */
+            insurer?: string | null;
+            plateKind?: components["schemas"]["RegistrationPlateKind"] | null;
+            /**
+             * Previousdocumentreceived
+             * @default false
+             */
+            previousDocumentReceived?: boolean;
+            /** @default open */
+            state?: components["schemas"]["RegistrationPointState"];
+        };
+        /**
+         * ContractRegistrationRead
+         * @description `version` is the registration's own (who registers, the keeper, the remark), sent back as
+         *     `If-Match`; 0 while nobody saved one. Each point has its own beside it.
+         */
+        ContractRegistrationRead: {
+            /**
+             * Contractid
+             * Format: uuid
+             */
+            contractId: string;
+            /** Keepercontactid */
+            keeperContactId?: string | null;
+            /** Keeperlabel */
+            keeperLabel?: string | null;
+            mode: components["schemas"]["RegistrationMode"];
+            /** Open */
+            open: boolean;
+            paper?: components["schemas"]["RegistrationPaper"] | null;
+            /** Points */
+            points: components["schemas"]["ContractRegistrationPointRead"][];
+            /** Remark */
+            remark?: string | null;
+            /** Updatedat */
+            updatedAt?: string | null;
+            /** Vehicleknown */
+            vehicleKnown: boolean;
+            /**
+             * Version
+             * @default 0
+             */
+            version?: number;
+        };
+        /**
+         * ContractRegistrationUpdate
+         * @description Who registers, the keeper and the remark: only what is sent changes. `keeperContactId` null
+         *     makes the buyer the keeper again; `remark` null or blank clears it.
+         */
+        ContractRegistrationUpdate: {
+            /** Keepercontactid */
+            keeperContactId?: string | null;
+            mode?: components["schemas"]["RegistrationMode"] | null;
+            /** Remark */
+            remark?: string | null;
+        };
+        /**
          * ContractStatus
          * @enum {string}
          */
@@ -12783,6 +12934,11 @@ export interface components {
             ownerLabel?: string | null;
             /** Owneruserid */
             ownerUserId?: string | null;
+            /**
+             * Papersopen
+             * @default false
+             */
+            papersOpen?: boolean;
             /** Status */
             status: string;
             /** Stockitemlabel */
@@ -19745,6 +19901,34 @@ export interface components {
             /** Sortorder */
             sortOrder?: number | null;
         };
+        /**
+         * RegistrationMode
+         * @description Who registers the car (H-6).
+         * @enum {string}
+         */
+        RegistrationMode: "garage" | "buyer" | "none";
+        /**
+         * RegistrationPaper
+         * @description The paper a registration starts with, by the car (H-7).
+         * @enum {string}
+         */
+        RegistrationPaper: "cancelled_registration" | "inspection_report";
+        /**
+         * RegistrationPlateKind
+         * @enum {string}
+         */
+        RegistrationPlateKind: "own" | "new" | "none";
+        /**
+         * RegistrationPointCode
+         * @description The fixed list (Anto, 22. and 23.12.2026): no points of a Betrieb's own.
+         * @enum {string}
+         */
+        RegistrationPointCode: "insurance" | "papers_in" | "plates" | "mfk" | "code_178" | "new_registration_doc" | "buyer_papers_given";
+        /**
+         * RegistrationPointState
+         * @enum {string}
+         */
+        RegistrationPointState: "open" | "done" | "not_applicable";
         /**
          * RemovedJobRead
          * @description A job that had an answer and was removed (ADR-278 (2); KAN-1005 D1 = A, Anto
@@ -40602,6 +40786,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_contract_registration_v1_sales_contracts__contract_id__registration_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRegistrationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_contract_registration_v1_sales_contracts__contract_id__registration_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRegistrationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRegistrationRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_contract_registration_point_v1_sales_contracts__contract_id__registration_points__code__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+                code: components["schemas"]["RegistrationPointCode"];
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractRegistrationPointUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRegistrationRead"];
                 };
             };
             /** @description Validation Error */

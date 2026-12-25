@@ -51,6 +51,7 @@ from app.core.base import utcnow
 from app.sales.models.contract import ContractStatus, SalesContract
 from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import OfferStatus, SalesOffer
+from app.sales.services.keeper_label import oldest_keeper_stamp, refresh_keeper_labels
 
 _BATCH = 500
 _Labelled = TypeVar("_Labelled", SalesOffer, SalesContract, SalesDeal)
@@ -133,7 +134,8 @@ def refresh_contact_labels(db: Session) -> int:
     # the contracts unlocked, so the lock order holds.
     mirrored = _mirror_offers_to_contracts(db)
     deals = _refresh_table(db, SalesDeal)
-    return offers + contracts + mirrored + deals
+    # KAN-1378: «Halter, falls abweichend» beside a signed contract, by its own rule.
+    return offers + contracts + mirrored + deals + refresh_keeper_labels(db)
 
 
 def _mirror_offers_to_contracts(db: Session) -> int:
@@ -297,7 +299,7 @@ def _live_entity_labels(db: Session, deals: list[Any]) -> dict[uuid.UUID, str | 
 
 
 def oldest_contact_label_age_seconds(db: Session) -> float | None:
-    """Age of the stalest contact label across the three tables — what the
+    """Age of the stalest contact label across the three tables and the registration's keeper — what the
     worker heartbeat records as `dms.label.age_seconds{label="sales.contact"}`
     (CLAUDE.md rule 10). The nightly job restamps every row whose contact it
     can resolve and whose row it can lock — signed work too, whose label it
@@ -307,7 +309,12 @@ def oldest_contact_label_age_seconds(db: Session) -> float | None:
     (that one clears itself the next night). None when no row names a
     contact."""
 
-    stamps = [_oldest_stamp(db, SalesOffer), _oldest_stamp(db, SalesContract), _oldest_stamp(db, SalesDeal)]
+    stamps = [
+        _oldest_stamp(db, SalesOffer),
+        _oldest_stamp(db, SalesContract),
+        _oldest_stamp(db, SalesDeal),
+        oldest_keeper_stamp(db),
+    ]
     present = [stamp if stamp.tzinfo is not None else stamp.replace(tzinfo=dt.UTC) for stamp in stamps if stamp]
     if not present:
         return None

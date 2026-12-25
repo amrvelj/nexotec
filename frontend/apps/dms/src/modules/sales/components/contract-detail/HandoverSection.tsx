@@ -10,6 +10,7 @@ import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { HandoverDeposit } from './HandoverDeposit'
+import { HandoverRegistration } from './HandoverRegistration'
 
 export interface HandoverSectionProps {
   contract: SalesContractRead
@@ -36,8 +37,9 @@ function draftOf(handover: SalesContractHandoverRead | undefined): Draft {
  * of its own, not a stage of the progress line. «Übergabe am», an optional time and the mark
  * «voraussichtlich», saved through the handover's own row (`PUT …/handover`, its own
  * `If-Match`, ADR-408 (1)), so the contract's version and «Rechnung anfordern» are untouched.
- * The deposit is its own block below (KAN-1376, `HandoverDeposit`), under the same `If-Match`; the
- * later parts of the slice (registration, protocol) are added to this region.
+ * The deposit is its own block below (KAN-1376, `HandoverDeposit`), under the same `If-Match`, then
+ * the registration (KAN-1378, `HandoverRegistration`), under versions of its own; the later parts of
+ * the slice (protocol) are added to this region.
  */
 export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
   const contractId = contract.id
@@ -188,6 +190,7 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
         </Group>
       )}
       {handover && <HandoverDeposit contract={contract} handover={handover} queryKey={queryKey} canWrite={canWrite} />}
+      <HandoverRegistration contractId={contractId} canWrite={canWrite} />
     </Card>
   )
 }

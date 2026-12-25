@@ -19,7 +19,7 @@ reaches it only through that registry.
 worker's nightly responsible-seller label refresh and its sync-age gauge.
 `refresh_contact_labels` / `oldest_contact_label_age_seconds` (KAN-590) are
 the same for the contact's label on open offers, pending contracts and their
-deal rows.
+deal rows, and for the keeper's beside a signed contract (KAN-1378).
 
 `list_contract_facts` / `ContractFacts` (KAN-630) are the read of Stock's
 projection backfill (scripts/backfill_inventory_sales_contract_projection.py):

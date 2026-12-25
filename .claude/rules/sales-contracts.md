@@ -11,8 +11,9 @@ paths:
   - "app/sales/models/deal.py"
   - "app/sales/schemas/deal.py"
   - "app/sales/models/stock_item_purchase.py"
-  - "app/sales/schemas/contract.py"
-  - "app/sales/api/contracts.py"
+  - "app/sales/services/keeper_label.py"
+  - "app/sales/schemas/contract*.py"
+  - "app/sales/api/contract*.py"
   - "app/sales/consumers.py"
   - "tests/sales/test_sales_contract*.py"
   - "tests/sales/test_sales_invoice*.py"
@@ -32,6 +33,7 @@ paths:
   - "tests/sales/test_kan943_contract_*.py"
   - "tests/sales/test_kan1176_*.py"
   - "tests/sales/test_kan1376_*.py"
+  - "tests/sales/test_kan1378_*.py"
   - "app/finance/**"
 ---
 <!-- Maintainer note. PRD-Sales v2; ADR-046, ADR-050, ADR-052, ADR-347, ADR-361. Split out of sales.md by
@@ -86,6 +88,14 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   amount is an append-only `sales_contract_deposit_agreement` row (`PUT …/handover/deposit`, the
   handover's `If-Match`), never below the signed one. The amount is a private figure; no money, tick or
   event is recorded and nothing waits for it (ADR-408 (3)). It is not the leasing down payment.
+- **The registration** («Einlösung», KAN-1378, H-6, H-7, H-10; `contract_registration.py` holds its list):
+  `sales_contract_registration` (who registers, «Halter, falls abweichend», the remark) and one
+  `sales_contract_registration_point` row per saved point, on a signed contract, each under its own `If-Match`;
+  a missing row is an open point. The list is fixed: MFK once added by hand (the term «ab MFK» is HO-03),
+  Code 178 on leasing only. A change of who registers hides points, never deletes them; no point is saved
+  before the car has its vehicle record. An open point holds nothing (H-9): it is the deal row's
+  `papers_open`. The keeper's name follows its contact after signing too (`keeper_label.py`). No event; the
+  plate's value is HO-05.
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.

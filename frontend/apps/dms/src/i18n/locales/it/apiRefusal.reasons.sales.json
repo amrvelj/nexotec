@@ -26,9 +26,16 @@
   "trade_in_valuation_expired": "La valutazione della permuta di questo contratto è scaduta, quindi il contratto non può essere confermato. Lo annulli e crei un nuovo contratto da un'offerta con una valutazione aggiornata.",
   "contract_not_cancelled": "Questo contratto non è annullato – solo un contratto annullato può essere riaperto.",
   "contract_signed_before_cancel": "Questo contratto è stato firmato e poi annullato – resta chiuso. Crei un nuovo contratto.",
-  "contract_not_signed": "Il contratto non è firmato. La data di consegna e un acconto si concordano sotto «Consegna» dopo la firma.",
+  "contract_not_signed": "Il contratto non è firmato. La data di consegna, l'acconto e l'immatricolazione si registrano sotto «Consegna» dopo la firma.",
   "deposit_above_payable": "L'acconto ({{depositAmount}}) è superiore a «Da pagare» ({{payable}}). Adegui l'acconto.",
   "deposit_below_signed": "Il contratto firmato prevede un acconto di {{signedAmount}}. Dopo la firma non è più possibile concordare un importo inferiore.",
   "deposit_due_date_past": "«Pagabile entro il» ({{date}}) è nel passato. Scelga oggi o un giorno successivo.",
-  "deposit_due_date_without_amount": "«Pagabile entro il» richiede un importo. Inserisca l'acconto."
+  "deposit_due_date_without_amount": "«Pagabile entro il» richiede un importo. Inserisca l'acconto.",
+  "registration_day_future": "La data è nel futuro. Scelga oggi o un giorno precedente.",
+  "registration_day_missing": "Inserisca la data in cui questo punto è stato evaso.",
+  "registration_field_not_of_point": "Una di queste indicazioni non fa parte di questo punto. Ricarichi la pagina.",
+  "registration_keeper_is_buyer": "Questo contatto è l'acquirente e quindi già il detentore. Scelga un detentore solo se è un'altra persona.",
+  "registration_keeper_merged": "Questo contatto è stato unito a un altro. Scelga come detentore il contatto in cui è stato unito.",
+  "registration_point_not_listed": "Questo punto non è più nell'elenco, perché nel frattempo qualcuno ha cambiato chi immatricola. L'elenco è stato ricaricato.",
+  "registration_vehicle_unknown": "Questo veicolo non ha ancora una scheda veicolo. I punti si potranno evadere non appena esiste."
 }

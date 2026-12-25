@@ -4,7 +4,8 @@ option A).
 The contact context merges and publishes `contact.merged` in its own
 transaction; it writes nothing of Sales'. Sales' consumer
 (`sales.contact_merged`, `app/sales/consumers.py`) moves everything Sales
-holds for the duplicate — offers, contracts and deals — to the survivor, in its own transaction with its
+holds for the duplicate — offers, contracts, deals and the keeper of a registration (KAN-1378) — to
+the survivor, in its own transaction with its
 processed-event row. A failure is redelivered on the outbox's backoff and,
 after its last attempt, dead-lettered with an alert (`app/core/outbox_worker.py`);
 a replay re-runs it. No shared cross-context transaction remains (CLAUDE.md
@@ -41,6 +42,7 @@ from sqlalchemy.orm import Session
 
 from app.core.base import utcnow
 from app.sales.models.contract import SalesContract
+from app.sales.models.contract_registration import SalesContractRegistration
 from app.sales.models.deal import SalesDeal
 from app.sales.models.offer import SalesOffer
 
@@ -58,6 +60,7 @@ class MergeRepointCounts:
     offers: int
     contracts: int
     deals: int
+    keepers: int
 
 
 def repoint_merged_contact_records(
@@ -101,10 +104,25 @@ def repoint_merged_contact_records(
         relabel(contract)
     db.flush()
 
+    # KAN-1378: «Halter, falls abweichend»; its row comes after the contract's, before the deal's.
+    keepers = list(
+        db.scalars(
+            select(SalesContractRegistration)
+            .where(SalesContractRegistration.keeper_contact_id == duplicate_id)
+            .with_for_update()
+        ).all()
+    )
+    for registration in keepers:
+        registration.keeper_contact_id = target_id
+        if survivor is not None:
+            registration.keeper_label = survivor.label
+            registration.keeper_label_refreshed_at = refreshed_at
+    db.flush()
+
     deals = list(db.scalars(select(SalesDeal).where(SalesDeal.contact_id == duplicate_id).with_for_update()).all())
     for deal in deals:
         deal.contact_id = target_id
         relabel(deal)
     db.flush()
 
-    return MergeRepointCounts(offers=len(offers), contracts=len(contracts), deals=len(deals))
+    return MergeRepointCounts(offers=len(offers), contracts=len(contracts), deals=len(deals), keepers=len(keepers))

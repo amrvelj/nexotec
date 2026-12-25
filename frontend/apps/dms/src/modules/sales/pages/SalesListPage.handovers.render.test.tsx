@@ -117,4 +117,17 @@ describe('SalesListPage — the view «Übergaben» (KAN-1375)', () => {
     // The amount and the day are columns the seller can add; the view adds the mark alone.
     expect(screen.queryByRole('columnheader', { name: /zahlbar bis/ })).toBeNull()
   })
+
+  // KAN-1378 (HO-04, H-9): a signed contract whose registration has an open point is marked too.
+  it('marks a contract whose papers are open', async () => {
+    const signed = (id: string, number: string, papersOpen: boolean) =>
+      deal({ id, entityType: 'contract', status: 'confirmed', number, contractId: id, contractNumber: number, papersOpen })
+    installFakeBackend([{ match: /^\/sales\/deals$/, handler: () => page([signed('c-1', 'C-000001', true), signed('c-2', 'C-000002', false)]) }])
+    renderWithProviders(<SalesListPage />, { route: '/sales?view=handovers' })
+    const grid = within(await screen.findByRole('table'))
+    expect(screen.getByRole('columnheader', { name: /Papiere offen/ })).toBeInTheDocument()
+    const row = async (number: string) => within((await grid.findByText(number)).closest('[role="row"]') as HTMLElement)
+    expect((await row('C-000001')).getByText('Papiere offen')).toBeInTheDocument()
+    expect((await row('C-000002')).queryByText('Papiere offen')).toBeNull()
+  })
 })

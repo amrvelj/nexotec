@@ -16,6 +16,7 @@ from app.core.export import ROW_BATCH, ExportDocument, ExportedTable, ExportScop
 from app.sales.models.contract import SalesContract
 from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
+from app.sales.models.contract_registration import SalesContractRegistration, SalesContractRegistrationPoint
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import SalesLineItem
@@ -61,9 +62,11 @@ class SalesExporter(TableExporter):
                 # offer and contract it records (the same figures, ADR-049).
                 SalesOfferVersion,
                 SalesContractVersion,
-                # KAN-1375, KAN-1376: what was agreed beside a signed contract (ADR-408 (1)).
+                # KAN-1375, KAN-1376, KAN-1378: what was agreed beside a signed contract (ADR-408 (1)).
                 SalesContractHandover,
                 SalesContractDepositAgreement,
+                SalesContractRegistration,
+                SalesContractRegistrationPoint,
                 SalesNumberSequence,
                 SalesStockItemPurchase,
             )
@@ -71,14 +74,13 @@ class SalesExporter(TableExporter):
 
     def references(self, db: Session, scope: ExportScope) -> Mapping[str, frozenset[uuid.UUID]]:
         ids: set[uuid.UUID] = set()
-        for model in (SalesOffer, SalesContract, SalesDeal):
-            ids.update(
-                db.scalars(
-                    select(model.contact_id).where(
-                        model.tenant_id == scope.dealership_id, model.contact_id.is_not(None)
-                    )
-                )
-            )
+        for model, column in (
+            (SalesOffer, SalesOffer.contact_id),
+            (SalesContract, SalesContract.contact_id),
+            (SalesDeal, SalesDeal.contact_id),
+            (SalesContractRegistration, SalesContractRegistration.keeper_contact_id),  # KAN-1378
+        ):
+            ids.update(db.scalars(select(column).where(model.tenant_id == scope.dealership_id, column.is_not(None))))
         return {"contact": frozenset(ids)}
 
     def documents(self, db: Session, scope: ExportScope) -> Iterable[ExportDocument]:

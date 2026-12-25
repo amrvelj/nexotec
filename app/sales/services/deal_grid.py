@@ -76,6 +76,8 @@ DEAL_COLUMNS: Registry = (
     ColumnSpec("depositAmount", SalesDeal.deposit_amount, "money", _L + "depositAmount", figure=SALES_FIGURE),
     ColumnSpec("depositDueDate", SalesDeal.deposit_due_date, "date", _L + "depositDueDate"),
     ColumnSpec("depositOverdue", SalesDeal.deposit_overdue, "boolean", _L + "depositOverdue"),  # type: ignore[attr-defined]
+    # KAN-1378 (HO-04): whether a point of the contract's registration is still open.
+    ColumnSpec("papersOpen", SalesDeal.papers_open, "boolean", _L + "papersOpen"),
     ColumnSpec("createdAt", SalesDeal.created_at, "datetime", _L + "createdAt"),
 )
 

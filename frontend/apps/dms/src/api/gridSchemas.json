@@ -3720,6 +3720,17 @@
       },
       {
         "defaultVisible": false,
+        "field": "papersOpen",
+        "labelKey": "salesList.columns.papersOpen",
+        "operators": [
+          "is"
+        ],
+        "options": null,
+        "sortable": true,
+        "type": "boolean"
+      },
+      {
+        "defaultVisible": false,
         "field": "createdAt",
         "labelKey": "salesList.columns.createdAt",
         "operators": [

@@ -24,3 +24,6 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   signed, the region «Übergabe» (`HandoverDeposit`) shows it, «Anzahlung überfällig» once its day has
   passed, and sets or raises it («nach Vertragsabschluss vereinbart am … von …»). Any edit can be
   refused over it: `depositRefusalText`.
+- **«Einlösung»** (KAN-1378; `HandoverRegistration`, below the deposit): who registers, the points, the
+  keeper and the remark, each control saving on its own through `useContractRegistration` (saves leave one
+  after the other). A car without its vehicle record shows the note and disabled points.

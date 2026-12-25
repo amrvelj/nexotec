@@ -25,7 +25,8 @@
     "deliveryTentative": "Übergabe voraussichtlich",
     "depositAmount": "Anzahlung",
     "depositDueDate": "Anzahlung zahlbar bis",
-    "depositOverdue": "Anzahlung überfällig"
+    "depositOverdue": "Anzahlung überfällig",
+    "papersOpen": "Papiere offen"
   },
   "views": {
     "all": "Alle",
