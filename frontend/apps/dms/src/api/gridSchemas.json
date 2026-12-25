@@ -3887,7 +3887,8 @@
         ],
         "options": null,
         "sortable": true,
-        "type": "money"
+        "type": "money",
+        "withheld": false
       },
       {
         "defaultVisible": false,
@@ -3910,7 +3911,8 @@
         ],
         "options": null,
         "sortable": true,
-        "type": "date"
+        "type": "date",
+        "withheld": false
       },
       {
         "defaultVisible": false,
@@ -3921,7 +3923,8 @@
         ],
         "options": null,
         "sortable": true,
-        "type": "boolean"
+        "type": "boolean",
+        "withheld": false
       },
       {
         "defaultVisible": false,
