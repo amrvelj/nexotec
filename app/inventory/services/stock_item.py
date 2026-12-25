@@ -21,7 +21,6 @@ from app.inventory.models.stock_item import (
     AgeingBucket,
     LifecycleStatus,
     StockItem,
-    StockNumberSequence,
 )
 from app.inventory.schemas.stock_item import StockItemCreate, StockItemUpdate, StockItemVinCorrectionRequest
 from app.inventory.services import commercial_change, price_rules, stock_holding, website_listing
@@ -29,6 +28,7 @@ from app.inventory.services.location_labels import location_label_for, set_locat
 from app.inventory.services.stock_holding import vin_already_in_stock as _vin_already_in_stock
 from app.inventory.services.stock_item_audit import StockItemAuditAction, record_stock_item_audit
 from app.inventory.services.stock_item_events import stock_item_event
+from app.inventory.services.stock_number import allocate_stock_number
 from app.vehicle.public import (
     CONFIGURATION_MODE_BUILD,
     CONFIGURATION_MODE_RECORD,
@@ -106,37 +106,6 @@ def derived_read_fields(item: StockItem) -> dict[str, object]:
     answers a `StockItemRead` copies these onto it."""
 
     return {"ageing_bucket": compute_ageing_bucket(item), "days_in_stock": compute_days_in_stock(item)}
-
-
-def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:
-    """Row-lock-then-increment, one counter per tenant — same idiom as
-    app.contact's per-group ContactNumberSequence and app.vehicle's
-    global VehicleNumberSequence, scoped to the dealership here because a
-    stock number is this dealership's own stock, not a group or global
-    fact.
-    """
-
-    row = db.get(StockNumberSequence, tenant_id, with_for_update=True)
-    if row is None:
-        # First use of this key. A concurrent first caller can insert the same
-        # row: its commit turns our INSERT into a UniqueViolation (KAN-70). The
-        # savepoint keeps the caller's transaction alive through that, and the
-        # locked re-read below then waits for and takes the winner's row.
-        # Flush the caller's own pending rows first, so that the except below
-        # can only ever see this counter row's INSERT.
-        db.flush()
-        try:
-            with db.begin_nested():
-                db.add(StockNumberSequence(tenant_id=tenant_id, next_value=1))
-        except IntegrityError:
-            pass  # the concurrent caller's row now exists; re-read it below
-        row = db.get(StockNumberSequence, tenant_id, with_for_update=True)
-        assert row is not None, "StockNumberSequence row missing after its first-use INSERT or the concurrent winner's"
-
-    value = row.next_value
-    row.next_value += 1
-    db.flush()
-    return f"S-{value:06d}"
 
 
 def get_stock_item_or_404(db: Session, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> StockItem:

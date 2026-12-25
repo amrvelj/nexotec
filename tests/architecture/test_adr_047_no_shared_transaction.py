@@ -342,7 +342,9 @@ _SHARED_TRANSACTION_EXCEPTIONS: dict[str, str] = {}
 # Number allocation alone; a new entry is a new ADR.
 _RULED_SHARED_TRANSACTIONS = {
     "app.platform.public.allocate_number": (
-        "ADR-109 — sales: allocate_offer_number (services/numbering.py), inside the offer's own transaction; "
+        "ADR-109 — sales: allocate_offer_number and allocate_contract_number (services/numbering.py), inside the "
+        "offer's or contract's own transaction; inventory: allocate_stock_number (services/stock_number.py), "
+        "inside the stock item's own transaction (KAN-1335); "
         "aftersales: create_order (services/service_order.py), inside the service order's own transaction"
     ),
 }
@@ -602,6 +604,7 @@ _READS = {
     "app.platform.public.find_dealership_group_ids",
     "app.platform.public.location_reference_check",
     "app.platform.public.labour_rate_category_reference_check",  # KAN-810: a builder, reads nothing itself
+    "app.platform.public.number_known_to_range_check",  # KAN-1335: a builder; its check only SELECTs
     "app.platform.public.user_is_deactivated",
     "app.platform.public.user_reference_check",
     # KAN-215: whether a mailbox grant is still live (one SELECT), and the

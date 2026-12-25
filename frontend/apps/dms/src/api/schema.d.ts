@@ -15909,6 +15909,8 @@ export interface components {
             documentType: components["schemas"]["NumberRangeDocumentType"];
             /** Frozenat */
             frozenAt: string | null;
+            /** Inuse */
+            inUse: boolean;
             /** Lastvalue */
             lastValue: number | null;
             module: components["schemas"]["ModuleCode"];

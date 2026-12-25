@@ -59,7 +59,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session
 from app.contact.public import contact_exists, contact_in_group, contact_is_merged, contact_reference_check
 from app.core.base import utcnow
 from app.core.outbox_model import OutboxMessage
-from app.core.reconciliation import ReconciliationRun, ReferenceCheck, StateCheck, run_reconciliation
+from app.core.reconciliation import ReconciliationRun, ReferenceCheck, RowsCheck, StateCheck, run_reconciliation
 from app.inventory.public import (
     purchased_stock_item_check,
     stock_item_exists,
@@ -68,11 +68,13 @@ from app.inventory.public import (
     stock_item_reservation_exists,
 )
 from app.platform.public import (
+    NumberRangeDocumentType,
     actor_reference_checks,
     dealership_exists,
     dealership_group_of,
     dealership_reference_check,
     location_reference_check,
+    number_known_to_range_check,
     user_is_deactivated,
     user_reference_check,
 )
@@ -423,7 +425,7 @@ def _stock_price_moved_unflagged(deal: _Deal, is_open: Callable[[], ColumnElemen
     )
 
 
-CHECKS: list[ReferenceCheck | StateCheck] = [
+CHECKS: list[ReferenceCheck | StateCheck | RowsCheck] = [
     # --- sales_offer (KAN-145) ---
     dealership_reference_check(
         label="sales_offer.tenant_id -> dealership.id",
@@ -769,6 +771,23 @@ CHECKS: list[ReferenceCheck | StateCheck] = [
     *deal_row_checks(),
     # --- a contact merge Sales never followed (KAN-581) ---
     *(_names_a_merged_contact(model) for model in (SalesOffer, SalesContract, SalesDeal)),
+    # --- every number is one the business's number range has handed out (KAN-1335) ---
+    number_known_to_range_check(
+        label="sales_offer.offer_number is not a number the business's range has handed out",
+        source_model=SalesOffer,
+        source_row_id_column=SalesOffer.id,
+        tenant_column=SalesOffer.tenant_id,
+        number_column=SalesOffer.offer_number,
+        document_type=NumberRangeDocumentType.OFFER,
+    ),
+    number_known_to_range_check(
+        label="sales_contract.contract_number is not a number the business's range has handed out",
+        source_model=SalesContract,
+        source_row_id_column=SalesContract.id,
+        tenant_column=SalesContract.tenant_id,
+        number_column=SalesContract.contract_number,
+        document_type=NumberRangeDocumentType.SALES_CONTRACT,
+    ),
 ]
 
 

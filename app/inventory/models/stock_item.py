@@ -111,10 +111,10 @@ class AgeingBucket(str, enum.Enum):
 
 
 class StockNumberSequence(Base):
-    """Row-lock allocator for `S-000001`-style stock numbers, one row per
-    tenant — mirrors app.contact's per-group ContactNumberSequence, not
-    app.vehicle's single global row: a stock number is dealership-owned
-    stock, not a global fact like a VIN.
+    """The counter Stock numbered with before KAN-1335, one row per tenant. It
+    numbers nothing any more: a stock number comes from the Betrieb's
+    `stock_number` range in Platform, and this row is only kept in step for an
+    instance still running the old code (ADR-NEW-1335, `services/stock_number.py`).
     """
 
     __tablename__ = "stock_number_sequence"

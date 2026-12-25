@@ -40,6 +40,8 @@ every item with a record that has not left stock, plain data, a SELECT only.
 learns from the purchase (scripts/backfill_vehicle_record_from_stock_purchase.py):
 every promoted item with its configuration, mileage and promotion moment, plain
 data, a SELECT only.
+`last_stock_counters` (KAN-1335) is the number ranges' take-over of Stock's own
+counter (scripts/continue_contract_and_stock_number_ranges.py): a SELECT only.
 
 No mapped class leaves this module (KAN-123 step 3, ADR-162). What Sales',
 Contacts' and Vehicle's nightly reconciliation checks against Stock's
@@ -85,6 +87,7 @@ from app.inventory.services.sales_contract import CONSUMERS as SALES_CONTRACT_PR
 from app.inventory.services.sales_contract import apply_backfilled_contract, backfill_recorded, record_backfill
 from app.inventory.services.stock_grid import stock_item_grid_schema
 from app.inventory.services.stock_item import get_stock_numbers, is_stock_item_purchased
+from app.inventory.services.stock_number import last_stock_counters
 from app.inventory.services.supplier_labels import oldest_supplier_label_age_seconds, refresh_supplier_labels
 from app.inventory.services.valuation import set_valuation_ref
 from app.inventory.services.vehicle_link import (
@@ -114,6 +117,7 @@ __all__ = [
     "get_stock_numbers",
     "held_stock_item_check",
     "is_stock_item_purchased",
+    "last_stock_counters",
     "list_held_vehicle_records",
     "list_promoted_stock_items",
     "listed_on_website_check",

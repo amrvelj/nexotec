@@ -1,7 +1,7 @@
-"""KAN-1119: staging's four start-up scripts run in one interpreter (scripts/staging_start.py).
+"""KAN-1119: staging's start-up scripts run in one interpreter (scripts/staging_start.py).
 
 What the start command guaranteed before stays pinned here: the same four scripts in the same order
-with the same arguments, after `alembic upgrade heads` and before uvicorn, and a script that fails
+with the same arguments (and since KAN-1335 the number ranges' take-over before them), after `alembic upgrade heads` and before uvicorn, and a script that fails
 never stops the next one or the start (each one's `|| true`)."""
 
 from __future__ import annotations
@@ -35,8 +35,9 @@ def test_the_start_command_migrates_then_runs_the_scripts_then_uvicorn():
     ]
 
 
-def test_the_runner_runs_the_four_scripts_in_their_order_with_their_arguments():
+def test_the_runner_runs_the_scripts_in_their_order_with_their_arguments():
     assert staging_start.STEPS == (
+        Step("continue_contract_and_stock_number_ranges.py", ("--commit",)),
         Step("seed_staging_demo.py"),
         Step("retire_staging_shared_demo_user.py", ("--commit",)),
         Step("seed_test_betrieb.py"),

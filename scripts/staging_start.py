@@ -1,6 +1,6 @@
 """KAN-1119: staging's start-up scripts, run one after another in one interpreter.
 
-render.yaml's startCommand used to start a new Python for each of the four scripts below, and each
+render.yaml's startCommand used to start a new Python for each of four scripts (the last four below), and each
 one imported the whole application again before it did its own work (measured on the deploy of
 d524df2, 2026-12-15: the four took about 36 s between `alembic upgrade heads` and uvicorn; locally,
 four processes took 18-21 s and one 15-16 s). Here each script runs as it does from the command line — as
@@ -42,7 +42,11 @@ class Step:
 
 # The order render.yaml's startCommand ran them in, which each script's docstring relies on: the
 # demo seed before the shared login is retired, the stored-object check after every seed has written.
+# KAN-1335's take-over of the old contract and stock counters comes first, before a seed or the
+# reconciliation meets a range that stands behind its records; it does nothing once it has run, and
+# goes when the old counters do.
 STEPS: tuple[Step, ...] = (
+    Step("continue_contract_and_stock_number_ranges.py", ("--commit",)),
     Step("seed_staging_demo.py"),
     Step("retire_staging_shared_demo_user.py", ("--commit",)),
     Step("seed_test_betrieb.py"),
