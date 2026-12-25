@@ -58,17 +58,20 @@ def _deliver(engine, message: OutboxMessage) -> None:
 
 
 def _bought_before_kan949(client, db_session, engine, token: str, *, vin: str | None = None) -> tuple[dict, uuid.UUID]:
-    """Buys a configured car (48'500 km, first registration 02.09.2020) and delivers
-    its fact as one published before KAN-949: without `configurationId`/`odometerKm`."""
+    """Buys a car whose configuration says 48'500 km and first registration 02.09.2020, and delivers
+    its fact as one published before KAN-949: without `configurationId`/`odometerKm`. The car itself
+    keeps no km, as one booked before the take-over km was required (KAN-1265 PR 12b), so the
+    backfill takes the configuration's."""
 
     item = _configured_stock_car(client, db_session, token, vin=vin)
-    bought = _purchase(client, token, item, vin=VIN, odometerKm=48500)  # the configuration's km, booked (KAN-1265 PR 12b)
+    bought = _purchase(client, token, item, vin=VIN)
     assert bought.status_code == 200, bought.text
     message = _vin_assigned(db_session, item["id"])
     message.payload = {k: v for k, v in message.payload.items() if k not in ("configurationId", "odometerKm")}
     flag_modified(message, "payload")
     stock_item = db_session.get(StockItem, uuid.UUID(item["id"]))
     stock_item.in_stock_at = BOUGHT_AT
+    stock_item.odometer_km = None
     db_session.commit()
     _deliver(engine, message)
     return item, uuid.UUID(bought.json()["vehicleId"])
@@ -159,7 +162,7 @@ def test_a_car_bought_before_kan949_is_given_what_the_consumer_gives_a_new_one(c
 def test_a_car_the_consumer_already_served_is_left_alone(client, db_session, engine, factory):
     token = _token(client)
     item = _configured_stock_car(client, db_session, token, vin=None)
-    bought = _purchase(client, token, item, vin=VIN, odometerKm=48500)  # the configuration's km, booked (KAN-1265 PR 12b)
+    bought = _purchase(client, token, item, vin=VIN)
     vehicle_id = uuid.UUID(bought.json()["vehicleId"])
     _deliver(engine, _vin_assigned(db_session, item["id"]))  # today's fact, with both keys
     assert len(_readings(db_session, vehicle_id)) == 1
