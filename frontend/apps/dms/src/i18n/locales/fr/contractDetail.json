@@ -8,6 +8,7 @@
       "title": "Contrat non confirmé",
       "missingVehicle": "Ce contrat n'a pas encore de véhicule. Ajoutez-en un avant de pouvoir confirmer le contrat.",
       "missingPrice": "Ce contrat n'a pas encore de prix. Ajoutez-en un avant de pouvoir confirmer le contrat.",
+      "vehicleNeedsModel": "À la confirmation, le véhicule commandé entre en stock. Sa configuration doit pour cela indiquer au moins la marque et le modèle ; veuillez l'y compléter.",
       "staleVersion": "Ce contrat a changé depuis le chargement de la page. Il a été rechargé — vérifiez-le et réessayez.",
       "generic": "Le contrat n'a pas pu être confirmé.",
       "vehicleLeftStock": "Ce véhicule a déjà quitté le stock (vendu). Il ne peut pas être réservé à nouveau ; le contrat ne peut donc pas être confirmé."

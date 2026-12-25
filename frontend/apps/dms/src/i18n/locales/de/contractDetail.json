@@ -8,6 +8,7 @@
       "title": "Vertrag nicht bestätigt",
       "missingVehicle": "Dieser Vertrag hat noch kein Fahrzeug. Fügen Sie ein Fahrzeug hinzu, bevor der Vertrag bestätigt werden kann.",
       "missingPrice": "Für diesen Vertrag ist noch kein Preis hinterlegt. Erfassen Sie einen Preis, bevor der Vertrag bestätigt werden kann.",
+      "vehicleNeedsModel": "Mit der Bestätigung kommt das bestellte Fahrzeug ins Lager. Dafür braucht seine Konfiguration mindestens Marke und Modell; bitte dort ergänzen.",
       "staleVersion": "Dieser Vertrag hat sich seit dem Laden der Seite geändert. Er wurde neu geladen — bitte prüfen und erneut versuchen.",
       "generic": "Der Vertrag konnte nicht bestätigt werden.",
       "vehicleLeftStock": "Dieses Fahrzeug hat den Bestand bereits verlassen (verkauft). Es kann nicht erneut reserviert werden — der Vertrag kann nicht bestätigt werden."

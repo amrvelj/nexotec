@@ -7,6 +7,7 @@ import { Badge, DocumentPreview, type BadgeTone } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
+import { apiRefusalText } from '../../../utils/apiRefusal'
 import { formatDateTime } from '../../../utils/format'
 import type { SalesDocumentDeliveryRead, SalesDocumentOwnerType, SalesDocumentPage, SalesDocumentRead } from '../../../api/types'
 import { DocumentSendDialog } from './DocumentSendDialog'
@@ -137,7 +138,8 @@ export function SalesDocumentsSection({
     if (reason === 'offer_has_contract') return t('salesDocuments.liveContract', { contractNumber: String(details?.contractNumber ?? '—') })
     if (reason === 'offer_cancelled') return t('salesDocuments.offerCancelled')
     if (reason === 'contract_cancelled') return t('salesDocuments.contractCancelled')
-    return t('salesDocuments.errors.generic')
+    // KAN-955 — a standard text nobody can fill (A-RULE-4) is named, with its placeholder.
+    return apiRefusalText(t, err, 'salesDocuments.errors.generic')
   }
 
   const generate = async () => {

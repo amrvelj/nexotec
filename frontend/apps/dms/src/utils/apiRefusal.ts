@@ -238,6 +238,8 @@ const REASON_KEYS: Record<string, string> = {
       'configuration_held_by_stock_item',
       'configuration_mode_fixed',
       'configuration_mode_not_allowed',
+      // KAN-955 — a stock car needs brand and model.
+      'configuration_needs_brand_and_model',
       // KAN-862 PR-3: «VIN eintragen» — Vehicle checks the VIN it is given.
       'vin_invalid',
       'configuration_plate_required',
@@ -353,6 +355,8 @@ const REASON_KEYS: Record<string, string> = {
       'trade_in_chassis_number_requires_configuration',
       // KAN-574 — a valuation names its car; a trade-in is a car.
       'trade_in_valuation_names_no_car',
+      // KAN-955 — a contract's confirmation takes the trade-in into stock.
+      'trade_in_needs_brand_and_model',
       'ui_translation_blank',
       'ui_translation_placeholders_changed',
       'unknown_fields',

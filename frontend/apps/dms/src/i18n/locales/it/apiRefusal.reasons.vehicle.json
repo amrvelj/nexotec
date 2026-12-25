@@ -5,6 +5,7 @@
   "coded_fields_required": "Una configurazione manuale richiede tutti e cinque i campi codificati.",
   "configuration_mode_fixed": "La modalità di una configurazione salvata non può essere modificata: la copi invece in una nuova configurazione.",
   "configuration_mode_not_allowed": "Una configurazione di questo tipo non può essere utilizzata qui.",
+  "configuration_needs_brand_and_model": "Un veicolo a magazzino richiede almeno marca e modello. Li completi nella configurazione; la variante è facoltativa.",
   "invalid_new_price": "La migliore corrispondenza richiede il prezzo a nuovo.",
   "invalid_type_approval_number": "La migliore corrispondenza richiede l'approvazione del tipo.",
   "no_catalogue_variant": "Una configurazione senza variante di catalogo non può essere risincronizzata.",

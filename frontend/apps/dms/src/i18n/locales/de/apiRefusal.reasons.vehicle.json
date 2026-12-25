@@ -5,6 +5,7 @@
   "coded_fields_required": "Eine manuelle Konfiguration braucht alle fünf codierten Felder.",
   "configuration_mode_fixed": "Der Modus einer gespeicherten Konfiguration kann nicht geändert werden – kopieren Sie sie stattdessen in eine neue Konfiguration.",
   "configuration_mode_not_allowed": "Eine Konfiguration dieser Art kann hier nicht verwendet werden.",
+  "configuration_needs_brand_and_model": "Ein Lagerfahrzeug braucht mindestens Marke und Modell. Bitte in der Konfiguration ergänzen; die Variante ist freiwillig.",
   "invalid_new_price": "Für die bestmögliche Übereinstimmung braucht es den Neupreis.",
   "invalid_type_approval_number": "Für die bestmögliche Übereinstimmung braucht es den Typenschein.",
   "no_catalogue_variant": "Eine Konfiguration ohne Katalogvariante kann nicht neu abgeglichen werden.",

@@ -68,7 +68,9 @@ test('Ein Verkauf: aus der Offerte wird ein Vertrag, und die Rechnung wird angef
     await main.getByRole('button', { name: 'Vertrag bestätigen' }).click()
     await expect(header.getByText('Bestätigt', { exact: true })).toBeVisible()
     await expect(main.getByRole('heading', { name: 'Vertrag vervollständigen' })).toHaveCount(0)
+    // KAN-955: version 1 is the document written with the contract; the signature is the next one.
     await expect(main.getByRole('row', { name: /^Version 1/ })).toBeVisible()
+    await expect(main.getByRole('row', { name: /^Version 2 · unterzeichnet/ })).toBeVisible()
   })
 
   await step(colleague, testInfo, 'Der Geschäftsführer meldet sich an und stellt die anstehenden Ereignisse zu', async () => {

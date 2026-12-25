@@ -26,7 +26,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   with it on the page; the versions printed before stay listed and open.
 - **The wording is the Betrieb's standard text**: offer intro and footer, contract footer, through
   `platform.public.render_standard_text` with Sales' facts; a token Sales cannot fill fails the
-  generation before anything is written. Sales holds no text column (ADR-051,
+  generation before anything is written (a contract being created: `sales-contracts.md`). Sales holds no text column (ADR-051,
   `platform-documents.md`).
 - **Sending a document** (KAN-217, ADR-204): `POST /v1/sales/documents/{id}/send`
   (`services/message_send.py`) takes Contacts' recipient and verdict (`contact.public.message_recipient`;

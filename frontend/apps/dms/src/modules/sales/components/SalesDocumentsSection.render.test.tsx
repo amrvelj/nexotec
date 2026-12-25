@@ -259,3 +259,31 @@ describe('SalesDocumentsSection — a cancelled offer generates no document (KAN
     expect(screen.queryByText(/no document can be generated/)).not.toBeInTheDocument()
   })
 })
+
+// KAN-955 — a contract whose standard text cannot be filled is created without its document, and
+// this is where the user learns which text it is (A-RULE-4).
+describe('SalesDocumentsSection — a standard text that cannot be filled is named (KAN-955)', () => {
+  it('a 422 standard_text_placeholder_unresolved names the placeholder', async () => {
+    const user = userEvent.setup()
+    installFakeBackend([
+      { method: 'GET', match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/documents$/,
+        handler: () =>
+          status(422, {
+            error: {
+              code: 'unprocessable_entity', message: 'A placeholder has no value.',
+              details: { reason: 'standard_text_placeholder_unresolved', placeholders: [{ token: 'user.full_name', problem: 'no_value' }] },
+            },
+          }),
+      },
+    ])
+    renderWithProviders(<SalesDocumentsSection ownerType="contract" ownerId="k1" />)
+
+    await user.click(await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') }))
+
+    expect(await screen.findByText(/user\.full_name/)).toBeInTheDocument()
+    expect(screen.queryByText(i18n.t('salesDocuments.errors.generic'))).not.toBeInTheDocument()
+  })
+})

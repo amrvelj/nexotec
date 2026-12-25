@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useOverlay, PrimaryActionButton } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
-import { ConfiguratorOverlay } from '../../vehicle'
+import { ConfiguratorOverlay, HostCommitError } from '../../vehicle'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { useOpenOnCreateRequest } from '../../../shared/createRequest'
 import { apiRefusalText } from '../../../utils/apiRefusal'
@@ -79,11 +79,16 @@ function StockIntake({ onClose, onShowCar }: { onClose: () => void; onShowCar: (
   const [saving, setSaving] = useState(false)
   const [refusal, setRefusal] = useState<IntakeRefusal | null>(null)
 
-  const toFacts = (saved: ConfigurationRead) => {
+  const toFacts = async (saved: ConfigurationRead) => {
     // Another car than the one the facts were typed for starts with none.
     if (saved.id !== configuration?.id) setTyped(NO_INTAKE_FACTS)
     setRefusal(null)
     setConfiguration(saved)
+    // KAN-955 (Anto, 15.12.2026): a stock car needs brand and model. Said here, where the missing
+    // one is typed; the server refuses the same (422). The variant is optional.
+    if (!saved.brandDisplayName?.trim() || !saved.modelGroupName?.trim()) {
+      throw new HostCommitError(t('apiRefusal.reasons.configuration_needs_brand_and_model'))
+    }
     setAtFacts(true)
   }
 

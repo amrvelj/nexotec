@@ -5,6 +5,7 @@
   "coded_fields_required": "A manual configuration needs all five coded fields.",
   "configuration_mode_fixed": "The mode of a saved configuration cannot be changed — copy it into a new configuration instead.",
   "configuration_mode_not_allowed": "A configuration of this kind cannot be used here.",
+  "configuration_needs_brand_and_model": "A stock car needs at least brand and model. Please complete them in the configuration; the variant is optional.",
   "invalid_new_price": "A best match needs the new price.",
   "invalid_type_approval_number": "A best match needs the Typenschein.",
   "no_catalogue_variant": "A configuration without a catalogue variant cannot be re-synced.",

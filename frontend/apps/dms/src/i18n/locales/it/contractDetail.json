@@ -8,6 +8,7 @@
       "title": "Contratto non confermato",
       "missingVehicle": "Questo contratto non ha ancora un veicolo. Ne aggiunga uno prima di poter confermare il contratto.",
       "missingPrice": "Questo contratto non ha ancora un prezzo. Ne aggiunga uno prima di poter confermare il contratto.",
+      "vehicleNeedsModel": "Con la conferma il veicolo ordinato entra a magazzino. Per questo la sua configurazione deve indicare almeno marca e modello; la completi lì.",
       "staleVersion": "Questo contratto è cambiato dal caricamento della pagina. È stato ricaricato — lo verifichi e riprovi.",
       "generic": "Impossibile confermare il contratto.",
       "vehicleLeftStock": "Questo veicolo è già uscito dallo stock (venduto). Non può essere riservato di nuovo, quindi il contratto non può essere confermato."

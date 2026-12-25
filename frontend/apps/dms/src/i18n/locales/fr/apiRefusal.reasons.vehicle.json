@@ -5,6 +5,7 @@
   "coded_fields_required": "Une configuration manuelle nécessite les cinq champs codés.",
   "configuration_mode_fixed": "Le mode d’une configuration enregistrée ne peut pas être modifié — copiez-la plutôt dans une nouvelle configuration.",
   "configuration_mode_not_allowed": "Une configuration de ce type ne peut pas être utilisée ici.",
+  "configuration_needs_brand_and_model": "Un véhicule en stock a besoin au moins de la marque et du modèle. Veuillez les compléter dans la configuration ; la variante est facultative.",
   "invalid_new_price": "La meilleure correspondance nécessite le prix neuf.",
   "invalid_type_approval_number": "La meilleure correspondance nécessite la réception par type.",
   "no_catalogue_variant": "Une configuration sans variante de catalogue ne peut pas être resynchronisée.",

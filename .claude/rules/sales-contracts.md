@@ -31,6 +31,7 @@ paths:
   - "tests/sales/test_kan928_contract_*.py"
   - "tests/sales/test_kan555_*.py"
   - "tests/sales/test_kan943_contract_*.py"
+  - "tests/sales/test_kan955_*.py"
   - "tests/sales/test_kan1176_*.py"
   - "tests/sales/test_kan1376_*.py"
   - "tests/sales/test_kan1378_*.py"
@@ -99,6 +100,12 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.
+- **Creating a contract writes its document** (Anto, KAN-955; `contract_document.py`), in the creating transaction,
+  once it has a buyer, a car and an entered price; else the signing writes it, in its own. An existing one is
+  kept, whatever changed since (open with Anto). A standard text nobody can fill leaves the new contract
+  without one and refuses the signing (422) before anything is reserved.
+- **What signing puts into stock names brand and model** (Anto, KAN-955): the ordered car and a configured trade-in,
+  by their configurations as they stand (422 `configuration_needs_brand_and_model`, `trade_in_needs_brand_and_model`).
 
 ## Confirmation and invoicing
 - **Purchase gate at invoicing, not at confirmation** (ADR-052, K-12, FR-I-12): `request_invoice` refuses a

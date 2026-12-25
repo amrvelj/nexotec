@@ -180,8 +180,13 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // to the localised generic, never the backend string.
   const confirmRefusalMessage = (err: unknown): string => {
     if (!(err instanceof ApiError) || err.status !== 409) {
-      // KAN-1376: the deposit is judged again when signing (its due day may have passed since).
-      return depositRefusalText(t, err) ?? t('contractDetail.errors.confirmRefused.generic')
+      // KAN-955: the ordered car enters stock, so its configuration names brand and model.
+      if (err instanceof ApiError && err.details?.reason === 'configuration_needs_brand_and_model') {
+        return t('contractDetail.errors.confirmRefused.vehicleNeedsModel')
+      }
+      // Every other reason in its own words: the deposit, judged again when signing (KAN-1376), a
+      // trade-in without its model, a document that cannot be printed (KAN-955).
+      return apiRefusalText(t, err, 'contractDetail.errors.confirmRefused.generic')
     }
     const details = (err.details ?? {}) as Record<string, unknown>
     if (details.currentVersion != null) {
@@ -250,6 +255,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       })
       confirmKey.renew()
       queryClient.setQueryData(['sales-contract', id], updated)
+      // KAN-955: the signing writes the contract's document when it had none.
+      void queryClient.invalidateQueries({ queryKey: ['sales-documents', 'contract', id] })
     } catch (err) {
       setConfirmError(confirmRefusalMessage(err))
     }

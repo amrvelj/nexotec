@@ -38,7 +38,9 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   with it included — stored, checked, and **nothing written to vehicle-mdm** (a car not yet bought
   has no record). A test needing a car in stock unbought uses `tests/stock_support.py`.
 - **Every stock vehicle a user adds enters through the configurator** (Anto, KAN-463; FR-C-13): the create
-  endpoint requires `configurationId` (the FR-I-02/02b consumers build their own create);
+  endpoint requires `configurationId` (the FR-I-02/02b consumers build their own create), and the
+  configuration names **brand and model**, the variant optional (Anto, KAN-955; 422
+  `configuration_needs_brand_and_model`, at «Konfiguration zuordnen» and on emptying them later too);
   `src/architecture/stock-intake-is-the-configurator.test.ts` lets only the configurator intake name
   the create path. An older item without one is repaired with «Konfiguration zuordnen» (no list
   marker). A configuration never writes vehicle-mdm (ADR-070).

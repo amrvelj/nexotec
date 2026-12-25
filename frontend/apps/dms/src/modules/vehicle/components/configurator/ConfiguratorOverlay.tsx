@@ -28,7 +28,7 @@ import { ConfiguratorFindPhase } from './ConfiguratorFindPhase'
 import { CodedSelect, ProviderCodedField } from './ConfiguratorCodedFields'
 import { FullRowCell, SpecSheet, type SpecSheetContent } from './SpecSheet'
 import { SpecFieldInput } from './ConfiguratorSpecFields'
-import { HostCommitError } from './hostCommitError'
+import { HostCommitError, saveRefusalText } from './hostCommitError'
 import {
   draftFromRead,
   draftFromVariant,
@@ -574,7 +574,7 @@ export function ConfiguratorOverlay({
       // the user's language.
       const vinRefusal = vinRefusalKey(err)
       if (vinRefusal) setError(t(vinRefusal))
-      else setError(err instanceof HostCommitError ? err.message : t('configurator.saveError'))
+      else setError(err instanceof HostCommitError ? err.message : saveRefusalText(t, err))
     } finally {
       setSaving(false)
     }

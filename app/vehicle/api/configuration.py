@@ -13,6 +13,7 @@ import dataclasses
 import uuid
 
 from fastapi import APIRouter, Depends
+from pydantic.alias_generators import to_camel
 from sqlalchemy.orm import Session
 
 from app.core.auth import Principal, get_current_principal
@@ -43,7 +44,8 @@ from app.vehicle.services import configuration as configuration_service
 from app.vehicle.services import configuration_host
 from app.vehicle.services.catalogue_entitlements import stored_tyre_specs
 from app.vehicle.services.energy_rating import energy_labels_for_configuration, energy_rating_for_configuration
-from app.vehicle.services.record_writer_fence import car_identity_kept_by_host, held_by_another_host
+from app.vehicle.services.host_configuration import ConfigurationNeedsBrandAndModelError
+from app.vehicle.services.record_writer_fence import car_identity_kept_by_host, held_by_another_host, names_a_stock_car
 
 # KAN-198 (D-A-04): the entitlement gate runs before any role check; an
 # unlicensed module is 404 for everyone (router-level, so every route).
@@ -127,6 +129,23 @@ def _refuse_identity_change(db: Session, config, body: ConfigurationUpdate) -> N
         "A car in the workshop without its VIN is known by its plate; the plate cannot be emptied.",
         details={"reason": "configuration_plate_required", "field": "licencePlate"},
     )
+
+
+def _refuse_unnaming_a_stock_car(db: Session, config, body: ConfigurationUpdate) -> None:
+    """KAN-955 (Anto, 2026-12-15): a stock car needs at least brand and model, and a configured one
+    is named by its configuration (ADR-117 (2)). The PATCH, whoever sends it, empties neither on a
+    configuration a stock car holds (422 `configuration_needs_brand_and_model`). A name that was
+    already empty, on a car taken in before this rule, does not hold the save."""
+
+    emptied = [
+        to_camel(field)
+        for field in ("brand_display_name", "model_group_name")
+        if field in body.model_fields_set
+        and not (getattr(body, field) or "").strip()
+        and (getattr(config, field) or "").strip()
+    ]
+    if emptied and names_a_stock_car(db, config.id):
+        raise ConfigurationNeedsBrandAndModelError(emptied)
 
 
 def _energy_rating(db: Session, config) -> ConfigurationEnergyRatingRead | None:
@@ -270,6 +289,7 @@ def update_configuration(
     _require_mode_write(principal, config.mode, body.mode, db=db, configuration_id=config.id)
     check_version(config.version, if_match, entity_name="VehicleConfiguration")
     _refuse_identity_change(db, config, body)
+    _refuse_unnaming_a_stock_car(db, config, body)
     config = configuration_service.update_configuration(
         db, configuration=config, actor_id=principal.user_id, data=body
     )

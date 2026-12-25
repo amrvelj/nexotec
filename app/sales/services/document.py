@@ -523,16 +523,35 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     # KAN-67 — a contract with no vehicle or no price is refused by reason,
     # never rendered as an empty document; the same rule confirmation uses.
     require_complete(contract, action="printed")
+    document = write_contract_document(db, contract=contract, actor_id=actor_id)
+    upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
+    db.commit()
+    db.refresh(document)
+    return document
+
+
+def contract_document_content(db: Session, contract: SalesContract) -> tuple[SwissLanguage, ContentDefinition]:
+    """What the contract's document would say now, and in which language. Reads only; a standard
+    text's token nobody can fill is a 422 here (A-RULE-4)."""
+
     language = _document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
     dealership = get_dealership_or_404(db, contract.tenant_id)
     footer = contract_footer(db, contract=contract, language=language)
-    content = build_contract_content(
+    return language, build_contract_content(
         contract,
         language=language,
         vat_rate=dealership.vat_rate,
         footer=footer,
         handover=handover_of(db, contract),
     )
+
+
+def write_contract_document(db: Session, *, contract: SalesContract, actor_id: uuid.UUID | None) -> SalesDocument:
+    """The contract's next document and the version beside it, in the caller's transaction: the
+    caller projects the deal row and commits. `generate_contract_document` is the button's door,
+    `contract_document.py` the creation's and the confirmation's (KAN-955)."""
+
+    language, content = contract_document_content(db, contract)
     document = SalesDocument(
         tenant_id=contract.tenant_id,
         owner_type=DocumentOwnerType.CONTRACT,
@@ -552,9 +571,7 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     record_contract_version(
         db, contract=contract, actor_id=actor_id, kind=VersionKind.GENERATED, document_id=document.id
     )
-    upsert_deal_projection(db, contract=contract)  # the grid's document count (KAN-408)
-    db.commit()
-    db.refresh(document)
+    db.flush()  # the signing counts its own version after this one
     return document
 
 

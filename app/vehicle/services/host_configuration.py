@@ -33,6 +33,17 @@ class ConfigurationModeNotAllowedError(UnprocessableEntityError):
         )
 
 
+class ConfigurationNeedsBrandAndModelError(UnprocessableEntityError):
+    """KAN-955 (Anto, 2026-12-15): a stock car needs at least brand and model, and a configured
+    one is named by its configuration (ADR-117 (2)). `fields` are the missing ones."""
+
+    def __init__(self, fields: list[str]) -> None:
+        super().__init__(
+            f"A stock car needs at least brand and model; its configuration names no {' and no '.join(fields)}.",
+            details={"reason": "configuration_needs_brand_and_model", "fields": fields},
+        )
+
+
 PriceLineKind = Literal["option", "exterior_colour", "interior_colour", "wheels"]
 
 
@@ -111,6 +122,20 @@ class HostConfiguration:
     def require_mode(self, *, host: str, allowed: tuple[str, ...]) -> None:
         if self.mode not in allowed:
             raise ConfigurationModeNotAllowedError(host=host, mode=self.mode, allowed=allowed)
+
+    @property
+    def missing_names(self) -> list[str]:
+        """KAN-955: which of brand and model the configuration does not name, by the API's field
+        names. The variant is optional (Anto, 2026-12-15)."""
+
+        names = (("brandDisplayName", self.brand_display_name), ("modelGroupName", self.model_group_name))
+        return [field for field, name in names if not (name or "").strip()]
+
+    def require_brand_and_model(self) -> None:
+        """Before a car enters stock with this configuration."""
+
+        if self.missing_names:
+            raise ConfigurationNeedsBrandAndModelError(self.missing_names)
 
 
 # -- KAN-552: what the identAPI's valuation needs (services/provider_valuation_input.py)
