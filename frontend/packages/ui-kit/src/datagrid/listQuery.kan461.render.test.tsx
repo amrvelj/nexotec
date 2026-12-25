@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider } from "@mantine/core";
@@ -134,6 +134,9 @@ describe("FilterBuilder — «zwischen» and «am / vor / nach»", () => {
     expect(screen.getByLabelText("Date")).toHaveFocus();
   });
 
+  // Fetched on the first open; loaded here first, so the test does not wait for a busy machine to read it.
+  beforeAll(() => import("../components/DateCalendar"));
+
   it("KAN-1045: picking in the calendar leaves the filter panel open, and so does Escape in it", async () => {
     render(
       <MantineProvider theme={testTheme}>
@@ -157,7 +160,8 @@ describe("FilterBuilder — «zwischen» and «am / vor / nach»", () => {
     fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "before" } });
     await userEvent.type(screen.getByLabelText("Date"), "12.03.2026{ArrowDown}");
     const day = (name: string) => screen.findByRole("button", { name });
-    await waitFor(async () => expect(await day("jeudi 12 mars 2026")).toHaveFocus());
+    const selected = await day("jeudi 12 mars 2026");
+    await waitFor(() => expect(selected).toHaveFocus());
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("button", { name: "jeudi 12 mars 2026" })).toBeNull());
     expect(screen.getByLabelText("Date")).toHaveFocus();

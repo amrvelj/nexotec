@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useEffect, useState, type ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MantineProvider, Modal } from "@mantine/core";
@@ -17,6 +17,10 @@ import { testTheme } from "../test/testTheme";
 // KAN-1045: the kit's date and time field. A native `<input type="date">` or `type="time"` draws in
 // the browser's language («12/25/2026», «08:08 PM»); this one always reads dd.MM.yyyy and HH:mm,
 // hands the caller the same strings the native field did, and never passes on what it cannot read.
+
+// The calendar is a file of its own, fetched on the first open (`DateInput.calendarUnavailable` covers a
+// fetch that fails). Loaded here first, so no test waits for a busy machine to read it.
+beforeAll(() => import("./DateCalendar"));
 
 const labels = FR_DATE_INPUT_LABELS;
 const wrap = (ui: ReactNode) => render(<MantineProvider theme={testTheme}>{ui}</MantineProvider>);
