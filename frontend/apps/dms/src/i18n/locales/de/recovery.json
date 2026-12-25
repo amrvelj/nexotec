@@ -115,5 +115,21 @@
       "effect": "{{name}} meldet sich ab jetzt mit der neuen Adresse an. Offene Einladungs- und Rücksetzlinks werden ungültig, {{name}} wird überall abgemeldet, und {{email}} wird über die Änderung informiert. Das Passwort ändert sich nicht.",
       "done": "Die E-Mail-Adresse von {{name}} wurde geändert."
     }
+  },
+  "views": {
+    "all": "Alle"
+  },
+  "filters": {
+    "roleNone": "Keine Rolle",
+    "lockout": {
+      "locked": "Gesperrt",
+      "attempts": "Fehlversuche",
+      "none": "Keine"
+    }
+  },
+  "emptyFiltered": {
+    "title": "Keine Treffer",
+    "description": "Kein Konto passt zu den Filtern.",
+    "action": "Filter zurücksetzen"
   }
 }

@@ -115,5 +115,21 @@
       "effect": "{{name}} se connecte désormais avec la nouvelle adresse. Les liens d'invitation et de réinitialisation ouverts ne fonctionnent plus, {{name}} est déconnecté partout et {{email}} est informée du changement. Le mot de passe ne change pas.",
       "done": "L'adresse e-mail de {{name}} a été modifiée."
     }
+  },
+  "views": {
+    "all": "Tous"
+  },
+  "filters": {
+    "roleNone": "Aucun rôle",
+    "lockout": {
+      "locked": "Bloqué",
+      "attempts": "Tentatives échouées",
+      "none": "Aucun"
+    }
+  },
+  "emptyFiltered": {
+    "title": "Aucun résultat",
+    "description": "Aucun compte ne correspond aux filtres.",
+    "action": "Réinitialiser les filtres"
   }
 }
