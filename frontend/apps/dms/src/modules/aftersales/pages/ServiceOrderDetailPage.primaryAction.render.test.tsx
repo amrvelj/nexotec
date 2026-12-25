@@ -11,8 +11,8 @@ import { ServiceOrderDetailPage } from './ServiceOrderDetailPage'
 import { HISTORY, LABOUR_BY_TIME, ORDER_ID, order } from '../test/serviceOrderFixtures'
 
 // KAN-950 (E2E 2026-12-03): «Antwort erfassen» was the primary action on an order with nothing to
-// answer. An open order with no group that can take an answer (none, or every one stopped) leads
-// with «Gruppe hinzufügen»; a group without a position can take one (check 150).
+// answer. An open order with no group that can take an answer (none, or every one stopped with no
+// hours billed) leads with «Gruppe hinzufügen»; a group without a position can take one (check 150).
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 
@@ -75,8 +75,8 @@ describe('KAN-950: the order page leads with the step the order is at', () => {
     expect(await screen.findByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.jobs.dialog.name')) })).toBeInTheDocument()
   })
 
-  it('an order whose every group is stopped leads with «Gruppe hinzufügen» too (D8 lists no stopped group)', async () => {
-    install(order({ jobs: order().jobs.map((job) => ({ ...job, stopped: true })) }))
+  it('an order whose every group is stopped, no hours billed, leads with «Gruppe hinzufügen» too (D8 lists no stopped group)', async () => {
+    install(order({ jobs: order().jobs.map((job) => ({ ...job, stopped: true, hoursBilled: false, answerState: 'declined' })) }))
     renderPage()
 
     await loaded()
@@ -179,6 +179,11 @@ describe('KAN-1266: the header\'s button and the page\'s one filled button, per 
     ['the work is done, a check is due', order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: null }), 'serviceOrderClosing.title', []],
     ['the work is done, no check needed', order({ stay: HERE, workshopStatus: 'work_done', qualityCheckRefusal: 'service_order_check_not_needed' }), 'serviceOrderClosing.title', []],
     ['the check passed', order({ stay: HERE, workshopStatus: 'checked', qualityCheckRefusal: 'service_order_check_passed_holds' }), 'serviceOrderClosing.title', []],
+    [
+      'the only group stopped, its hours billed',
+      order({ stay: HERE, workshopStatus: 'car_here', jobs: order().jobs.map((job) => ({ ...job, stopped: true, hoursBilled: true })) }),
+      'serviceOrderClosing.title', [],
+    ],
     ['ready for billing', order({ state: 'ready_for_billing', stay: HERE, workshopStatus: 'ready_for_pickup' }), 'serviceOrder.handover.title', []],
     ['handed over', order({ state: 'ready_for_billing', stay: LEFT, workshopStatus: 'handed_over' }), null, []],
     ['cancelled', order({ state: 'cancelled' }), null, []],
