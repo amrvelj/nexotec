@@ -31,6 +31,7 @@ _BUILDERS = (
     "dealership_group_of",
     "dealership_outside_group",
     "dealership_reference_check",
+    "dealership_vat_rate_of",
     "document_link_reference_check",
     "find_dealer_group_ids",
     "find_dealership_group_ids",

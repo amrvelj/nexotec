@@ -150,11 +150,16 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     discount_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     gross_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     # WP-8 PR-3 — read from Stock when the contract is made and at every
-    # build-up while it is pending (KAN-1327), then kept as confirmed
-    # (ADR-041); entity-private, same posture as
-    # SalesOffer.margin and SalesOffer.cost_basis (ADR-029).
+    # build-up while it is pending (KAN-1327), and on Stock's own facts until
+    # «Rechnung anfordern» fixes it (KAN-1067: services/deal_margin.py);
+    # entity-private, same posture as SalesOffer.margin and
+    # SalesOffer.cost_basis (ADR-029).
     cost_basis: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     margin: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
+    # KAN-1067 (Anto, 2026-12-15, option 1; ADR-NEW-1067): when the two figures
+    # above were fixed — the moment the invoice was requested. Null while they
+    # still follow the car's cost; nothing changes them once it is set.
+    margin_fixed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
     # WP-8 PR-6 — trade-in, copied from the offer at creation; since KAN-189
     # it creates no vehicle-mdm record and allocates no party (the car's

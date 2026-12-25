@@ -292,6 +292,42 @@ def _stock_item_storno(db_session, engine, monkeypatch):
     return message, removed_replicas
 
 
+def _stock_item_cost_changed(db_session, engine, monkeypatch):
+    """KAN-1067 — a Nebenkosten on a bought car: the signed contract's margin
+    moves once (one `margin_refreshed` audit row)."""
+
+    from app.core.audit_model import AuditEvent
+    from app.inventory.models.stock_item_ledger import LedgerCategory
+    from app.inventory.services.ledger import record_cost
+
+    contract = _confirmed_manual_contract(db_session, engine, _dealership(db_session))
+    item = _stock_creates_the_pipeline_item(db_session, contract)
+    contract.stock_item_id = item.id
+    promote_to_vehicle_mdm(db_session, item=item, vin="WVGZZZE2ZNP000029")
+    record_purchase(
+        db_session, item=item,
+        data=RecordPurchaseRequest(
+            supplier_contact_id=supplier_contact(db_session, tenant_id=item.tenant_id, name="Hans Muster"),
+            supplier_is_vat_registered=False, purchase_price=Decimal("44000.00"), purchase_date=dt.date(2026, 10, 1),
+        ),
+        actor_id=uuid.uuid4(),
+    )
+    record_cost(
+        db_session, item=item, category=LedgerCategory.LANDED_COST, amount=Decimal("350.00"),
+        occurred_at=dt.datetime.now(dt.UTC), source_ref="kan1067-redelivery", actor_id=uuid.uuid4(),
+    )
+    message = _message(db_session, "inventory.stock_item.cost_changed", item.id)
+
+    def refreshes(db: Session) -> int:
+        return db.scalar(
+            select(func.count())
+            .select_from(AuditEvent)
+            .where(AuditEvent.entity_id == contract.id, AuditEvent.action == "margin_refreshed")
+        )
+
+    return message, refreshes
+
+
 def _stock_item_commercial_changed(db_session, engine, monkeypatch):
     """KAN-553 — Stock reprices a car an open offer is priced on: Sales flags
     the offer once (one `vehicle_changed_in_stock` audit row)."""
@@ -1842,6 +1878,7 @@ _FIXTURES: dict[str, Fixture] = {
     "sales.stock_item_added": _stock_item_added,
     "sales.stock_item_purchased": _stock_item_purchased,
     "sales.stock_item_storno": _stock_item_storno,
+    "sales.stock_item_cost_changed": _stock_item_cost_changed,
     "sales.stock_item_commercial_changed": _stock_item_commercial_changed,
     "contact.stock_item_bookings_on_purchased": _booking_on_purchased,
     "contact.stock_item_bookings_on_storno": _booking_on_storno,

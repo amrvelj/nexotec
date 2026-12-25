@@ -5,13 +5,15 @@ line-item table, never from live stock data (ADR-041). The margin is the
 one exception, because it is no price (KAN-1327, ADR-NEW-1327): what the car
 cost is Stock's fact, read as it is now each time an editable deal is
 derived, and the margin is Stock's one formula — so the offer and the
-contract show the car page's figure at the same price. A confirmed contract
-is never derived again and keeps its stored figures.
+contract show the car page's figure at the same price. A confirmed contract's
+price is never derived again; its margin follows the cost until «Rechnung
+anfordern» fixes it (KAN-1067, `deal_margin.py`).
 
 KAN-67 (ADR-083): one calculation for an offer and a pending contract —
 `deal` is either; both carry the same input and derived columns.
 """
 
+import datetime as dt
 from decimal import Decimal
 from fractions import Fraction
 
@@ -21,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.errors import NotFoundError
 from app.core.money import to_rappen
 from app.inventory.public import get_stock_item_cost_basis, margin_amount
+from app.sales.models.contract import SalesContract
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
 
@@ -47,17 +50,29 @@ def resolve_discount(discount_type: str | None, discount_value: Decimal | None, 
     return min(resolved, max(base_amount, Decimal(0)))
 
 
-def cost_basis_of(db: Session, *, deal: PricedDeal) -> Decimal | None:
+def _is_on_a_stock_car(deal: PricedDeal) -> bool:
+    """A car of Stock's: the one the deal was priced on, or the pipeline car a
+    manual configuration's contract got when it was signed (KAN-144). A
+    `stock_item_id` on an unsigned manual deal names no car of the deal."""
+
+    if deal.stock_item_id is None:
+        return False
+    return deal.vehicle_source == "stock" or (isinstance(deal, SalesContract) and deal.signed_at is not None)
+
+
+def cost_basis_of(db: Session, *, deal: PricedDeal, booked_until: dt.datetime | None = None) -> Decimal | None:
     """What the deal's car cost, VAT included, as Stock has it now
     (`inventory.public.get_stock_item_cost_basis`). None for a car that is
     not from stock and for one not bought. A stock item that no longer
     resolves (the nightly reference check reports it) keeps the figure the
     deal has, so such a deal can still be edited."""
 
-    if deal.vehicle_source != "stock" or deal.stock_item_id is None:
+    if deal.stock_item_id is None or not _is_on_a_stock_car(deal):
         return None
     try:
-        return get_stock_item_cost_basis(db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id)
+        return get_stock_item_cost_basis(
+            db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id, booked_until=booked_until
+        )
     except NotFoundError:
         return deal.cost_basis
 
@@ -71,12 +86,12 @@ def margin_of(*, gross_price: Decimal | None, cost_basis: Decimal | None) -> Dec
     return margin_amount(price=gross_price, basis=cost_basis)
 
 
-def apply_margin(db: Session, *, deal: PricedDeal) -> None:
+def apply_margin(db: Session, *, deal: PricedDeal, booked_until: dt.datetime | None = None) -> None:
     """Sets the deal's cost basis and margin at the price it has, touching no
-    price. For an open deal only: a confirmed contract keeps its stored
-    figures (ADR-041). Does not flush or commit."""
+    price. Which deals may still take it is `deal_margin.py`'s rule. Does not
+    flush or commit."""
 
-    deal.cost_basis = cost_basis_of(db, deal=deal)
+    deal.cost_basis = cost_basis_of(db, deal=deal, booked_until=booked_until)
     deal.margin = margin_of(gross_price=deal.gross_price, cost_basis=deal.cost_basis)
 
 

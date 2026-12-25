@@ -50,6 +50,10 @@ def apply_vehicle_and_pricing_changes(
     elif changes.get("vehicle_source") == "stock":
         # Path A replaces Path B — a stock car carries no configuration.
         _clear_configuration(deal)
+    if changes.get("vehicle_source") == "manual":
+        # A manual car is none of Stock's: the id of the stock car it replaces would name the
+        # wrong one once the contract is signed (its pipeline car, its cost: KAN-144, KAN-1067).
+        changes["stock_item_id"] = None
     if changes.get("vehicle_source", deal.vehicle_source) == "stock":
         # KAN-1167: a stock car's name is Stock's fact; the snapshot freeze below copies it
         # through inventory.public. A `vehicleLabel` sent for a stock car is ignored, so a

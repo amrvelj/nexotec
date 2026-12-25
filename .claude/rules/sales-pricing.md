@@ -20,7 +20,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx"
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.pricing*"
 ---
-<!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291, ADR-NEW-1327. Moved out of sales.md by KAN-615 (2026-11-13)
+<!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291, ADR-NEW-1327, ADR-NEW-1067. Moved out of sales.md by KAN-615 (2026-11-13)
 for the pricing and document files. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle-sales pricing and VAT (ADR-057, as limited by ADR-212)
@@ -41,8 +41,11 @@ for the pricing and document files. Last verified against main@e3ef324 (2026-12-
   was paid incl. VAT, on the car page, the Stock list, offer, contract and Sales list alike. The formula is Stock's
   `services/margin.py`; Sales calls `inventory.public.get_stock_item_cost_basis` and `margin_amount` (`pricing.py`), never a
   formula of its own. The cost is not frozen with the car: an open deal re-reads it at every build-up and when its contract
-  is made (`apply_margin`); `deal_margin.refresh_deal_margin` does it without an edit. A confirmed contract keeps its figures
-  (ADR-041). No snapshot carries the cost's parts since; an older one's are read by nothing. On screen: «Kostenbasis».
+  is made (`apply_margin`). No snapshot carries the cost's parts since; an older one's are read by nothing. On screen: «Kostenbasis».
+- **A deal's margin follows the car's cost, a confirmed contract's too, until «Rechnung anfordern» fixes it** (KAN-1067;
+  Anto, 15.12.2026; ADR-NEW-1067): `services/deal_margin.py` re-reads the cost on Stock's `purchased`, `storno` and
+  `cost_changed`, never the price, audited, no version bump. `request_invoice` reads it once more under the row lock and
+  sets `margin_fixed_at`; nothing moves it after. The offer of a signed contract stands as signed (ADR-041).
 - **The VAT line is computed on the full gross price, never on `payable`** (ADR-098): the trade-in
   pays part of the price, it does not reduce it (CHF 36,000 with a CHF 10,000 trade-in at 8.1 %
   prints CHF 2,697.50). A tax advisor confirmed it on 2026-11-03 (KAN-436). Generated documents

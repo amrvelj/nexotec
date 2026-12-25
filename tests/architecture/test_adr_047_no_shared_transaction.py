@@ -498,6 +498,7 @@ _READS = {
     "app.inventory.public.stock_item_differs_from_holding",
     "app.inventory.public.stock_item_exists",
     "app.inventory.public.stock_item_prices_moved",
+    "app.inventory.public.stock_item_cost_known",
     "app.inventory.public.stock_item_reference_check",
     "app.inventory.public.stock_item_reservation_exists",
     # KAN-225: the public stock projection's reconciliation against Stock's
@@ -597,6 +598,7 @@ _READS = {
     "app.platform.public.dealer_group_reference_check",
     "app.platform.public.dealership_exists",
     "app.platform.public.dealership_group_of",
+    "app.platform.public.dealership_vat_rate_of",
     "app.platform.public.dealership_outside_group",
     "app.platform.public.dealership_reference_check",
     "app.platform.public.document_link_reference_check",  # KAN-795: a builder, reads nothing itself

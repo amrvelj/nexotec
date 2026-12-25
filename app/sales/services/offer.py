@@ -27,6 +27,7 @@ from app.sales.services import ownership
 from app.sales.services.configuration_reference import publish_held_configurations
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes
+from app.sales.services.deal_margin import refresh_reopened_deal
 from app.sales.services.deal_projection import remove_deal_projection, upsert_deal_projection
 from app.sales.services.numbering import allocate_offer_number
 from app.sales.services.offer_events import offer_envelope
@@ -503,6 +504,7 @@ def reopen_offer(db: Session, *, offer: SalesOffer, group_id: uuid.UUID, actor_i
     # ADR-115: a price the car took while the offer was closed is flagged now
     # (open deals only were flagged by Stock's event meanwhile).
     flag_if_moved_since_freeze(db, deal=offer, reason="sales.offer.reopened")
+    refresh_reopened_deal(db, deal=offer, reason="sales.offer.reopened")  # KAN-1067
 
     record_audit_event(
         db,

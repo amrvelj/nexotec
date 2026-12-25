@@ -20,7 +20,9 @@ must not be able to hold or mutate an inventory object across a context
 boundary. `get_stock_item_cost_basis` and `margin_amount` (KAN-1327,
 ADR-NEW-1327) are the one margin formula: what the car cost as it is now, and
 the margin at a price, so Sales' offer and contract show the car page's
-figure. Private figures (ADR-029). `get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
+figure. Private figures (ADR-029). Sales re-reads the cost when Stock states a
+purchase, its storno or `inventory.stock_item.cost_changed` (KAN-1067).
+`get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
 record (and VIN) a stock item is, so Sales can hand the sold car's plate on.
 `referenced_configuration_ids` (KAN-270) is vehicle's: which of the
 configurations it names a stock item holds, for its daily purge of the
@@ -48,6 +50,7 @@ No mapped class leaves this module (KAN-123 step 3, ADR-162). What Sales',
 Contacts' and Vehicle's nightly reconciliation checks against Stock's
 `stock_item` table is built here (`stock_item_reference_check`,
 `stock_item_exists`, `stock_item_reservation_exists`, `stock_item_prices_moved`,
+`stock_item_cost_known`,
 `stock_item_differs_from_holding`, `purchased_stock_item_check`,
 `held_stock_item_check`, and since KAN-225 the public stock projection's
 `website_listing_exists`, `listed_on_website_check` and
@@ -76,6 +79,7 @@ from app.inventory.services.reconciliation_targets import (
     held_stock_item_check,
     listed_on_website_check,
     purchased_stock_item_check,
+    stock_item_cost_known,
     stock_item_differs_from_holding,
     stock_item_exists,
     stock_item_prices_moved,
@@ -136,6 +140,7 @@ __all__ = [
     "reserve",
     "reserve_for_contract",
     "set_valuation_ref",
+    "stock_item_cost_known",
     "stock_item_differs_from_holding",
     "stock_item_exists",
     "stock_item_grid_schema",

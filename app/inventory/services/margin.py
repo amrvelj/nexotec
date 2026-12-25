@@ -24,6 +24,7 @@ margin on every screen.
 from __future__ import annotations
 
 import dataclasses
+import datetime as dt
 import uuid
 from decimal import Decimal
 from fractions import Fraction
@@ -87,7 +88,9 @@ def margin_at(*, price: Decimal | None, basis: Decimal | None) -> CarMargin:
     return CarMargin(cost_basis=basis, margin=margin, margin_percent=margin_percent_of(margin, price))
 
 
-def _bases(db: Session, items: list[StockItem]) -> dict[uuid.UUID, Decimal | None]:
+def _bases(
+    db: Session, items: list[StockItem], *, booked_until: dt.datetime | None = None
+) -> dict[uuid.UUID, Decimal | None]:
     """Each car's cost basis, by stock item id: one query for the page's landed costs and none when
     no car is bought; one read of the Betrieb's VAT rate, only when a VAT-charging supplier's car is
     among them. The items are one Betrieb's (every caller reads them under the token's tenant)."""
@@ -96,7 +99,9 @@ def _bases(db: Session, items: list[StockItem]) -> dict[uuid.UUID, Decimal | Non
     if not bought:
         return dict.fromkeys((item.id for item in items), None)
     tenant_id = bought[0].tenant_id
-    landed = landed_cost_totals(db, tenant_id=tenant_id, stock_item_ids=[item.id for item in bought])
+    landed = landed_cost_totals(
+        db, tenant_id=tenant_id, stock_item_ids=[item.id for item in bought], booked_until=booked_until
+    )
     vat_rate = betrieb_vat_rate(db, tenant_id) if any(item.supplier_is_vat_registered for item in bought) else None
     return {
         item.id: cost_basis(
@@ -109,12 +114,16 @@ def _bases(db: Session, items: list[StockItem]) -> dict[uuid.UUID, Decimal | Non
     }
 
 
-def get_stock_item_cost_basis(db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID) -> Decimal | None:
+def get_stock_item_cost_basis(
+    db: Session, *, tenant_id: uuid.UUID, stock_item_id: uuid.UUID, booked_until: dt.datetime | None = None
+) -> Decimal | None:
     """The car's cost basis as it is now, for Sales' margin (through `inventory.public`); None while it
-    is not known. A private figure (ADR-029). 404 for a car that is not the Betrieb's."""
+    is not known. With `booked_until`, without the Nebenkosten booked after that moment (KAN-1067:
+    the cost as it stood when an invoice was requested). A private figure (ADR-029). 404 for a car
+    that is not the Betrieb's."""
 
     item = get_stock_item_or_404(db, tenant_id, stock_item_id)
-    return _bases(db, [item])[item.id]
+    return _bases(db, [item], booked_until=booked_until)[item.id]
 
 
 def car_margins(db: Session, items: list[StockItem]) -> dict[uuid.UUID, CarMargin]:
