@@ -24,7 +24,8 @@ const MARGIN_FIGURE_MODULES = ['stock', 'sales'] as const
  * car (told by its purchase date) whose cost basis still arrives withheld — the setting changed
  * since the session was read — draws none either, never «offen» for a figure that exists. The one
  * bought car whose cost basis is truly not known is a VAT-charging supplier's while the Betrieb has
- * no VAT rate (KAN-1327): its purchase price arrives, its cost basis does not, and the rows say «offen».
+ * no VAT rate (KAN-1327): its purchase price arrives, its cost basis does not, and the rows say «offen». A reader of
+ * Bestand «ohne Preise» gets no purchase price, cannot be told the two apart, and sees no row there.
  */
 export function useMarginFiguresShown(
   item: Pick<StockItemRead, 'purchaseDate' | 'purchasePrice' | 'costBasis' | 'supplierIsVatRegistered'>,

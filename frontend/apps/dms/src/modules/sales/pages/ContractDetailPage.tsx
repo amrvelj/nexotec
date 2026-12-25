@@ -185,6 +185,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     } catch (err) {
       setEditError(editRefusalMessage(err))
       void contractQuery.refetch()
+      // KAN-1329: the picked text left the Betrieb's list; the contract's version, and with it the
+      // texts' key, has not moved.
+      if (err instanceof ApiError && err.details?.reason === 'contract_text_unknown') void termsQuery.refetch()
       throw err
     }
   }
@@ -344,6 +347,14 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   // only its buyer can still be picked, when it has none (KAN-315).
   const pricedWithoutInputs = contract.vehicleSnapshotFrozenAt == null && contract.grossPrice != null
   const isSaving = pricingUnsaved || leasingUnsaved || saves.pending > 0
+  // KAN-1328 — signing and printing both wait for a held figure and for a save on its way.
+  const editPendingReason = !isPending
+    ? undefined
+    : pricingHeld || leasingHeld
+      ? t('offerWorkspace.continueDisabled.heldFigure')
+      : isSaving
+        ? t('contractDetail.actions.confirmDisabledReasonSaving')
+        : undefined
   // KAN-1329 — the server refuses to sign a contract one of whose texts cannot print.
   const termsBlocked = isPending && contractTermsBlocked(termsQuery.data)
   const confirmDisabledReason = !isPending
@@ -356,10 +367,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
-          : pricingHeld || leasingHeld
-            ? t('offerWorkspace.continueDisabled.heldFigure')
-          : isSaving
-            ? t('contractDetail.actions.confirmDisabledReasonSaving')
+          : editPendingReason !== undefined
+            ? editPendingReason
             : termsBlocked
               ? t('contractDetail.terms.confirmBlocked')
               : undefined
@@ -648,6 +657,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
         ownerId={id}
         contractCancelled={contract.status === 'cancelled'}
         contractTextsBlocked={termsBlocked}
+        editPendingReason={editPendingReason}
       />
       <SalesVersionsSection ownerType="contract" ownerId={id} current={contract} currentTerms={termsQuery.data?.terms} />
 

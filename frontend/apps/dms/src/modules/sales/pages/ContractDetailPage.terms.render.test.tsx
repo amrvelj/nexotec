@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest } from '../../../test/fakeBackend'
 import type { SalesContractRead, SalesContractTermRead } from '../../../api/types'
+import { openCancelDialog } from '../test/cancelContract'
 import { ContractDetailPage } from './ContractDetailPage'
 
 // KAN-1329 slice B (Anto, 2026-12-22, option A): while a contract is pending the seller picks one
@@ -218,15 +219,44 @@ describe('ContractDetailPage — the contract texts (KAN-1329)', () => {
     expect(await within(region).findByText(i18n.t('contractDetail.terms.noValue'))).toBeTruthy()
   })
 
-  it('says a refused pick in the UI language', async () => {
+  it('says a refused pick in the UI language, and reads the list again without the line that left it', async () => {
     const user = userEvent.setup()
-    install(PENDING, () => [WARRANTY], () =>
-      status(422, { error: { message: 'english', details: { reason: 'contract_text_unknown', slot: 'warranty', code: 'w.12' } } }),
-    )
+    let deleted = false
+    install(PENDING, () => [deleted ? { ...WARRANTY, choices: WARRANTY.choices.slice(0, 1) } : WARRANTY], () => {
+      deleted = true
+      return status(422, { error: { message: 'english', details: { reason: 'contract_text_unknown', slot: 'warranty', code: 'w.12' } } })
+    })
     const region = await openSection()
     await user.click(await within(region).findByRole('textbox', { name: 'Garantie' }))
     await user.click(await screen.findByRole('option', { name: '12 Monate Garantie' }))
     expect(await screen.findByText(i18n.t('apiRefusal.reasons.contract_text_unknown'))).toBeTruthy()
+    await waitFor(() => expect(screen.queryByRole('option', { name: '12 Monate Garantie', hidden: true })).toBeNull())
+  })
+
+  it('a contract cancelled before it was signed shows no texts, never as the words it was signed with', async () => {
+    const user = userEvent.setup()
+    let contract = { ...PENDING, signedAt: null } as SalesContractRead
+    const backend = installFakeBackend([
+      {
+        method: 'POST',
+        match: /^\/sales\/contracts\/k1\/cancel$/,
+        handler: () => (contract = { ...contract, status: 'cancelled', version: 5 } as SalesContractRead),
+      },
+      { match: /^\/sales\/contracts\/k1$/, handler: () => contract },
+      { match: /^\/sales\/contracts\/k1\/terms$/, handler: () => ({ contractId: 'k1', terms: [WARRANTY, PAYMENT, RETENTION] }) },
+      { match: /^\/sales\/contracts\/k1\/documents$/, handler: () => ({ items: [], nextCursor: null }) },
+      { match: /^\/sales\/contracts\/k1\/versions$/, handler: () => ({ items: [] }) },
+    ])
+    const region = await openSection()
+    await within(region).findByTestId('contract-term-warranty')
+
+    const dialog = await openCancelDialog(user)
+    await user.type(within(dialog).getByRole('textbox'), 'Kunde verzichtet')
+    await user.click(within(dialog).getByRole('button', { name: i18n.t('contractDetail.cancelDialog.submit') }))
+    await waitFor(() => expect(backend.callsTo(/\/cancel$/, 'POST')).toHaveLength(1))
+
+    await waitFor(() => expect(screen.queryByRole('region', { name: i18n.t('contractDetail.terms.title') })).toBeNull())
+    expect(screen.queryByText(i18n.t('contractDetail.terms.signedHint'))).toBeNull()
   })
 
   it('shows the signed words read-only, and nothing on a contract signed before the texts', async () => {

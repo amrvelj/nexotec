@@ -488,7 +488,7 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   by the one formula (KAN-1327), and of signed contracts that have none (KAN-1067); a confirmed
   contract keeps the figure it has (fixed at its signature by migration `7d3b9e1f4a60`). Run it right after
   the switch-over with `--signed-before <when the old instance stopped>`, before the new outbox worker
-  starts: a contract the old instance confirmed after the migration keeps its figure only then.
+  starts: a contract the old instance confirmed after the migration keeps its figure only then. Staging runs it at every start, without the option.
 - `scripts/backfill_inventory_sales_contract_projection.py` — fills Stock's contract projection
   (ADR-145); run it once the old worker has stopped.
 - `scripts/backfill_sales_stock_item_labels.py` — the stock number on deals written before it.
@@ -522,7 +522,9 @@ ships it (moved here from the rule files by KAN-615; the script's docstring is t
   the demo provider, `scripts/seed_demo_provider_code_map.py` after it.
 - `scripts/continue_contract_and_stock_number_ranges.py` — each Betrieb's contract and stock number ranges
   take over the sequence their modules numbered with before (KAN-1335), so the Number ranges screen shows
-  the true last number before the next record does. Staging runs it at every start.
+  the true last number before the next record does. Run it with `--commit` after the deploy and before the
+  new worker starts: until then the nightly reconciliation reports every existing contract and stock item of
+  a Betrieb that has numbered nothing since. Staging runs it at every start.
 - `scripts/restate_module_entitlements.py --module aftersales` — restates
   `platform.module_entitlement.granted` for every Betrieb that holds Aftersales, so a consumer that
   arrived after a Betrieb got the module still acts on it: the planner's starting sets (KAN-808,

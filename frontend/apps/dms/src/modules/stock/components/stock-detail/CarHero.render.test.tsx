@@ -320,7 +320,7 @@ describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
     renderHero(FIGURES, { readableModules: without(...modules) })
     const { basis, margin } = await rows()
     expect(basis).toHaveTextContent("KostenbasisCHF 27'500.00")
-    expect(margin).toHaveTextContent(/^MargeCHF 21'436\.17$/)
+    expect(margin).toHaveTextContent(/^MargeCHF 25'400\.00$/)
   })
 
   it('a reader of Bestand and Verkauf «ohne Preise» sees neither row nor the footnote, on a car not bought or bought', async () => {

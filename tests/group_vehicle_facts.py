@@ -56,8 +56,8 @@ def _workshop_order_given_its_vin(db: Session, garage: Dealership) -> Fact:
     _configuration_id, order_id = _service_order_takes(db, garage)
     order = db.get(ServiceOrder, order_id)
     order = vin_arrival.enter_vin(
-        db, tenant_id=garage.id, order_id=order.id, expected_version=order.version, vin=unique_vin(),
-        actor_id=uuid.uuid4(),
+        db, tenant_id=garage.id, group_id=garage.dealer_group_id, order_id=order.id,
+        expected_version=order.version, vin=unique_vin(), actor_id=uuid.uuid4(),
     )
     return Fact("aftersales.service_order.vehicle_identified", order.id, order.vehicle_id)
 

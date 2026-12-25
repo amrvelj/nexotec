@@ -294,7 +294,7 @@ def test_a_reader_of_bestand_and_verkauf_ohne_preise_gets_neither_figure(client,
     for module in ("stock", "sales"):  # one alone: both figures stay
         stored = _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=False)
         assert stored.status_code == 200, stored.text
-        assert _read(client, reader, item_id)["margin"] == "4625.34", module
+        assert _read(client, reader, item_id)["margin"] == "5000.00", module
         _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=True)
 
     for module in ("stock", "sales"):
@@ -309,7 +309,7 @@ def test_a_reader_of_bestand_and_verkauf_ohne_preise_gets_neither_figure(client,
     # Verkauf «ohne Preise» alone keeps Bestand's own purchase price and the margin's figures.
     _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=True)
     body = client.get(f"/v1/inventory/stock-items/{item_id}", headers=reader).json()
-    assert body["purchasePrice"] == "20000.00" and body["costBasis"] == "18501.39"
+    assert body["purchasePrice"] == "20000.00" and body["costBasis"] == "20000.00"
     # The manager always sees them.
     assert _read(client, manager, item_id)["costBasis"] == "20000.00"
 

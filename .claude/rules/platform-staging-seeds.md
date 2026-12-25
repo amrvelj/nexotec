@@ -28,5 +28,5 @@ KAN-1164/KAN-1275 (2026-12-21), its budget being full. Last verified against mai
   a Betrieb is the test one and trading.
 - Staging's start command runs `alembic upgrade heads`, then `scripts/staging_start.py`, which runs the start-up
   scripts (`continue_contract_and_stock_number_ranges --commit`, `seed_staging_demo`, `retire_staging_shared_demo_user --commit`, `seed_test_betrieb`,
-  `backfill_group_vehicle --commit` (KAN-1339), `check_stored_objects`) in one interpreter, each by its path as `__main__`; a failing one never stops the next or
+  `backfill_open_deal_margins --commit` (KAN-1327), `backfill_group_vehicle --commit` (KAN-1339), `check_stored_objects`) in one interpreter, each by its path as `__main__`; a failing one never stops the next or
   uvicorn (ADR-368, KAN-1119).

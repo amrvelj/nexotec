@@ -273,7 +273,7 @@ def _passages(name: str) -> list[str]:
     ("vehicle-configurator-hosts.md", "`ConfigurationPaidExtras`", "vehicle-configurator-paid-extras.md"),
     ("ui-grid.md", "**The toolbar line**", "ui-grid-toolbar.md"),
     ("sales.md", "The contract's own lifecycle", "sales-contracts.md"),
-    ("tests.md", "`DISABLE TRIGGER`", "tests-architecture.md"),
+    ("tests.md", "append_only_support.past_the_refusal", "tests-architecture.md"),
 ])
 def test_the_file_a_ruling_left_names_its_new_home(source: str, topic: str, moved_to: str) -> None:
     """In the passage the ruling left, not somewhere else in the file."""

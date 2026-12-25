@@ -65,6 +65,7 @@ from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
 from app.vehicle.services.group_vehicle import note_betrieb_knows
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
+from app.vehicle.services.plate import lock_plate
 from app.vehicle.services.vehicle_mdm import (
     get_vehicle_mdm_by_chassis_number,
     get_vehicle_mdm_by_vin,
@@ -78,7 +79,12 @@ from app.vehicle.services.vin_resolution import (
     resolve_vehicle_mdm_by_chassis_number,
     resolve_vehicle_mdm_by_vin,
 )
-from app.vehicle.services.workshop_plate import PlateAnswer, check_workshop_plate, record_workshop_plate
+from app.vehicle.services.workshop_plate import (
+    PlateAnswer,
+    check_workshop_plate,
+    record_workshop_plate,
+    typed_kontrollschild,
+)
 
 HOST = "service order"
 
@@ -221,6 +227,11 @@ def assign_vin_to_record_configuration(
     with own_session(db) as own:
         config = _locked(own, tenant_id=tenant_id, configuration_id=configuration_id)
         _refuse(config, value)  # judged again: the row may have moved while the lock was let go
+        typed = typed_kontrollschild(config.licence_plate)
+        if typed is not None:
+            # The register's order: the plate, then the group's row of the car that `_link` writes.
+            # The other way round deadlocks with `record_plate` on the same car and plate.
+            lock_plate(own, group_id=group_id, canton=typed[0], plate=typed[1])
         before = {"vin": config.vin, "vehicleId": str(config.vehicle_id) if config.vehicle_id else None}
         config.vin = value
         _link(own, config, resolved)

@@ -41,6 +41,7 @@ def test_the_runner_runs_the_scripts_in_their_order_with_their_arguments():
         Step("seed_staging_demo.py"),
         Step("retire_staging_shared_demo_user.py", ("--commit",)),
         Step("seed_test_betrieb.py"),
+        Step("backfill_open_deal_margins.py", ("--commit",)),
         Step("backfill_group_vehicle.py", ("--commit",)),
         Step("check_stored_objects.py"),
     )

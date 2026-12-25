@@ -6,10 +6,13 @@ the group at a time — and a plate on another car is a question asked before an
 from __future__ import annotations
 
 import datetime as dt
+import os
+import threading
 import uuid
 
 import pytest
 from sqlalchemy import func, select
+from sqlalchemy.orm import sessionmaker
 
 from app.core.audit_model import AuditEvent
 from app.core.errors import ConflictError, UnprocessableEntityError
@@ -19,12 +22,19 @@ from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import PlateSource, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.public import PlateAnswer, PlateVersionRef
+from app.vehicle.services import plate as plate_service
 from app.vehicle.services import vehicle_mdm as vehicle_mdm_service
 from app.vehicle.services.plate import swiss_today
 from app.vehicle.services.workshop_plate import typed_kontrollschild
 from tests.cross_context.test_configurator_hosts import _dealership, _record_configuration
 from tests.plate_support import seed_plate
 from tests.postgres_only import NEEDS_ITS_OWN_CONNECTION
+from tests.race_support import (
+    LOCK_WAIT_SECONDS,
+    hold_until_released,
+    wait_until_a_backend_waits_on_a_lock,
+    wait_until_paused,
+)
 from tests.vin_support import unique_vin
 
 pytestmark = NEEDS_ITS_OWN_CONNECTION
@@ -234,3 +244,68 @@ def test_an_assignment_that_ended_is_nobodys_question(db_session, dealership):
     assigned = _assign(db_session, dealership)
 
     assert len(_plates(db_session, assigned.vehicle_id)) == 1
+
+
+@pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="advisory locks are Postgres-only")
+def test_the_vin_and_a_recording_of_the_same_plate_on_the_same_car_never_deadlock(
+    db_session, engine, dealership, monkeypatch
+):
+    """The register takes the plate's lock, then writes the group's row of the car (KAN-1339); the VIN
+    entered at the desk takes them in the same order. The recording pauses between the two while the
+    VIN starts: the VIN waits for the plate and then finds it recorded, neither is aborted."""
+
+    car = db_session.get(VehicleMdm, _car(db_session))
+    vin, car_id, group_id, tenant_id = car.vin, car.id, dealership.dealer_group_id, dealership.id
+    config_id = _record_configuration(db_session, tenant_id, plate="zh 942.001").id
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    inside, release = threading.Event(), threading.Event()
+    errors: list[Exception] = []
+    real_note = plate_service.note_group_knows
+
+    def pausing_note(db, **kwargs):
+        if threading.current_thread().name == "register" and not inside.is_set():
+            inside.set()
+            hold_until_released(release)
+        return real_note(db, **kwargs)
+
+    monkeypatch.setattr(plate_service, "note_group_knows", pausing_note)
+
+    def run(work):
+        with factory() as session:
+            try:
+                work(session)
+                session.commit()
+            except Exception as exc:  # noqa: BLE001 - told by the assertion below
+                session.rollback()
+                errors.append(exc)
+
+    def register(session):
+        plate_service.record_plate(
+            session, vehicle_id=car_id, group_id=group_id, recording_tenant_id=tenant_id, actor_id=None,
+            plate=PLATE, canton="ZH", valid_from=swiss_today(),
+        )
+
+    def desk(session):
+        public.assign_vin_to_record_configuration(
+            session, tenant_id=tenant_id, group_id=group_id, configuration_id=config_id, vin=vin,
+            actor_id=uuid.uuid4(), plate_answer=None,
+        )
+
+    first = threading.Thread(target=run, args=(register,), name="register")
+    second = threading.Thread(target=run, args=(desk,), name="desk")
+    first.start()
+    try:
+        wait_until_paused(inside, first, errors, "the recording never reached the group's row")
+        second.start()
+        wait_until_a_backend_waits_on_a_lock(engine, "the VIN never waited for the plate's lock")
+    finally:
+        release.set()
+        first.join(timeout=LOCK_WAIT_SECONDS)
+        if second.ident is not None:
+            second.join(timeout=LOCK_WAIT_SECONDS)
+    assert not first.is_alive() and not second.is_alive()
+
+    assert errors == []
+    db_session.expire_all()
+    assert db_session.get(VehicleConfiguration, config_id).vehicle_id == car_id
+    assert len(_plates(db_session, car_id)) == 1

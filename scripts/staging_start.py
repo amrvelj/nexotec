@@ -45,6 +45,7 @@ class Step:
 # KAN-1335's take-over of the old contract and stock counters comes first, before a seed or the
 # reconciliation meets a range that stands behind its records; it does nothing once it has run, and
 # goes when the old counters do.
+# KAN-1327, KAN-1067: the open deals nobody edits get the one margin, once the seeds have written theirs.
 # KAN-1339: staging runs no worker, so the cars each dealer group's list shows are filled here, once
 # the seeds have written theirs.
 STEPS: tuple[Step, ...] = (
@@ -52,6 +53,7 @@ STEPS: tuple[Step, ...] = (
     Step("seed_staging_demo.py"),
     Step("retire_staging_shared_demo_user.py", ("--commit",)),
     Step("seed_test_betrieb.py"),
+    Step("backfill_open_deal_margins.py", ("--commit",)),
     Step("backfill_group_vehicle.py", ("--commit",)),
     Step("check_stored_objects.py"),
 )

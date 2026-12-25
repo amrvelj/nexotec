@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { api, ApiError } from '../../../../api/client'
 import type { SalesContractRead, SalesContractTermRead, SalesContractTermsRead } from '../../../../api/types'
 
@@ -10,13 +10,16 @@ export const CHOICE_FIELD: Partial<Record<SalesContractTermRead['slot'], string>
 
 /** The texts of one contract, read again whenever the contract changes (its version is in the key:
  * a new buyer brings another language, a signing the frozen words). A contract cancelled before it
- * was signed has none, so none are asked for. */
+ * was signed has none, so none are asked for and the ones it showed while pending go. */
 export function useContractTerms(contractId: string, contract: SalesContractRead | undefined): UseQueryResult<SalesContractTermsRead> {
+  const hasTerms = contract !== undefined && (contract.status === 'pending' || contract.signedAt != null)
   return useQuery({
     queryKey: ['sales-contract-terms', contractId, contract?.version],
     queryFn: () => api.get<SalesContractTermsRead>(`/sales/contracts/${contractId}/terms`),
-    enabled: contract !== undefined && (contract.status === 'pending' || contract.signedAt != null),
-    placeholderData: keepPreviousData,
+    enabled: hasTerms,
+    // The same contract's texts stay while its next version loads, never another contract's.
+    placeholderData: (previous, previousQuery) =>
+      hasTerms && previousQuery?.queryKey[1] === contractId ? previous : undefined,
   })
 }
 

@@ -533,10 +533,33 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     expect(await screen.findByText(i18n.t('common.notAbove', { limit: "CHF 18'000.00" }))).toBeInTheDocument()
     const confirmButton = screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })
     expect(confirmButton).toBeDisabled()
+    // The paper the buyer signs would leave the figure out: the print is held too, and says why.
+    expect(screen.getByRole('button', { name: i18n.t('salesDocuments.generate') })).toBeDisabled()
+    expect(screen.getAllByText(i18n.t('offerWorkspace.continueDisabled.heldFigure'))).toHaveLength(1)
     await user.hover(confirmButton.parentElement as HTMLElement)
-    expect(await screen.findByText(i18n.t('offerWorkspace.continueDisabled.heldFigure'))).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText(i18n.t('offerWorkspace.continueDisabled.heldFigure'))).toHaveLength(2))
     await new Promise((resolve) => setTimeout(resolve, 700))
     expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'PATCH')).toHaveLength(0)
+  })
+
+  it('a discount typed just before «Dokument erzeugen» is saved before the print is offered (KAN-1328)', async () => {
+    const saved = { ...PRICED, discountType: 'amount', discountValue: '1000.00', grossPrice: '17000.00', version: PRICED.version + 1 }
+    const backend = installFakeBackend([
+      { method: 'PATCH', match: /^\/sales\/contracts\/k1$/, handler: () => saved },
+      ...baseRoutes(() => ({ ...PRICED, discountType: 'amount' })),
+    ])
+    renderPage()
+
+    const generate = await screen.findByRole('button', { name: i18n.t('salesDocuments.generate') })
+    const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    await waitFor(() => expect(generate).toBeEnabled())
+    fireEvent.change(discount, { target: { value: '1000' } })
+    await waitFor(() => expect(generate).toBeDisabled())
+    expect(screen.getByText(i18n.t('contractDetail.actions.confirmDisabledReasonSaving'))).toBeInTheDocument()
+    expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'PATCH')).toHaveLength(0)
+
+    await waitFor(() => expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'PATCH')).toHaveLength(1), { timeout: 2000 })
+    await waitFor(() => expect(generate).toBeEnabled())
   })
 
   it('a trade-in save still on its way holds Confirm until it lands (KAN-289)', async () => {

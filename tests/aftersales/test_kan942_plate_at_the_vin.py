@@ -11,7 +11,12 @@ import uuid
 import pytest
 from sqlalchemy import select, update
 
-from app.aftersales.consumers import PLATE_CONSUMERS, handle_plate_fact_message
+from app.aftersales.consumers import (
+    PLATE_CONSUMERS,
+    VEHICLE_MERGED_CONSUMER,
+    handle_plate_fact_message,
+    handle_vehicle_merged_message,
+)
 from app.aftersales.models.service_order import ServiceOrder
 from app.aftersales.models.service_stay import ServiceStay
 from app.aftersales.services import vin_arrival
@@ -20,6 +25,7 @@ from app.core.consumer import consume_once
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
+from app.vehicle.services.merge import MERGED_EVENT, merge_vehicles
 from app.vehicle.services.plate import end_plate, swiss_today
 from tests.aftersales.service_order_support import (
     create_order,
@@ -272,6 +278,42 @@ def test_the_registers_fact_renames_orders_and_stays_once_without_a_version(clie
     db_session.commit()
     _deliver_plate_facts(db_session)
     assert _read(client, betrieb, order)["vehicleLabel"] == order["vehicleVin"]
+
+
+@pytest.mark.parametrize("one_on_the_duplicate", [False, True])
+def test_a_merge_that_brings_the_plate_renames_the_rows_already_on_the_survivor(
+    client, db_session, betrieb, one_on_the_duplicate
+):
+    """The merge moves the duplicate's plate and states no plate fact: the order and the running stay
+    already on the survivor take their name from the merge's own fact, whether or not another order
+    moves with it, and the plate finds them that day, not after the nightly refresh."""
+
+    order = _with_record(client, db_session, betrieb)
+    order = _ok(_post(client, betrieb, order, "arrival", mileage=42_000), 201)
+    survivor_id = uuid.UUID(order["vehicleId"])
+    if one_on_the_duplicate:
+        other = _with_record(client, db_session, betrieb)
+        duplicate_id = uuid.UUID(other["vehicleId"])
+    else:
+        duplicate_id = make_vehicle(db_session)
+    seed_plate(db_session, vehicle_id=duplicate_id, group_id=betrieb.group_id, plate=PLATE)
+
+    merge_vehicles(db_session, survivor_id=survivor_id, duplicate_id=duplicate_id, actor_id=uuid.uuid4())
+    db_session.commit()
+    message = db_session.scalars(
+        select(OutboxMessage).where(OutboxMessage.event_type == MERGED_EVENT, OutboxMessage.aggregate_id == duplicate_id)
+    ).one()
+    consume_once(
+        db_session, message=message, consumer_name=VEHICLE_MERGED_CONSUMER, handler=handle_vehicle_merged_message
+    )
+    db_session.commit()
+    db_session.expire_all()
+
+    after = _read(client, betrieb, order)
+    assert (after["vehicleLabel"], after["version"]) == (f"{PLATE} · {order['vehicleVin']}", order["version"])
+    assert db_session.get(ServiceStay, uuid.UUID(order["stay"]["id"])).vehicle_label == after["vehicleLabel"]
+    found = _ok(client.get("/v1/service-orders", params={"q": "ZH942001"}, headers=headers(betrieb)))["items"]
+    assert len(found) == (2 if one_on_the_duplicate else 1)
 
 
 def test_another_groups_plate_never_names_the_car(client, db_session, betrieb):

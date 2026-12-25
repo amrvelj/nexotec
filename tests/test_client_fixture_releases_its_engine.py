@@ -42,6 +42,7 @@ from sqlalchemy.orm import Session
 
 from tests.conftest import _create_all, _make_engine, client_on, release_engine
 from tests.demo_models import DemoWidget
+from tests.race_support import LOCK_WAIT_SECONDS, hold_until_released, wait_until_paused
 
 
 def _collected(ref: weakref.ref, seconds: float = 2.0, passes: int = 10, took: list[float] | None = None) -> bool:
@@ -234,12 +235,12 @@ def _hold_until(let_go: threading.Event, box: list[object]) -> threading.Thread:
     def hold() -> None:
         still_mine = box.pop()
         has_it.set()
-        let_go.wait(30)
+        hold_until_released(let_go)
         del still_mine
 
     thread = threading.Thread(target=hold, name="kan-1291 holder", daemon=True)
     thread.start()
-    assert has_it.wait(30)
+    wait_until_paused(has_it, thread, [], "the holder never took the object")
     return thread
 
 
@@ -260,7 +261,7 @@ def test_the_wait_outlasts_one_slow_collection(light_heap, monkeypatch):
         if len(passes) == 1:
             time.sleep(0.1)
             let_go.set()
-            thread.join(30)
+            thread.join(timeout=LOCK_WAIT_SECONDS)
 
     monkeypatch.setattr(gc, "collect", slow_first_pass)
 
@@ -308,7 +309,7 @@ def test_a_running_thread_that_holds_the_object_is_named(light_heap):
         [chain] = [c for c in _holders(seen()) if "in thread" in c]
     finally:
         let_go.set()
-        thread.join(30)
+        thread.join(timeout=LOCK_WAIT_SECONDS)
 
     assert "local 'still_mine' of frame _hold_until.<locals>.hold" in chain
     assert chain.endswith("in thread 'kan-1291 holder'")

@@ -186,7 +186,9 @@ def repoint_orders_on_vehicle_merge(
 ) -> list[uuid.UUID]:
     """Move every order naming the merged record onto the record the car lives
     on now (a merge delivered after a later one lands on the live record), with
-    that record's label. Returns the ids moved."""
+    that record's label. The merge moves the duplicate's Kontrollschild too and states
+    no plate fact, so the rows already on that record take their name again (KAN-942).
+    Returns the ids moved."""
 
     live_id = resolve_merged_vehicle_id(db, survivor_vehicle_id)
     if live_id == duplicate_vehicle_id:
@@ -201,6 +203,7 @@ def repoint_orders_on_vehicle_merge(
         )
     )
     if not orders:
+        _rename_rows_of_car(db, live_id)
         return []
     now = utcnow()
     before_by_order = {order.id: snapshot(order) for order in orders}
@@ -216,6 +219,7 @@ def repoint_orders_on_vehicle_merge(
             reason=f"vehicle {duplicate_vehicle_id} merged into {live_id}",
         )
     db.flush()
+    _rename_rows_of_car(db, live_id)
     return [order.id for order in orders]
 
 
@@ -289,7 +293,10 @@ def rename_cars_on_plate_fact(db: Session, message: OutboxMessage) -> int:
     A label refresh: no version, no history; a current name is left alone. In id order, the orders
     before the stays. Returns the rows renamed."""
 
-    vehicle_id = uuid.UUID((message.payload or {})["vehicleId"])
+    return _rename_rows_of_car(db, uuid.UUID((message.payload or {})["vehicleId"]))
+
+
+def _rename_rows_of_car(db: Session, vehicle_id: uuid.UUID) -> int:
     now = utcnow()
     renamed = 0
     orders = list(

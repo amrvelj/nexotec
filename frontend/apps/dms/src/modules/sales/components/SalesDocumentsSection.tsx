@@ -32,6 +32,10 @@ export interface SalesDocumentsSectionProps {
    * server refuses the document as it refuses the signing, so «Dokument
    * erzeugen» is disabled with the same reason (ADR-061). */
   contractTextsBlocked?: boolean
+  /** KAN-1328 — why a pending contract's own edits hold the print back: a figure
+   * a field holds and will not save, or a save still on its way. The paper the
+   * buyer signs says what the screen says, as in the offer workspace (KAN-327). */
+  editPendingReason?: string
 }
 
 /**
@@ -65,6 +69,7 @@ export function SalesDocumentsSection({
   offerCancelled = false,
   contractCancelled = false,
   contractTextsBlocked = false,
+  editPendingReason,
 }: SalesDocumentsSectionProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -86,10 +91,12 @@ export function SalesDocumentsSection({
   const blockedByCancellation = ownerType === 'offer' && offerCancelled && !blockedByContract
   const blockedByContractCancellation = ownerType === 'contract' && contractCancelled
   const blockedByTexts = ownerType === 'contract' && contractTextsBlocked && !blockedByContractCancellation
+  const blockedByEdit = ownerType === 'contract' && editPendingReason !== undefined && !blockedByContractCancellation
   // The deal refuses a new document — an offer's live contract, a cancellation
-  // of either, or a contract text that cannot print — and the section says
-  // which beneath the button (ADR-061).
-  const documentRefused = blockedByContract || blockedByCancellation || blockedByContractCancellation || blockedByTexts
+  // of either, a contract text that cannot print, or a contract's figure that is
+  // not saved — and the section says which beneath the button (ADR-061).
+  const documentRefused =
+    blockedByContract || blockedByCancellation || blockedByContractCancellation || blockedByTexts || blockedByEdit
 
   const basePath = ownerType === 'offer' ? `/sales/offers/${ownerId}` : `/sales/contracts/${ownerId}`
 
@@ -264,6 +271,11 @@ export function SalesDocumentsSection({
       {blockedByContractCancellation && (
         <Text size="sm" c="dimmed">
           {t('salesDocuments.contractCancelled')}
+        </Text>
+      )}
+      {blockedByEdit && (
+        <Text size="sm" c="dimmed">
+          {editPendingReason}
         </Text>
       )}
       {blockedByTexts && (
