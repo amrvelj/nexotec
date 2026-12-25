@@ -8,6 +8,7 @@
     "orderNumber": "Ordre",
     "vehicleAndContact": "Véhicule · donneur d'ordre",
     "vehicle": "Véhicule",
+    "vehicleVin": "VIN",
     "contact": "Donneur d'ordre",
     "state": "Statut de l'ordre",
     "orderDate": "Date de l'ordre",
@@ -93,5 +94,15 @@
   "carStillHere": "véhicule encore chez nous",
   "vinMissing": {
     "badge": "VIN manquant"
+  },
+  "plateQuestion": {
+    "label": "S'agit-il de ce véhicule ?",
+    "missing": "Choisissez une réponse.",
+    "known": "Oui, ce véhicule",
+    "knownNamed": "Oui, {{vehicle}}",
+    "knownHint": "L'ordre reprend le véhicule connu avec le VIN {{vin}}.",
+    "new": "Non, nouveau véhicule",
+    "newHint": "La plaque appartient désormais au nouveau véhicule, l'autre la perd.",
+    "wechselschildHint": "Nouveau véhicule. La plaque reste sur les deux, deux véhicules au plus."
   }
 }

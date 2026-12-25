@@ -541,6 +541,49 @@ def _workshop_orders_on_vehicle_merged(db_session, engine, monkeypatch):
     return message, on_survivor
 
 
+def _workshop_cars_on_plate_fact(ended: bool):
+    """KAN-942 — a plate recorded on, or ended for, a workshop order's car, from the real producer: the
+    order takes the car's name by its plate, once."""
+
+    def produce(db_session, engine, monkeypatch):
+        import datetime as dt_
+
+        from app.aftersales.models.service_order import ServiceOrder
+        from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, end_plate, swiss_today
+        from app.vehicle.services.vehicle_mdm import create_vehicle_mdm
+        from tests.aftersales.service_order_support import insert_order
+        from tests.cross_context.test_configurator_hosts import _dealership as _hosts_dealership
+        from tests.plate_support import seed_plate
+
+        dealership = _hosts_dealership(db_session)
+        vin = "WVWZZZ1KZAW942001"
+        car = create_vehicle_mdm(db_session, vin=vin, catalogue_variant_id=None)
+        db_session.commit()
+        insert_order(db_session, tenant_id=dealership.id, contact_id=uuid.uuid4(), vehicle_id=car.id)
+        plate = seed_plate(
+            db_session, vehicle_id=car.id, group_id=dealership.dealer_group_id, plate="ZH 942001"
+        )
+        name = f"ZH 942001 · {vin}"
+        if ended:
+            end_plate(
+                db_session, row=plate, expected_version=plate.version, actor_id=None, tenant_id=dealership.id,
+                valid_to=swiss_today() - dt_.timedelta(days=1),
+            )
+            db_session.commit()
+            name = vin
+        message = _message(db_session, PLATE_ENDED_EVENT if ended else PLATE_RECORDED_EVENT, plate.id)
+
+        def named(db: Session) -> int:
+            return db.scalar(
+                select(func.count()).select_from(ServiceOrder)
+                .where(ServiceOrder.vehicle_id == car.id, ServiceOrder.vehicle_label == name)
+            )
+
+        return message, named
+
+    return produce
+
+
 def _odometer_from_service_visit(db_session, engine, monkeypatch):
     """KAN-813 — «Fahrzeug ist da», from the real producer: vehicle records the
     mileage as a reading with the source «service visit», once."""
@@ -1312,7 +1355,8 @@ def _vin_entered(db_session, *, arrive: bool):
         )
         db_session.refresh(order)
     order = vin_arrival.enter_vin(
-        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        db_session, tenant_id=order.tenant_id, group_id=dealership.dealer_group_id, order_id=order.id,
+        expected_version=order.version,
         vin="WVWZZZ1KZAW862301", actor_id=uuid.uuid4(),
     )
     return configuration_id, order, stay
@@ -1364,7 +1408,8 @@ def _order_bookings_on_vehicle_identified(db_session, engine, monkeypatch):
     order = db_session.get(ServiceOrder, order_id)
     booked(configuration_id, order)
     order = vin_arrival.enter_vin(
-        db_session, tenant_id=order.tenant_id, order_id=order.id, expected_version=order.version,
+        db_session, tenant_id=order.tenant_id, group_id=dealership.dealer_group_id, order_id=order.id,
+        expected_version=order.version,
         vin="WVWZZZ1KZAW862302", actor_id=uuid.uuid4(),
     )
 
@@ -1853,6 +1898,8 @@ _FIXTURES: dict[str, Fixture] = {
     "parts.contact_merged": _parts_suppliers_on_contact_merged,
     "valuation.contact_merged": _valuations_on_contact_merged,
     "aftersales.vehicle_merged": _workshop_orders_on_vehicle_merged,
+    "aftersales.car_names_on_plate_recorded": _workshop_cars_on_plate_fact(ended=False),
+    "aftersales.car_names_on_plate_ended": _workshop_cars_on_plate_fact(ended=True),
     "aftersales.order_bookings_on_booked": _order_booking_fact("planning.booking.booked", "booked", 1),
     "aftersales.order_bookings_on_moved": _order_booking_fact("planning.booking.moved", "booked", 2),
     "aftersales.order_bookings_on_released": _order_booking_fact("planning.booking.released", "released", 3),

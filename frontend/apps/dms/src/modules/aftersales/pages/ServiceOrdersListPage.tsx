@@ -171,6 +171,13 @@ export function ServiceOrdersListPage() {
         // ordering party read «Lau…».
         meta: { secondary: (row) => row.contact.label, fitChars: VEHICLE_AND_PARTY_CHARS },
       },
+      // KAN-942: the car is named by its plate; its VIN beside it, one click away.
+      {
+        id: 'vehicleVin',
+        header: t('serviceOrders.columns.vehicleVin'),
+        cell: ({ row }) => row.original.vehicleVin ?? '',
+        meta: { mono: true, fitChars: VIN_LENGTH },
+      },
       {
         id: 'contactLabel',
         header: t('serviceOrders.columns.contact'),

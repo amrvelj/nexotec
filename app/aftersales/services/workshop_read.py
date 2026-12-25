@@ -139,6 +139,7 @@ def job_read(
         order_state=order.state,
         vehicle_id=order.vehicle_id,
         vehicle_label=order.vehicle_label,
+        vehicle_vin=order.vehicle_vin,
         plate=plate,
         car_here=car_here,
         job_id=job.id,

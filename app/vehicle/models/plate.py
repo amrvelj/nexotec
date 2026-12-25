@@ -26,15 +26,27 @@ data-quality queue ADR-039 first ruled (`vehicle_plate_conflict`) is gone.
 """
 
 import datetime as dt
+import enum
 import uuid
 
 from sqlalchemy import Boolean, Date, ForeignKey, Index, String, TypeDecorator, null, type_coerce
 from sqlalchemy.orm import Mapped, mapped_column, query_expression, relationship
 
 from app.core.base import PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, VersionedMixin, utcnow
+from app.core.enum_type import StoredEnum
 from app.core.types import GUID, UTCDateTime
 from app.db import Base
 from app.vehicle.models.vehicle_mdm import VehicleMdm
+
+
+class PlateSource(enum.StrEnum):
+    """Where an assignment of the register comes from (KAN-942, ADR-NEW-942)."""
+
+    # Recorded on purpose: Vehicle 360's «Kontrollschild erfassen», Sales' «Rechnung anfordern».
+    REGISTER = "register"
+    # «Werkstatt, vor der VIN» (Anto, 2026-12-15): the plate the workshop's desk typed for a car
+    # before its VIN, recorded unverified when the VIN gave the car its record.
+    WORKSHOP_BEFORE_VIN = "workshop_before_vin"
 
 
 class VehiclePlate(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
@@ -66,6 +78,12 @@ class VehiclePlate(PrimaryKeyMixin, VersionedMixin, TimestampMixin, Base):
     plate_group_id: Mapped[uuid.UUID | None] = mapped_column(GUID(), nullable=True, index=True)
     recording_tenant_id: Mapped[uuid.UUID] = mapped_column(
         GUID(), nullable=False, comment="Owned by the platform context (Dealership). No DB-level FK — reconciled nightly."
+    )
+    source: Mapped[PlateSource] = mapped_column(
+        StoredEnum(PlateSource, length=32),
+        nullable=False,
+        default=PlateSource.REGISTER,
+        server_default=PlateSource.REGISTER.value,
     )
 
     vehicle: Mapped[VehicleMdm] = relationship()

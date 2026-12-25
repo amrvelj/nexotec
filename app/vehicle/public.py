@@ -51,7 +51,7 @@ from app.vehicle.services.merge import MERGED_EVENT as VEHICLE_MERGED_EVENT
 from app.vehicle.services.merge import follow_vehicle_merge_on_configuration
 from app.vehicle.services.merge import resolve_merged_id as _resolve_merged_id
 from app.vehicle.services.merge_chain import find_merged_vehicle_ids, merged_vehicle_chain
-from app.vehicle.services.plate import PlateRecordingCheck, PlateVersionRef
+from app.vehicle.services.plate import PLATE_ENDED_EVENT, PLATE_RECORDED_EVENT, PlateRecordingCheck, PlateVersionRef
 from app.vehicle.services.plate_lookup_cache import purge_expired_plate_lookups
 from app.vehicle.services.reconciliation_targets import (
     configuration_exists,
@@ -90,6 +90,7 @@ from app.vehicle.services.vin_resolution import (
     resolve_vehicle_mdm_by_chassis_number as _resolve_vehicle_mdm_by_chassis_number,
 )
 from app.vehicle.services.vin_resolution import resolve_vehicle_mdm_by_vin as _resolve_vehicle_mdm_by_vin
+from app.vehicle.services.workshop_plate import PlateAnswer
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +256,14 @@ def create_or_get_vehicle_mdm(
 
 
 def assign_vin_to_record_configuration(
-    db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID, vin: str, actor_id: uuid.UUID | None
+    db: Session,
+    *,
+    tenant_id: uuid.UUID,
+    group_id: uuid.UUID,
+    configuration_id: uuid.UUID,
+    vin: str,
+    actor_id: uuid.UUID | None,
+    plate_answer: PlateAnswer | None = None,
 ) -> ConfigurationVinAssigned:
     """KAN-862 (ADR-242 (4)): a car before its VIN gets its VIN — the `record` configuration a
     workshop order names takes the VIN (normalised; an ISO 3779 VIN, or a pre-1981 car's chassis
@@ -266,10 +274,22 @@ def assign_vin_to_record_configuration(
     same number. 404 another Betrieb's configuration; 422 `vin_invalid`,
     `chassis_number_requires_pre_1981_registration`, `chassis_number_requires_make`,
     `configuration_mode_not_allowed` (another mode), `configuration_vin_differs` (it carries
-    another VIN); 409 `vin_names_merged_vehicle`."""
+    another VIN); 409 `vin_names_merged_vehicle`.
+
+    KAN-942 (ADR-NEW-942): the plate the desk typed on the configuration enters the register of
+    `group_id` (from the token) on that record, source «Werkstatt, vor der VIN»; one that is no
+    Swiss plate is left out. On another car of the group: 409 `plate_current_on_other_vehicle`
+    (`details.holders`) before anything is written, until `plate_answer` moves it from exactly
+    those cars or forms the Wechselschild."""
 
     return _assign_vin_to_record_configuration(
-        db, tenant_id=tenant_id, configuration_id=configuration_id, vin=vin, actor_id=actor_id
+        db,
+        tenant_id=tenant_id,
+        group_id=group_id,
+        configuration_id=configuration_id,
+        vin=vin,
+        actor_id=actor_id,
+        plate_answer=plate_answer,
     )
 
 
@@ -717,6 +737,8 @@ def run_daily_plate_lookup_purge(db: Session) -> None:
 __all__ = [
     "CONFIGURATION_MODE_BUILD",
     "CONFIGURATION_MODE_RECORD",
+    "PLATE_ENDED_EVENT",
+    "PLATE_RECORDED_EVENT",
     "SPEC_BLOCK_ALL_FIELDS",
     "STOCK_HOLDING_CONSUMERS",
     "VEHICLE_MERGED_EVENT",
@@ -730,6 +752,7 @@ __all__ = [
     "CorrectedVehicleVin",
     "HostConfiguration",
     "NoCatalogueVariantError",
+    "PlateAnswer",
     "PlateRecordingCheck",
     "PlateVersionRef",
     "ProviderValuationInput",

@@ -149,6 +149,14 @@ class QualityCheckCreate(CamelModel):
     self_check_reason: str | None = Field(default=None, max_length=1000)
 
 
+class PlateAssignmentRef(CamelModel):
+    """KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
+    showed (`details.holders[]`): the If-Match of the row the answer changes."""
+
+    plate_id: uuid.UUID
+    version: int
+
+
 class ArrivalCreate(CamelModel):
     """D14 «Fahrzeug ist da» (KAN-813): the mileage (required, a whole number from 0),
     the key tag, the parking place and a remark."""
@@ -164,6 +172,9 @@ class ArrivalCreate(CamelModel):
     vin: str | None = Field(default=None, max_length=32)
     also_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
     shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    # KAN-942: the desk's answer about the plate, as on «VIN eintragen».
+    plate_move_from: list[PlateAssignmentRef] = Field(default_factory=list, max_length=2)
+    plate_wechselschild_with: PlateAssignmentRef | None = None
 
 
 class HandoverPaymentCreate(CamelModel):
@@ -501,6 +512,8 @@ class ServiceOrderSummary(CamelModel):
     # «VIN fehlt»: the order names no vehicle record yet (D1's column and filter).
     vin_missing: bool = False
     vehicle_label: str
+    # KAN-942: the car is named by its plate; its VIN beside it, null while the car has none.
+    vehicle_vin: str | None = None
     # KAN-866: the responsible advisor (platform's user, rule 2's copy of the name); null = nobody.
     advisor_user_id: uuid.UUID | None = None
     advisor_label: str | None = None
@@ -621,11 +634,19 @@ class VinEntry(CamelModel):
     `alsoOrderIds`: the other orders of this car before its VIN that the desk confirmed are the same car
     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
-    orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22)."""
+    orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
+
+    KAN-942: with the VIN the car's plate enters the group's register. Current on another car, it is
+    409 `plate_current_on_other_vehicle` naming the car(s) in `details.holders`, and nothing is written;
+    the desk's answer comes back on the same POST: `plateMoveFrom` (exactly the listed assignments: a
+    new car, the other loses the plate) or `plateWechselschildWith` (the one other car's: both keep it).
+    «That is the car» is the listed car's own `vin`."""
 
     vin: str = Field(max_length=32)
     also_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
     shown_order_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    plate_move_from: list[PlateAssignmentRef] = Field(default_factory=list, max_length=2)
+    plate_wechselschild_with: PlateAssignmentRef | None = None
 
 
 class CarBeforeVinOptionsRead(CamelModel):

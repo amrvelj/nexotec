@@ -74,7 +74,8 @@ def test_the_vin_entered_on_the_order_creates_the_record_and_the_order_points_to
     assert entered["vehicleId"] == str(record.id)
     assert entered["vinMissing"] is False
     assert entered["vehicleConfigurationId"] == str(configuration_id)  # the car's history stays
-    assert entered["vehicleLabel"].endswith(vin)
+    # KAN-942: named by its plate, now the register's; the VIN beside it.
+    assert (entered["vehicleLabel"], entered["vehicleVin"]) == ("ZH 862001 · Volkswagen Golf", vin)
     assert entered["version"] == order["version"] + 1
     configuration = db_session.get(VehicleConfiguration, configuration_id)
     assert (configuration.vin, configuration.vehicle_id) == (vin, record.id)
@@ -337,7 +338,8 @@ def test_vehicles_half_without_the_workshops_is_reported_and_entering_again_fini
     vin = unique_vin()
     # Vehicle's half ran, the workshop's did not (the request failed between them).
     assign_vin_to_record_configuration(
-        db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=vin, actor_id=None
+        db_session, tenant_id=betrieb.id, group_id=betrieb.group_id, configuration_id=configuration_id,
+        vin=vin, actor_id=None,
     )
     two_hours_ago = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
     db_session.execute(update(ServiceOrder).values(updated_at=two_hours_ago))  # an order of the day before…
@@ -419,7 +421,21 @@ def test_an_order_the_desk_unticked_is_another_car_keeps_the_configuration_and_l
 
     # Its own VIN arrives later, on the configuration it kept.
     other_vin = unique_vin()
-    own = _ok(_enter_vin(client, betrieb, _read(client, betrieb, other_car), other_vin))
+    # Two cars came with one plate: the desk answers, here with the Wechselschild (KAN-942).
+    asked = _enter_vin(client, betrieb, _read(client, betrieb, other_car), other_vin)
+    assert (asked.status_code, _reason(asked)) == (409, "plate_current_on_other_vehicle")
+    [holder] = asked.json()["error"]["details"]["holders"]
+    assert holder["vehicleId"] == str(record.id)
+    own = _ok(
+        client.post(
+            f"/v1/service-orders/{other_car['id']}/vin",
+            json={
+                "vin": other_vin,
+                "plateWechselschildWith": {"plateId": holder["plateId"], "version": holder["version"]},
+            },
+            headers=headers(betrieb, if_match=apart["version"]),
+        )
+    )
     assert own["vehicleId"] == str(_record(db_session, other_vin).id)
     assert own["vehicleConfigurationId"] == str(configuration_id)
 
@@ -493,6 +509,7 @@ def test_a_failed_workshop_half_discards_the_copy_it_made(client, db_session, be
         vin_arrival.enter_vin(
             db_session,
             tenant_id=betrieb.id,
+            group_id=betrieb.group_id,
             order_id=uuid.UUID(order["id"]),
             expected_version=order["version"],
             vin=unique_vin(),
@@ -509,7 +526,8 @@ def test_an_unfinished_entry_cannot_tell_an_order_apart(client, db_session, betr
     order = _order_before_vin(client, db_session, betrieb, configuration_id)
     _order_before_vin(client, db_session, betrieb, configuration_id)
     assign_vin_to_record_configuration(
-        db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=unique_vin(), actor_id=None
+        db_session, tenant_id=betrieb.id, group_id=betrieb.group_id, configuration_id=configuration_id,
+        vin=unique_vin(), actor_id=None,
     )
 
     response = _enter_vin_with(client, betrieb, order, unique_vin(), also=[])
@@ -580,7 +598,8 @@ def test_a_record_merged_meanwhile_is_followed_to_the_one_alive(client, db_sessi
     vin = unique_vin()
     # Vehicle's half ran; then the record was merged into another before the workshop's half ran again.
     assign_vin_to_record_configuration(
-        db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin=vin, actor_id=None
+        db_session, tenant_id=betrieb.id, group_id=betrieb.group_id, configuration_id=configuration_id,
+        vin=vin, actor_id=None,
     )
     survivor = make_vehicle(db_session)
     db_session.execute(update(VehicleMdm).where(VehicleMdm.vin == vin).values(merged_into_vehicle_id=survivor))
@@ -616,7 +635,8 @@ def test_a_pre_1981_cars_chassis_number_is_its_vin_here(client, db_session, betr
     # Entered again (a retry), the same record answers.
     assert (
         assign_vin_to_record_configuration(
-            db_session, tenant_id=betrieb.id, configuration_id=configuration_id, vin="112345678", actor_id=None
+            db_session, tenant_id=betrieb.id, group_id=betrieb.group_id, configuration_id=configuration_id,
+            vin="112345678", actor_id=None,
         ).vehicle_id
         == record.id
     )
@@ -890,6 +910,7 @@ def _enter_directly(db_session, betrieb, order: dict, vin: str, also: list[str])
     return vin_arrival.enter_vin(
         db_session,
         tenant_id=betrieb.id,
+        group_id=betrieb.group_id,
         order_id=uuid.UUID(order["id"]),
         expected_version=order["version"],
         vin=vin,
@@ -937,7 +958,10 @@ def test_a_vin_another_desk_entered_meanwhile_refuses_telling_an_order_apart_and
 
     def meanwhile(db, **kwargs):
         # The other desk's Vehicle half, all orders following: the VIN lands on the configuration itself.
-        real(db, tenant_id=betrieb.id, configuration_id=configuration_id, vin=other_desks_vin, actor_id=None)
+        real(
+            db, tenant_id=betrieb.id, group_id=betrieb.group_id, configuration_id=configuration_id,
+            vin=other_desks_vin, actor_id=None,
+        )
         return real(db, **kwargs)
 
     monkeypatch.setattr(vin_arrival, "assign_vin_to_record_configuration", meanwhile)

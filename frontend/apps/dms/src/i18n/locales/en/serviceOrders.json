@@ -8,6 +8,7 @@
     "orderNumber": "Order",
     "vehicleAndContact": "Vehicle · ordering party",
     "vehicle": "Vehicle",
+    "vehicleVin": "VIN",
     "contact": "Ordering party",
     "state": "Order status",
     "orderDate": "Order date",
@@ -93,5 +94,15 @@
   "carStillHere": "car still here",
   "vinMissing": {
     "badge": "VIN missing"
+  },
+  "plateQuestion": {
+    "label": "Is it this car?",
+    "missing": "Choose an answer.",
+    "known": "Yes, this car",
+    "knownNamed": "Yes, {{vehicle}}",
+    "knownHint": "The order takes the known car with the VIN {{vin}}.",
+    "new": "No, a new car",
+    "newHint": "From now on the plate belongs to the new car; the other one loses it.",
+    "wechselschildHint": "A new car. The plate stays on both, two cars at most."
   }
 }

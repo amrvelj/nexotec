@@ -21,9 +21,11 @@ from __future__ import annotations
 
 from app.aftersales.consumers import BOOKING_PROJECTION_CONSUMERS as AFTERSALES_BOOKING_PROJECTION_CONSUMERS
 from app.aftersales.consumers import CONTACT_MERGED_CONSUMER as AFTERSALES_CONTACT_MERGED_CONSUMER
+from app.aftersales.consumers import PLATE_CONSUMERS as AFTERSALES_PLATE_CONSUMERS
 from app.aftersales.consumers import VEHICLE_MERGED_CONSUMER as AFTERSALES_VEHICLE_MERGED_CONSUMER
 from app.aftersales.consumers import handle_booking_fact_message as project_order_bookings
 from app.aftersales.consumers import handle_contact_merged_message as move_workshop_orders_on_contact_merged
+from app.aftersales.consumers import handle_plate_fact_message as rename_workshop_cars_on_plate_fact
 from app.aftersales.consumers import handle_vehicle_merged_message as move_workshop_orders_on_vehicle_merged
 from app.aftersales.public import (
     SERVICE_ORDER_CONFIGURATION_ATTACHED_EVENT,
@@ -338,6 +340,11 @@ def _aftersales(transport: InProcessTransport) -> None:
         consumer_name=AFTERSALES_VEHICLE_MERGED_CONSUMER,
         handler=move_workshop_orders_on_vehicle_merged,
     )
+    # KAN-942 — the workshop names its cars by their plate: a plate recorded or ended in the
+    # group's register renames the car on its orders and stays (`aftersales.order_labels`, nightly,
+    # stays the backstop).
+    for event_type, consumer_name in AFTERSALES_PLATE_CONSUMERS.items():
+        transport.register(event_type, consumer_name=consumer_name, handler=rename_workshop_cars_on_plate_fact)
 
 
 def _valuation(transport: InProcessTransport) -> None:

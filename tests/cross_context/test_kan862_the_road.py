@@ -237,6 +237,22 @@ def test_the_road_from_the_plate_to_the_running_clock(client, db_session, engine
     assert (order["vehicleId"], order["vinMissing"]) == (str(record.id), False)
     assert order["stay"]["id"] is not None
 
+    # 5b. KAN-942: the typed plate entered the group's register with the record, so the car keeps its name by
+    #     the plate in D1 and D3 and on the phone, and is found by the same plate; its VIN finds it as well.
+    [registered] = _ok(client.get(f"/v1/vehicle-mdm/{record.id}/plates", headers=desk))
+    assert (registered["plate"], registered["canton"], registered["validTo"]) == ("ZH 862900", "ZH", None)
+    assert registered["source"] == "workshop_before_vin"
+    assert order["vehicleLabel"] == "ZH 862900 · Subaru Justy G3X"
+    assert (order["vehiclePlate"], order["vehicleVin"]) == ("ZH 862900", vin)
+    for typed in (PLATE, "zh862900", vin, vin[-6:]):
+        found = _ok(client.get("/v1/service-orders", params={"q": typed}, headers=desk))["items"]
+        assert [(row["id"], row["vehicleLabel"]) for row in found] == [(order["id"], order["vehicleLabel"])], typed
+    [card] = _ok(client.get("/v1/technician/jobs", params={"q": PLATE}, headers=phone))
+    assert (card["jobId"], card["plate"], card["vehicleId"]) == (job_id, "ZH 862900", str(record.id))
+    assert card["vehicleLabel"] == order["vehicleLabel"]
+    job = _ok(client.get(f"/v1/technician/jobs/{job_id}", headers=phone))
+    assert (job["plate"], job["vehicleLabel"], job["vehicleVin"]) == ("ZH 862900", order["vehicleLabel"], vin)
+
     # The worker carries the VIN on: the booking moves to the record, the arrival's mileage reaches it.
     _deliver(engine, db_session)
     assert _booking(db_session, job_id).vehicle_id == record.id

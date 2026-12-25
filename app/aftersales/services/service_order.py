@@ -39,8 +39,9 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import Exists, Select, and_, exists, or_, select, text
+from sqlalchemy import Exists, Select, and_, exists, func, or_, select, text
 from sqlalchemy.orm import Session
+from sqlalchemy.sql.elements import ColumnElement
 
 from app.aftersales.models.order_planning import NoShowEnd, ReleaseCause, ServiceOrderNoShow
 from app.aftersales.models.service_order import (
@@ -53,6 +54,7 @@ from app.aftersales.models.service_order import (
 from app.aftersales.models.service_stay import ServiceOrderStay, ServiceStay
 from app.aftersales.services import advisor as order_advisor
 from app.aftersales.services import booking_releases, no_shows, work_guard, workshop_status
+from app.aftersales.services.car_names import configuration_car_label, name_of_recorded_car
 from app.contact.public import (
     ContactLifecycleStatus,
     ContactRef,
@@ -73,7 +75,6 @@ from app.vehicle.public import (
     configuration_held_by_another_host,
     get_configuration_for_host,
     get_vehicle_mdm_or_404,
-    get_vehicle_summaries,
     has_vehicle_data_connection,
     resolve_merged_vehicle_id,
 )
@@ -173,6 +174,19 @@ def _no_show_open(order_id_column: Any) -> Exists:
     )
 
 
+def _car_matches(q: str) -> list[ColumnElement[bool]]:
+    """KAN-942: the car by its VIN or a part of it, and by its plate however it is spaced: the
+    register writes «ZH 862900», the desk types «ZH 862 900»."""
+
+    compact = "".join(q.split())
+    if not compact:
+        return []
+    return [
+        ServiceOrder.vehicle_vin.icontains(compact, autoescape=True),
+        func.replace(ServiceOrder.vehicle_label, " ", "").icontains(compact, autoescape=True),
+    ]
+
+
 def list_orders(
     db: Session,
     *,
@@ -231,6 +245,7 @@ def list_orders(
                 ServiceOrder.contact_label.icontains(q, autoescape=True),
                 ServiceOrder.invoice_recipient_label.icontains(q, autoescape=True),
                 ServiceOrder.vehicle_label.icontains(q, autoescape=True),
+                *_car_matches(q),
             )
         )
     return run_list_query(
@@ -367,17 +382,15 @@ def lock_order_vehicle(db: Session, vehicle_id: uuid.UUID | None) -> None:
         _advisory_lock(db, f"aftersales.order_vehicle:{vehicle_id}")
 
 
-def vehicle_label(summary) -> str:
-    """The car as the order names it: make and model with the VIN, else the VIN."""
-
-    name = " ".join(part for part in (summary.make, summary.model) if part)
-    return (f"{name} · {summary.vin}" if name else summary.vin)[:200]
-
-
 @dataclass(frozen=True)
 class _Party:
     id: uuid.UUID
     label: str
+
+
+@dataclass(frozen=True)
+class _Car(_Party):
+    vin: str | None = None
 
 
 def _party(db: Session, *, group_id: uuid.UUID, contact_id: uuid.UUID, role: str, refuse_blocked: bool) -> _Party:
@@ -413,9 +426,9 @@ def _refuse_merged(db: Session, *, group_id: uuid.UUID, contact: ContactRef) -> 
         )
 
 
-def _vehicle(db: Session, vehicle_id: uuid.UUID | None) -> _Party:
+def _vehicle(db: Session, *, tenant_id: uuid.UUID, vehicle_id: uuid.UUID | None) -> _Car:
     """The car, identified (ruling 36): a record of the vehicle register, the
-    live one when the id names a merged record."""
+    live one when the id names a merged record; named by its plate (KAN-942)."""
 
     if vehicle_id is None:
         raise UnprocessableEntityError(
@@ -425,20 +438,11 @@ def _vehicle(db: Session, vehicle_id: uuid.UUID | None) -> _Party:
     lock_order_vehicle(db, vehicle_id)
     live_id = resolve_merged_vehicle_id(db, vehicle_id)
     record = get_vehicle_mdm_or_404(db, live_id)
-    summary = get_vehicle_summaries(db, [record.id]).get(record.id)
-    return _Party(id=record.id, label=vehicle_label(summary) if summary else record.vin[:200])
+    name = name_of_recorded_car(db, tenant_id=tenant_id, vehicle_id=record.id)
+    return _Car(id=record.id, label=name.label if name else record.vin, vin=record.vin)
 
 
-def configuration_car_label(*, plate: str | None, label: str) -> str:
-    """A car before its VIN as the order names it: **the plate first** (Anto, 2026-12-02:
-    Aftersales works with the plate), then brand, model and type. One wording for the order's
-    creation and the nightly label refresh."""
-
-    plate = (plate or "").strip()
-    return (f"{plate} · {label}" if plate else label)[:200]
-
-
-def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> _Party:
+def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.UUID) -> _Car:
     """A car before its VIN (KAN-862, ADR-242 (1)): the configuration in mode record the
     configurator's «find the car» step made — typed (manual) only where the Betrieb has no
     vehicle-data connection (Anto, 2026-12-03), else refused; the plate is required. A configuration that already carries a VIN names a car that has
@@ -473,7 +477,7 @@ def _configuration(db: Session, *, tenant_id: uuid.UUID, configuration_id: uuid.
             "A car without its VIN needs its plate.",
             details={"reason": "service_order_plate_required", "field": "licencePlate"},
         )
-    return _Party(
+    return _Car(
         id=configuration.id, label=configuration_car_label(plate=configuration.licence_plate, label=configuration.label)
     )
 
@@ -493,6 +497,7 @@ def snapshot(order: ServiceOrder) -> dict:
         "vehicleId": str(order.vehicle_id) if order.vehicle_id else None,
         "vehicleConfigurationId": str(order.vehicle_configuration_id) if order.vehicle_configuration_id else None,
         "vehicleLabel": order.vehicle_label,
+        "vehicleVin": order.vehicle_vin,
         "advisorUserId": str(order.advisor_user_id) if order.advisor_user_id else None,
         "advisorLabel": order.advisor_label,
     }
@@ -652,7 +657,7 @@ def create_order(
         car = _configuration(db, tenant_id=tenant_id, configuration_id=vehicle_configuration_id)
         car_ref = CarRef(configuration_id=car.id)
     else:
-        car = _vehicle(db, vehicle_id)
+        car = _vehicle(db, tenant_id=tenant_id, vehicle_id=vehicle_id)
         car_ref = CarRef(vehicle_id=car.id)
     lock_stay_car(db, tenant_id=tenant_id, car=car_ref)
 
@@ -680,6 +685,7 @@ def create_order(
         vehicle_configuration_id=car_ref.configuration_id,
         vehicle_label=car.label,
         vehicle_label_refreshed_at=now,
+        vehicle_vin=car.vin,
         # KAN-866: the creator is the responsible advisor, when they act in the Betrieb.
         **order_advisor.default_advisor(db, tenant_id=tenant_id, actor_id=actor_id),
         created_by=actor_id,

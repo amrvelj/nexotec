@@ -7655,7 +7655,9 @@ export interface paths {
          * Enter Vin
          * @description KAN-862 (criterion 3) «VIN eintragen»: the car finds or gets its record in Vehicles, and the order
          *     and the other orders of that car the desk confirmed (`alsoOrderIds`), with their stays, point to it;
-         *     a running stay joins the record's (check 23).
+         *     a running stay joins the record's (check 23). KAN-942: its plate enters the group's register, source
+         *     «Werkstatt, vor der VIN»; one current on another car is asked about first (409
+         *     `plate_current_on_other_vehicle`, `VinEntry`).
          */
         post: operations["enter_vin_v1_service_orders__order_id__vin_post"];
         delete?: never;
@@ -8865,6 +8867,9 @@ export interface components {
             mileage: number;
             /** Parkingplace */
             parkingPlace?: string | null;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Remark */
             remark?: string | null;
             /** Shownorderids */
@@ -18020,6 +18025,20 @@ export interface components {
             resourceId?: string | null;
         };
         /**
+         * PlateAssignmentRef
+         * @description KAN-942: one other car's plate assignment the desk answered about, at the `version` the refusal
+         *     showed (`details.holders[]`): the If-Match of the row the answer changes.
+         */
+        PlateAssignmentRef: {
+            /**
+             * Plateid
+             * Format: uuid
+             */
+            plateId: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * PlateMoveAnswer
          * @description One other car's plate assignment the user confirmed moving the plate
          *     from, at the version the refusal showed (its If-Match).
@@ -18057,6 +18076,12 @@ export interface components {
             /** Vin */
             vin: string | null;
         };
+        /**
+         * PlateSource
+         * @description Where an assignment of the register comes from (KAN-942, ADR-NEW-942).
+         * @enum {string}
+         */
+        PlateSource: "register" | "workshop_before_vin";
         /**
          * PlateVersionRefIn
          * @description KAN-467 — one other car's assignment the user answered about, at the
@@ -20101,6 +20126,8 @@ export interface components {
             vehicleMileage?: number | null;
             /** Vehicleplate */
             vehiclePlate?: string | null;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
             /** Version */
             version: number;
             /**
@@ -20198,6 +20225,8 @@ export interface components {
             vehicleId?: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
             /** Version */
             version: number;
             /**
@@ -23485,6 +23514,7 @@ export interface components {
             plate: string;
             /** Plategroupid */
             plateGroupId: string | null;
+            source: components["schemas"]["PlateSource"];
             /**
              * Validfrom
              * Format: date
@@ -23827,10 +23857,19 @@ export interface components {
          *     (Anto, 2026-12-03); the others are told apart and keep «VIN fehlt». Absent: all of them follow.
          *     `shownOrderIds`: the list the screen showed (`GET …/vin/other-orders`); any other list of the car's
          *     orders now is 409 `service_order_vin_orders_changed`, so no order is told apart unseen (ADR-242 T22).
+         *
+         *     KAN-942: with the VIN the car's plate enters the group's register. Current on another car, it is
+         *     409 `plate_current_on_other_vehicle` naming the car(s) in `details.holders`, and nothing is written;
+         *     the desk's answer comes back on the same POST: `plateMoveFrom` (exactly the listed assignments: a
+         *     new car, the other loses the plate) or `plateWechselschildWith` (the one other car's: both keep it).
+         *     «That is the car» is the listed car's own `vin`.
          */
         VinEntry: {
             /** Alsoorderids */
             alsoOrderIds?: string[] | null;
+            /** Platemovefrom */
+            plateMoveFrom?: components["schemas"]["PlateAssignmentRef"][];
+            plateWechselschildWith?: components["schemas"]["PlateAssignmentRef"] | null;
             /** Shownorderids */
             shownOrderIds?: string[] | null;
             /** Vin */
@@ -24139,6 +24178,8 @@ export interface components {
             vehicleId: string | null;
             /** Vehiclelabel */
             vehicleLabel: string;
+            /** Vehiclevin */
+            vehicleVin?: string | null;
         };
         /** WorkshopPositionRead */
         WorkshopPositionRead: {

@@ -8,6 +8,7 @@
     "orderNumber": "Ordine",
     "vehicleAndContact": "Veicolo · committente",
     "vehicle": "Veicolo",
+    "vehicleVin": "VIN",
     "contact": "Committente",
     "state": "Stato dell'ordine",
     "orderDate": "Data dell'ordine",
@@ -93,5 +94,15 @@
   "carStillHere": "veicolo ancora da noi",
   "vinMissing": {
     "badge": "VIN mancante"
+  },
+  "plateQuestion": {
+    "label": "È questo veicolo?",
+    "missing": "Scelga una risposta.",
+    "known": "Sì, questo veicolo",
+    "knownNamed": "Sì, {{vehicle}}",
+    "knownHint": "L'ordine riprende il veicolo conosciuto con il VIN {{vin}}.",
+    "new": "No, veicolo nuovo",
+    "newHint": "La targa appartiene da ora al nuovo veicolo, l'altro la perde.",
+    "wechselschildHint": "Nuovo veicolo. La targa resta su entrambi, al massimo due veicoli."
   }
 }
