@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { RefusalAlert } from './RefusalAlert'
 
-/** A job's name, for «Gruppe hinzufügen» and «Umbenennen». `onSave` throws on a refusal, which is shown here. */
+/** A job's name, for «Gruppe hinzufügen» and «Umbenennen». `onSave` throws on a refusal, which is shown here.
+ * KAN-950 (Anto, 2026-12-25): this one field, the cursor in it, Enter submits — a form of its own. */
 export function JobNameDialog({
   opened,
   title,
@@ -23,6 +24,7 @@ export function JobNameDialog({
   onReload: () => void
 }) {
   const { t } = useTranslation()
+  const formId = useId()
   const [name, setName] = useState(initialName)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<unknown>(null)
@@ -62,19 +64,30 @@ export function JobNameDialog({
       submitLabel={submitLabel}
       cancelLabel={t('common.cancel')}
       submitting={submitting}
+      formId={formId}
     >
-      <TextInput
-        label={t('serviceOrder.jobs.dialog.name')}
-        value={name}
-        onChange={(e) => {
-          setName(e.currentTarget.value)
-          setMissing(false)
+      <form
+        id={formId}
+        noValidate
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault()
+          void submit()
         }}
-        error={missing ? t('serviceOrder.jobs.dialog.nameMissing') : undefined}
-        maxLength={200}
-        required
-        data-autofocus
-      />
+      >
+        <TextInput
+          label={t('serviceOrder.jobs.dialog.name')}
+          placeholder={t('serviceOrder.jobs.dialog.namePlaceholder')}
+          value={name}
+          onChange={(e) => {
+            setName(e.currentTarget.value)
+            setMissing(false)
+          }}
+          error={missing ? t('serviceOrder.jobs.dialog.nameMissing') : undefined}
+          maxLength={200}
+          required
+          data-autofocus
+        />
+      </form>
       {error !== null && (
         <RefusalAlert
           error={error}

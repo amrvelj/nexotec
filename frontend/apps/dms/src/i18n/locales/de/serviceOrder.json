@@ -78,7 +78,8 @@
       "renameTitle": "Gruppe umbenennen",
       "name": "Bezeichnung",
       "add": "Hinzufügen",
-      "nameMissing": "Geben Sie einen Namen ein."
+      "namePlaceholder": "z. B. Bremsen hinten",
+      "nameMissing": "Geben Sie eine Bezeichnung ein."
     }
   },
   "positions": {

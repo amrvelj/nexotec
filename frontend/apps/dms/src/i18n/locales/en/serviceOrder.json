@@ -78,6 +78,7 @@
       "renameTitle": "Rename group",
       "name": "Name",
       "add": "Add",
+      "namePlaceholder": "e.g. Rear brakes",
       "nameMissing": "Enter a name."
     }
   },

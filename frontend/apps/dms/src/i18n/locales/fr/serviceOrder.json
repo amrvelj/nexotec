@@ -78,7 +78,8 @@
       "renameTitle": "Renommer le groupe",
       "name": "Désignation",
       "add": "Ajouter",
-      "nameMissing": "Saisissez un nom."
+      "namePlaceholder": "p. ex. Freins arrière",
+      "nameMissing": "Saisissez une désignation."
     }
   },
   "positions": {
