@@ -130,8 +130,8 @@ the invariants. Last verified against main@e3ef324 (2026-12-21). -->
 ## A plate read is a plain read (ADR-361 supersedes ADR-085; Anto, 2026-12-11)
 - Plates are not restricted: no per-user limit, no refusal, no withheld flag and **no
   audit row** for a read. Every read of `VehiclePlate` lives in `services/plate.py` and names the
-  caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions, the FR-V-12
-  merge's re-pointing and reconciliation, hand out no plate); the plate routes read through it
+  caller's group (`test_the_plate_table_is_read_only_in_plate_py`; its named exceptions hand out no
+  plate); the plate routes read through it
   (`test_plate_lookup_is_not_enumerable.py::test_every_plate_read_route_reads_through_plate_py`).
   The Vehicles grid shows each car's current plate in the caller's group's register (Anto,
   2026-12-15, KAN-1168; ADR-039 as amended): `plate.current_plate_column`, a correlated expression,

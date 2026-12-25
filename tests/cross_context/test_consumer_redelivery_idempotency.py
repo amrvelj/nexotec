@@ -1795,6 +1795,39 @@ def _unit_sample_names_on_dealership_updated(db_session, engine, monkeypatch):
     return _message(db_session, dealership_facts.DEALERSHIP_UPDATED_EVENT, dealership.id), renames
 
 
+def _group_vehicle(event_type: str) -> Fixture:
+    """KAN-1339 — a fact naming a car a dealer group has dealt with, from its real producer: the car
+    is in the group's list once."""
+
+    def fixture(db_session, engine, monkeypatch):
+        from sqlalchemy import delete
+
+        from app.vehicle.models.group_vehicle import GroupVehicle
+        from tests.group_vehicle_facts import PRODUCERS
+
+        garage = _make_dealership(db_session)
+        fact = PRODUCERS[event_type](db_session, garage)
+        db_session.execute(delete(GroupVehicle))  # what Vehicle's own writes of the setup noted
+        db_session.commit()
+        message = db_session.scalars(
+            select(OutboxMessage).where(
+                OutboxMessage.event_type == event_type,
+                OutboxMessage.payload["vehicleId"].as_string() == str(fact.vehicle_id),
+            )
+        ).one()
+
+        def known(db: Session) -> int:
+            return db.scalar(
+                select(func.count())
+                .select_from(GroupVehicle)
+                .where(GroupVehicle.vehicle_id == fact.vehicle_id, GroupVehicle.group_id == garage.dealer_group_id)
+            )
+
+        return message, known
+
+    return fixture
+
+
 _FIXTURES: dict[str, Fixture] = {
     "integration.business_profile_push_on_dealership_updated": _business_profile_push_on_dealership_updated,
     "integration.business_profile_push_on_location_updated": _business_profile_push_on("platform.location.updated"),
@@ -1893,6 +1926,15 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "vehicle.stock_holding_on_vin_assigned": _stock_holding_on_vin_assigned,
     "vehicle.stock_holding_on_sold": _stock_holding_on_sold,
+    "vehicle.group_vehicle_on_vin_assigned": _group_vehicle("inventory.pipeline_vehicle.vin_assigned"),
+    "vehicle.group_vehicle_on_service_order_created": _group_vehicle("aftersales.service_order.created"),
+    "vehicle.group_vehicle_on_service_order_vehicle_identified": _group_vehicle(
+        "aftersales.service_order.vehicle_identified"
+    ),
+    "vehicle.group_vehicle_on_valuation_created": _group_vehicle("valuation.created"),
+    "vehicle.group_vehicle_on_offer_trade_in": _group_vehicle("sales.offer.trade_in_vehicle_linked"),
+    "vehicle.group_vehicle_on_contract_trade_in": _group_vehicle("sales.contract.trade_in_vehicle_linked"),
+    "vehicle.group_vehicle_on_vehicle_party_linked": _group_vehicle("contact.vehicle_party.linked"),
     "vehicle.record_on_stock_purchase": _record_on_stock_purchase,
     "planning.starting_sets_on_module_granted": _starting_sets_on_module_granted,
     "parts.starting_units_on_module_granted": _starting_units_on_module_granted,

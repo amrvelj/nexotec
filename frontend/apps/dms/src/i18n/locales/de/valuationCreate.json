@@ -37,6 +37,7 @@
     "needsInputs": "Erstinverkehrsetzung und Kilometerstand eintragen, um die Bewertung zu holen.",
     "stale": "Erstinverkehrsetzung oder Kilometerstand geändert — diese auto-i-dat-Bewertung gilt nicht mehr. Bitte erneut holen.",
     "notInContract": "Bewertung nicht im Vertrag mit auto-i-dat.",
+    "refused": "Abfrage vom Anbieter abgelehnt – den Eintauschwert unten manuell erfassen.",
     "noConnection": "Kein Fahrzeugdaten-Anbieter verbunden.",
     "unavailable": "Die auto-i-dat-Bewertung ist derzeit nicht verfügbar. Bitte später erneut versuchen.",
     "noCatalogueVariant": "Ein Fahrzeug ohne Katalogvariante kann auto-i-dat nicht bewerten.",

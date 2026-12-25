@@ -36,6 +36,7 @@ from app.vehicle.models.configuration import (
     VehicleConfigurationOptionFeature,
 )
 from app.vehicle.models.energy_rating import ModelVariantEnergyLabel, ModelVariantEnergyRating
+from app.vehicle.models.group_vehicle import GroupVehicle, GroupVehicleFill
 from app.vehicle.models.plate import DealerPlate, DealerPlateAssignment
 from app.vehicle.models.plate_lookup_cache import PlateLookupCacheEntry
 from app.vehicle.models.provider import (
@@ -150,5 +151,10 @@ class VehicleExporter(TableExporter):
                 for model in (CatalogueTreeSnapshot, CatalogueTreeVersion, CatalogueBrandList)
             },
             VehicleCustodyEvent.__tablename__: "The physical vehicle's custody history, recorded platform-wide.",
+            GroupVehicle.__tablename__: (
+                "Which vehicle records the dealer group's list shows (KAN-1339), worked out from the rows the "
+                "business's own files carry."
+            ),
+            GroupVehicleFill.__tablename__: "A one-off migration's bookkeeping, no business's data.",
             VehicleNumberSequence.__tablename__: "Nexotec's platform-wide vehicle-number counter.",
         }

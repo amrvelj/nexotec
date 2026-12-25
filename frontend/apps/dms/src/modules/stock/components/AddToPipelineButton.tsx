@@ -10,6 +10,7 @@ import { apiRefusalText } from '../../../utils/apiRefusal'
 import { StockIntakeFindPhase } from './intake/StockIntakeFindPhase'
 import {
   NO_INTAKE_FACTS,
+  hasIntakeFacts,
   StockIntakeFactsStep,
   intakeConditionOf,
   type IntakeFacts,
@@ -131,6 +132,8 @@ function StockIntake({ onClose, onShowCar }: { onClose: () => void; onShowCar: (
       commitLabel={t('stockIntake.next')}
       onCommitted={toFacts}
       unsavedAtHost={configuration !== null}
+      // KAN-1296: «Zurück zur Auswahl» leads to another car — the facts typed for this one are asked about.
+      hostEntries={{ typed: hasIntakeFacts(typed), discard: () => setTyped(NO_INTAKE_FACTS) }}
       hostStep={
         atFacts && configuration
           ? (leaveTo) => (

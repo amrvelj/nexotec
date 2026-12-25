@@ -26,6 +26,9 @@ here that reads nothing itself — the reconciliation run executes it:
   rows are stock items: purchased with no replica, holding a record with no
   projection row. The caller supplies its own side of the question as a
   `Select` over its own table; the builder correlates it to the stock item.
+- `stock_item_vehicle_check` — a StateCheck whose rows are stock items naming a
+  vehicle record that Vehicle's list of the cars a dealer group knows misses
+  (KAN-1339).
 
 A stock item is Betrieb-owned (readable group-wide only through Stock's group
 listing, ADR-014), and an EXISTS without a Betrieb embedded in a live query
@@ -48,6 +51,9 @@ from app.inventory.models.stock_item import StockItem
 from app.inventory.models.website_listing import StockItemWebsiteListing
 
 _Column = ColumnElement[Any] | InstrumentedAttribute[Any]
+
+# (vehicle record, the row's Betrieb or dealer group) -> the caller does not know it (KAN-1339).
+_Missing = Callable[[Any, Any], ColumnElement[bool]]
 
 
 def stock_item_reference_check(
@@ -246,4 +252,19 @@ def website_listing_revision_ahead(
             StockItemWebsiteListing.updated_at < changed_before,
         )
         .exists()
+    )
+
+
+def stock_item_vehicle_check(*, label: str, grace: dt.timedelta, missing: _Missing) -> StateCheck:
+    """KAN-1339 (rule 10): a stock item, in stock or gone, naming a vehicle-mdm record, last changed
+    more than `grace` ago, for which `missing(vehicle_id, tenant_id)`, the caller's condition over
+    its own tables, holds. The finding names the stock item."""
+
+    return StateCheck(
+        label=label,
+        source_model=StockItem,
+        source_row_id_column=StockItem.id,
+        where=lambda: StockItem.vehicle_id.is_not(None)
+        & (StockItem.updated_at < utcnow() - grace)
+        & missing(StockItem.vehicle_id, StockItem.tenant_id),
     )

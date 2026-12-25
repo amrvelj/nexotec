@@ -114,6 +114,7 @@ from app.sales.consumers import (
 from app.valuation.consumers import CONTACT_MERGED_CONSUMER as VALUATION_CONTACT_MERGED_CONSUMER
 from app.valuation.consumers import handle_contact_merged_message as move_valuations_on_contact_merged
 from app.vehicle.consumers import (
+    group_vehicle_consumers,
     handle_configuration_taken_message,
     handle_invoice_requested_message,
     handle_stay_arrived_message,
@@ -480,6 +481,9 @@ def _vehicle(transport: InProcessTransport) -> None:
     # without asking Stock, and the Vehicle 360 links to «VIN korrigieren».
     # KAN-949: `vin_assigned` also lets the bought car's record learn the car.
     for event_type, consumer_name, handler in stock_fact_consumers():
+        transport.register(event_type, consumer_name=consumer_name, handler=handler)
+    # KAN-1339 (ADR-043 as amended): the cars a dealer group has dealt with, for the list «Fahrzeuge».
+    for event_type, consumer_name, handler in group_vehicle_consumers():
         transport.register(event_type, consumer_name=consumer_name, handler=handler)
 
 

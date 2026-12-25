@@ -131,6 +131,10 @@ _ALLOWED_FILES = {
     # the contact register above — every read and write filters by the
     # CALLER's group_id (from the token), never a wider one. Not a boundary crossing: the data's rightful scope.
     _APP_ROOT / "vehicle" / "services" / "plate.py",
+    # KAN-1339 (Anto, 2026-12-22; ADR-043 as amended): the cars the dealer group has dealt with, a table of the
+    # group's own as the plate register above. The list «Fahrzeuge» filters by the CALLER's group (from
+    # the token): it narrows a list that read every dealer's cars, and never reads another group's.
+    _APP_ROOT / "vehicle" / "services" / "group_vehicle.py",
 }
 
 # Whole-word only — \b keeps this from matching plate_group_id (a

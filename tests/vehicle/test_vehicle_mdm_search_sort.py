@@ -11,15 +11,17 @@ import pytest
 
 from app.core.auth import create_access_token
 from app.vehicle.models.vehicle_mdm import CatalogueMatchStatus, VehicleMdm, VehicleStatus
+from tests.group_vehicle_support import known_to_group
 from tests.token_support import dealer_group_of
 
+# The caller's Betrieb: its group knows every car seeded here (KAN-1339).
+TENANT = uuid.uuid4()
 SORTABLE = ["vehicleNumber", "vin", "stammnummer", "catalogueMatchStatus", "vehicleStatus"]
 
 
 def _bearer() -> dict[str, str]:
-    tid = uuid.uuid4()
     token = create_access_token(
-        user_id=uuid.uuid4(), tenant_id=tid, group_id=dealer_group_of(str(tid)),
+        user_id=uuid.uuid4(), tenant_id=TENANT, group_id=dealer_group_of(str(TENANT)),
         roles=frozenset(), is_dealer_manager=True,
     )
     return {"Authorization": f"Bearer {token}"}
@@ -29,6 +31,7 @@ def _seed(db_session, rows: list[dict]) -> None:
     for row in rows:
         db_session.add(VehicleMdm(**row))
     db_session.commit()
+    known_to_group(db_session, dealer_group_of(str(TENANT)))
 
 
 # Deliberately not in vehicle-number order on any other column, with

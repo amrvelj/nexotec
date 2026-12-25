@@ -157,9 +157,10 @@ services:
     # KAN-1119: the start-up scripts (since KAN-1335 first
     # continue_contract_and_stock_number_ranges.py --commit; then seed_staging_demo.py,
     # retire_staging_shared_demo_user.py --commit, seed_test_betrieb.py,
+    # backfill_group_vehicle.py --commit (KAN-1339),
     # check_stored_objects.py, in that order) run in one interpreter through
     # scripts/staging_start.py, which imports the app once instead of once
-    # each; a script that fails never stops the next one or uvicorn, as
+    # per script; a script that fails never stops the next one or uvicorn, as
     # each one's `|| true` did. They stay in the start command, not in a
     # pre-deploy command: the stored-object check needs the disk, which only
     # the running instance mounts, and the seeds need the migrated schema.

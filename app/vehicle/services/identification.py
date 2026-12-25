@@ -11,7 +11,8 @@ of the waterfall, in the order the counter uses it:
    configuration of that car for reuse. A miss asks the identAPI's Vehicle
    Build by `vin` (KAN-549) — only where the connection's probed `vin`
    licence option is granted (ADR-113: not in the test licence, §8);
-   otherwise the note `vin_decode_not_entitled` and no call. A VIN the
+   otherwise the note `vin_decode_not_entitled` and no call (a call the
+   provider refuses is `vin_decode_refused`, KAN-933). A VIN the
    provider does not know falls through to the manual path with the VIN
    kept as observed data.
 2. **Kontrollschild** — the provider first (ADR-114: the counter wants the
@@ -44,10 +45,11 @@ of the waterfall, in the order the counter uses it:
 Every variant a lookup returns is stored through the catalogue's own
 `upsert_model_variant` (master data only, ADR-075; fill-if-NULL on a
 revisit, KAN-83): the stored rows are a cache of what was seen, never the
-source. A provider's refusal of the licence option reads as a
-`provider_not_entitled` note, a failure or timeout as `provider_unavailable`
-(the plate rung keeps its KAN-42 note names) — hints on screen, never
-errors; the rung then falls through to what we hold ourselves.
+source. A licence option recorded as not granted sends nothing and reads as a
+`provider_not_entitled` note, the provider's own 403 as `provider_refused`
+(KAN-933), a failure or timeout as `provider_unavailable` (the plate rung has
+its own `plate_lookup_*` notes) — hints on screen, never errors; the rung then
+falls through to what we hold ourselves.
 
 Nothing in this module writes `vehicle-mdm` (ADR-070).
 """
@@ -135,6 +137,7 @@ def _identify_vin(db: Session, *, tenant_id: uuid.UUID, actor_id: uuid.UUID | No
         db, tenant_id=tenant_id, actor_id=actor_id, label=_VIN_CALL_LABEL, purpose="identify_vin",
         call=lambda adapter: adapter.identify_by_vin(vin),
         not_entitled_note=IdentificationNote.VIN_DECODE_NOT_ENTITLED,
+        refused_note=IdentificationNote.VIN_DECODE_REFUSED,
     )
     vehicles: list[BuiltVehicleData] = list(answer.value) if answer.answered else []
     if not vehicles:

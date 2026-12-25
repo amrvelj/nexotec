@@ -1,6 +1,6 @@
 """Vehicle's own outbox consumers.
 
-Registered in app.worker.register_handlers: `sales.contract.invoice_requested`
+Registered in app.consumer_registry: `sales.contract.invoice_requested`
 as "vehicle.plate_on_invoice_requested" (KAN-523); and the five facts of a
 host taking a configuration (KAN-270), each its own consumer of
 `handle_configuration_taken_message` — below; and Stock's two facts of which
@@ -11,7 +11,10 @@ Aftersales' `aftersales.service_stay.arrived` as "vehicle.odometer_from_service_
 with the source «service visit», in the receiving Betrieb's name (the
 message's `tenant_id`), on the Swiss day of the arrival (`arrivedOn`). A
 lower reading than the last is taken and flagged by the reading's own rule
-(FR-V-07). A car merged since is followed to the record it lives on.
+(FR-V-07). A car merged since is followed to the record it lives on; and
+the facts that name a car a dealer group has dealt with (KAN-1339), each its
+own consumer of `handle_group_vehicle_message`
+(`services/group_vehicle.py::CONSUMERS`), for the list «Fahrzeuge».
 
 The plate event's contract, as Sales publishes it (`app/sales/services/contract.py
 ::request_invoice`; the contract is the aggregate, the delivering Betrieb the
@@ -41,6 +44,7 @@ from sqlalchemy.orm import Session
 from app.core.outbox_model import OutboxMessage
 from app.vehicle.models.vehicle_history import OdometerSource
 from app.vehicle.services.configuration_retention import mark_configuration_taken
+from app.vehicle.services.group_vehicle import apply_group_vehicle_message
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import PlateVersionRef
 from app.vehicle.services.plate_handover import record_plate_on_invoice_requested
@@ -194,6 +198,15 @@ def handle_stay_vehicle_identified_message(db: Session, message: OutboxMessage) 
         )
 
 
+def handle_group_vehicle_message(db: Session, message: OutboxMessage) -> None:
+    """KAN-1339: a fact that names a car (`vehicleId`) one of a dealer group's Betriebe (the
+    message's `tenant_id`; Contact's fact names the group itself) has dealt with: the car is in
+    that group's list from now on. A fact naming no car notes nothing. Flushes only; the harness
+    commits it with the processed-event row, and a redelivery adds nothing."""
+
+    apply_group_vehicle_message(db, message)
+
+
 def stock_fact_consumers() -> list[tuple[str, str, Callable[[Session, OutboxMessage], None]]]:
     """(event type, consumer name, handler) of every Vehicle consumer of Stock's
     facts about the records a Betrieb holds — the worker registers exactly these:
@@ -207,3 +220,12 @@ def stock_fact_consumers() -> list[tuple[str, str, Callable[[Session, OutboxMess
         *((event, name, handle_stock_holding_message) for event, name in stock_holding_consumers.items()),
         (EVENT_TYPE, CONSUMER_NAME, handle_stock_purchase_message),
     ]
+
+
+def group_vehicle_consumers() -> list[tuple[str, str, Callable[[Session, OutboxMessage], None]]]:
+    """(event type, consumer name, handler) of Vehicle's consumers of the facts that name a car a
+    dealer group has dealt with (KAN-1339): the worker registers exactly these."""
+
+    from app.vehicle.services.group_vehicle import CONSUMERS as group_vehicle_facts
+
+    return [(event, name, handle_group_vehicle_message) for event, name in group_vehicle_facts.items()]

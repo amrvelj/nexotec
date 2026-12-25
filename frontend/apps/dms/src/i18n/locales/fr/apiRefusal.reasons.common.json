@@ -8,6 +8,7 @@
   "configuration_vin_differs": "Le VIN de la configuration n'est pas celui de ce véhicule. La configuration décrit un autre véhicule.",
   "cursor_invalid": "Page invalide.",
   "not_entitled": "Requête refusée par le fournisseur.",
+  "provider_refused": "Requête refusée par le fournisseur.",
   "provider_unavailable": "Le fournisseur n’est pas disponible actuellement. Veuillez réessayer plus tard.",
   "provider_not_configured": "La connexion à auto-i-dat n’est pas entièrement configurée — vérifiez-la dans l’administration de l’entreprise, sous Intégrations.",
   "vehicle_merged": "Le véhicule a été fusionné avec un autre dans la fiche véhicule. Veuillez recharger.",

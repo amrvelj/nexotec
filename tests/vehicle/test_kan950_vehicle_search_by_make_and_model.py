@@ -9,15 +9,18 @@ import uuid
 from app.core.auth import create_access_token
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.public import create_or_get_vehicle_mdm
+from tests.group_vehicle_support import known_to_group
 from tests.token_support import dealer_group_of
+
+# The caller's Betrieb: its group knows the cars the list tests make (KAN-1339).
+TENANT = uuid.uuid4()
 
 
 def _headers() -> dict[str, str]:
-    tid = uuid.uuid4()
     token = create_access_token(
         user_id=uuid.uuid4(),
-        tenant_id=tid,
-        group_id=dealer_group_of(str(tid)),
+        tenant_id=TENANT,
+        group_id=dealer_group_of(str(TENANT)),
         roles=frozenset(),
         is_dealer_manager=True,
     )
@@ -51,6 +54,7 @@ def test_a_car_is_found_by_its_make_or_its_model(client, db_session):
     create_or_get_vehicle_mdm(db_session, vin="U5YH5814ALL099999", catalogue_variant_id=kia.id)
     create_or_get_vehicle_mdm(db_session, vin="WVWZZZAUZLW950001", catalogue_variant_id=vw.id)
     create_or_get_vehicle_mdm(db_session, vin="WVWZZZAUZLW950002")  # not matched to the catalogue
+    known_to_group(db_session, dealer_group_of(str(TENANT)))
 
     assert _found(client, "Kia") == {"U5YH5814ALL099999"}
     assert _found(client, "golf") == {"WVWZZZAUZLW950001"}
@@ -66,6 +70,7 @@ def test_the_count_follows_the_make_filter(client, db_session):
     for n in range(3):
         create_or_get_vehicle_mdm(db_session, vin=f"U5YH5814ALL09995{n}", catalogue_variant_id=kia.id)
     create_or_get_vehicle_mdm(db_session, vin="WVWZZZAUZLW950003")
+    known_to_group(db_session, dealer_group_of(str(TENANT)))
 
     response = client.get("/v1/vehicle-mdm/search", params={"q": "kia"}, headers=_headers())
     assert response.status_code == 200, response.text

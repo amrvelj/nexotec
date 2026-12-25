@@ -1,6 +1,6 @@
 """KAN-1119: staging's start-up scripts run in one interpreter (scripts/staging_start.py).
 
-What the start command guaranteed before stays pinned here: the same four scripts in the same order
+What the start command guaranteed before stays pinned here: the scripts in the same order
 with the same arguments (and since KAN-1335 the number ranges' take-over before them), after `alembic upgrade heads` and before uvicorn, and a script that fails
 never stops the next one or the start (each one's `|| true`)."""
 
@@ -41,6 +41,7 @@ def test_the_runner_runs_the_scripts_in_their_order_with_their_arguments():
         Step("seed_staging_demo.py"),
         Step("retire_staging_shared_demo_user.py", ("--commit",)),
         Step("seed_test_betrieb.py"),
+        Step("backfill_group_vehicle.py", ("--commit",)),
         Step("check_stored_objects.py"),
     )
     for step in staging_start.STEPS:

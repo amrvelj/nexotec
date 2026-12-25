@@ -517,6 +517,8 @@ const REASON_KEYS: Record<string, string> = {
       'vin_change_needs_vin_correction',
       // KAN-552 — the valuation's provider quote, and a valuation built on one.
       'not_entitled',
+      // KAN-933 — the provider's own 403 on the quote, apart from a licence row that sent nothing.
+      'provider_refused',
       'provider_unavailable',
       'provider_cannot_value',
       'provider_quote_required',

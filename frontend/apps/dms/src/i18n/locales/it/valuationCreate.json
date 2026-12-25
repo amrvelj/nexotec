@@ -37,6 +37,7 @@
     "needsInputs": "Inserisca la prima immatricolazione e il chilometraggio per ottenere la valutazione.",
     "stale": "Prima immatricolazione o chilometraggio modificati — questa valutazione auto-i-dat non è più valida. La ottenga di nuovo.",
     "notInContract": "Valutazione non compresa nel contratto con auto-i-dat.",
+    "refused": "Richiesta rifiutata dal fornitore – inserisca manualmente il valore di permuta qui sotto.",
     "noConnection": "Nessun fornitore di dati veicolo collegato.",
     "unavailable": "La valutazione auto-i-dat non è al momento disponibile. Riprovi più tardi.",
     "noCatalogueVariant": "auto-i-dat non può valutare un veicolo senza variante di catalogo.",

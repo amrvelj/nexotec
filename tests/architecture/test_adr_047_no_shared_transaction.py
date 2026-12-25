@@ -583,6 +583,16 @@ _READS = {
     "app.vehicle.public.search_targets",
     # KAN-1321: «Treibstoff», «Getriebe» and «PS» of Stock's cars — SELECTs of configurations and variants.
     "app.vehicle.public.stock_list_facts",
+    # KAN-1339 (ADR-043 as amended): the dealer group of a Betrieb and the Betriebe of the caller's group, SELECTs
+    # of ids; and what Vehicle's reconciliation checks against each owner's rows, built by the owner.
+    "app.platform.public.dealer_group_ids_of",
+    "app.platform.public.dealership_ids_of_group",
+    "app.inventory.public.stock_item_vehicle_check",
+    "app.aftersales.public.service_order_vehicle_check",
+    "app.valuation.public.valuation_vehicle_check",
+    "app.sales.public.offer_trade_in_vehicle_check",
+    "app.sales.public.contract_trade_in_vehicle_check",
+    "app.contact.public.vehicle_party_vehicle_check",
     "app.vehicle.public.vin_targets",  # KAN-1263: the cars a whole VIN names, SELECTs only
     # KAN-812: the order's bookings as planning holds them now (a SELECT), and what Aftersales'
     # reconciliation checks against `planning_booking`, built by planning (ADR-221 T6).

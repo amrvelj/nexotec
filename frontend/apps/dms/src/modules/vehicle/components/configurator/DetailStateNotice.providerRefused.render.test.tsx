@@ -9,10 +9,10 @@ import { detailStateLabelKey } from './detailState'
 
 // KAN-933 (Anto, 2026-12-15, Q2 A): what the provider refused with its own 403 reads «Abfrage vom
 // Anbieter abgelehnt», as the catalogue browse already does (KAN-767): auto-i's public OpenAPI
-// document describes no 403 as «not licensed» (ADR-251). The API reasons are unchanged; only the
-// texts are — and only where a 403 is the one way there: a detail (by its note), the residual
-// table, the caption refresh. The valuation quote and identification's notes are also given with
-// no call (a licence row not granted); they keep their wording until Anto rules (KAN-933).
+// document describes no 403 as «not licensed» (ADR-251). A detail (by its note), the residual
+// table and the caption refresh keep their API reason: only a 403 leads there. The valuation quote
+// and identification's notes are also given with no call (a licence row not granted), so there the
+// refusal has a reason of its own and the no-call reason keeps its wording.
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -53,8 +53,22 @@ describe('a provider 403 is its refusal, never «not in your contract» (KAN-933
     for (const key of [
       'valuationQuote.residualState.not_in_contract', // the residual table: set only on a 403
       'apiRefusal.reasons.not_entitled', // the caption refresh (409 not_entitled): only on a 403
+      'apiRefusal.reasons.provider_refused',
+      'valuationCreate.quote.refused', // the quote (409 provider_refused)
+      'configurator.identify.notes.vin_decode_refused',
+      'configurator.identify.notes.plate_lookup_refused',
+      'configurator.identify.notes.provider_refused',
     ]) {
       expect(t(key), key).toMatch(new RegExp(`^${refused.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`))
+    }
+    for (const key of [
+      // nothing was sent: a licence row that is not granted, never the provider's refusal
+      'valuationCreate.quote.notInContract',
+      'configurator.identify.notes.vin_decode_not_entitled',
+      'configurator.identify.notes.plate_lookup_not_entitled',
+      'configurator.identify.notes.provider_not_entitled',
+    ]) {
+      expect(t(key), key).not.toContain(refused)
     }
   })
 })
