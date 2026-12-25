@@ -182,6 +182,9 @@ describe('the chunks of a production build', () => {
     roots.forEach(reach)
     return reached
   }
+  /** KAN-1045: the kit's calendar, the one file of the kit that loads on demand, and its library. */
+  const CALENDAR = /[\\/]ui-kit[\\/]src[\\/]components[\\/]DateCalendar\.tsx$/
+  const CALENDAR_LIBRARY = /[\\/]node_modules[\\/](?:@mantine[\\/]dates|dayjs)[\\/]/
   const startUpChunks = () => reachedFrom(chunks.filter((chunk) => chunk.isEntry))
   const texts = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.filter((id) => LOCALE.test(id))
 
@@ -284,8 +287,9 @@ describe('the chunks of a production build', () => {
       expect(offenders.sort()).toEqual([])
     })
 
-    it('every screen that loads on demand is a lazyPage of App.tsx', () => {
-      // Another dynamic import would load code whose texts no declaration covers.
+    it('every screen that loads on demand is a lazyPage of App.tsx; beside them only the kit’s calendar does', () => {
+      // Another dynamic import would load code whose texts no declaration covers. The calendar is
+      // kit code: its words come in as props from the field that opens it, so it uses none.
       const app = readFileSync(join(APP, 'src', 'App.tsx'), 'utf-8')
       const screens = chunks.filter((chunk) => chunk.isDynamicEntry && texts(chunk).length === 0)
       const notInApp = screens.filter((chunk) => {
@@ -293,8 +297,17 @@ describe('the chunks of a production build', () => {
         const path = './' + relative(join(APP, 'src'), id).replace(/\\/g, '/').replace(/\.[jt]sx?$/, '')
         return !app.includes(`import('${path}')`)
       })
-      expect(notInApp.map((chunk) => chunk.facadeModuleId)).toEqual([])
+      expect(notInApp.map((chunk) => chunk.facadeModuleId?.replace(/^.*[\\/]ui-kit[\\/]src[\\/]/, ''))).toEqual(['components/DateCalendar.tsx'])
+      expect(notInApp.flatMap(used)).toEqual([])
     })
+  })
+
+  it('the calendar and its library are in one file, fetched when a calendar is first opened (KAN-1045)', () => {
+    const holding = chunks.filter((chunk) => chunk.moduleIds.some((id) => CALENDAR.test(id) || CALENDAR_LIBRARY.test(id)))
+    expect(holding.map((chunk) => chunk.name)).toEqual(['DateCalendar'])
+    expect(holding[0].isDynamicEntry).toBe(true)
+    // No file loads it on the way to another: not at the start, and not with a screen of dates.
+    expect(chunks.filter((chunk) => chunk.imports.includes(holding[0].fileName)).map((chunk) => chunk.name)).toEqual([])
   })
 
   it('no start-up file holds a screen that loads on demand', () => {

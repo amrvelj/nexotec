@@ -132,7 +132,7 @@ describe('Valuation → new valuation (FR-C-14)', () => {
     await user.click(screen.getByRole('button', { name: i18n.t('valuationCreate.configurator.skip') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('valuationCreate.title') })
     expect(within(dialog).getByLabelText(i18n.t('valuationCreate.vin'), { exact: false })).toHaveValue(vehicle.vin)
-    expect(within(dialog).getByLabelText(i18n.t('valuationCreate.firstRegistration'))).toHaveValue('1999-04-01')
+    expect(within(dialog).getByLabelText(i18n.t('valuationCreate.firstRegistration'))).toHaveValue('01.04.1999')
     // Make, model and trim come from the catalogue variant the car is matched to —
     // «Ausstattung» the trim only, never the version (KAN-919, Anto 2026-12-03).
     expect(within(dialog).getByLabelText(i18n.t('valuationCreate.make'), { exact: false })).toHaveValue('Volkswagen')

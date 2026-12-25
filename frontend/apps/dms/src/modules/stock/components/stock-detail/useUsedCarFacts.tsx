@@ -11,8 +11,9 @@
 import type { ReactNode } from 'react'
 import { Select, Textarea, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { InlineEditField, SpecValue, radius, slate, typography, type SpecGridItem } from '@nexotec/ui-kit'
+import { InlineEditField, SpecValue, slate, typography, type SpecGridItem } from '@nexotec/ui-kit'
 import { useInlineEditRefusal } from '../../../../hooks/useInlineEditRefusal'
+import { inlineDateEditor } from '../../../../shared/inlineDateEditor'
 import { isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatDateOnly, formatNumber, todayLocalIsoDate } from '../../../../utils/format'
 import { MAX_INTERNAL_NOTE_LENGTH, isFutureMfkDate, previousOwnerCountOf } from '../../usedCarFactRules'
@@ -88,20 +89,7 @@ export function useUsedCarFacts({ item, locale, canEdit, onSaveField, onReload }
                   if (isFutureMfkDate(raw)) return refuse(t('apiRefusal.reasons.last_mfk_date_in_future'))
                   return save('lastMfkDate', raw || null, lastMfkDate)
                 }}
-                renderEditor={({ value, onChange, onKeyDown, onBlur, autoFocus }) => (
-                  <input
-                    type="date"
-                    aria-label={lastMfk}
-                    value={value}
-                    max={todayLocalIsoDate()}
-                    autoFocus={autoFocus}
-                    // Staged into the draft; Enter or leaving the field saves (the contact's date field).
-                    onChange={(e) => onChange(e.currentTarget.value)}
-                    onKeyDown={onKeyDown}
-                    onBlur={onBlur}
-                    style={{ font: 'inherit', border: `1px solid ${slate[3]}`, borderRadius: radius.sm, padding: '2px 6px' }}
-                  />
-                )}
+                renderEditor={inlineDateEditor(lastMfk, { max: todayLocalIsoDate() })}
               />
             ),
           },

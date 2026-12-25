@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import type { PublishingRead, StockItemRead } from '../../../api/types'
 import { StockDetailPage } from './StockDetailPage'
+import { enterDate } from '../../../test/enterDate'
 
 // KAN-1263 (Anto's rulings of 22.12.2026): the car page shows «Letzte MFK», «Vorbesitzer» and
 // «Serviceheft lückenlos» for an Occasion only (Anto, 23.12.2026), and «Interne Bemerkung» for every
@@ -178,8 +179,8 @@ describe("StockDetailPage — the used car's facts (KAN-1263)", () => {
     await note()
     await user.click(screen.getByRole('button', { name: edit(LAST_MFK) }))
     const input = screen.getByLabelText(LAST_MFK)
-    expect(input).toHaveValue('2025-03-14')
-    fireEvent.change(input, { target: { value: '2024-05-01' } })
+    expect(input).toHaveValue('14.03.2025')
+    enterDate(input, '2024-05-01')
     await user.keyboard('{Enter}')
     await waitFor(() => expect(patches(backend)).toHaveLength(1))
     expect(patches(backend)[0].body).toEqual({ lastMfkDate: '2024-05-01' })
@@ -253,10 +254,10 @@ describe("StockDetailPage — the used car's facts (KAN-1263)", () => {
     renderPage()
     await note()
     await user.click(screen.getByRole('button', { name: edit(LAST_MFK) }))
-    fireEvent.change(screen.getByLabelText(LAST_MFK), { target: { value: '2999-01-01' } })
+    enterDate(screen.getByLabelText(LAST_MFK), '2999-01-01')
     await user.keyboard('{Enter}')
     expect(await screen.findByRole('alert')).toHaveTextContent(T('apiRefusal.reasons.last_mfk_date_in_future'))
-    expect(screen.getByLabelText(LAST_MFK)).toHaveValue('2999-01-01')
+    expect(screen.getByLabelText(LAST_MFK)).toHaveValue('01.01.2999')
     expect(patches(backend)).toHaveLength(0)
   })
 

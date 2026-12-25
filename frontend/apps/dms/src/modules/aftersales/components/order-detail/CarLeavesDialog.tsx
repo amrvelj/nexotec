@@ -8,6 +8,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { wallClock, zurichInstant } from '../../../planning'
 import { RefusalAlert } from './RefusalAlert'
+import { DateField, TimeField } from '../../../../shared/DateField'
 
 /**
  * «Fahrzeug geht: festhalten» (KAN-817; the slice page, table 3.4, check 41): the car of a
@@ -102,10 +103,10 @@ export function CarLeavesDialog({
           error={missing.error('who')}
         />
         <SimpleGrid cols={2} spacing="sm">
-          <TextInput type="date" label={t('serviceOrder.carLeaves.date')} value={date} required
-            error={missing.error('when')} onChange={(e) => setDate(e.currentTarget.value)} />
-          <TextInput type="time" label={t('serviceOrder.carLeaves.time')} value={time} required
-            onChange={(e) => setTime(e.currentTarget.value)} />
+          <DateField label={t('serviceOrder.carLeaves.date')} value={date} required
+            error={missing.error('when')} onChange={setDate} />
+          <TimeField label={t('serviceOrder.carLeaves.time')} value={time} required
+            onChange={setTime} />
         </SimpleGrid>
         {error !== null && (
           <RefusalAlert

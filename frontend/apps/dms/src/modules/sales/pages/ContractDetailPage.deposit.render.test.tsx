@@ -7,6 +7,7 @@ import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
+import { enterDate } from '../../../test/enterDate'
 import type { ContactRead, SalesContractHandoverRead, SalesContractRead } from '../../../api/types'
 import { ContractDetailPage } from './ContractDetailPage'
 
@@ -162,7 +163,7 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     renderPage()
     const deposit = await fields()
     expect(amountIn(deposit).value).toContain("3'000")
-    expect(dueDayIn(deposit).value).toBe('2099-01-15')
+    expect(dueDayIn(deposit).value).toBe('15.01.2099')
 
     fireEvent.change(amountIn(deposit), { target: { value: '0' } })
     await waitFor(() => expect(bodies).toEqual([{ depositAmount: null }]), { timeout: 2000 })
@@ -171,7 +172,7 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     expect(amountIn(deposit).value).toBe('')
   })
 
-  it('saves the due day when the field is left; it holds «Vertrag bestätigen» until then', async () => {
+  it('saves the due day when the field is left, and «Vertrag bestätigen» waits for it', async () => {
     const backend = backendThatSaves()
     renderPage()
     const deposit = await fields()
@@ -179,13 +180,29 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     await waitFor(() => expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(1), { timeout: 2000 })
     await waitFor(() => expect(confirmButton()).toBeEnabled())
 
-    fireEvent.change(dueDayIn(deposit), { target: { value: '2099-01-15' } })
-    expect(confirmButton()).toBeDisabled()
+    fireEvent.change(dueDayIn(deposit), { target: { value: '15.01.2099' } })
     expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(1)
     fireEvent.blur(dueDayIn(deposit))
+    expect(confirmButton()).toBeDisabled()
     await waitFor(() => expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(2))
     expect(backend.callsTo(CONTRACT, 'PATCH')[1].body).toEqual({ depositDueDate: '2099-01-15' })
     await waitFor(() => expect(confirmButton()).toBeEnabled())
+  })
+
+  it('a due day that cannot be read is refused at the field, and «Vertrag bestätigen» goes back to it (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const saved = { ...PENDING, depositAmount: '3000.00', depositDueDate: '2099-01-15' } as SalesContractRead
+    const backend = installFakeBackend(routes(() => saved))
+    renderPage()
+    const deposit = await fields()
+    await waitFor(() => expect(confirmButton()).toBeEnabled())
+    await user.clear(dueDayIn(deposit))
+    await user.type(dueDayIn(deposit), '31.02.2099')
+    await user.click(confirmButton())
+    expect(deposit.getByRole('alert')).toHaveTextContent(tr('common.dateInput.invalid'))
+    expect(dueDayIn(deposit)).toHaveFocus()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(0)
   })
 
   it('sends an amount still waiting with the day, never the day alone', async () => {
@@ -193,8 +210,7 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     renderPage()
     const deposit = await fields()
     fireEvent.change(amountIn(deposit), { target: { value: '3000' } })
-    fireEvent.change(dueDayIn(deposit), { target: { value: '2099-01-15' } })
-    fireEvent.blur(dueDayIn(deposit))
+    enterDate(dueDayIn(deposit), '2099-01-15')
     await waitFor(() => expect(backend.callsTo(CONTRACT, 'PATCH').length).toBeGreaterThan(0))
     expect(backend.callsTo(CONTRACT, 'PATCH')[0].body).toEqual({ depositAmount: '3000', depositDueDate: '2099-01-15' })
     await waitFor(() => expect(confirmButton()).toBeEnabled(), { timeout: 2000 })
@@ -204,8 +220,7 @@ describe('ContractDetailPage — the deposit of a pending contract (KAN-1376, H-
     const backend = backendThatSaves()
     renderPage()
     const deposit = await fields()
-    fireEvent.change(dueDayIn(deposit), { target: { value: '2099-01-15' } })
-    fireEvent.blur(dueDayIn(deposit))
+    enterDate(dueDayIn(deposit), '2099-01-15')
     expect(await deposit.findByText(tr('apiRefusal.reasons.deposit_due_date_without_amount'))).toBeInTheDocument()
     expect(backend.callsTo(CONTRACT, 'PATCH')).toHaveLength(0)
   })
@@ -323,16 +338,29 @@ describe('ContractDetailPage — the deposit in the region «Übergabe» (KAN-13
     const area = await region()
     const form = within(await area.findByTestId('handover-deposit'))
     expect(form.getByText(tr('contractDetail.deposit.none'))).toBeInTheDocument()
-    fireEvent.change(area.getByLabelText(tr('contractDetail.handover.date')), { target: { value: '2099-02-01' } })
+    enterDate(area.getByLabelText(tr('contractDetail.handover.date')), '2099-02-01')
 
     await user.type(amountIn(form), '4000')
-    fireEvent.change(dueDayIn(form), { target: { value: '2099-01-15' } })
+    enterDate(dueDayIn(form), '2099-01-15')
     await user.click(form.getByRole('button', { name: tr('contractDetail.deposit.agree') }))
     await waitFor(() => expect(puts).toHaveLength(1))
     expect(puts[0].headers.get('If-Match')).toBe('2')
     expect(puts[0].body).toEqual({ depositAmount: '4000', depositDueDate: '2099-01-15' })
     expect(await form.findByText(/nach Vertragsabschluss vereinbart am 20\.12\.2026/)).toBeInTheDocument()
-    expect(area.getByLabelText(tr('contractDetail.handover.date'))).toHaveValue('2099-02-01')
+    expect(area.getByLabelText(tr('contractDetail.handover.date'))).toHaveValue('01.02.2099')
+  })
+
+  it('agrees nothing while the due day cannot be read (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend(routes(() => SIGNED, () => HANDOVER))
+    renderPage()
+    const form = within(await (await region()).findByTestId('handover-deposit'))
+    await user.type(amountIn(form), '4000')
+    await user.type(dueDayIn(form), '31.02.2099')
+    await user.click(form.getByRole('button', { name: tr('contractDetail.deposit.agree') }))
+    expect(form.getByRole('alert')).toHaveTextContent(tr('common.dateInput.invalid'))
+    expect(dueDayIn(form)).toHaveFocus()
+    expect(backend.callsTo(DEPOSIT, 'PUT')).toHaveLength(0)
   })
 
   it('sends nothing without an amount or without a change, and says so', async () => {

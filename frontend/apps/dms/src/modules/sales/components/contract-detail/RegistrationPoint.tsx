@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button, Checkbox, Group, Radio, Stack, Text, TextInput } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, focusRefusedEntry } from '@nexotec/ui-kit'
 import type { SalesContractRegistrationPointRead, SalesContractRegistrationPointUpdate, SalesContractRegistrationRead } from '../../../../api/types'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { DateField } from '../../../../shared/DateField'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { formatDate, formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -39,6 +40,7 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
   const hint = useFieldHint()
   const { saving, error, run, dismiss } = useRegistrationSave()
   const [noChanges, setNoChanges] = useState(false)
+  const rowRef = useRef<HTMLDivElement>(null)
 
   const { code, state } = point
   const done = state === 'done'
@@ -58,6 +60,8 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
 
   const save = async (change: SalesContractRegistrationPointUpdate) => {
     setNoChanges(false)
+    // Every save carries the date, so one that cannot be read holds them all (KAN-1045).
+    if (focusRefusedEntry(rowRef.current)) return
     const next = change.state ?? state
     if (next === 'done' && !missing.guard()) return
     await run(() =>
@@ -71,6 +75,7 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
     )
   }
   const saveFields = () => {
+    if (focusRefusedEntry(rowRef.current)) return
     if (date === savedDate && insurer.trim() === savedInsurer) return setNoChanges(true)
     void save({})
   }
@@ -90,7 +95,7 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
   ].filter(Boolean)
 
   return (
-    <Stack gap={6} data-testid={`registration-point-${code}`}>
+    <Stack ref={rowRef} gap={6} data-testid={`registration-point-${code}`}>
       <Group justify="space-between" gap="sm">
         <Group gap="xs">
           <Checkbox
@@ -133,16 +138,15 @@ export function RegistrationPoint({ point, paper, canWrite, blockedBy, onSave }:
       )}
       {editable && WITH_DATE.includes(code) && (
         <Group align="flex-end" gap="md" pl={32}>
-          <TextInput
-            type="date"
+          <DateField
             {...(code === 'insurance'
               ? hint(t('contractDetail.registration.date.insurance'), t('contractDetail.registration.insuranceHint'))
               : { label: t(`contractDetail.registration.date.${code}`) })}
             value={date}
             error={missing.error('date')}
-            onChange={(e) => {
+            onChange={(next) => {
               setNoChanges(false)
-              setDate(e.currentTarget.value)
+              setDate(next)
             }}
           />
           {code === 'insurance' && (

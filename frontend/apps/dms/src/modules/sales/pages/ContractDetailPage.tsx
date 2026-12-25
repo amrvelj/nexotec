@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -14,6 +14,7 @@ import {
   useOverlay,
   useSetBreadcrumb,
   type RowMenuGroups,
+  focusRefusedEntry,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import {
@@ -104,6 +105,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   // KAN-1376 — and a deposit or its due day.
   const [depositUnsaved, setDepositUnsaved] = useState(false)
+  const editRef = useRef<HTMLDivElement>(null)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
@@ -364,6 +366,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       setInvoiceDialogOpen(true)
       return
     }
+    // A day that cannot be read was never saved: back to it, instead of signing without it (KAN-1045).
+    if (focusRefusedEntry(editRef.current)) return
     setConfirmDialogOpen(true)
   }
 
@@ -565,7 +569,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       )}
 
       {isPending && !pricedWithoutInputs && (
-        <Stack gap="md" data-testid="contract-edit">
+        <Stack ref={editRef} gap="md" data-testid="contract-edit">
           <div>
             <Title order={4}>{t('contractDetail.edit.title')}</Title>
             <Text size="sm" c="dimmed">{t('contractDetail.edit.hint')}</Text>

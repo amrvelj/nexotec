@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_GATED_CAPABILITIES, BETRIEBS_ADMIN_SESSION, installFakeBackend, status, type FakeRequest, type FakeRoute } from '../../../test/fakeBackend'
 import { contact } from '../../../test/fixtures'
+import { enterDate, typedDay } from '../../../test/enterDate'
 import type {
   SalesContractRead,
   SalesContractRegistrationPointRead,
@@ -153,7 +154,7 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
     const fake = backend({ ...GARAGE, points: GARAGE.points.map((p) => (p.code === 'papers_in' ? { ...p, version: 3 } : p)) })
     renderPage()
     const insurance = await row('insurance')
-    fireEvent.change(insurance.getByLabelText('Datum des Nachweises'), { target: { value: '2026-12-18' } })
+    enterDate(insurance.getByLabelText('Datum des Nachweises'), '2026-12-18')
     await user.type(insurance.getByLabelText('Versicherung'), 'AXA')
     await user.click(insurance.getByRole('checkbox'))
     await user.click((await row('papers_in')).getByRole('checkbox'))
@@ -179,21 +180,35 @@ describe('ContractDetailPage — the block «Einlösung» (KAN-1378)', () => {
     renderPage()
     const doc = await row('new_registration_doc')
     const day = doc.getByLabelText('Eingelöst am')
-    expect(day).toHaveValue(todayLocalIsoDate())
+    expect(day).toHaveValue(typedDay(todayLocalIsoDate()))
     expect(doc.queryByRole('button', { name: /^Speichern/ })).toBeNull()
 
-    fireEvent.change(day, { target: { value: '' } })
+    enterDate(day, '')
     await user.click(doc.getByRole('checkbox'))
     expect(await doc.findByText('Geben Sie das Datum ein.')).toBeInTheDocument()
     expect(puts(fake)).toEqual([])
 
-    fireEvent.change(day, { target: { value: '2026-12-01' } })
+    enterDate(day, '2026-12-01')
     await user.click(doc.getByRole('checkbox'))
     await waitFor(() => expect(puts(fake)).toEqual([['new_registration_doc', '0', { state: 'done', date: '2026-12-01' }]]))
     // A wrong day is corrected on the done point, by its own «Speichern».
-    fireEvent.change(day, { target: { value: '2026-12-02' } })
+    enterDate(day, '2026-12-02')
     await user.click(await doc.findByRole('button', { name: 'Speichern: Neuer Fahrzeugausweis erhalten' }))
     await waitFor(() => expect(puts(fake)[1]).toEqual(['new_registration_doc', '1', { state: 'done', date: '2026-12-02' }]))
+  })
+
+  it('holds every save of a point while its date cannot be read (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const fake = backend(GARAGE)
+    renderPage()
+    const insurance = await row('insurance')
+    const day = insurance.getByLabelText('Datum des Nachweises')
+    await user.type(day, '31.02.2026')
+    await user.click(insurance.getByRole('checkbox'))
+    expect(insurance.getByRole('alert')).toHaveTextContent(i18n.t('common.dateInput.invalid'))
+    expect(day).toHaveFocus()
+    await user.click(insurance.getByRole('button', { name: /^Speichern/ }))
+    expect(puts(fake)).toEqual([])
   })
 
   it('marks an insurance proof past its thirty days and says when nothing changed', async () => {

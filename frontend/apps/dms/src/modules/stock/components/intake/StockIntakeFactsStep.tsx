@@ -9,7 +9,7 @@ import { Alert, Anchor, Button, Checkbox, Group, Select, SimpleGrid, Stack, Text
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { StickyActionFooter, radius, semantic, spacing, typography } from '@nexotec/ui-kit'
+import { StickyActionFooter, focusRefusedEntry, radius, semantic, spacing, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { useAuth } from '../../../../auth/AuthContext'
 import { useMissingFields } from '../../../../shared/useMissingFields'
@@ -17,6 +17,7 @@ import { todayLocalIsoDate } from '../../../../utils/format'
 import { vehicleLabel } from '../../../vehicle'
 import { MAX_INTERNAL_NOTE_LENGTH, isFutureMfkDate, previousOwnerCountOf } from '../../usedCarFactRules'
 import type { ConfigurationRead, LocationList, StockItemCondition } from '../../../../api/types'
+import { DateField } from '../../../../shared/DateField'
 
 /** The step's fields as typed; the host keeps them, so «Zurück» to the configurator loses none. */
 export interface IntakeFactsTyped {
@@ -117,7 +118,7 @@ export function StockIntakeFactsStep({
   }, [])
 
   const takeIn = () => {
-    if (!missing.guard() || owners === 'invalid') return
+    if (focusRefusedEntry(step.current) || !missing.guard() || owners === 'invalid') return
     onTakeIn({
       locationId,
       internalNote: typed.internalNote.trim() || null,
@@ -191,14 +192,13 @@ export function StockIntakeFactsStep({
 
       {used && (
         <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md" style={{ alignItems: 'end' }}>
-          <TextInput
-            type="date"
+          <DateField
             label={t('stockDetail.usedCar.lastMfk')}
             data-intake-fact="lastMfkDate"
             value={typed.lastMfkDate}
             max={todayLocalIsoDate()}
             error={missing.error('lastMfkDate')}
-            onChange={(e) => onTyped({ ...typed, lastMfkDate: e.currentTarget.value })}
+            onChange={(day) => onTyped({ ...typed, lastMfkDate: day })}
           />
           <TextInput
             label={t('stockDetail.usedCar.previousOwners')}

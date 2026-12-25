@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MultiSelect, Select, SimpleGrid, Text, TextInput } from '@mantine/core'
+import { MultiSelect, Select, SimpleGrid, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
@@ -10,6 +10,7 @@ import { PlannerWarnings } from './PlannerWarnings'
 import { jobTitle } from '../../jobTitle'
 import { RefusalAlert } from './RefusalAlert'
 import { usePlannerResources } from './usePlannerResources'
+import { DateField, TimeField } from '../../../../shared/DateField'
 
 /**
  * KAN-812, criterion 1 — PL3 «Einplanen»: work on one job of the order, on one
@@ -112,10 +113,10 @@ export function BookWorkDialog({
         {`${t('planner.booking.vehicle')}: ${order.vehicleLabel}`}
       </Text>
       <SimpleGrid cols={{ base: 1, sm: 2 }}>
-        <TextInput type="date" label={`${t('planner.fields.from')} – ${t('planner.fields.date')}`} value={fromDate} onChange={(e) => changed(setFromDate)(e.currentTarget.value)} required />
-        <TextInput type="time" label={`${t('planner.fields.from')} – ${t('planner.fields.time')}`} value={fromTime} onChange={(e) => changed(setFromTime)(e.currentTarget.value)} required data-autofocus />
-        <TextInput type="date" label={`${t('planner.fields.to')} – ${t('planner.fields.date')}`} value={toDate} onChange={(e) => changed(setToDate)(e.currentTarget.value)} required />
-        <TextInput type="time" label={`${t('planner.fields.to')} – ${t('planner.fields.time')}`} value={toTime} onChange={(e) => changed(setToTime)(e.currentTarget.value)} required />
+        <DateField label={`${t('planner.fields.from')} – ${t('planner.fields.date')}`} value={fromDate} onChange={changed(setFromDate)} required />
+        <TimeField label={`${t('planner.fields.from')} – ${t('planner.fields.time')}`} value={fromTime} onChange={changed(setFromTime)} required data-autofocus />
+        <DateField label={`${t('planner.fields.to')} – ${t('planner.fields.date')}`} value={toDate} onChange={changed(setToDate)} required />
+        <TimeField label={`${t('planner.fields.to')} – ${t('planner.fields.time')}`} value={toTime} onChange={changed(setToTime)} required />
       </SimpleGrid>
       <Select
         mt="sm"

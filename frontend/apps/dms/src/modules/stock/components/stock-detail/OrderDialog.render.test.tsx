@@ -8,6 +8,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 import { OrderDialog } from './OrderDialog'
 import type { OrderedCar } from './useCarOrder'
+import { enterDate } from '../../../../test/enterDate'
 
 // KAN-1265 PR 9a-2 (Anto, 24.12.2026, ruling e): «Bestellung erfassen» / «Bestellung ändern» — «Bestellt
 // bei» (a contact picked), «Bestellt am», «Liefertermin» (a date, shown as its week); only what changed
@@ -35,8 +36,8 @@ describe('OrderDialog', () => {
 
     expect(screen.getByRole('dialog', { name: t('stockDetail.order.record') })).toBeInTheDocument()
     await pickSupplier()
-    fireEvent.change(dateField('stockDetail.order.fields.orderDate'), { target: { value: '2026-11-03' } })
-    fireEvent.change(dateField('stockDetail.order.fields.expectedDelivery'), { target: { value: '2027-01-25' } })
+    enterDate(dateField('stockDetail.order.fields.orderDate'), '2026-11-03')
+    enterDate(dateField('stockDetail.order.fields.expectedDelivery'), '2027-01-25')
     submit()
 
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
@@ -56,7 +57,7 @@ describe('OrderDialog', () => {
 
     expect(screen.getByRole('dialog', { name: t('stockDetail.order.change') })).toBeInTheDocument()
     expect(screen.getByTestId('order-supplier').textContent).toContain('AMAG Import AG')
-    fireEvent.change(dateField('stockDetail.order.fields.expectedDelivery'), { target: { value: '2027-02-08' } })
+    enterDate(dateField('stockDetail.order.fields.expectedDelivery'), '2027-02-08')
     submit()
 
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
@@ -67,7 +68,7 @@ describe('OrderDialog', () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(<OrderDialog opened order={FILLED} onClose={() => {}} onSave={onSave} />)
 
-    fireEvent.change(dateField('stockDetail.order.fields.orderDate'), { target: { value: '' } })
+    enterDate(dateField('stockDetail.order.fields.orderDate'), '')
     fireEvent.click(screen.getByRole('button', { name: t('stockDetail.purchase.supplier.change') }))
     submit()
 
@@ -115,7 +116,7 @@ describe('OrderDialog', () => {
     const onClose = vi.fn()
     renderWithProviders(<OrderDialog opened order={EMPTY} onClose={onClose} onSave={() => Promise.reject(new Error('boom'))} />)
 
-    fireEvent.change(dateField('stockDetail.order.fields.orderDate'), { target: { value: '2026-11-03' } })
+    enterDate(dateField('stockDetail.order.fields.orderDate'), '2026-11-03')
     submit()
 
     expect((await screen.findByRole('alert')).textContent).toBe(t('stockDetail.order.error'))

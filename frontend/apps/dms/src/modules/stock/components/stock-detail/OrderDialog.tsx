@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Button, Group, Modal, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Modal, Stack, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,7 @@ import { ContactCreateDialog } from '../../../contact'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
 import { sellerRolesForType, supplierLabel } from './supplierContact'
+import { DateField } from '../../../../shared/DateField'
 
 interface OrderDialogProps {
   opened: boolean
@@ -122,17 +123,15 @@ export function OrderDialog({ opened, onClose, order, onSave }: OrderDialogProps
               </Group>
             )}
           </Stack>
-          <TextInput
-            type="date"
+          <DateField
             label={t('stockDetail.order.fields.orderDate')}
             value={orderDate}
-            onChange={(e) => setOrderDate(e.currentTarget.value)}
+            onChange={setOrderDate}
           />
-          <TextInput
-            type="date"
+          <DateField
             {...hint(t('stockDetail.order.fields.expectedDelivery'), t('stockDetail.order.fields.expectedDeliveryHint'))}
             value={expectedDelivery}
-            onChange={(e) => setExpectedDelivery(e.currentTarget.value)}
+            onChange={setExpectedDelivery}
           />
           {unchanged && (
             <Text fz="sm" c="dimmed">

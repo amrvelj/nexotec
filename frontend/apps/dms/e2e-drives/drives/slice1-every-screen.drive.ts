@@ -18,7 +18,7 @@
 // (a block in the planner, a rate) is opened and closed, never saved.
 
 import type { Locator, Page } from '@playwright/test'
-import { expect, nativeFieldParts, signIn, step, test } from '../support/drive'
+import { enterDate, enterTime, expect, signIn, step, test } from '../support/drive'
 import { backToOrder, closingPage, openClosing, openSection, orderHeader, passCheck } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
@@ -164,11 +164,9 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await main.getByRole('button', { name: 'Korrigieren', exact: true }).first().click()
     const dialog = page.getByRole('dialog', { name: 'Stempelung korrigieren' })
     await expect(dialog).toBeVisible()
-    // KAN-1255: the native date and time fields are drawn as in a Swiss German browser - day,
-    // month, year, and 24 hours without AM/PM - not «12/20/2026» and «01:50 AM».
-    const [year, month, day] = (await dialog.getByLabel('Datum Beginn').inputValue()).split('-').map(Number)
-    expect(await nativeFieldParts(page, 'Datum Beginn')).toEqual([day, month, year])
-    expect(await nativeFieldParts(page, 'Beginn')).toHaveLength(2)
+    // KAN-1255, KAN-1045: day, month, year, and 24 hours without AM/PM, whatever the browser speaks.
+    await expect(dialog.getByRole('textbox', { name: 'Datum Beginn', exact: true })).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/)
+    await expect(dialog.getByRole('textbox', { name: 'Beginn', exact: true })).toHaveValue(/^\d{2}:\d{2}$/)
   })
 
   await step(page, testInfo, 'D10 Qualitätskontrolle', async () => {
@@ -243,8 +241,8 @@ test('Jeder Bildschirm von Slice 1, einmal angesehen: am Schreibtisch und am Tel
     await main.getByRole('button', { name: 'Annahme festlegen' }).click()
     const dialog = page.getByRole('dialog', { name: 'Annahme' })
     // Yesterday morning, so the appointment has passed and «Nicht erschienen» may be recorded.
-    await dialog.getByLabel('Datum').fill(zurichDate(now - DAY_MS))
-    await dialog.getByLabel('Zeit').fill('08:00')
+    await enterDate(dialog.getByLabel('Datum'), zurichDate(now - DAY_MS))
+    await enterTime(dialog.getByLabel('Zeit'), '08:00')
     await dialog.getByLabel('Slot im Planer für').click()
     await page.getByRole('option', { name: 'Hebebühne 1' }).click()
     // The list stays open for a second pick; a person clicks back into the form to close it.

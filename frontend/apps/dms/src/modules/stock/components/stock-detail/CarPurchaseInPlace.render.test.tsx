@@ -40,7 +40,7 @@ describe('CarPurchaseInPlace — the default purchase date (KAN-358)', () => {
     vi.setSystemTime(new Date('2026-10-14T22:30:00Z'))
     renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
-    expect(purchaseDateField().value).toBe('2026-10-15')
+    expect(purchaseDateField().value).toBe('15.10.2026')
   })
 
   it('is the Swiss calendar day at 00:30 in winter', () => {
@@ -48,7 +48,7 @@ describe('CarPurchaseInPlace — the default purchase date (KAN-358)', () => {
     vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
     renderWithProviders(<CarPurchaseInPlace onClose={() => {}} onSubmit={async () => {}} />)
 
-    expect(purchaseDateField().value).toBe('2027-01-01')
+    expect(purchaseDateField().value).toBe('01.01.2027')
   })
 })
 
