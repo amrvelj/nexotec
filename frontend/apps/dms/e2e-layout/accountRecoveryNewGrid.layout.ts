@@ -39,7 +39,8 @@ for (const width of [1440, 1600]) {
     await expect(page.getByRole('button', { name: /^Alle, 4\b/ })).toBeVisible()
     await expect(page.locator('[data-grid-toolbar] input')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Filter', exact: true })).toBeVisible()
-    for (const column of ['Name', 'Betrieb', 'Status', 'Rollen', 'Sperre', 'Passwort', 'Zweiter Faktor', 'Offene Sitzungen']) {
+    // The always-shown columns; «Zweiter Faktor», «Offene Sitzungen» and «Passwort» join as the width allows.
+    for (const column of ['Name', 'Betrieb', 'Status', 'Rollen', 'Sperre']) {
       await expect(page.getByRole('button', { name: `Filtern, sortieren, ausblenden: ${column}`, exact: true })).toBeAttached()
     }
     await shot(page, `kan1207-recovery-${width}`)
@@ -57,7 +58,7 @@ test('/administration/account-recovery: a link\'s «Sperre ist Gesperrt», «All
   await shot(page, 'kan1207-recovery-filtered-1600')
 })
 
-test('/administration/account-recovery at 1600 px: every value whole', async ({ page }) => {
+test('/administration/account-recovery at 1600 px: every value whole, nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 900 })
   await serve(page)
   await page.goto('/administration/account-recovery?dealershipId=d-1')
@@ -72,5 +73,24 @@ test('/administration/account-recovery at 1600 px: every value whole', async ({ 
       .map((cell) => cell.textContent),
   )
   expect(cut).toEqual([])
-  // Eight columns with whole values are wider than 1600 px: the grid scrolls sideways (Shift + wheel), as every grid may.
+  // …and nothing scrolls sideways: the automatic columns join only as far as they fit. The kit's scroll box is 3 px
+  // wider than its frame even with no rows; a column pushed out is tens of pixels.
+  const sideways = await page.getByRole('table').evaluate((table) => {
+    for (let e: HTMLElement | null = table as HTMLElement; e; e = e.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(e).overflowX)) return e.scrollWidth - e.clientWidth
+    }
+    return 0
+  })
+  expect(sideways).toBeLessThanOrEqual(3)
+  await shot(page, 'kan1207-recovery-1600-fit')
+})
+
+test('/administration/account-recovery at 2400 px: all eight columns, each heading with its filter sign', async ({ page }) => {
+  await page.setViewportSize({ width: 2400, height: 900 })
+  await serve(page)
+  await page.goto('/administration/account-recovery?dealershipId=d-1')
+  await expect(page.getByText('Anna Keller')).toBeVisible()
+  for (const column of ['Name', 'Betrieb', 'Status', 'Rollen', 'Sperre', 'Passwort', 'Zweiter Faktor', 'Offene Sitzungen']) {
+    await expect(page.getByRole('button', { name: `Filtern, sortieren, ausblenden: ${column}`, exact: true })).toBeAttached()
+  }
 })

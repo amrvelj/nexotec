@@ -125,7 +125,8 @@
       "locked": "Gesperrt",
       "attempts": "Fehlversuche",
       "none": "Keine"
-    }
+    },
+    "roleBoth": "Manager und Nexotec-Mitarbeiter"
   },
   "emptyFiltered": {
     "title": "Keine Treffer",

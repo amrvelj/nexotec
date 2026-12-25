@@ -125,7 +125,8 @@
       "locked": "Bloccato",
       "attempts": "Tentativi falliti",
       "none": "Nessuno"
-    }
+    },
+    "roleBoth": "Manager e collaboratore Nexotec"
   },
   "emptyFiltered": {
     "title": "Nessun risultato",

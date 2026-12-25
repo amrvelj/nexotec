@@ -23,7 +23,7 @@ import {
 import { api, ApiError } from '../api/client'
 import type { DealershipPage, RecoveryResult, RecoveryUserRead } from '../api/types'
 import { fetchEveryPage } from '../api/fetchEveryPage'
-import { buildRecoveryFilterFields, filterRecoveryUsers, recoveryLockout, recoveryRole } from '../components/recovery/recoveryFilters'
+import { buildRecoveryFilterFields, filterRecoveryUsers, RECOVERY_ROLE_RANK, recoveryLockout, recoveryRole, recoveryStatusRank } from '../components/recovery/recoveryFilters'
 import { useGridToolbarLabels } from '../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../hooks/useGridFilterLabels'
@@ -126,7 +126,9 @@ export function AccountRecoveryPage() {
   const runSearch = () => {
     if (!missing.guard()) return
     setNotice(null)
-    patchSearchParams({ email: emailDraft.trim() || null, dealershipId: dealershipDraft || null })
+    // A new search starts unfiltered: a filter kept from the last result could hide the account asked about.
+    patchSearchParams({ email: emailDraft.trim() || null, dealershipId: dealershipDraft || null, filters: null })
+    setAppliedViewId(null)
   }
 
   const dealershipOptions = useMemo(
@@ -151,7 +153,7 @@ export function AccountRecoveryPage() {
         header: t('recovery.columns.betrieb'),
         cell: ({ row }) => row.original.dealershipName || '—',
         // Wide enough for a Betrieb's name; a longer one ends in «…» and names itself on hover (KAN-1207).
-        meta: { fitChars: 18, sortField: 'betrieb', sortValue: (row) => row.dealershipName ?? '' },
+        meta: { width: 180, sortField: 'betrieb', sortValue: (row) => row.dealershipName ?? '' },
       },
       {
         id: 'status',
@@ -164,7 +166,7 @@ export function AccountRecoveryPage() {
             </Badge>
           )
         },
-        meta: { sortField: 'status', sortValue: (row) => row.status },
+        meta: { sortField: 'status', sortValue: (row) => recoveryStatusRank(row.status) },
       },
       {
         id: 'roles',
@@ -176,7 +178,7 @@ export function AccountRecoveryPage() {
             {!row.original.isDealerManager && !row.original.isPlatformStaff && '—'}
           </Group>
         ),
-        meta: { sortField: 'roles', sortValue: (row) => recoveryRole(row) },
+        meta: { sortField: 'roles', sortValue: (row) => RECOVERY_ROLE_RANK[recoveryRole(row)] },
       },
       {
         id: 'lockout',
@@ -188,25 +190,26 @@ export function AccountRecoveryPage() {
               ? t('recovery.failedAttempts', { count: row.original.failedLoginAttempts })
               : '—',
         // Locked first, then by failed attempts.
-        meta: { fitChars: 24, sortField: 'lockout', sortValue: (row) => (recoveryLockout(row) === 'locked' ? 100000 : row.failedLoginAttempts) },
+        meta: { width: 230, sortField: 'lockout', sortValue: (row) => (recoveryLockout(row) === 'locked' ? 100000 : row.failedLoginAttempts) },
       },
       {
         id: 'password',
         header: t('recovery.columns.password'),
         cell: ({ row }) => (row.original.hasPassword ? t('recovery.passwordSet') : t('recovery.passwordNone')),
-        meta: { fitChars: 16, sortField: 'password', sortValue: (row) => (row.hasPassword ? 1 : 0) },
+        // The last three join as the width allows (ADR-377 (6)): the second factor first, then the sessions, the password.
+        meta: { auto: 3, width: 160, sortField: 'password', sortValue: (row) => (row.hasPassword ? 1 : 0) },
       },
       {
         id: 'mfa',
         header: t('recovery.columns.mfa'),
         cell: ({ row }) => (row.original.mfaEnrolled ? t('recovery.mfaEnrolled') : t('recovery.mfaNone')),
-        meta: { sortField: 'mfa', sortValue: (row) => (row.mfaEnrolled ? 1 : 0) },
+        meta: { auto: 1, width: 140, sortField: 'mfa', sortValue: (row) => (row.mfaEnrolled ? 1 : 0) },
       },
       {
         id: 'sessions',
         header: t('recovery.columns.sessions'),
         cell: ({ row }) => formatNumber(row.original.openSessions),
-        meta: { align: 'right', sortField: 'sessions', sortValue: (row) => row.openSessions },
+        meta: { auto: 2, width: 150, align: 'right', sortField: 'sessions', sortValue: (row) => row.openSessions },
       },
     ],
     [t, locale],

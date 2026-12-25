@@ -1037,9 +1037,9 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A choice's sample is one of its values; each row is built so its cell shows the sample.
     const rowWith = (fieldId: string, value: unknown): RecoveryUserRead => {
       switch (fieldId) {
-        case 'name': return { ...user, firstName: '', lastName: (value as string | null) ?? '' } as RecoveryUserRead
+        case 'name': return { ...user, firstName: '', lastName: (value as string | null) ?? '', email: '' } as RecoveryUserRead
         case 'betrieb': return { ...user, dealershipName: value ?? null } as RecoveryUserRead
-        case 'roles': return { ...user, isDealerManager: value === 'manager', isPlatformStaff: value === 'staff' }
+        case 'roles': return { ...user, isDealerManager: value === 'manager' || value === 'both', isPlatformStaff: value === 'staff' || value === 'both' }
         case 'lockout': return { ...user, lockedUntil: value === 'locked' ? '2026-12-25T12:00:00Z' : null, failedLoginAttempts: value === 'attempts' ? 2 : 0 }
         case 'password': return { ...user, hasPassword: value === 'set' }
         case 'mfa': return { ...user, mfaEnrolled: value === 'enrolled' }

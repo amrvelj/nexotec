@@ -97,6 +97,40 @@ describe('Kontowiederherstellung on the toolbar line (KAN-1207)', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('sort=sessions%3Aasc'))
   })
 
+  it('an account with both badges is «Manager und Nexotec-Mitarbeiter», never hidden under one of them', async () => {
+    installFakeBackend([
+      { method: 'GET', match: /\/dealerships$/, handler: () => ({ items: [], nextCursor: null }) },
+      {
+        method: 'GET',
+        match: USERS,
+        handler: () => ({ items: [...ROWS, account('u-9', 'Eva', 'Staff', { isDealerManager: true, isPlatformStaff: true })], nextCursor: null }),
+      },
+    ])
+    const both = JSON.stringify([{ id: 'p', fieldId: 'roles', type: 'select', condition: 'is', value: 'both' }])
+    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(both)}`)
+    expect(await screen.findByText('Eva Staff')).toBeInTheDocument()
+    expect(screen.queryByText('Anna Keller')).toBeNull()
+  })
+
+  it('the name filter finds the e-mail address the name cell shows', async () => {
+    serve()
+    const filters = JSON.stringify([{ id: 'p', fieldId: 'name', type: 'text', condition: 'contains', value: 'chiara@' }])
+    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
+    expect(await screen.findByText('Chiara Rossi')).toBeInTheDocument()
+    expect(screen.queryByText('Anna Keller')).toBeNull()
+  })
+
+  it('a new search starts unfiltered', async () => {
+    const user = userEvent.setup()
+    serve()
+    const filters = JSON.stringify([{ id: 'p', fieldId: 'mfa', type: 'select', condition: 'is', value: 'none' }])
+    render(`/administration/account-recovery?dealershipId=d-1&filters=${encodeURIComponent(filters)}`)
+    await screen.findByText('Beat Frei')
+    await user.type(screen.getByLabelText(t('recovery.search.email')), 'anna@garage-nord.ch')
+    await user.click(screen.getByRole('button', { name: t('recovery.search.submit') }))
+    await waitFor(() => expect(screen.getByTestId('location')).not.toHaveTextContent('filters='))
+  })
+
   it('the filtered-empty state clears the filters, and the search stays', async () => {
     const user = userEvent.setup()
     serve()

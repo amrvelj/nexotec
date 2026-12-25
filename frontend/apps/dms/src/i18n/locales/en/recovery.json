@@ -125,7 +125,8 @@
       "locked": "Locked",
       "attempts": "Failed attempts",
       "none": "None"
-    }
+    },
+    "roleBoth": "Manager and Nexotec staff"
   },
   "emptyFiltered": {
     "title": "No results",
