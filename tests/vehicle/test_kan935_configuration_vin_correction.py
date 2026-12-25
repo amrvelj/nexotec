@@ -442,3 +442,93 @@ def test_a_moved_reading_is_judged_against_the_corrected_cars_own_history(db_ses
 
     db_session.refresh(reading)
     assert (reading.vehicle_id, reading.implausible) == (right, True)
+
+
+def _typed(db_session, tenant_id, vehicle_id, value: int, day: dt.date) -> VehicleOdometerReading:
+    return record_odometer_reading(
+        db_session, vehicle_id=vehicle_id, value=value, reading_date=day, source=OdometerSource.MANUAL,
+        recording_tenant_id=tenant_id, commit=False,
+    )
+
+
+def _flag_audits(db_session, reading) -> list[AuditEvent]:
+    return list(db_session.scalars(
+        select(AuditEvent).where(
+            AuditEvent.entity_id == reading.id, AuditEvent.action == "flag_cleared_on_vin_correction"
+        )
+    ))
+
+
+def test_a_reading_flagged_only_against_the_moved_mileage_loses_its_flag(db_session):
+    """«Unplausibel» was said against a mileage that was never this car's. Another Betrieb's reading too:
+    the reading is the car's, the audit is the Betrieb's that recorded it."""
+
+    tenant_id, other_tenant_id = _dealership(db_session).id, _dealership(db_session).id
+    wrong, right = _record(db_session).id, _record(db_session).id
+    stay = Stay(tenant_id)
+    handle_stay_arrived_message(db_session, stay.fact("arrived", 0, wrong))
+    same_day = _typed(db_session, tenant_id, wrong, 30_000, ARRIVAL[1])
+    # After the departure's mileage too, which is moved second: cleared once neither is on the car.
+    handle_stay_departed_message(db_session, stay.fact("departed", 1, wrong, departed=True))
+    later = _typed(db_session, other_tenant_id, wrong, 30_500, dt.date(2026, 12, 23))
+    assert (same_day.implausible, later.implausible) == (True, True)
+
+    handle_stay_vehicle_identified_message(
+        db_session, stay.fact("vehicle_identified", 2, right, corrected_from=wrong, departed=True)
+    )
+
+    for reading, recorded_by in ((same_day, tenant_id), (later, other_tenant_id)):
+        db_session.refresh(reading)
+        assert (reading.vehicle_id, reading.implausible) == (wrong, False)
+        [audit] = _flag_audits(db_session, reading)
+        assert (audit.tenant_id, audit.before, audit.after["implausible"]) == (recorded_by, {"implausible": True}, False)
+
+
+def test_a_reading_below_another_mileage_of_its_own_car_keeps_its_flag(db_session):
+    tenant_id = _dealership(db_session).id
+    wrong, right = _record(db_session).id, _record(db_session).id
+    _typed(db_session, tenant_id, wrong, 35_000, dt.date(2026, 1, 1))
+    stay = Stay(tenant_id)
+    handle_stay_arrived_message(db_session, stay.fact("arrived", 0, wrong))
+    below = _typed(db_session, tenant_id, wrong, 30_000, dt.date(2026, 12, 21))
+    plausible = _typed(db_session, tenant_id, wrong, 31_000, dt.date(2026, 12, 22))  # above `below`
+    assert (below.implausible, plausible.implausible) == (True, False)
+
+    handle_stay_vehicle_identified_message(
+        db_session, stay.fact("vehicle_identified", 1, right, corrected_from=wrong)
+    )
+
+    for reading, implausible in ((below, True), (plausible, False)):
+        db_session.refresh(reading)
+        assert reading.implausible is implausible
+        assert _flag_audits(db_session, reading) == []
+
+
+def test_a_moved_reading_below_another_of_its_own_day_keeps_its_flag(db_session):
+    """Two stays corrected: ours came to this car, and what is above it there was recorded after it."""
+
+    tenant_id = _dealership(db_session).id
+    car, elsewhere, right = (_record(db_session).id for _ in range(3))
+    leaving, ours = Stay(tenant_id), Stay(tenant_id)
+    first, moved_here = (
+        ours.fact("arrived", 1, elsewhere),
+        ours.fact("vehicle_identified", 2, car, corrected_from=elsewhere),
+    )
+    for fact in (first, moved_here):
+        fact.payload["arrivalMileage"] = 30_000
+    handle_stay_arrived_message(db_session, leaving.fact("arrived", 0, car))
+    handle_stay_arrived_message(db_session, first)
+    _typed(db_session, tenant_id, car, 50_000, dt.date(2026, 12, 19))
+    handle_stay_vehicle_identified_message(db_session, moved_here)
+    reading = db_session.scalars(
+        select(VehicleOdometerReading).where(VehicleOdometerReading.service_stay_id == ours.id)
+    ).one()
+    assert (reading.vehicle_id, reading.implausible) == (car, True)
+
+    handle_stay_vehicle_identified_message(
+        db_session, leaving.fact("vehicle_identified", 3, right, corrected_from=car)
+    )
+
+    db_session.refresh(reading)
+    assert reading.implausible is True
+    assert _readings(db_session, right) == [ARRIVAL]

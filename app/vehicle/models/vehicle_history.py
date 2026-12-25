@@ -71,8 +71,10 @@ class VehicleOdometerReading(PrimaryKeyMixin, TimestampMixin, Base):
     destroys the evidence at exactly the moment (a rolled-back odometer)
     the stakes are highest. implausible is computed once, at insert time,
     against whatever was current then, and stored — not recomputed on
-    every read, so it doesn't silently change if a later reading arrives. A
-    reading moved to the corrected car is judged once more, against that car.
+    every read, so it doesn't silently change if a later reading arrives.
+    «VIN korrigieren» alone judges again, audited: the reading it moves, against
+    the corrected car; and one flagged on the car it left, which loses the flag
+    when only the moved reading was above it.
 
     `service_stay_id` and `service_stay_moment` (KAN-935) name the workshop stay a
     «service visit» reading comes from, at most one row per stay and moment;

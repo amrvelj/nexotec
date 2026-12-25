@@ -25,7 +25,8 @@
   KAN-862, ADR-242 T3): the order's bookings that carry the car the order left (`fromCarId`,
   KAN-939; a corrected VIN's `formerCarIds`, KAN-935) move to the car's record, with its label
   (`services/bookings.py::move_order_bookings_to_vehicle`). Idempotent by `eventId` and by itself:
-  a booking already on the record is not touched.
+  a booking already on the record is not touched. A fact older than a correction of the same order
+  moves nothing (`_corrected_since`).
 
 The module grant is acted on as stated, without re-reading the entitlement: a Betrieb
 that held Aftersales for a moment got its starting sets, which stay inert
@@ -35,11 +36,13 @@ arrives later).
 
 import uuid
 
+from sqlalchemy import literal, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.core.outbox_model import OutboxMessage
 from app.core.permissions import ModuleCode
 from app.planning.services.bookings import move_order_bookings_to_vehicle
+from app.planning.services.locks import lock_bookings
 from app.planning.services.starting_sets import copy_starting_sets, rename_samples
 from app.platform.public import DEALERSHIP_UPDATED_EVENT, MODULE_ENTITLEMENT_GRANTED_EVENT
 
@@ -67,12 +70,31 @@ def handle_dealership_updated_message(db: Session, message: OutboxMessage) -> No
     rename_samples(db, dealership_id=message.tenant_id, source_event_id=message.id)
 
 
+def _corrected_since(db: Session, message: OutboxMessage) -> bool:
+    """KAN-935: a newer fact about this order names its `formerCarIds`. It moves the bookings of every
+    car the order named, so this one, delivered late, has nothing left to say — and would undo it where
+    the VIN was corrected there and back (A to B to A): it still says «from A to B»."""
+
+    newer = select(OutboxMessage.id).where(
+        OutboxMessage.aggregate_id == message.aggregate_id,
+        OutboxMessage.event_type == message.event_type,
+        OutboxMessage.tenant_id == message.tenant_id,
+        OutboxMessage.payload["formerCarIds"].as_string().is_not(None),
+        tuple_(OutboxMessage.occurred_at, OutboxMessage.id)
+        > tuple_(literal(message.occurred_at, OutboxMessage.occurred_at.type), literal(message.id, OutboxMessage.id.type)),
+    )
+    return db.scalar(newer.limit(1)) is not None
+
+
 def handle_order_vehicle_identified_message(db: Session, message: OutboxMessage) -> None:
     payload = message.payload or {}
     if message.tenant_id is None:
         raise ValueError(f"{message.event_type} message {message.id} has no tenant_id.")
     if not payload.get("vehicleId"):
         raise ValueError(f"{message.event_type} message {message.id} names no vehicleId.")
+    lock_bookings(db, message.tenant_id)  # before the question: the newer fact may be moving them right now
+    if _corrected_since(db, message):
+        return
     # KAN-939: the car the order left; KAN-935, a corrected VIN: every car it named before, so the
     # bookings follow also when the fact that put them on the wrong car comes after this one. Both are
     # absent on a fact published before KAN-939.

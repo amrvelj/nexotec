@@ -11,8 +11,9 @@ changes nothing, and a newer one that names another car moves the reading there.
 
 **«VIN korrigieren»** (KAN-935, ruling 234) is such a newer fact: `correctedFromVehicleId` names
 the record the VIN was typed for wrongly. The reading leaves it, is judged against the corrected
-car's own history on its day (FR-V-07), and the move is audited. A reading recorded before the
-stay's id was kept is found once on the wrong car by Betrieb, source, day and value.
+car's own history on its day (FR-V-07), and the move is audited. What was flagged implausible on
+the wrong car only because of it loses that flag (`_clear_flags_it_caused`). A reading recorded
+before the stay's id was kept is found once on the wrong car by Betrieb, source, day and value.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ from app.vehicle.services.vehicle_history import current_mileage, record_odomete
 
 READING_ENTITY_TYPE = "vehicle_odometer_reading"
 ACTION_MOVED = "moved_on_vin_correction"
+ACTION_FLAG_CLEARED = "flag_cleared_on_vin_correction"
 
 _PAYLOAD_KEYS = {
     ServiceStayMoment.ARRIVAL: ("arrivalMileage", "arrivedOn"),
@@ -129,7 +131,8 @@ def _recorded_before_the_stay_was_kept(
 
 
 def _move(db: Session, reading: VehicleOdometerReading, *, vehicle_id: uuid.UUID) -> None:
-    before = {"vehicleId": str(reading.vehicle_id), "implausible": reading.implausible}
+    left_vehicle_id = reading.vehicle_id
+    before = {"vehicleId": str(left_vehicle_id), "implausible": reading.implausible}
     current = current_mileage(db, vehicle_id=vehicle_id, on_or_before=reading.reading_date)
     reading.vehicle_id = vehicle_id
     reading.implausible = current is not None and reading.value < current.value
@@ -149,3 +152,55 @@ def _move(db: Session, reading: VehicleOdometerReading, *, vehicle_id: uuid.UUID
             "readingDate": reading.reading_date.isoformat(),
         },
     )
+    _clear_flags_it_caused(db, reading, on=left_vehicle_id)
+
+
+def _clear_flags_it_caused(db: Session, moved: VehicleOdometerReading, *, on: uuid.UUID) -> None:
+    """The readings of the car `moved` left, recorded after it for its day or later and flagged
+    implausible, are judged once more without it. A flag is only ever cleared here, never set
+    (FR-V-07). One recorded after `moved` for an earlier day keeps its flag: nothing tells whether it
+    was judged against the latest reading or against its own day's."""
+
+    flagged = db.scalars(
+        select(VehicleOdometerReading)
+        .where(
+            VehicleOdometerReading.vehicle_id == on,
+            VehicleOdometerReading.implausible.is_(True),
+            VehicleOdometerReading.id > moved.id,
+            VehicleOdometerReading.reading_date >= moved.reading_date,
+        )
+        .order_by(VehicleOdometerReading.id)
+        .with_for_update()
+    ).all()
+    for reading in flagged:
+        if _below_what_is_left(db, reading):
+            continue
+        reading.implausible = False
+        db.flush()
+        record_audit_event(
+            db,
+            entity_type=READING_ENTITY_TYPE,
+            entity_id=reading.id,
+            tenant_id=reading.recording_tenant_id,
+            action=ACTION_FLAG_CLEARED,
+            actor_id=None,
+            before={"implausible": True},
+            after={"implausible": False, "movedReadingId": str(moved.id)},
+        )
+
+
+def _below_what_is_left(db: Session, reading: VehicleOdometerReading) -> bool:
+    """Judged as it was then, against the latest reading (`current_mileage`'s order) recorded before it
+    (ids are UUIDv7), or as a moved and a backfilled one are, against the latest up to its own day."""
+
+    latest = (
+        select(VehicleOdometerReading.value)
+        .where(VehicleOdometerReading.vehicle_id == reading.vehicle_id, VehicleOdometerReading.id != reading.id)
+        .order_by(VehicleOdometerReading.reading_date.desc(), VehicleOdometerReading.id.desc())
+        .limit(1)
+    )
+    judged_against = (
+        db.scalar(latest.where(VehicleOdometerReading.id < reading.id)),
+        db.scalar(latest.where(VehicleOdometerReading.reading_date <= reading.reading_date)),
+    )
+    return any(value is not None and reading.value < value for value in judged_against)

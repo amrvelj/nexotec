@@ -29,7 +29,8 @@ def record_odometer_reading(
     FR-V-07) — implausible is decided once, here, against whatever the
     current mileage was AT THIS MOMENT, and stored permanently on the row.
     It is not recomputed later, so an out-of-order backfill import can't
-    silently flip the flag on a reading nobody re-reads.
+    silently flip the flag on a reading nobody re-reads. The one exception
+    is «VIN korrigieren» (KAN-935, `service_stay_readings._move`), audited.
 
     `commit=False` flushes only: a consumer's harness commits the reading
     with its processed-event row (KAN-813).
