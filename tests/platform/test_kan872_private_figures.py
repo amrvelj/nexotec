@@ -657,9 +657,13 @@ def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carrie
     # so a header or a saved view never asks for what is refused (the review of 2026-12-15).
     fields = {f["field"]: f for f in client.get("/v1/inventory/stock-items/grid-schema", headers=reader).json()["fields"]}
     assert (fields["purchasePrice"]["sortable"], fields["purchasePrice"]["operators"]) == (False, [])
+    # PR-4: and it names the column as withheld, so the grid leaves it out. The margin is Verkauf's
+    # too, read with prices here (Q2), so its column stays.
+    assert {name for name, f in fields.items() if f["withheld"]} == {"purchasePrice", "notionalInputTaxAmount"}
     assert fields["listPrice"]["sortable"] is True and fields["listPrice"]["operators"]
     manager_fields = client.get("/v1/inventory/stock-items/grid-schema", headers=manager).json()["fields"]
     assert next(f for f in manager_fields if f["field"] == "purchasePrice")["sortable"] is True
+    assert not any(f["withheld"] for f in manager_fields)
     # The valuation is Verkauf's and Bewertungen's too, read with prices: it sorts and filters (Q2).
     assert client.get("/v1/inventory/stock-items?filter=valuationRefAmount:atLeast:1", headers=reader).status_code == 200
     # Its public neighbours still sort and filter.
@@ -686,6 +690,7 @@ def test_a_withheld_figure_neither_sorts_nor_filters_and_the_cursor_never_carrie
         assert refused.json()["error"]["details"]["reason"] == "field_withheld", query
     deal_fields = {f["field"]: f for f in client.get("/v1/sales/deals/grid-schema", headers=reader).json()["fields"]}
     assert (deal_fields["margin"]["sortable"], deal_fields["margin"]["operators"]) == (False, [])
+    assert {name for name, f in deal_fields.items() if f["withheld"]} == {"margin"}
     assert deal_fields["grossPrice"]["sortable"] is True and deal_fields["grossPrice"]["operators"]
     assert client.get("/v1/sales/deals?sort=grossPrice:asc&filter=grossPrice:atLeast:1", headers=reader).status_code == 200
     assert client.get("/v1/sales/deals?sort=margin:asc&filter=margin:atLeast:1", headers=manager).status_code == 200

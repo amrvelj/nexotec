@@ -1,5 +1,6 @@
 import { vi } from 'vitest'
 import { GATED_CAPABILITIES } from '../auth/gatedCapabilities'
+import { MODULE_SCREENS } from '../auth/moduleScreens'
 import gridSchemas from '../api/gridSchemas.json'
 
 // A fetch-level fake of the DMS API. Render tests stub `global.fetch` with
@@ -98,6 +99,16 @@ export const ALL_READABLE_MODULES = (['stock', 'sales', 'valuations', 'workshop'
   (module) => ({ module, withPrices: true }),
 )
 
+/** The `readableModules` the server sends that reader in a Betrieb with these entitlements: a module
+ * the Betrieb does not hold is left out (KAN-872 PR-4). For a session written with its own list. */
+export function readableModulesOf(entitlements: readonly string[]): typeof ALL_READABLE_MODULES {
+  const licences = new Map<string, string>(Object.values(MODULE_SCREENS).map(({ module, licence }) => [module, licence]))
+  return ALL_READABLE_MODULES.filter(({ module }) => {
+    const licence = licences.get(module)
+    return licence === undefined || entitlements.includes(licence)
+  })
+}
+
 /** KAN-987: the default session, holding the active Betrieb's Betriebs-Admin flag — the session for
  * whom Verwaltung and every link into it are shown. A test passes it among its own routes, which
  * shadow the default `/auth/me`. */
@@ -113,6 +124,43 @@ export const BETRIEBS_ADMIN_SESSION: FakeRoute = {
     readableModules: ALL_READABLE_MODULES,
     isActiveDealershipManager: true,
   }),
+}
+
+/** KAN-872: the default session with what its roles read in the Betrieb changed: a module mapped to
+ * `null` is closed, one mapped to `false` is read «ohne Preise»; every other one with prices. */
+export function readerSession(
+  changed: Partial<Record<(typeof ALL_READABLE_MODULES)[number]['module'], false | null>>,
+  over: { writableCapabilities?: string[]; entitlements?: string[] } = {},
+): FakeRoute {
+  const entitlements = over.entitlements ?? ALL_ENTITLEMENTS
+  return {
+    method: 'GET',
+    match: /\/auth\/me$/,
+    handler: () => ({
+      user: DEFAULT_USER,
+      activeDealership: DEFAULT_DEALERSHIP,
+      memberships: [DEFAULT_DEALERSHIP],
+      entitlements,
+      writableCapabilities: over.writableCapabilities ?? ALL_GATED_CAPABILITIES,
+      readableModules: readableModulesOf(entitlements)
+        .filter(({ module }) => changed[module] !== null)
+        .map((read) => ({ ...read, withPrices: changed[read.module] !== false })),
+    }),
+  }
+}
+
+/** The served schema of a list with these fields withheld from the reader, as `app/core/list_query.py`
+ * serves it: named, neither sorting nor filtering. */
+export function withheldSchemaRoute(listPath: keyof typeof gridSchemas, fields: readonly string[]): FakeRoute {
+  const schema = gridSchemas[listPath] as { fields: { field: string }[] }
+  return {
+    method: 'GET',
+    match: new RegExp(`^${gridSchemaPathOf(listPath).replace(/^\/v1/, '')}$`),
+    handler: () => ({
+      ...schema,
+      fields: schema.fields.map((f) => (fields.includes(f.field) ? { ...f, withheld: true, sortable: false, operators: [] } : f)),
+    }),
+  }
 }
 
 // `gridSchemas.json` is keyed by the list endpoint a schema describes; its

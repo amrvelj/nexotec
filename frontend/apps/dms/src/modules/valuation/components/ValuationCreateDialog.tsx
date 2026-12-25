@@ -1,14 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Group, Modal, NumberInput, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { ContactCreateDialog } from '../../contact'
-import { ConfigurationSummaryCard } from '../../vehicle'
+import { BrandField, ConfigurationSummaryCard } from '../../vehicle'
 import { ProviderQuoteCard } from './ProviderQuoteCard'
 import { ValuationSourceMarker } from './ValuationSourceMarker'
 import type {
@@ -23,6 +23,7 @@ import type {
 } from '../../../api/types'
 import { formatCurrencyChf, formatKilometres } from '../../../utils/format'
 import { PROVIDER_QUOTE_MAX_MILEAGE_KM } from '../providerQuoteMileage'
+import { valueAfterDeductions } from '../valueAfterDeductions'
 import { vinRefusalKey } from '../../../utils/vin'
 import { useFieldHint } from '../../../hooks/useFieldHint'
 import { apiRefusalText } from '../../../utils/apiRefusal'
@@ -31,6 +32,7 @@ import { useMileageCheck } from '../../../shared/useMileageCheck'
 import { useLastKnownMileage } from '../../../shared/useLastKnownMileage'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { formatPlate } from '../../../shared/plate'
+import { DateField } from '../../../shared/DateField'
 
 export interface ValuationCreateDialogProps {
   opened: boolean
@@ -126,6 +128,13 @@ export function ValuationCreateDialog({
   const vinFromConfiguration = Boolean(c && (c.vin || c.vehicleId))
   const [vin, setVin] = useState(c?.vin ?? vehicle?.vin ?? supersedes?.vehicleVin ?? '')
   const [make, setMake] = useState(c?.brandDisplayName ?? vehicle?.make ?? supersedes?.vehicleMake ?? '')
+  // KAN-948: ⌘↵ submits from inside «Marke»; the field spells the name in that same key press, before
+  // the submit it reaches has seen the new state.
+  const makeNow = useRef(make)
+  const changeMake = (name: string) => {
+    makeNow.current = name
+    setMake(name)
+  }
   const [model, setModel] = useState(c?.modelGroupName ?? vehicle?.model ?? supersedes?.vehicleModel ?? '')
   // KAN-919 (Anto, 2026-12-03): «Ausstattung» is the trim only — the version stays in the summary card.
   const [trim, setTrim] = useState(c?.spec.trimName ?? vehicle?.trim ?? supersedes?.vehicleTrim ?? '')
@@ -253,9 +262,10 @@ export function ValuationCreateDialog({
   const derivedSource =
     activeQuote && (providerValue === '' || Number(providerValue) === Number(activeQuote.exchangePrice)) ? 'auto_i_dat' : 'manual'
 
+  const vehicleRef = useRef<HTMLDivElement>(null)
   const fetchQuote = async () => {
-    // A refused mileage text is said at the field and asks the provider nothing.
-    if (!quoteMissing.guard() || !c || !quoteInputsReady || mileage === null) return
+    // A refused mileage or date is said at the field and asks the provider nothing.
+    if (focusRefusedEntry(vehicleRef.current) || !quoteMissing.guard() || !c || !quoteInputsReady || mileage === null) return
     setQuoting(true)
     setQuoteError(null)
     try {
@@ -285,6 +295,8 @@ export function ValuationCreateDialog({
     setNewDeductionAmount('')
     deductionMissing.reset()
   }
+  // KAN-948: shown, never copied into the offer — the seller types that.
+  const afterDeductions = valueAfterDeductions(providerValue, deductions)
   const removeDeduction = (index: number) => setDeductions((prev) => prev.filter((_, i) => i !== index))
 
   const submit = async () => {
@@ -298,7 +310,7 @@ export function ValuationCreateDialog({
     try {
       const body: ValuationCreate = {
         vin: vinFromConfiguration ? null : vin || null,
-        vehicleMake: make || null,
+        vehicleMake: makeNow.current || null,
         vehicleModel: model || null,
         vehicleTrim: trim || null,
         vehiclePlate: plate || null,
@@ -344,7 +356,7 @@ export function ValuationCreateDialog({
           {bewertungUnavailable && <Alert color="yellow">{t('valuationCreate.noProviderCapability')}</Alert>}
           {error && <Alert color="red">{error}</Alert>}
 
-          <Stack gap="xs">
+          <Stack gap="xs" ref={vehicleRef}>
             <Text size="sm" fw={600}>{t('valuationCreate.vehicleSection')}</Text>
             {configuration && <ConfigurationSummaryCard configuration={configuration} />}
             <Group grow>
@@ -361,12 +373,11 @@ export function ValuationCreateDialog({
                 }}
                 error={vinError ?? missing.error('vin')}
               />
-              <TextInput
+              <DateField
                 label={t('valuationCreate.firstRegistration')}
-                type="date"
                 value={firstRegistration}
-                onChange={(e) => {
-                  setFirstRegistration(e.currentTarget.value)
+                onChange={(day) => {
+                  setFirstRegistration(day)
                   setVinError(null)
                 }}
                 error={quoteMissing.error('firstRegistration')}
@@ -374,7 +385,14 @@ export function ValuationCreateDialog({
               <MileageField label={t('valuationCreate.mileage')} {...mileageCheck.field} error={quoteMissing.error('mileage')} />
             </Group>
             <Group grow>
-              <TextInput label={t('valuationCreate.make')} required value={make} onChange={(e) => setMake(e.currentTarget.value)} error={missing.error('make')} />
+              <BrandField
+                label={t('valuationCreate.make')}
+                required
+                value={make}
+                onChange={changeMake}
+                given={c?.brandDisplayName}
+                error={missing.error('make')}
+              />
               <TextInput label={t('valuationCreate.model')} required value={model} onChange={(e) => setModel(e.currentTarget.value)} error={missing.error('model')} />
               <TextInput label={t('valuationCreate.trim')} value={trim} onChange={(e) => setTrim(e.currentTarget.value)} />
             </Group>
@@ -476,9 +494,15 @@ export function ValuationCreateDialog({
             </Group>
           </Stack>
 
+          <Group justify="space-between" data-testid="valuation-after-deductions">
+            <Text size="sm" fw={600}>{t('valuationCreate.afterDeductions')}</Text>
+            <Text size="sm" fw={600}>{afterDeductions !== null ? formatCurrencyChf(afterDeductions) : '—'}</Text>
+          </Group>
+
           <Stack gap={2}>
             <ChfInput label={t('valuationCreate.finalOffer')} value={finalOffer} onChange={(v) => setFinalOffer(v === '' ? '' : Number(v))} error={missing.error('finalOffer')} required />
-            <Text size="xs" c="dimmed">{t('valuationCreate.finalOfferHint')}</Text>
+            {/* The hint names the value after deductions: without that figure it is left out. */}
+            {afterDeductions !== null && <Text size="xs" c="dimmed">{t('valuationCreate.finalOfferHint')}</Text>}
           </Stack>
 
           <Textarea label={t('valuationCreate.note')} value={note} onChange={(e) => setNote(e.currentTarget.value)} autosize minRows={2} />

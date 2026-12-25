@@ -1,5 +1,4 @@
 {
-  "tab": "Verrechnung",
   "stops": {
     "title": "Das verhindert «Rechnungsbereit»"
   },
@@ -22,25 +21,10 @@
     "service_order_billing_recipient_without_address": "Der Rechnungsempfänger hat keine Adresse: Das Paket hält «keine Adresse» fest."
   },
   "time": {
-    "title": "Zeit zum Verrechnen",
-    "step": "Der Vorschlag wird auf {{minutes, number}} Minuten aufgerundet.",
-    "noStep": "Der Vorschlag ist genau (kein Rundungsschritt eingestellt).",
-    "position": "Position",
-    "offered": "Offeriert",
-    "counted": "Angerechnet",
-    "toBill": "Zu verrechnen",
     "beforeFail": "vor der nicht bestandenen Kontrolle: <duration>{{time}}</duration>",
-    "choiceLabel": "Zeit zum Verrechnen wählen",
     "typedLabel": "Minuten",
     "take": "Übernehmen",
-    "reopen": "Wahl öffnen",
     "notChosen": "Nicht gewählt",
-    "choices": {
-      "counted": "Angerechnete Zeit ({{time}})",
-      "counted_before_fail": "Angerechnet vor der Kontrolle ({{time}})",
-      "offered": "Offerierte Zeit ({{time}})",
-      "typed": "Eigene Zeit eingeben"
-    },
     "chosen": {
       "counted": "Angerechnet",
       "counted_before_fail": "Vor der Kontrolle",
@@ -50,7 +34,6 @@
     "typedMissing": "Geben Sie die Minuten ein."
   },
   "totals": {
-    "title": "Zu verrechnen",
     "none": "Noch nichts zu verrechnen."
   },
   "package": {
@@ -90,8 +73,7 @@
     "body": "Das Paket über {{total}} wird erstellt. Danach kann am Auftrag nichts mehr geändert werden."
   },
   "ready": {
-    "title": "Rechnungsbereit",
-    "body": "Seit {{when}}. Das Paket ist gespeichert und ändert sich nicht mehr."
+    "title": "Rechnungsbereit"
   },
   "loadError": "Die Verrechnung konnte nicht geladen werden.",
   "history": {
@@ -106,7 +88,6 @@
   },
   "takeBack": {
     "button": "Rechnungsbereit zurücknehmen",
-    "title": "Rechnungsbereit zurücknehmen",
     "body": "Der Auftrag wird wieder angenommen und kann geändert werden. Version {{version}} des Pakets bleibt erhalten und wird als zurückgenommen markiert; das nächste «Rechnungsbereit» macht die nächste Version. Eine erfolgte Übergabe bleibt bestehen.",
     "reason": "Grund",
     "reasonMissing": "Warum wird «Rechnungsbereit» zurückgenommen?",
@@ -115,7 +96,6 @@
   },
   "versions": {
     "title": "Versionen des Pakets",
-    "current": "Version {{version}}.",
     "version": "Version {{version}}",
     "made": "{{when}}, {{by}}, {{total}}",
     "takenBackBadge": "Zurückgenommen",

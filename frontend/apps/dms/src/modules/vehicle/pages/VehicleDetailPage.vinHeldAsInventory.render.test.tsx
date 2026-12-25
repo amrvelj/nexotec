@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { ApiError } from '../../../api/client'
 import { renderWithProviders } from '../../../test/renderWithProviders'
-import { installFakeBackend, type FakeRoute } from '../../../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, readableModulesOf, type FakeRoute } from '../../../test/fakeBackend'
 import { apiRefusalText } from '../../../utils/apiRefusal'
 import { readStockOpenAction } from '../../stock/components/stockRowMenu'
 import { VehicleDetailPage } from './VehicleDetailPage'
@@ -26,7 +26,11 @@ const base = {
   firstRegistrationDate: null, version: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
 }
 
-const session = (entitlements: string[], writableCapabilities: string[]): FakeRoute => ({
+const session = (
+  entitlements: string[],
+  writableCapabilities: string[],
+  readableModules: { module: string; withPrices: boolean }[] = readableModulesOf(entitlements),
+): FakeRoute => ({
   method: 'GET',
   match: /\/auth\/me$/,
   handler: () => ({
@@ -35,6 +39,7 @@ const session = (entitlements: string[], writableCapabilities: string[]): FakeRo
     memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }],
     entitlements,
     writableCapabilities,
+    readableModules,
   }),
 })
 
@@ -42,9 +47,10 @@ function install(
   stockItem: { id: string; stockNumber: string | null } | null,
   entitlements = ['sales'],
   writableCapabilities = ['vehicle_mdm', 'stock_vin_correction'],
+  readableModules = readableModulesOf(entitlements),
 ) {
   return installFakeBackend([
-    session(entitlements, writableCapabilities),
+    session(entitlements, writableCapabilities, readableModules),
     { match: new RegExp(`^/vehicle-mdm/${ID}$`), handler: () => ({ ...base, stockItem }) },
     { match: new RegExp(`^/vehicle-mdm/${ID}/plates$`), handler: () => [] },
     { match: new RegExp(`^/vehicle-mdm/${ID}/party-roles`), handler: () => [] },
@@ -103,6 +109,20 @@ describe('Vehicle 360 VIN of a car in the Betrieb’s stock (KAN-667)', () => {
   it('offers no link without the Stock module, the VIN still read-only', async () => {
     await i18n.changeLanguage('de')
     install({ id: STOCK_ID, stockNumber: 'L-000042' }, [])
+    render()
+
+    expect(await screen.findByTestId('vin-read-only')).toHaveTextContent(base.vin)
+    expect(screen.queryByRole('button', { name: /Lagerfahrzeug/ })).toBeNull()
+  })
+
+  it('offers no link to a user who does not read Lager (KAN-872), the VIN still read-only', async () => {
+    await i18n.changeLanguage('de')
+    install(
+      { id: STOCK_ID, stockNumber: 'L-000042' },
+      ['sales'],
+      ['vehicle_mdm', 'stock_vin_correction'],
+      readableModulesOf(ALL_ENTITLEMENTS).filter(({ module }) => module !== 'stock'),
+    )
     render()
 
     expect(await screen.findByTestId('vin-read-only')).toHaveTextContent(base.vin)

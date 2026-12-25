@@ -124,6 +124,13 @@ def writes_module(role: AccessRole, module: ReadModule) -> bool:
     return any(may_write(row, roles=frozenset({role}), is_dealer_manager=False) for row in READ_MODULE_ROWS[module])
 
 
+def takes_without_prices(role: AccessRole, module: ReadModule) -> bool:
+    """Can «darf lesen, ohne Preise» be stored for the cell — `set_cell`'s own refusals, asked ahead
+    by the screen (PR-4)."""
+
+    return module in CONFIGURABLE_READ_MODULES and role not in FIXED_READ_ROLES and not writes_module(role, module)
+
+
 def _rows(db: Session, dealership_id: uuid.UUID) -> list[RoleReadAccess]:
     return list(db.scalars(select(RoleReadAccess).where(RoleReadAccess.dealership_id == dealership_id)).all())
 
@@ -210,7 +217,7 @@ def set_cell(
             db.commit()
         return ReadAccessCell(role=role, module=module, setting=fixed, is_default=True, always_readable=False,
                               is_fixed=True), False
-    if may_read and not with_prices and writes_module(role, module):
+    if may_read and not with_prices and not takes_without_prices(role, module):
         # KAN-872 (ADR-370; Anto, 24.12.2026, Q1 A): who works in a module reads it with prices —
         # a writer would send the withheld nulls back on its next save (the offer's line items are
         # a full replace) and erase the figures. «Darf lesen, ohne Preise» is for a role that only

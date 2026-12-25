@@ -335,7 +335,7 @@ class GbpDriftStatusProvider:
 PHOTO_SOURCE = "google_business_profile_photos"
 PHOTO_ITEM_PREFIX = "google_business_profile.photos."
 PHOTO_REFUSED_ITEM_PREFIX = "google_business_profile.photos_refused."
-PHOTO_LINK = "/administration/publishing"
+PHOTO_LINK = "/administration/sales/publishing"
 
 
 class GbpPhotoStatusProvider:

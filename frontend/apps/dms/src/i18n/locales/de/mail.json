@@ -57,7 +57,7 @@
   },
   "links": {
     "ownScreen": "Mein Postfach",
-    "businessScreen": "Administration › Mails an Kontakte"
+    "businessScreen": "Verwaltung › Mails an Kontakte"
   },
   "callback": {
     "working": "Ihr Postfach wird verbunden …",

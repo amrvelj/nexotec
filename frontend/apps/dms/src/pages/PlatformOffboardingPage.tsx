@@ -5,9 +5,10 @@ import { Archive, LogOut, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge, submitShortcut, useSetBreadcrumb } from '@nexotec/ui-kit'
 import { api, ApiError } from '../api/client'
-import type { DealershipPage, ExportPage, ExportRead, OffboardingRead } from '../api/types'
+import type { DealershipPage, ExportRead, OffboardingRead } from '../api/types'
 import { ExportsGrid } from '../components/dataExport/ExportsGrid'
 import { downloadExport } from '../components/dataExport/downloadExport'
+import { fetchEveryPage } from '../api/fetchEveryPage'
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
@@ -65,7 +66,8 @@ export function PlatformOffboardingPage() {
   })
   const exports = useQuery({
     queryKey: platformExportsKey(dealershipId),
-    queryFn: () => api.get<ExportPage>(`/platform/dealerships/${dealershipId}/exports?limit=100`),
+    // Every page (KAN-1207; at most EVERY_PAGE_MAX_PAGES): the list sorts, filters and counts in the browser, so it holds every export, the newest too.
+    queryFn: () => fetchEveryPage<ExportRead>(`/platform/dealerships/${dealershipId}/exports`),
     enabled: dealershipId !== '',
     retry: false,
     refetchInterval: (query) => (query.state.data?.items.some((item) => item.status === 'requested') ? 5000 : false),
@@ -234,11 +236,13 @@ export function PlatformOffboardingPage() {
           gridKey="platformExports"
           ariaLabel={t('offboarding.exportsLabel')}
           exports={exports.data?.items ?? []}
-          loading={exports.isLoading}
+          // Pending, not loading: a read still waiting for the Betrieb is no empty list (KAN-1207).
+          loading={exports.isPending}
           showKind
           // Staff hand over an archive export; the manager's own stays the manager's.
           onDownload={(row) => void download(row)}
           downloadableKind="archive"
+          onRefresh={() => exports.refetch()}
         />
       )}
 

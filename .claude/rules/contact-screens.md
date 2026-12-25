@@ -24,8 +24,8 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
 # Contact screens
 
 - **One row menu** (ADR-061): list and detail render their actions from `contactRowMenu`. The
-  detail's primary is «Neue Offerte», its alternative «Fahrzeug verknüpfen»; without the sales
-  module — or for a role that may not write `sales_offers` (KAN-884, ADR-104) — «Fahrzeug
+  detail's primary is «Neue Offerte», its alternative «Fahrzeug verknüpfen»; for a user who does not
+  read Verkauf (`useReadsScreen`) or may not write `sales_offers` (KAN-884, ADR-104), «Fahrzeug
   verknüpfen» is the primary and there is no alternative (KAN-377); «Neuer Vertrag» likewise needs
   `sales_contracts`, on the list's row menu and the empty Offerten tab too. **No
   «Bearbeiten»**: every field is edited inline (Anto, KAN-468). The list's row menu opens the
@@ -50,7 +50,7 @@ budget; the backend rules stay in contact.md, vehicle parties in contact-vehicle
   is dropped; what is required and what is sent are the two-step form's, except that a company never sends a salutation.
 - **The contact list on the new grid** (KAN-1206, UIR-03; Anto, 22.12.2026, «A» on 1–3): tabs Alle, Meine (Betreuer is me),
   Kunden (the role), Interessenten, Gesperrt (`blocks`: either block) with counts (`contactViews.ts`); columns Nr., Name,
-  Rollen, Sperre, Telefon (mobile, else landline, else work: `grid_phone`; ★ when the phone is preferred), E-Mail, Ort, then
+  Rollen, Sperre, Telefon (mobile, else landline, else work: `grid_phone`; ★ when the phone is preferred), Ort, E-Mail, then
   automatic Typ, Sprache, Status, Betreuer, Tags, Geändert; what were chips (type, role) are filters on their columns; the
   search and Export / Print of ticked rows (D-25) as before.
 - **One contact picker** (KAN-946): `ContactPickerDialog`, through the module's door, serves the deal's buyer, a sold car's keeper and the

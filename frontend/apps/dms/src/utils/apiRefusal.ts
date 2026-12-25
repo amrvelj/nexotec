@@ -245,6 +245,9 @@ const REASON_KEYS: Record<string, string> = {
       'configuration_plate_required',
       'configuration_vin_differs',
       'configuration_vin_through_workshop',
+      // KAN-935 — the VIN entered on a workshop order is corrected there.
+      'configuration_vin_corrected_in_workshop',
+      'configuration_vin_correction_unfinished',
       'contact_group_inactive',
       'contact_group_not_enabled',
       'contact_group_read_only',
@@ -523,6 +526,8 @@ const REASON_KEYS: Record<string, string> = {
       // KAN-1265 PR 9a — «Bestellung erfassen» on a car bought, or on a trade-in.
       'order_purchase_booked',
       'order_trade_in',
+      // KAN-1265 PR 12 — keys, tyres or condition changed on a car not bought.
+      'take_over_needs_purchase',
       // KAN-723 — a VIN a merged duplicate still carries.
       'vin_names_merged_vehicle',
       'vin_correction_left_stock',
@@ -599,6 +604,11 @@ const REASON_KEYS: Record<string, string> = {
       'service_order_vin_car_here',
       'service_order_vin_entry_unfinished',
       'service_order_car_changed',
+      // KAN-935 — «VIN korrigieren» on the order.
+      'service_order_vin_correction_no_vin',
+      'service_order_vin_not_entered_here',
+      'service_order_vin_correction_car_not_here',
+      'service_order_vin_correction_ready_for_billing',
       // KAN-814 — the technician's clock and «done» on a position.
       'service_order_clock_car_not_here',
       'service_order_clock_job_not_accepted',

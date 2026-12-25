@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Divider, Group, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Divider, Group, Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
-import { Badge, ChfInput } from '@nexotec/ui-kit'
+import { Badge, ChfInput, focusRefusedEntry } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { SalesContractHandoverRead, SalesContractRead } from '../../../../api/types'
 import { asFigure } from '../../../../hooks/useDebouncedNumberField'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { DateField } from '../../../../shared/DateField'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatCurrencyChf, formatDate, formatDateOnly } from '../../../../utils/format'
@@ -40,6 +41,7 @@ export function HandoverDeposit({ contract, handover, queryKey, canWrite }: Hand
   const [saving, setSaving] = useState(false)
   const [noChanges, setNoChanges] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const fieldsRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     setAmount(savedAmount)
     setDay(savedDay)
@@ -58,7 +60,7 @@ export function HandoverDeposit({ contract, handover, queryKey, canWrite }: Hand
 
   const save = async () => {
     setNoChanges(false)
-    if (!missing.guard()) return
+    if (focusRefusedEntry(fieldsRef.current) || !missing.guard()) return
     if (!dirty) return setNoChanges(true)
     setSaving(true)
     setError(null)
@@ -109,7 +111,7 @@ export function HandoverDeposit({ contract, handover, queryKey, canWrite }: Hand
         </Text>
       )}
       {canWrite && hasPayable && (
-        <Group align="flex-start" gap="md">
+        <Group ref={fieldsRef} align="flex-start" gap="md">
           <ChfInput
             {...hint(t('contractDetail.deposit.amount'), t('contractDetail.deposit.amountHint'))}
             value={amount}
@@ -119,13 +121,12 @@ export function HandoverDeposit({ contract, handover, queryKey, canWrite }: Hand
               setAmount(value)
             }}
           />
-          <TextInput
-            type="date"
+          <DateField
             label={t('contractDetail.deposit.dueDate')}
             value={day}
-            onChange={(e) => {
+            onChange={(next) => {
               setNoChanges(false)
-              setDay(e.currentTarget.value)
+              setDay(next)
             }}
           />
         </Group>

@@ -23,8 +23,9 @@
   "deductionLabel": "Denominazione",
   "deductionAmount": "Importo",
   "addDeduction": "Aggiungi",
+  "afterDeductions": "Valore dopo le detrazioni",
   "finalOffer": "Offerta di permuta",
-  "finalOfferHint": "Può differire dal valore netto — è la trattativa.",
+  "finalOfferHint": "Può differire dal valore dopo le detrazioni — è la trattativa.",
   "note": "Nota",
   "noProviderCapability": "La valutazione auto-i-dat non è disponibile per questa azienda — inserisca manualmente il valore di permuta qui sotto.",
   "configurator": {

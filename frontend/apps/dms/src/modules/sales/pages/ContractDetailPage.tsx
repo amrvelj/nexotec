@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Group, Loader, Stack, Text, Title } from '@mantine/core'
@@ -14,6 +14,7 @@ import {
   useOverlay,
   useSetBreadcrumb,
   type RowMenuGroups,
+  focusRefusedEntry,
 } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../api/client'
 import {
@@ -34,6 +35,8 @@ import { DealLeasingContainer } from '../components/deal-workspace/DealLeasingCo
 import { InventoryNumberLink } from '../components/deal-workspace/InventoryNumberLink'
 import { buildDealTakeOverAction, buildReopenContractAction, useContractLifecycle } from '../components/dealRowMenu'
 import { useCanWrite } from '../../../auth/useCanWrite'
+import { useReadsScreen } from '../../../auth/useReadsScreen'
+import { MARGIN_FIGURE_MODULES, useReadsWithPrices } from '../../../auth/useReadsWithPrices'
 import { useAuth } from '../../../auth/AuthContext'
 import { ContactDetailContent } from '../../contact'
 import { StockDetailContent } from '../../stock'
@@ -102,10 +105,14 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
   // KAN-1376 — and a deposit or its due day.
   const [depositUnsaved, setDepositUnsaved] = useState(false)
+  const editRef = useRef<HTMLDivElement>(null)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
   const contractLifecycle = useContractLifecycle()
+  // KAN-1331 — the trade-in form, open and changed, holds signing as well (KAN-288). Only its own
+  // «Speichern» saves it, so the seller is told what to do, not that it is being saved.
+  const [tradeInUnsaved, setTradeInUnsaved] = useState(false)
 
   const contractQuery = useQuery({
     queryKey: ['sales-contract', id],
@@ -114,11 +121,13 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   })
 
   // KAN-101 — the trade-in figure is marked manual where it is (ADR-048).
+  const readsValuations = useReadsScreen('/valuations')
+  const marginShown = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
   const tradeInValuationId = contractQuery.data?.tradeInValuationId ?? null
   const tradeInValuationQuery = useQuery({
     queryKey: ['valuation', tradeInValuationId],
     queryFn: () => api.get<ValuationRead>(`/valuations/${tradeInValuationId}`),
-    enabled: tradeInValuationId != null,
+    enabled: readsValuations && tradeInValuationId != null,
   })
 
   useSetBreadcrumb(embedded ? null : [{ label: t('shell.nav.sales'), href: '/sales' }, contractQuery.data?.contractNumber ?? t('contractDetail.breadcrumbFallback')])
@@ -243,6 +252,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   }
 
   const confirm = async (body?: ConfirmContractBody) => {
+    if (tradeInUnsaved) return
     const contract = contractQuery.data
     if (!contract || pricingUnsaved || leasingUnsaved || depositUnsaved || saves.pending > 0) return
     setConfirmError(null)
@@ -342,7 +352,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
           : isSaving
             ? t('contractDetail.actions.confirmDisabledReasonSaving')
-            : undefined
+            : tradeInUnsaved
+              ? t('offerWorkspace.tradeIn.unsaved')
+              : undefined
 
   // KAN-523 — a confirmed contract's primary action is «Rechnung anfordern»
   // (ADR-061: one primary action); the server's gates are mirrored so the
@@ -367,6 +379,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       setInvoiceDialogOpen(true)
       return
     }
+    // A day that cannot be read was never saved: back to it, instead of signing without it (KAN-1045).
+    if (focusRefusedEntry(editRef.current)) return
     setConfirmDialogOpen(true)
   }
 
@@ -490,7 +504,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           onClick: runPrimaryAction,
           disabled: isConfirmed
             ? requestInvoiceDisabledReason !== undefined
-            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving,
+            : !isPending || hasNoBuyer || buyerDoNotContact || buyerMissingAddress || isEmpty || isSaving || tradeInUnsaved,
           disabledReason: isConfirmed ? requestInvoiceDisabledReason : confirmDisabledReason,
         }}
         overflowActions={overflowActions}
@@ -513,10 +527,15 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
             negative: contract.tradeInValue != null,
           },
           { label: t('contractDetail.stats.payable'), value: contract.payable != null ? formatCurrencyChf(Number(contract.payable)) : '—' },
-          {
-            label: t('contractDetail.stats.margin'),
-            value: contract.margin != null ? formatCurrencyChf(Number(contract.margin)) : '—',
-          },
+          // KAN-872: no tile for a user from whom the server withholds the margin.
+          ...(marginShown
+            ? [
+                {
+                  label: t('contractDetail.stats.margin'),
+                  value: contract.margin != null ? formatCurrencyChf(Number(contract.margin)) : '—',
+                },
+              ]
+            : []),
         ]}
       />
 
@@ -563,7 +582,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
       )}
 
       {isPending && !pricedWithoutInputs && (
-        <Stack gap="md" data-testid="contract-edit">
+        <Stack ref={editRef} gap="md" data-testid="contract-edit">
           <div>
             <Title order={4}>{t('contractDetail.edit.title')}</Title>
             <Text size="sm" c="dimmed">{t('contractDetail.edit.hint')}</Text>
@@ -579,7 +598,7 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved}>
             <DealDepositFields deal={contract} patch={patchContract} onUnsavedChange={setDepositUnsaved} />
           </DealPricingContainer>
-          <DealTradeInContainer {...containerProps} />
+          <DealTradeInContainer {...containerProps} onUnsavedChange={setTradeInUnsaved} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
           <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
         </Stack>

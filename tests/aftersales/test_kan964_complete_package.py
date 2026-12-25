@@ -215,6 +215,19 @@ def test_d2_without_billing_address_the_domicile_one_is_taken(client, db_session
     assert billing["package"]["invoiceRecipientAddress"]["street"] == "Industriestrasse"
 
 
+def test_kan1266_the_review_names_the_address_the_invoice_would_go_to_today(client, db_session, betrieb, tech):  # noqa: F811
+    """«Abschluss» shows it before «Rechnungsbereit»: the address the package would keep now."""
+
+    order = _worked(client, db_session, betrieb, tech)
+    row = _order_row(db_session, order["id"])
+    shown = _billing(client, betrieb, order["id"])["invoiceRecipientAddress"]
+    assert (shown["kind"], shown["street"]) == ("domicile", "Industriestrasse")
+
+    _address(db_session, row.invoice_recipient_contact_id, AddressType.BILLING, street="Buchhaltungsweg")
+    shown = _billing(client, betrieb, order["id"])["invoiceRecipientAddress"]
+    assert (shown["kind"], shown["street"], shown["postalCode"]) == ("billing", "Buchhaltungsweg", "3011")
+
+
 def test_d2_without_any_address_it_warns_and_the_package_says_no_address(client, db_session, betrieb, tech):  # noqa: F811
     order = _worked(client, db_session, betrieb, tech)
     _ok(_choose(client, betrieb, order["id"], _labour(order)[0]["id"], "counted"))
@@ -225,6 +238,7 @@ def test_d2_without_any_address_it_warns_and_the_package_says_no_address(client,
 
     review = _billing(client, betrieb, order["id"])
     assert [w["reason"] for w in review["warnings"]] == [WARN_NO_ADDRESS]
+    assert review["invoiceRecipientAddress"] is None
     assert review["stops"] == []
     _ok(_ready(client, betrieb, order["id"]), 201)
 

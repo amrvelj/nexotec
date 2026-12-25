@@ -53,7 +53,7 @@ export function LocationLetterheadSection({
               <Text fz="sm" style={{ whiteSpace: 'pre-line' }}>
                 {location.letterheadAddressOverride?.trim() || t('letterhead.location.addressBlockNone')}
               </Text>
-              <Anchor component={Link} to={`/administration/locations/${location.id}`} fz="sm">
+              <Anchor component={Link} to={`/administration/business/locations/${location.id}`} fz="sm">
                 {t('letterhead.location.addressBlockEdit')}
               </Anchor>
             </Stack>

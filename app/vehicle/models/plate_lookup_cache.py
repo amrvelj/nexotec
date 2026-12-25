@@ -13,11 +13,15 @@ fetched with this dealer's own credentials, so a sister tenant never reads
 them. The PRD's "improves with every lookup any dealer performs" would make
 this table global; ADR-013 wins and the cache stays per tenant.
 
-**Never enumerable** (PRD-Configurator §Data protection, inherited risk R-2:
-a plate plus a Stammnummer is arguably personal data once it is linked to a
-keeper). Rows are read by an exact plate or an exact Stammnummer only —
-`tests/architecture/test_plate_lookup_is_not_enumerable.py` covers the
-service functions that read this table, and no route lists it.
+**Listed to its own Betrieb only** (Anto, 2026-12-24, KAN-1169): the one read
+that names no plate is the Betrieb's list of its own lookups — plate, car, day
+— under the field where a plate is typed. The auto-i-dat agreement, as read
+that day (Risk Register A-9 asks for it in writing), allows single lookups and
+not retrieving, keeping and passing on the stock of cars: so the list never
+leaves the Betrieb and has no export. Every other read takes an exact plate or
+an exact Stammnummer, and
+`tests/architecture/test_plate_lookup_is_not_enumerable.py` fails on a second
+listing.
 
 One row per Vehicle Build row of the answer — a registered car and the
 variant it named: a Wechselschild is two cars under one plate, and one car

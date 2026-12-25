@@ -4,6 +4,7 @@
 // badges: CarBadges.tsx); this card under it holds the photo, the six key facts
 // and the sale price box with the cost basis and the margin (PR 4). The six tabs
 // follow in later pull requests.
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Anchor, AspectRatio, Box, Card, Center, Grid, Image, Paper, SimpleGrid, Stack } from '@mantine/core'
 import { Car } from 'lucide-react'
@@ -11,7 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, semantic, slate, slate25, typography } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { formatCurrencyChf, formatDateOnly, formatKilometres, formatNumber } from '../../../../utils/format'
-import { useReferenceLabelLookup } from '../../../vehicle'
+import { UnmappedCodeValue, useReferenceLabelLookup } from '../../../vehicle'
 import { useCarReadings } from './useCarReadings'
 import { useCatalogueCarPhotos } from './useCatalogueCarPhotos'
 import { isLoss, useMarginFiguresShown } from './carMargin'
@@ -78,7 +79,9 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
   // A trade-in not here yet («Noch bei der Kundin, kommt am …») needs its handover date,
   // which the stock read lacks: «—» until KAN-1265 PR 8 brings it.
   const onTheWay = isNew && item.lifecycleStatus === 'pipeline' && !item.locationLabel
-  const facts: Array<{ id: string; label: string; value: string }> = [
+  // KAN-1604: a fact the provider sent and Nexotec has not mapped is told apart from one it did not send.
+  const absentFact = (field: 'fuelType' | 'transmission') => <UnmappedCodeValue codes={configuration?.unmappedCodes} field={field} absent="—" />
+  const facts: Array<{ id: string; label: string; value: ReactNode }> = [
     {
       id: 'firstRegistration',
       label: t('stockDetail.hero.facts.firstRegistration'),
@@ -92,12 +95,12 @@ export function CarHero({ item, locale, onChangePrice }: CarHeroProps) {
     {
       id: 'fuel',
       label: t('stockDetail.hero.facts.fuel'),
-      value: configuration?.fuelType ? labels.label('fuel_type', configuration.fuelType) : '—',
+      value: configuration?.fuelType ? labels.label('fuel_type', configuration.fuelType) : absentFact('fuelType'),
     },
     {
       id: 'transmission',
       label: t('stockDetail.hero.facts.transmission'),
-      value: configuration?.transmission ? labels.label('transmission', configuration.transmission) : '—',
+      value: configuration?.transmission ? labels.label('transmission', configuration.transmission) : absentFact('transmission'),
     },
     {
       id: 'location',

@@ -5,13 +5,13 @@ import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router-dom'
 import i18n from '../i18n'
 import { renderWithProviders } from '../test/renderWithProviders'
-import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeBackend } from '../test/fakeBackend'
+import { ALL_ENTITLEMENTS, installFakeBackend, readableModulesOf, status, type FakeBackend } from '../test/fakeBackend'
 import { DmsShell } from './DmsShell'
 
 // KAN-922 — ⌘K covers everything (Anto, 2026-12-02: «it should cover all»):
 // contacts, vehicles, stock cars, offers and contracts, valuations, grouped
 // by kind, each opening its record. Each kind is its own context's list read;
-// a role refused by one (403) or a Betrieb without `sales` simply has no
+// a role that may not read one, or a Betrieb without `sales`, simply has no
 // group for it.
 
 const tr = (key: string) => i18n.getFixedT('en')(key)
@@ -39,7 +39,11 @@ function Where() {
   return <div>at {useLocation().pathname}</div>
 }
 
-function renderShell(answers: Answers, entitlements: readonly string[] = ALL_ENTITLEMENTS): FakeBackend {
+function renderShell(
+  answers: Answers,
+  entitlements: readonly string[] = ALL_ENTITLEMENTS,
+  readableModules: { module: string; withPrices: boolean }[] = readableModulesOf(entitlements),
+): FakeBackend {
   const backend = installFakeBackend([
     {
       method: 'GET',
@@ -57,7 +61,7 @@ function renderShell(answers: Answers, entitlements: readonly string[] = ALL_ENT
           createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
         },
         activeDealership: { id: 'd-1', legalName: 'Garage Nord AG' },
-        memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }], entitlements,
+        memberships: [{ id: 'd-1', legalName: 'Garage Nord AG' }], entitlements, readableModules,
       }),
     },
     { method: 'GET', match: /\/contacts$/, handler: () => ({ items: [CONTACT], nextCursor: null }) },
@@ -167,7 +171,17 @@ describe('DmsShell global search covers every kind (KAN-922)', () => {
     expect(await screen.findByText(`at /valuations/${VALUATION.id}`)).toBeInTheDocument()
   })
 
-  it('a kind the role may not read (403) has no group; the others still answer', async () => {
+  it('a module closed to the role is not asked, each on its own (KAN-872)', async () => {
+    const readable = readableModulesOf(ALL_ENTITLEMENTS).filter(({ module }) => module !== 'stock' && module !== 'sales')
+    const backend = renderShell({ stock: page([STOCK]), deals: page([OFFER]), valuations: page([VALUATION]) }, ALL_ENTITLEMENTS, readable)
+    await search('Kia')
+
+    await screen.findByRole('option', { name: new RegExp(VALUATION.valuationNumber) })
+    expect(backend.callsTo(/\/(inventory\/stock-items|sales\/deals)$/)).toHaveLength(0)
+    expect(screen.queryByText(tr('shell.globalSearch.error'))).not.toBeInTheDocument()
+  })
+
+  it('a kind closed since the session was read (403) has no group; the others still answer', async () => {
     renderShell({ stock: status(403, { code: 'forbidden' }), deals: status(403, { code: 'forbidden' }), valuations: page([VALUATION]) })
     await search('Kia')
 

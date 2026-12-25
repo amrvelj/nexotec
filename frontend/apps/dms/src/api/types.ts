@@ -70,6 +70,10 @@ export type LoginResponse = Schemas['LoginResponse']
 // KAN-872 (ADR-348): a module the session reads, and whether «mit Preisen».
 export type ReadModule = Schemas['ReadModule']
 export type ReadableModule = Schemas['ReadableModule']
+// … and the Betrieb's setting behind it, one cell per role and module (Verwaltung › Leserechte).
+export type ReadAccessRead = Schemas['ReadAccessRead']
+export type ReadAccessCellRead = Schemas['ReadAccessCellRead']
+export type ReadAccessCellWrite = Schemas['ReadAccessCellWrite']
 // KAN-196 — the identity front door and My account › Security
 export type LoginRequest = Schemas['LoginRequest']
 export type LoginStepResponse = Schemas['LoginStepResponse']
@@ -291,6 +295,7 @@ export type CatalogueBrandRead = Schemas['CatalogueBrandRead']
 export type CatalogueBrandPage = Schemas['CatalogueBrandPage']
 export type VehicleSpecBlockRead = Schemas['VehicleSpecBlockRead']
 export type CatalogueVariantRead = Schemas['CatalogueVariantRead']
+export type UnmappedCodeRead = Schemas['UnmappedCodeRead']
 export type CatalogueVariantPage = Schemas['CatalogueVariantPage']
 export type CatalogueVariantPrice = Schemas['CatalogueVariantPrice']
 export type CatalogueModelGroupRead = Schemas['CatalogueModelGroupRead']
@@ -327,6 +332,9 @@ export type IdentificationNote = Schemas['IdentificationNote']
 export type IdentifierKind = Schemas['IdentifierKind']
 export type VariantCandidateRead = Schemas['VariantCandidateRead']
 export type PlateRecordRead = Schemas['PlateRecordRead']
+// KAN-1169 — the Betrieb's own plate lookups
+export type PlateLookupPage = Schemas['PlateLookupPage']
+export type PlateLookupRead = Schemas['PlateLookupRead']
 export type ObservedIdentityRead = Schemas['ObservedIdentityRead']
 export type BestMatchProposalRead = Schemas['BestMatchProposalRead']
 export type NewPriceSource = Schemas['NewPriceSource']
@@ -355,6 +363,7 @@ export type VehicleAccessoryRead = Schemas['VehicleAccessoryRead']
 
 // Stock / inventory
 export type StockItemCondition = Schemas['StockItemCondition']
+export type TakeOverTyres = Schemas['TakeOverTyres']
 export type AgeingBucket = Schemas['AgeingBucket']
 export type StockItemRead = Schemas['StockItemRead']
 export type StockItemOrderUpdate = Schemas['StockItemOrderUpdate']
@@ -678,6 +687,10 @@ export type ArrivalCreate = Schemas['ArrivalCreate']
 // KAN-862 PR-3b — «VIN eintragen»: the entry and the car's other orders before its VIN
 export type VinEntry = Schemas['VinEntry']
 export type VinOtherOrderRead = Schemas['VinOtherOrderRead']
+// KAN-935 — «VIN korrigieren»: the VIN the car carries, the orders the correction reaches, and the correction
+export type VinCorrectionCreate = Schemas['VinCorrectionCreate']
+export type VinCorrectionOrderRead = Schemas['VinCorrectionOrderRead']
+export type VinCorrectionRead = Schemas['VinCorrectionRead']
 export type HandoverCreate = Schemas['HandoverCreate']
 // KAN-1005 — the payment recorded at the handover (ruling 210, check 52)
 export type PaymentMethod = Schemas['PaymentMethod']

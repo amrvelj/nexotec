@@ -168,6 +168,23 @@
     "rangeTo": "à",
     "invalidRange": "La première valeur doit être inférieure ou égale à la seconde."
   },
+  "dateInput": {
+    "placeholder": "JJ.MM.AAAA",
+    "invalid": "Cette date n’existe pas ou est incomplète. Exemple : 31.12.2026.",
+    "openCalendar": "Ouvrir le calendrier",
+    "calendar": "Calendrier",
+    "calendarUnavailable": "Le calendrier ne peut pas être chargé pour le moment. Vous pouvez saisir la date.",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "previousYear": "Année précédente",
+    "nextYear": "Année suivante",
+    "previousDecade": "Décennie précédente",
+    "nextDecade": "Décennie suivante"
+  },
+  "timeInput": {
+    "placeholder": "HH:MM",
+    "invalid": "Cette heure n’existe pas ou est incomplète. Exemple : 08:30."
+  },
   "filterEditor": {
     "close": "Fermer",
     "back": "Tous les champs",

@@ -28,7 +28,9 @@ is the host's fact vehicle stamps the configuration taken from. KAN-862 PR-3 (th
 `aftersales.service_order.vehicle_identified` (the order's shape, `vehicleId` now set beside
 `configurationId`, with `vehicleLabel`) — Planning moves the order's bookings to the record — and
 `aftersales.service_stay.vehicle_identified` (the stay's shape) — Vehicle records the stay's
-mileages on the record, each with its day.
+mileages on the record, each with its day. KAN-935 («VIN korrigieren»): both are stated again when a
+VIN is corrected, with `formerCarIds` and `correctedFromVehicleId` (null on every other fact) — the
+bookings and the mileages move off the wrong car.
 KAN-964 (ruling 207, ADR-278 (6)): `record_invoice_issued` is Finance's call down — it issued an
 invoice from a package version (the `packageId` of the `billingPackage` the order's facts carry);
 from then on «Rechnungsbereit» cannot be taken back. Nothing calls it until Finance exists.

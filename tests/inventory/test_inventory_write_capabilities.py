@@ -45,6 +45,7 @@ EXPECTED_CAPABILITY: dict[tuple[str, str], str] = {
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/purchase/storno"): "stock_acquisition",
     # KAN-1265 PR 9a: «Bestellung erfassen», the order of a car not yet bought.
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/order"): "stock_acquisition",
+    ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/take-over"): "stock_acquisition",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/ledger-entries"): "stock_acquisition",
     ("PATCH", "/v1/inventory/stock-items/{stock_item_id}/publishing/{channel}"): "marketplace_publishing",
     ("POST", "/v1/inventory/stock-items/{stock_item_id}/publishing/{channel}/publish"): "marketplace_publishing",
@@ -130,6 +131,7 @@ _SALES_REFUSED = [
     ("PATCH", "/purchase/notional-input-tax"),
     ("POST", "/purchase/storno"),
     ("PATCH", "/order"),
+    ("PATCH", "/take-over"),
     ("POST", "/ledger-entries"),
     ("PATCH", "/publishing/autoscout24"),
     ("POST", "/publishing/autoscout24/publish"),

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../i18n'
 import { renderWithProviders } from '../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../test/fakeBackend'
 import type { SalesContractRead } from '../../../api/types'
 import { ContractDetailPage } from './ContractDetailPage'
+import { enterDate } from '../../../test/enterDate'
 
 // KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» asks once and says what it does; the
 // contract is signed today (shown, not editable); the agreed delivery day is optional and is
@@ -95,9 +96,7 @@ describe('ContractDetailPage — «Vertrag bestätigen» asks once (KAN-1563)', 
 
     await user.click(await screen.findByRole('button', { name: i18n.t('contractDetail.actions.confirm') }))
     const dialog = await screen.findByRole('dialog', { name: i18n.t('contractDetail.confirmDialog.title') })
-    fireEvent.change(within(dialog).getByLabelText(i18n.t('contractDetail.confirmDialog.deliveryDate')), {
-      target: { value: '2027-02-01' },
-    })
+    enterDate(within(dialog).getByLabelText(i18n.t('contractDetail.confirmDialog.deliveryDate')), '2027-02-01')
     await user.click(within(dialog).getByRole('button', { name: i18n.t('contractDetail.confirmDialog.submit') }))
 
     await waitFor(() => expect(backend.callsTo(/\/confirm$/, 'POST')).toHaveLength(1))

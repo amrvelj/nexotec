@@ -21,6 +21,7 @@ and vehicle type, never in a loop, never by a job).
 
 import re
 import uuid
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Final
 
@@ -48,6 +49,7 @@ from app.vehicle.schemas.catalogue import (
     CatalogueVariantRead,
 )
 from app.vehicle.schemas.spec_block import VehicleSpecBlockRead
+from app.vehicle.schemas.unmapped_code import UnmappedCodeRead
 from app.vehicle.schemas.vehicle_mdm import (
     CatalogueColourRead,
     CatalogueDetailStateRead,
@@ -64,6 +66,7 @@ from app.vehicle.services.catalogue_browse import DEFAULT_VEHICLE_KIND, VariantF
 from app.vehicle.services.catalogue_grid import catalogue_variant_columns, catalogue_variant_grid_schema
 from app.vehicle.services.energy_rating import get_energy_rating_for_year
 from app.vehicle.services.plate import swiss_today
+from app.vehicle.services.unmapped_codes import UnmappedCode, unmapped_codes_of_variants
 
 router = APIRouter(route_class=IdempotentRoute, tags=["catalogue"])
 
@@ -115,10 +118,13 @@ def _page(cursor: str | None) -> int:
     return int(cursor)
 
 
-def _variant_read(variant: ModelVariant, *, tree_price: tuple[Decimal, int] | None = None) -> CatalogueVariantRead:
+def _variant_read(
+    variant: ModelVariant, *, unmapped: Sequence[UnmappedCode], tree_price: tuple[Decimal, int] | None = None
+) -> CatalogueVariantRead:
     """`tree_price` (KAN-892; Anto, 2026-12-01): the brand tree's latest list
     price, shown where the stored variant has none yet — never stored, its
-    net/gross flag unknown (`isNet` null) until the car is opened."""
+    net/gross flag unknown (`isNet` null) until the car is opened. `unmapped`
+    (KAN-1604): its empty coded fields the provider did send."""
 
     group = variant.model_group
     price = None
@@ -146,6 +152,7 @@ def _variant_read(variant: ModelVariant, *, tree_price: tuple[Decimal, int] | No
         type_approval_numbers=catalogue_browse.type_approval_numbers_for(variant),
         current_price=price,
         spec=VehicleSpecBlockRead.model_validate(variant, from_attributes=True),
+        unmapped_codes=[UnmappedCodeRead.model_validate(code, from_attributes=True) for code in unmapped],
         updated_at=variant.updated_at,
     )
 
@@ -153,14 +160,21 @@ def _variant_read(variant: ModelVariant, *, tree_price: tuple[Decimal, int] | No
 @router.get("/catalogue/brands", response_model=CatalogueBrandPage)
 def list_brands(
     vehicle_kind: str = Query(default=DEFAULT_VEHICLE_KIND, alias="vehicleKind", max_length=64),
+    stored_only: bool = Query(
+        default=False,
+        alias="storedOnly",
+        description="Only the list already stored, however old: the provider is never asked, and with nothing "
+        "stored the answer is `unavailable` (KAN-948).",
+    ),
     principal: Principal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
     """Every brand the provider lists for a vehicle kind, with its model
-    names — live, one request, not stored (ADR-112)."""
+    names — from the shared brand list (KAN-892): one request when it is
+    absent or older than 30 days, none with `storedOnly`."""
 
     result = catalogue_browse.list_brands(
-        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind
+        db, tenant_id=principal.tenant_id, actor_id=principal.user_id, vehicle_kind=vehicle_kind, stored_only=stored_only
     )
     return CatalogueBrandPage(
         items=[CatalogueBrandRead(name=b.name, brand_nr=b.brand_nr, models=list(b.models)) for b in result.items],
@@ -274,8 +288,12 @@ def browse_variants(
         mode=mode,
         current_only=current_only,
     )
+    unmapped = unmapped_codes_of_variants(db, result.rows)
     return CatalogueVariantPage(
-        items=[_variant_read(v, tree_price=result.tree_prices.get(v.id)) for v in result.rows],
+        items=[
+            _variant_read(v, unmapped=unmapped.get(v.id, ()), tree_price=result.tree_prices.get(v.id))
+            for v in result.rows
+        ],
         next_cursor=str(result.next_page) if result.next_page is not None else None,
         total=result.total,
         total_is_estimate=False,
@@ -347,7 +365,7 @@ def get_variant(
     variant = db.get(ModelVariant, model_variant_id)
     if variant is None:
         raise NotFoundError(f"Catalogue variant {model_variant_id} was not found.")
-    return _variant_read(variant)
+    return _variant_read(variant, unmapped=unmapped_codes_of_variants(db, [variant]).get(variant.id, ()))
 
 
 @router.get("/catalogue/variants/{model_variant_id}/specification", response_model=CatalogueSpecificationRead)

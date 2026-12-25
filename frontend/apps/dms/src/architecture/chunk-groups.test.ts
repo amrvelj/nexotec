@@ -100,7 +100,7 @@ describe('the declared chunk groups', () => {
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en.ts')).toBe(true)
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/locales/en/common.json')).toBe(true)
     expect(LOCALE.test('/repo/frontend/apps/dms/src/i18n/index.ts')).toBe(false)
-    expect(LOCALE.test('/repo/frontend/apps/dms/src/pages/LoginPage.tsx')).toBe(false)
+    expect(LOCALE.test('/repo/frontend/apps/dms/src/modules/account/components/LoginPage.tsx')).toBe(false)
   })
 })
 
@@ -182,6 +182,9 @@ describe('the chunks of a production build', () => {
     roots.forEach(reach)
     return reached
   }
+  /** KAN-1045: the kit's calendar, the one file of the kit that loads on demand, and its library. */
+  const CALENDAR = /[\\/]ui-kit[\\/]src[\\/]components[\\/]DateCalendar\.tsx$/
+  const CALENDAR_LIBRARY = /[\\/]node_modules[\\/](?:@mantine[\\/]dates|dayjs)[\\/]/
   const startUpChunks = () => reachedFrom(chunks.filter((chunk) => chunk.isEntry))
   const texts = (chunk: Rolldown.OutputChunk) => chunk.moduleIds.filter((id) => LOCALE.test(id))
 
@@ -284,8 +287,9 @@ describe('the chunks of a production build', () => {
       expect(offenders.sort()).toEqual([])
     })
 
-    it('every screen that loads on demand is a lazyPage of App.tsx', () => {
-      // Another dynamic import would load code whose texts no declaration covers.
+    it('every screen that loads on demand is a lazyPage of App.tsx; beside them only the kit’s calendar does', () => {
+      // Another dynamic import would load code whose texts no declaration covers. The calendar is
+      // kit code: its words come in as props from the field that opens it, so it uses none.
       const app = readFileSync(join(APP, 'src', 'App.tsx'), 'utf-8')
       const screens = chunks.filter((chunk) => chunk.isDynamicEntry && texts(chunk).length === 0)
       const notInApp = screens.filter((chunk) => {
@@ -293,15 +297,24 @@ describe('the chunks of a production build', () => {
         const path = './' + relative(join(APP, 'src'), id).replace(/\\/g, '/').replace(/\.[jt]sx?$/, '')
         return !app.includes(`import('${path}')`)
       })
-      expect(notInApp.map((chunk) => chunk.facadeModuleId)).toEqual([])
+      expect(notInApp.map((chunk) => chunk.facadeModuleId?.replace(/^.*[\\/]ui-kit[\\/]src[\\/]/, ''))).toEqual(['components/DateCalendar.tsx'])
+      expect(notInApp.flatMap(used)).toEqual([])
     })
+  })
+
+  it('the calendar and its library are in one file, fetched when a calendar is first opened (KAN-1045)', () => {
+    const holding = chunks.filter((chunk) => chunk.moduleIds.some((id) => CALENDAR.test(id) || CALENDAR_LIBRARY.test(id)))
+    expect(holding.map((chunk) => chunk.name)).toEqual(['DateCalendar'])
+    expect(holding[0].isDynamicEntry).toBe(true)
+    // No file loads it on the way to another: not at the start, and not with a screen of dates.
+    expect(chunks.filter((chunk) => chunk.imports.includes(holding[0].fileName)).map((chunk) => chunk.name)).toEqual([])
   })
 
   it('no start-up file holds a screen that loads on demand', () => {
     // KAN-233: the sign-in is the one page of the first download (lazy-routes.test.ts).
     const startUp = chunks.filter((chunk) => chunk.isEntry || ['vendor', 'shared'].includes(chunk.name))
-    // A screen is a file named …Page.tsx; pages/auth/AuthScreen.tsx is the sign-in's own frame.
+    // A screen is a file named …Page.tsx; AuthScreen.tsx beside LoginPage.tsx is the sign-in's own frame.
     const pages = startUp.flatMap((chunk) => chunk.moduleIds.filter((id) => /[\\/]src[\\/].*Page\.tsx$/.test(id)))
-    expect(pages.map((id) => id.replace(/^.*[\\/]src[\\/]/, 'src/'))).toEqual(['src/pages/LoginPage.tsx'])
+    expect(pages.map((id) => id.replace(/^.*[\\/]src[\\/]/, 'src/'))).toEqual(['src/modules/account/components/LoginPage.tsx'])
   })
 })

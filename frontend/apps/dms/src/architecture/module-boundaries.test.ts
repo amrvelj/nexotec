@@ -47,6 +47,25 @@ const MOVES_DIR = join(APP_ROOT, 'scripts', 'module-moves')
 
 /** Each module folder → the words its file names carry (camelCase, capitalised). */
 const MODULE_WORDS: Record<string, string[]> = {
+  // Not «Account» or «ConnectedAccounts»: administration's BankAccountDialog, AccountRecoveryPage
+  // and UserConnectedAccountsSection carry them and stay where they are (KAN-636 step 6).
+  account: [
+    'AccountLayout',
+    'AccountProfile',
+    'AccountSecurity',
+    'AccountConnected',
+    'AccountMailbox',
+    'AccountSignature',
+    'AccountNotifications',
+    'AccountPhoto',
+    'AccountKeys',
+    'MyAccount',
+    'ConnectedAccountsTable',
+    'Login',
+    'Password',
+    'InvitationAccept',
+    'AuthScreen',
+  ],
   // KAN-810: the workshop order. Not «Aftersales»: that names the module switch,
   // the entitlement and the labour-rate administration outside the module.
   aftersales: ['ServiceOrder'],
@@ -288,6 +307,16 @@ describe('frontend modules keep their boundary (KAN-636, ADR-161)', () => {
     )
     expect(throughSalesDoor.map(([path]) => path).sort()).toEqual([
       'modules/contact/components/contact-detail/OffersContractsTab.tsx',
+    ])
+    // And account's: the router's eager sign-in (KAN-233), the Users screen's view of a user's
+    // connected accounts, and the frame of a contact's document link.
+    const throughAccountsDoor = [...realFiles].filter(
+      ([path, source]) => moduleOf(path) !== 'account' && !isTestCode(path) && importsOf(path, source).some(({ specifier }) => resolveImport(path, specifier, (p) => realFiles.has(p)) === 'modules/account/index.ts'),
+    )
+    expect(throughAccountsDoor.map(([path]) => path).sort()).toEqual([
+      'App.tsx',
+      'components/users/UserConnectedAccountsSection.tsx',
+      'pages/DocumentLinkPage.tsx',
     ])
   })
 

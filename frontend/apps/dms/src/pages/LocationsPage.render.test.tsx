@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Route, Routes } from 'react-router-dom'
+import { BreadcrumbProvider, type BreadcrumbSegment } from '@nexotec/ui-kit'
 import { renderWithProviders } from '../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, ALL_GATED_CAPABILITIES, installFakeBackend, status, type FakeRoute } from '../test/fakeBackend'
 import { location } from '../test/fixtures'
@@ -129,9 +130,9 @@ const READ_ONLY_SESSION: FakeRoute = {
 function renderDetail(locationId = 'loc-1') {
   return renderWithProviders(
     <Routes>
-      <Route path="/administration/locations/:locationId" element={<LocationDetailPage />} />
+      <Route path="/administration/business/locations/:locationId" element={<LocationDetailPage />} />
     </Routes>,
-    { route: `/administration/locations/${locationId}` },
+    { route: `/administration/business/locations/${locationId}` },
   )
 }
 
@@ -149,7 +150,7 @@ describe('LocationsListPage (KAN-204)', () => {
 
   it('lists the sites with code, type, calendar, validity and status', async () => {
     installFakeBackend(routes())
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     const grid = within(await screen.findByRole('table'))
     expect(await grid.findByText('Zürich Nord')).toBeInTheDocument()
     expect(grid.getByText('ZH-NORD')).toBeInTheDocument()
@@ -169,10 +170,10 @@ describe('LocationsListPage (KAN-204)', () => {
     const user = userEvent.setup()
     renderWithProviders(
       <Routes>
-        <Route path="/administration/locations" element={<LocationsListPage />} />
-        <Route path="/administration/locations/:locationId" element={<p>detail opened</p>} />
+        <Route path="/administration/business/locations" element={<LocationsListPage />} />
+        <Route path="/administration/business/locations/:locationId" element={<p>detail opened</p>} />
       </Routes>,
-      { route: '/administration/locations' },
+      { route: '/administration/business/locations' },
     )
     await user.click(await screen.findByRole('button', { name: 'Neuer Standort' }))
     const dialog = within(await screen.findByRole('dialog'))
@@ -207,7 +208,7 @@ describe('LocationsListPage (KAN-204)', () => {
   it('an empty new-site form submits, names every missing field and sends nothing (KAN-847)', async () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     await user.click(await screen.findByRole('button', { name: 'Neuer Standort' }))
     const dialog = within(await screen.findByRole('dialog'))
     const submit = dialog.getByRole('button', { name: 'Anlegen' })
@@ -229,13 +230,36 @@ describe('LocationsListPage (KAN-204)', () => {
 
   it('offers no create to a role without the write', async () => {
     installFakeBackend(routes([READ_ONLY_SESSION]))
-    renderWithProviders(<LocationsListPage />, { route: '/administration/locations' })
+    renderWithProviders(<LocationsListPage />, { route: '/administration/business/locations' })
     expect(await screen.findByText('Zürich Nord')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Neuer Standort' })).toBeNull()
   })
 })
 
 describe('LocationDetailPage (KAN-204)', () => {
+  // KAN-910 criteria 16 and 37: a page beneath the Standorte tab — group and menu are text, the
+  // tab leads back to the list (ui-detail.md), the location is the page itself.
+  it('names itself beneath the menu «Betrieb» and its tab in the breadcrumb', async () => {
+    installFakeBackend(routes())
+    const crumbs: BreadcrumbSegment[][] = []
+    renderWithProviders(
+      <BreadcrumbProvider value={(segments) => crumbs.push(segments)}>
+        <Routes>
+          <Route path="/administration/business/locations/:locationId" element={<LocationDetailPage />} />
+        </Routes>
+      </BreadcrumbProvider>,
+      { route: '/administration/business/locations/loc-1' },
+    )
+    await waitFor(() =>
+      expect(crumbs.at(-1)).toEqual([
+        'Verwaltung',
+        'Betrieb',
+        { label: 'Standorte', href: '/administration/business/locations' },
+        'Zürich Nord',
+      ]),
+    )
+  })
+
   it('renders every section, the map pin, this year\'s holidays and the closures', async () => {
     installFakeBackend(routes())
     renderDetail()
@@ -332,8 +356,8 @@ describe('LocationDetailPage (KAN-204)', () => {
     renderDetail()
     await user.click(await screen.findByRole('button', { name: 'Schliessung hinzufügen' }))
     const dialog = within(await screen.findByRole('dialog'))
-    await user.type(dialog.getByLabelText(/^Von/), '2026-12-24')
-    await user.type(dialog.getByLabelText(/^Bis/), '2026-12-24')
+    await user.type(dialog.getByLabelText(/^Von/), '24.12.2026')
+    await user.type(dialog.getByLabelText(/^Bis/), '24.12.2026')
     await user.type(dialog.getByRole('textbox', { name: (n) => n.startsWith('Grund') }), 'Heiligabend')
     await user.click(dialog.getByRole('button', { name: 'Speichern' }))
     await waitFor(() => expect(backend.callsTo(/\/closures$/, 'POST')).toHaveLength(1))

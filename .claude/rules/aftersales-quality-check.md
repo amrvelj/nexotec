@@ -9,7 +9,7 @@ paths:
   - "frontend/apps/dms/src/modules/aftersales/components/order-detail/HistoryTab*"
   - "tests/aftersales/test_kan815_quality_check.py"
   - "tests/aftersales/test_kan1103_self_check.py"
-  - "frontend/apps/dms/src/modules/aftersales/components/order-detail/WorkTab*"
+  - "frontend/apps/dms/src/modules/aftersales/components/order-closing/QualityCheck*"
 ---
 <!-- Maintainer note. KAN-815, KAN-880, KAN-888, KAN-891, KAN-1103; section 3.6, D10, checks 32-34 and ruling 227 of
 «Build slice 1 - the order backbone» https://app.notion.com/p/4223e79334dd81d8b83bc1fbf4376c74; ADR-244, ADR-346.
@@ -38,4 +38,4 @@ Split out of `aftersales.md` for its byte budget (KAN-1103). Last verified again
   `aftersales.service_order_quality_check.failed` (`people`: everyone who clocked; `jobs`: the job each opens on the
   phone — his latest clocked job among those the check judged, else his latest, one for every person, KAN-888); platform
   tells them but the checker of a «Selbstkontrolle» (ADR-172; KAN-1125). P2 (`WorkshopJobRead.failedCheck`, KAN-888) shows the check while the fail is open (the mark;
-  Anto, KAN-888 A): the note in full, who, when — through his clock and the wait for the new check. D10 (`WorkTab.tsx`) sits below «Arbeit & Zeit»'s clocks (`WorkTimeTab.tsx`).
+  Anto, KAN-888 A): the note in full, who, when — through his clock and the wait for the new check. D10 is a card of the page «Abschluss» (`order-closing/QualityCheckCard.tsx`).

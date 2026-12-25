@@ -76,8 +76,8 @@ describe('the activation gate in the SPA (KAN-214)', () => {
   })
 
   it('lets that manager work in the administration and in My account', async () => {
-    app('/administration/business', session({ activeDealership: { id: 'dealership-1', legalName: 'G', status: 'pending_onboarding' } }))
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/administration/business'))
+    app('/administration/business/company', session({ activeDealership: { id: 'dealership-1', legalName: 'G', status: 'pending_onboarding' } }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/administration/business/company'))
   })
 
   // KAN-910 criterion 8: the status page moved from /administration/status to /status and is

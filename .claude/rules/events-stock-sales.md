@@ -39,7 +39,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   `inventory.stock_item.commercial_changed` in the write's transaction (state read before,
   `publish_if_changed` after) when list or effective price, the option set, colour, odometer or
   the configuration label change — PATCH, pricing dialog, «Konfiguration zuordnen», the nightly
-  label refresh; never purchase or storno. `sales.stock_item_commercial_changed` flags draft and
+  label refresh, and a purchase whose take-over km changes the car's (KAN-1265 PR 12, ADR-432); never a storno. `sales.stock_item_commercial_changed` flags draft and
   open offers and pending contracts frozen before the change (audit row, deal row, **no version
   bump**; a contract from a flagged offer takes the flag). Refresh re-freezes with `force=True`,
   keeping the seller's line edits; dismiss keeps the accepted prices; both need an editable deal

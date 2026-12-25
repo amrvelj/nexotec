@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { ApiError, api } from '../../../api/client'
 import type { PartsSupplierRead } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
+import { useReadsScreen } from '../../../auth/useReadsScreen'
 import { supplierHref } from '../partsOptions'
 import { SupplierPartsCard } from './SupplierPartsCard'
 
@@ -15,23 +16,23 @@ const isQuiet = (error: unknown) => error instanceof ApiError && (error.status =
  * The Parts section on a contact with the role «supplier» (KAN-963; section 3.2: «Parts adds its own
  * section to such a contact»). It shows what the Betrieb's parts store keeps about him, as T15's card,
  * and opens T15, where it is changed. The contact page decides whether he is a supplier at all (a
- * company contact holding the role, ruling 199); this section adds the rest: the Betrieb holds
- * Aftersales (the area, ADR-258), and the user may read the supplier's parts data — a refusal or a
- * 404 leaves no trace, so the technician sees no section (check 152). The contact's own role and
+ * company contact holding the role, ruling 199); this section adds the rest: the user reads
+ * «Teile» in this Betrieb (its licence Aftersales, ADR-258, and the reading right, KAN-872) — a
+ * refusal or a 404 leaves no trace, so the technician sees no section (check 152). The contact's own role and
  * address stay the contact's.
  */
 export function SupplierPartsSection({ contactId }: { contactId: string }) {
   const { t } = useTranslation()
-  const { activeDealership, entitlements } = useAuth()
+  const { activeDealership } = useAuth()
   const dealershipId = activeDealership?.id ?? ''
-  const holdsAftersales = entitlements.includes('aftersales')
+  const readsParts = useReadsScreen('/parts')
   const supplierQuery = useQuery({
     queryKey: ['parts-supplier', dealershipId, contactId],
     queryFn: () => api.get<PartsSupplierRead>(`/dealerships/${dealershipId}/parts/suppliers/${contactId}`),
-    enabled: holdsAftersales && dealershipId !== '' && contactId !== '',
+    enabled: readsParts && dealershipId !== '' && contactId !== '',
     retry: (failureCount, error) => !isQuiet(error) && failureCount < 3,
   })
-  if (!holdsAftersales || supplierQuery.isPending) return null
+  if (!readsParts || supplierQuery.isPending) return null
   if (supplierQuery.isError) {
     if (isQuiet(supplierQuery.error)) return null
     return (

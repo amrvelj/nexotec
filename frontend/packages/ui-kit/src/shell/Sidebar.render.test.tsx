@@ -317,6 +317,37 @@ describe("Sidebar — a collapsible group, narrow (KAN-910)", () => {
   });
 });
 
+describe("Sidebar — an entry whose name says its group (KAN-910 criterion 17)", () => {
+  // «Verkauf» is an entry of «Module» and of «Verwaltung»: read alone, the two links sound alike.
+  const named = (open: boolean): NavGroupConfig[] => [
+    { label: "group-modules", items: [{ label: "item-sales", href: "/sales", icon: Users }] },
+    {
+      collapsible: true,
+      id: "admin",
+      label: "group-admin",
+      icon: Settings,
+      open,
+      onOpenChange: () => {},
+      items: [{ label: "item-sales", accessibleName: "group-admin: item-sales", href: "/administration/sales", icon: Building2 }],
+    },
+  ];
+
+  it("wide: shows the label, and names the link in full", () => {
+    renderSidebar({ groups: named(true) });
+    const entry = screen.getByRole("link", { name: "group-admin: item-sales" });
+    expect(entry).toHaveAttribute("href", "/administration/sales");
+    expect(entry).toHaveTextContent(/^item-sales$/);
+    expect(screen.getByRole("link", { name: "item-sales" })).toHaveAttribute("href", "/sales");
+  });
+
+  it("narrow: the flyout's entry carries the same name", async () => {
+    renderSidebar({ collapsed: true, groups: named(false) });
+    await userEvent.click(screen.getByRole("button", { name: "group-admin" }));
+    const entry = await screen.findByRole("menuitem", { name: "group-admin: item-sales" });
+    expect(entry).toHaveTextContent(/^item-sales$/);
+  });
+});
+
 describe("Sidebar — the account cluster (KAN-910)", () => {
   const indicator: SidebarIndicator = { tone: "warning", count: 2, label: "status-attention-2" };
 

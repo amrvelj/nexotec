@@ -47,8 +47,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   second order for a car in the house joins its stay. **Every departure, whichever screen records
   it, is one service function** that checks the stay's orders and the time against the arrival (later
   also the «nicht verkehrssicher» mark, which is aftersales data per vehicle and Betrieb, never a
-  field of the shared vehicle record). The **workshop status is worked out** from the stay, the
-  clocks, the positions and the check — never set by hand, never a reception field or a status
+  field of the shared vehicle record). The **workshop status is worked out** from the live
+  bookings until the car comes, then the stay, the clocks, the positions and the check — never set by hand, never a reception field or a status
   column on the order; lists read a projection of it. The mileage read at arrival or departure goes
   to `vehicle` as an odometer reading through an event (source «service visit»).
 - **Settings (ADR-214, Decision D).** Aftersales declares its settings in Platform's settings store
@@ -114,7 +114,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   sister Betrieb by `ServiceCatalogueCopier` through `app.core.configuration_copy` (its own session,
   ADR-047, ADR-236), after platform's subsets: a category or O18/O19 arriving in the same copy counts
   (KAN-863, ADR-241). A copy never reactivates a package the target set inactive (`package_inactive_here`). An article is found in the target by its number (`article_missing`, or `article_quantity_unfit` for a quantity its unit does not take, skips the package). An article position typed without a text keeps it empty; the job takes the article's name of that day. Nexotec ships no package (ruling 174).
-- **Built (KAN-1173):** the order page's one filled action is the due step (`serviceOrderDueStep.ts::dueStep`,
-  from the order's read alone; the earliest open step wins — read the function for the order). **Ruled, not
-  built (ADR-380 (9)):** one page instead of `ServiceOrderDetailPage`'s tabs, a progress line, and that due
-  step in the bottom bar (KAN-1266).
+- **The order is one page** (KAN-1266, ADR-380 (9)): the header's one filled button is the due step
+  (`serviceOrderDueStep.ts`, KAN-1173: from the read alone, none while nothing is due, never disabled); the progress
+  line (`serviceOrderProgress.ts`); each former tab a section (`orderSections.ts`: the positions and the next step's
+  open, the others one line), `?tab=…` its address; «Verlauf» in «⋯». A section's step buttons are outlined. «Abschluss» is its own process page
+  (`ServiceOrderClosingPage`: times, quality check, «Rechnungsbereit», handover); cost ceiling and terms change in «Übersicht».

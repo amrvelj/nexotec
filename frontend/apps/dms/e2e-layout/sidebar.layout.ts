@@ -98,20 +98,21 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('on arrival in Verwaltung: both headings and the current entry are findable', async ({ page }) => {
-  // «Benutzer» is far enough down Verwaltung's entries that the group must
-  // scroll to show it above the Nexotec heading stuck at the foot.
-  await page.goto('/administration/users')
+  // «Nummernkreise» is far enough down Verwaltung's entries that the group must
+  // scroll to show it above the Nexotec heading stuck at the foot (the menus
+  // of KAN-910 PR-2 stand at the top of the group).
+  await page.goto('/administration/number-ranges')
   await expect(heading(page, HEADING.administration)).toHaveAttribute('aria-expanded', 'true')
   await expect(heading(page, HEADING.nexotec)).toHaveAttribute('aria-expanded', 'false')
 
   await expectFindable(page, heading(page, HEADING.administration), 'Verwaltung heading')
   await expectFindable(page, heading(page, HEADING.nexotec), 'Nexotec heading')
-  await expectFindable(page, currentEntry(page), 'current entry «Benutzer»')
+  await expectFindable(page, currentEntry(page), 'current entry «Nummernkreise»')
   await expectStuckHeadingsFlush(page)
 })
 
 test('both groups open: both headings and the opened group are findable', async ({ page }) => {
-  await page.goto('/administration/users')
+  await page.goto('/administration/number-ranges')
   await expect(heading(page, HEADING.administration)).toHaveAttribute('aria-expanded', 'true')
   // Opening Nexotec by hand scrolls its entries into view (Verwaltung's
   // heading then sticks at the top); its first entry is findable.
@@ -125,7 +126,7 @@ test('both groups open: both headings and the opened group are findable', async 
 })
 
 test('both groups closed: both headings are findable', async ({ page }) => {
-  await page.goto('/administration/users')
+  await page.goto('/administration/number-ranges')
   await heading(page, HEADING.administration).click()
   await expect(heading(page, HEADING.administration)).toHaveAttribute('aria-expanded', 'false')
   await expect(heading(page, HEADING.nexotec)).toHaveAttribute('aria-expanded', 'false')

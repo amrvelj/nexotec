@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
 import { CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, focusRefusedEntry } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { SalesContractHandoverRead, SalesContractRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { DateField, TimeField } from '../../../../shared/DateField'
 import { HandoverDeposit } from './HandoverDeposit'
 import { HandoverRegistration } from './HandoverRegistration'
 
@@ -58,6 +59,8 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
   const [error, setError] = useState<string | null>(null)
   const [noChanges, setNoChanges] = useState(false)
   const [pressedBlocked, setPressedBlocked] = useState(false)
+  // This appointment's fields only: the deposit and the registration below have a save of their own.
+  const fieldsRef = useRef<HTMLDivElement>(null)
   const original = draftOf(handover)
   // Taken over when the appointment itself changed: a deposit saved below keeps one being typed.
   useEffect(() => {
@@ -71,6 +74,7 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
   // KAN-868 (UI/UX Specification, Forms): Save is disabled only while in flight — with nothing
   // changed it says «Keine Änderungen», with a time but no day it says why; neither sends.
   const press = () => {
+    if (focusRefusedEntry(fieldsRef.current)) return
     setNoChanges(!dirty)
     setPressedBlocked(dirty && needsDay)
     if (!dirty || needsDay) return
@@ -131,24 +135,20 @@ export function HandoverSection({ contract, canWrite }: HandoverSectionProps) {
             )}
           </Group>
           {canWrite && (
-            <Group align="flex-end" gap="md">
-              <TextInput
-                type="date"
+            <Group ref={fieldsRef} align="flex-end" gap="md">
+              <DateField
                 label={t('contractDetail.handover.date')}
                 value={draft.date}
                 error={needsDay && pressedBlocked ? t('contractDetail.handover.needsDate') : undefined}
-                onChange={(e) => {
-                  const date = e.currentTarget.value
+                onChange={(date) => {
                   setSaved(false)
                   setDraft((d) => ({ ...d, date }))
                 }}
               />
-              <TextInput
-                type="time"
+              <TimeField
                 label={t('contractDetail.handover.time')}
                 value={draft.time}
-                onChange={(e) => {
-                  const time = e.currentTarget.value
+                onChange={(time) => {
                   setSaved(false)
                   setDraft((d) => ({ ...d, time }))
                 }}

@@ -46,7 +46,7 @@ import {
 } from '../salesOptions'
 import { formatDate, formatDateOnly, formatDateTime, formatCurrencyChf } from '../../../utils/format'
 import type { GridSchemaRead, SalesDealPage, SalesDealRead } from '../../../api/types'
-import { sortableFieldsOf } from '../../../shared/gridSchema'
+import { shownColumns, sortableFieldsOf } from '../../../shared/gridSchema'
 import { useCanWrite } from '../../../auth/useCanWrite'
 import { useDataGridLabels } from '../../../hooks/useDataGridLabels'
 import { useRowMenuLinkLabels } from '../../../hooks/useRowMenuLinkLabels'
@@ -359,8 +359,7 @@ export function SalesListPage() {
     [t, locale]
   )
 
-  // Each column's header sorts only when the served schema sorts its field (a withheld margin does
-  // not, ADR-370), and shows by default as the schema says; the rest is one click away (ADR-060).
+  // Each column's header sorts only when the served schema sorts its field, and shows by default as the schema says; the rest is one click away (ADR-060).
   const servedColumns: GridColumnDef<SalesDealRead>[] = useMemo(() => {
     const served = new Map((gridSchema?.fields ?? []).map((f) => [f.field, f]))
     // In the view «Übergaben» its own columns show by default, beside the car.
@@ -372,7 +371,8 @@ export function SalesListPage() {
           return [...rest.slice(0, at), ...own, ...rest.slice(at)]
         })()
       : columns
-    return ordered.map((c) => {
+    // KAN-872: a withheld margin has no column.
+    return shownColumns(ordered, gridSchema).map((c) => {
       const field = c.meta?.sortField ? served.get(c.meta.sortField) : undefined
       return {
         ...c,

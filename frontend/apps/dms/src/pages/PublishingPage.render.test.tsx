@@ -79,7 +79,7 @@ afterEach(() => {
 describe('PublishingPage (KAN-225)', () => {
   it('shows the sections and says what the website still needs', async () => {
     installFakeBackend(routes())
-    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
 
     expect(await screen.findByRole('heading', { name: 'Öffentlicher Auftritt' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Rechtliche Angaben' })).toBeInTheDocument()
@@ -99,7 +99,7 @@ describe('PublishingPage (KAN-225)', () => {
       routes([{ method: 'PATCH', match: /\/publishing-profile$/, handler: () => profile({ websiteDomain: 'garage-muster.ch', version: 5 }) }]),
     )
     const user = userEvent.setup()
-    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
 
     const domain = await screen.findByRole('textbox', { name: (n) => n.startsWith('Domain der Website') })
     await user.type(domain, 'garage-muster.ch')
@@ -137,7 +137,7 @@ describe('PublishingPage (KAN-225)', () => {
     })
     const backend = installFakeBackend(routes([{ method: 'POST', match: /\/publishing-profile\/locations\/loc-1$/, handler: () => withOverride }]))
     const user = userEvent.setup()
-    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
 
     await user.click(await screen.findByRole('textbox', { name: 'Angaben für' }))
     await user.click(await screen.findByRole('option', { name: 'Zürich Nord' }))
@@ -158,7 +158,7 @@ describe('PublishingPage — an upload without a file (KAN-868)', () => {
   it('the AGB upload says a missing file and sends nothing', async () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
     const legal = within((await screen.findByRole('heading', { name: 'Rechtliche Angaben' })).closest('.mantine-Card-root') as HTMLElement)
     await user.click(legal.getByRole('button', { name: 'Hochladen' }))
     expect(legal.getByText('Wählen Sie zuerst eine Datei.')).toBeInTheDocument()
@@ -168,7 +168,7 @@ describe('PublishingPage — an upload without a file (KAN-868)', () => {
   it("a location's photo upload says a missing file and sends nothing", async () => {
     const backend = installFakeBackend(routes())
     const user = userEvent.setup()
-    renderWithProviders(<PublishingPage />, { route: '/administration/publishing' })
+    renderWithProviders(<PublishingPage />, { route: '/administration/sales/publishing' })
     await user.click(await screen.findByRole('textbox', { name: 'Angaben für' }))
     await user.click(await screen.findByRole('option', { name: 'Zürich Nord' }))
     const hero = within(await screen.findByRole('group', { name: 'Titelbild' }))
@@ -202,7 +202,7 @@ describe('WebsiteListingCard (KAN-225)', () => {
     expect(await screen.findByText('Nicht auf der Website')).toBeInTheDocument()
     expect(screen.queryByText(/Kein Effektivpreis/)).not.toBeInTheDocument() // the tab's banner names it
     expect(screen.getByText('Das Impressum in der Korrespondenzsprache des Betriebs')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Angaben unter Veröffentlichung ergänzen' })).toHaveAttribute('href', '/administration/publishing')
+    expect(screen.getByRole('link', { name: 'Angaben unter Veröffentlichung ergänzen' })).toHaveAttribute('href', '/administration/sales/publishing')
     expect(screen.getByRole('button', { name: 'Auf die Website stellen' })).toBeDisabled()
   })
 

@@ -103,13 +103,16 @@
       "titleIn": "Titre ({{language}})",
       "bodyIn": "Texte ({{language}})",
       "startsAt": "Début",
+      "startsAtTime": "Début, heure",
       "endsAt": "Fin (vide = ouvert)",
+      "endsAtTime": "Fin, heure",
       "save": "Enregistrer",
       "allLanguages": "Le titre et le texte sont requis dans les quatre langues.",
       "missing": {
         "title": "Saisissez le titre ({{language}}).",
         "body": "Saisissez le texte ({{language}}).",
-        "startsAt": "Saisissez le début."
+        "startsAt": "Saisissez le début.",
+        "endsAt": "Saisissez la date et l’heure de fin, ou laissez les deux vides."
       }
     },
     "saveError": "L'incident n'a pas pu être enregistré.",

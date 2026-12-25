@@ -7,9 +7,10 @@ import { renderWithProviders } from '../../../test/renderWithProviders'
 import { ALL_ENTITLEMENTS, installFakeBackend, status, type FakeRoute } from '../../../test/fakeBackend'
 import { ServiceOrdersListPage } from './ServiceOrdersListPage'
 
-// KAN-1238: a role without workshop orders (the seller: sales and inventory) opens «Aufträge»,
-// shown by the Betrieb's modules. The API refuses with 403; the list says in one sentence that her
-// role has no access, with no retry. Any other failure keeps «Die Aufträge konnten nicht geladen werden.».
+// KAN-1238: the right to read workshop orders was closed after the session was read (before that, the menu
+// and `RequireModuleRead` answer from its `readableModules`, KAN-872). The API refuses with 403; the list
+// says in one sentence that the role has no access, with no retry. Any other failure keeps «Die Aufträge
+// konnten nicht geladen werden.».
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
 

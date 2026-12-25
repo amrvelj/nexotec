@@ -129,7 +129,7 @@ export function IdentitySection({ profile, target, override, canWrite, onWritten
         {betrieb && (
           <Text fz="sm">
             {t('publishing.identity.tradeName', { name: profile.tradeName ?? t('publishing.identity.noTradeName') })}{' '}
-            <Anchor component={Link} to="/administration/business" fz="sm">
+            <Anchor component={Link} to="/administration/business/company" fz="sm">
               {t('publishing.identity.editInBusiness')}
             </Anchor>
           </Text>

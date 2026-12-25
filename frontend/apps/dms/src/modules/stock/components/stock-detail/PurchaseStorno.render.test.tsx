@@ -5,9 +5,10 @@ import userEvent from '@testing-library/user-event'
 import { MantineProvider } from '@mantine/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { AuthProvider } from '../../../../auth/AuthContext'
 import { testTheme } from '../../../../test/testTheme'
 import i18n from '../../../../i18n'
-import { ALL_ENTITLEMENTS, installFakeBackend, status } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession, status } from '../../../../test/fakeBackend'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { TranslatedOverlayProvider } from '../../../../test/TranslatedOverlayProvider'
 import { DetailsTab } from './DetailsTab'
@@ -49,9 +50,12 @@ function renderTab(item: StockItemRead, props: Partial<Parameters<typeof Details
     <MemoryRouter>
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
-          <TranslatedOverlayProvider>
-            <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} {...props} />
-          </TranslatedOverlayProvider>
+          {/* KAN-872: whether the trade-in's valuation is read follows the session. */}
+          <AuthProvider>
+            <TranslatedOverlayProvider>
+              <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} {...props} />
+            </TranslatedOverlayProvider>
+          </AuthProvider>
         </QueryClientProvider>
       </MantineProvider>
     </MemoryRouter>,
@@ -279,33 +283,25 @@ vi.mock('@tanstack/react-virtual', () => ({
   },
 }))
 
-function renderWagenbuch(entries: LedgerEntryRead[]) {
+async function renderWagenbuch(entries: LedgerEntryRead[]) {
   installFakeBackend([
-    {
-      method: 'GET',
-      match: /\/auth\/me$/,
-      handler: () => ({
-        user: { id: 'u-1', firstName: 'Mia', lastName: 'Muster', email: 'mia@example.ch', accessRoles: ['sales'], isDealerManager: false },
-        activeDealership: { id: 'dealership-1', legalName: 'Test Motors AG' },
-        memberships: [{ id: 'dealership-1', legalName: 'Test Motors AG' }],
-        entitlements: ALL_ENTITLEMENTS,
-        writableCapabilities: [],
-      }),
-    },
+    readerSession({}, { writableCapabilities: [] }),
   ])
   renderWithProviders(<WagenbuchTab entries={entries} locale="de-CH" onRecordCost={vi.fn()} />)
+  // The amounts are drawn once the session says they are read with prices (KAN-872).
+  await screen.findByText(i18n.t('stockDetail.wagenbuch.result'))
 }
 
 // KAN-146 — the storno's counter-entry carries the negated Einstandspreis.
 // The Wagenbuch put its own «−» before every cost, so it read «−-CHF 24'500.00».
 describe('Wagenbuch — a counter-entry reads as one signed amount (KAN-146)', () => {
-  it('shows the purchase as − CHF and its storno as + CHF, netting to CHF 0.00', () => {
+  it('shows the purchase as − CHF and its storno as + CHF, netting to CHF 0.00', async () => {
     const entry = (id: string, amount: string): LedgerEntryRead => ({
       id, stockItemId: 's1', category: 'einstandspreis', direction: 'cost', amount,
       occurredAt: NOW, sourceRef: `purchase:${id}`, isAuto: true, createdAt: NOW,
     })
     // KAN-947: the Wagenbuch is a kit DataGrid now, with its sort in the URL and the user's grid preference.
-    renderWagenbuch([entry('e2', '-24500.00'), entry('e1', '24500.00')])
+    await renderWagenbuch([entry('e2', '-24500.00'), entry('e1', '24500.00')])
 
     const cells = screen.getAllByRole('cell').map((c) => c.textContent ?? '')
     expect(cells).toContain("+ CHF 24'500.00")
@@ -318,13 +314,13 @@ describe('Wagenbuch — a counter-entry reads as one signed amount (KAN-146)', (
 // KAN-949 (E2E 2026-12-03): the result read «− CHF 21'000.00» and the row «−CHF 21'000.00» — the
 // row glued its own sign onto the absolute amount. Both come from the one money formatter now.
 describe('Wagenbuch — a row and the result write a negative amount alike (KAN-949)', () => {
-  it('writes the one cost and the result it leaves as the same text', () => {
+  it('writes the one cost and the result it leaves as the same text', async () => {
     const cost: LedgerEntryRead = {
       id: 'e1', stockItemId: 's1', category: 'einstandspreis', direction: 'cost', amount: '21000.00',
       occurredAt: NOW, sourceRef: 'purchase:e1', isAuto: true, createdAt: NOW,
     }
     // KAN-947: the Wagenbuch is a kit DataGrid now, with its sort in the URL and the user's grid preference.
-    renderWagenbuch([cost])
+    await renderWagenbuch([cost])
 
     const row = screen.getAllByRole('cell').map((c) => c.textContent ?? '')
     expect(row).toContain("− CHF 21'000.00")

@@ -1,0 +1,109 @@
+import { useState } from 'react'
+import { Button, Group, Loader, Select, Stack } from '@mantine/core'
+import { useTranslation } from 'react-i18next'
+import { ChfInput, OverviewCard } from '@nexotec/ui-kit'
+import { api } from '../../../../api/client'
+import type { BillingRead, BillingTermsUpdate, OrderPaymentTerms, ServiceOrderRead } from '../../../../api/types'
+import { decimal } from '../../serviceOrderOptions'
+import { useOrderBilling, type OrderBilling } from '../order-closing/useOrderBilling'
+import { RefusalAlert } from './RefusalAlert'
+
+const TERMS: OrderPaymentTerms[] = ['prepayment', 'net_10', 'net_30', 'net_60', 'on_delivery']
+
+function TermsForm({ orderId, read, billing, editable }: { orderId: string; read: BillingRead; billing: OrderBilling; editable: boolean }) {
+  const { t } = useTranslation()
+  const [ceiling, setCeiling] = useState<number | ''>(read.costCeiling != null ? decimal(read.costCeiling) : '')
+  const [terms, setTerms] = useState<string>(read.paymentTerms.orderCode ?? '')
+  const save = () => {
+    const body: BillingTermsUpdate = {}
+    if ((ceiling === '' ? null : ceiling) !== (read.costCeiling != null ? decimal(read.costCeiling) : null)) {
+      body.costCeiling = ceiling === '' ? null : ceiling.toFixed(2)
+    }
+    if ((terms || null) !== (read.paymentTerms.orderCode ?? null)) body.paymentTerms = (terms || null) as OrderPaymentTerms | null
+    // Nothing changed: nothing to send (the button is never held back, KAN-847).
+    if (Object.keys(body).length === 0) return
+    void billing.write('terms', (version) =>
+      api.patch<BillingRead>(`/service-orders/${orderId}/billing-terms`, body, { 'If-Match': String(version) }),
+    )
+  }
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        save()
+      }}
+    >
+      <Stack gap="sm">
+        <ChfInput
+          label={t('serviceOrderBilling.costCeiling.label')}
+          description={t('serviceOrderBilling.costCeiling.hint')}
+          value={ceiling}
+          onChange={(value) => setCeiling(typeof value === 'number' ? value : '')}
+          min={0}
+          disabled={!editable}
+          data-testid="billing-cost-ceiling"
+        />
+        <Select
+          label={t('serviceOrderBilling.terms.label')}
+          description={
+            read.paymentTerms.locked
+              ? t('serviceOrderBilling.terms.locked')
+              : t('serviceOrderBilling.terms.fromRecipient', {
+                  terms: read.paymentTerms.contactCode
+                    ? t(`serviceOrderBilling.terms.codes.${read.paymentTerms.contactCode}`)
+                    : t('serviceOrderBilling.terms.dealershipDefault'),
+                })
+          }
+          data={[
+            { value: '', label: t('serviceOrderBilling.terms.fromRecipientOption') },
+            ...TERMS.map((code) => ({ value: code, label: t(`serviceOrderBilling.terms.codes.${code}`) })),
+          ]}
+          value={read.paymentTerms.locked ? 'on_delivery' : terms}
+          onChange={(value) => setTerms(value ?? '')}
+          allowDeselect={false}
+          disabled={!editable || read.paymentTerms.locked}
+          data-testid="billing-payment-terms"
+        />
+        {editable && (
+          <Group justify="flex-end">
+            <Button type="submit" size="xs" variant="default" loading={billing.busy === 'terms'}>
+              {t('serviceOrderBilling.terms.save')}
+            </Button>
+          </Group>
+        )}
+      </Stack>
+    </form>
+  )
+}
+
+/**
+ * KAN-1266 (Anto, 24.12.2026) — the cost ceiling «Kostendach» and the payment terms (KAN-816, decision
+ * 74) are changed in «Übersicht», beside the invoice recipient; «Abschluss» only shows them. Saved
+ * under the order's version; locked under a Kreditsperre. None once the order is «Rechnungsbereit»:
+ * the package keeps its own.
+ */
+export function BillingTermsCard({ order, editable, reloadOrder }: { order: ServiceOrderRead; editable: boolean; reloadOrder: () => Promise<unknown> }) {
+  const { t } = useTranslation()
+  const billing = useOrderBilling(order, reloadOrder)
+  const read = billing.billing
+  if (read?.package) return null
+  const error = billing.errorAt('terms')
+  return (
+    <OverviewCard title={t('serviceOrderBilling.terms.title')}>
+      <Stack gap="sm">
+        {billing.loadError !== null && (
+          <RefusalAlert error={billing.loadError} fallbackKey="serviceOrderBilling.loadError" onReload={() => void billing.reload()} />
+        )}
+        {error !== null && (
+          <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void billing.reload()} onDismiss={billing.clearError} />
+        )}
+        {read ? (
+          <TermsForm key={read.version} orderId={order.id} read={read} billing={billing} editable={editable} />
+        ) : (
+          billing.loadError === null && <Loader size="sm" />
+        )}
+      </Stack>
+    </OverviewCard>
+  )
+}

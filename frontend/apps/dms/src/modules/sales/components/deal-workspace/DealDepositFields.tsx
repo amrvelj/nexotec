@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Group, TextInput } from '@mantine/core'
+import { Group } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { ChfInput } from '@nexotec/ui-kit'
 import { asFigure, numberFieldError, useDebouncedNumberField } from '../../../../hooks/useDebouncedNumberField'
 import { useFieldHint } from '../../../../hooks/useFieldHint'
+import { DateField } from '../../../../shared/DateField'
 import type { SalesContractRead } from '../../../../api/types'
 
 interface DealDepositFieldsProps {
@@ -28,11 +29,10 @@ export function DealDepositFields(props: DealDepositFieldsProps) {
 function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps) {
   const { t } = useTranslation()
   const hint = useFieldHint()
-  // The day is saved when the field is left (KAN-1314): a date being typed passes through others.
-  // Null while nothing is typed — the field shows the saved day, also again after a refusal.
+  // The field hands its day over once it is left or picked (KAN-1045), and it is saved then. Null
+  // while none waits — the field shows the saved day, also again after a refusal.
   const savedDay = deal.depositDueDate ?? ''
   const [dayDraft, setDayDraft] = useState<string | null>(null)
-  const [dayLeft, setDayLeft] = useState(false)
   const dayUnsaved = dayDraft !== null && dayDraft !== savedDay
 
   const save = (changes: Record<string, unknown>, day: string | null) =>
@@ -41,9 +41,9 @@ function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps)
   const [amount, setAmount, amountUnsaved, amountInvalid, onAmountBlur] = useDebouncedNumberField(
     deal.depositAmount != null ? Number(deal.depositAmount) : null,
     deal.id,
-    // CHF 0 is no deposit. A day left without an amount waited for this one, and goes with it.
+    // CHF 0 is no deposit. A day entered without an amount waited for this one, and goes with it.
     (value) => {
-      const day = value && dayLeft && dayUnsaved ? dayDraft : null
+      const day = value && dayUnsaved ? dayDraft : null
       return save({ depositAmount: value ? String(value) : null, ...(day ? { depositDueDate: day } : {}) }, day)
     },
     undefined,
@@ -53,14 +53,12 @@ function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps)
   const figure = asFigure(amount)
   const hasAmount = typeof figure === 'number' && figure > 0
 
-  const leaveDay = (partial: boolean) => {
-    setDayLeft(true)
-    // A half-typed date reads as empty: that is not the seller taking the day off.
-    if (partial || !dayUnsaved) return setDayDraft(null)
-    if (dayDraft !== '' && !hasAmount) return
+  const takeDay = (day: string) => {
+    setDayDraft(day === savedDay ? null : day)
+    if (day === savedDay || (day !== '' && !hasAmount)) return
     // An amount still waiting out its debounce goes along: a day alone would be refused.
     const waiting = amountUnsaved && hasAmount ? { depositAmount: String(figure) } : {}
-    save({ ...waiting, depositDueDate: dayDraft || null }, dayDraft).catch(() => undefined)
+    save({ ...waiting, depositDueDate: day || null }, day).catch(() => undefined)
   }
 
   const unsaved = amountUnsaved || dayUnsaved
@@ -78,19 +76,11 @@ function DepositFields({ deal, patch, onUnsavedChange }: DealDepositFieldsProps)
         onChange={setAmount}
         onBlur={onAmountBlur}
       />
-      <TextInput
-        type="date"
+      <DateField
         label={t('contractDetail.deposit.dueDate')}
         value={dayDraft ?? savedDay}
-        error={dayLeft && dayUnsaved && dayDraft !== '' && !hasAmount ? t('apiRefusal.reasons.deposit_due_date_without_amount') : undefined}
-        onChange={(e) => {
-          setDayLeft(false)
-          setDayDraft(e.currentTarget.value)
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.currentTarget.blur()
-        }}
-        onBlur={(e) => leaveDay(e.currentTarget.validity.badInput)}
+        error={dayUnsaved && dayDraft !== '' && !hasAmount ? t('apiRefusal.reasons.deposit_due_date_without_amount') : undefined}
+        onChange={takeDay}
       />
     </Group>
   )

@@ -53,5 +53,16 @@
   "empty": {
     "title": "Noch kein Export",
     "description": "Ein angeforderter Export erscheint hier."
+  },
+  "emptyFiltered": {
+    "title": "Keine Treffer",
+    "description": "Kein Export passt zu den Filtern.",
+    "action": "Filter zurücksetzen"
+  },
+  "views": {
+    "all": "Alle"
+  },
+  "filters": {
+    "sizeMb": "Grösse (MB)"
   }
 }

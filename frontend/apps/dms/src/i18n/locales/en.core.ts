@@ -39,6 +39,7 @@ import ns_valuationSource from './en/valuationSource.json'
 import ns_vehicleCreate from './en/vehicleCreate.json'
 import ns_vehicleDetail from './en/vehicleDetail.json'
 import ns_vehiclesList from './en/vehiclesList.json'
+import ns_workshopAdmin from './en/workshopAdmin.json'
 
 const bundle = {
   addressSearch: ns_addressSearch,
@@ -66,6 +67,7 @@ const bundle = {
   vehicleCreate: ns_vehicleCreate,
   vehicleDetail: ns_vehicleDetail,
   vehiclesList: ns_vehiclesList,
+  workshopAdmin: ns_workshopAdmin,
 }
 
 export default bundle

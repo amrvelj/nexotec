@@ -39,14 +39,13 @@ from collections.abc import Callable
 from sqlalchemy.orm import Session
 
 from app.core.outbox_model import OutboxMessage
-from app.vehicle.models.vehicle_history import OdometerSource
+from app.vehicle.models.vehicle_history import ServiceStayMoment
 from app.vehicle.services.configuration_retention import mark_configuration_taken
-from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import PlateVersionRef
 from app.vehicle.services.plate_handover import record_plate_on_invoice_requested
+from app.vehicle.services.service_stay_readings import apply_stay_message
 from app.vehicle.services.stock_holding import apply_stock_holding_message
 from app.vehicle.services.stock_purchase_record import apply_stock_purchase_message
-from app.vehicle.services.vehicle_history import record_odometer_reading
 
 
 def handle_invoice_requested_message(db: Session, message: OutboxMessage) -> None:
@@ -118,80 +117,31 @@ def handle_stock_purchase_message(db: Session, message: OutboxMessage) -> None:
 
 
 def handle_stay_arrived_message(db: Session, message: OutboxMessage) -> None:
-    """KAN-813 — Aftersales received a car: its mileage is recorded on the car's record.
-    Flushes only; the harness commits it with the processed-event row, so a redelivery
-    records nothing twice."""
+    """KAN-813 — Aftersales received a car: its mileage is recorded on the car's record
+    (`services/service_stay_readings.py`, which takes the stay's facts in any order). A car
+    received before its VIN has no record to read on (KAN-862, ADR-242 (4)): its mileage reaches
+    the record when the VIN arrives, with the arrival's day."""
 
-    if message.tenant_id is None:
-        raise ValueError(f"aftersales.service_stay.arrived message {message.id} has no tenant_id.")
-    payload = message.payload or {}
-    if not payload.get("vehicleId"):
-        # KAN-862 (ADR-242 (4)): a car received before its VIN has no record to read on; its
-        # mileage reaches the record when the VIN arrives, with the arrival's day.
-        return
-    record_odometer_reading(
-        db,
-        vehicle_id=resolve_merged_id(db, uuid.UUID(payload["vehicleId"])),
-        value=int(payload["arrivalMileage"]),
-        reading_date=dt.date.fromisoformat(payload["arrivedOn"]),
-        source=OdometerSource.SERVICE_VISIT,
-        recording_tenant_id=message.tenant_id,
-        commit=False,
-    )
+    apply_stay_message(db, message, moments=[ServiceStayMoment.ARRIVAL])
 
 
 def handle_stay_departed_message(db: Session, message: OutboxMessage) -> None:
     """KAN-817 — a car left Aftersales: the mileage read at the handover is recorded on the car's
     record (section 6). A departure nobody read a mileage at («Fahrzeug geht: festhalten» on a
-    cancelled order) records nothing. Flushes only; the harness commits it with the
-    processed-event row, so a redelivery records nothing twice."""
+    cancelled order) records nothing, and neither does a car that leaves before its VIN."""
 
-    if message.tenant_id is None:
-        raise ValueError(f"aftersales.service_stay.departed message {message.id} has no tenant_id.")
-    payload = message.payload or {}
-    if payload.get("departureMileage") is None:
-        return
-    if not payload.get("vehicleId"):
-        # KAN-862 (ADR-242 (4)): a car that leaves before its VIN has no record to read on.
-        return
-    record_odometer_reading(
-        db,
-        vehicle_id=resolve_merged_id(db, uuid.UUID(payload["vehicleId"])),
-        value=int(payload["departureMileage"]),
-        reading_date=dt.date.fromisoformat(payload["departedOn"]),
-        source=OdometerSource.SERVICE_VISIT,
-        recording_tenant_id=message.tenant_id,
-        commit=False,
-    )
+    apply_stay_message(db, message, moments=[ServiceStayMoment.DEPARTURE])
 
 
 def handle_stay_vehicle_identified_message(db: Session, message: OutboxMessage) -> None:
     """KAN-862 (ADR-242 (4), criterion 4) — a stay received before its VIN got the car's record:
     the mileage read at its arrival is recorded on the record with the arrival's day, and a
-    departure's too when the car already left. Flushes only; the harness commits it with the
-    processed-event row, so a redelivery records nothing twice."""
+    departure's too when the car already left. KAN-935 — or its VIN was corrected: the mileages
+    move from the wrong record to the corrected one."""
 
-    if message.tenant_id is None:
-        raise ValueError(f"aftersales.service_stay.vehicle_identified message {message.id} has no tenant_id.")
-    payload = message.payload or {}
-    if not payload.get("vehicleId"):
+    if not (message.payload or {}).get("vehicleId"):
         raise ValueError(f"aftersales.service_stay.vehicle_identified message {message.id} names no vehicleId.")
-    vehicle_id = resolve_merged_id(db, uuid.UUID(payload["vehicleId"]))
-    readings = [(payload.get("arrivalMileage"), payload.get("arrivedOn"))]
-    if payload.get("departureMileage") is not None:
-        readings.append((payload["departureMileage"], payload.get("departedOn")))
-    for value, day in readings:
-        if value is None or not day:
-            continue
-        record_odometer_reading(
-            db,
-            vehicle_id=vehicle_id,
-            value=int(value),
-            reading_date=dt.date.fromisoformat(day),
-            source=OdometerSource.SERVICE_VISIT,
-            recording_tenant_id=message.tenant_id,
-            commit=False,
-        )
+    apply_stay_message(db, message, moments=[ServiceStayMoment.ARRIVAL, ServiceStayMoment.DEPARTURE])
 
 
 def stock_fact_consumers() -> list[tuple[str, str, Callable[[Session, OutboxMessage], None]]]:

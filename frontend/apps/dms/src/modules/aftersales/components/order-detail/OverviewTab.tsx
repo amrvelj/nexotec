@@ -6,10 +6,12 @@ import { Badge, OverviewCard, slate } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { ServiceOrderPartiesUpdate, ServiceOrderRead } from '../../../../api/types'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
-import { formatDateOnly } from '../../../../utils/format'
+import { formatDateOnly, formatStammnummer } from '../../../../utils/format'
 import { clockDateTime } from '../../phone/workshopTime'
 import { ContactChooseDialog } from '../ContactChooseDialog'
+import { BillingTermsCard } from './BillingTermsCard'
 import { RefusalAlert } from './RefusalAlert'
+import { VinCorrectionDialog } from './VinCorrectionDialog'
 import { VinEntryDialog } from './VinEntryDialog'
 
 type PartyRole = 'contact' | 'invoiceRecipient' | 'driver'
@@ -37,8 +39,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
  * D3 «Übersicht» (KAN-810): the parties — ordering party, invoice recipient
  * and driver, each changeable by contact search (`PATCH`, If-Match; table 3.1:
  * refused once the order is frozen, a «Gesperrt» contact refused with its
- * reason) — the vehicle, with «VIN eintragen» while its VIN is missing
- * (KAN-862), and the order's location, date and creation.
+ * reason) — the cost ceiling and the payment terms (KAN-1266), the vehicle
+ * with its Stammnummer beside the VIN (KAN-950), or «VIN eintragen» while
+ * its VIN is missing (KAN-862), or «VIN korrigieren» where it was entered on this order (KAN-935) — and the order's location,
+ * date and creation.
  */
 export function OverviewTab({
   order,
@@ -51,16 +55,31 @@ export function OverviewTab({
   canWrite: boolean
   frozen: boolean
   onOrder: (order: ServiceOrderRead) => void
-  onReload: () => void
+  onReload: () => Promise<unknown>
 }) {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const [choosing, setChoosing] = useState<PartyRole | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [enteringVin, setEnteringVin] = useState(false)
+  const [correctingVin, setCorrectingVin] = useState(false)
   const editable = canWrite && !frozen
   // A missing role hides the actions; a frozen order shows them disabled with the reason.
   const frozenReason = frozen ? t('serviceOrder.actions.frozen') : null
+
+  // KAN-935 (ruling 234): a VIN entered here is corrected here — while the car is in the house and no
+  // order of its stay is «Rechnungsbereit». The server judges it again, over every order of the car.
+  const vinEnteredHere = Boolean(order.vehicleId && order.vehicleConfigurationId) && !order.vinMissing
+  const readyForBilling = (order.stay?.orders ?? []).filter((held) => held.state === 'ready_for_billing')
+  const correctionReason =
+    frozenReason ??
+    (!order.stay || order.stay.departedAt
+      ? t('serviceOrder.vinCorrection.carNotHere')
+      : readyForBilling.length > 0
+        ? t('apiRefusal.reasons.service_order_vin_correction_ready_for_billing', {
+            orderNumbers: readyForBilling.map((held) => held.orderNumber).join(', '),
+          })
+        : null)
 
   const roleLabel: Record<PartyRole, string> = {
     contact: t('serviceOrder.overview.contact'),
@@ -97,9 +116,9 @@ export function OverviewTab({
   return (
     <Stack gap="md">
       {error !== null && (
-        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={onReload} onDismiss={() => setError(null)} />
+        <RefusalAlert error={error} fallbackKey="serviceOrder.saveError" onReload={() => void onReload()} onDismiss={() => setError(null)} />
       )}
-      <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
+      <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
         <OverviewCard title={t('serviceOrder.overview.parties')}>
           <Row label={roleLabel.contact}>
             <Text size="sm" fw={500} data-testid="party-contact">
@@ -129,6 +148,8 @@ export function OverviewTab({
             )}
           </Row>
         </OverviewCard>
+        {/* KAN-1266: beside the invoice recipient. */}
+        <BillingTermsCard order={order} editable={editable} reloadOrder={onReload} />
         <OverviewCard title={t('serviceOrder.overview.vehicleCard')}>
           <Row label={t('serviceOrder.overview.vehicle')}>
             <Group gap={6} wrap="nowrap">
@@ -152,8 +173,36 @@ export function OverviewTab({
                   </span>
                 </Tooltip>
               )}
+              {vinEnteredHere && canWrite && (
+                <Tooltip label={correctionReason} disabled={correctionReason === null} multiline maw={320}>
+                  <span>
+                    <Button
+                      size="compact-xs"
+                      variant="subtle"
+                      disabled={correctionReason !== null}
+                      onClick={() => setCorrectingVin(true)}
+                    >
+                      {t('serviceOrder.vinCorrection.open')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )}
             </Group>
           </Row>
+          {/* KAN-950 (Anto, 2026-11-13): the vehicle record's Stammnummer; a car before its VIN has no record. */}
+          {order.vehicleId && (
+            <Row label={t('serviceOrder.overview.stammnummer')}>
+              {order.vehicleStammnummer ? (
+                <Text size="sm" ff="monospace" data-testid="overview-stammnummer">
+                  {formatStammnummer(order.vehicleStammnummer)}
+                </Text>
+              ) : (
+                <Text size="sm" fs="italic" c="dimmed" data-testid="overview-stammnummer">
+                  {t('common.notSet')}
+                </Text>
+              )}
+            </Row>
+          )}
         </OverviewCard>
         <OverviewCard title={t('serviceOrder.overview.orderCard')}>
           <Row label={t('serviceOrder.overview.orderNumber')}>
@@ -180,6 +229,18 @@ export function OverviewTab({
           onClose={() => setEnteringVin(false)}
           onSaved={(updated) => {
             setEnteringVin(false)
+            onOrder(updated)
+          }}
+          onReload={onReload}
+        />
+      )}
+      {canWrite && vinEnteredHere && (
+        <VinCorrectionDialog
+          opened={correctingVin}
+          order={order}
+          onClose={() => setCorrectingVin(false)}
+          onSaved={(updated) => {
+            setCorrectingVin(false)
             onOrder(updated)
           }}
           onReload={onReload}

@@ -262,6 +262,15 @@ describe('Google’s callback (KAN-226 PR-4)', () => {
     expect(screen.queryByText(i18n.t('businessProfile.card.photos.refusedHint'))).not.toBeInTheDocument()
   })
 
+  // KAN-910: «Veröffentlichung» is a tab of Verwaltung › Verkauf, no entry of the sidebar.
+  it.each(['de', 'fr', 'it', 'en'])('both hints name the way to the photos by the sidebar\'s own words (%s)', async (lng) => {
+    await i18n.loadLanguages(lng)
+    const t = i18n.getFixedT(lng)
+    const way = `${t('shell.nav.administration')} › ${t('shell.nav.sales')} › ${t('shell.nav.publishing')}`
+    expect(t('businessProfile.card.photos.none')).toContain(way)
+    expect(t('businessProfile.card.photos.refusedHint')).toContain(way)
+  })
+
   it('shows no photo line for a binding without a summary', async () => {
     installFakeBackend(routes([binding({ status: 'pending', googleLocationTitle: null, photos: null })]))
     renderWithProviders(<BusinessProfileSection />)

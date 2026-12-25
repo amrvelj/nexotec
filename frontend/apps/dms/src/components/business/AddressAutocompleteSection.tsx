@@ -29,7 +29,7 @@ export function AddressAutocompleteSection({ settings }: { settings: DealershipS
   const hint = useFieldHint()
   const hintId = useId()
   const queryClient = useQueryClient()
-  const config = useAddressAutocompleteConfig()
+  const config = useAddressAutocompleteConfig(settings.dealershipId)
   const toForm = useCallback((s: DealershipSettingsRead): Form => ({ addressAutocompleteEnabled: s.addressAutocompleteEnabled }), [])
   const { form, set, dirty, markSaved, loaded } = useRecordForm(settings, toForm)
   const [error, setError] = useState<string | null>(null)

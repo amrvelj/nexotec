@@ -1,0 +1,28 @@
+{
+  "module": "account",
+  "ticket": "KAN-636",
+  "adr": "ADR-161",
+  "moves": [
+    ["src/pages/AccountSecurityPage.render.test.tsx", "src/modules/account/pages/AccountSecurityPage.render.test.tsx"],
+    ["src/pages/AccountSecurityPage.tsx", "src/modules/account/pages/AccountSecurityPage.tsx"],
+    ["src/pages/AuthScreens.render.test.tsx", "src/modules/account/pages/AuthScreens.render.test.tsx"],
+    ["src/pages/InvitationAcceptPage.tsx", "src/modules/account/pages/InvitationAcceptPage.tsx"],
+    ["src/pages/PasswordResetConfirmPage.tsx", "src/modules/account/pages/PasswordResetConfirmPage.tsx"],
+    ["src/pages/PasswordResetRequestPage.tsx", "src/modules/account/pages/PasswordResetRequestPage.tsx"],
+    ["src/pages/account/AccountConnectedAccountsPage.tsx", "src/modules/account/pages/AccountConnectedAccountsPage.tsx"],
+    ["src/pages/account/AccountLayout.tsx", "src/modules/account/pages/AccountLayout.tsx"],
+    ["src/pages/account/AccountMailboxPage.tsx", "src/modules/account/pages/AccountMailboxPage.tsx"],
+    ["src/pages/account/AccountNotificationsPage.tsx", "src/modules/account/pages/AccountNotificationsPage.tsx"],
+    ["src/pages/account/AccountProfilePage.tsx", "src/modules/account/pages/AccountProfilePage.tsx"],
+    ["src/pages/account/AccountSignaturePage.tsx", "src/modules/account/pages/AccountSignaturePage.tsx"],
+    ["src/pages/account/MyAccount.render.test.tsx", "src/modules/account/pages/MyAccount.render.test.tsx"],
+    ["src/pages/LoginPage.render.test.tsx", "src/modules/account/components/LoginPage.render.test.tsx"],
+    ["src/pages/LoginPage.tsx", "src/modules/account/components/LoginPage.tsx"],
+    ["src/pages/auth/AuthScreen.documentTitle.render.test.tsx", "src/modules/account/components/AuthScreen.documentTitle.render.test.tsx"],
+    ["src/pages/auth/AuthScreen.tsx", "src/modules/account/components/AuthScreen.tsx"],
+    ["src/components/account/AccountPhotoCard.tsx", "src/modules/account/components/AccountPhotoCard.tsx"],
+    ["src/components/account/ConnectedAccountsTable.tsx", "src/modules/account/components/ConnectedAccountsTable.tsx"],
+    ["src/pages/account/accountKeys.ts", "src/modules/account/accountKeys.ts"],
+    ["src/pages/auth/passwordErrors.ts", "src/modules/account/passwordErrors.ts"]
+  ]
+}

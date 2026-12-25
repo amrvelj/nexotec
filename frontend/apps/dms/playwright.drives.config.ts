@@ -55,12 +55,9 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
     locale: 'de-CH',
     timezoneId: 'Europe/Zurich',
-    // KAN-1255: `locale` sets the page's language and Intl, but headless Chromium draws its native
-    // date and time fields (`<input type="date">`, `type="time"`) in the language of its process,
-    // read from `LANG`. A container without one drew «12/20/2026» and «01:50 AM» on German screens,
-    // and `--lang` alone does not change that (tried). So the browser process gets a Swiss German
-    // `LANG` (and `--lang` for its own texts); every window of a drive - page, phone, colleague -
-    // is a context of this one browser. Proven by harness/nativeFields.harness.ts.
+    // KAN-1255: `locale` sets the page's language and Intl, but headless Chromium takes the words it
+    // draws itself (a file field's button) from the language of its process, `LANG`; `--lang` alone
+    // does not change that (tried). The app's own fields do not depend on it (KAN-1045).
     launchOptions: {
       args: ['--lang=de-CH'],
       env: { ...process.env, LANG: 'de_CH.UTF-8', LANGUAGE: 'de_CH:de' },

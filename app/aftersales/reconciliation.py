@@ -47,7 +47,7 @@ row is never deleted, ruling 178).
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, true
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.aftersales.models.order_planning import (
@@ -92,6 +92,7 @@ from app.platform.public import (
 )
 from app.vehicle.public import (
     configuration_has_record,
+    configuration_names_another_record,
     configuration_reference_check,
     configuration_untaken,
     vehicle_is_merged,
@@ -209,10 +210,37 @@ def _vin_entered_but_not_followed(model: type[ServiceOrder] | type[ServiceStay])
     )
 
 
+def _vin_corrected_but_not_followed(model: type[ServiceOrder] | type[ServiceStay]) -> StateCheck:
+    """KAN-935 (ruling 234): the row names one car's record and its configuration, untouched for the
+    outbox grace or longer, is linked to another — «VIN korrigieren» ran its Vehicle half, the
+    workshop's failed, and Vehicle's could not be taken back. Entering the corrected VIN again
+    finishes it. Monitors, never repairs.
+
+    Only a running stay: the correction needs one, and leaves a past stay that was the other car's too
+    as it was (`vin_correction._move_stays`). Halves that came apart always show on the order as well."""
+
+    here = ServiceStay.departed_at.is_(None) if model is ServiceStay else true()
+    return StateCheck(
+        label=f"{model.__tablename__} names another car than its configuration",
+        source_model=model,
+        source_row_id_column=model.id,
+        where=lambda: here
+        & model.vehicle_id.is_not(None)
+        & configuration_names_another_record(
+            model.vehicle_configuration_id,
+            model.vehicle_id,
+            correlate=model,
+            unchanged_since=utcnow() - _OUTBOX_LAG_GRACE,
+        ),
+    )
+
+
 CHECKS: list[ReferenceCheck | StateCheck] = [
     _names_an_untaken_configuration(),
     _vin_entered_but_not_followed(ServiceOrder),
     _vin_entered_but_not_followed(ServiceStay),
+    _vin_corrected_but_not_followed(ServiceOrder),
+    _vin_corrected_but_not_followed(ServiceStay),
     *(
         dealership_reference_check(
             label=f"{model.__tablename__}.tenant_id -> dealership.id",

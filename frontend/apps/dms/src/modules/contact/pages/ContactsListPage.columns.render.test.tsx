@@ -52,9 +52,9 @@ const listCalls = (backend: ReturnType<typeof installFakeBackend>) =>
 /** KAN-1206: the column chooser is the toolbar line's «Ansicht». */
 const openColumns = () => userEvent.click(screen.getByRole('button', { name: i18n.t('common.gridToolbar.view') }))
 
-// Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»), then the automatic columns, which jsdom
-// (no width) shows all.
-const DEFAULT_HEADERS = ['contactNumber', 'name', 'roles', 'blocks', 'phone', 'email', 'addressLocality']
+// Anto's default set (KAN-1206, 22.12.2026, answer 2 «A»; «Ort» before «E-Mail» since KAN-1237), then
+// the automatic columns, which jsdom (no width) shows all.
+const DEFAULT_HEADERS = ['contactNumber', 'name', 'roles', 'blocks', 'phone', 'addressLocality', 'email']
 const AUTO_HEADERS = ['type', 'language', 'status', 'advisor', 'tags', 'changed']
 
 describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)', () => {
@@ -62,7 +62,8 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
     route()
     renderWithProviders(<ContactsListPage />, { route: '/contacts' })
 
-    await screen.findByRole('columnheader', { name: new RegExp(columnHeader('name'), 'i') })
+    // Until the served schema arrives only the locked and automatic columns stand; «Ort» comes with it.
+    await screen.findByRole('columnheader', { name: columnHeader('addressLocality') })
 
     const headers = screen
       .getAllByRole('columnheader')
@@ -71,6 +72,28 @@ describe('ContactsListPage — the column set (KAN-51 half 1 + partial half 2)',
 
     // Vehicles / open deals / last activity stay out until their projection exists.
     expect(headers).toEqual([...DEFAULT_HEADERS, ...AUTO_HEADERS].map(columnHeader))
+  })
+
+  it('a user’s saved column order and widths win over the default order (KAN-1237)', async () => {
+    const order = ['contactNumber', 'name', 'roles', 'blocks', 'phone', 'email', 'addressLocality']
+    installFakeBackend([
+      { match: /^\/contacts$/, handler: () => contactPage([contact({ id: 'c1' })]) },
+      {
+        method: 'GET',
+        match: /\/me\/preferences\/grid:mdm\.contacts\.list$/,
+        handler: () => ({
+          payload: { schemaVersion: 1, sort: [], columnLayout: { order, hidden: [], widths: { email: 310 }, pinnedLeft: [] } },
+        }),
+      },
+    ])
+    renderWithProviders(<ContactsListPage />, { route: '/contacts' })
+    await screen.findByText('K-1001')
+
+    const headings = () => screen.getAllByRole('columnheader')
+    const at = (key: string) => headings().findIndex((h) => h.textContent?.trim() === columnHeader(key))
+    // The saved layout is in force once «E-Mail» is as wide as the user made it.
+    await waitFor(() => expect(headings()[at('email')]?.style.flex).toBe('0 0 310px'))
+    expect(at('addressLocality')).toBe(at('email') + 1)
   })
 
   it('advisor and tags render real content, and "—" when unset — no cherry-picked field renders empty', async () => {

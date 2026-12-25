@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import i18n from '../../../i18n'
+import { renderWithProviders } from '../../../test/renderWithProviders'
+import { installFakeBackend } from '../../../test/fakeBackend'
+import { ValuationCreateDialog, type ValuationCreateDialogProps } from './ValuationCreateDialog'
+import type { ConfigurationRead } from '../../../api/types'
+
+// KAN-948 (Anto, 2026-12-25): the dialog shows the value after deductions while the seller types his
+// offer, and «Marke» proposes the catalogue's brands.
+
+const BRANDS = {
+  state: 'ok',
+  refusal: null,
+  items: ['Mercedes-Benz', 'Volvo', 'VW'].map((name) => ({ name, brandNr: null, models: [] })),
+}
+
+function setup(props: Partial<ValuationCreateDialogProps> = {}, brands: object = BRANDS) {
+  const backend = installFakeBackend([
+    { method: 'GET', match: /^\/integrations\/capabilities\/valuation$/, handler: () => ({ capabilityCode: 'valuation', granted: false }) },
+    { method: 'GET', match: /^\/catalogue\/brands$/, handler: () => brands },
+    { method: 'POST', match: /^\/valuations$/, handler: () => ({ __status: 201, body: { id: 'val-1' } }) },
+  ])
+  renderWithProviders(<ValuationCreateDialog opened onClose={() => {}} onCreated={() => {}} {...props} />)
+  const user = userEvent.setup()
+  const field = (key: string) => screen.getByRole<HTMLInputElement>('textbox', { name: new RegExp(`^${i18n.t(key)}`) })
+  return {
+    user,
+    field,
+    /** The body of the one valuation sent. */
+    sent: async () => {
+      await waitFor(() => expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(1))
+      return backend.callsTo(/^\/valuations$/, 'POST')[0].body as Record<string, unknown>
+    },
+    fill: async (make: string) => {
+      await user.type(field('valuationCreate.vin'), 'WVWZZZ1KZAW574099')
+      await user.type(field('valuationCreate.model'), 'Golf')
+      await user.type(field('valuationCreate.finalOffer'), '17000')
+      await user.clear(field('valuationCreate.make'))
+      await user.type(field('valuationCreate.make'), make)
+    },
+    submit: () => user.click(screen.getByRole('button', { name: i18n.t('valuationCreate.submit') })),
+  }
+}
+
+const HINT = 'Darf vom Wert nach Abzügen abweichen — das ist die Verhandlung.'
+const line = () => [...screen.getByTestId('valuation-after-deductions').children].map((cell) => cell.textContent)
+
+afterEach(() => cleanup())
+
+describe('ValuationCreateDialog — «Wert nach Abzügen» (KAN-948)', () => {
+  it('reads «—» without a Rohwert, then follows the Rohwert and every deduction, never the offer', async () => {
+    const { user, field } = setup()
+    expect(line()).toEqual(['Wert nach Abzügen', '—'])
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+
+    await user.type(field('valuationCreate.providerValue'), '18500')
+    expect(line()[1]).toBe("CHF 18'500.00")
+    expect(screen.getByText(HINT)).toBeInTheDocument()
+
+    for (const [label, amount] of [['Bremsen vorne', '600'], ['MFK', '750']]) {
+      await user.type(field('valuationCreate.deductionLabel'), label)
+      await user.type(field('valuationCreate.deductionAmount'), amount)
+      await user.click(screen.getByRole('button', { name: i18n.t('valuationCreate.addDeduction') }))
+    }
+    expect(line()[1]).toBe("CHF 17'150.00")
+    expect(field('valuationCreate.finalOffer')).toHaveValue('')
+
+    await user.click(screen.getAllByRole('button', { name: i18n.t('common.remove') })[0])
+    expect(line()[1]).toBe("CHF 17'750.00")
+
+    await user.clear(field('valuationCreate.providerValue'))
+    expect(line()[1]).toBe('—')
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+  })
+})
+
+describe('ValuationCreateDialog — «Marke» proposes the catalogue’s brands (KAN-948)', () => {
+  it('a typed «Volkswagen» reads «VW» before it is saved, and is saved so', async () => {
+    const { user, field, fill, submit, sent } = setup()
+    await fill('Volkswagen')
+    await screen.findByRole('option', { name: 'VW' })
+    await user.tab()
+    expect(field('valuationCreate.make')).toHaveValue('VW')
+    await submit()
+
+    expect((await sent()).vehicleMake).toBe('VW')
+  })
+
+  it('⌘↵ from inside the field saves the catalogue’s name too', async () => {
+    const { user, field, fill, sent } = setup()
+    await fill('volkswagen')
+    await screen.findByRole('option', { name: 'VW' })
+    await user.keyboard('{Control>}{Enter}{/Control}')
+
+    expect((await sent()).vehicleMake).toBe('VW')
+    expect(field('valuationCreate.make')).toHaveValue('VW')
+  })
+
+  it('Enter on a proposal takes it and sends nothing', async () => {
+    const { user, field, fill, submit, sent } = setup()
+    await fill('Merc')
+    await screen.findByRole('option', { name: 'Mercedes-Benz' })
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(field('valuationCreate.make')).toHaveValue('Mercedes-Benz')
+    await submit()
+
+    expect((await sent()).vehicleMake).toBe('Mercedes-Benz')
+  })
+
+  it('Escape closes the open proposals first, the dialog only on the next press', async () => {
+    const onClose = vi.fn()
+    const { user, field } = setup({ onClose })
+    await user.type(field('valuationCreate.make'), 'Vol')
+    await screen.findByRole('option', { name: 'Volvo' })
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('option')).not.toBeInTheDocument())
+    expect(onClose).not.toHaveBeenCalled()
+    expect(field('valuationCreate.make')).toHaveValue('Vol')
+
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('a make the catalogue does not know, or no list at all, is saved as typed', async () => {
+    const { fill, submit, sent } = setup({}, { state: 'notConfigured', refusal: null, items: [] })
+    await fill('Studebaker')
+    await submit()
+
+    expect((await sent()).vehicleMake).toBe('Studebaker')
+    expect(within(screen.getByRole('dialog')).queryByText(i18n.t('valuationCreate.missing.make'))).not.toBeInTheDocument()
+  })
+
+  it('a configuration’s make is sent as the configuration has it', async () => {
+    const configuration = {
+      id: 'cfg-1', mode: 'record', vin: 'WVWZZZ1KZAW574099', vehicleId: null, brandDisplayName: 'Volkswagen',
+      modelGroupName: 'Golf', mileageKm: null, firstRegistrationDate: null, licencePlate: null, catalogueVariantId: null,
+      spec: { trimName: null }, options: [], priceLines: [],
+    } as unknown as ConfigurationRead
+    const { user, field, submit, sent } = setup({ configuration })
+    await user.click(field('valuationCreate.make'))
+    await user.tab()
+    await user.type(field('valuationCreate.finalOffer'), '17000')
+    await submit()
+
+    expect((await sent()).vehicleMake).toBe('Volkswagen')
+  })
+})

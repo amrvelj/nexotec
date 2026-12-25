@@ -1,12 +1,13 @@
 import type { ServiceOrderRead } from '../../api/types'
 
 /** The step of slice 1's road an order is at: what the order page's one filled button runs. */
-export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyForBilling' | 'handover'
+export type DueStep = 'addJob' | 'answer' | 'arrival' | 'closing' | 'handover' | 'carLeaves'
 
 /**
  * KAN-1173 (Anto, 2026-12-19, option A): the order page's filled button is the step that is due,
  * worked out from the order's read alone — no request of its own. When two are due at once, the
- * earliest open step of the road wins:
+ * earliest open step of the road wins; KAN-1266 (Anto, 22. and 24.12.2026): null, no button, while
+ * nothing is due at the desk, never a disabled one.
  *
  * 1. «Antwort erfassen» while any group waits for the customer's answer: the server's
  *    `waitingForAnswer` (a group in «Wartet auf Antwort»), and — KAN-1273 — while no group is
@@ -21,29 +22,23 @@ export type DueStep = 'addJob' | 'answer' | 'arrival' | 'qualityCheck' | 'readyF
  * 2. «Fahrzeug ist da» before the car was received — the order has no stay yet. A car that came
  *    and left (an order taken back from «Rechnungsbereit» after the handover, KAN-964) was
  *    received: the server's review counts any stay (`_car_not_received`), so the road goes on;
- * 3. «Qualitätskontrolle» when a check is due (the server's `qualityCheckRefusal` is none) — and,
- *    KAN-1258 (Anto, option A), while the work still runs (`service_order_check_work_not_done`)
- *    and a position counted for the check has «Prüfung nötig» (`checkWaitsForWork`): the
- *    check is the next step, so it leads, disabled by the page with the refusal's reason. The
- *    refusal alone does not decide — a text-only order reads work_not_done too;
- * 4. «Rechnungsbereit» — never held back by a stop (KAN-847): the server says what holds it; it
- *    leads once the check is not due (passed, not needed), and while the work runs with no
- *    position needing the check;
- * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817).
+ * 3. none while the work runs (`workRuns`): the workshop's turn;
+ * 4. «Abschluss» once the work is done: the page with the quality check, the time to bill and
+ *    «Rechnungsbereit» (KAN-1266) — never held back by a stop (KAN-847): that page says what holds it;
+ * 5. «Fahrzeug übergeben» once the order is ready for billing (KAN-817), none once the car left.
  *
- * A cancelled order keeps «Antwort erfassen», disabled with the frozen reason. The step that
- * loses stays where it is (tab, outlined button, overflow); the rules of each step are the
- * server's.
+ * A cancelled order has none, except «Fahrzeug geht: festhalten» while its car is still here. The
+ * step that loses stays where it is (section, outlined button, overflow); the rules of each step
+ * are the server's.
  */
-export function dueStep(order: ServiceOrderRead): DueStep {
-  if (order.state === 'ready_for_billing') return 'handover'
-  if (order.state === 'cancelled') return 'answer'
+export function dueStep(order: ServiceOrderRead): DueStep | null {
+  if (order.state === 'cancelled') return order.carStillHere ? 'carLeaves' : null
+  if (order.state === 'ready_for_billing') return carIsHere(order) ? 'handover' : null
   if (!order.hasAnswerableJob) return 'addJob'
   if (answerOpen(order)) return 'answer'
   if (!order.stay) return 'arrival'
-  if ((order.qualityCheckRefusal ?? null) === null) return 'qualityCheck'
-  if (checkWaitsForWork(order)) return 'qualityCheck'
-  return 'readyForBilling'
+  if (workRuns(order)) return null
+  return 'closing'
 }
 
 /**
@@ -61,17 +56,22 @@ export function answerOpen(order: ServiceOrderRead): boolean {
   return order.jobs.some((job) => !job.stopped && job.answerState === 'draft')
 }
 
+/** The labour the server counts for «work done» (`workshop_status.counted_labour_of`): of the
+ *  groups accepted and not stopped. */
+export function countedLabour(order: ServiceOrderRead) {
+  return order.jobs
+    .filter((job) => job.answerState === 'accepted' && !job.stopped)
+    .flatMap((job) => job.positions.filter((position) => position.kind === 'labour_fixed' || position.kind === 'labour_time'))
+}
+
 /**
- * KAN-1258: the work still runs (the server's `service_order_check_work_not_done`) and a position
- * needs the check once it is done — the order page shows «Qualitätskontrolle» disabled with that
- * reason. The positions counted are the server's counted labour (`workshop_status.counted_labour_of`):
- * those of a group accepted and not stopped; «Prüfung nötig» sits on labour only.
+ * KAN-1266: the work is not done yet — labour open, a clock running, or a failed check that sends
+ * the car back to it: the server's `service_order_check_work_not_done`. That refusal alone does not
+ * decide: an order without counted labour reads it too, and nothing on it is left to do.
  */
-export function checkWaitsForWork(order: ServiceOrderRead): boolean {
+export function workRuns(order: ServiceOrderRead): boolean {
   if (order.qualityCheckRefusal !== 'service_order_check_work_not_done') return false
-  return order.jobs.some(
-    (job) => job.answerState === 'accepted' && !job.stopped && job.positions.some((position) => position.checkNeeded),
-  )
+  return order.workshopStatus === 'in_work' || countedLabour(order).length > 0
 }
 
 /** The car is here: its stay is running (check 23). */

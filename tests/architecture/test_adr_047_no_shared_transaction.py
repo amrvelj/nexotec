@@ -228,6 +228,18 @@ _OWN_COMMIT_WRITES = {
         "app.vehicle.services.configuration_vin_arrival.assign_vin_to_record_configuration",
         "aftersales: «VIN eintragen» and «Fahrzeug ist da» with the VIN (KAN-862), Vehicle's own sessions",
     ),
+    # KAN-935 (ruling 234) «VIN korrigieren» on the workshop order: Vehicle gives the configuration the
+    # corrected VIN and its record on a session of its own, before the workshop moves its orders and stay
+    # in its own transaction; the revert is that half's compensation, compare-and-set like it. They
+    # share `_write`, which holds the commit.
+    "app.vehicle.public.correct_record_configuration_vin": (
+        "app.vehicle.services.configuration_vin_correction._write",
+        "aftersales: «VIN korrigieren», on Vehicle's own session; reversed by its revert when the orders cannot follow",
+    ),
+    "app.vehicle.public.revert_record_configuration_vin_correction": (
+        "app.vehicle.services.configuration_vin_correction._write",
+        "aftersales: «VIN korrigieren»'s compensation, on Vehicle's own session",
+    ),
     # KAN-535 (ADR-103 as amended): the same for a pre-1981 car's chassis number.
     "app.vehicle.public.resolve_vehicle_mdm_by_chassis_number": (
         "app.vehicle.services.vehicle_mdm.create_vehicle_mdm",
@@ -520,6 +532,8 @@ _READS = {
     "app.valuation.public.list_valid_valuations_for_vin",
     # KAN-927 PR-2: Stock's valuations tab lists the car's valuations; a SELECT only.
     "app.valuation.public.list_valuations_for_car",
+    # KAN-1265 PR 12 (ADR-432): the purchase's low-km mark reads the trade-in's valuation's km; a SELECT only.
+    "app.valuation.public.valuation_mileage",
     # KAN-123 step 2: what Sales' and Stock's nightly reconciliation checks against
     # valuation's table, built by valuation so its mapped class never leaves it —
     # builds a ReferenceCheck or an EXISTS; reads nothing itself.
@@ -543,6 +557,7 @@ _READS = {
     "app.vehicle.public.get_configuration_listing_facts",
     # KAN-925: the feed's fallback for a car without a configuration — the record's catalogue make, model and kind; SELECTs only.
     "app.vehicle.public.get_vehicle_listing_facts",
+    "app.vehicle.public.stammnummern",  # KAN-950: the Stammnummer of each record named, a SELECT
     "app.vehicle.public.has_vehicle_data_connection",  # KAN-862: is a vehicle-data connection enabled, a read
     # KAN-552: the valuation's provider quote reads the car's FzKey, OptKeys and connection; a SELECT only.
     "app.vehicle.public.get_provider_valuation_input",
@@ -563,6 +578,7 @@ _READS = {
     # `vehicle_configuration`, built by their owner; each reads nothing itself.
     "app.vehicle.public.configuration_exists",
     "app.vehicle.public.configuration_has_record",
+    "app.vehicle.public.configuration_names_another_record",  # KAN-935: an EXISTS, reads nothing itself
     "app.vehicle.public.configuration_held_by_another_host",  # KAN-862: which hosts hold it, SELECTs only
     "app.vehicle.public.configuration_reference_check",
     "app.vehicle.public.configuration_untaken",

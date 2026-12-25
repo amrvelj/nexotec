@@ -10,6 +10,7 @@ import { LANGUAGE_OPTIONS, languageEndonym } from '../i18n/languageEndonyms'
 import { apiRefusalText } from '../utils/apiRefusal'
 import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateOnly, todayLocalIsoDate } from '../utils/format'
+import { DateField } from '../shared/DateField'
 
 const legalDocumentsKey = ['platform-legal-documents']
 const DOCUMENT_TYPES: LegalDocumentType[] = ['tos', 'dpa']
@@ -179,11 +180,10 @@ function PublishDialog({ opened, onClose }: { opened: boolean; onClose: () => vo
             onChange={(event) => set('version', event.currentTarget.value)}
             error={missing.error('version')}
           />
-          <TextInput
+          <DateField
             label={t('setup.platform.publish.effectiveDate')}
-            type="date"
             value={form.effectiveDate}
-            onChange={(event) => set('effectiveDate', event.currentTarget.value)}
+            onChange={(day) => set('effectiveDate', day)}
             error={missing.error('effectiveDate')}
           />
           <NumberInput

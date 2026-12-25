@@ -49,7 +49,6 @@
     "reception": "Accettazione",
     "planning": "Pianificazione",
     "work": "Lavoro e tempo",
-    "billing": "Fatturazione",
     "parts": "Ricambi"
   },
   "actions": {
@@ -78,7 +77,8 @@
       "renameTitle": "Rinomina il gruppo",
       "name": "Denominazione",
       "add": "Aggiungi",
-      "nameMissing": "Inserisca un nome."
+      "namePlaceholder": "p. es. Freni posteriori",
+      "nameMissing": "Inserisca una denominazione."
     }
   },
   "positions": {
@@ -171,6 +171,7 @@
     "driverOptional": "Conducente (facoltativo)",
     "vehicleCard": "Veicolo",
     "vehicle": "Veicolo",
+    "stammnummer": "Numero di matricola",
     "orderCard": "Ordine",
     "orderNumber": "Numero d'ordine",
     "location": "Sede",
@@ -230,6 +231,7 @@
     }
   },
   "workshopStatus": {
+    "not_planned": "Non pianificato",
     "planned": "Pianificato",
     "car_here": "Veicolo arrivato",
     "in_work": "In lavorazione",
@@ -280,7 +282,7 @@
     "figures_many": "Venduto {{sold}} · pianificato {{planned}} · {{count, number}} persone",
     "notBookable": "Il gruppo è rifiutato o fermato e non viene più pianificato.",
     "book": "Pianifica",
-    "nothingPlanned": "Non ancora pianificato.",
+    "nothingPlanned": "Per questo gruppo non è ancora pianificato alcun lavoro.",
     "columns": {
       "time": "Orario",
       "resources": "Persone e postazione",
@@ -385,7 +387,6 @@
     "failed": "Non superato",
     "note": "Osservazione",
     "noteMissing": "Per «Non superato» serve un'osservazione: che cosa non va?",
-    "none": "Ancora nessun controllo qualità.",
     "selfCheck": "Autocontrollo",
     "selfCheckReason": "Motivo dell'autocontrollo",
     "selfCheckReasonMissing": "Ha lavorato su questo ordine: indichi perché lo controlla personalmente.",

@@ -15,6 +15,7 @@ import {
 import type { ServiceOrderRead, VinOtherOrderRead } from '../../../../api/types'
 import { ServiceOrderDetailPage } from '../../pages/ServiceOrderDetailPage'
 import { HISTORY, ORDER_ID, order } from '../../test/serviceOrderFixtures'
+import { orderHeader } from '../../test/orderPage'
 
 // KAN-862 PR-3b (criterion 3): «VIN eintragen» on the overview and the VIN in «Fahrzeug ist da». The
 // desk sees the car's other orders before its VIN, each ticked (Anto, 2026-12-03); the ticked ids are
@@ -239,7 +240,7 @@ describe('the VIN in «Fahrzeug ist da» (KAN-862 PR-3b)', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByTestId('vin-other-orders')).toBeNull() // asked only once a VIN is typed
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '51000')
@@ -268,7 +269,7 @@ describe('the VIN in «Fahrzeug ist da» (KAN-862 PR-3b)', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     await user.type(within(dialog).getByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.arrival.mileage')) }), '51000')
     await user.type(vinField(dialog, 'serviceOrder.vin.arrivalField'), 'WVWZZZCDZMW862002')
@@ -283,7 +284,7 @@ describe('the VIN in «Fahrzeug ist da» (KAN-862 PR-3b)', () => {
     const user = userEvent.setup()
     renderPage()
 
-    await user.click(await screen.findByRole('button', { name: t('serviceOrder.arrival.title') }))
+    await user.click((await orderHeader()).getByRole('button', { name: t('serviceOrder.arrival.title') }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).queryByRole('textbox', { name: (n) => n.startsWith(t('serviceOrder.vin.arrivalField')) })).toBeNull()
   })

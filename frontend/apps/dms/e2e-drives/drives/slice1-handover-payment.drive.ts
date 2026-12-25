@@ -18,7 +18,7 @@
 
 import type { Locator, Page } from '@playwright/test'
 import { expect, signIn, step, test } from '../support/drive'
-import { orderHeader } from '../support/orderHeader'
+import { backToOrder, closingPage, openClosing, openSection, orderHeader, passCheck } from '../support/orderHeader'
 import { runVin } from '../support/records'
 
 // The seed's package (scripts/seed_test_betrieb_setup.py, SERVICE_PACKAGES): one labour position of
@@ -112,8 +112,8 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   })
 
   await step(page, testInfo, 'Der Techniker hat vergessen, «Fertig» zu tippen: der Schalter erfasst die Arbeit für ihn als erledigt, mit Grund', async () => {
-    await main.getByRole('tab', { name: 'Arbeit & Zeit' }).click()
-    await main.getByRole('button', { name: 'Erledigt für …' }).click()
+    const work = await openSection(main, 'Arbeit & Zeit')
+    await work.getByRole('button', { name: 'Erledigt für …' }).click()
     const dialog = page.getByRole('dialog', { name: 'Erledigt für einen Techniker' })
     await expect(dialog.getByText(`Position «${LABOUR}»`, { exact: false })).toBeVisible()
     await choose(page, dialog.getByLabel('Techniker'), 'Claude Werkstatt')
@@ -128,36 +128,32 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
   })
 
   await step(page, testInfo, 'Er kontrolliert das Fahrzeug: bestanden', async () => {
-    // KAN-1272: since KAN-1173 the header's filled button and the «Arbeit & Zeit» tab both read
-    // «Qualitätskontrolle»; the step is the order's main action, so the drive presses the header's.
-    const mainButton = orderHeader(main).dueStep
-    await expect(mainButton).toHaveText('Qualitätskontrolle')
-    await mainButton.click()
-    const dialog = page.getByRole('dialog', { name: 'Qualitätskontrolle' })
-    await dialog.getByRole('button', { name: 'Kontrolle speichern' }).click()
-    await expect(dialog).toBeHidden()
-    await expect(badges.getByText('Kontrolliert', { exact: true })).toBeVisible()
+    // KAN-1266: the check is a card of the page «Abschluss», the step that is due.
+    await passCheck(await openClosing(main))
   })
 
-  await step(page, testInfo, 'In der Verrechnung: wegen der Kreditsperre gilt «Bei Abholung», und das lässt sich nicht ändern', async () => {
-    await main.getByRole('tab', { name: 'Verrechnung' }).click()
+  await step(page, testInfo, 'Er verrechnet die offerierte Stunde; wegen der Kreditsperre gilt «Bei Abholung», und das lässt sich im Auftrag nicht ändern', async () => {
+    const closing = await closingPage(main)
+    await closing.card('Zeit zu verrechnen').getByRole('button', { name: 'Angeboten 1 h 00 min' }).click()
+    await expect(closing.bar.getByText('Alles erledigt.')).toBeVisible()
     // Check 38: a Kreditsperre makes the terms «at pick-up», locked.
+    const invoice = closing.card('Rechnung an')
+    await expect(invoice.getByText('Zahlungsbedingungen: Bei Abholung (Kreditsperre)')).toBeVisible()
+    await invoice.getByRole('button', { name: 'Im Auftrag ändern' }).click()
     await expect(main.getByText('Kreditsperre: «Bei Abholung», nicht änderbar.')).toBeVisible()
     await expect(main.getByRole('textbox', { name: 'Zahlungsbedingungen' })).toHaveValue('Bei Abholung')
     await expect(main.getByRole('textbox', { name: 'Zahlungsbedingungen' })).toBeDisabled()
-    await main.getByLabel('Zeit zum Verrechnen wählen').click()
-    await page.getByRole('option', { name: 'Offerierte Zeit (1 h 00 min)' }).click()
-    await main.getByRole('button', { name: 'Übernehmen' }).click()
-    await expect(main.getByRole('alert', { name: 'Das verhindert «Rechnungsbereit»' })).toBeHidden()
   })
 
   await step(page, testInfo, 'Er setzt «Rechnungsbereit»: das Fahrzeug wartet auf die Kundin', async () => {
-    // KAN-1277: the step is the order's main action, and «Verrechnung» names it too.
-    await expect(orderHeader(main).dueStep).toHaveText('Rechnungsbereit')
-    await orderHeader(main).dueStep.click()
+    const closing = await openClosing(main)
+    await expect(closing.mainButton).toHaveText('Rechnungsbereit')
+    await closing.mainButton.click()
     const confirm = page.getByRole('dialog', { name: 'Rechnungsbereit bestätigen' })
     await confirm.getByRole('button', { name: 'Rechnungsbereit' }).click()
     await expect(confirm).toBeHidden()
+    await expect(main.getByTestId('billing-ready')).toBeVisible()
+    await backToOrder(main)
     await expect(badges.getByText('Rechnungsbereit', { exact: true })).toBeVisible()
     await expect(badges.getByText('Abholbereit', { exact: true })).toBeVisible()
   })
@@ -202,8 +198,9 @@ test('Übergabe mit Zahlung: eine Kundin mit Kreditsperre holt ihr Fahrzeug ab',
     await dialog.getByRole('button', { name: 'Übergabe bestätigen' }).click()
     await expect(dialog).toBeHidden()
     await expect(badges.getByText('Übergeben', { exact: true })).toBeVisible()
-    await expect(orderHeader(main).button('Fahrzeug übergeben')).toBeDisabled()
-    await main.getByRole('tab', { name: 'Annahme' }).click()
+    // KAN-1266: nothing is left to do, so the header has no button.
+    await expect(orderHeader(main).dueStep).toHaveCount(0)
+    await openSection(main, 'Annahme')
     // Check 52: the amount, how, who took it and when.
     const payment = main.getByTestId('departure-payment')
     await expect(payment.getByText(`${packageTotal} · Karte`, { exact: true })).toBeVisible()

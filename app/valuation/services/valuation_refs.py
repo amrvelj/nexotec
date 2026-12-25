@@ -151,3 +151,11 @@ def list_valuations_for_car(
         )
         for row in rows
     ]
+
+
+def valuation_mileage(db: Session, *, tenant_id: uuid.UUID, valuation_id: uuid.UUID) -> int | None:
+    """KAN-1265 PR 12 (Anto, 25.12.2026, ruling cc): the km a valuation of this Betrieb was made at —
+    the figure a trade-in's purchase compares its take-over km with. None for a valuation it does
+    not hold (ADR-029: tenant-private; another Betrieb's reads as none) or one made without a km."""
+
+    return db.scalar(select(Valuation.mileage).where(Valuation.id == valuation_id, Valuation.tenant_id == tenant_id))

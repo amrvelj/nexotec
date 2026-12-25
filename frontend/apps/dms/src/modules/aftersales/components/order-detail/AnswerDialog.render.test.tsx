@@ -69,7 +69,7 @@ function renderPage(search = '') {
 
 describe('D8 — the customer\'s answer (KAN-811)', () => {
   it('«Antwort erfassen» is the primary; the answer is sent with how it came, per job, under If-Match', async () => {
-    const current = order({ jobs: [order().jobs[0], waitingJob()] })
+    const current = order({ waitingForAnswer: true, jobs: [order().jobs[0], waitingJob()] })
     const backend = install(current, [
       { method: 'POST', match: /\/answers$/, handler: () => order() },
     ])

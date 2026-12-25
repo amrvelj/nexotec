@@ -4,7 +4,7 @@ import { Route, Routes } from 'react-router-dom'
 import { cleanup, screen, within } from '@testing-library/react'
 import i18n, { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
-import { installFakeBackend } from '../../../../test/fakeBackend'
+import { installFakeBackend, readerSession, type FakeRoute } from '../../../../test/fakeBackend'
 import { contact } from '../../../../test/fixtures'
 import { ContactDetailPage } from '../../pages/ContactDetailPage'
 import { formatDate } from '../../../../utils/format'
@@ -47,8 +47,9 @@ function vehicleParty(over: Partial<ContactVehicleRead> = {}): ContactVehicleRea
   } as ContactVehicleRead
 }
 
-function install(vehicles: ContactVehicleRead[]) {
+function install(vehicles: ContactVehicleRead[], extra: FakeRoute[] = []) {
   return installFakeBackend([
+    ...extra,
     { match: /^\/contacts\/c1$/, handler: () => contact({ id: 'c1' }) },
     { match: /^\/contacts\/c1\/phones$/, handler: () => ({ items: [] }) },
     { match: /^\/contacts\/c1\/emails$/, handler: () => ({ items: [] }) },
@@ -127,6 +128,18 @@ describe('VehiclesTab (KAN-49 / FR-19)', () => {
     await screen.findByText('WVWZZZ1JZXW000001')
     const stockLink = screen.getByTitle(i18n.t('contactDetail.vehicles.inStockTitle', { stockNumber: 'S-000042' }))
     expect(stockLink).toHaveAttribute('href', '/stock/stock-1')
+  })
+
+  it('KAN-872: a user who does not read Lager sees that the car stands there, without the link', async () => {
+    install([vehicleParty({ stockItem: { id: 'stock-1', stockNumber: 'S-000042' } })], [readerSession({ stock: null })])
+    renderDetail()
+
+    const title = i18n.t('contactDetail.vehicles.inStockTitle', { stockNumber: 'S-000042' })
+    expect(await screen.findByRole('img', { name: title })).toBeInTheDocument()
+    // Verkauf, read, is there: the session has arrived, so the missing link is the right's.
+    await screen.findByRole('tab', { name: new RegExp(i18n.t('contactDetail.tabs.offersContracts')) })
+    expect(screen.queryByRole('link', { name: title })).not.toBeInTheDocument()
+    expect(document.querySelector('a[href="/stock/stock-1"]')).toBeNull()
   })
 
   it('KAN-339: a party whose vehicle is not in the register renders, saying so — no "null"', async () => {

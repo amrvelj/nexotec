@@ -186,6 +186,22 @@ describe('ValuationCreateDialog — the quote and a deduction say what is missin
     expect(backend.callsTo(/^\/valuations\/provider-quotes$/, 'POST')).toHaveLength(0)
   })
 
+  it('fetching a quote with a first registration that cannot be read asks the provider nothing (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const backend = install()
+    const dialog = await openDialog()
+    const button = await within(dialog).findByRole('button', { name: i18n.t('valuationCreate.quote.fetch') })
+    const day = within(dialog).getByLabelText(i18n.t('valuationCreate.firstRegistration'))
+    expect(day).toHaveValue('02.03.2020')
+    await user.clear(day)
+    await user.type(day, '31.02.2020')
+    await user.click(button)
+
+    expect(within(dialog).getByText(i18n.t('common.dateInput.invalid'))).toBeInTheDocument()
+    expect(day).toHaveFocus()
+    expect(backend.callsTo(/^\/valuations\/provider-quotes$/, 'POST')).toHaveLength(0)
+  })
+
   it('adding an empty deduction names label and amount and adds nothing', async () => {
     const user = userEvent.setup()
     install()

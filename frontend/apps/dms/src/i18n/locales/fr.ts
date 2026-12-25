@@ -61,6 +61,7 @@ import ns_plannerResources from './fr/plannerResources.json'
 import ns_providerCaptions from './fr/providerCaptions.json'
 import ns_publishing from './fr/publishing.json'
 import ns_publishingValidation from './fr/publishingValidation.json'
+import ns_readAccess from './fr/readAccess.json'
 import ns_recovery from './fr/recovery.json'
 import ns_referenceData from './fr/referenceData.json'
 import ns_salesDocuments from './fr/salesDocuments.json'
@@ -69,7 +70,10 @@ import ns_salesList from './fr/salesList.json'
 import ns_serviceCatalogue from './fr/serviceCatalogue.json'
 import ns_serviceOrder__history from './fr/serviceOrder.history.json'
 import ns_serviceOrder from './fr/serviceOrder.json'
+import ns_serviceOrder__vinCorrection from './fr/serviceOrder.vinCorrection.json'
 import ns_serviceOrderBilling from './fr/serviceOrderBilling.json'
+import ns_serviceOrderClosing from './fr/serviceOrderClosing.json'
+import ns_serviceOrderPage from './fr/serviceOrderPage.json'
 import ns_serviceOrders from './fr/serviceOrders.json'
 import ns_settings from './fr/settings.json'
 import ns_setup from './fr/setup.json'
@@ -146,14 +150,17 @@ const bundle = {
   providerCaptions: ns_providerCaptions,
   publishing: ns_publishing,
   publishingValidation: ns_publishingValidation,
+  readAccess: ns_readAccess,
   recovery: ns_recovery,
   referenceData: ns_referenceData,
   salesDocuments: ns_salesDocuments,
   salesEnums: ns_salesEnums,
   salesList: ns_salesList,
   serviceCatalogue: ns_serviceCatalogue,
-  serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history },
+  serviceOrder: { ...ns_serviceOrder, history: ns_serviceOrder__history, vinCorrection: ns_serviceOrder__vinCorrection },
   serviceOrderBilling: ns_serviceOrderBilling,
+  serviceOrderClosing: ns_serviceOrderClosing,
+  serviceOrderPage: ns_serviceOrderPage,
   serviceOrders: ns_serviceOrders,
   settings: ns_settings,
   setup: ns_setup,

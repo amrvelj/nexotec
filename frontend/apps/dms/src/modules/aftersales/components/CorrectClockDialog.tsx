@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import { SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { api } from '../../../api/client'
@@ -9,6 +9,7 @@ import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { wallClock, zurichInstant } from '../../planning'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { RefusalAlert } from './order-detail/RefusalAlert'
+import { DateField, TimeField } from '../../../shared/DateField'
 
 /**
  * «Stempelung korrigieren» (KAN-814; decision 81, checks 30 and 31). The technician's own
@@ -122,11 +123,11 @@ export function CorrectClockDialog({
           return (
             <SimpleGrid key={field} cols={withDates ? 2 : 1} spacing="sm">
               {withDates && (
-                <TextInput type="date" label={t(`workshop.correct.${field}Date`)} value={date} required
-                  error={missing.error(field)} onChange={(e) => setDate(e.currentTarget.value)} />
+                <DateField label={t(`workshop.correct.${field}Date`)} value={date} required
+                  error={missing.error(field)} onChange={setDate} />
               )}
-              <TextInput type="time" label={t(`workshop.correct.${field}`)} value={time} required
-                error={withDates ? undefined : missing.error(field)} onChange={(e) => setTime(e.currentTarget.value)} />
+              <TimeField label={t(`workshop.correct.${field}`)} value={time} required
+                error={withDates ? undefined : missing.error(field)} onChange={setTime} />
             </SimpleGrid>
           )
         })}

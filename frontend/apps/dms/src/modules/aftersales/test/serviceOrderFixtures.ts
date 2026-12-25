@@ -83,7 +83,9 @@ export const TEXT_POSITION: ServiceOrderPositionRead = {
 export function order(overrides: Partial<ServiceOrderRead> = {}): ServiceOrderRead {
   const built = buildOrder(overrides)
   // KAN-1136: as the server works it out — a live group not stopped — unless a test says otherwise.
-  return { ...built, hasAnswerableJob: overrides.hasAnswerableJob ?? built.jobs.some((job) => !job.stopped) }
+  // KAN-1266: its labour is open, so no check is due yet; a frozen order takes none.
+  const qualityCheckRefusal = built.state === 'draft' || built.state === 'accepted' ? 'service_order_check_work_not_done' : 'service_order_frozen'
+  return { qualityCheckRefusal, ...built, hasAnswerableJob: overrides.hasAnswerableJob ?? built.jobs.some((job) => !job.stopped) }
 }
 
 function buildOrder(overrides: Partial<ServiceOrderRead>): ServiceOrderRead {
@@ -241,6 +243,7 @@ export function planning(overrides: Partial<OrderPlanningRead> = {}): OrderPlann
   return {
     dropOff: { at: null, bookingId: null, reserved: false, resources: [] },
     pickUp: { at: null, bookingId: null, reserved: false, resources: [] },
+    planned: false,
     plannedFinishAt: null,
     late: false,
     pickUpAtRisk: false,
@@ -266,6 +269,7 @@ export function plannedOnTwoPeople(): OrderPlanningRead {
   return planning({
     dropOff: slot('2026-12-01T06:30:00Z', 'slot-1'),
     pickUp: slot('2026-12-01T16:30:00Z', 'slot-2'),
+    planned: true,
     plannedFinishAt: '2026-12-01T11:00:00Z',
     jobs: [
       {

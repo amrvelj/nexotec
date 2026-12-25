@@ -1091,6 +1091,10 @@ def test_no_hard_delete_endpoint_exists_for_fk_target_entities(client):
         # `deleted_at` is set, the row stays for retention; an offer a contract was made
         # from is refused, and no other context holds an offer's id.
         "/v1/sales/offers/{offer_id}",
+        # KAN-1331: «Eintauschfahrzeug entfernen» deletes no row: it clears the deal's own
+        # trade-in fields and re-prices it, audited on the deal. The valuation it named stays.
+        "/v1/sales/offers/{offer_id}/trade-in",
+        "/v1/sales/contracts/{contract_id}/trade-in",
         # KAN-226: disconnecting a Business Profile binding marks it
         # `disconnected`; the row stays — nothing is deleted.
         "/v1/dealerships/{dealership_id}/business-profile/bindings/{binding_id}",

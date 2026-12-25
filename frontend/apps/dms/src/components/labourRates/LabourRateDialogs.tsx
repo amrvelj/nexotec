@@ -8,6 +8,7 @@ import { api, ApiError } from '../../api/client'
 import type { ContactPage, ContactRead, LabourRateCategoryRead, LocationRead } from '../../api/types'
 import { apiRefusalText, isoDayText } from '../../utils/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
+import { DateField } from '../../shared/DateField'
 
 const LANGUAGES = ['de', 'fr', 'it', 'en'] as const
 
@@ -185,13 +186,12 @@ export function RateDialog({
           onChange={setLocationId}
           error={missing.error('location')}
         />
-        <TextInput
-          type="date"
+        <DateField
           label={t('labourRates.columns.validFrom')}
           required
           min={today}
           value={validFrom}
-          onChange={(event) => setValidFrom(event.currentTarget.value)}
+          onChange={setValidFrom}
           error={missing.error('validFrom')}
         />
         <ChfInput
@@ -332,13 +332,12 @@ export function AgreementDialog({
               { value: 'end', label: t('labourRates.agreementDialog.kindEnd') },
             ]}
           />
-          <TextInput
-            type="date"
+          <DateField
             label={t('labourRates.columns.validFrom')}
             required
             min={today}
             value={validFrom}
-            onChange={(event) => setValidFrom(event.currentTarget.value)}
+            onChange={setValidFrom}
             error={missing.error('validFrom')}
           />
           {kind === 'rate' && (

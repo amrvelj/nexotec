@@ -13,10 +13,10 @@ import type {
   LocationList,
   LocationRead,
 } from '../../api/types'
-import { useAuth } from '../../auth/AuthContext'
 import { useCanWrite } from '../../auth/useCanWrite'
 import { useIdempotencyKey } from '../../hooks/useIdempotencyKey'
 import { toSwissLocale, type SupportedLanguage } from '../../i18n'
+import { useAdministeredDealership } from '../../shared/useAdministeredDealership'
 import { apiRefusalText } from '../../utils/apiRefusal'
 import { useMissingFields } from '../../shared/useMissingFields'
 import { formatDate } from '../../utils/format'
@@ -44,8 +44,7 @@ const TONE: Record<CardStatus, BadgeTone> = {
  */
 export function BusinessProfileSection() {
   const { t } = useTranslation()
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('integration_connections')
 
   const bindings = useQuery({

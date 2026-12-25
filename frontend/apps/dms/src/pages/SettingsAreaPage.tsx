@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router-dom'
 import { useSetBreadcrumb } from '@nexotec/ui-kit'
 import { ApiError } from '../api/client'
-import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
 import { SettingRows } from '../components/settings/SettingRows'
 import { useSettingArea } from '../components/settings/useSettings'
+import { useAdministeredDealership } from '../shared/useAdministeredDealership'
 
 /**
  * Dealer Administration › Einstellungen › <area> (KAN-805, criterion 6): the
@@ -20,8 +20,7 @@ export function SettingsAreaPage() {
   // An area no bundle names (an unknown path) is titled «Einstellungen», never by a missing key.
   const title = i18n.exists(`settings.areas.${area}`) ? t(`settings.areas.${area}`) : t('settings.title')
   useSetBreadcrumb([t('shell.nav.administration'), { label: t('settings.title'), href: '/administration/settings' }, title])
-  const { activeDealership } = useAuth()
-  const dealershipId = activeDealership?.id ?? ''
+  const { dealershipId } = useAdministeredDealership()
   const canWrite = useCanWrite('dealership_settings')
   const query = useSettingArea(dealershipId, area)
   const notFound = query.error instanceof ApiError && query.error.status === 404

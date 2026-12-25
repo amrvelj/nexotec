@@ -49,7 +49,7 @@ import { OrderStateBadge } from '../components/OrderStateBadge'
 import { WorkshopStatusBadge } from '../components/WorkshopStatusBadge'
 import { ServiceOrderCreateDialog } from '../components/ServiceOrderCreateDialog'
 import { buildServiceOrderRowMenu } from '../components/serviceOrderRowMenu'
-import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderHref } from '../serviceOrderOptions'
+import { applyServiceOrderFilters, buildServiceOrderFilterFields, serviceOrderClosingHref, serviceOrderHref } from '../serviceOrderOptions'
 import { useSearchParamsPatch } from '../../../shared/useSearchParamsPatch'
 import { parseFiltersParam } from '../../../shared/filtersParam'
 import { useOpenOnCreateRequest } from '../../../shared/createRequest'
@@ -194,10 +194,12 @@ export function ServiceOrdersListPage() {
         ),
       },
       {
-        // KAN-813, criterion 5: read from the server's projection, worked out, never set.
+        // KAN-813, criterion 5: read from the server's projection, worked out, never set. None for a
+        // cancelled order whose car never came (KAN-950).
         id: 'workshopStatus',
         header: t('serviceOrders.columns.workshopStatus'),
-        cell: ({ row }) => <WorkshopStatusBadge status={row.original.workshopStatus ?? 'planned'} />,
+        cell: ({ row }) =>
+          row.original.workshopStatus ? <WorkshopStatusBadge status={row.original.workshopStatus} /> : null,
       },
       {
         // KAN-815, KAN-891 (section 3.9): «Kontrolle nicht bestanden» — a failed check still open, worked out by the server.
@@ -482,8 +484,9 @@ export function ServiceOrdersListPage() {
     <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('serviceOrders.newOrder')}</PrimaryActionButton>
   ) : undefined
 
-  // KAN-1238: a role without workshop orders is told so in one sentence, with no retry — the
-  // entry shows by the Betrieb's modules, never by role (`navEntitlements.ts`); the API's 403 decides.
+  // KAN-1238: a role without workshop orders is told so in one sentence, with no retry. The menu and
+  // `RequireModuleRead` follow the session's `readableModules` (KAN-872), so this answers the API's 403
+  // when the right was closed after the session was read.
   const forbidden = [schemaError, listError].some((error) => error instanceof ApiError && error.status === 403)
   if (forbidden) {
     return (
@@ -560,6 +563,8 @@ export function ServiceOrdersListPage() {
         rowActions={(row) =>
           buildServiceOrderRowMenu(t, row, {
             onOpen: () => navigate(serviceOrderHref(row.id)),
+            onHistory: () => navigate(`${serviceOrderHref(row.id)}?tab=history`),
+            onClosing: () => navigate(serviceOrderClosingHref(row.id)),
             // D8 opens on the order page, which holds the jobs it asks about (KAN-811).
             onRecordAnswer: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=answer`) : undefined,
             onArrive: canWrite ? () => navigate(`${serviceOrderHref(row.id)}?dialog=arrival`) : undefined,

@@ -43,6 +43,7 @@
     "service_stay_payment_corrected": "Paiement corrigé",
     "service_order_car_left": "Départ du véhicule enregistré",
     "service_order_vin_entered": "VIN saisi",
+    "service_order_vin_corrected": "VIN corrigé",
     "service_order_left_stay": "Détaché du séjour",
     "service_order_addition_opened": "Complément ouvert",
     "service_order_change_asked": "Modification demandée en complément",
@@ -80,6 +81,8 @@
   },
   "vin": {
     "enteredOn": "VIN saisi sur l'ordre {{order}}",
-    "toldApart": "Un autre véhicule que celui de l'ordre {{order}}, où le VIN a été saisi"
+    "toldApart": "Un autre véhicule que celui de l'ordre {{order}}, où le VIN a été saisi",
+    "correctedOn": "VIN corrigé sur l'ordre {{order}}",
+    "toldApartOnCorrection": "Un autre véhicule que celui de l'ordre {{order}}, où le VIN a été corrigé"
   }
 }
