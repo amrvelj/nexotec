@@ -109,10 +109,10 @@ describe('a grid with a Columns panel shows its default subset to a user with no
   it('every file in apps/dms/src that renders ColumnConfigPanel gives it and DataGrid the defaultColumnLayout fallback', () => {
     const files = collectFiles(SRC_ROOT)
     const withPanel = files.filter((file) => /<ColumnConfigPanel\b/.test(readFileSync(file, 'utf-8')))
-    // An empty walk would pass vacuously: the three grids still with a panel today
+    // An empty walk would pass vacuously: the two grids still with a panel today
     // (KAN-1207 moves each list's column choice to GridToolbar's «Ansicht»; the
     // floor falls with each one until the panel leaves the kit).
-    expect(withPanel.length).toBeGreaterThanOrEqual(3)
+    expect(withPanel.length).toBeGreaterThanOrEqual(2)
 
     const offenders = withPanel.flatMap((file) =>
       problems(readFileSync(file, 'utf-8'), file).map((problem) => `${file.slice(SRC_ROOT.length + 1)}:${problem}`)

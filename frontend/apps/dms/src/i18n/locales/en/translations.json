@@ -58,7 +58,11 @@
     "title": "Reported missing keys",
     "subtitle": "Keys a browser found neither here nor in the shipped strings and showed as the warning marker.",
     "empty": "No missing keys reported.",
-    "latestOnly": "Only the {{limit}} most recently reported keys are shown; a sort orders only these.",
+    "emptyFiltered": "No reported keys match the filters.",
+    "views": {
+      "all": "All"
+    },
+    "latestOnly": "Only the {{limit}} most recently reported keys are shown; a sort or a filter applies to these only.",
     "columns": {
       "key": "Key",
       "language": "Language",
