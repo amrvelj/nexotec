@@ -1,28 +1,28 @@
-import { radius, slate, type EditorRenderProps } from '@nexotec/ui-kit'
+import type { EditorRenderProps } from '@nexotec/ui-kit'
+import { DateField } from './DateField'
 
 /**
- * The editor an inline date field opens: the same date field the configurator,
- * the car page's purchase and the contact's dates use (the browser's date input,
- * which takes the date as the user's locale writes it and hands back
- * `YYYY-MM-DD`). KAN-1314: the vehicle page's «Erstinverkehrsetzung» opened a
- * plain text box that refused «15.03.2021».
+ * The editor an inline date field opens: the same date field every form uses
+ * (KAN-1045; KAN-1314: the vehicle page's «Erstinverkehrsetzung» opened a plain
+ * text box that refused «15.03.2021»).
  *
- * Staged into the draft; Enter or blur commits, as the kit's text editor does.
- * Committing on every change event fired a save with '' mid-typing and one save
- * per intermediate valid date while the user was still picking.
+ * Staged into the draft; Enter or leaving the field commits, as the kit's text
+ * editor does. A pick in the calendar is staged too: the editor stays open until
+ * the field is left.
  */
-export function inlineDateEditor(label: string) {
+export function inlineDateEditor(label: string, { max }: { max?: string } = {}) {
   return function InlineDateEditor({ value, onChange, onKeyDown, onBlur, autoFocus }: EditorRenderProps) {
     return (
-      <input
-        type="date"
+      <DateField
+        size="xs"
+        w={150}
         aria-label={label}
         value={value}
+        max={max}
         autoFocus={autoFocus}
-        onChange={(e) => onChange(e.currentTarget.value)}
+        onChange={onChange}
         onKeyDown={onKeyDown}
         onBlur={onBlur}
-        style={{ font: 'inherit', border: `1px solid ${slate[3]}`, borderRadius: radius.sm, padding: '2px 6px' }}
       />
     )
   }

@@ -103,13 +103,16 @@
       "titleIn": "Titolo ({{language}})",
       "bodyIn": "Testo ({{language}})",
       "startsAt": "Inizio",
+      "startsAtTime": "Inizio, ora",
       "endsAt": "Fine (vuoto = aperto)",
+      "endsAtTime": "Fine, ora",
       "save": "Salva",
       "allLanguages": "Titolo e testo servono in tutte e quattro le lingue.",
       "missing": {
         "title": "Inserisca il titolo ({{language}}).",
         "body": "Inserisca il testo ({{language}}).",
-        "startsAt": "Inserisca l'inizio."
+        "startsAt": "Inserisca l'inizio.",
+        "endsAt": "Inserisca data e ora della fine, oppure lasci vuoti entrambi i campi."
       }
     },
     "saveError": "Non è stato possibile salvare il guasto.",

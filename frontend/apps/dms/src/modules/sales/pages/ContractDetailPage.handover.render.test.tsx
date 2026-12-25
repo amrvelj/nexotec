@@ -80,7 +80,7 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
 
     const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
     expect(await within(region).findByText(i18n.t('contractDetail.handover.noDate'))).toBeTruthy()
-    await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.date')), '2027-01-15')
+    await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.date')), '15.01.2027')
     await user.type(within(region).getByLabelText(i18n.t('contractDetail.handover.time')), '09:30')
     await user.click(within(region).getByLabelText(i18n.t('contractDetail.handover.tentative')))
     await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
@@ -107,6 +107,40 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     expect(puts).toHaveLength(0)
   })
 
+  it('an unreadable day or time is refused at the field and nothing is sent; an emptied one is sent as none (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const puts: FakeRequest[] = []
+    install(CONFIRMED, { ...EMPTY, deliveryDate: '2027-01-15', deliveryTime: '09:30', version: 2 }, (req) => {
+      puts.push(req)
+      return { ...EMPTY, deliveryDate: '2027-01-15', version: 3 }
+    })
+    renderPage()
+
+    const region = await screen.findByRole('region', { name: i18n.t('contractDetail.handover.title') })
+    const date = await within(region).findByLabelText(i18n.t('contractDetail.handover.date'))
+    const time = within(region).getByLabelText(i18n.t('contractDetail.handover.time'))
+    const save = within(region).getByRole('button', { name: i18n.t('common.save') })
+    await user.clear(date)
+    await user.type(date, '31.02.2027')
+    await user.click(save)
+    expect(within(region).getByRole('alert')).toHaveTextContent(i18n.t('common.dateInput.invalid'))
+    expect(date).toHaveFocus()
+    expect(date).toHaveValue('31.02.2027')
+
+    await user.clear(date)
+    await user.type(date, '15.01.2027')
+    await user.clear(time)
+    await user.type(time, '25:00')
+    await user.click(save)
+    expect(within(region).getByRole('alert')).toHaveTextContent(i18n.t('common.timeInput.invalid'))
+    expect(puts).toHaveLength(0)
+
+    await user.clear(time)
+    await user.click(save)
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].body).toEqual({ deliveryDate: '2027-01-15', deliveryTime: null, deliveryTentative: false })
+  })
+
   it('says a stale save in the UI language', async () => {
     const user = userEvent.setup()
     install(CONFIRMED, { ...EMPTY, deliveryDate: '2027-01-15', version: 2 }, () =>
@@ -118,7 +152,7 @@ describe('ContractDetailPage — the region «Übergabe» (KAN-1375)', () => {
     expect(await within(region).findByText('Übergabe am 15.01.2027')).toBeTruthy()
     const date = within(region).getByLabelText(i18n.t('contractDetail.handover.date'))
     await user.clear(date)
-    await user.type(date, '2027-01-20')
+    await user.type(date, '20.01.2027')
     await user.click(within(region).getByRole('button', { name: i18n.t('common.save') }))
     expect(await within(region).findByText(i18n.t('apiRefusal.staleVersion'))).toBeTruthy()
   })

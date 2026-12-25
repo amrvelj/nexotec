@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react'
-import { Checkbox, SegmentedControl, Stack, Switch, Table, Text, TextInput } from '@mantine/core'
+import { Checkbox, SegmentedControl, Stack, Switch, Table, Text } from '@mantine/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Clock } from 'lucide-react'
@@ -11,6 +11,7 @@ import { SectionCard } from '../business/SectionCard'
 import { DEPARTMENTS, WEEKDAYS, locationKey, locationsKey, openingHoursKey } from './locationOptions'
 import { formToApi, hoursToForm, withPerDepartment, type DayForm, type HoursForm } from './openingHours'
 import type { SectionProps } from './LocationSections'
+import { TimeField } from '../../shared/DateField'
 
 /**
  * Opening hours (D-A-27): one set for the whole site by default; the toggle
@@ -135,16 +136,16 @@ export function OpeningHoursSection({ location, dealershipId, canWrite }: Sectio
                   {day.open ? (
                     <>
                       <Table.Td>
-                        <TextInput type="time" aria-label={`${dayName} ${t('locations.hours.opensAt')}`} value={day.opensAt} onChange={(e) => setDay(weekday, { opensAt: e.currentTarget.value })} readOnly={!canWrite} size="xs" />
+                        <TimeField aria-label={`${dayName} ${t('locations.hours.opensAt')}`} value={day.opensAt} onChange={(time) => setDay(weekday, { opensAt: time })} readOnly={!canWrite} size="xs" />
                       </Table.Td>
                       <Table.Td>
-                        <TextInput type="time" aria-label={`${dayName} ${t('locations.hours.closesAt')}`} value={day.closesAt} onChange={(e) => setDay(weekday, { closesAt: e.currentTarget.value })} readOnly={!canWrite} size="xs" />
+                        <TimeField aria-label={`${dayName} ${t('locations.hours.closesAt')}`} value={day.closesAt} onChange={(time) => setDay(weekday, { closesAt: time })} readOnly={!canWrite} size="xs" />
                       </Table.Td>
                       <Table.Td>
-                        <TextInput type="time" aria-label={`${dayName} ${t('locations.hours.secondOpensAt')}`} value={day.secondOpensAt} onChange={(e) => setDay(weekday, { secondOpensAt: e.currentTarget.value })} readOnly={!canWrite} size="xs" />
+                        <TimeField aria-label={`${dayName} ${t('locations.hours.secondOpensAt')}`} value={day.secondOpensAt} onChange={(time) => setDay(weekday, { secondOpensAt: time })} readOnly={!canWrite} size="xs" />
                       </Table.Td>
                       <Table.Td>
-                        <TextInput type="time" aria-label={`${dayName} ${t('locations.hours.secondClosesAt')}`} value={day.secondClosesAt} onChange={(e) => setDay(weekday, { secondClosesAt: e.currentTarget.value })} readOnly={!canWrite} size="xs" />
+                        <TimeField aria-label={`${dayName} ${t('locations.hours.secondClosesAt')}`} value={day.secondClosesAt} onChange={(time) => setDay(weekday, { secondClosesAt: time })} readOnly={!canWrite} size="xs" />
                       </Table.Td>
                     </>
                   ) : (

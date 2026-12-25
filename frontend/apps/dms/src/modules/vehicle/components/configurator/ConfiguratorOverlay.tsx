@@ -13,7 +13,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailTabs, StickyActionFooter } from '@nexotec/ui-kit'
+import { DetailTabs, focusRefusedEntry, StickyActionFooter } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { ConfigurationSummaryCard } from './ConfigurationSummaryCard'
 import { OptionsTab } from './OptionsTab'
@@ -79,6 +79,7 @@ import type {
   VehicleMdmRead,
   VehicleSpecBlockRead,
 } from '../../../../api/types'
+import { DateField } from '../../../../shared/DateField'
 
 export type { ConfiguratorOverlayProps, HostOwnedVin } from './configuratorOverlayProps'
 
@@ -132,6 +133,7 @@ export function ConfiguratorOverlay({
     existing?.mode ?? (initialMode && allowedModes.includes(initialMode) ? initialMode : allowedModes[0]),
   )
   const [section, setSection] = useState<Section>('specification')
+  const pageRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<Draft | null>(existing ? draftFromRead(existing) : null)
   const [vinInput, setVinInput] = useState(initialVin)
   // The host's VIN prefills the first car only; Back starts the next one empty.
@@ -398,7 +400,7 @@ export function ConfiguratorOverlay({
   }
 
   const save = async () => {
-    if (!draft) return
+    if (!draft || focusRefusedEntry(pageRef.current)) return // an unreadable date (KAN-1045)
     if (mode === 'record' && !mileageCheck.guard()) {
       setSection('specification') // where the field says why
       return
@@ -762,12 +764,11 @@ export function ConfiguratorOverlay({
         ]
       case 'firstRegistrationDate':
         return mode === 'record' ? (
-          <TextInput
+          <DateField
             key="firstRegistrationDate"
-            type="date"
             label={t('configurator.summary.firstRegistration')}
             value={draft.firstRegistrationDate}
-            onChange={(e) => setDraft({ ...draft, firstRegistrationDate: e.currentTarget.value })}
+            onChange={(day) => setDraft({ ...draft, firstRegistrationDate: day })}
           />
         ) : null
       case 'mileageKm':
@@ -847,7 +848,7 @@ export function ConfiguratorOverlay({
 
   return framed(
     // ADR-378: the page is a column filling the window, so the process bar sits at its bottom.
-    <Stack gap="md" p="xl" style={{ minHeight: '100%', flex: '1 1 auto' }}>
+    <Stack ref={pageRef} gap="md" p="xl" style={{ minHeight: '100%', flex: '1 1 auto' }}>
       <Group justify="space-between">
         <Title order={3}>
           {/* KAN-917: the configuration's own label — brand, model, variant — as the saved car is named;
@@ -896,7 +897,7 @@ export function ConfiguratorOverlay({
           { id: 'summary', label: t('configurator.sections.summary') },
         ]}
         activeTab={section}
-        onTabChange={(id) => setSection(id as Section)}
+        onTabChange={(id) => focusRefusedEntry(pageRef.current) || setSection(id as Section)}
       />
 
       {error && <Alert color="red">{error}</Alert>}

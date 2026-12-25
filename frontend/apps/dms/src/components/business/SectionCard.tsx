@@ -1,6 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { Alert, Button, Card, Group, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
+import { focusRefusedEntry } from '@nexotec/ui-kit'
 
 export interface SectionCardProps {
   title: string
@@ -42,7 +43,10 @@ export function SectionCard({
 }: SectionCardProps) {
   const { t } = useTranslation()
   const [noChanges, setNoChanges] = useState(false)
+  const cardRef = useRef<HTMLDivElement>(null)
   const save = () => {
+    // KAN-1045: a date the field could not read is no change, and not the value from before either.
+    if (focusRefusedEntry(cardRef.current)) return
     if (!dirty) {
       setNoChanges(true)
       return
@@ -52,7 +56,7 @@ export function SectionCard({
     onSave?.()
   }
   return (
-    <Card withBorder radius="md" padding="lg" component="section" aria-label={title}>
+    <Card ref={cardRef} withBorder radius="md" padding="lg" component="section" aria-label={title}>
       <Group gap="sm" mb="md">
         {icon}
         <Text component="h3" fw={600} fz="lg" m={0}>

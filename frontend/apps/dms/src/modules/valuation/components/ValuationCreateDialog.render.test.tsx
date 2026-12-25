@@ -201,7 +201,7 @@ describe('ValuationCreateDialog — a pre-1981 chassis number (KAN-353)', () => 
 
     const dialog = await screen.findByRole('dialog', { name: i18n.t('valuationCreate.title') })
     await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.vin'), { exact: false }), '9112300123')
-    await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.firstRegistration')), '1972-05-01')
+    await user.type(within(dialog).getByLabelText(i18n.t('valuationCreate.firstRegistration')), '01.05.1972')
     await submit(user, '85000')
 
     await waitFor(() => expect(backend.callsTo(/^\/valuations$/, 'POST')).toHaveLength(1))

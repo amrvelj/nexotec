@@ -170,7 +170,7 @@ describe('the order in the planner (KAN-812, PL3)', () => {
     await user.click(await screen.findByRole('button', { name: t('serviceOrder.planning.setDropOff') }))
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(within(dialog).getAllByText('Sandra Keller').length).toBeGreaterThan(0))
-    await user.type(within(dialog).getByLabelText(t('planner.fields.date'), { exact: false }), '2026-12-01')
+    await user.type(within(dialog).getByLabelText(t('planner.fields.date'), { exact: false }), '01.12.2026')
     await user.type(within(dialog).getByLabelText(t('planner.fields.time'), { exact: false }), '07:30')
     await user.click(within(dialog).getByRole('button', { name: t('serviceOrder.planning.save') }))
 

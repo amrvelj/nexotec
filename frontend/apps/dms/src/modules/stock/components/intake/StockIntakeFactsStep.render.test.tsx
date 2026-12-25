@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { useLocation } from 'react-router-dom'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import i18n from '../../../../i18n'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
@@ -11,6 +11,7 @@ import { CODED_REFERENCE_ROUTES, configurationRead, pickCodedFields } from '../.
 import { AddToPipelineButton } from '../AddToPipelineButton'
 import { NO_INTAKE_FACTS, StockIntakeFactsStep, type IntakeFacts, type IntakeFactsTyped } from './StockIntakeFactsStep'
 import type { ConfigurationRead } from '../../../../api/types'
+import { enterDate } from '../../../../test/enterDate'
 
 // KAN-1263 (Anto, 23.12.2026, answers 6, 7 and 10) — the take-in's second step, «Angaben fürs
 // Lager», after the configurator saved the configuration: «Letzte MFK», «Vorbesitzer» and
@@ -75,7 +76,7 @@ describe('«Angaben fürs Lager» — the fields (KAN-1263)', () => {
     for (let i = 1; i < fields.length; i += 1) {
       expect(fields[i - 1].compareDocumentPosition(fields[i]) & Node.DOCUMENT_POSITION_FOLLOWING, `field ${i}`).toBeTruthy()
     }
-    expect(fields[0]).toHaveAttribute('type', 'date')
+    expect(fields[0]).toHaveAttribute('placeholder', 'TT.MM.JJJJ')
     expect(fields[4]).toHaveAttribute('placeholder', 'z. B. Kratzer Heckklappe')
     // Kilometerstand and Erstinverkehrsetzung stay where the configurator asks them.
     expect(screen.queryByLabelText(i18n.t('configurator.summary.mileage'))).not.toBeInTheDocument()
@@ -164,7 +165,7 @@ describe('«Angaben fürs Lager» — what is typed (KAN-1263)', () => {
     installFakeBackend([locationsRoute([])])
     renderWithProviders(<Step configuration={OCCASION} onTakeIn={onTakeIn} />)
 
-    fireEvent.change(screen.getByLabelText('Letzte MFK'), { target: { value: '2025-03-11' } })
+    enterDate(screen.getByLabelText('Letzte MFK'), '2025-03-11')
     await user.type(screen.getByRole('textbox', { name: 'Vorbesitzer' }), '2')
     await user.click(screen.getByRole('checkbox', { name: 'Serviceheft lückenlos' }))
     await user.type(screen.getByRole('textbox', { name: 'Interne Bemerkung (freiwillig)' }), '  Kratzer Heckklappe ')
@@ -175,6 +176,19 @@ describe('«Angaben fürs Lager» — what is typed (KAN-1263)', () => {
       internalNote: 'Kratzer Heckklappe',
       usedCar: { lastMfkDate: '2025-03-11', previousOwnerCount: 2, serviceBookComplete: true },
     })
+  })
+
+  it('a date that cannot be read is refused at the field and nothing is taken in (KAN-1045)', async () => {
+    const user = userEvent.setup()
+    const onTakeIn = vi.fn()
+    installFakeBackend([locationsRoute([])])
+    renderWithProviders(<Step configuration={OCCASION} onTakeIn={onTakeIn} />)
+
+    await user.type(screen.getByLabelText('Letzte MFK'), '31.02.2025')
+    await user.click(mainAction())
+    expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('common.dateInput.invalid'))
+    expect(screen.getByLabelText('Letzte MFK')).toHaveFocus()
+    expect(onTakeIn).not.toHaveBeenCalled()
   })
 
   it('all of it is optional: an Occasion with nothing typed is taken in with nothing recorded', async () => {
@@ -237,7 +251,7 @@ describe('«Angaben fürs Lager» — what is typed (KAN-1263)', () => {
     installFakeBackend([locationsRoute([])])
     renderWithProviders(<Step configuration={OCCASION} onTakeIn={onTakeIn} />)
 
-    fireEvent.change(screen.getByLabelText('Letzte MFK'), { target: { value: '2999-01-01' } })
+    enterDate(screen.getByLabelText('Letzte MFK'), '2999-01-01')
     expect(screen.getByText('Noch offen: MFK als Datum TT.MM.JJJJ, nicht in der Zukunft.')).toBeInTheDocument()
     await user.click(mainAction())
     expect(screen.getByText(i18n.t('apiRefusal.reasons.last_mfk_date_in_future'))).toBeInTheDocument()
@@ -305,7 +319,7 @@ describe('«Fahrzeug aufnehmen» — the second step ends the take-in on the car
     const overlay = await toSecondStep(user, 'Occasion')
     expect(backend.callsTo(/^\/inventory\/stock-items$/, 'POST')).toHaveLength(0)
 
-    fireEvent.change(within(overlay).getByLabelText('Letzte MFK'), { target: { value: '2025-03-11' } })
+    enterDate(within(overlay).getByLabelText('Letzte MFK'), '2025-03-11')
     await user.type(within(overlay).getByRole('textbox', { name: 'Vorbesitzer' }), '1')
     await user.click(within(overlay).getByRole('checkbox', { name: 'Serviceheft lückenlos' }))
     await user.type(within(overlay).getByRole('textbox', { name: 'Interne Bemerkung (freiwillig)' }), 'Kratzer Heckklappe')

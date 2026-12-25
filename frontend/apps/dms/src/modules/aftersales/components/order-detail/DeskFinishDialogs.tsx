@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, Select, SimpleGrid, Stack, Text, Textarea, TextInput } from '@mantine/core'
+import { Alert, Select, SimpleGrid, Stack, Text, Textarea } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../../api/client'
@@ -9,6 +9,7 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useMissingFields } from '../../../../shared/useMissingFields'
 import { wallClock, zurichInstant } from '../../../planning'
 import { RefusalAlert } from './RefusalAlert'
+import { DateField, TimeField } from '../../../../shared/DateField'
 
 /** The people a position can be finished for: the Betrieb's active users — the rule the server
  * checks (`get_active_user_acting_in`), the same list as the advisor's. */
@@ -230,12 +231,12 @@ export function AddTimeDialog({
           error={missing.error('userId')}
         />
         <SimpleGrid cols={3} spacing="sm">
-          <TextInput type="date" label={t('serviceOrder.workTime.addTimeDialog.date')} value={date} required
-            error={missing.error('time')} onChange={(e) => setDate(e.currentTarget.value)} />
-          <TextInput type="time" label={t('serviceOrder.workTime.addTimeDialog.start')} value={start} required
-            onChange={(e) => setStart(e.currentTarget.value)} />
-          <TextInput type="time" label={t('serviceOrder.workTime.addTimeDialog.end')} value={end} required
-            onChange={(e) => setEnd(e.currentTarget.value)} />
+          <DateField label={t('serviceOrder.workTime.addTimeDialog.date')} value={date} required
+            error={missing.error('time')} onChange={setDate} />
+          <TimeField label={t('serviceOrder.workTime.addTimeDialog.start')} value={start} required
+            onChange={setStart} />
+          <TimeField label={t('serviceOrder.workTime.addTimeDialog.end')} value={end} required
+            onChange={setEnd} />
         </SimpleGrid>
         <Textarea
           label={t('serviceOrder.workTime.addTimeDialog.reason')}

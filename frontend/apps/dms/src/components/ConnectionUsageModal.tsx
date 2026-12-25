@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Group, Modal, Stack, Table, Text, TextInput } from '@mantine/core'
+import { Group, Modal, Stack, Table, Text } from '@mantine/core'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '../api/client'
 import type { IntegrationConnectionRead, IntegrationUsageRead } from '../api/types'
 import { formatNumber, todayLocalIsoDate } from '../utils/format'
+import { DateField } from '../shared/DateField'
 
 /** The default period: the 30 calendar days ending today, as the API's own default. */
 const DEFAULT_PERIOD_DAYS = 30
@@ -46,19 +47,17 @@ function UsageModalBody({ connection, onClose }: { connection: IntegrationConnec
     <Modal opened onClose={onClose} title={t('integrationsList.usageModal.title', { name: connection.displayName })}>
       <Stack gap="sm">
         <Group grow>
-          <TextInput
-            type="date"
+          <DateField
             label={t('integrationsList.usageModal.from')}
             value={from}
             max={to}
-            onChange={(e) => setFrom(e.currentTarget.value)}
+            onChange={setFrom}
           />
-          <TextInput
-            type="date"
+          <DateField
             label={t('integrationsList.usageModal.to')}
             value={to}
             min={from}
-            onChange={(e) => setTo(e.currentTarget.value)}
+            onChange={setTo}
           />
         </Group>
         {!periodValid ? (

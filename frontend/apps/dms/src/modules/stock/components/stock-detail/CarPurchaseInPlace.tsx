@@ -3,7 +3,7 @@ import { Alert, Button, Checkbox, Group, Modal, Paper, Stack, Text, TextInput, T
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, formatCurrencyChf, Picker, ProcessParts, StickyActionFooter, type PickerRow, type ProcessPart } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, formatCurrencyChf, Picker, ProcessParts, StickyActionFooter, type PickerRow, type ProcessPart } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { ConfigurationRead, ContactPage, ContactRead } from '../../../../api/types'
 import { ContactCreateDialog } from '../../../contact'
@@ -19,6 +19,7 @@ import { useDiscardQuestion } from '../../../../shared/useDiscardQuestion'
 import { purchasePriceLabelKey } from './purchasePriceLabel'
 import { PurchaseConfigurationPart, type PurchaseConfigurationOrigin } from './PurchaseConfigurationPart'
 import { purchaseConfigurationChanges } from './purchaseConfigurationChanges'
+import { DateField } from '../../../../shared/DateField'
 
 /** A ChfInput's value as a number, or '' while it holds none. Mantine hands
  * some values over as text (KAN-920: «0» came as a string and read as empty). */
@@ -365,8 +366,9 @@ export function CarPurchaseInPlace({
     (requiresVin && vin.trim() !== (knownVin ?? ''))
   const discard = useDiscardQuestion(typed, closeOverlay)
 
+  const purchaseRef = useRef<HTMLDivElement>(null)
   const submit = async () => {
-    if (!missing.guard()) return
+    if (focusRefusedEntry(purchaseRef.current) || !missing.guard()) return
     // KAN-920 (Anto, Q1): asked, never refused — the dealer can always save.
     if (
       purchasePrice !== '' &&
@@ -525,7 +527,7 @@ export function CarPurchaseInPlace({
         changeDisabledReason={editConfigurationDisabledReason}
         onAttach={onAttachConfiguration}
       />
-      <Paper withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} role="group" aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
+      <Paper ref={purchaseRef} withBorder radius="lg" p="lg" data-purchase-part="purchase" tabIndex={-1} role="group" aria-label={t('stockDetail.purchase.inPlace.part.purchase')}>
             <Stack gap="md">
               <Stack gap={4} data-purchase-field="supplier">
                 <Text size="sm" fw={500}>
@@ -609,12 +611,11 @@ export function CarPurchaseInPlace({
                 onChange={(v) => setAdditionalCosts(asAmount(v))}
                 error={missing.error('additionalCosts')}
               />
-              <TextInput
+              <DateField
                 data-purchase-field="purchaseDate"
-                type="date"
                 label={t('stockDetail.purchase.fields.purchaseDate')}
                 value={purchaseDate}
-                onChange={(e) => setPurchaseDate(e.currentTarget.value)}
+                onChange={setPurchaseDate}
                 error={missing.error('purchaseDate')}
                 required
               />

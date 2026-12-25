@@ -8,6 +8,7 @@ import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { apiRefusalText, isStaleVersion } from '../../../../utils/apiRefusal'
 import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
 import { useMissingFields } from '../../../../shared/useMissingFields'
+import { DateField } from '../../../../shared/DateField'
 
 /** What «Kontrollschild erfassen» sends (`POST /vehicle-mdm/{id}/plates`). */
 export interface RecordPlateRequest {
@@ -138,20 +139,18 @@ export function RecordPlateDialog({
           error={missing.error('number')}
           disabled={confirming}
         />
-        <TextInput
+        <DateField
           label={t('vehicleDetail.plates.validFrom')}
-          type="date"
           value={validFrom}
-          onChange={(e) => setValidFrom(e.currentTarget.value)}
+          onChange={setValidFrom}
           required
           error={missing.error('validFrom')}
           disabled={confirming}
         />
-        <TextInput
+        <DateField
           label={t('vehicleDetail.plates.validTo')}
-          type="date"
           value={validTo}
-          onChange={(e) => setValidTo(e.currentTarget.value)}
+          onChange={setValidTo}
           disabled={confirming}
         />
         {confirming && (
@@ -238,11 +237,10 @@ export function EndPlateDialog({
           {error}
         </Alert>
       )}
-      <TextInput
+      <DateField
         label={t('vehicleDetail.plates.endsOn')}
-        type="date"
         value={validTo}
-        onChange={(e) => setValidTo(e.currentTarget.value)}
+        onChange={setValidTo}
         required
         error={missing.error('endsOn')}
       />

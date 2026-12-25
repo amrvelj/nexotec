@@ -6,6 +6,7 @@ import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend, type FakeRoute } from '../../../../test/fakeBackend'
 import { DetailsTab } from './DetailsTab'
 import type { StockItemRead } from '../../../../api/types'
+import { enterDate } from '../../../../test/enterDate'
 
 // KAN-1265 PR 9a-2 (Anto, 24.12.2026): a car not yet bought shows its order in «Einkauf · noch offen»
 // — «Bestellt bei» (linking to the contact), «Bestellt am», «Liefertermin» as its week, «—» while
@@ -75,9 +76,7 @@ describe('DetailsTab — the order of a car not yet bought', () => {
 
     fireEvent.click(within(card()).getByRole('button', { name: t('stockDetail.order.change') }))
     const dialog = await screen.findByRole('dialog', { name: t('stockDetail.order.change') })
-    fireEvent.change(within(dialog).getByLabelText((n) => n.startsWith(t('stockDetail.order.fields.orderDate'))), {
-      target: { value: '2026-11-04' },
-    })
+    enterDate(within(dialog).getByLabelText((n) => n.startsWith(t('stockDetail.order.fields.orderDate'))), '2026-11-04')
     fireEvent.click(within(dialog).getByRole('button', { name: t('stockDetail.order.submit') }))
 
     await vi.waitFor(() => expect(backend.calls.filter((c) => c.method === 'PATCH')).toHaveLength(1))

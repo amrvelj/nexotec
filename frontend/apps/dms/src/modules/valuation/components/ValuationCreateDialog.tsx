@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Group, Modal, NumberInput, Stack, Text, TextInput, Textarea, UnstyledButton } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { useQuery } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ChfInput, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
+import { ChfInput, focusRefusedEntry, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { ContactCreateDialog } from '../../contact'
@@ -31,6 +31,7 @@ import { useMileageCheck } from '../../../shared/useMileageCheck'
 import { useLastKnownMileage } from '../../../shared/useLastKnownMileage'
 import { useMissingFields } from '../../../shared/useMissingFields'
 import { formatPlate } from '../../../shared/plate'
+import { DateField } from '../../../shared/DateField'
 
 export interface ValuationCreateDialogProps {
   opened: boolean
@@ -253,9 +254,10 @@ export function ValuationCreateDialog({
   const derivedSource =
     activeQuote && (providerValue === '' || Number(providerValue) === Number(activeQuote.exchangePrice)) ? 'auto_i_dat' : 'manual'
 
+  const vehicleRef = useRef<HTMLDivElement>(null)
   const fetchQuote = async () => {
-    // A refused mileage text is said at the field and asks the provider nothing.
-    if (!quoteMissing.guard() || !c || !quoteInputsReady || mileage === null) return
+    // A refused mileage or date is said at the field and asks the provider nothing.
+    if (focusRefusedEntry(vehicleRef.current) || !quoteMissing.guard() || !c || !quoteInputsReady || mileage === null) return
     setQuoting(true)
     setQuoteError(null)
     try {
@@ -344,7 +346,7 @@ export function ValuationCreateDialog({
           {bewertungUnavailable && <Alert color="yellow">{t('valuationCreate.noProviderCapability')}</Alert>}
           {error && <Alert color="red">{error}</Alert>}
 
-          <Stack gap="xs">
+          <Stack gap="xs" ref={vehicleRef}>
             <Text size="sm" fw={600}>{t('valuationCreate.vehicleSection')}</Text>
             {configuration && <ConfigurationSummaryCard configuration={configuration} />}
             <Group grow>
@@ -361,12 +363,11 @@ export function ValuationCreateDialog({
                 }}
                 error={vinError ?? missing.error('vin')}
               />
-              <TextInput
+              <DateField
                 label={t('valuationCreate.firstRegistration')}
-                type="date"
                 value={firstRegistration}
-                onChange={(e) => {
-                  setFirstRegistration(e.currentTarget.value)
+                onChange={(day) => {
+                  setFirstRegistration(day)
                   setVinError(null)
                 }}
                 error={quoteMissing.error('firstRegistration')}

@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { Alert, Button, Card, Checkbox, Group, Loader, Stack, Text } from '@mantine/core'
 import { CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Badge } from '@nexotec/ui-kit'
+import { Badge, focusRefusedEntry } from '@nexotec/ui-kit'
 import { api, ApiError } from '../../../../api/client'
 import type { SalesContractHandoverRead } from '../../../../api/types'
 import { apiRefusalText } from '../../../../utils/apiRefusal'
 import { formatDateOnly } from '../../../../utils/format'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
+import { DateField, TimeField } from '../../../../shared/DateField'
 
 export interface HandoverSectionProps {
   contractId: string
@@ -53,6 +54,7 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
   const [error, setError] = useState<string | null>(null)
   const [noChanges, setNoChanges] = useState(false)
   const [pressedBlocked, setPressedBlocked] = useState(false)
+  const cardRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     setDraft(draftOf(handover))
   }, [handover])
@@ -65,6 +67,7 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
   // KAN-868 (UI/UX Specification, Forms): Save is disabled only while in flight — with nothing
   // changed it says «Keine Änderungen», with a time but no day it says why; neither sends.
   const press = () => {
+    if (focusRefusedEntry(cardRef.current)) return
     setNoChanges(!dirty)
     setPressedBlocked(dirty && needsDay)
     if (!dirty || needsDay) return
@@ -102,7 +105,7 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
     : t('contractDetail.handover.noDate')
 
   return (
-    <Card withBorder radius="md" padding="lg" component="section" aria-label={t('contractDetail.handover.title')}>
+    <Card ref={cardRef} withBorder radius="md" padding="lg" component="section" aria-label={t('contractDetail.handover.title')}>
       <Group gap="sm" mb="md">
         <CalendarClock size={20} />
         <Text component="h3" fw={600} fz="lg" m={0}>
@@ -126,23 +129,19 @@ export function HandoverSection({ contractId, canWrite }: HandoverSectionProps) 
           </Group>
           {canWrite && (
             <Group align="flex-end" gap="md">
-              <TextInput
-                type="date"
+              <DateField
                 label={t('contractDetail.handover.date')}
                 value={draft.date}
                 error={needsDay && pressedBlocked ? t('contractDetail.handover.needsDate') : undefined}
-                onChange={(e) => {
-                  const date = e.currentTarget.value
+                onChange={(date) => {
                   setSaved(false)
                   setDraft((d) => ({ ...d, date }))
                 }}
               />
-              <TextInput
-                type="time"
+              <TimeField
                 label={t('contractDetail.handover.time')}
                 value={draft.time}
-                onChange={(e) => {
-                  const time = e.currentTarget.value
+                onChange={(time) => {
                   setSaved(false)
                   setDraft((d) => ({ ...d, time }))
                 }}

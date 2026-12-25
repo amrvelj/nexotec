@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Stack, Text, TextInput } from '@mantine/core'
+import { Stack, Text } from '@mantine/core'
 import { useTranslation } from 'react-i18next'
 import { FormDialog } from '@nexotec/ui-kit'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
 import { formatDateOnly, todayLocalIsoDate } from '../../../../utils/format'
+import { DateField } from '../../../../shared/DateField'
 
 /** What «Vertrag bestätigen» sends (`POST /sales/contracts/{id}/confirm`): the agreed
  * delivery day when one is entered, else nothing. */
@@ -62,11 +63,10 @@ export function ConfirmContractDialog({
         <Text size="sm" data-testid="confirm-signed-on">
           {t('contractDetail.confirmDialog.signedOn', { date: formatDateOnly(todayLocalIsoDate(), locale) })}
         </Text>
-        <TextInput
-          type="date"
+        <DateField
           label={t('contractDetail.confirmDialog.deliveryDate')}
           value={deliveryDate}
-          onChange={(e) => setDeliveryDate(e.currentTarget.value)}
+          onChange={setDeliveryDate}
           data-autofocus
         />
       </Stack>

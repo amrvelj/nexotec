@@ -10,6 +10,7 @@ import { SectionCard } from './SectionCard'
 import { useDealershipPatch } from './useDealershipPatch'
 import { useListOptions } from './useListOptions'
 import { useRecordForm } from './useRecordForm'
+import { DateField } from '../../shared/DateField'
 
 interface LicenceRow {
   plateNumber: string
@@ -88,7 +89,7 @@ export function LicencesSection({ dealership }: { dealership: DealershipRead }) 
           <Group key={index} align="flex-end" gap="sm" wrap="nowrap">
             <TextInput label={t('business.licences.plate')} value={row.plateNumber} onChange={(e) => setRow(index, { ...row, plateNumber: e.currentTarget.value.toUpperCase() })} placeholder="ZH 12345 U" style={{ flex: 1 }} />
             <Select label={t('business.licences.canton')} data={CANTON_OPTIONS} value={row.canton} onChange={(v) => setRow(index, { ...row, canton: v })} searchable style={{ flex: 1 }} />
-            <TextInput label={t('business.licences.expiresOn')} type="date" value={row.expiresOn} onChange={(e) => setRow(index, { ...row, expiresOn: e.currentTarget.value })} style={{ flex: 1 }} />
+            <DateField label={t('business.licences.expiresOn')} value={row.expiresOn} onChange={(day) => setRow(index, { ...row, expiresOn: day })} style={{ flex: 1 }} />
             <ActionIcon variant="subtle" color="red" aria-label={t('business.licences.remove')} onClick={() => set('licences', form.licences.filter((_, i) => i !== index))}>
               <Trash2 size={16} />
             </ActionIcon>

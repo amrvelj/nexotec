@@ -12,6 +12,7 @@ import type {
 import { toSwissLocale, type SupportedLanguage } from '../i18n'
 import { languageEndonym } from '../i18n/languageEndonyms'
 import { apiRefusalText } from '../utils/apiRefusal'
+import { DateField, TimeField } from '../shared/DateField'
 import { useMissingFields } from '../shared/useMissingFields'
 import { formatDateTime } from '../utils/format'
 
@@ -23,16 +24,24 @@ const SEVERITIES: IncidentSeverity[] = ['warning', 'blocked']
 
 const emptyTexts = (): Texts => ({ de: '', fr: '', it: '', en: '' })
 
-/** `datetime-local`'s value for an ISO instant, in the browser's zone. */
-function toLocalInput(iso: string | null | undefined): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+/** The day and the time an ISO instant shows in its two fields, in the browser's zone. */
+interface LocalMoment {
+  date: string
+  time: string
 }
 
-function fromLocalInput(value: string): string | null {
-  return value ? new Date(value).toISOString() : null
+function toLocalMoment(iso: string | null | undefined): LocalMoment {
+  if (!iso) return { date: '', time: '' }
+  const at = new Date(iso)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return {
+    date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
+    time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+  }
+}
+
+function fromLocalMoment({ date, time }: LocalMoment): string | null {
+  return date && time ? new Date(`${date}T${time}`).toISOString() : null
 }
 
 function phase(row: StatusIncidentRead, now: Date): 'current' | 'ended' | 'scheduled' {
@@ -260,8 +269,8 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
   const [severity, setSeverity] = useState<IncidentSeverity>(incident?.severity ?? 'blocked')
   const [title, setTitle] = useState<Texts>(incident ? { ...incident.title } : emptyTexts())
   const [body, setBody] = useState<Texts>(incident ? { ...incident.body } : emptyTexts())
-  const [startsAt, setStartsAt] = useState(toLocalInput(incident?.startsAt ?? new Date().toISOString()))
-  const [endsAt, setEndsAt] = useState(toLocalInput(incident?.endsAt))
+  const [startsAt, setStartsAt] = useState(() => toLocalMoment(incident?.startsAt ?? new Date().toISOString()))
+  const [endsAt, setEndsAt] = useState(() => toLocalMoment(incident?.endsAt))
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // KAN-847: the submit is never held back; it says what is missing and sends nothing. Every
@@ -276,7 +285,11 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
         ]
       }),
     ),
-    startsAt: startsAt === '' ? t('statusPage.platform.form.missing.startsAt') : undefined,
+    startsOn: startsAt.date === '' ? t('statusPage.platform.form.missing.startsAt') : undefined,
+    startsAt: startsAt.date !== '' && startsAt.time === '' ? t('statusPage.platform.form.missing.startsAt') : undefined,
+    // The end is optional as a whole: a day without a time, or the other way round, is not «open».
+    endsOn: endsAt.date === '' && endsAt.time !== '' ? t('statusPage.platform.form.missing.endsAt') : undefined,
+    endsAt: endsAt.date !== '' && endsAt.time === '' ? t('statusPage.platform.form.missing.endsAt') : undefined,
   })
 
   return (
@@ -296,8 +309,8 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
           severity,
           title,
           body,
-          startsAt: fromLocalInput(startsAt),
-          endsAt: fromLocalInput(endsAt),
+          startsAt: fromLocalMoment(startsAt),
+          endsAt: fromLocalMoment(endsAt),
         }
         try {
           if (incident) {
@@ -359,18 +372,31 @@ function IncidentDialog({ incident, onClose }: { incident: StatusIncidentRead | 
           </Stack>
         ))}
         <Group grow>
-          <TextInput
-            type="datetime-local"
+          <DateField
             label={t('statusPage.platform.form.startsAt')}
-            value={startsAt}
-            onChange={(event) => setStartsAt(event.currentTarget.value)}
+            value={startsAt.date}
+            onChange={(date) => setStartsAt((current) => ({ ...current, date }))}
+            error={missing.error('startsOn')}
+          />
+          <TimeField
+            label={t('statusPage.platform.form.startsAtTime')}
+            value={startsAt.time}
+            onChange={(time) => setStartsAt((current) => ({ ...current, time }))}
             error={missing.error('startsAt')}
           />
-          <TextInput
-            type="datetime-local"
+        </Group>
+        <Group grow>
+          <DateField
             label={t('statusPage.platform.form.endsAt')}
-            value={endsAt}
-            onChange={(event) => setEndsAt(event.currentTarget.value)}
+            value={endsAt.date}
+            onChange={(date) => setEndsAt((current) => ({ ...current, date }))}
+            error={missing.error('endsOn')}
+          />
+          <TimeField
+            label={t('statusPage.platform.form.endsAtTime')}
+            value={endsAt.time}
+            onChange={(time) => setEndsAt((current) => ({ ...current, time }))}
+            error={missing.error('endsAt')}
           />
         </Group>
       </Stack>
