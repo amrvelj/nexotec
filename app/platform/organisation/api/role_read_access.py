@@ -47,6 +47,7 @@ def _read(cell: service.ReadAccessCell) -> ReadAccessCellRead:
         is_default=cell.is_default,
         is_partial=cell.is_partial,
         always_readable=cell.always_readable,
+        is_fixed=cell.is_fixed,
     )
 
 

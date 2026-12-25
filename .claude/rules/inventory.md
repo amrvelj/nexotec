@@ -66,8 +66,9 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   only — an id outside it matches nothing, no 403/404. The group's Betriebe and labels are
   platform's answer (`list_group_read_dealerships`, ADR-107), never a join.
 - **ADR-049** — full commercial visibility in the dealership by default, the technician aside
-  (KAN-869): a role reading Bestand «ohne Preise» gets each `STOCK_FIGURE` (`VALUATION_FIGURE`, `MARGIN_FIGURE`)
-  as null (ADR-370, `platform-read-access.md`); **ADR-029** at the group boundary.
+  (KAN-869): a role reading Bestand «ohne Preise» gets each `STOCK_FIGURE` as null, a `MARGIN_FIGURE` only with
+  Verkauf «ohne Preise» too and a `VALUATION_FIGURE` only with Verkauf and Bewertungen too (the looser setting
+  decides; ADR-370, `platform-read-access.md`); **ADR-029** at the group boundary.
 - **Licensed with `sales`** (D-A-04): every inventory router carries the gate (404, before any
   role check; `test_sales_routers_carry_entitlement_gate.py`), then Bestand's read setting
   (`require_module_read(ReadModule.STOCK)`, 403 for a role it closes, writes too; ADR-348). Every write checks `require_write` on

@@ -316,11 +316,18 @@ describe('CarHero — the cost basis and the margin (KAN-1265 PR 4)', () => {
   it.each([
     ['Bestand', ['stock']],
     ['Verkauf', ['sales']],
-  ])('a reader of %s «ohne Preise» sees neither row nor the footnote, on a car not bought or bought', async (_name, modules) => {
+  ])('a reader of %s «ohne Preise» alone still sees both rows (the looser setting decides, KAN-872)', async (_name, modules) => {
+    renderHero(FIGURES, { readableModules: without(...modules) })
+    const { basis, margin } = await rows()
+    expect(basis).toHaveTextContent("KostenbasisCHF 27'500.00")
+    expect(margin).toHaveTextContent(/^MargeCHF 21'436\.17$/)
+  })
+
+  it('a reader of Bestand and Verkauf «ohne Preise» sees neither row nor the footnote, on a car not bought or bought', async () => {
     // The bought car as the server sends it to such a reader (nulls), and with its figures: the
     // session decides whether rows are drawn, the server what they hold.
     for (const item of [NOT_BOUGHT, { ...FIGURES, costBasis: null, margin: null, marginPercent: null }, FIGURES]) {
-      const backend = renderHero(item, { readableModules: without(...modules) })
+      const backend = renderHero(item, { readableModules: without('stock', 'sales') })
       await sessionRead(backend)
       const price = screen.getByTestId('car-hero-price')
       expect(within(price).queryByTestId('car-hero-cost-basis')).not.toBeInTheDocument()

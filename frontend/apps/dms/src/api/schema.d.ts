@@ -19322,8 +19322,13 @@ export interface components {
              */
             isDefault: boolean;
             /**
+             * Isfixed
+             * @description The cell cannot be changed: finance reads every module with prices, Werkstatt in full (Anto, 24.12.2026). A PUT of another state is refused (422 finance_reads_every_figure).
+             */
+            isFixed: boolean;
+            /**
              * Ispartial
-             * @description A default that reads only part of the module, worked out from the permission matrix (today on Werkstatt: parts, the auditor and finance). Storing «darf lesen» opens the whole module.
+             * @description A default that reads only part of the module, worked out from the permission matrix (today on Werkstatt: parts and the auditor). Storing «darf lesen» opens the whole module.
              */
             isPartial: boolean;
             /**

@@ -126,8 +126,9 @@ class ContractRead(CamelModel):
     accessories_total: Decimal | None = None
     total_before_discount: Decimal | None = None
     discount_type: str | None = None
-    discount_value: Annotated[Decimal | None, SALES_FIGURE] = None
-    discount_amount: Annotated[Decimal | None, SALES_FIGURE] = None
+    # The discount stands on the customer's offer: shown in Verkauf «ohne Preise» too (Anto, 24.12.2026, Q3 A).
+    discount_value: Decimal | None = None
+    discount_amount: Decimal | None = None
     gross_price: Decimal | None
     # ADR-049/029 — entity-private, like OfferRead's: no group-scoped
     # endpoint returns a contract.

@@ -45,9 +45,9 @@ export interface CarPriceInPlaceProps {
 
 /** What the price is compared with, in the board's order: the cost basis (PR 4, the server's),
  * the list price, then the valuation reference («die Bewertung»). The purchase price stays a
- * candidate after the list price for a reader shown the purchase price but not the cost basis
- * (Verkauf «ohne Preise» withholds the margin's figures only); a market value from auto-i-dat is
- * not on the read. */
+ * candidate after the list price (a reader shown it is shown the cost basis too since the looser
+ * setting decides, KAN-872 Q2; kept for a read whose cost basis is not known yet); a market value
+ * from auto-i-dat is not on the read. */
 function reference(item: StockItemRead) {
   const candidates: Array<[PriceReferenceKind, string | null | undefined]> = [
     ['costBasis', item.costBasis],

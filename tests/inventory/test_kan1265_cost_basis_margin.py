@@ -267,31 +267,38 @@ def test_another_betriebs_car_is_404_to_the_preview(client, engine):
     assert _preview(client, _headers(engine, ours, I), str(uuid.uuid4()), "25000.00").status_code == 404
 
 
-def test_a_reader_of_bestand_or_verkauf_ohne_preise_gets_neither_figure(client, engine):
+def test_a_reader_of_bestand_and_verkauf_ohne_preise_gets_neither_figure(client, engine):
+    """`MARGIN_FIGURE` is Bestand's and Verkauf's: the looser setting decides (KAN-872 Q2, Anto
+    24.12.2026) — one of them read with prices shows both figures; both «ohne Preise» withhold them."""
+
     dealership_id = _betrieb(client, engine)
     _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     manager = _manager(engine, dealership_id)
     item_id = _car(engine, dealership_id)
-    reader = _headers(engine, dealership_id, F)  # finance: reads Bestand and Verkauf, writes none of them
+    reader = _headers(engine, dealership_id, AccessRole.AUDITOR)  # the auditor: reads Bestand and Verkauf, writes none of them
     withheld = {"costBasis": None, "margin": None, "marginPercent": None}
 
     assert _read(client, reader, item_id)["margin"] == "4625.34"
 
-    for module in ("stock", "sales"):
-        stored = _set(client, dealership_id, manager, "finance", module, may_read=True, with_prices=False)
+    for module in ("stock", "sales"):  # one alone: both figures stay
+        stored = _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=False)
         assert stored.status_code == 200, stored.text
-        assert _read(client, reader, item_id) == withheld, module
-        preview = _preview(client, reader, item_id, "31900.00")
-        assert preview.status_code == 200, preview.text
-        assert preview.json() == withheld, module
-        listed = client.get("/v1/inventory/stock-items?limit=50", headers=reader).json()["items"]
-        assert [row["margin"] for row in listed if row["id"] == item_id] == [None]
-        _set(client, dealership_id, manager, "finance", module, may_read=True, with_prices=True)
+        assert _read(client, reader, item_id)["margin"] == "4625.34", module
+        _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=True)
 
-    # Verkauf «ohne Preise» keeps Bestand's own purchase price: only the margin's figures go.
-    _set(client, dealership_id, manager, "finance", "sales", may_read=True, with_prices=False)
+    for module in ("stock", "sales"):
+        assert _set(client, dealership_id, manager, "auditor", module, may_read=True, with_prices=False).status_code == 200
+    assert _read(client, reader, item_id) == withheld
+    preview = _preview(client, reader, item_id, "31900.00")
+    assert preview.status_code == 200, preview.text
+    assert preview.json() == withheld
+    listed = client.get("/v1/inventory/stock-items?limit=50", headers=reader).json()["items"]
+    assert [row["margin"] for row in listed if row["id"] == item_id] == [None]
+
+    # Verkauf «ohne Preise» alone keeps Bestand's own purchase price and the margin's figures.
+    _set(client, dealership_id, manager, "auditor", "stock", may_read=True, with_prices=True)
     body = client.get(f"/v1/inventory/stock-items/{item_id}", headers=reader).json()
-    assert body["purchasePrice"] == "20000.00" and body["costBasis"] is None
+    assert body["purchasePrice"] == "20000.00" and body["costBasis"] == "18501.39"
     # The manager always sees them.
     assert _read(client, manager, item_id)["costBasis"] == "18501.39"
 

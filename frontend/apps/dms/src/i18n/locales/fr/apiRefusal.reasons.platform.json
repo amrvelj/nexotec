@@ -162,5 +162,6 @@
   "use_offboarding_procedure": "Une entreprise est clôturée par « Clôturer l'entreprise », pas par cette modification.",
   "user_last_manager_of_sister": "Un utilisateur de cette entreprise est le dernier gérant d'une autre entreprise. Donnez d'abord une autre direction à celle-ci.",
   "vat_rate_out_of_range": "Le taux de TVA est compris entre 0 et moins de 100 % et a au plus deux décimales, p. ex. 8.10.",
-  "read_without_prices_writer": "« Peut lire, sans prix » n'est pas encore possible pour un rôle qui travaille lui-même dans ce module."
+  "read_without_prices_writer": "« Peut lire, sans prix » n'est pas possible pour un rôle qui travaille lui-même dans ce module.",
+  "finance_reads_every_figure": "Le rôle « Finances » lit chaque module avec les prix ; ce réglage ne peut pas être modifié."
 }

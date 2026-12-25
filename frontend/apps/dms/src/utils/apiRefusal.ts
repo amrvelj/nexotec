@@ -169,6 +169,8 @@ const REASON_KEYS: Record<string, string> = {
   ),
   // KAN-872 PR-3 (ADR-370): «darf lesen, ohne Preise» for a role that writes the module.
   read_without_prices_writer: 'apiRefusal.reasons.read_without_prices_writer',
+  // KAN-872 (Anto, 24.12.2026): finance's cells are fixed at «darf lesen, mit Preisen».
+  finance_reads_every_figure: 'apiRefusal.reasons.finance_reads_every_figure',
   // KAN-872 PR-3: a list sorted or filtered by a figure the reader is not shown.
   field_withheld: 'apiRefusal.reasons.field_withheld',
   // KAN-223 — Nexotec's status incidents (Platform Administration › Nexotec status).

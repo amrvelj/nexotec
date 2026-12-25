@@ -18,6 +18,7 @@ from decimal import Decimal
 
 from app.core.audit import list_audit_events
 from app.core.audit_model import AuditEvent
+from app.core.auth import AccessRole
 from app.inventory.models.stock_item import StockItem
 from app.inventory.models.stock_item_publishing import MarketplaceChannel
 from app.inventory.schemas.stock_item import StockItemUpdate
@@ -26,7 +27,6 @@ from app.inventory.services.publishing import publish, unpublish
 from app.inventory.services.stock_item import update_stock_item
 from app.inventory.services.website_listing import list_on_website, unlist_from_website
 from tests.inventory.test_kan1265_history import (
-    F,
     _car,
     _garage,
     _headers,
@@ -122,9 +122,9 @@ def test_a_price_change_on_a_car_published_on_autoscout24_names_the_channel_and_
     # Anto, 23.12.2026: «ohne Preise» withholds the private figures; the sale price is not one.
     betrieb = str(dealership.id)
     manager = _manager(engine, betrieb)
-    stored = _set(client, betrieb, manager, "finance", "stock", may_read=True, with_prices=False)
+    stored = _set(client, betrieb, manager, "auditor", "stock", may_read=True, with_prices=False)
     assert stored.status_code == 200, stored.text
-    entry = [e for e in _history(client, _headers(engine, betrieb, F), item.id) if e["kind"] == "sale_price_changed"][-1]
+    entry = [e for e in _history(client, _headers(engine, betrieb, AccessRole.AUDITOR), item.id) if e["kind"] == "sale_price_changed"][-1]
     assert (entry["params"]["fromPrice"], entry["params"]["toPrice"]) == ("19900.00", "18900.00")
 
 

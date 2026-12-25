@@ -464,7 +464,8 @@ def test_the_desk_the_parts_store_and_the_auditor_read_and_only_the_manager_writ
     assert refused.status_code == 403, refused.text
 
 
-@pytest.mark.parametrize("roles", [{AccessRole.TECHNICIAN}, {AccessRole.SALES}, {AccessRole.FINANCE}])
+# Finanzen is not among them: it reads Werkstatt in full, with prices (KAN-872, Anto 24.12.2026).
+@pytest.mark.parametrize("roles", [{AccessRole.TECHNICIAN}, {AccessRole.SALES}])
 def test_the_technician_and_the_other_roles_do_not_read_the_lists(client, db_session, shop, roles):
     dealership_id, _boss = shop
     other = p.headers(client, db_session, dealership_id, roles=frozenset(roles))

@@ -34,6 +34,7 @@ from app.core.permissions import (
     ALWAYS_READABLE_MODULES,
     CONFIGURABLE_READ_MODULES,
     CONFIGURABLE_READ_ROLES,
+    FIXED_READ_ROLES,
     READ_MODULE_ROWS,
     ReadModule,
     ReadSetting,
@@ -41,6 +42,7 @@ from app.core.permissions import (
     default_is_partial,
     default_read_setting,
     effective_read_setting,
+    fixed_read_setting,
     forget_read_settings,
     may_write,
     set_read_settings_reader,
@@ -62,6 +64,8 @@ class ReadAccessCell:
     is_default: bool
     always_readable: bool
     is_partial: bool = False
+    # Finanzen's cells: «darf lesen, mit Preisen», fixed (Anto, 24.12.2026); never stored.
+    is_fixed: bool = False
 
 
 def reset_cell(
@@ -110,7 +114,7 @@ def reset_cell(
     if commit:
         db.commit()
     cell = ReadAccessCell(role=role, module=module, setting=default, is_default=True, always_readable=False,
-                          is_partial=default_is_partial(role, module))
+                          is_partial=default_is_partial(role, module), is_fixed=role in FIXED_READ_ROLES)
     return cell, changed
 
 
@@ -150,6 +154,7 @@ def list_cells(db: Session, dealership_id: uuid.UUID) -> list[ReadAccessCell]:
             is_default=(role, module) not in stored,
             is_partial=(role, module) not in stored and default_is_partial(role, module),
             always_readable=module in ALWAYS_READABLE_MODULES,
+            is_fixed=role in FIXED_READ_ROLES,
         )
         for role in CONFIGURABLE_READ_ROLES
         for module in ReadModule
@@ -192,14 +197,26 @@ def set_cell(
         raise UnprocessableEntityError(f"The role '{role.value}' has no read setting.")
     if with_prices and not may_read:
         raise UnprocessableEntityError("«With prices» needs «may read».")
+    fixed = fixed_read_setting(role)
+    if fixed is not None:
+        # Finanzen reads every figure (Anto, 24.12.2026): «ohne Preise» and a closed module would
+        # both take figures away, so neither is stored; its own state again stores nothing.
+        if (may_read, with_prices) != (fixed.may_read, fixed.with_prices):
+            raise UnprocessableEntityError(
+                "Finance reads every module with prices; its setting cannot be changed.",
+                details={"reason": "finance_reads_every_figure"},
+            )
+        if commit:
+            db.commit()
+        return ReadAccessCell(role=role, module=module, setting=fixed, is_default=True, always_readable=False,
+                              is_fixed=True), False
     if may_read and not with_prices and writes_module(role, module):
-        # KAN-872 PR-3 (ADR-370): the private figures are withheld now, but a role that also WRITES
-        # the module would send the withheld nulls back on its next save (the offer's line items
-        # are a full replace) and erase the figures. What such a writer may do with a figure it
-        # is not shown is Anto's question on KAN-872; until it is answered, «darf lesen, ohne
-        # Preise» is stored only for a role that writes no row of the module.
+        # KAN-872 (ADR-370; Anto, 24.12.2026, Q1 A): who works in a module reads it with prices —
+        # a writer would send the withheld nulls back on its next save (the offer's line items are
+        # a full replace) and erase the figures. «Darf lesen, ohne Preise» is for a role that only
+        # reads along; the two-role case is closed by `require_write` (403).
         raise UnprocessableEntityError(
-            "«May read without prices» is not yet available for a role that writes this module.",
+            "«May read without prices» is not available for a role that writes this module.",
             details={"reason": "read_without_prices_writer"},
         )
     db.scalars(select(Dealership.id).where(Dealership.id == dealership_id).with_for_update(key_share=True)).one()

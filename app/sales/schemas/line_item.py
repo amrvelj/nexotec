@@ -7,11 +7,9 @@ services/snapshot.py::freeze_vehicle_snapshot).
 
 import uuid
 from decimal import Decimal
-from typing import Annotated
 
 from pydantic import Field
 
-from app.core.permissions import SALES_FIGURE
 from app.core.schemas import CamelModel
 from app.core.validators import DecimalStr
 from app.sales.models.line_item import LineItemKind
@@ -61,8 +59,9 @@ class LineItemRead(CamelModel):
     quantity: int
     included: bool
     discount_type: str | None
-    discount_value: Annotated[Decimal | None, SALES_FIGURE]
-    discount_resolved_amount: Annotated[Decimal | None, SALES_FIGURE]
+    # The discount stands on the customer's offer: shown in Verkauf «ohne Preise» too (Anto, 24.12.2026, Q3 A).
+    discount_value: Decimal | None
+    discount_resolved_amount: Decimal | None
     discount_suppressed_reason: str | None
     position: int
     # KAN-595 — additive: a configured car's factory option in each language
