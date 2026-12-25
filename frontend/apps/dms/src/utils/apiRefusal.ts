@@ -23,6 +23,7 @@ const REASON_KEYS: Record<string, string> = {
   confirmation_required: 'apiRefusal.reasons.confirmation_required',
   contract_not_pending: 'apiRefusal.reasons.contract_not_pending',
   contract_not_signed: 'apiRefusal.reasons.contract_not_signed',
+  contract_text_missing: 'apiRefusal.reasons.contract_text_missing',
   contract_text_unavailable: 'apiRefusal.reasons.contract_text_unavailable',
   contract_text_unknown: 'apiRefusal.reasons.contract_text_unknown',
   contract_priced_without_inputs: 'apiRefusal.reasons.contract_priced_without_inputs',

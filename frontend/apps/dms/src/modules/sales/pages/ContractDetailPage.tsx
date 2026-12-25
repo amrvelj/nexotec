@@ -223,8 +223,9 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           reason: String(details.creditBlockReason ?? '—'),
         })
       case 'contract_text_unavailable':
+      case 'contract_text_missing':
         void termsQuery.refetch()
-        return t('apiRefusal.reasons.contract_text_unavailable')
+        return apiRefusalText(t, err, 'contractDetail.errors.confirmRefused.generic')
       case 'bad_status':
         return t('apiRefusal.reasons.bad_status')
       default:

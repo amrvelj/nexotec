@@ -116,6 +116,7 @@
     "sample": "Vorlage — bitte prüfen",
     "sampleHint": "Vorlagen von Nexotec, keine Rechtsberatung. Den eigenen Wortlaut Ihres Betriebs erfassen Sie unter Verwaltung › Standardtexte.",
     "none": "Kein Text vorhanden; der Vertrag druckt hier nichts.",
+    "missing": "Kein Text vorhanden. Dieser Text steht immer auf dem Vertrag: Ohne ihn kann der Vertrag weder gedruckt noch bestätigt werden. Schalten Sie ihn unter Verwaltung › Standardtexte ein.",
     "noValue": "Dieser Text enthält einen Platzhalter, der für diesen Vertrag keinen Wert hat, und kann nicht gedruckt werden.",
     "unavailable": "Der gewählte Text steht nicht mehr in der Liste des Betriebs. Wählen Sie einen anderen.",
     "loadFailed": "Die Vertragstexte konnten nicht geladen werden.",

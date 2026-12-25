@@ -116,6 +116,7 @@
     "sample": "Template — please review",
     "sampleHint": "Templates from Nexotec, not legal advice. Enter your business's own wording under Administration › Standard texts.",
     "none": "No text available; the contract prints nothing here.",
+    "missing": "No text available. This text is always on the contract: without it the contract can be neither printed nor confirmed. Switch it on under Administration › Standard texts.",
     "noValue": "This text contains a placeholder that has no value for this contract and cannot be printed.",
     "unavailable": "The chosen text is no longer in the business's list. Choose another one.",
     "loadFailed": "The contract texts could not be loaded.",

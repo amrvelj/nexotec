@@ -34,7 +34,7 @@ def _records(db_session) -> list[IdempotencyRecord]:
     return list(db_session.scalars(select(IdempotencyRecord)))
 
 
-@pytest.mark.usefixtures("app_sessions_on_the_test_engine")
+@pytest.mark.usefixtures("app_sessions_on_the_test_engine", "contract_fixed_texts")
 def test_a_client_key_shaped_like_the_confirmation_key_is_refused_and_the_contract_still_confirms(
     client, db_session
 ):

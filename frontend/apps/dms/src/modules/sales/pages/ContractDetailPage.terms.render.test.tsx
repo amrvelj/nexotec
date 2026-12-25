@@ -79,8 +79,8 @@ async function openSection() {
 afterEach(() => cleanup())
 
 describe('ContractDetailPage — the contract texts (KAN-1329)', () => {
-  it('shows what will print, marks Nexotec’s samples and says where a place prints nothing', async () => {
-    install(PENDING, () => [WARRANTY, PAYMENT, RETENTION, AGB])
+  it('shows what will print, and marks Nexotec’s samples', async () => {
+    install(PENDING, () => [WARRANTY, PAYMENT, RETENTION])
     const region = await openSection()
 
     const warranty = await within(region).findByTestId('contract-term-warranty')
@@ -92,7 +92,23 @@ describe('ContractDetailPage — the contract texts (KAN-1329)', () => {
     const retention = within(region).getByTestId('contract-term-title_retention')
     expect(within(retention).queryByRole('textbox')).toBeNull()
     expect(within(retention).getByText('Bleibt Eigentum der Garage Muster AG.')).toBeTruthy()
-    expect(within(region).getByTestId('contract-term-general_terms').textContent).toContain(i18n.t('contractDetail.terms.none'))
+  })
+
+  it('says that a place without a line prints nothing, and that a fixed text must not be missing', async () => {
+    install({ ...PENDING, contactId: 'c1' } as SalesContractRead, () => [{ ...WARRANTY, code: null, text: null, choices: [] }, PAYMENT, RETENTION, AGB])
+    const region = await openSection()
+
+    expect((await within(region).findByTestId('contract-term-warranty')).textContent).toContain(i18n.t('contractDetail.terms.none'))
+    expect(within(region).getByTestId('contract-term-general_terms').textContent).toContain(i18n.t('contractDetail.terms.missing'))
+    // The page names it among what is still open, as it does every other gap.
+    expect(screen.getByTestId('contract-missing').textContent).toContain(i18n.t('contractDetail.missing.terms'))
+  })
+
+  it('does not hold the signing back for a warranty place without a line', async () => {
+    install(PENDING, () => [{ ...WARRANTY, code: null, text: null, choices: [] }, PAYMENT, RETENTION])
+    const region = await openSection()
+    await within(region).findByTestId('contract-term-warranty')
+    expect(screen.getByTestId('contract-missing').textContent).not.toContain(i18n.t('contractDetail.missing.terms'))
   })
 
   it('saves the picked line through the contract with its version, and the new wording is read again', async () => {

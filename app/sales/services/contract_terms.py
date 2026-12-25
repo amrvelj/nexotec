@@ -13,7 +13,10 @@ short lists; the **reservation of ownership** and the **general terms** always p
   none: a term nobody signed is never added.
 - A picked line the Betrieb has since switched off or deleted refuses the print and the signing by
   reason (`contract_text_unavailable`); another line is never printed in its place.
-- A Betrieb that switched off every text of a place prints nothing there: its own wording decides.
+- The reservation of ownership and the general terms are **always** on the contract (Anto): a
+  Betrieb that has no text for one of them (switched off in Standardtexte) can neither print nor
+  sign a pending contract (`contract_text_missing`). A warranty or payment place without any
+  line prints nothing.
 """
 
 from collections.abc import Mapping
@@ -132,6 +135,11 @@ def _render(db: Session, contract: SalesContract) -> FrozenTerms:
                 f"The {slot.value} text chosen for contract {contract.contract_number} is no longer in the "
                 f"business's list. Choose another one.",
                 details={"reason": "contract_text_unavailable", "slot": slot.value, "code": code},
+            )
+        if rendered is None and column is None:
+            raise ConflictError(
+                f"The business has no {slot.value} text, and contract {contract.contract_number} must state one.",
+                details={"reason": "contract_text_missing", "slot": slot.value},
             )
         if rendered is not None:
             terms[slot.value] = {"code": rendered.code, "language": rendered.language.value, "text": rendered.text}

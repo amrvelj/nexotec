@@ -209,6 +209,40 @@ def test_a_picked_line_the_betrieb_switched_off_refuses_the_print_and_the_signin
     assert _confirm(client, contract, headers).status_code == 200
 
 
+@pytest.mark.parametrize("slot", [StandardTextSlot.TITLE_RETENTION, StandardTextSlot.GENERAL_TERMS])
+def test_a_switched_off_fixed_text_refuses_the_print_and_the_signing(client, db_session, slot):
+    """Always on the contract (Anto, 2026-12-22): never a Kaufvertrag without it, silently."""
+
+    contract, headers, dealership = _pending(db_session)
+    off = _own_text(
+        db_session, dealership, code=f"contract.{slot.value}.standard", slot=slot, body="x", active=False,
+    )
+
+    term = _terms(client, contract, headers)[slot.value]
+    assert (term["code"], term["text"]) == (None, None)
+    for response in (_print(client, contract, headers), _confirm(client, contract, headers)):
+        assert response.status_code == 409, response.text
+        assert response.json()["error"]["details"] == {"reason": "contract_text_missing", "slot": slot.value}
+    db_session.expire_all()
+    stored = db_session.get(SalesContract, contract.id)
+    assert (stored.status.value, stored.reservation_id) == ("pending", None)
+    assert db_session.scalar(select(func.count()).select_from(SalesContractVersion)) == 0
+
+    db_session.delete(db_session.get(StandardText, off.id))
+    db_session.commit()
+    assert _confirm(client, contract, headers).status_code == 200
+
+
+def test_a_betrieb_without_any_warranty_line_prints_none_and_can_sign(client, db_session):
+    contract, headers, dealership = _pending(db_session)
+    for code in (NO_WARRANTY, TWELVE_MONTHS, "contract.warranty.manufacturer"):
+        _own_text(
+            db_session, dealership, code=code, slot=StandardTextSlot.WARRANTY, body="x", active=False, is_default=False
+        )
+    assert list(_printed(db_session, _print(client, contract, headers))) == HEADINGS[DE][1:]
+    assert _confirm(client, contract, headers).status_code == 200
+
+
 def test_a_contract_priced_without_inputs_takes_the_two_picks_alone(client, db_session):
     contract, headers, _dealer = _pending(db_session)
     _as_before_the_migration(db_session, contract)

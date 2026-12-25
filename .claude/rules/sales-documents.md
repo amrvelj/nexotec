@@ -44,6 +44,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   print above the signatures: the seller's warranty and payment line, reservation of ownership, AGB, all the Betrieb's
   `contract` texts. The contract holds the picked code only (`warrantyTextCode`, `paymentTextCode`; null = the Betrieb's
   default line); a pick no longer listed refuses print and signing (409 `contract_text_unavailable`), never swapped.
+  The reservation of ownership and the AGB are always on it: with either switched off, print and signing refuse (409 `contract_text_missing`).
   **Signing freezes the wording** in the confirmed version's `terms`; a signed contract prints those words, one signed
   before them none. `GET …/contracts/{id}/terms` feeds the page. The offer prints none of them.
 - **Sending a document** (KAN-217, ADR-204): `POST /v1/sales/documents/{id}/send`

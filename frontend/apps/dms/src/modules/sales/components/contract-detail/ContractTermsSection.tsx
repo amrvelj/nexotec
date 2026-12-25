@@ -4,12 +4,7 @@ import { ScrollText } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@nexotec/ui-kit'
 import type { SalesContractTermRead, SalesContractTermsRead } from '../../../../api/types'
-
-/** The contract field that holds the seller's pick; the other two places are fixed texts. */
-const CHOICE_FIELD: Partial<Record<SalesContractTermRead['slot'], string>> = {
-  warranty: 'warrantyTextCode',
-  payment: 'paymentTextCode',
-}
+import { CHOICE_FIELD, contractTermMissing } from './useContractTerms'
 
 export interface ContractTermsSectionProps {
   query: UseQueryResult<SalesContractTermsRead>
@@ -85,8 +80,8 @@ export function ContractTermsSection({ query, isPending, canWrite, onPick }: Con
                   </Text>
                 ) : (
                   !term.chosenUnavailable && (
-                    <Text size="sm" c={term.code !== null ? 'red' : 'dimmed'}>
-                      {t(term.code !== null ? 'contractDetail.terms.noValue' : 'contractDetail.terms.none')}
+                    <Text size="sm" c={term.code !== null || contractTermMissing(term) ? 'red' : 'dimmed'}>
+                      {t(`contractDetail.terms.${term.code !== null ? 'noValue' : contractTermMissing(term) ? 'missing' : 'none'}`)}
                     </Text>
                   )
                 )}

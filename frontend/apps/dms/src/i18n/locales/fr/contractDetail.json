@@ -116,6 +116,7 @@
     "sample": "Modèle — à vérifier",
     "sampleHint": "Modèles de Nexotec, pas un conseil juridique. Saisissez le texte propre à votre entreprise sous Administration › Textes standard.",
     "none": "Aucun texte disponible ; le contrat n'imprime rien ici.",
+    "missing": "Aucun texte disponible. Ce texte figure toujours sur le contrat : sans lui, le contrat ne peut être ni imprimé ni confirmé. Activez-le sous Administration › Textes standard.",
     "noValue": "Ce texte contient un espace réservé sans valeur pour ce contrat et ne peut pas être imprimé.",
     "unavailable": "Le texte choisi ne figure plus dans la liste de l'entreprise. Choisissez-en un autre.",
     "loadFailed": "Les textes du contrat n'ont pas pu être chargés.",

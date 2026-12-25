@@ -18,7 +18,8 @@ for them. Last verified against main@6df7f04 (2026-12-25). -->
   on a contract requested before).
 - **«Vertragstexte»** (`ContractTermsSection`; KAN-1329, FR-S-15): while pending, the seller picks the warranty and the
   payment line and reads what will print in the contract's language, Nexotec's samples marked «Vorlage — bitte prüfen»;
-  own wording is entered in Verwaltung › Standardtexte (A-RULE-0). A text that cannot print disables «Vertrag bestätigen».
+  own wording is entered in Verwaltung › Standardtexte (A-RULE-0). A text that cannot print,
+  or a missing reservation of ownership or AGB, disables «Vertrag bestätigen».
   A signed contract shows the words it was signed with.
 - **«Vertrag bestätigen» asks once** (`ConfirmContractDialog`; KAN-1563, Anto 24.12.2026, A; FR-S-11):
   what it does (signed, frozen, the car reserved), «Unterzeichnet am: heute» shown and never

@@ -28,5 +28,6 @@
   "contract_signed_before_cancel": "This contract was signed and then cancelled – it stays closed. Create a new contract.",
   "contract_not_signed": "The contract is not signed. Enter the handover date once it is signed.",
   "contract_text_unknown": "This text is not (or no longer) in the business's list. Reload the page and choose another one.",
+  "contract_text_missing": "The reservation of ownership or the general terms are missing from the business's standard texts. Both are always on the contract. Switch the text on under Administration › Standard texts.",
   "contract_text_unavailable": "The chosen warranty or payment text is no longer in the business's list. Choose another one in the contract."
 }

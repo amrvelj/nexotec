@@ -28,5 +28,6 @@
   "contract_signed_before_cancel": "Questo contratto è stato firmato e poi annullato – resta chiuso. Crei un nuovo contratto.",
   "contract_not_signed": "Il contratto non è firmato. Inserisca la data di consegna dopo la firma.",
   "contract_text_unknown": "Questo testo non è (più) nell'elenco dell'azienda. Ricarichi la pagina e ne scelga un altro.",
+  "contract_text_missing": "La riserva di proprietà o le condizioni generali mancano nei testi standard dell'azienda. Entrambe figurano sempre sul contratto. Attivi il testo in Amministrazione › Testi standard.",
   "contract_text_unavailable": "Il testo di garanzia o di pagamento scelto non è più nell'elenco dell'azienda. Ne scelga un altro nel contratto."
 }
