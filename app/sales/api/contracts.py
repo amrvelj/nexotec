@@ -224,8 +224,29 @@ def set_contract_trade_in(
         canton=body.canton,
         vehicle_label=body.vehicle_label,
         contact_id=body.contact_id,
+        final_offer=body.final_offer,
+        final_offer_sent="final_offer" in body.model_fields_set,
         actor_id=principal.user_id,
         session_factory=session_factory,
+    )
+    return _contract_read(contract)
+
+
+@router.delete("/sales/contracts/{contract_id}/trade-in", response_model=ContractRead)
+def remove_contract_trade_in(
+    contract_id: uuid.UUID,
+    if_match: int = Depends(require_if_match),
+    principal: Principal = Depends(require_write("sales_contracts")),
+    db: Session = Depends(get_db),
+    session_factory: Callable[[], Session] = Depends(get_session_factory),
+):
+    """KAN-1331 — takes the trade-in off a pending contract, as on the offer; a valuation the
+    contract carried is free again."""
+
+    contract = contract_service.get_contract_or_404(db, principal.tenant_id, contract_id, for_update=True)
+    check_version(contract.version, if_match, entity_name="SalesContract")
+    contract = trade_in_service.remove_trade_in(
+        db, deal=contract, actor_id=principal.user_id, session_factory=session_factory
     )
     return _contract_read(contract)
 

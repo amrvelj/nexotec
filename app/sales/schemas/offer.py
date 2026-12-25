@@ -53,6 +53,15 @@ class TradeInRequest(CamelModel):
     plate: str | None = None
     canton: str | None = None
     vehicle_label: str
+    final_offer: DecimalStr | None = Field(
+        default=None, ge=0, max_digits=12, decimal_places=2,
+        description=(
+            "The final offer (CHF incl. MWST) the seller gives for a car without a valuation; stored as "
+            "`tradeInValue` and taken off what the contact pays (KAN-1331). With a valuation attached, that "
+            "valuation's own final offer stands and this is ignored. Null clears it; not sent, the same car "
+            "keeps its figure."
+        ),
+    )
     # Deprecated (KAN-562; Anto, 2026-11-11, option A): still accepted —
     # removing it would break the contract — and checked (404 outside the
     # caller's group), otherwise ignored: the former owner of a bought

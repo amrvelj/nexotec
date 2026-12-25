@@ -925,6 +925,7 @@ _LOCKED_ROUTES = {
     ),
     "trade_in": ("post", "/trade-in", {"vin": "WVWZZZ1KZAW555555", "vehicleLabel": "Opel Corsa"}, _held_by_a_confirmation),
     "trade_in_valuation": ("post", "/trade-in/valuation", "valuation", _held_by_a_confirmation),
+    "trade_in_removal": ("delete", "/trade-in", None, _held_by_a_confirmation),
     "confirm": ("post", "/confirm", None, _held_by_a_confirmation),
     "cancel": ("post", "/cancel", {"reason": "Kunde tritt zurück"}, _held_by_a_confirmation),
     "request_invoice": ("post", "/request-invoice", None, _held_by_a_cancellation),

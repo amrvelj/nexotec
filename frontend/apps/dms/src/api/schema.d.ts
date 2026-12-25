@@ -6535,7 +6535,12 @@ export interface paths {
         put?: never;
         /** Set Contract Trade In */
         post: operations["set_contract_trade_in_v1_sales_contracts__contract_id__trade_in_post"];
-        delete?: never;
+        /**
+         * Remove Contract Trade In
+         * @description KAN-1331 — takes the trade-in off a pending contract, as on the offer; a valuation the
+         *     contract carried is free again.
+         */
+        delete: operations["remove_contract_trade_in_v1_sales_contracts__contract_id__trade_in_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6901,7 +6906,12 @@ export interface paths {
         put?: never;
         /** Set Trade In */
         post: operations["set_trade_in_v1_sales_offers__offer_id__trade_in_post"];
-        delete?: never;
+        /**
+         * Remove Trade In
+         * @description KAN-1331 — takes the trade-in off a draft offer: its car, its valuation reference and its
+         *     figure. Answers with the offer re-priced; one without a trade-in is returned as it is.
+         */
+        delete: operations["remove_trade_in_v1_sales_offers__offer_id__trade_in_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -22231,6 +22241,11 @@ export interface components {
              * @description Deprecated: ignored apart from a 404 when the contact is outside the caller's group. The former owner of a bought trade-in is always the contract's contact.
              */
             contactId?: string | null;
+            /**
+             * Finaloffer
+             * @description The final offer (CHF incl. MWST) the seller gives for a car without a valuation; stored as `tradeInValue` and taken off what the contact pays (KAN-1331). With a valuation attached, that valuation's own final offer stands and this is ignored. Null clears it; not sent, the same car keeps its figure.
+             */
+            finalOffer?: string | null;
             /** Plate */
             plate?: string | null;
             /** Vehiclelabel */
@@ -40609,6 +40624,42 @@ export interface operations {
             };
         };
     };
+    remove_contract_trade_in_v1_sales_contracts__contract_id__trade_in_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                contract_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     attach_contract_trade_in_valuation_v1_sales_contracts__contract_id__trade_in_valuation_post: {
         parameters: {
             query?: never;
@@ -41465,6 +41516,42 @@ export interface operations {
                 "application/json": components["schemas"]["TradeInRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_trade_in_v1_sales_offers__offer_id__trade_in_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "If-Match"?: string | null;
+            };
+            path: {
+                offer_id: string;
+            };
+            cookie?: {
+                dms_session?: string | null;
+            };
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

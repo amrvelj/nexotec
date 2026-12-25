@@ -24,6 +24,10 @@ the first registration Stock buys the car under, so the deal's trade-in
 configuration must carry the number — 422
 `trade_in_chassis_number_requires_configuration` otherwise, before anything is
 written. A chassis number never finds a vehicle-mdm record by itself (KAN-353).
+
+KAN-1331: a trade-in without a valuation keeps the final offer typed for it
+(`trade_in_value`, the only figure Sales stores of a manual one), and
+`remove_trade_in` takes any trade-in off the deal again.
 """
 
 import dataclasses
@@ -33,6 +37,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.contact.public import get_contact_or_404
+from app.core.audit import record_audit_event
 from app.core.base import utcnow
 from app.core.errors import ConflictError, UnprocessableEntityError
 from app.core.validators import (
@@ -44,7 +49,7 @@ from app.core.validators import (
 )
 from app.sales.models.contract import SalesContract
 from app.sales.services.configuration_reference import SLOT_TRADE_IN, publish_configuration_attached
-from app.sales.services.priced_deal import DealT, PricedDeal, lock_editable, project, require_editable
+from app.sales.services.priced_deal import DealT, PricedDeal, has_trade_in, lock_editable, project, require_editable
 from app.sales.services.valuation_carry import SessionFactory, commit_carrying
 from app.valuation.public import ValuationSummary, list_valid_valuations_for_vehicle, list_valid_valuations_for_vin
 from app.vehicle.public import get_configuration_for_host, match_vehicle
@@ -97,8 +102,14 @@ def set_trade_in(
     vehicle_label: str,
     contact_id: uuid.UUID | None,
     actor_id: uuid.UUID,
+    final_offer: Decimal | None = None,
+    final_offer_sent: bool = False,
     session_factory: SessionFactory | None = None,
 ) -> DealT:
+    """`final_offer` is the seller's figure for a car without a valuation
+    (KAN-1331); `final_offer_sent` tells «not sent», which leaves the figure as it is, from a null,
+    which clears it."""
+
     require_editable(db, deal)
     version_seen = deal.version
     previous_valuation_id = deal.trade_in_valuation_id
@@ -129,12 +140,22 @@ def set_trade_in(
             number=car.vin, details={"field": "vin"},
         )
 
+    if deal.trade_in_vin and normalise_vin(deal.trade_in_vin) != car.vin:
+        # KAN-1331: another car starts without the figures of the one before. A chassis number
+        # keeps the configuration just judged to carry it.
+        _clear_figures(deal)
+        if not is_chassis_number(car.vin):
+            _clear_configuration(deal)
+
     deal.trade_in_vehicle_id = car.vehicle_id
     deal.trade_in_vin = car.vin
     deal.trade_in_label = vehicle_label
 
     if existing:
         _attach(db, deal, existing[0])
+    elif deal.trade_in_valuation_id is None and final_offer_sent:
+        # A valuation's own final offer always stands (S-D04); this one is typed.
+        deal.trade_in_value = final_offer
 
     deal.updated_by = actor_id
     deal.version += 1
@@ -144,6 +165,64 @@ def set_trade_in(
     _commit(db, deal, previous_valuation_id=previous_valuation_id, actor_id=actor_id, session_factory=session_factory)
     db.refresh(deal)
     return deal
+
+
+def remove_trade_in(
+    db: Session, *, deal: DealT, actor_id: uuid.UUID, session_factory: SessionFactory | None = None
+) -> DealT:
+    """KAN-1331 — «Eintauschfahrzeug entfernen»: the deal names no trade-in car any more, carries
+    no valuation and none of its figures, and the contact pays the full price. Refused like every
+    other edit. The valuation itself is untouched; one a pending contract carried is released
+    (`_commit`). Nothing to remove changes nothing."""
+
+    require_editable(db, deal)
+    if not has_trade_in(deal) and deal.trade_in_valuation_id is None and deal.trade_in_value is None:
+        return deal
+    previous_valuation_id = deal.trade_in_valuation_id
+    before = {
+        "tradeInVin": deal.trade_in_vin,
+        "tradeInLabel": deal.trade_in_label,
+        "tradeInValue": str(deal.trade_in_value) if deal.trade_in_value is not None else None,
+        "tradeInValuationId": str(previous_valuation_id) if previous_valuation_id is not None else None,
+    }
+
+    deal.trade_in_vehicle_id = None
+    deal.trade_in_vin = None
+    deal.trade_in_label = None
+    _clear_figures(deal)
+    _clear_configuration(deal)
+
+    deal.updated_by = actor_id
+    deal.version += 1
+    _recompute_payable(deal)
+    db.flush()
+    record_audit_event(
+        db,
+        entity_type="sales_contract" if isinstance(deal, SalesContract) else "sales_offer",
+        entity_id=deal.id,
+        tenant_id=deal.tenant_id,
+        action="trade_in_removed",
+        actor_id=actor_id,
+        before=before,
+        after=dict.fromkeys(before),
+    )
+    project(db, deal)
+    _commit(db, deal, previous_valuation_id=previous_valuation_id, actor_id=actor_id, session_factory=session_factory)
+    db.refresh(deal)
+    return deal
+
+
+def _clear_figures(deal: PricedDeal) -> None:
+    """What a valuation or the seller said the trade-in car is worth."""
+
+    deal.trade_in_valuation_id = None
+    deal.trade_in_value = None
+    deal.trade_in_purchase_price = None
+
+
+def _clear_configuration(deal: PricedDeal) -> None:
+    deal.trade_in_configuration_id = None
+    deal.trade_in_configuration_label_refreshed_at = None
 
 
 def _offered_valuations(db: Session, *, deal: PricedDeal, car: _TradeInCar) -> list[ValuationSummary]:
