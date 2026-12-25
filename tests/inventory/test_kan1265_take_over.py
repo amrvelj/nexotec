@@ -4,8 +4,8 @@
 - The booking takes `odometerKm`, `keyCount`, `tyres` and `takeOverCondition` (optional until the
   part on screen ships, PR 12b). The km becomes the car's (and so the record's reading, through
   `vin_assigned`), and a changed km is `commercial_changed` (ADR-115).
-- A km below the one known before — the trade-in's valuation's, else the intake's — is booked and
-  marked, never refused: the read's `odometerBelowEarlier` (while the km stays below) and its own
+- A km below the one known before — the trade-in's valuation's, else the one recorded of the car (its
+  km, else its configuration's), on every car (ruling hh) — is booked and marked, never refused: the read's `odometerBelowEarlier` (while the km stays below) and its own
   audit row, shown in the «Verlauf» (ruling cc).
 - Keys, tyres and the condition change later on a bought car (`PATCH …/take-over`, If-Match,
   `stock_acquisition`), one audit row per changed field (ruling dd); the storno clears them, the km

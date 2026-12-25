@@ -19028,7 +19028,7 @@ export interface components {
             notionalInputTaxOverridden: boolean;
             /** Notionalinputtaxrate */
             notionalInputTaxRate: string | null;
-            /** @description KAN-1265 PR 12: the booking's km was below the valuation's (a trade-in) or the intake's — shown while the car's `odometerKm` stays below it; null otherwise (computed on read). */
+            /** @description KAN-1265 PR 12 (rulings cc, gg, hh): the booking's km was below the one known before — a trade-in's valuation's, else the one recorded of the car (its intake's, a later edit's or an earlier booking's), on every car — shown while the car's `odometerKm` stays below it; null otherwise (computed on read). */
             odometerBelowEarlier?: components["schemas"]["OdometerBelowEarlierRead"] | null;
             /** Odometerkm */
             odometerKm: number | null;
@@ -21669,7 +21669,7 @@ export interface components {
             notionalInputTaxOverridden: boolean;
             /** Notionalinputtaxrate */
             notionalInputTaxRate: string | null;
-            /** @description KAN-1265 PR 12: the booking's km was below the valuation's (a trade-in) or the intake's — shown while the car's `odometerKm` stays below it; null otherwise (computed on read). */
+            /** @description KAN-1265 PR 12 (rulings cc, gg, hh): the booking's km was below the one known before — a trade-in's valuation's, else the one recorded of the car (its intake's, a later edit's or an earlier booking's), on every car — shown while the car's `odometerKm` stays below it; null otherwise (computed on read). */
             odometerBelowEarlier?: components["schemas"]["OdometerBelowEarlierRead"] | null;
             /** Odometerkm */
             odometerKm: number | null;

@@ -381,8 +381,9 @@ class StockItemRead(CamelModel):
     odometer_below_earlier: OdometerBelowEarlierRead | None = Field(
         default=None,
         description=(
-            "KAN-1265 PR 12: the booking's km was below the valuation's (a trade-in) or the intake's — shown while "
-            "the car's `odometerKm` stays below it; null otherwise (computed on read)."
+            "KAN-1265 PR 12 (rulings cc, gg, hh): the booking's km was below the one known before — a trade-in's "
+            "valuation's, else the one recorded of the car (its intake's, a later edit's or an earlier booking's), "
+            "on every car — shown while the car's `odometerKm` stays below it; null otherwise (computed on read)."
         ),
     )
     # WP-7 PR-9 (FR-I-22) — the base price a factory-option list adds to.

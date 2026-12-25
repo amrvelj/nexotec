@@ -113,7 +113,6 @@ def derived_read_fields(item: StockItem) -> dict[str, object]:
     }
 
 
-
 def allocate_stock_number(db: Session, tenant_id: uuid.UUID) -> str:
     """Row-lock-then-increment, one counter per tenant — same idiom as
     app.contact's per-group ContactNumberSequence and app.vehicle's
