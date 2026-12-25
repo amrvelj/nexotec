@@ -108,6 +108,66 @@
     "amountMissing": "Saisissez un montant supérieur à zéro.",
     "saveFailed": "L'acompte n'a pas pu être enregistré."
   },
+  "registration": {
+    "title": "Immatriculation",
+    "papersOpen": "Papiers en suspens",
+    "who": "Qui immatricule le véhicule ?",
+    "mode": {
+      "garage": "Le garage immatricule",
+      "buyer": "Le client immatricule lui-même",
+      "none": "Sans immatriculation"
+    },
+    "noneHint": "Pour l'exportation, un marchand ou un enlèvement sur remorque : il n'y a ni liste ni plaques.",
+    "vehicleUnknown": "Ce véhicule n'a pas encore de fiche véhicule (commande d'usine ou achat pas encore comptabilisé). Les points pourront être traités dès qu'elle existe.",
+    "point": {
+      "insurance": "Attestation d'assurance",
+      "papers_in": "Document pour l'immatriculation reçu",
+      "plates": "Plaques",
+      "mfk": "Expertise",
+      "code_178": "Code 178 inscrit",
+      "new_registration_doc": "Nouveau permis de circulation reçu",
+      "buyer_papers_given": "Document du véhicule remis au client"
+    },
+    "paper": {
+      "cancelled_registration": "Permis de circulation annulé reçu",
+      "inspection_report": "Rapport d'expertise 13.20 A reçu"
+    },
+    "optional": "facultatif",
+    "expired": "échue",
+    "notApplicable": "sans objet",
+    "setNotApplicable": "Sans objet",
+    "takeBack": "Annuler",
+    "notApplicableFor": "Sans objet : {{point}}",
+    "takeBackFor": "Annuler : {{point}}",
+    "saveFor": "Enregistrer : {{point}}",
+    "closed": "le {{date}}",
+    "closedBy": "le {{date}} par {{name}}",
+    "date": {
+      "insurance": "Date de l'attestation",
+      "mfk": "Expertise le",
+      "new_registration_doc": "Immatriculé le",
+      "buyer_papers_given": "Remis le"
+    },
+    "dayMissing": "Saisissez la date.",
+    "insuranceHint": "L'attestation est valable 30 jours. Passé ce délai, «échue» s'affiche à côté.",
+    "insurer": "Assurance",
+    "plateKind": "Quelles plaques ?",
+    "plate": {
+      "own": "Celles de l'acheteur",
+      "new": "Nouvelles",
+      "none": "Aucune"
+    },
+    "previousDocument": "Permis de circulation du véhicule précédent reçu",
+    "addMfk": "Ajouter l'expertise",
+    "keeper": "Détenteur, si différent",
+    "keeperIsBuyer": "L'acheteur est le détenteur.",
+    "keeperChoose": "Choisir le détenteur",
+    "keeperChange": "Changer de détenteur",
+    "keeperRemove": "L'acheteur est détenteur",
+    "remark": "Remarque sur l'immatriculation",
+    "saveFailed": "L'immatriculation n'a pas pu être enregistrée.",
+    "loadFailed": "L'immatriculation n'a pas pu être chargée."
+  },
   "confirmDialog": {
     "title": "Confirmer le contrat ?",
     "what": "Une fois confirmé, le contrat est considéré comme signé par l'acheteur : il est figé et le véhicule lui est réservé. Il ne peut plus être modifié ensuite.",

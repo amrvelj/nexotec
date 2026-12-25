@@ -48,6 +48,10 @@ class ContractStatus(str, enum.Enum):
     INVOICED = "invoiced"
 
 
+# A signed contract: what is agreed beside it is written only while it is one (ADR-408 (1)).
+SIGNED_STATUSES = (ContractStatus.CONFIRMED, ContractStatus.INVOICED)
+
+
 class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMixin, Base):
     __tablename__ = "sales_contract"
 

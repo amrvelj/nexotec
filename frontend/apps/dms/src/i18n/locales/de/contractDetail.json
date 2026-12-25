@@ -108,6 +108,66 @@
     "amountMissing": "Geben Sie einen Betrag über null ein.",
     "saveFailed": "Die Anzahlung konnte nicht gespeichert werden."
   },
+  "registration": {
+    "title": "Einlösung",
+    "papersOpen": "Papiere offen",
+    "who": "Wer löst das Fahrzeug ein?",
+    "mode": {
+      "garage": "Garage löst ein",
+      "buyer": "Kunde löst selbst ein",
+      "none": "Ohne Einlösung"
+    },
+    "noneHint": "Für Export, Händler oder Abholung auf dem Anhänger: Es gibt keine Liste und keine Kontrollschilder.",
+    "vehicleUnknown": "Für dieses Fahrzeug gibt es noch keinen Fahrzeugdatensatz (Werksbestellung oder noch nicht verbuchter Einkauf). Die Punkte lassen sich erledigen, sobald er da ist.",
+    "point": {
+      "insurance": "Versicherungsnachweis",
+      "papers_in": "Fahrzeugpapier zur Einlösung vorhanden",
+      "plates": "Kontrollschilder",
+      "mfk": "MFK",
+      "code_178": "Code 178 eingetragen",
+      "new_registration_doc": "Neuer Fahrzeugausweis erhalten",
+      "buyer_papers_given": "Fahrzeugpapier dem Kunden mitgegeben"
+    },
+    "paper": {
+      "cancelled_registration": "Annullierter Fahrzeugausweis vorhanden",
+      "inspection_report": "Prüfungsbericht 13.20 A vorhanden"
+    },
+    "optional": "freiwillig",
+    "expired": "abgelaufen",
+    "notApplicable": "entfällt",
+    "setNotApplicable": "Entfällt",
+    "takeBack": "Zurücknehmen",
+    "notApplicableFor": "Entfällt: {{point}}",
+    "takeBackFor": "Zurücknehmen: {{point}}",
+    "saveFor": "Speichern: {{point}}",
+    "closed": "am {{date}}",
+    "closedBy": "am {{date}} von {{name}}",
+    "date": {
+      "insurance": "Datum des Nachweises",
+      "mfk": "MFK am",
+      "new_registration_doc": "Eingelöst am",
+      "buyer_papers_given": "Mitgegeben am"
+    },
+    "dayMissing": "Geben Sie das Datum ein.",
+    "insuranceHint": "Der Nachweis gilt 30 Tage. Danach steht «abgelaufen» daneben.",
+    "insurer": "Versicherung",
+    "plateKind": "Welche Kontrollschilder?",
+    "plate": {
+      "own": "Eigene des Käufers",
+      "new": "Neue",
+      "none": "Keine"
+    },
+    "previousDocument": "Fahrzeugausweis des bisherigen Fahrzeugs erhalten",
+    "addMfk": "MFK hinzufügen",
+    "keeper": "Halter, falls abweichend",
+    "keeperIsBuyer": "Der Käufer ist der Halter.",
+    "keeperChoose": "Halter wählen",
+    "keeperChange": "Halter ändern",
+    "keeperRemove": "Käufer ist Halter",
+    "remark": "Bemerkung zur Einlösung",
+    "saveFailed": "Die Einlösung konnte nicht gespeichert werden.",
+    "loadFailed": "Die Einlösung konnte nicht geladen werden."
+  },
   "confirmDialog": {
     "title": "Vertrag bestätigen?",
     "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren und das Fahrzeug für ihn reserviert. Danach lässt er sich nicht mehr bearbeiten.",

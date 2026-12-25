@@ -31,13 +31,11 @@ from sqlalchemy.orm import Session
 from app.core.audit import record_audit_event
 from app.core.concurrency import check_version
 from app.core.errors import ConflictError
-from app.sales.models.contract import ContractStatus, SalesContract
+from app.sales.models.contract import SIGNED_STATUSES, SalesContract
 from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.services.contract_deposit import AgreedDeposit, agreed_deposit, new_agreement
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.versions import actor_label
-
-SIGNED_STATUSES = (ContractStatus.CONFIRMED, ContractStatus.INVOICED)
 
 
 def handover_of(db: Session, contract: SalesContract, *, for_update: bool = False) -> SalesContractHandover | None:
@@ -106,14 +104,20 @@ def write_handover(
     return handover
 
 
-def _signed_handover(db: Session, contract: SalesContract, *, if_match: int) -> SalesContractHandover | None:
-    """The handover row, locked, of a signed contract, at the version the caller read (0: none)."""
+def require_signed(contract: SalesContract) -> None:
+    """What lives beside a contract is written while it is signed (confirmed or invoiced) only."""
 
     if contract.status not in SIGNED_STATUSES:
         raise ConflictError(
             f"Contract {contract.contract_number} is not signed; its handover is agreed once it is.",
             details={"reason": "contract_not_signed", "status": contract.status.value},
         )
+
+
+def _signed_handover(db: Session, contract: SalesContract, *, if_match: int) -> SalesContractHandover | None:
+    """The handover row, locked, of a signed contract, at the version the caller read (0: none)."""
+
+    require_signed(contract)
     handover = handover_of(db, contract, for_update=True)
     check_version(handover.version if handover is not None else 0, if_match, entity_name="SalesContractHandover")
     return handover

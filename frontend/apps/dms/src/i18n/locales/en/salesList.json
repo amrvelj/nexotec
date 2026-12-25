@@ -25,7 +25,8 @@
     "deliveryTentative": "Handover provisional",
     "depositAmount": "Deposit",
     "depositDueDate": "Deposit payable by",
-    "depositOverdue": "Deposit overdue"
+    "depositOverdue": "Deposit overdue",
+    "papersOpen": "Papers open"
   },
   "views": {
     "all": "All",

@@ -108,6 +108,66 @@
     "amountMissing": "Enter an amount above zero.",
     "saveFailed": "The deposit could not be saved."
   },
+  "registration": {
+    "title": "Registration",
+    "papersOpen": "Papers open",
+    "who": "Who registers the vehicle?",
+    "mode": {
+      "garage": "The garage registers it",
+      "buyer": "The customer registers it",
+      "none": "No registration"
+    },
+    "noneHint": "For export, a dealer or collection on a trailer: there is no list and there are no plates.",
+    "vehicleUnknown": "This vehicle has no vehicle record yet (a factory order, or a purchase not booked yet). The points can be completed as soon as it has one.",
+    "point": {
+      "insurance": "Insurance certificate",
+      "papers_in": "Vehicle document for the registration received",
+      "plates": "Licence plates",
+      "mfk": "MFK",
+      "code_178": "Code 178 entered",
+      "new_registration_doc": "New registration document received",
+      "buyer_papers_given": "Vehicle document given to the customer"
+    },
+    "paper": {
+      "cancelled_registration": "Cancelled registration document received",
+      "inspection_report": "Inspection report 13.20 A received"
+    },
+    "optional": "optional",
+    "expired": "expired",
+    "notApplicable": "not needed",
+    "setNotApplicable": "Not needed",
+    "takeBack": "Take back",
+    "notApplicableFor": "Not needed: {{point}}",
+    "takeBackFor": "Take back: {{point}}",
+    "saveFor": "Save: {{point}}",
+    "closed": "on {{date}}",
+    "closedBy": "on {{date}} by {{name}}",
+    "date": {
+      "insurance": "Date of the certificate",
+      "mfk": "MFK on",
+      "new_registration_doc": "Registered on",
+      "buyer_papers_given": "Given on"
+    },
+    "dayMissing": "Enter the date.",
+    "insuranceHint": "The certificate is valid for 30 days. After that it is marked «expired».",
+    "insurer": "Insurance company",
+    "plateKind": "Which plates?",
+    "plate": {
+      "own": "The buyer's own",
+      "new": "New ones",
+      "none": "None"
+    },
+    "previousDocument": "Registration document of the previous vehicle received",
+    "addMfk": "Add MFK",
+    "keeper": "Keeper, if different",
+    "keeperIsBuyer": "The buyer is the keeper.",
+    "keeperChoose": "Choose keeper",
+    "keeperChange": "Change keeper",
+    "keeperRemove": "Buyer is keeper",
+    "remark": "Remark on the registration",
+    "saveFailed": "The registration could not be saved.",
+    "loadFailed": "The registration could not be loaded."
+  },
   "confirmDialog": {
     "title": "Confirm the contract?",
     "what": "Once confirmed, the contract counts as signed by the buyer: it is frozen and the car is reserved for them. It can no longer be edited afterwards.",

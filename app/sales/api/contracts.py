@@ -24,7 +24,7 @@ from app.core.permissions import (
 from app.core.sorting import SortField, decode_cursor_for_sort, parse_sort
 from app.core.updated_since import UpdatedSince
 from app.db import get_db, get_session_factory
-from app.sales.models.contract import SalesContract
+from app.sales.models.contract import SIGNED_STATUSES, SalesContract
 from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.schemas.contract import (
     ContractCancelRequest,
@@ -163,7 +163,7 @@ def _handover_read(
         contract_id=contract.id,
         deposit_amount=deposit.amount,
         deposit_due_date=deposit.due_date,
-        deposit_overdue=contract.status in contract_handover.SIGNED_STATUSES
+        deposit_overdue=contract.status in SIGNED_STATUSES
         and contract_deposit.is_overdue(deposit.due_date),
         deposit_agreed_at=deposit.agreed_at,
         deposit_agreed_by_label=deposit.agreed_by_label,

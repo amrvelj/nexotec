@@ -99,7 +99,7 @@ def _refresh_owner_labels(db: Session) -> None:
 
 def _refresh_contact_labels(db: Session) -> None:
     changed = refresh_contact_labels(db)
-    logger.info("sales.contact_labels: %d offer, contract or deal row(s) relabelled", changed)
+    logger.info("sales.contact_labels: %d offer, contract, deal or keeper row(s) relabelled", changed)
 
 
 def _refresh_configuration_labels(db: Session) -> None:
@@ -181,7 +181,8 @@ def register_daily_jobs() -> None:
        rows — through
        app.contact.public, so a corrected name reaches the Sales list and the
        next document within a day. A signed contract keeps the name the buyer
-       signed under (Anto, 2026-11-10).
+       signed under (Anto, 2026-11-10); the keeper beside it («Halter, falls
+       abweichend», KAN-1378) follows its contact.
     6. ``inventory.configuration_labels`` — KAN-534: the same for Stock's
        copy of each stock item's configuration label, so a configuration
        edited after it was attached («Konfiguration bearbeiten», KAN-510)

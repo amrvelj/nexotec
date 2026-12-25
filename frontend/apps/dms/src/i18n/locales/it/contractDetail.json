@@ -108,6 +108,66 @@
     "amountMissing": "Inserisca un importo superiore a zero.",
     "saveFailed": "Non è stato possibile salvare l'acconto."
   },
+  "registration": {
+    "title": "Immatricolazione",
+    "papersOpen": "Documenti in sospeso",
+    "who": "Chi immatricola il veicolo?",
+    "mode": {
+      "garage": "Immatricola il garage",
+      "buyer": "Immatricola il cliente",
+      "none": "Senza immatricolazione"
+    },
+    "noneHint": "Per esportazione, commercianti o ritiro su rimorchio: non ci sono né elenco né targhe.",
+    "vehicleUnknown": "Questo veicolo non ha ancora una scheda veicolo (ordine in fabbrica o acquisto non ancora contabilizzato). I punti si potranno evadere non appena esiste.",
+    "point": {
+      "insurance": "Attestato d'assicurazione",
+      "papers_in": "Documento per l'immatricolazione ricevuto",
+      "plates": "Targhe",
+      "mfk": "Collaudo",
+      "code_178": "Codice 178 iscritto",
+      "new_registration_doc": "Nuova licenza di circolazione ricevuta",
+      "buyer_papers_given": "Documento del veicolo consegnato al cliente"
+    },
+    "paper": {
+      "cancelled_registration": "Licenza di circolazione annullata ricevuta",
+      "inspection_report": "Rapporto di perizia 13.20 A ricevuto"
+    },
+    "optional": "facoltativo",
+    "expired": "scaduto",
+    "notApplicable": "non necessario",
+    "setNotApplicable": "Non necessario",
+    "takeBack": "Annulla",
+    "notApplicableFor": "Non necessario: {{point}}",
+    "takeBackFor": "Annulla: {{point}}",
+    "saveFor": "Salva: {{point}}",
+    "closed": "il {{date}}",
+    "closedBy": "il {{date}} da {{name}}",
+    "date": {
+      "insurance": "Data dell'attestato",
+      "mfk": "Collaudo il",
+      "new_registration_doc": "Immatricolato il",
+      "buyer_papers_given": "Consegnato il"
+    },
+    "dayMissing": "Inserisca la data.",
+    "insuranceHint": "L'attestato vale 30 giorni. In seguito accanto appare «scaduto».",
+    "insurer": "Assicurazione",
+    "plateKind": "Quali targhe?",
+    "plate": {
+      "own": "Quelle dell'acquirente",
+      "new": "Nuove",
+      "none": "Nessuna"
+    },
+    "previousDocument": "Licenza di circolazione del veicolo precedente ricevuta",
+    "addMfk": "Aggiungi collaudo",
+    "keeper": "Detentore, se diverso",
+    "keeperIsBuyer": "L'acquirente è il detentore.",
+    "keeperChoose": "Scegli detentore",
+    "keeperChange": "Cambia detentore",
+    "keeperRemove": "L'acquirente è detentore",
+    "remark": "Osservazione sull'immatricolazione",
+    "saveFailed": "Non è stato possibile salvare l'immatricolazione.",
+    "loadFailed": "Non è stato possibile caricare l'immatricolazione."
+  },
   "confirmDialog": {
     "title": "Confermare il contratto?",
     "what": "Con la conferma il contratto è considerato firmato dall’acquirente: viene congelato e il veicolo gli viene riservato. In seguito non può più essere modificato.",

@@ -25,7 +25,8 @@
     "deliveryTentative": "Remise provisoire",
     "depositAmount": "Acompte",
     "depositDueDate": "Acompte payable jusqu'au",
-    "depositOverdue": "Acompte en retard"
+    "depositOverdue": "Acompte en retard",
+    "papersOpen": "Papiers en suspens"
   },
   "views": {
     "all": "Tous",

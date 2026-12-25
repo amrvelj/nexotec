@@ -125,6 +125,9 @@ class SalesDeal(PrimaryKeyMixin, TenantScopedMixin, TimestampMixin, Base):
     # else the contract's own; null on an offer's row. The amount is entity-private, as `margin`.
     deposit_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     deposit_due_date: Mapped[dt.date | None] = mapped_column(Date(), nullable=True)
+    # KAN-1378 (HO-04, H-9): «Papiere offen» — a signed contract with a point of its registration
+    # still open (`contract_registration.is_registration_open`); false on an offer's row.
+    papers_open: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
 
 # KAN-740 (ADR-190): the deal list's sort by responsible seller runs under the text sort collation;

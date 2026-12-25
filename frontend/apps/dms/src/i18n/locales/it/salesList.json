@@ -25,7 +25,8 @@
     "deliveryTentative": "Consegna provvisoria",
     "depositAmount": "Acconto",
     "depositDueDate": "Acconto pagabile entro il",
-    "depositOverdue": "Acconto scaduto"
+    "depositOverdue": "Acconto scaduto",
+    "papersOpen": "Documenti in sospeso"
   },
   "views": {
     "all": "Tutti",

@@ -141,6 +141,7 @@ from app.reporting.models.public_stock_listing import PublicStockListing
 from app.sales.models.contract import SalesContract
 from app.sales.models.contract_deposit_agreement import SalesContractDepositAgreement
 from app.sales.models.contract_handover import SalesContractHandover
+from app.sales.models.contract_registration import SalesContractRegistration, SalesContractRegistrationPoint
 from app.sales.models.deal import SalesDeal, SalesNumberSequence
 from app.sales.models.document import SalesDocument
 from app.sales.models.line_item import SalesLineItem
@@ -308,6 +309,8 @@ __all__ = [
     "SalesContract",
     "SalesContractDepositAgreement",
     "SalesContractHandover",
+    "SalesContractRegistration",
+    "SalesContractRegistrationPoint",
     "SalesContractVersion",
     "SalesDeal",
     "SalesDocument",

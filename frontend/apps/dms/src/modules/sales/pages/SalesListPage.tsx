@@ -62,8 +62,8 @@ const HANDOVER_VIEW_SORT: SortSpec[] = [
   { field: 'deliveryDate', direction: 'asc' },
   { field: 'deliveryTime', direction: 'asc' },
 ]
-// KAN-1376 (H-4): and the mark of a deposit past its due day.
-const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative', 'depositOverdue']
+// KAN-1376 (H-4), KAN-1378 (H-9): and the marks of a deposit past its due day and of open papers.
+const HANDOVER_COLUMNS = ['deliveryDate', 'deliveryTime', 'deliveryTentative', 'depositOverdue', 'papersOpen']
 const HANDOVER_GRID_KEY = 'sales.deals.handovers'
 const DEFAULT_SORT: SortSpec[] = [{ field: 'updatedAt', direction: 'desc' }]
 
@@ -341,6 +341,13 @@ export function SalesListPage() {
         header: t('salesList.columns.depositOverdue'),
         cell: ({ row }) => (row.original.depositOverdue ? <KitBadge tone="warning">{t('contractDetail.deposit.overdue')}</KitBadge> : null),
         meta: { sortField: 'depositOverdue' },
+      },
+      // KAN-1378 (HO-04): a point of the signed contract's registration («Einlösung») is still open.
+      {
+        id: 'papersOpen',
+        header: t('salesList.columns.papersOpen'),
+        cell: ({ row }) => (row.original.papersOpen ? <KitBadge tone="warning">{t('contractDetail.registration.papersOpen')}</KitBadge> : null),
+        meta: { sortField: 'papersOpen' },
       },
       {
         id: 'createdAt',
