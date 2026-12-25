@@ -222,8 +222,8 @@ DRIVES: dict[int, list[str]] = {
     38: [HANDOVER_PAYMENT],
     # No handover is offered before «Rechnungsbereit» (not: a second order of the stay holding it back).
     39: [REFUSALS],
-    # A role without workshop orders - the seller - sees no order in «Aufträge» and no «Neuer Auftrag», and
-    # the order's own address says her role does not allow it and shows nothing of the order (not: the
+    # A role without workshop orders - the seller - has no «Aufträge» in her sidebar; the list's address and
+    # the order's own say «Kein Zugriff» and show nothing of an order (KAN-872; not: the
     # API's refusal of her writes, which stays in its test; not: a Betrieb without the module, which the test
     # Betrieb cannot show - it is one Betrieb with every module; not: the technician's refusals at the desk).
     42: [TWO_PEOPLE],

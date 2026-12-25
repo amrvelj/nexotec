@@ -171,12 +171,13 @@ export async function signIn(page: Page, user: DriveUser): Promise<void> {
   await signInWith(page, USERS[user].email, password, USERS[user].startPage)
 }
 
-/** What the start page shows once the sign-in is through: the desk's main navigation, or the
- * heading of the technician's phone screens. */
+/** What the start page shows once the sign-in is through: the desk's sidebar, by an entry every desk
+ * user has («Aufträge» and the other modules follow what the role may read, KAN-872), or the heading
+ * of the technician's phone screens. */
 function startPageOf(page: Page, startPage: StartPage): Locator {
   return startPage === 'phone'
     ? page.getByRole('heading', { name: 'Meine Arbeiten' })
-    : page.getByRole('navigation').getByText('Aufträge')
+    : page.getByRole('navigation', { name: 'Hauptnavigation' }).getByRole('link', { name: 'Kontakte', exact: true })
 }
 
 /** The sign-in itself, for any address and password (the harness test uses a fake pair), waiting for
