@@ -205,6 +205,8 @@ def _seed_one_row_each(conn, tables: list[sa.Table]) -> dict[str, dict[str, obje
                 row[column.name] = _python_default(column)
         if table.name == "integration_connection":
             row["scope"], row["tenant_id"] = _platform_scope(table), None
+        if table.name == "vehicle_odometer_reading":
+            row["service_stay_moment"] = None  # KAN-935: only together with its stay
         conn.execute(table.insert().values(**row))
         seeded[table.name] = row
         return row
