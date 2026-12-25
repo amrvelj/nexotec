@@ -90,8 +90,8 @@
   },
   "emptyFilteredState": {
     "title": "Keine Treffer",
-    "description": "Keine Variante entspricht diesen Filtern.",
-    "action": "Filter zurücksetzen"
+    "description": "Keine Variante entspricht der Suche oder den Filtern.",
+    "action": "Suche und Filter zurücksetzen"
   },
   "selection": {
     "count": "{{count, number}} ausgewählt",
