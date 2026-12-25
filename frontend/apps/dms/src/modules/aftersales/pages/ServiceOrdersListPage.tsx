@@ -484,8 +484,9 @@ export function ServiceOrdersListPage() {
     <PrimaryActionButton onClick={() => setCreateOpen(true)}>{t('serviceOrders.newOrder')}</PrimaryActionButton>
   ) : undefined
 
-  // KAN-1238: a role without workshop orders is told so in one sentence, with no retry — the
-  // entry shows by the Betrieb's modules, never by role (`navEntitlements.ts`); the API's 403 decides.
+  // KAN-1238: a role without workshop orders is told so in one sentence, with no retry. The menu and
+  // `RequireModuleRead` follow the session's `readableModules` (KAN-872), so this answers the API's 403
+  // when the right was closed after the session was read.
   const forbidden = [schemaError, listError].some((error) => error instanceof ApiError && error.status === 403)
   if (forbidden) {
     return (

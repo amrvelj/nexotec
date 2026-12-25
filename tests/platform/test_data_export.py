@@ -287,6 +287,32 @@ def test_the_audit_log_and_the_uploaded_files_are_in_it(client, export_store, en
     assert json.loads(archive.read("files/index.json"))[0]["file"] == "files/branding/primary"
 
 
+def test_the_plates_a_betrieb_recorded_are_in_its_audit_log_and_the_archive_says_so(client, export_store, engine):
+    """KAN-1169: the group's plate register stays out, while the Betrieb's own audit rows carry the plates it
+    recorded. The reason `schema.json` gives for the register may not deny them."""
+
+    dealership_id, manager, headers = betrieb_with_manager(client)
+    seller = bearer(token(AccessRole.SALES, tenant_id=dealership_id, user_id=manager["id"]))
+    car = client.post("/v1/vehicle-mdm", json={"vin": "ZAR94000007123456"}, headers=seller)
+    assert car.status_code == 200, car.text
+    plate = client.post(
+        f"/v1/vehicle-mdm/{car.json()['vehicle']['id']}/plates",
+        json={"plate": "ZH 284611", "canton": "ZH", "validFrom": "2026-01-01"}, headers=seller,
+    )
+    assert plate.status_code == 201, plate.text
+    job = request_export(client, dealership_id, headers)
+    produce(engine, job["id"])
+
+    archive = download(client, dealership_id, job["id"], headers)
+
+    recorded = [row["after"] for row in rows_in(archive, "core", "audit_event") if row["entity_type"] == "vehicle_plate"]
+    assert [(after["plate"], after["canton"]) for after in recorded] == [("ZH 284611", "ZH")]
+    schema = json.loads(archive.read("schema.json"))
+    assert "vehicle_plate" not in {entity["entity"] for entity in schema["entities"]}
+    [reason] = [entry["reason"] for entry in schema["excluded"] if entry["entity"] == "vehicle_plate"]
+    assert "the plates this business recorded are in its audit log" in reason
+
+
 def test_a_location_logo_and_the_betriebs_logo_of_the_same_kind_are_both_in_it(client, export_store, engine):
     """KAN-206 gave each site its own `primary` logo beside the Betrieb's: both
     leave under their own names, with their own bytes, each listed once."""

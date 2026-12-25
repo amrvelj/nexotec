@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import { installFakeBackend } from '../test/fakeBackend'
 import { AuthProvider } from '../auth/AuthContext'
@@ -31,16 +32,18 @@ function renderAt(path: string, entitlements: string[]) {
     },
   ])
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <Routes>
-          <Route path="/" element={<div>dashboard</div>} />
-          <Route element={<RequireEntitlement module="sales" />}>
-            <Route path="/stock" element={<div>stock screen</div>} />
-          </Route>
-        </Routes>
-      </AuthProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/" element={<div>dashboard</div>} />
+            <Route element={<RequireEntitlement module="sales" />}>
+              <Route path="/stock" element={<div>stock screen</div>} />
+            </Route>
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
 }
 

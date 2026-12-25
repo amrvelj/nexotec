@@ -74,9 +74,9 @@
       "waiting_one": "{{count, number}} en attente de transfert",
       "waiting_other": "{{count, number}} en attente de transfert",
       "waiting_many": "{{count, number}} en attente de transfert",
-      "none": "Pas encore d’images – vous les ajoutez sous Publication.",
+      "none": "Pas encore d’images – vous les ajoutez sous Administration › Ventes › Publication.",
       "stopped": "Le transfert est interrompu. La page État en indique la raison ; la prochaine modification du site le relance.",
-      "refusedHint": "Google n’accepte pas une image refusée en raison de sa taille ou de son format. Remplacez-la sous Publication."
+      "refusedHint": "Google n’accepte pas une image refusée en raison de sa taille ou de son format. Remplacez-la sous Administration › Ventes › Publication."
     }
   }
 }

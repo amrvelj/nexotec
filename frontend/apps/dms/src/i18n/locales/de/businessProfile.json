@@ -71,9 +71,9 @@
       "refused_other": "{{count, number}} abgelehnt",
       "waiting_one": "{{count, number}} wartet auf die Übertragung",
       "waiting_other": "{{count, number}} warten auf die Übertragung",
-      "none": "Noch keine Bilder – Sie laden sie unter Veröffentlichung hoch.",
+      "none": "Noch keine Bilder – Sie laden sie unter Verwaltung › Verkauf › Veröffentlichung hoch.",
       "stopped": "Die Übertragung ist angehalten. Die Seite Status nennt den Grund; die nächste Änderung am Standort startet sie neu.",
-      "refusedHint": "Google nimmt ein abgelehntes Bild wegen seiner Grösse oder seines Formats nicht an. Ersetzen Sie es unter Veröffentlichung."
+      "refusedHint": "Google nimmt ein abgelehntes Bild wegen seiner Grösse oder seines Formats nicht an. Ersetzen Sie es unter Verwaltung › Verkauf › Veröffentlichung."
     }
   }
 }

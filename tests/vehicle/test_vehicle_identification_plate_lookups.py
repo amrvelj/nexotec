@@ -249,3 +249,34 @@ def test_a_listed_plate_is_looked_up_again_with_no_provider_request(client, db_s
         assert answer["outcome"] == first["outcome"]
         assert answer["observed"]["licencePlate"] == plate.replace(" ", "")
         assert [r["stammnummer"] for r in answer["plateRecords"]] == [r["stammnummer"] for r in first["plateRecords"]]
+
+
+@NEEDS_ITS_OWN_CONNECTION
+def test_a_kept_car_with_nothing_stored_at_its_typenschein_asks_again_and_says_so(client, db_session):
+    """The one exception to «no provider request» (put to Anto with KAN-1169's hand-over): the kept answer named no
+    variant and none is stored for the car's Typenschein. Each lookup then asks the provider for the Typenschein - how
+    a failed first call recovers - so the answer may not say «nicht erneut verrechnet»."""
+
+    tenant = _connected_betrieb(db_session)
+    headers = _headers(tenant)
+    _kept(db_session, tenant, "ZH123456", _car("Golf GTI", "444555666", typenschein="9ZZ999"))
+    [line] = client.get(LIST, headers=headers).json()["items"]
+    before = _provider_requests(db_session)
+
+    for lookups in (1, 2, 3):
+        answer = client.get(LOOKUP, params={"q": line["plate"]}, headers=headers).json()
+        assert _provider_requests(db_session) - before == lookups
+        assert (answer["outcome"], answer["variants"]) == ("none", [])
+        assert "plate_cache_hit" not in answer["notes"]
+
+
+def test_a_kept_car_with_nothing_stored_keeps_the_note_when_no_provider_could_be_asked(client, db_session):
+    """No connection, no request: the kept answer is all there is, and it was not billed again."""
+
+    tenant = uuid.uuid4()
+    _kept(db_session, tenant, "ZH123456", _car("Golf GTI", "444555666", typenschein="9ZZ999"))
+
+    answer = client.get(LOOKUP, params={"q": "ZH123456"}, headers=_headers(tenant)).json()
+
+    assert _provider_requests(db_session) == 0
+    assert answer["notes"] == ["plate_cache_hit", "no_provider_connection"]

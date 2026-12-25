@@ -12,9 +12,9 @@
 //   - somebody who stamped in on the order is not its checker without a reason: the dialog says so,
 //     saving without a reason is refused with the screen's sentence, and with one the check is shown
 //     as «Selbstkontrolle» with its reason (check 33, ruling 227);
-//   - a role without workshop orders - the seller - opens «Aufträge» (the entry follows the Betrieb's
-//     modules, not her role) and the list shows her no order and no «Neuer Auftrag»; the order's own
-//     address shows her nothing of it (check 42, the role's part; the list's sentence is KAN-1238).
+//   - a role that may not read the workshop - the seller - has no «Aufträge» in her sidebar, and the
+//     list's address and the order's own say «Kein Zugriff» and show her nothing of it (check 42, the
+//     role's part; KAN-872).
 // What it does not drive, and leaves to its tests: a second Betrieb. The test Betrieb is one Betrieb
 // of its own (KAN-962, ADR-310) and a drive works in it only, so check 42's «a Betrieb without the
 // module gets not found» and the tenant's 404 stay in tests/aftersales/test_kan810_service_order.py.
@@ -171,29 +171,29 @@ test('Zwei Personen: der Techniker und der Serviceberater am selben Auftrag, die
     await expect(saved.getByText('Claude Geschäftsführer', { exact: true })).toBeVisible()
   })
 
-  await step(colleague, testInfo, 'Die Verkäuferin meldet sich an und öffnet «Aufträge»: sie sieht keinen Auftrag und kann keinen anlegen', async () => {
+  // What a screen the role may not read says (`RequireModuleRead`, KAN-872), instead of the screen.
+  const refusal = colleague.getByRole('heading', { name: 'Kein Zugriff auf «Aufträge»', exact: true })
+
+  await step(colleague, testInfo, 'Die Verkäuferin meldet sich an: ihre Seitenleiste hat kein «Aufträge», und die Adresse der Liste sagt «Kein Zugriff»', async () => {
     await signIn(colleague, 'seller')
-    // The entry is shown by the Betrieb's modules, not by her role (navEntitlements.ts: hiding is
-    // presentation, never a permission); the list's API refuses her role (check 42), and the list
-    // says that her role has no access, not that a load failed (KAN-1238).
-    await colleague.getByRole('navigation').getByText('Aufträge').click()
-    await expect(colleague.getByRole('heading', { name: 'Werkstattaufträge' })).toBeVisible()
-    await expect(colleague.getByText('Ihre Rolle hat keinen Zugriff auf Werkstattaufträge.')).toBeVisible()
-    await expect(colleague.getByText('Die Aufträge konnten nicht geladen werden.')).toHaveCount(0)
+    // Her sidebar follows what her role may read in this Betrieb (KAN-872); hiding is presentation,
+    // the API refuses her role on its own (check 42).
+    const sidebar = colleague.getByRole('navigation', { name: 'Hauptnavigation' })
+    await expect(sidebar.getByRole('link', { name: 'Verkauf', exact: true })).toBeVisible()
+    await expect(sidebar.getByText('Aufträge', { exact: true })).toHaveCount(0)
+    await colleague.goto('/aftersales')
+    await expect(refusal).toBeVisible()
+    await expect(colleague.getByRole('heading', { name: 'Werkstattaufträge' })).toHaveCount(0)
     await expect(colleague.getByText(orderNumber)).toHaveCount(0)
     await expect(colleague.getByText(/^SA-\d{4}-\d{5}$/)).toHaveCount(0)
     await expect(colleague.getByRole('button', { name: 'Neuer Auftrag' })).toHaveCount(0)
   })
 
-  await step(colleague, testInfo, 'Öffnet sie die Adresse des Auftrags, sagt der Bildschirm, dass ihre Rolle das nicht erlaubt, und zeigt nichts davon', async () => {
+  await step(colleague, testInfo, 'Öffnet sie die Adresse des Auftrags, sagt der Bildschirm dasselbe und zeigt nichts davon', async () => {
     await colleague.goto(orderPath)
-    // The answer has arrived before the absences are read (the page shows a loader until then).
-    // KAN-1238: the title reads as the list's sentence; the reason stays below.
-    await expect(colleague.getByText('Ihre Rolle hat keinen Zugriff auf Werkstattaufträge.')).toBeVisible()
-    await expect(colleague.getByText('Ihre Rolle erlaubt diese Aktion nicht.')).toBeVisible()
-    // KAN-1251: the breadcrumb names «Auftrag», never the order's id.
+    // The session is read before the absences are (the page is empty until then).
+    await expect(refusal).toBeVisible()
     const orderId = orderPath.split('/').at(-1) ?? ''
-    await expect(colleague.locator('[data-breadcrumb-segment] [aria-current="page"]')).toHaveText('Auftrag')
     await expect(colleague.getByText(orderId)).toHaveCount(0)
     await expect(colleague.getByText(orderNumber)).toHaveCount(0)
     await expect(colleague.getByText(`${vin} · Laura Muster`)).toHaveCount(0)

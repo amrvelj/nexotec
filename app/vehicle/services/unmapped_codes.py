@@ -5,8 +5,9 @@ Read from the raw codes a lookup keeps beside the variant (`VariantProviderCode`
 stands for it. Nothing is written, resolved or decoded here; correcting the value stays the mapping-gap queue's
 (`catalogue_admin.resolve_gap`), which fills the variants and the configurations.
 
-Only a number leaves this module: a provider that sends a word (the identAPI's `euronorm`) has its field named with no
-code, because a screen shows our code number and never provider wording (ADR-044).
+Only a number leaves this module: a provider's word has its field named with no code, because a screen shows our code
+number and never provider wording (ADR-044). The Euronorm never has one: the provider sends the norm itself («6d»), so
+its «5» is Euro 5 and no code. A `0` is the provider's «unknown» (`identapi_parse`): nothing was sent.
 """
 
 import re
@@ -25,12 +26,13 @@ from app.vehicle.models.provider import VariantProviderCode
 from app.vehicle.services.catalogue_sync import CODED_VARIANT_FIELDS, MOTORCYCLE
 
 _NUMBER: Final = re.compile(r"[0-9]+")
+_SENT_AS_THE_VALUE: Final = frozenset({"emission_standard"})
 
 
 @dataclass(frozen=True)
 class UnmappedCode:
     field: str  # its camelCase API name
-    code: str | None  # None: the provider sent a word
+    code: str | None  # None: the provider sent a word, or the norm itself
 
 
 def _empty_fields(variant: ModelVariant) -> tuple[str, ...]:
@@ -38,6 +40,10 @@ def _empty_fields(variant: ModelVariant) -> tuple[str, ...]:
     # unmapped; once the kind is known it is no drive layout anyone will map.
     skipped = "drivetrain" if variant.vehicle_kind == MOTORCYCLE else None
     return tuple(field for field in CODED_VARIANT_FIELDS if field != skipped and getattr(variant, field) is None)
+
+
+def _code_number(field: str, sent: str) -> str | None:
+    return sent if field not in _SENT_AS_THE_VALUE and _NUMBER.fullmatch(sent) else None
 
 
 def _unmapped(db: Session, empty: Mapping[uuid.UUID, tuple[str, ...]]) -> dict[uuid.UUID, list[UnmappedCode]]:
@@ -55,10 +61,12 @@ def _unmapped(db: Session, empty: Mapping[uuid.UUID, tuple[str, ...]]) -> dict[u
     ).all()
     sent: dict[uuid.UUID, dict[str, str]] = {}
     for row in sorted(rows, key=lambda row: row.provider):  # two providers' codes for one field: always the same one
+        if not row.provider_code.strip("0"):
+            continue
         sent.setdefault(row.model_variant_id, {}).setdefault(row.code_group, row.provider_code)
     return {
         variant_id: [
-            UnmappedCode(field=to_camel(field), code=codes[field] if _NUMBER.fullmatch(codes[field]) else None)
+            UnmappedCode(field=to_camel(field), code=_code_number(field, codes[field]))
             for field in asked[variant_id]
             if field in codes
         ]

@@ -98,7 +98,8 @@ Detail states, the open's locks, «Neu laden», the energy label, tyres, options
   is hidden, a tyre without an axle reads «Nicht zugeordnet» (revisit with real data). The variant's and the
   configuration's reads name each empty coded field whose code was sent (`unmappedCodes`): the screens say
   «Unbekannt (Code 11)» with a hint (`UnmappedCodeValue`), our number only, «Unbekannt» alone for a provider's
-  word; one not sent keeps its dash (Anto, KAN-1604). A browsed page never drops a raw code the tree lacks.
+  word and the Euronorm (sent as the norm itself); one not sent, or sent as `0`, keeps its dash (Anto,
+  KAN-1604). A browsed page never drops a raw code the tree lacks.
 - A motorcycle's `drive` is a stroke count, not a drivetrain: sync routes it to `engine_cycle`
   by the **resolved** `vehicle_kind`, never a raw code (unmapped kind: `drivetrain`); browse shows
   motorcycles none (KAN-899). The seeded map (`7c4e9a2b6d13`, asserted by `tests/vehicle/test_provider_code_map_seed.py`)

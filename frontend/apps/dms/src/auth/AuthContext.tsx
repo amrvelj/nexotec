@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { notifyManager, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, onUnauthorized } from '../api/client'
 import type { DealershipMembershipSummary, LegalAcceptanceDue, LoginResponse, LoginStepResponse, ReadableModule, UserRead } from '../api/types'
 
@@ -56,6 +57,32 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+/**
+ * KAN-1613, KAN-872: every loaded answer — rows, figures, a list's column registry — belongs to one
+ * person in one Betrieb, and few query keys name either. So when the holder changes, however it
+ * changes (switch, sign-out, a 401, another sign-in), nothing loaded before stays.
+ *
+ * On a change of Betrieb or user the screens stay mounted: the answers go first, and only once the
+ * screens have rendered without them do they ask again. `resetQueries` does both at once and would
+ * ask with what the old answers led to, such as a sort by a figure the new Betrieb withholds.
+ */
+function useCacheOfOneHolder(holder: string | null) {
+  const queryClient = useQueryClient()
+  const last = useRef(holder)
+  useLayoutEffect(() => {
+    const before = last.current
+    last.current = holder
+    if (before === null || before === holder) return
+    if (holder === null) {
+      queryClient.clear()
+      return
+    }
+    notifyManager.batch(() => queryClient.getQueryCache().getAll().forEach((query) => query.reset()))
+    // Behind the observers' own notices in the same queue. A screen that asked by itself meanwhile is not asked twice.
+    notifyManager.schedule(() => void queryClient.refetchQueries({ type: 'active' }, { cancelRefetch: false }))
+  }, [holder, queryClient])
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserRead | null>(null)
   const [activeDealership, setActiveDealership] = useState<DealershipMembershipSummary | null>(null)
@@ -96,6 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLegalAcceptanceDue(null)
     setLegalPromptDismissed(false)
   }, [])
+
+  useCacheOfOneHolder(user ? `${user.id}/${activeDealership?.id}` : null)
 
   // KAN-237 — a 401 from any API call ends the client session; with no
   // user, ProtectedRoute routes to the login screen. See api/client.ts for

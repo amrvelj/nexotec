@@ -132,11 +132,12 @@ def _existing_vehicle_result(
 class _ProviderAnswer:
     """One rung's provider call: `value` when the call was made and answered,
     else `None` with the note that says why (no connection, not entitled,
-    unavailable)."""
+    unavailable). `asked`: a request went out, answered or not."""
 
     value: Any
     provider_code: str | None
     notes: list[IdentificationNote]
+    asked: bool = True
 
     @property
     def answered(self) -> bool:
@@ -161,11 +162,11 @@ def _ask_provider(
 
     found = find_enabled_vehicle_data_connection(db, tenant_id=tenant_id)
     if found is None:
-        return _ProviderAnswer(None, None, [IdentificationNote.NO_PROVIDER_CONNECTION])
+        return _ProviderAnswer(None, None, [IdentificationNote.NO_PROVIDER_CONNECTION], asked=False)
     connection, provider_code = found
     entitlement = get_entitlement(db, connection=connection, capability_code=_IDENT_ENTITLEMENT)
     if entitlement is not None and not entitlement.granted:
-        return _ProviderAnswer(None, provider_code, [not_entitled_note])
+        return _ProviderAnswer(None, provider_code, [not_entitled_note], asked=False)
     try:
         with call_capability(db, connection=connection, capability=label, actor_id=actor_id, purpose=purpose) as adapter:
             value = call(adapter)
@@ -276,7 +277,8 @@ def _typenschein_result(
     what is stored for the number. 1..n variants; several are a picker.
     `prefer_stored` (a plate-cache hit): the stored variants answer without
     a call, and the provider is asked only when none are stored — a repeated
-    plate within 30 days makes no call (KAN-42 exit criterion 5)."""
+    plate within 30 days otherwise makes no call (KAN-42 exit criterion 5).
+    Once it was asked, the answer no longer says «not billed again»."""
 
     stored = find_model_variants_by_type_approval(db, type_approval_number)
     live: list[ModelVariant] = []
@@ -287,6 +289,8 @@ def _typenschein_result(
             call=lambda adapter: adapter.find_variants_by_type_approval(type_approval_number),
         )
         provider_notes = answer.notes
+        if answer.asked:
+            notes = [note for note in notes if note is not IdentificationNote.PLATE_CACHE_HIT]
         if answer.answered and answer.provider_code is not None:
             live = _store_variants(
                 db, tenant_id=tenant_id, actor_id=actor_id, provider_code=answer.provider_code,
