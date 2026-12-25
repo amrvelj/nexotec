@@ -11,7 +11,7 @@ import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
 import { DetailsTab } from './DetailsTab'
 import { CarPurchaseInPlace } from './CarPurchaseInPlace'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
-import { pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
+import { confirmConfiguration, pickSupplier, SUPPLIER, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 
 // KAN-510 (Anto, 2026-11-01: option B, then A) — a pipeline car is bought
 // with the VIN of its configuration. The car page's purchase prefills it; the
@@ -133,6 +133,7 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
@@ -156,6 +157,7 @@ describe('CarPurchaseInPlace — the VIN comes from the configuration (KAN-510)'
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
@@ -203,6 +205,7 @@ describe('CarPurchaseInPlace — a VIN naming a merged record says the way out (
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
     await pickSupplier()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
@@ -392,6 +395,7 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     await user.type(vinField(), CORRECTED_VIN)
     await pickSupplier()
     await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
+    await confirmConfiguration()
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
 
     const alert = await screen.findByRole('alert')
@@ -416,7 +420,17 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     await waitFor(() => expect(configuratorVin()).toBeNull())
     expect(vinField().value).toBe(CORRECTED_VIN)
     expect(screen.getByTestId('purchase-supplier').textContent).toContain('Hans Muster')
+    // KAN-1265 PR 11 (ruling aa): the save took «Konfiguration stimmt» back; the change is said.
+    expect(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.configuration.confirm') })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByTestId('purchase-configuration-changes')).toHaveTextContent(i18n.t('stockDetail.purchase.inPlace.configuration.change.vin'))
 
+    await confirmConfiguration()
+    expect(
+      screen.getByRole('button', { name: (n) => n.startsWith(`${i18n.t('stockDetail.purchase.inPlace.part.configuration')}:`) }),
+    ).toHaveAttribute(
+      'aria-label',
+      `${i18n.t('stockDetail.purchase.inPlace.part.configuration')}: ${i18n.t('stockDetail.purchase.inPlace.part.configurationChanged', { count: 1 })}, ${i18n.t('stockDetail.purchase.inPlace.part.done')}`,
+    )
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
     await waitFor(() => expect(onRecordPurchase).toHaveBeenCalledTimes(2))
     expect(onRecordPurchase.mock.calls[1][0]).toMatchObject({ vin: CORRECTED_VIN, supplierContactId: SUPPLIER.id })

@@ -430,6 +430,9 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
             preselectedSupplierId={item.tradeInContactId ?? item.orderedFromContactId ?? null}
             preselectedFromTradeIn={item.tradeInContactId != null}
             onEditConfiguration={mayEditConfiguration ? editConfiguration : undefined}
+            editConfigurationDisabledReason={editStep?.disabled ? editStep.disabledReason : undefined}
+            onAttachConfiguration={rowMenu.offered.attachConfiguration?.onClick}
+            orderedFrom={item.orderedFromLabel ?? null}
             listPrice={item.listPrice ?? null}
             used={item.condition === 'used'}
             tradeIn={isTradeInStockItem(item)}
