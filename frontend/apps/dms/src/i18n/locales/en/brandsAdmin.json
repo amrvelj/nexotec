@@ -22,11 +22,14 @@
   },
   "emptyFilteredState": {
     "title": "No brand found",
-    "description": "No brand matches the search.",
-    "action": "Clear search"
+    "description": "No brand matches the search or the filters.",
+    "action": "Clear search and filters"
   },
   "missing": {
     "code": "Enter the code.",
     "displayName": "Enter the name."
+  },
+  "views": {
+    "all": "All"
   }
 }
