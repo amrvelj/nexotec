@@ -118,6 +118,16 @@ def repoint_merged_contact_records(
             registration.keeper_label = survivor.label
             registration.keeper_label_refreshed_at = refreshed_at
     db.flush()
+    # A buyer and a keeper who turn out to be one person: no keeper is named then, which means
+    # that the buyer is the keeper (`contract_registration_edit._set_keeper` refuses the buyer).
+    for registration in db.scalars(
+        select(SalesContractRegistration)
+        .join(SalesContract, SalesContract.id == SalesContractRegistration.contract_id)
+        .where(SalesContractRegistration.keeper_contact_id == target_id, SalesContract.contact_id == target_id)
+        .with_for_update(of=SalesContractRegistration)
+    ).all():
+        registration.keeper_contact_id = registration.keeper_label = registration.keeper_label_refreshed_at = None
+    db.flush()
 
     deals = list(db.scalars(select(SalesDeal).where(SalesDeal.contact_id == duplicate_id).with_for_update()).all())
     for deal in deals:

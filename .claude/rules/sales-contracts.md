@@ -95,8 +95,8 @@ pending/frozen contract, do-not-contact) stays in sales.md, which loads beside t
   a missing row is an open point. The list is fixed: MFK once added by hand (the term «ab MFK» is HO-03),
   Code 178 on leasing only. A change of who registers hides points, never deletes them; no point is saved
   before the car has its vehicle record. An open point holds nothing (H-9): it is the deal row's
-  `papers_open`. The keeper's name follows its contact after signing too (`keeper_label.py`). No event; the
-  plate's value is HO-05.
+  `papers_open`. The keeper's name follows its contact after signing too (`keeper_label.py`); merged with the
+  buyer, he is no longer named (`contact_merge.py`): empty means the buyer. No event; the plate's value is HO-05.
 - A contract needs a vehicle and a price before confirmation and before its document
   (`services/contract_completeness.py`, one rule). **CHF 0.00 is a price**; only an empty one is
   `missing_price`.

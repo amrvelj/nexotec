@@ -73,6 +73,27 @@ def test_a_merged_keeper_moves_to_the_survivor_with_its_name(client, db_session)
     assert row_id not in _reported(db_session, label)
 
 
+@pytest.mark.parametrize(
+    ("duplicate", "survivor", "kept"), [("keeper", "buyer", False), ("buyer", "keeper", False), ("buyer", "third", True)]
+)
+def test_a_keeper_who_turns_out_to_be_the_buyer_is_no_longer_a_differing_one(
+    client, db_session, duplicate, survivor, kept
+):
+    """No keeper means that the buyer is the keeper; naming the buyer by hand is refused."""
+
+    contract_id, headers, keeper, group_id = _with_keeper(client, db_session)
+    tenant_id, _, buyer_id = _group_of(db_session, contract_id)
+    people = {"keeper": keeper.id, "buyer": buyer_id, "third": _contact(db_session, group_id, tenant_id, "Dritte").id}
+    message = _merge(db_session, duplicate_id=people[duplicate], survivor_id=people[survivor], group_id=group_id)
+    assert _deliver(db_session, message) is True
+
+    assert db_session.get(SalesContract, contract_id).contact_id == people[survivor]
+    row = _registration(db_session, contract_id)
+    assert (row.keeper_contact_id, row.keeper_label) == ((keeper.id, "Nora Keller") if kept else (None, None))
+    assert (row.keeper_label_refreshed_at is None) is not kept
+    assert _get(client, contract_id, headers)["version"] == 1
+
+
 def test_a_renamed_keeper_is_followed_within_a_day_on_a_signed_contract(client, db_session):
     contract_id, headers, keeper, _ = _with_keeper(client, db_session)
     stale = dt.datetime.now(dt.UTC) - dt.timedelta(hours=30)
