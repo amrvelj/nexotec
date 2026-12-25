@@ -89,5 +89,13 @@
     "saveFailed": "The handover date could not be saved.",
     "saved": "Saved.",
     "loadFailed": "The handover date could not be loaded."
-  }
+  },
+  "confirmDialog": {
+    "title": "Confirm the contract?",
+    "what": "Once confirmed, the contract counts as signed by the buyer: it is frozen and the car is reserved for them. It can no longer be edited afterwards.",
+    "signedOn": "Signed on: today, {{date}}",
+    "deliveryDate": "Handover on (optional)",
+    "submit": "Confirm"
+  },
+  "signedAt": "Signed on {{date}}"
 }

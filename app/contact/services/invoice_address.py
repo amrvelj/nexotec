@@ -29,6 +29,7 @@ from app.contact.models.contact import AddressType, ContactAddress
 from app.contact.services import contact_common
 from app.contact.services.contact_common import _is_usable_row
 from app.contact.services.contact_refs import ContactRef, _contact_ref
+from app.contact.services.projections import primary_of_type
 
 # The order of preference (D2 = A): the billing address, then the domicile.
 _PREFERENCE = (AddressType.BILLING, AddressType.DOMICILE)
@@ -94,10 +95,9 @@ def _address_of(db: Session, contact_id: uuid.UUID) -> InvoiceAddress | None:
         if _is_usable_row(row)
     ]
     for kind in _PREFERENCE:
-        of_kind = [row for row in rows if row.address_type is kind]
-        if not of_kind:
+        row = primary_of_type(rows, "address_type", kind)
+        if row is None:
             continue
-        row = next((r for r in of_kind if r.is_primary), of_kind[0])
         return InvoiceAddress(
             kind=kind.value,
             street=row.address_street,

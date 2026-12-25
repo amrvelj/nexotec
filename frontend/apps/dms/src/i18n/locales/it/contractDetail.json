@@ -89,5 +89,13 @@
     "saveFailed": "Non è stato possibile salvare la data di consegna.",
     "saved": "Salvato.",
     "loadFailed": "Non è stato possibile caricare la data di consegna."
-  }
+  },
+  "confirmDialog": {
+    "title": "Confermare il contratto?",
+    "what": "Con la conferma il contratto è considerato firmato dall’acquirente: viene congelato e il veicolo gli viene riservato. In seguito non può più essere modificato.",
+    "signedOn": "Firmato il: oggi, {{date}}",
+    "deliveryDate": "Consegna il (facoltativo)",
+    "submit": "Conferma"
+  },
+  "signedAt": "Firmato il {{date}}"
 }

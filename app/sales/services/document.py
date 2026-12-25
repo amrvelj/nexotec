@@ -80,11 +80,13 @@ from app.platform.public import (
 )
 from app.sales.i18n import t
 from app.sales.models.contract import ContractStatus, FinancingKind, SalesContract
+from app.sales.models.contract_handover import SalesContractHandover
 from app.sales.models.document import DocumentOwnerType, SalesDocument
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.services.contract_completeness import require_complete
+from app.sales.services.contract_handover import handover_of
 from app.sales.services.deal_projection import upsert_deal_projection
 from app.sales.services.priced_deal import require_no_live_contract
 from app.sales.services.versions import record_contract_version, record_offer_version
@@ -260,11 +262,18 @@ def build_offer_content(
 
 
 def build_contract_content(
-    contract: SalesContract, *, language: SwissLanguage, vat_rate: Decimal | None, footer: str | None = None
+    contract: SalesContract,
+    *,
+    language: SwissLanguage,
+    vat_rate: Decimal | None,
+    footer: str | None = None,
+    handover: SalesContractHandover | None = None,
 ) -> ContentDefinition:
     """See build_offer_content's own docstring — same explicit-language,
     explicit-rate posture. `footer` is the contract's footer standard text,
     already rendered (KAN-208, `contract_footer`); None prints none.
+    `handover` is the contract's agreed handover (KAN-1375), read by the
+    caller: its day prints under the price when one is set (KAN-1563).
     """
 
     return ContentDefinition(
@@ -289,6 +298,10 @@ def build_contract_content(
                 )
             ),
             *_leasing_blocks(contract, language=language),
+            *_handover_blocks(handover, language=language),
+            # KAN-1563 (Anto, 24.12.2026, A): the real day of a signature on paper is
+            # written on the paper — a blank «Ort, Datum» line above each signature.
+            SignatureBlock(labels=[t(language, "signature.placeAndDate"), t(language, "signature.placeAndDate")]),
             # KAN-206: the buyer signs by hand; the seller's line carries the
             # responsible seller's signature image at print time (Q2 A).
             SignatureBlock(
@@ -297,6 +310,20 @@ def build_contract_content(
             ),
         ],
     )
+
+
+def _handover_blocks(handover: SalesContractHandover | None, *, language: SwissLanguage) -> list[KeyValueBlock]:
+    """KAN-1563 — the agreed delivery day (KAN-1375's «Übergabe am»), with its time and the
+    mark «voraussichtlich» when set; none while no day is agreed."""
+
+    if handover is None or handover.delivery_date is None:
+        return []
+    value = format_date_ch(handover.delivery_date)
+    if handover.delivery_time is not None:
+        value = t(language, "handover.dateTime", date=value, time=handover.delivery_time.strftime("%H:%M"))
+    if handover.delivery_tentative:
+        value = t(language, "handover.tentative", value=value)
+    return [KeyValueBlock(rows=[KeyValueRow(label=t(language, "handover.date"), value=value)])]
 
 
 def _leasing_blocks(contract: SalesContract, *, language: SwissLanguage) -> list[KeyValueBlock]:
@@ -499,7 +526,13 @@ def generate_contract_document(db: Session, *, contract: SalesContract, actor_id
     language = _document_language(db, tenant_id=contract.tenant_id, contact_language=contract.contact_language)
     dealership = get_dealership_or_404(db, contract.tenant_id)
     footer = contract_footer(db, contract=contract, language=language)
-    content = build_contract_content(contract, language=language, vat_rate=dealership.vat_rate, footer=footer)
+    content = build_contract_content(
+        contract,
+        language=language,
+        vat_rate=dealership.vat_rate,
+        footer=footer,
+        handover=handover_of(db, contract),
+    )
     document = SalesDocument(
         tenant_id=contract.tenant_id,
         owner_type=DocumentOwnerType.CONTRACT,

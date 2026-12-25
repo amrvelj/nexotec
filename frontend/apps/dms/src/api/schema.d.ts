@@ -12258,6 +12258,17 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * ContractConfirmRequest
+         * @description KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» signs on today's date, never another
+         *     (`signedAt` is stamped by the server); it may name the agreed delivery day, which fills the
+         *     handover («Übergabe», ADR-408 (1)). The body and its one field are optional: a confirmation
+         *     without a body is what it always was.
+         */
+        ContractConfirmRequest: {
+            /** Deliverydate */
+            deliveryDate?: string | null;
+        };
         /** ContractCreate */
         ContractCreate: {
             /** Contactid */
@@ -40223,7 +40234,11 @@ export interface operations {
                 dms_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContractConfirmRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
