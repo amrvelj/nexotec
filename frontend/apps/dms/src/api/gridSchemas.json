@@ -3935,7 +3935,8 @@
         ],
         "options": null,
         "sortable": true,
-        "type": "boolean"
+        "type": "boolean",
+        "withheld": false
       },
       {
         "defaultVisible": false,
