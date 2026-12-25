@@ -119,6 +119,10 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   before the contract). Statuses are Stock's contract projection's — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR, retried next night.
+- **The ageing alert** (FR-I-14, ADR-NEW-926): the nightly `inventory.ageing_alerts` (`services/ageing_alert.py`) states
+  `inventory.stock_item.ageing_threshold_crossed` once per threshold of the Betrieb (`ageing_alert_thresholds`, default
+  30/60/90; `platform.public.get_ageing_alert_thresholds`); platform tells the managers. `ageing_checked_days` is its
+  memory, no change of the car. The colour cue stays fixed (0–60/61–120/121+) and never reads the thresholds.
 - **Marketplaces and the website** (AutoScout24, the feed, what a listing names, the website, which car may be
   listed): `inventory-publishing.md`.
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**

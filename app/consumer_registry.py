@@ -102,6 +102,7 @@ from app.platform.consumers import (
     handle_service_order_clock_corrected_message,
     handle_service_order_job_stopped_message,
     handle_service_order_position_done_message,
+    handle_stock_ageing_threshold_crossed_message,
 )
 from app.reporting.consumers import CONSUMER_NAME as REPORTING_PUBLIC_STOCK_CONSUMER
 from app.reporting.consumers import EVENT_TYPE as REPORTING_WEBSITE_LISTING_EVENT
@@ -401,6 +402,13 @@ def _platform(transport: InProcessTransport) -> None:
         "integration.connection.expiry_approaching",
         consumer_name="platform.administration_notification_on_connection_expiry",
         handler=handle_connection_expiry_approaching_message,
+    )
+    # KAN-926 (FR-I-14, ADR-172): Stock's fact that a car reached one of its
+    # Betrieb's ageing thresholds tells the Betrieb's managers.
+    transport.register(
+        "inventory.stock_item.ageing_threshold_crossed",
+        consumer_name="platform.administration_notification_on_stock_ageing",
+        handler=handle_stock_ageing_threshold_crossed_message,
     )
     # KAN-861 (ruling 48, ADR-172): Aftersales' fact that a job with running
     # clocks was stopped becomes each clocked person's `assignment`

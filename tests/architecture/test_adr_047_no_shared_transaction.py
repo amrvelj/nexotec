@@ -414,6 +414,7 @@ _READS = {
     # KAN-104 item 5: a document without a contact language prints in the Betrieb's default; a SELECT only.
     "app.platform.public.get_dealership_default_correspondence_language",
     "app.platform.public.get_dealership_or_404",
+    "app.platform.public.get_ageing_alert_thresholds",  # KAN-926: Stock's nightly check, a SELECT
     # KAN-810: the workshop order's reads of platform — the cash rounding step its total
     # rounds to, a labour category's name, «which labour rate applies here» and the unit
     # labour time is typed in (O18/O19); SELECTs only.

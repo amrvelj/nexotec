@@ -37,7 +37,11 @@ from app.integration.public import (
     refresh_dealership_labels,
     refresh_location_labels,
 )
-from app.inventory.daily_jobs import run_daily_merged_record_repair, run_daily_reservation_sweep
+from app.inventory.daily_jobs import (
+    run_daily_ageing_alerts,
+    run_daily_merged_record_repair,
+    run_daily_reservation_sweep,
+)
 from app.inventory.public import (
     refresh_configuration_labels,
     refresh_stock_location_labels,
@@ -265,6 +269,11 @@ def register_daily_jobs() -> None:
        merge committed, written after ``planning.bookings_on_vehicle_merged``
        ran) is moved onto the record the car lives on now
        (app/planning_vehicle_merge.py). A repair, so after reconciliation.
+    9g. ``inventory.ageing_alerts`` — KAN-926 (FR-I-14): a car in stock that
+       reached one of its Betrieb's ageing thresholds states it once
+       (app.inventory.services.ageing_alert); platform's consumer tells the
+       Betrieb's managers. Not a repair: after the label jobs, so the
+       fact carries the car's name of tonight.
     10. ``vehicle.plate_lookup_cache.purge`` — deletes plate-lookup cache rows
        past their 30-day TTL (KAN-42, FR-C-02; revDSG data minimisation).
     11. ``core.idempotency_records.purge`` — deletes the Idempotency-Key
@@ -364,6 +373,8 @@ def register_daily_jobs() -> None:
     register_daily_job("aftersales.work_ends", run_daily_work_end_repair)
     # 9f. KAN-1036: a booking that still names a merged vehicle record moves onto the live one.
     register_daily_job("planning.merged_record_bookings.repair", run_daily_merged_record_booking_repair)
+    # 9g. KAN-926: a car in stock that reached one of its Betrieb's ageing thresholds states it once.
+    register_daily_job("inventory.ageing_alerts", run_daily_ageing_alerts)
     register_daily_job("vehicle.plate_lookup_cache.purge", run_daily_plate_lookup_purge)
     register_daily_job("core.idempotency_records.purge", run_daily_idempotency_record_purge)
     # 12. KAN-200 (FR-A-12): a user whose `valid_to` has passed is deactivated

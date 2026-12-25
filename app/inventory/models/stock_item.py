@@ -400,6 +400,10 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     # FR-I-12: a sold (invoiced) item leaves the active list — enforced by
     # filtering WHERE left_stock_at IS NULL, never a 4th lifecycle value.
     left_stock_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # KAN-926 (FR-I-14, ADR-NEW-926): the Standtage at the last nightly ageing check — what makes
+    # the ageing alert fire once per threshold (`services/ageing_alert.py`, the one writer). Null
+    # until the check has seen the car. Never shown: `daysInStock` is computed on read.
+    ageing_checked_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # KAN-1265 PR 6 (Anto, 22.12.2026): «Nicht inserieren» — one choice per car covering every
     # listing (AutoScout24 and the Betrieb's website). Set by the dealer's mark, cleared by its

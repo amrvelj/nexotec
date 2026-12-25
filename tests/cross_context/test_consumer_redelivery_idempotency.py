@@ -1036,6 +1036,24 @@ def _connection_expiry_approaching(db_session, engine, monkeypatch):
     return _message(db_session, expiry_service.EXPIRY_APPROACHING_EVENT, connection.id), raised
 
 
+def _stock_ageing_threshold_crossed(db_session, engine, monkeypatch):
+    """KAN-926 — Stock's fact from the real producer (the nightly check, a car that has stood
+    30 days): platform tells the manager once."""
+
+    from app.platform.identity.models.notification import Notification
+    from tests.integration.test_integration_expiry_administration_notification import _user
+    from tests.platform.test_kan926_stock_ageing_notification import _betrieb, _fact
+
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, dealership.id, manager=True)
+    message = _fact(db_session, dealership.id)
+
+    def told(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == manager.id))
+
+    return message, told
+
+
 def _workshop_job_stopped(db_session, engine, monkeypatch):
     """KAN-861 — Aftersales' stopped-job fact from the real producer, naming one
     clocked technician: platform tells them once."""
@@ -1840,6 +1858,7 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "platform.connected_account_provider_revocation": _connected_account_revoked,
     "platform.administration_notification_on_connection_expiry": _connection_expiry_approaching,
+    "platform.administration_notification_on_stock_ageing": _stock_ageing_threshold_crossed,
     "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
     "platform.assignment_notification_on_workshop_position_done": _workshop_position_done,
     "platform.assignment_notification_on_workshop_clock_corrected": _workshop_clock_corrected,

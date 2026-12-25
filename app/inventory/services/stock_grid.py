@@ -472,6 +472,7 @@ STOCK_ITEM_EXCLUDED_COLUMNS: dict[str, str] = {
     "supplier_label_refreshed_at": "label-refresh bookkeeping (the three-column pattern)",
     "valuation_ref_id": "the valuation's id; its amount, source and date are columns",
     "left_stock_at": "always empty in this list: a car that left stock is not in it (FR-I-12)",
+    "ageing_checked_days": "the nightly ageing check's bookkeeping (KAN-926); the car shows `daysInStock`",
     "not_for_listing_at": "«Nicht inserieren» (KAN-1265 PR 6): the car page's line and badge say it; no list column asked",
     "not_for_listing_by": "the user id of «Nicht inserieren»; the car page names them by `notForListingByLabel`",
     "not_for_listing_by_label": "who chose «Nicht inserieren», on the car page's line only (KAN-1265 PR 6)",
