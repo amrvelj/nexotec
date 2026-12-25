@@ -14732,7 +14732,7 @@ export interface components {
             /** Discountsuppressedreason */
             discountSuppressedReason?: string | null;
             /** Discounttype */
-            discountType?: string | null;
+            discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
             discountValue?: string | null;
             /** Id */
@@ -14761,7 +14761,7 @@ export interface components {
             /** Discountsuppressedreason */
             discountSuppressedReason?: string | null;
             /** Discounttype */
-            discountType?: string | null;
+            discountType?: ("percent" | "amount") | null;
             /** Discountvalue */
             discountValue?: string | null;
             /**

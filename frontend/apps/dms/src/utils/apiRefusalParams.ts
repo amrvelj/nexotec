@@ -49,6 +49,8 @@ export const REASON_PARAMS: Record<string, (details: Details, t: TFunction) => R
   labour_rate_agreement_end_follows: (d) => ({ date: isoDayText(d.endValidFrom) }),
   // KAN-214 (FR-A-26): the checklist item that blocks the action, by its name.
   setup_checklist_item_missing: (d, t) => ({ item: checklistItemTitle(t, String(d.item ?? '')) }),
+  // KAN-1328: the most a discount may be, in its own unit.
+  discount_exceeds_price: (d) => ({ maximum: d.discountType === 'percent' ? `${String(d.maximum ?? '—')} %` : chfText(d.maximum) }),
   credit_block: (d) => ({ reason: String(d.creditBlockReason ?? '—') }),
   // KAN-810: a blocked contact's reason, named on the refusal (Contacts FR-21).
   service_order_contact_blocked: (d) => ({ reason: String(d.blockedReason ?? '—') }),

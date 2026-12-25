@@ -523,6 +523,22 @@ describe('ContractDetailPage — a pending contract can be completed (KAN-67)', 
     await waitFor(() => expect(screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })).toBeEnabled())
   })
 
+  it('a discount above the price is held, and Confirm names the figure instead of a save (KAN-1328)', async () => {
+    const user = userEvent.setup()
+    const backend = installFakeBackend([...baseRoutes(() => ({ ...PRICED, discountType: 'amount' }))])
+    renderPage()
+
+    const discount = await screen.findByRole('textbox', { name: i18n.t('offerWorkspace.pricing.discountValue') })
+    fireEvent.change(discount, { target: { value: '18000.01' } })
+    expect(await screen.findByText(i18n.t('common.notAbove', { limit: "CHF 18'000.00" }))).toBeInTheDocument()
+    const confirmButton = screen.getByRole('button', { name: i18n.t('contractDetail.actions.confirm') })
+    expect(confirmButton).toBeDisabled()
+    await user.hover(confirmButton.parentElement as HTMLElement)
+    expect(await screen.findByText(i18n.t('offerWorkspace.continueDisabled.heldFigure'))).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 700))
+    expect(backend.callsTo(/^\/sales\/contracts\/k1$/, 'PATCH')).toHaveLength(0)
+  })
+
   it('a trade-in save still on its way holds Confirm until it lands (KAN-289)', async () => {
     const user = userEvent.setup()
     let release: (value: unknown) => void = () => {}

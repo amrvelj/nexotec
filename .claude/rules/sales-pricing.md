@@ -18,9 +18,10 @@ paths:
   - "tests/architecture/test_no_vat_treatment_field.py"
   - "tests/architecture/test_net_line_only_where_ruled.py"
   - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx"
+  - "frontend/apps/dms/src/modules/sales/components/NegativeMarginNotice.tsx"
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.pricing*"
 ---
-<!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291, ADR-NEW-1327, ADR-NEW-1067. Moved out of sales.md by KAN-615 (2026-11-13)
+<!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291, ADR-NEW-1327, ADR-NEW-1067, ADR-NEW-1328. Moved out of sales.md by KAN-615 (2026-11-13)
 for the pricing and document files. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle-sales pricing and VAT (ADR-057, as limited by ADR-212)
@@ -54,8 +55,12 @@ for the pricing and document files. Last verified against main@e3ef324 (2026-12-
   taxation (Art. 24a) is out of v1. It is a purchase-side fact owned by Stock;
   Sales neither reads nor writes it, and it does not lower the margin's cost (KAN-1327).
 - **Pricing bounds:** `OfferUpdate` takes `ContractUpdate`'s bounds (no negatives;
-  `test_sales_offer_pricing_bounds.py`). **A discount never exceeds what it is taken off**
-  (`pricing.resolve_discount` caps it at its base; the typed value is stored as typed).
+  `test_sales_offer_pricing_bounds.py`).
+- **A discount never exceeds what it is taken off** (KAN-1328, ADR-NEW-1328): the total one the car and its accessories, a
+  line's its line. Written, a larger one is 422 `discount_exceeds_price` (`pricing.require_discount_within`; the field holds
+  it with the reason). One that stands is never refused: a price that falls later caps it (`resolve_discount`), the typed value kept.
+- **A negative margin is said, never blocked** (KAN-1328, D-A-18): `NegativeMarginNotice` on the price card and in the generate
+  dialog, in words without the figure, which stays behind the closed disclosure; nothing for a role without the margin.
 - **Sales rounds through `app/core/money.py`** (KAN-824, ADR-215; Anto, 2026-11-25, option A): a percent
   discount is exact, then `to_rappen` (half away from zero — a half Rappen rounds up); the printed VAT is
   `included_vat(gross, rate)`. Never a re-summed `payer_totals` total: the gross price stays as typed (ADR-057).

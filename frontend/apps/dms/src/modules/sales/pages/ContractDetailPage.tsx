@@ -98,6 +98,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
   const [pricingUnsaved, setPricingUnsaved] = useState(false)
   // KAN-943 — a leasing figure waiting out its debounce holds it too.
   const [leasingUnsaved, setLeasingUnsaved] = useState(false)
+  // KAN-1328 — a figure a field holds and will not save: nothing is being saved, so the reason
+  // names the figure instead.
+  const [pricingHeld, setPricingHeld] = useState(false)
+  const [leasingHeld, setLeasingHeld] = useState(false)
   const overlay = useOverlay()
   // KAN-928 — «Wieder öffnen» on a cancelled contract.
   const canWriteContracts = useCanWrite('sales_contracts')
@@ -151,6 +155,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
     // container offers the survivor.
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'contact_merged') {
       return t('offerWorkspace.contact.mergedRefused')
+    }
+    // KAN-1328: the field holds such a discount; this is a price that fell meanwhile.
+    if (err instanceof ApiError && err.details?.reason === 'discount_exceeds_price') {
+      return apiRefusalText(t, err, 'contractDetail.errors.editRefused.generic')
     }
     return t('contractDetail.errors.editRefused.generic')
   }
@@ -328,6 +336,8 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           ? t('apiRefusal.reasons.missing_address')
           : isEmpty
           ? t('contractDetail.actions.confirmDisabledReasonEmpty')
+          : pricingHeld || leasingHeld
+            ? t('offerWorkspace.continueDisabled.heldFigure')
           : isSaving
             ? t('contractDetail.actions.confirmDisabledReasonSaving')
             : undefined
@@ -564,10 +574,10 @@ export function ContractDetailContent({ contractId: id, embedded = false }: Cont
           {ownerSelect}
           <DealContactContainer ownerType="contract" deal={contract} patch={patchContract} onOpenContact={openContactOverlay} />
           <DealVehicleContainer {...containerProps} onOpenStockItem={openStockItemOverlay} />
-          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} />
+          <DealPricingContainer {...containerProps} onOpenStockItem={openStockItemOverlay} onUnsavedChange={setPricingUnsaved} onHeldChange={setPricingHeld} />
           <DealTradeInContainer {...containerProps} />
           {/* KAN-943 — the offer's leasing figures, edited here while pending. */}
-          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} />
+          <DealLeasingContainer deal={contract} patch={patchContract} onUnsavedChange={setLeasingUnsaved} onHeldChange={setLeasingHeld} />
         </Stack>
       )}
 

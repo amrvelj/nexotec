@@ -212,6 +212,7 @@
   },
   "notYetANumber": "Non è ancora un numero valido",
   "notNegative": "Non può essere negativo",
+  "notAbove": "Non può superare {{limit}}",
   "noMatches": "Nessun risultato",
   "typeToSearch": "Inserisca un termine di ricerca",
   "searchFailed": "La ricerca non è riuscita.",

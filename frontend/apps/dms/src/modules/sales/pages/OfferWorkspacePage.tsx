@@ -138,6 +138,10 @@ export function OfferWorkspaceContent({ offerId: id }: { offerId: string }) {
     if (err instanceof ApiError && err.status === 409 && err.details?.reason === 'contact_merged') {
       return t('offerWorkspace.contact.mergedRefused')
     }
+    // KAN-1328: the field holds such a discount; this is a price that fell meanwhile.
+    if (err instanceof ApiError && err.details?.reason === 'discount_exceeds_price') {
+      return apiRefusalText(t, err, 'offerWorkspace.errors.saveRefused.generic')
+    }
     return t('offerWorkspace.errors.saveRefused.generic')
   }
 

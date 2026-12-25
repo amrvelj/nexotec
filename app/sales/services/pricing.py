@@ -16,11 +16,12 @@ KAN-67 (ADR-083): one calculation for an offer and a pending contract —
 import datetime as dt
 from decimal import Decimal
 from fractions import Fraction
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.errors import NotFoundError
+from app.core.errors import NotFoundError, UnprocessableEntityError
 from app.core.money import to_rappen
 from app.inventory.public import get_stock_item_cost_basis, margin_amount
 from app.sales.models.contract import SalesContract
@@ -48,6 +49,41 @@ def resolve_discount(discount_type: str | None, discount_value: Decimal | None, 
     # no total turns negative — an amount kept from before a re-freeze made
     # the line cheaper, or a percentage over 100.
     return min(resolved, max(base_amount, Decimal(0)))
+
+
+def require_discount_within(
+    discount_type: str | None,
+    discount_value: Decimal | None,
+    base_amount: Decimal | None,
+    **details: Any,
+) -> None:
+    """Refuses a discount larger than what it is taken off (KAN-1328,
+    ADR-NEW-1328): a percentage over 100, an amount over `base_amount`. None
+    is a price not known yet, which bounds no amount. Called where the seller
+    writes the discount, never for a stored one: a price that falls later is
+    `resolve_discount`'s cap, so no deal is locked by it."""
+
+    if discount_type is None or discount_value is None:
+        return
+    if discount_type == "percent":
+        maximum, stated = Decimal(100), "100"
+    elif base_amount is None:
+        return
+    else:
+        maximum = max(base_amount, Decimal(0))
+        stated = f"{maximum:.2f}"
+    if discount_value <= maximum:
+        return
+    raise UnprocessableEntityError(
+        "The discount is larger than the price it is taken off.",
+        details={
+            "reason": "discount_exceeds_price",
+            "field": "discountValue",
+            "discountType": discount_type,
+            "maximum": stated,
+            **details,
+        },
+    )
 
 
 def _is_on_a_stock_car(deal: PricedDeal) -> bool:

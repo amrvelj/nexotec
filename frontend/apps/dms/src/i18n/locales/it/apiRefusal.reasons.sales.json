@@ -1,4 +1,5 @@
 {
+  "discount_exceeds_price": "Lo sconto supera il prezzo da cui viene dedotto. Può essere al massimo {{maximum}}.",
   "discount_suppressed_on_used_vehicle": "Su un veicolo d’occasione lo sconto per riga è soppresso per impostazione predefinita. Per concederlo comunque, indichi un motivo.",
   "legacy_sale": "Questo contratto è stato ripreso dal sistema precedente, che lo ha gestito: non può essere modificato qui.",
   "missing_containers": "L’offerta non è ancora completa. Manca: {{containers}}.",
