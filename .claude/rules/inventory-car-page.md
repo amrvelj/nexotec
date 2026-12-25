@@ -60,7 +60,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   a bought car's purchase card is as before. Rows «Bestellt bei» (linking to the contact), «Bestellt am»,
   «Liefertermin» (the Stock list's column name in every language; its week: `ui-formats.md`), «—» while empty; for
   `stock_acquisition` writers «Bestellung erfassen» while all three are empty, else «Bestellung ändern», opening
-  `OrderDialog` (the purchase dialog's picker and inline create, a business preset «Lieferant»; only what changed, an
+  `OrderDialog` (the purchase's picker and inline create, a business preset «Lieferant»; only what changed, an
   emptied field as null, `PATCH …/order` with If-Match; no date checks). «Kostenbasis und Marge gibt es, sobald …»
   only where `useMarginFiguresShown`. «Nicht eingekauft» then says the known order facts, leaving out the unknown, and
   «Wenn der Wagen kommt: …»; a car with no order keeps its line. «Einkauf erfassen» preselects the supplier
@@ -74,5 +74,19 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   draws the read's `priceLines` — the lines an offer itemises (`configuration_host.price_lines`) — the colours and the
   rims first, then the options, a credit «− CHF …», then «Listenpreis CHF … inkl. MWST»; a list in a card of the host's,
   not a second configuration card (`configurationHosts.test.ts`).
+- **«Einkauf erfassen» on the page (KAN-1265 PR 10, ADR-429; Anto, 24.12.2026, rulings v, w, x):** no dialog — the
+  open point, the row menu (here or from the Stock list) and the Details tab's purchase card open `CarPurchaseInPlace`
+  under the hero, in place of the open points, the price card (hidden, its draft kept) and the tabs; only where the menu
+  offers «Einkauf erfassen». The board's three parts as the kit's `ProcessParts`: «Konfiguration» and «Technische
+  Angaben» shown as «kommt bald» (the kit's `later` state: muted, focusable, `aria-disabled`, no action; PR 11, PR 12),
+  «Einkauf» with today's fields, requests and refusals (the VIN among them until «Konfiguration» takes it), its price
+  label the board's (`inventory-purchase.md`). The kit's process bar (a process page, `process-pages-use-the-process-bar`):
+  «Abbrechen» (asks «Eingaben verwerfen?» once something was typed, ADR-401; «Später weitermachen» with the draft, PR 13),
+  «Noch offen: VIN, Lieferant, Einkaufspreis.» in the board's words and order (red «Es fehlt noch: …» on an early press,
+  focusing the first field; «Alles da. Sie können den Einkauf buchen.»), «Einkauf buchen». A booking closes it; «Konfiguration
+  bearbeiten» beside a VIN refusal follows the row menu's rule, and the purchase stays under the configurator; so does a
+  header action run on the Details tab (kept mounted, hidden; the tab left open stays). Its title takes the focus on
+  opening; closing gives it back to the opener if still there, else «Preis ändern» or the selected tab. Hidden, not unmounted, under the present overlay; inside an
+  overlay layer its ✕ and Escape ask first too. Not yet: «INS WAGENBUCH», the done line, the odd price inline.
 - **Ruled, not built (ADR-380 (6), (8), (12)):** the rest of the one car page for every car (regrouped tabs,
   the price asked against a market value, which the stock read does not carry; KAN-1265's later PRs).

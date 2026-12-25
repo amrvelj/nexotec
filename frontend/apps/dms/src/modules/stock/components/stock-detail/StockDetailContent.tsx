@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, Loader } from '@mantine/core'
 import { Warehouse } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { DetailHeader, DetailTabs, typography, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
+import { DetailHeader, DetailTabs, typography, useOverlay, useSetBreadcrumb, type DetailTab } from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import { fetchEveryPage } from '../../../../api/fetchEveryPage'
 import { isRefused } from '../../../../shared/refusal'
@@ -18,9 +18,12 @@ import { CarBadges } from './CarBadges'
 import { CarOpenPoints } from './CarOpenPoints'
 import { CarPriceInPlace } from './CarPriceInPlace'
 import { CarHistory } from './CarHistory'
+import { CarPurchaseInPlace } from './CarPurchaseInPlace'
+import { useStockConfigurationEditor } from './useStockConfigurationEditor'
+import { isTradeInStockItem } from './tradeIn'
 import { ChangeConditionDialog } from './ChangeConditionDialog'
 import { VinCorrectionDialog } from './VinCorrectionDialog'
-import { buildStockRowMenu, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
+import { buildStockRowMenu, purchaseBooked, readStockOpenAction, type StockRowMenuItem } from '../stockRowMenu'
 import { EvaluationTab } from './EvaluationTab'
 import { PublishingTab } from './PublishingTab'
 import { WagenbuchTab } from './WagenbuchTab'
@@ -164,6 +167,26 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     if (priceCardOpen) setPriceFocusRequest((n) => n + 1)
     else setPriceCardOpen(true)
   }
+  // KAN-1265 PR 10 (ADR-380 (5)): «Einkauf erfassen» on the car's own page — the open point, the
+  // row menu (here or from the Stock list) and the Details tab all open it here, in place of the
+  // open points, the price card and the tabs; the hero stays. Only where the menu would offer it.
+  const [purchaseOpen, setPurchaseOpen] = useState(false)
+  const [purchaseOpener, setPurchaseOpener] = useState<Element | null>(null)
+  const openPurchase = () => {
+    const item = itemQuery.data
+    if (!item || !canBookPurchase || purchaseBooked(item) || item.leftStockAt != null) return
+    if (!purchaseOpen) setPurchaseOpener(document.activeElement)
+    setPurchaseOpen(true)
+  }
+  // A car bought or gone from stock meanwhile (another session) closes the purchase for good: a later
+  // storno does not bring it back unasked.
+  const purchaseGone = itemQuery.data != null && (purchaseBooked(itemQuery.data) || itemQuery.data.leftStockAt != null)
+  useEffect(() => {
+    if (purchaseGone) setPurchaseOpen(false)
+  }, [purchaseGone])
+  const overlay = useOverlay()
+  // KAN-510: beside the purchase's VIN refusal, the car's configuration opens for its correction.
+  const editConfiguration = useStockConfigurationEditor(itemQuery.data, canCorrectVin)
 
   // KAN-307 — "Offerte erstellen": a bare offer, then the same PATCH the
   // workspace's stock picker sends. A retry after a failed POST replays the
@@ -246,7 +269,8 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
   }
 
   const onDetails = (action: DetailsTabAction) => () => {
-    setActiveTab(DEFAULT_TAB)
+    // While purchasing the Details tab is mounted anyway (hidden): the tab left open stays.
+    if (!purchaseOpen) setActiveTab(DEFAULT_TAB)
     setDetailsAction(action)
   }
 
@@ -259,7 +283,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
     {
       createContract: () => void createContractForCar(),
       createOffer: () => void createOfferForCar(),
-      recordPurchase: onDetails('recordPurchase'),
+      recordPurchase: openPurchase,
       stornoPurchase: onDetails('stornoPurchase'),
       changeCondition: () => setConditionOpen(true),
       attachConfiguration: onDetails('attachConfiguration'),
@@ -350,6 +374,11 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
   const item = itemQuery.data
   const leftStockDate = item.leftStockAt ? formatDate(item.leftStockAt, locale) : null
+  // A car bought meanwhile (or one that left stock) shows no purchase to make.
+  const purchasing = purchaseOpen && canBookPurchase && !purchaseBooked(item) && item.leftStockAt == null
+  // KAN-510: «Konfiguration bearbeiten» where the row menu offers it (not on a car a contract reserves).
+  const editStep = rowMenu.offered.editConfiguration
+  const mayEditConfiguration = editStep != null && !editStep.disabled
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -382,13 +411,38 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
 
       {/* KAN-1265: the drawn top — photo, key facts and sale price box — always visible
           above the tabs, under the header (name, S-number, badges, its actions: ADR-061). */}
-      <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems ? openPriceCard : undefined} />
+      <CarHero item={item} locale={locale} onChangePrice={canWriteStockItems && !purchasing ? openPriceCard : undefined} />
+
+      {/* KAN-1265 PR 10: the purchase in place, under the hero. Hidden, not unmounted, while
+          presenting: what was typed survives the customer's view. */}
+      {purchasing && (
+        <div hidden={presenting}>
+          <CarPurchaseInPlace
+            onClose={() => setPurchaseOpen(false)}
+            closeOverlay={embedded ? overlay.pop : undefined}
+            opener={purchaseOpener}
+            // KAN-146: a stornoed car is back in pipeline with its VIN and is
+            // bought again under it — the purchase asks for none.
+            requiresVin={item.lifecycleStatus === 'pipeline' && item.vin == null}
+            configurationId={item.configurationId ?? null}
+            tradeInVin={item.tradeInVin ?? null}
+            // KAN-1265 PR 9a-2: the order's supplier, unless the car is a trade-in, whose contact wins.
+            preselectedSupplierId={item.tradeInContactId ?? item.orderedFromContactId ?? null}
+            preselectedFromTradeIn={item.tradeInContactId != null}
+            onEditConfiguration={mayEditConfiguration ? editConfiguration : undefined}
+            listPrice={item.listPrice ?? null}
+            used={item.condition === 'used'}
+            tradeIn={isTradeInStockItem(item)}
+            onSubmit={recordPurchase}
+          />
+        </div>
+      )}
 
       {/* KAN-1265 PR 3: the sale price set in place, between the top and the open points, for a
           role that may write the stock item; never in present mode (its own screen over the page). */}
       {/* Hidden, not unmounted, while presenting: a half-typed amount survives the customer's view. */}
       {priceCardOpen && canWriteStockItems && (
-        <div hidden={presenting}>
+        <div hidden={presenting || purchasing}>
           <CarPriceInPlace
             item={item}
             onSave={saveField}
@@ -406,47 +460,53 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           deal being created (offer or contract) is that request in flight, as the row menu's
           `creatingDeal` makes both deal actions wait (one car, one deal at a time). Inside the offer workspace (`embedded`)
           no «Offerte erstellen»: it would leave it (ADR-059). */}
-      <CarOpenPoints
-        item={item}
-        locale={locale}
-        recordPurchase={purchaseStep && !purchaseStep.disabled ? { label: purchaseStep.label, onClick: purchaseStep.onClick } : undefined}
-        onSetPrice={canWriteStockItems ? openPriceCard : undefined}
-        editing={priceCardOpen && canWriteStockItems && !presenting}
-        onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
-        onOpenPublishing={() => setActiveTab('publishing')}
-        canPublish={canPublish}
-        onReload={reload}
-        createOffer={
-          !embedded && salesEntitled && rowMenu.alternative
-            ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating !== null }
-            : undefined
-        }
-      />
-
-      <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />
-
-      {activeTab === 'details' && (
-        <DetailsTab
+      {!purchasing && (
+        <CarOpenPoints
           item={item}
           locale={locale}
-          onSaveField={saveField}
+          recordPurchase={purchaseStep && !purchaseStep.disabled ? { label: purchaseStep.label, onClick: purchaseStep.onClick } : undefined}
+          onSetPrice={canWriteStockItems ? openPriceCard : undefined}
+          editing={priceCardOpen && canWriteStockItems && !presenting}
+          onAddPhotos={canPublish ? () => setActiveTab('publishing') : undefined}
+          onOpenPublishing={() => setActiveTab('publishing')}
+          canPublish={canPublish}
           onReload={reload}
-          canEditStockItem={canWriteStockItems}
-          canRecordPurchase={canBookPurchase}
-          marginFiguresShown={marginFiguresShown}
-          canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
-          canEditConfiguration={canWriteConfigurations}
-          canCorrectVin={canCorrectVin}
-          canReloadCatalogueDetails={canReloadCatalogueDetails}
-          onRecordPurchase={recordPurchase}
-          onPurchaseStornoed={purchaseStornoed}
-          requestedAction={detailsAction}
-          onRequestedActionHandled={() => setDetailsAction(null)}
+          createOffer={
+            !embedded && salesEntitled && rowMenu.alternative
+              ? { label: rowMenu.alternative.label, onClick: rowMenu.alternative.onClick, loading: creating !== null }
+              : undefined
+          }
         />
+      )}
+
+      {!purchasing && <DetailTabs tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} />}
+
+      {/* Hidden, not unmounted, while purchasing: a header action that runs on this tab («Konfiguration
+          bearbeiten», «Konfiguration zuordnen») runs at the click, over the purchase, never later, whichever tab was open. */}
+      {(activeTab === 'details' || purchasing) && (
+        <div hidden={purchasing}>
+          <DetailsTab
+            item={item}
+            locale={locale}
+            onSaveField={saveField}
+            onReload={reload}
+            canEditStockItem={canWriteStockItems}
+            canRecordPurchase={canBookPurchase}
+            marginFiguresShown={marginFiguresShown}
+            canAttachConfiguration={canWriteStockItems && canWriteConfigurations}
+            canEditConfiguration={canWriteConfigurations}
+            canCorrectVin={canCorrectVin}
+            canReloadCatalogueDetails={canReloadCatalogueDetails}
+            onStartPurchase={openPurchase}
+            onPurchaseStornoed={purchaseStornoed}
+            requestedAction={detailsAction}
+            onRequestedActionHandled={() => setDetailsAction(null)}
+          />
+        </div>
       )}
       {/* KAN-1265 PR 7: the «Verlauf», the Details tab's last block — also for a car that left stock,
           never under the present overlay. */}
-      {activeTab === 'details' && !presenting && <CarHistory stockItemId={item.id} locale={locale} />}
+      {activeTab === 'details' && !presenting && !purchasing && <CarHistory stockItemId={item.id} locale={locale} />}
       <ChangeConditionDialog
         opened={conditionOpen}
         onClose={() => setConditionOpen(false)}
@@ -457,7 +517,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           configuration and the vehicle-mdm record the correction rewrote. */}
       <VinCorrectionDialog opened={vinCorrectionOpen} onClose={() => setVinCorrectionOpen(false)} item={item} />
       {presenting && <StockPresentMode item={item} locale={locale} onExit={() => setPresenting(false)} />}
-      {activeTab === 'publishing' && (
+      {activeTab === 'publishing' && !purchasing && (
         <PublishingTab
           stockItemId={item.id}
           locale={locale}
@@ -466,7 +526,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           identityAction={rowMenu.offered.attachConfiguration ?? rowMenu.offered.editConfiguration}
         />
       )}
-      {activeTab === 'wagenbuch' && (
+      {activeTab === 'wagenbuch' && !purchasing && (
         <WagenbuchTab
           entries={ledgerEntries}
           locale={locale}
@@ -475,7 +535,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           canRecordCost={canBookPurchase}
         />
       )}
-      {activeTab === 'evaluation' && (
+      {activeTab === 'evaluation' && !purchasing && (
         <EvaluationTab
           stockItemId={item.id}
           locale={locale}
@@ -484,7 +544,7 @@ export function StockDetailContent({ stockItemId: id, embedded = false }: StockD
           firstRegistrationDate={item.firstRegistrationDate}
         />
       )}
-      {activeTab === 'offersContracts' && salesEntitled && (
+      {activeTab === 'offersContracts' && salesEntitled && !purchasing && (
         <OffersContractsTab
           offers={offersQuery.data?.items ?? []}
           contracts={contractsQuery.data?.items ?? []}

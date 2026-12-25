@@ -2,7 +2,7 @@ import { radius, slate, type EditorRenderProps } from '@nexotec/ui-kit'
 
 /**
  * The editor an inline date field opens: the same date field the configurator,
- * the purchase dialog and the contact's dates use (the browser's date input,
+ * the car page's purchase and the contact's dates use (the browser's date input,
  * which takes the date as the user's locale writes it and hands back
  * `YYYY-MM-DD`). KAN-1314: the vehicle page's «Erstinverkehrsetzung» opened a
  * plain text box that refused «15.03.2021».

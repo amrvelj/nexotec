@@ -53,7 +53,7 @@ function renderTab(item: StockItemRead) {
     },
   ])
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={async () => {}} onReload={() => {}} onRecordPurchase={async () => {}} />,
+    <DetailsTab item={item} locale="de-CH" onSaveField={async () => {}} onReload={() => {}} />,
   )
   return backend
 }

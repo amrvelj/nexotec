@@ -17,7 +17,7 @@ paths:
   - "tests/cross_context/test_kan723_*.py"
   - "tests/inventory/test_kan729_*.py"
   - "tests/vehicle/test_kan730_*.py"
-  - "frontend/apps/dms/src/modules/stock/components/stock-detail/RecordPurchaseDialog*"
+  - "frontend/apps/dms/src/modules/stock/components/stock-detail/CarPurchaseInPlace*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/VinCorrectionDialog*"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/useStockConfigurationEditor.tsx"
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/StockConfiguratorContent.tsx"
@@ -119,7 +119,7 @@ Last verified against main@e3ef324 (2026-12-21). -->
   migration `2001f0c37ef5`) — never as `vin`, which stays empty until the booking (ADR-045), is unique among
   live items and binds the booking — normalised, and only a VIN or chassis number (KAN-746; a
   confirmation without the key and an item created before keep none and are bought as before).
-- The item's read exposes it (`tradeInVin`; not in the group projection). `RecordPurchaseDialog` prefills it
+- The item's read exposes it (`tradeInVin`; not in the group projection). The car page's purchase (`CarPurchaseInPlace`) prefills it
   when the configuration carries no VIN; the booking still needs `vin` sent, and another is 422
   `trade_in_vin_differs` (`field: vin`), before vehicle-mdm or the item is touched. **A configuration's VIN
   decides alone** when there is one (`configuration_vin_differs`): it is where a wrong VIN is corrected, the

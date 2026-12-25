@@ -61,6 +61,8 @@
     ["src/stockOptions.ts", "src/modules/stock/stockOptions.ts"],
     ["src/pages/VehicleDetailPage.vinInStock.render.test.tsx", "src/pages/VehicleDetailPage.vinHeldAsInventory.render.test.tsx"],
     ["src/components/deal-workspace/StockNumberLink.tsx", "src/components/deal-workspace/InventoryNumberLink.tsx"],
-    ["src/pages/dealStockNumber.render.test.tsx", "src/pages/dealInventoryNumber.render.test.tsx"]
+    ["src/pages/dealStockNumber.render.test.tsx", "src/pages/dealInventoryNumber.render.test.tsx"],
+    ["src/modules/stock/components/stock-detail/RecordPurchaseDialog.tsx", "src/modules/stock/components/stock-detail/CarPurchaseInPlace.tsx"],
+    ["src/modules/stock/components/stock-detail/RecordPurchaseDialog.render.test.tsx", "src/modules/stock/components/stock-detail/CarPurchaseInPlace.render.test.tsx"]
   ]
 }

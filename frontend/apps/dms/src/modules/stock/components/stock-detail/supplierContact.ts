@@ -1,6 +1,6 @@
 import type { ContactRead, ContactRole } from '../../../../api/types'
 
-/** KAN-465: a contact's name as the purchase dialog and the stock read show
+/** KAN-465: a contact's name as the car page's purchase and the stock read show
  * it — the company, else first and last name, else the number (the server's
  * `contact_display_name`, KAN-140). */
 export function supplierLabel(contact: Pick<ContactRead, 'companyName' | 'firstName' | 'lastName' | 'contactNumber'>): string {

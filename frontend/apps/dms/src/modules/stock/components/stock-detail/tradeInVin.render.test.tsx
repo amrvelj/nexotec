@@ -7,9 +7,8 @@ import { ApiError } from '../../../../api/client'
 import { renderWithProviders } from '../../../../test/renderWithProviders'
 import { installFakeBackend } from '../../../../test/fakeBackend'
 import { CODED_REFERENCE_ROUTES, PICKED_CODED_VALUES, configurationRead } from '../../../vehicle/test/configuratorFixtures'
-import type { ConfigurationRead, StockItemRead } from '../../../../api/types'
-import { DetailsTab } from './DetailsTab'
-import { RecordPurchaseDialog } from './RecordPurchaseDialog'
+import type { ConfigurationRead } from '../../../../api/types'
+import { CarPurchaseInPlace } from './CarPurchaseInPlace'
 import { pickSupplier, supplierSearchRoute } from '../../../../test/purchaseSupplier'
 
 // KAN-536 (Anto, 2026-11-12, option A) — a trade-in's pipeline item keeps the
@@ -26,20 +25,6 @@ afterEach(async () => {
 const CONTRACT_VIN = 'WVWZZZ1KZAW536001'
 const OTHER_VIN = 'WVWZZZ1KZAW536002'
 const CONFIGURED_VIN = 'WVWZZZ1KZAW536003'
-const NOW = '2026-11-12T09:00:00Z'
-
-const TRADE_IN_ITEM: StockItemRead = {
-  id: 's1', stockNumber: 'S-000536', vehicleLabel: 'Seat Leon', vin: null, vehicleId: null,
-  condition: 'used', conditionChangeTargets: [], lifecycleStatus: 'pipeline', reservationState: 'none', ageingBucket: 'green',
-  odometerKm: null, listPrice: null, effectivePrice: null, basePrice: null, bodyStyle: null,
-  exteriorColour: null, firstRegistrationDate: null, inStockAt: null, leftStockAt: null, notForListingAt: null, notForListingBy: null, notForListingByLabel: null, isInvoiceable: false,
-  locationId: null, locationLabel: null, notionalInputTaxAmount: null, notionalInputTaxApplicable: null,
-  notionalInputTaxOverridden: false, notionalInputTaxRate: null, orderDate: null, expectedDelivery: null,
-  pipelineRef: 'contract:k-1:trade_in', purchaseDate: null, purchaseInvoiceRef: null, purchasePrice: null,
-  supplierIsVatRegistered: null, supplierContactId: null, supplierLabel: null, tradeInContactId: null, valuationRefAmount: null, valuationRefId: null,
-  valuationRefSource: null, valuationRefValuedAt: null, createdAt: NOW, updatedAt: NOW, version: 1,
-  configurationId: null, tradeInVin: CONTRACT_VIN,
-}
 
 const RECORDED: Partial<ConfigurationRead> = {
   source: 'manual', mode: 'record', catalogueVariantId: null, catalogueVariantLabel: null, ...PICKED_CODED_VALUES,
@@ -48,7 +33,7 @@ const RECORDED: Partial<ConfigurationRead> = {
 const vinField = () =>
   screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.vin')) }) as HTMLInputElement
 const field = (key: string) => screen.getByRole('textbox', { name: (n) => n.startsWith(i18n.t(key)) })
-const submit = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+const submit = () => screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
 
 function configurationBackend(configuration: ConfigurationRead) {
   return installFakeBackend([
@@ -59,20 +44,20 @@ function configurationBackend(configuration: ConfigurationRead) {
   ])
 }
 
-describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536)', () => {
+describe('CarPurchaseInPlace — the VIN a trade-in\'s contract holds (KAN-536)', () => {
   it('prefills it, reading no configuration, and sends it', async () => {
     const user = userEvent.setup()
     const backend = installFakeBackend([supplierSearchRoute()])
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={onSubmit} />,
+      <CarPurchaseInPlace requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={onSubmit} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONTRACT_VIN))
     expect(backend.callsTo(/^\/configurations\//, 'GET')).toHaveLength(0)
 
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(submit())
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
     expect(onSubmit.mock.calls[0][0]).toMatchObject({ vin: CONTRACT_VIN })
@@ -80,7 +65,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
 
   it('leaves the field empty for an item that keeps none (created before KAN-536)', () => {
     installFakeBackend([supplierSearchRoute()])
-    renderWithProviders(<RecordPurchaseDialog opened requiresVin tradeInVin={null} onClose={() => {}} onSubmit={async () => {}} />)
+    renderWithProviders(<CarPurchaseInPlace requiresVin tradeInVin={null} onClose={() => {}} onSubmit={async () => {}} />)
 
     expect(vinField().value).toBe('')
   })
@@ -88,7 +73,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
   it('prefills it when the configuration carries no VIN', async () => {
     const backend = configurationBackend(configurationRead({ ...RECORDED, vin: null }))
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(backend.callsTo(/^\/configurations\/cfg-1$/, 'GET')).toHaveLength(1))
@@ -98,7 +83,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
   it('lets the configuration\'s VIN decide when it carries one', async () => {
     configurationBackend(configurationRead({ ...RECORDED, vin: CONFIGURED_VIN }))
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
+      <CarPurchaseInPlace requiresVin configurationId="cfg-1" tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={async () => {}} />,
     )
 
     await waitFor(() => expect(vinField().value).toBe(CONFIGURED_VIN))
@@ -113,8 +98,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
     })
     const onClose = vi.fn()
     renderWithProviders(
-      <RecordPurchaseDialog
-        opened
+      <CarPurchaseInPlace
         requiresVin
         tradeInVin={CONTRACT_VIN}
         onClose={onClose}
@@ -127,7 +111,7 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
     await user.clear(vinField())
     await user.type(vinField(), OTHER_VIN)
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(submit())
 
     const alert = await screen.findByRole('alert')
@@ -145,45 +129,15 @@ describe('RecordPurchaseDialog — the VIN a trade-in\'s contract holds (KAN-536
     const user = userEvent.setup()
     const refused = new ApiError(422, 'unprocessable_entity', 'refused', { field: 'vin', reason: 'trade_in_vin_differs' })
     renderWithProviders(
-      <RecordPurchaseDialog opened requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
+      <CarPurchaseInPlace requiresVin tradeInVin={CONTRACT_VIN} onClose={() => {}} onSubmit={() => Promise.reject(refused)} />,
     )
 
     await pickSupplier()
-    await user.type(field('stockDetail.purchase.fields.purchasePriceFromOtherSeller'), '8000')
+    await user.type(field('stockDetail.purchase.fields.purchasePrice'), '8000')
     await user.click(submit())
 
     const text = i18n.t('apiRefusal.reasons.trade_in_vin_differs')
     expect(text).not.toBe(i18n.getFixedT('de')('apiRefusal.reasons.trade_in_vin_differs'))
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
-  })
-})
-
-describe('Stock detail — «Einkauf erfassen» on a trade-in\'s pipeline item (KAN-536)', () => {
-  const renderDetails = (item: StockItemRead) =>
-    renderWithProviders(
-      <DetailsTab
-        item={item}
-        locale="de-CH"
-        onSaveField={vi.fn()}
-        onReload={vi.fn()}
-        canRecordPurchase
-        requestedAction="recordPurchase"
-        onRecordPurchase={vi.fn()}
-      />,
-    )
-
-  it('opens the dialog with the contract\'s VIN', async () => {
-    installFakeBackend([supplierSearchRoute(), { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) }])
-    renderDetails(TRADE_IN_ITEM)
-
-    await waitFor(() => expect(vinField().value).toBe(CONTRACT_VIN))
-  })
-
-  it('asks for no VIN once the car carries its own (a stornoed purchase)', async () => {
-    installFakeBackend([supplierSearchRoute(), { method: 'GET', match: /\/reference-data\//, handler: () => ({ items: [], nextCursor: null }) }])
-    renderDetails({ ...TRADE_IN_ITEM, vin: OTHER_VIN, vehicleId: 'v-1' })
-
-    await screen.findByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
-    expect(screen.queryByRole('textbox', { name: (n) => n.startsWith(i18n.t('stockDetail.purchase.fields.vin')) })).toBeNull()
   })
 })

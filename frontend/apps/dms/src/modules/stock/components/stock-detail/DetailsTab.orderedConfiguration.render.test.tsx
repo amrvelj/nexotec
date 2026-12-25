@@ -52,7 +52,7 @@ function renderTab(item: StockItemRead, configuration: ConfigurationRead = PAID)
     { method: 'GET', match: /^\/configurations\/cfg-1$/, handler: () => configuration },
   ])
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canRecordPurchase marginFiguresShown />,
+    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canRecordPurchase marginFiguresShown />,
   )
 }
 

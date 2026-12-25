@@ -17,8 +17,8 @@ import { AttachConfigurationButton } from './AttachConfigurationButton'
 import { useAttachConfiguration } from './useAttachConfiguration'
 import { PurchaseStornoDialog } from './PurchaseStornoDialog'
 import { Link } from 'react-router-dom'
-import { RecordPurchaseDialog } from './RecordPurchaseDialog'
 import { useStockConfigurationEditor } from './useStockConfigurationEditor'
+import { purchasePriceLabelKey } from './purchasePriceLabel'
 import { usePriceConfirmation } from './usePriceConfirmation'
 import { priceReference, type PriceReferenceKind } from '../../pricePlausibility'
 import type { ConfigurationRead, StockItemRead, VehicleMdmDetailRead } from '../../../../api/types'
@@ -29,7 +29,7 @@ import { purchaseBooked } from '../stockRowMenu'
 import { OrderDialog } from './OrderDialog'
 import { orderKnown, useCarOrder } from './useCarOrder'
 
-export type DetailsTabAction = 'recordPurchase' | 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
+export type DetailsTabAction = 'stornoPurchase' | 'attachConfiguration' | 'editConfiguration'
 
 interface DetailsTabProps {
   item: StockItemRead
@@ -52,8 +52,7 @@ interface DetailsTabProps {
    * missing. */
   canAttachConfiguration?: boolean
   /** KAN-510: whether the user's role may write configurations
-   * (`configurations`) — «Konfiguration bearbeiten» on the card and beside
-   * the purchase dialog's VIN refusal. Hidden when not. */
+   * (`configurations`) — «Konfiguration bearbeiten» on the card. Hidden when not. */
   canEditConfiguration?: boolean
   /** KAN-557: whether the user may «VIN korrigieren» (`stock_vin_correction`,
    * the dealer manager). On a car with a vehicle-mdm record the configurator
@@ -74,15 +73,8 @@ interface DetailsTabProps {
    * dropped, as the menu would never offer it. */
   requestedAction?: DetailsTabAction | null
   onRequestedActionHandled?: () => void
-  onRecordPurchase: (data: {
-    supplierContactId: string
-    supplierIsVatRegistered: boolean
-    purchasePrice: string
-    purchaseDate: string
-    purchaseInvoiceRef?: string
-    vin?: string
-    additionalCosts?: string
-  }) => Promise<void>
+  /** KAN-1265 PR 10: «Einkauf erfassen» — the car page shows the purchase in place of its tabs. */
+  onStartPurchase?: () => void
 }
 
 /** KAN-920: a price edit stopped on screen — its sentence is said at the field. */
@@ -121,7 +113,7 @@ export function DetailsTab({
   onPurchaseStornoed,
   requestedAction = null,
   onRequestedActionHandled,
-  onRecordPurchase,
+  onStartPurchase,
 }: DetailsTabProps) {
   const { t } = useTranslation()
   const { describeError: describeRefusal, reloadLabel } = useInlineEditRefusal()
@@ -147,7 +139,6 @@ export function DetailsTab({
     }
     await onSaveField({ [field]: raw || null })
   }
-  const [purchaseDialogOpen, setPurchaseDialogOpen] = useState(false)
   const [stornoDialogOpen, setStornoDialogOpen] = useState(false)
   const [orderDialogOpen, setOrderDialogOpen] = useState(false)
   const saveOrder = useCarOrder(item)
@@ -176,9 +167,7 @@ export function DetailsTab({
     onRequestedActionHandled?.()
     const booked = purchaseBooked(item)
     const onStockNow = item.leftStockAt == null
-    if (requestedAction === 'recordPurchase' && canRecordPurchase && !booked && onStockNow) {
-      setPurchaseDialogOpen(true)
-    } else if (requestedAction === 'stornoPurchase' && canRecordPurchase && onPurchaseStornoed && booked && onStockNow) {
+    if (requestedAction === 'stornoPurchase' && canRecordPurchase && onPurchaseStornoed && booked && onStockNow) {
       setStornoDialogOpen(true)
     } else if (requestedAction === 'attachConfiguration' && canAttachConfiguration && !item.configurationId) {
       attachConfiguration()
@@ -198,14 +187,6 @@ export function DetailsTab({
     // Runs once per request; the handlers are recreated on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestedAction])
-
-  // KAN-510 — from the purchase dialog's VIN refusal: the dialog steps aside
-  // (a modal would hold the focus the configurator needs) and comes back,
-  // with what was entered and the corrected VIN, when the configurator closes.
-  const editConfigurationFromPurchase = (configuration: ConfigurationRead) => {
-    setPurchaseDialogOpen(false)
-    editConfiguration(configuration, () => setPurchaseDialogOpen(true))
-  }
 
   // KAN-1065 — a pipeline item's first registration and km come from its
   // configuration or a trade-in's valuation (one reading with the car page's
@@ -502,8 +483,8 @@ export function DetailsTab({
       <ProgressiveDisclosure label={t('stockDetail.purchase.title')}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {!purchaseBooked(item) ? (
-            canRecordPurchase ? (
-              <Button variant="default" onClick={() => setPurchaseDialogOpen(true)} style={{ alignSelf: 'flex-start' }}>
+            canRecordPurchase && onStartPurchase ? (
+              <Button variant="default" onClick={onStartPurchase} style={{ alignSelf: 'flex-start' }}>
                 {t('stockDetail.purchase.recordButton')}
               </Button>
             ) : (
@@ -521,14 +502,15 @@ export function DetailsTab({
                   (item.supplierLabel ?? '—')
                 )}
               </KeyValueRow>
-              {/* KAN-1261: the booked price says which number it is — without VAT from a VAT supplier. */}
+              {/* KAN-1261: the booked price says which number it is — without VAT from a VAT
+                  supplier — in the words the purchase used (KAN-1265 PR 10, ruling v). */}
               <KeyValueRow
                 label={t(
-                  item.supplierIsVatRegistered === true
-                    ? 'stockDetail.purchase.fields.purchasePriceFromVatSupplier'
-                    : item.supplierIsVatRegistered === false
-                      ? 'stockDetail.purchase.fields.purchasePriceFromOtherSeller'
-                      : 'stockDetail.purchase.fields.purchasePrice',
+                  purchasePriceLabelKey({
+                    vat: item.supplierIsVatRegistered ?? null,
+                    used: item.condition === 'used',
+                    tradeIn: isTradeIn,
+                  }),
                 )}
               >
                 {/* KAN-872 PR-3: «—» when the reader reads Bestand «ohne Preise». */}
@@ -587,21 +569,6 @@ export function DetailsTab({
       {ordered && canRecordPurchase && (
         <OrderDialog opened={orderDialogOpen} onClose={() => setOrderDialogOpen(false)} order={item} onSave={saveOrder} />
       )}
-      <RecordPurchaseDialog
-        opened={purchaseDialogOpen}
-        onClose={() => setPurchaseDialogOpen(false)}
-        // KAN-146: a stornoed car is back in pipeline with its VIN and is
-        // bought again under it — the dialog asks for none.
-        requiresVin={item.lifecycleStatus === 'pipeline' && item.vin == null}
-        configurationId={item.configurationId ?? null}
-        tradeInVin={item.tradeInVin ?? null}
-        // KAN-1265 PR 9a-2: the order's supplier, unless the car is a trade-in, whose contact wins.
-        preselectedSupplierId={item.tradeInContactId ?? item.orderedFromContactId ?? null}
-        preselectedFromTradeIn={item.tradeInContactId != null}
-        onEditConfiguration={mayEditConfiguration ? editConfigurationFromPurchase : undefined}
-        listPrice={item.listPrice ?? null}
-        onSubmit={onRecordPurchase}
-      />
       {priceConfirmation.dialog}
     </div>
   )

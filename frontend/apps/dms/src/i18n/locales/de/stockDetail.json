@@ -65,20 +65,21 @@
   "purchase": {
     "title": "Einkauf",
     "recordButton": "Einkauf erfassen",
-    "dialogTitle": "Einkauf erfassen",
-    "submit": "Erfassen",
     "fields": {
       "supplierName": "Lieferant",
       "supplierIsVatRegistered": "Lieferant ist MWST-pflichtig",
       "purchasePrice": "Einkaufspreis",
-      "purchasePriceFromVatSupplier": "Einkaufspreis ohne MWST",
-      "purchasePriceFromOtherSeller": "Einkaufspreis (bezahlt)",
       "purchaseDate": "Einkaufsdatum",
       "purchaseInvoiceRef": "Rechnungsreferenz",
       "vin": "VIN",
       "vinHint": "Ein Fahrzeug in der Pipeline wird mit seiner VIN eingekauft und kommt damit an Lager.",
       "additionalCosts": "Nebenkosten",
-      "additionalCostsHint": "Zoll, Transport und weitere Kosten für den Erwerb des Fahrzeugs. Sie werden im Wagenbuch als «Landed Cost» gebucht und zählen zum Einstand für die Marge."
+      "additionalCostsHint": "Zoll, Transport und weitere Kosten für den Erwerb des Fahrzeugs. Sie werden im Wagenbuch als «Landed Cost» gebucht und zählen zum Einstand für die Marge.",
+      "purchasePriceFromVatSeller": "Einkaufspreis exkl. MWST",
+      "purchasePriceOnInvoiceFromVatSeller": "Einkaufspreis laut Rechnung, ohne MWST",
+      "purchasePriceFromNonVatSeller": "Einkaufspreis (Verkäufer ohne MWST)",
+      "tradeInPriceFromVatSeller": "Eintauschpreis exkl. MWST",
+      "tradeInPrice": "Eintauschpreis"
     },
     "supplier": {
       "search": "Kontakt suchen",
@@ -122,12 +123,40 @@
     "missing": {
       "supplier": "Wählen Sie einen Lieferanten.",
       "purchasePrice": "Geben Sie den Einkaufspreis ein.",
-      "vin": "Geben Sie die VIN ein."
+      "vin": "Geben Sie die VIN ein.",
+      "purchaseDate": "Geben Sie das Einkaufsdatum ein."
     },
     "invalid": {
       "vin": "Keine gültige VIN: 17 Zeichen, nur Buchstaben und Ziffern, ohne I, O und Q. Ein Fahrzeug mit erster Inverkehrsetzung vor 1981 wird mit seiner Fahrgestellnummer über die Konfiguration eingekauft.",
       "purchasePrice": "Der Einkaufspreis muss über CHF 0 liegen.",
       "additionalCosts": "Die Nebenkosten dürfen nicht unter CHF 0 liegen."
+    },
+    "inPlace": {
+      "title": "Einkauf erfassen",
+      "partsHint": "· drei Teile, in beliebiger Reihenfolge",
+      "partsLabel": "Teile des Einkaufs, in beliebiger Reihenfolge",
+      "part": {
+        "configuration": "Konfiguration",
+        "technical": "Technische Angaben",
+        "purchase": "Einkauf",
+        "later": "kommt bald",
+        "open": "offen",
+        "done": "erledigt",
+        "purchaseOpen": "Lieferant, Preis, Datum"
+      },
+      "book": "Einkauf buchen",
+      "stillOpen": "Noch offen: {{fields}}.",
+      "missing": "Es fehlt noch: {{fields}}.",
+      "ready": "Alles da. Sie können den Einkauf buchen.",
+      "open": {
+        "vin": "VIN",
+        "vinInvalid": "gültige VIN",
+        "supplier": "Lieferant",
+        "purchasePrice": "Einkaufspreis",
+        "purchasePriceInvalid": "Einkaufspreis als Betrag über null",
+        "additionalCosts": "Nebenkosten als Betrag",
+        "purchaseDate": "Einkaufsdatum"
+      }
     }
   },
   "orderedConfiguration": {

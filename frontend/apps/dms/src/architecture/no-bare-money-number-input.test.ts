@@ -144,8 +144,9 @@ describe('a CHF amount is never typed into a bare NumberInput (KAN-168)', () => 
         'modules/stock/components/stock-detail/DetailsTab.tsx',
         // KAN-1265 PR 3: the car page's sale price, set in place.
         'modules/stock/components/stock-detail/CarPriceInPlace.tsx',
+        // KAN-1265 PR 10: «Einkauf erfassen» on the car page (the purchase dialog's fields, moved).
+        'modules/stock/components/stock-detail/CarPurchaseInPlace.tsx',
         'modules/stock/components/stock-detail/RecordCostDialog.tsx',
-        'modules/stock/components/stock-detail/RecordPurchaseDialog.tsx',
         'modules/valuation/components/ValuationCreateDialog.tsx',
         // KAN-943: the leasing down payment, moved out of OfferWorkspacePage to serve the contract too.
         'modules/sales/components/deal-workspace/DealLeasingContainer.tsx',

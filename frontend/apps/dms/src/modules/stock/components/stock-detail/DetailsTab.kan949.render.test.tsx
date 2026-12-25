@@ -44,7 +44,7 @@ const ROUTES: FakeRoute[] = [
 
 function renderTab(item: StockItemRead = ITEM) {
   renderWithProviders(
-    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} canReloadCatalogueDetails />,
+    <DetailsTab item={item} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} canReloadCatalogueDetails />,
   )
 }
 

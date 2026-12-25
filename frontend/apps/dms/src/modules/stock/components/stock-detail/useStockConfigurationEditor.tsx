@@ -11,7 +11,7 @@ import { StockConfiguratorContent } from './StockConfiguratorContent'
  * switch), as the offer reopens its configuration — `existing`, phase 2.
  * Stock writes nothing of the configuration: its PATCH is the only write
  * there, and the answer replaces the cached configuration every reader of
- * `['configuration', id]` shows (the card, the purchase dialog's VIN prefill).
+ * `['configuration', id]` shows (the card, the purchase's VIN prefill).
  *
  * KAN-557 — the VIN of a car with a vehicle-mdm record (bought, or stornoed
  * keeping it) is Stock's «VIN korrigieren», never the configuration PATCH:
@@ -22,9 +22,6 @@ import { StockConfiguratorContent } from './StockConfiguratorContent'
  * Without `stock_vin_correction` the VIN is read-only there, with the reason.
  * A pipeline car without a record keeps correcting its VIN in the
  * configuration (it wins at booking, KAN-575).
- *
- * `onClosed` fires once when the overlay closes, committed or not (the
- * overlay stack's own `onClose`) — the purchase dialog uses it to come back.
  */
 export function useStockConfigurationEditor(
   /** The stock car whose configuration this is; without one, the VIN is the
@@ -32,16 +29,15 @@ export function useStockConfigurationEditor(
   item?: StockItemRead,
   /** `stock_vin_correction` — the dealer manager. */
   canCorrectVin = false,
-): (configuration: ConfigurationRead, onClosed?: () => void) => void {
+): (configuration: ConfigurationRead) => void {
   const overlay = useOverlay()
   const queryClient = useQueryClient()
   const { push, pop } = overlay
 
   return useCallback(
-    (configuration: ConfigurationRead, onClosed?: () => void) =>
+    (configuration: ConfigurationRead) =>
       push({
         key: `configurator-edit-stock-configuration-${configuration.id}`,
-        onClose: onClosed,
         content: (
           <StockConfiguratorContent
             configuration={configuration}
