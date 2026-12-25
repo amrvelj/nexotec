@@ -7,6 +7,7 @@ paths:
   - "frontend/apps/dms/src/modules/stock/components/stock-detail/DetailsTab*"
   - "frontend/apps/dms/src/modules/stock/pages/StockDetailPage.purchaseInPlace*"
   - "app/vehicle/services/configuration_host.py"
+  - "app/vehicle/api/configuration.py"
 ---
 <!-- Maintainer note. ADR-417. Split out of vehicle-configurator-hosts.md by KAN-1601: only Stock's page draws it.
 Last verified against main@29d1b5e (2026-12-25). -->

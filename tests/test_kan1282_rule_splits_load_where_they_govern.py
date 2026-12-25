@@ -172,6 +172,7 @@ MOVED = [
         "vehicle-configurator-paid-extras.md",
         "the read's `priceLines`, what a `build`",
         [
+            "app/vehicle/api/configuration.py",
             "app/vehicle/services/configuration_host.py",
             "frontend/apps/dms/src/modules/vehicle/components/configurator/ConfigurationPaidExtras.tsx",
             "frontend/apps/dms/src/modules/vehicle/components/configurator/configurationHosts.test.ts",
@@ -210,6 +211,7 @@ MOVED = [
             "app/sales/schemas/contract.py",
             "app/sales/api/contracts.py",
             "tests/sales/test_kan1375_contract_handover.py",
+            "tests/sales/test_kan1563_confirm_signing_and_delivery.py",
         ],
     ),
 ]

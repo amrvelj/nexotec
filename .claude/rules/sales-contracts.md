@@ -32,6 +32,7 @@ paths:
   - "tests/sales/test_kan943_contract_*.py"
   - "tests/sales/test_kan1176_*.py"
   - "tests/sales/test_kan1375_contract_*.py"
+  - "tests/sales/test_kan1563_*.py"
   - "app/finance/**"
 ---
 <!-- Maintainer note. PRD-Sales v2; ADR-046, ADR-050, ADR-052, ADR-347, ADR-361. Split out of sales.md by
