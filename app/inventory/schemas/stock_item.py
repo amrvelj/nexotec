@@ -295,6 +295,25 @@ class StockItemRead(CamelModel):
         ),
     )
     odometer_km: int | None
+    # KAN-1321 (Anto, 22.12.2026, KAN-1205): the car's facts the Stock list shows after «Kilometerstand».
+    fuel_type: str | None = Field(
+        default=None,
+        description=(
+            "KAN-1321: «Treibstoff», the canonical `fuel_type` reference code (ADR-044) of the car's configuration, "
+            "else of its vehicle record's catalogue variant; read from Vehicle on every read, never stored here."
+        ),
+    )
+    transmission: str | None = Field(
+        default=None,
+        description="KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.",
+    )
+    power_ps: int | None = Field(
+        default=None,
+        description=(
+            "KAN-1321: «PS», the power of the whole car — the system power where the car has one, else the "
+            "engine's (Anto, 24.12.2026) — read as `fuelType` is."
+        ),
+    )
     exterior_colour: str | None
     body_style: str | None
     list_price: Decimal | None

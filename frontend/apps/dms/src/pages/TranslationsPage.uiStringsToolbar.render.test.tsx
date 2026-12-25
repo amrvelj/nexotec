@@ -29,7 +29,9 @@ vi.mock('@tanstack/react-virtual', () => ({
 }))
 
 const t = (key: string, options?: Record<string, unknown>) => i18n.t(key, options)
+// The UI-Texte tab holds two toolbar lines: the keys' first, the missing-key log's below (KAN-1207).
 const all = () => document.querySelector<HTMLElement>('[data-view-tab="all"]')!
+const refreshKeys = () => screen.getAllByRole('button', { name: t('common.refresh') })[0]
 const LIST = /^\/platform\/ui-translations$/
 
 type Lang = 'de' | 'fr' | 'it' | 'en'
@@ -229,8 +231,10 @@ describe('UI-Texte on the toolbar line (KAN-1207)', () => {
     await within(await table()).findByText('common.save')
 
     await user.click(screen.getByRole('button', { name: /^Alt/ }))
+    // No tab of the keys' line is current (the log's own «Alle» is, on its line).
+    const keysLine = document.querySelectorAll('[data-grid-toolbar]')[0]
     await waitFor(() =>
-      expect(Array.from(document.querySelectorAll('[data-view-tab]')).filter((el) => el.getAttribute('aria-pressed') === 'true')).toEqual([]),
+      expect(Array.from(keysLine.querySelectorAll('[data-view-tab]')).filter((el) => el.getAttribute('aria-pressed') === 'true')).toEqual([]),
     )
   })
 
@@ -241,7 +245,7 @@ describe('UI-Texte on the toolbar line (KAN-1207)', () => {
     await within(await table()).findByText('common.save')
     const before = backend.callsTo(LIST, 'GET').length
 
-    await user.click(screen.getByRole('button', { name: t('common.refresh') }))
+    await user.click(refreshKeys())
     await waitFor(() => expect(backend.callsTo(LIST, 'GET').length).toBeGreaterThan(before))
   })
 })

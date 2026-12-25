@@ -1,5 +1,7 @@
-"""The six contact read-model projections (ADR-067), computed on read and never
-stored (split from contact.py, KAN-617).
+"""The contact read-model projections (ADR-067) — the phone, e-mail and address
+columns, tags, contact groups and roles — computed on read and never stored (split
+from contact.py, KAN-617), and the one phone a workshop advisor calls
+(`contact_phone_to_call`), resolved by the same per-type rule (`primary_of_type`).
 """
 
 import uuid
@@ -35,6 +37,16 @@ _EMPTY_PROJECTIONS: dict[str, Any] = {
     "contact_groups": [],
     "roles": [],
 }
+
+
+def primary_of_type(rows: list[Any], type_column: str, type_value: Any) -> Any | None:
+    """The per-type rule of the projections (PRD-Contacts FR-23 §2, ADR-067): among
+    `rows` — already only the usable ones, ordered by created_at — those of the
+    type, the one flagged primary, else the oldest, else None. The one copy: the
+    contact list's phone columns and the workshop order's phone read it alike."""
+
+    of_type = [r for r in rows if getattr(r, type_column) == type_value]
+    return next((r for r in of_type if r.is_primary), of_type[0] if of_type else None)
 
 
 def compute_contact_projections(db: Session, contact_id: uuid.UUID) -> dict[str, Any]:
@@ -130,23 +142,19 @@ def compute_contact_projections_batch(db: Session, contact_ids: list[uuid.UUID])
     contact_groups = contact_groups_by_contact(db, contact_ids)
     roles = roles_by_contact(db, contact_ids)
 
-    def _primary_of_type(rows: list[Any], type_column: str, type_value: Any) -> Any | None:
-        of_type = [r for r in rows if getattr(r, type_column) == type_value]
-        return next((r for r in of_type if r.is_primary), of_type[0] if of_type else None)
-
     result: dict[uuid.UUID, dict[str, Any]] = {}
     for contact_id in contact_ids:
         phones = phones_by_contact.get(contact_id, [])
         emails = emails_by_contact.get(contact_id, [])
         addresses = addresses_by_contact.get(contact_id, [])
-        phone_mobile = _primary_of_type(phones, "phone_type", PhoneType.MOBILE)
-        phone_landline = _primary_of_type(phones, "phone_type", PhoneType.LANDLINE)
-        phone_work = _primary_of_type(phones, "phone_type", PhoneType.WORK)
-        email_personal = _primary_of_type(emails, "email_type", EmailType.PERSONAL)
-        email_work = _primary_of_type(emails, "email_type", EmailType.WORK)
+        phone_mobile = primary_of_type(phones, "phone_type", PhoneType.MOBILE)
+        phone_landline = primary_of_type(phones, "phone_type", PhoneType.LANDLINE)
+        phone_work = primary_of_type(phones, "phone_type", PhoneType.WORK)
+        email_personal = primary_of_type(emails, "email_type", EmailType.PERSONAL)
+        email_work = primary_of_type(emails, "email_type", EmailType.WORK)
         email_row = email_personal or email_work
         email_secondary_row = email_work if email_work is not email_row else None
-        address_domicile = _primary_of_type(addresses, "address_type", AddressType.DOMICILE)
+        address_domicile = primary_of_type(addresses, "address_type", AddressType.DOMICILE)
         result[contact_id] = {
             "phone_mobile": phone_mobile.phone_e164 if phone_mobile else None,
             "phone_landline": phone_landline.phone_e164 if phone_landline else None,
@@ -166,8 +174,12 @@ def contact_phone_to_call(db: Session, contact_id: uuid.UUID) -> str | None:
     own rule (ADR-067, `compute_contact_projections_batch`): only a usable number (not closed,
     not «Nicht verwenden»), per type the primary, else the oldest — the mobile first, then the
     landline, then the work number; None without one. One SELECT of the contact's phones, not
-    the six projections, so the order read stays flat. The caller hands in a contact it holds
-    by its own tenant-scoped row (the order's), so no group is read here."""
+    the six projections, so the order read stays flat.
+
+    It takes a bare `contact_id` and checks no group: the caller must hand in a
+    contact it already holds under its own tenant scope (the order's contact, read
+    through the order's tenant-scoped row), never an id from a path or a body
+    (`.claude/rules/contact.md`)."""
 
     rows = [
         row
@@ -177,8 +189,7 @@ def contact_phone_to_call(db: Session, contact_id: uuid.UUID) -> str | None:
         if _is_usable_row(row)
     ]
     for phone_type in (PhoneType.MOBILE, PhoneType.LANDLINE, PhoneType.WORK):
-        of_type = [row for row in rows if row.phone_type == phone_type]
-        chosen = next((row for row in of_type if row.is_primary), of_type[0] if of_type else None)
+        chosen = primary_of_type(rows, "phone_type", phone_type)
         if chosen is not None:
             return chosen.phone_e164
     return None

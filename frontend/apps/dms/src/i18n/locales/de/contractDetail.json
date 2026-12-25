@@ -89,5 +89,13 @@
     "saveFailed": "Der Übergabetermin konnte nicht gespeichert werden.",
     "saved": "Gespeichert.",
     "loadFailed": "Der Übergabetermin konnte nicht geladen werden."
-  }
+  },
+  "confirmDialog": {
+    "title": "Vertrag bestätigen?",
+    "what": "Mit der Bestätigung gilt der Vertrag als vom Käufer unterzeichnet: Er wird eingefroren und das Fahrzeug für ihn reserviert. Danach lässt er sich nicht mehr bearbeiten.",
+    "signedOn": "Unterzeichnet am: heute, {{date}}",
+    "deliveryDate": "Übergabe am (freiwillig)",
+    "submit": "Bestätigen"
+  },
+  "signedAt": "Unterzeichnet am {{date}}"
 }

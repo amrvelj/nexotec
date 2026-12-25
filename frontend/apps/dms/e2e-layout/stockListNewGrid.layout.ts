@@ -118,20 +118,21 @@ test('at a normal window the automatic columns stay out; Anto’s default set an
   await shot(page, 'kan1205-stock-list-1600')
 })
 
+// KAN-1321 put «Treibstoff», «Getriebe» and «PS» (388 px) in the default set: the wide windows grew by as much.
 test('at a wide window the automatic columns join, in Anto’s order', async ({ page }) => {
-  await page.setViewportSize({ width: 2800, height: 900 })
+  await page.setViewportSize({ width: 3200, height: 900 })
   await serveStock(page)
   await page.goto('/stock')
   await expect(page.getByText('S-000006')).toBeVisible()
   await expect.poll(() => automaticShown(page)).toEqual(AUTOMATIC)
-  await page.setViewportSize({ width: 2400, height: 900 })
+  await page.setViewportSize({ width: 2800, height: 900 })
   await expect.poll(async () => (await automaticShown(page)).length).toBeGreaterThan(0)
   expect(await cutValues(page)).toEqual([])
-  await shot(page, 'kan1205-stock-list-2400')
+  await shot(page, 'kan1205-stock-list-2800')
 })
 
 test('KAN-1322: «Marge» joins first, its sum and percent in the key figures and the totals row', async ({ page }) => {
-  await page.setViewportSize({ width: 2400, height: 900 })
+  await page.setViewportSize({ width: 2800, height: 900 })
   await serveStock(page)
   await page.goto('/stock')
   await expect(page.getByText('S-000006')).toBeVisible()
@@ -140,7 +141,7 @@ test('KAN-1322: «Marge» joins first, its sum and percent in the key figures an
   // A loss, as every CHF amount shows one: «− CHF 512.40».
   await expect(page.getByRole('cell', { name: '− CHF 512.40', exact: true })).toBeVisible()
   expect(await cutValues(page)).toEqual([])
-  await shot(page, 'kan1322-stock-list-marge-2400')
+  await shot(page, 'kan1322-stock-list-marge-2800')
 })
 
 test('«Kundenansicht» and the key figures folded (screenshots)', async ({ page }) => {

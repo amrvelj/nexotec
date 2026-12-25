@@ -142,9 +142,10 @@ describe('TranslationsPage (KAN-209)', () => {
     expect(await screen.findByText('kan209.gone')).toBeInTheDocument()
     expect(screen.getByText("1'234")).toBeInTheDocument()
     // KAN-516: both lists are the kit's grid; the area and the last change are columns, hidden by default
-    // (ADR-060). KAN-1207: the keys choose their columns under «Ansicht»; the log keeps its Columns panel.
-    expect(screen.getAllByRole('button', { name: 'Spalten' })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Ansicht' })).toBeInTheDocument()
+    // (ADR-060).
+    // KAN-1207: both grids choose their columns under «Ansicht», each on its own toolbar line.
+    expect(screen.queryByRole('button', { name: 'Spalten' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Ansicht' })).toHaveLength(2)
     const keys = screen.getByRole('table', { name: 'UI-Texte' })
     expect(within(keys).queryByRole('columnheader', { name: 'Bereich' })).toBeNull()
     expect(within(screen.getByRole('table', { name: 'Fehlende Schlüssel' })).queryByRole('columnheader', { name: 'Zuerst gemeldet' })).toBeNull()
@@ -326,14 +327,14 @@ describe('TranslationsPage (KAN-209)', () => {
     }))
   }
 
-  it('asks for the latest 100 reports and says a sort covers only them when the page is full', async () => {
+  it('asks for the latest 100 reports and says a sort or a filter covers only them when the page is full', async () => {
     const backend = install([
       { method: 'GET', match: /^\/platform\/ui-translations\/missing$/, handler: () => ({ items: missingReports(100) }) },
     ])
     renderPage('/platform/translations?missingSort=count:desc')
 
     expect(
-      await screen.findByText('Gezeigt werden nur die 100 zuletzt gemeldeten Schlüssel; eine Sortierung ordnet nur diese.'),
+      await screen.findByText('Gezeigt werden nur die 100 zuletzt gemeldeten Schlüssel; eine Sortierung oder ein Filter gilt nur für diese.'),
     ).toBeInTheDocument()
     const asked = backend.calls.filter((call) => call.pathname === '/platform/ui-translations/missing')
     expect(asked.length).toBeGreaterThan(0)

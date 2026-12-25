@@ -59,6 +59,10 @@ import { buildStandardTextFilterFields, filterStandardTexts } from '../component
 import type { TextEntry } from '../components/standardTexts/standardTextModel'
 import { buildUiStringFilterFields, filterUiStrings } from '../components/translations/uiStringFilters'
 import { buildStandardTextSeedFilterFields, filterStandardTextSeeds } from '../components/translations/standardTextSeedFilters'
+import { buildMissingTranslationFilterFields, filterMissingTranslations } from '../components/translations/missingTranslationFilters'
+import { buildBrandFilterFields, filterBrands } from '../modules/vehicle/components/catalogue/brandFilters'
+import type { BrandRead } from '../api/types'
+import type { MissingTranslationRead } from '../api/types'
 import type { StandardTextSeedGroup } from '../api/types'
 import type { UiTranslationKeyRead } from '../api/types'
 import type { ReferenceValueRead } from '../api/types'
@@ -123,6 +127,8 @@ const COVERED_GRIDS: Record<string, string> = {
   'pages/StandardTextsPage.tsx': 'filterStandardTexts',
   'components/translations/UiStringsPanel.tsx': 'filterUiStrings',
   'components/translations/StandardTextSeedsPanel.tsx': 'filterStandardTextSeeds',
+  'components/translations/MissingTranslationsCard.tsx': 'filterMissingTranslations',
+  'modules/vehicle/components/catalogue/BrandsAdmin.tsx': 'filterBrands',
 }
 
 /** Mapper → the module that defines it and the list endpoint it feeds. */
@@ -154,6 +160,8 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterStandardTexts: { module: 'components/standardTexts/standardTextFilters.ts' },
   filterUiStrings: { module: 'components/translations/uiStringFilters.ts' },
   filterStandardTextSeeds: { module: 'components/translations/standardTextSeedFilters.ts' },
+  filterMissingTranslations: { module: 'components/translations/missingTranslationFilters.ts' },
+  filterBrands: { module: 'modules/vehicle/components/catalogue/brandFilters.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -927,6 +935,42 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     expect(unappliedInBrowser(fields, (rows, predicates) => filterStandardTextSeeds(rows, asTyped(predicates), fields, keyT, 'de-CH'), rowWith)).toEqual([])
   })
 
+  it('Missing-key log: every column filters, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    const fields = buildMissingTranslationFilterFields(t)
+    // Every column is filterable (Anto, 2026-10-26): the log's five columns, by their ids.
+    expect(fields.map((f) => f.id)).toEqual(['key', 'language', 'count', 'first', 'last'])
+    const report: MissingTranslationRead = { key: 'k', language: 'de', reportCount: 1, firstReportedAt: '2026-01-01T12:00:00Z', lastReportedAt: '2026-01-01T12:00:00Z' }
+    // A date field's sample is a calendar day: written as noon UTC, its Zurich day is that day.
+    const instant = (value: unknown) => (typeof value === 'string' ? `${value}T12:00:00Z` : null)
+    const rowWith = (fieldId: string, value: unknown): MissingTranslationRead => {
+      switch (fieldId) {
+        case 'key': return { ...report, key: (value ?? '') as string }
+        case 'language': return { ...report, language: (value ?? 'none') as MissingTranslationRead['language'] }
+        case 'count': return { ...report, reportCount: value as number }
+        case 'first': return { ...report, firstReportedAt: instant(value) as string }
+        case 'last': return { ...report, lastReportedAt: instant(value) as string }
+        default: return report
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterMissingTranslations(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
+  it('Brands: every column filters, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    const fields = buildBrandFilterFields(t)
+    // Every column is filterable (Anto, 2026-10-26): the list's four columns, by their ids.
+    expect(fields.map((f) => f.id)).toEqual(['displayName', 'code', 'updatedAt', 'createdAt'])
+    const brand = { id: 'b', code: 'c', displayName: 'n', version: 1, createdAt: '2026-01-01T12:00:00Z', updatedAt: '2026-01-01T12:00:00Z' } as BrandRead
+    // A date field's sample is a calendar day: written as noon UTC, its Zurich day is that day.
+    const instant = (value: unknown) => (typeof value === 'string' ? `${value}T12:00:00Z` : null)
+    const rowWith = (fieldId: string, value: unknown): BrandRead => {
+      switch (fieldId) {
+        case 'updatedAt': case 'createdAt': return { ...brand, [fieldId]: instant(value) } as BrandRead
+        default: return { ...brand, [fieldId]: value ?? '' } as BrandRead
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterBrands(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
@@ -1012,7 +1056,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

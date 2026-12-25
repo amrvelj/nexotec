@@ -12278,6 +12278,17 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * ContractConfirmRequest
+         * @description KAN-1563 (Anto, 24.12.2026, A): «Vertrag bestätigen» signs on today's date, never another
+         *     (`signedAt` is stamped by the server); it may name the agreed delivery day, which fills the
+         *     handover («Übergabe», ADR-408 (1)). The body and its one field are optional: a confirmation
+         *     without a body is what it always was.
+         */
+        ContractConfirmRequest: {
+            /** Deliverydate */
+            deliveryDate?: string | null;
+        };
         /** ContractCreate */
         ContractCreate: {
             /** Contactid */
@@ -18970,6 +18981,11 @@ export interface components {
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**
+             * Fueltype
+             * @description KAN-1321: «Treibstoff», the canonical `fuel_type` reference code (ADR-044) of the car's configuration, else of its vehicle record's catalogue variant; read from Vehicle on every read, never stored here.
+             */
+            fuelType?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -19052,6 +19068,11 @@ export interface components {
              */
             plate?: string | null;
             /**
+             * Powerps
+             * @description KAN-1321: «PS», the power of the whole car — the system power where the car has one, else the engine's (Anto, 24.12.2026) — read as `fuelType` is.
+             */
+            powerPs?: number | null;
+            /**
              * Previousownercount
              * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
              */
@@ -19110,6 +19131,11 @@ export interface components {
              */
             tradeInVin?: string | null;
             tyres?: components["schemas"]["TakeOverTyres"] | null;
+            /**
+             * Transmission
+             * @description KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.
+             */
+            transmission?: string | null;
             /**
              * Updatedat
              * Format: date-time
@@ -21616,6 +21642,11 @@ export interface components {
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
             /**
+             * Fueltype
+             * @description KAN-1321: «Treibstoff», the canonical `fuel_type` reference code (ADR-044) of the car's configuration, else of its vehicle record's catalogue variant; read from Vehicle on every read, never stored here.
+             */
+            fuelType?: string | null;
+            /**
              * Id
              * Format: uuid
              */
@@ -21693,6 +21724,11 @@ export interface components {
              */
             plate?: string | null;
             /**
+             * Powerps
+             * @description KAN-1321: «PS», the power of the whole car — the system power where the car has one, else the engine's (Anto, 24.12.2026) — read as `fuelType` is.
+             */
+            powerPs?: number | null;
+            /**
              * Previousownercount
              * @description KAN-1263 «Vorbesitzer»: how many holders the car had before, 0 to 99. Null when not recorded.
              */
@@ -21751,6 +21787,11 @@ export interface components {
              */
             tradeInVin?: string | null;
             tyres?: components["schemas"]["TakeOverTyres"] | null;
+            /**
+             * Transmission
+             * @description KAN-1321: «Getriebe», the canonical `transmission` reference code, read as `fuelType` is.
+             */
+            transmission?: string | null;
             /**
              * Updatedat
              * Format: date-time
@@ -40355,7 +40396,11 @@ export interface operations {
                 dms_session?: string | null;
             };
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ContractConfirmRequest"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

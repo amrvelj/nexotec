@@ -46,10 +46,12 @@ from app.inventory.services import purchase as purchase_service
 from app.inventory.services import stock_holding, stock_item_condition, stock_list, stock_order, take_over
 from app.inventory.services import stock_item as stock_item_service
 from app.inventory.services.margin import GridMargin, betrieb_vat_rate, car_margin_at, grid_margin_expression
+from app.inventory.services.stock_car_facts import StockFacts, read_stock_facts
 from app.inventory.services.stock_grid import (
     DEFAULT_STOCK_ITEM_SORT,
     STOCK_ITEM_COLUMNS,
     StockPlates,
+    names_the_car_facts,
     names_the_margin,
     names_the_plate,
     read_stock_plates,
@@ -137,7 +139,7 @@ _SEARCH_IN = (
 
 def _parsed_with_plates(
     db: Session, principal: Principal, filters: list[str], sort: str | None, limit: int, cursor: str | None
-) -> tuple[ListQuery, StockPlates | None, GridMargin | None]:
+) -> tuple[ListQuery, StockPlates | None, GridMargin | None, StockFacts | None]:
     def parse(columns: Registry) -> ListQuery:
         return parse_list_query(
             columns, filters=filters, sort=sort, default_sort=DEFAULT_STOCK_ITEM_SORT, limit=limit, cursor=cursor
@@ -153,9 +155,12 @@ def _parsed_with_plates(
         plates = read_stock_plates(db, tenant_id=principal.tenant_id, group_id=principal.group_id)
     if names_the_margin(query):
         margin = grid_margin_expression(betrieb_vat_rate(db, principal.tenant_id))
-    if plates is not None or margin is not None:
-        query = parse(stock_item_columns(plates, margin))
-    return query, plates, margin
+    # KAN-1321: a sort or filter by «Treibstoff», «Getriebe» or «PS» runs on the facts of the
+    # Betrieb's cars, read once from Vehicle (plain values) only when the request names one.
+    facts = read_stock_facts(db, tenant_id=principal.tenant_id) if names_the_car_facts(query) else None
+    if plates is not None or margin is not None or facts is not None:
+        query = parse(stock_item_columns(plates, margin, facts))
+    return query, plates, margin, facts
 
 
 @router.get("/inventory/stock-items", response_model=StockItemPage)
@@ -206,7 +211,7 @@ def list_stock_items(
 ):
     filters = [*_legacy_filters(lifecycle_status, condition, lifecycle_status_not, condition_not), *(filter or [])]
 
-    query, plates, margin = _parsed_with_plates(db, principal, filters, sort, limit, cursor)
+    query, plates, margin, facts = _parsed_with_plates(db, principal, filters, sort, limit, cursor)
     rows, next_cursor, total, total_is_estimate = stock_list.list_stock_items(
         db,
         tenant_id=principal.tenant_id,
@@ -217,6 +222,7 @@ def list_stock_items(
         plates=plates,
         search_in=search_in,
         margin=margin,
+        facts=facts,
     )
     return StockItemPage(
         items=_stock_item_reads(db, list(rows), group_id=principal.group_id),
@@ -239,7 +245,7 @@ def get_stock_figures(
     it writes; the list's gates; «Lagerwert» withheld «ohne Preise» as the purchase price is, and
     (KAN-1322) «Marge» with its percent as the margin is (Bestand or Verkauf)."""
 
-    query, plates, _margin = _parsed_with_plates(db, principal, list(filter or []), None, 1, None)
+    query, plates, _margin, facts = _parsed_with_plates(db, principal, list(filter or []), None, 1, None)
     figures = stock_list.stock_figures(
         db,
         tenant_id=principal.tenant_id,
@@ -249,6 +255,7 @@ def get_stock_figures(
         plates=plates,
         search_in=search_in,
         vat_rate=betrieb_vat_rate(db, principal.tenant_id),
+        facts=facts,
     )
     return StockFiguresRead(
         vehicles=figures.vehicles,

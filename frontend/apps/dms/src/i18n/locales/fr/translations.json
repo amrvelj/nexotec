@@ -58,7 +58,11 @@
     "title": "Clés manquantes signalées",
     "subtitle": "Clés qu'un navigateur n'a trouvées ni ici ni dans les textes livrés et qu'il a affichées comme marque d'avertissement.",
     "empty": "Aucune clé manquante signalée.",
-    "latestOnly": "Seules les {{limit}} clés signalées le plus récemment sont affichées ; un tri n'ordonne que celles-ci.",
+    "emptyFiltered": "Aucune clé signalée ne correspond aux filtres.",
+    "views": {
+      "all": "Toutes"
+    },
+    "latestOnly": "Seules les {{limit}} clés signalées le plus récemment sont affichées ; un tri ou un filtre ne porte que sur celles-ci.",
     "columns": {
       "key": "Clé",
       "language": "Langue",
