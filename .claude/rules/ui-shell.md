@@ -101,8 +101,9 @@ of ui.md by KAN-615 (2026-11-13). Last verified against main@e3ef324 (2026-12-21
   `shared`, no language (KAN-992) (`chunkGroups.ts`, pinned by `src/architecture/chunk-groups.test.ts`); `experimental.chunkImportMap`
   stays off — an edited start-up file renames the files importing it (`vite.config.ts`, KAN-1020, ADR-299).
 - **The technician's phone is the one exception to the 1280 × 720 minimum** (Anto, 2026-11-30; KAN-814 part 4b):
-  `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu, one column ≤ 560 px, neutral —
-  purple stays for actions; the same notice slot), signed in like every screen, without the sidebar
+  `/workshop…` renders under the kit's `PhoneShell` (ADR-245; header with back and menu: notifications,
+  the user's UI language (KAN-1182), sign-out; one column ≤ 560 px, neutral — purple stays for actions; the same
+  notice slot), signed in like every screen, without the sidebar
   (`layout/PhoneLayout.tsx`). Every shell does the session's duties of `shared/sessionDuties.tsx` (the UI language,
   push bound to the session, the notice slot: support banner and deployment notice). On a
   phone-width screen (`shared/PhoneStart.tsx`, `(max-width: 767px)`) the start page opens `/workshop` for a session

@@ -24,7 +24,7 @@ ADR-177, KAN-35. Split by KAN-615 (2026-11-13) into this file (what binds every 
 # Anything a user can see
 
 The failure these rules prevent is silent: a screen that works, passes review, and looks like it
-came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` ·
+came from a different product. The concern files: `ui-grid.md` (filters: `ui-grid-filters.md`; toolbar line: `ui-grid-toolbar.md`; keys and row links: `ui-grid-keys.md`) · `ui-forms.md` ·
 `ui-detail.md` · `ui-i18n.md` (refusals: `ui-i18n-refusals.md`) · `ui-formats.md` · `ui-shell.md`.
 
 ## Two binding references, in this order

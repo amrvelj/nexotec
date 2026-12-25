@@ -59,9 +59,7 @@ and the discount cap: `sales-pricing.md`. **There is no `vatTreatment`.**
 The contract's own lifecycle is `sales-contracts.md`; what binds offer code too:
 - **A pending contract is editable, a confirmed one frozen** (ADR-083): its edits run the offer's
   own code (`PricedDeal`, `deal_editing` — the one vehicle-and-price edit), it holds the offer's
-  pricing inputs and line items, and a non-pending one refuses every write. What is agreed after
-  signing lives in rows beside it with their own version and `If-Match` (ADR-408 (1); the handover
-  appointment `sales_contract_handover`, KAN-1375, ADR-414): they never move the contract's version. **Never give the
+  pricing inputs and line items, and a non-pending one refuses every write. **Never give the
   contract a second copy of a pricing rule.**
 - **Every offer and contract route that changes the row loads it `for_update`**: the second of two
   saves is a stale-version 409 (If-Match alone would let an edit land after signing). A trade-in save is one transaction holding that lock to its commit

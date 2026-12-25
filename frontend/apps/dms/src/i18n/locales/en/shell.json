@@ -101,7 +101,7 @@
     "sidebar": "Toggle the sidebar",
     "primary": "Create a new entry (the list's «New …»)",
     "edit": "Edit the focused row or record",
-    "escape": "First clear the search, then the grid's selection, then close the dialog",
+    "escape": "First close an open menu or list («Filter» and «View» too), then clear the search, then the grid's selection, then close the dialog",
     "open": "Open the focused row",
     "newTab": "Open the focused row in a new tab",
     "submit": "Submit the form in a dialog",

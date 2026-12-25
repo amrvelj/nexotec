@@ -39,6 +39,7 @@ import { useGridToolbarLabels } from '../../../hooks/useGridToolbarLabels'
 import { useFilterEditorLabels } from '../../../hooks/useFilterEditorLabels'
 import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../hooks/useGridFilterLabels'
 import { toSwissLocale, type SupportedLanguage } from '../../../i18n'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import { DOCUMENT_NUMBER_MAX_LENGTH } from '../../../utils/documentNumber'
 import { formatCurrencyChf, formatDateOnly } from '../../../utils/format'
@@ -299,8 +300,9 @@ export function ServiceOrdersListPage() {
   // KAN-458: a predicate from the URL or a saved view this grid does not offer is neither sent nor shown.
   const predicates = offeredPredicates(urlPredicates, filterFields)
 
-  // Default visibility is the served registry's — a column it does not show by default is one click away.
-  const defaultVisible = useMemo(() => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])), [gridSchema])
+  // Default visibility is the registry's (its bundled copy until the served one answers, KAN-946) —
+  // a column it does not show by default is one click away.
+  const defaultVisible = useMemo(() => defaultVisibilityOf(gridSchema, '/v1/service-orders'), [gridSchema])
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
     () =>
       columns.map((c) => ({

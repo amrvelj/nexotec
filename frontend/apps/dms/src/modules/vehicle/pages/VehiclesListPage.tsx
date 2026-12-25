@@ -46,6 +46,7 @@ import { buildVehicleRowMenu, vehicleOpenState, type VehicleOpenAction } from '.
 import type { GridSchemaRead, VehicleListItem, VehicleSearchResult } from '../../../api/types'
 import { formatDate, formatDateOnly, formatKilometres, formatStammnummer } from '../../../utils/format'
 import { VIN_LENGTH } from '../../../utils/vin'
+import { defaultVisibilityOf } from '../../../shared/gridDefaults'
 import { sortableFieldsOf } from '../../../shared/gridSchema'
 import {
   applyVehicleFilters,
@@ -276,9 +277,9 @@ export function VehiclesListPage() {
   }, [t, i18n.language, locale])
 
   // KAN-461 PR-3 (ADR-179): which columns show by default is the endpoint's
-  // served registry — no hand list here.
+  // registry — no hand list here; the bundled copy until the served one answers (KAN-946).
   const defaultVisible = useMemo(
-    () => new Map((gridSchema?.fields ?? []).map((f) => [f.field, f.defaultVisible])),
+    () => defaultVisibilityOf(gridSchema, '/v1/vehicle-mdm/search'),
     [gridSchema]
   )
   const columnRegistry: ColumnRegistryEntry[] = useMemo(
