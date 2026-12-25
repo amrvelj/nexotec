@@ -15,7 +15,7 @@ rendered SQL carries a comment in its place.
 **Downgrade** does nothing: the deleted cells stay deleted; their audit rows hold what they were.
 
 Revision ID: c8e4f1a2b7d9
-Revises: a7d3c51e9f20
+Revises: 9fb623c63efd
 Create Date: 2026-12-25 15:00:00.000000
 
 """
@@ -30,7 +30,7 @@ from app.core.uuid7 import uuid7
 
 # revision identifiers, used by Alembic.
 revision: str = "c8e4f1a2b7d9"
-down_revision: str | Sequence[str] | None = "a7d3c51e9f20"
+down_revision: str | Sequence[str] | None = "9fb623c63efd"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
