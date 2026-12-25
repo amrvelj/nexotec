@@ -153,7 +153,7 @@ def post_purchase_entries(
     (Zoll, Transport, …) are posted with it as one `landed_cost` line, tagged
     automatic like the Einstandspreis, so its storno reverses it too. Every
     other `landed_cost` line stays hand-bookable (FR-I-15a). Together they
-    are the margin's cost basis (`landed_cost_total`); there is no
+    are the margin's cost basis (`services/margin.py`); there is no
     landed-cost figure on the stock item any more."""
 
     if item.purchase_price is None:
@@ -186,20 +186,13 @@ def post_purchase_entries(
     return entries
 
 
-def landed_cost_total(db: Session, *, item: StockItem) -> Decimal:
-    """KAN-920 (ADR-254): what the car cost to acquire beyond its
-    Einstandspreis — the sum of its Wagenbuch `landed_cost` lines, counter-
-    entries included (a storno nets the purchase's own out). CHF 0 when
-    there is none."""
-
-    return landed_cost_totals(db, tenant_id=item.tenant_id, stock_item_ids=[item.id])[item.id]
-
-
 def landed_cost_totals(
     db: Session, *, tenant_id: uuid.UUID, stock_item_ids: list[uuid.UUID]
 ) -> dict[uuid.UUID, Decimal]:
-    """`landed_cost_total` for a page of cars in one query (KAN-1265 PR 4: the stock read's cost
-    basis), by stock item id; every id asked is in the answer, CHF 0 when it has no line."""
+    """KAN-920 (ADR-254): what each car cost to acquire beyond its Einstandspreis — the sum of its
+    Wagenbuch `landed_cost` lines, counter-entries included (a storno nets the purchase's own out).
+    One query for a page of cars, by stock item id; every id asked is in the answer, CHF 0 when it
+    has no line."""
 
     totals: dict[uuid.UUID, Decimal] = dict.fromkeys(stock_item_ids, Decimal(0))
     if not stock_item_ids:

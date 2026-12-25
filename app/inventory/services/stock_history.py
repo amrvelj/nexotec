@@ -20,9 +20,9 @@ a new audited write fails there until it is worded or excluded).
 - **A day's photo writes fold** (Anto, 23.12.2026: a day's uploads are one row): the rows of one photo kind
   by one user on one Swiss day are one entry, where the first stands, with their count — a fact, so the
   server folds (ADR-411: the client only words it), the same for every client.
-- **The cost basis as booked** (ADR-254, `margin.cost_basis`): the row's purchase price, its
-  Nebenkosten and its fiktiver Vorsteuerabzug. The price itself is never sent; the basis is a
-  `MARGIN_FIGURE` (withheld «ohne Preise»).
+- **The cost basis as booked** (KAN-1327, `margin.cost_basis`): the row's purchase price, with its VAT
+  where the row's supplier charges it, and its Nebenkosten. The price itself is never sent; the
+  basis is a `MARGIN_FIGURE` (withheld «ohne Preise»).
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ from app.inventory.schemas.stock_history import (
     StockItemHistoryRead,
     StockItemIntakeKind,
 )
-from app.inventory.services.margin import cost_basis
+from app.inventory.services.margin import betrieb_vat_rate, cost_basis
 from app.inventory.services.stock_item_audit import list_stock_item_audit
 from app.platform.public import get_group_display_labels
 
@@ -180,6 +180,9 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         },
     )
 
+    booked = any(row.action == Kind.PURCHASE_BOOKED.value for row in rows)
+    vat_rate = betrieb_vat_rate(db, item.tenant_id) if booked else None
+
     def supplier(snapshot: dict[str, Any], key: str = "supplierContactId") -> str | None:
         contact = _uuid(snapshot.get(key))
         return suppliers.get(contact) if contact is not None else None
@@ -191,13 +194,15 @@ def read_history(db: Session, *, item: StockItem, group_id: uuid.UUID) -> StockI
         before: dict[str, Any] = row.before or {}
         if row.action == Kind.PURCHASE_BOOKED.value:
             price = _amount(after.get("purchasePrice"))
+            charges_vat = after.get("supplierIsVatRegistered") is True
             return StockItemHistoryParams(
                 purchase_date=_date(after.get("purchaseDate")),
                 supplier_label=supplier(after),
                 cost_basis=cost_basis(
                     purchase_price=price,
+                    supplier_charges_vat=charges_vat,
                     landed_cost_total=_amount(after.get("additionalCosts")) or Decimal(0),
-                    notional_input_tax_amount=_amount(after.get("notionalInputTaxAmount")),
+                    vat_rate=vat_rate,
                 ),
             )
         if row.action == Kind.PURCHASE_STORNO.value:

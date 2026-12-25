@@ -399,8 +399,10 @@ _READS = {
     # KAN-928: the commercial changes Stock stated about a car since a time, from
     # its own published facts; a SELECT only.
     "app.inventory.public.commercial_changes_since",
+    "app.inventory.public.get_stock_item_cost_basis",
     "app.inventory.public.get_stock_item_pricing",
     "app.inventory.public.get_stock_item_vehicle",
+    "app.inventory.public.margin_amount",  # KAN-1327: arithmetic, no session
     # KAN-243: builds the actor ReferenceChecks every context's nightly
     # reconciliation runs; reads nothing itself.
     "app.platform.public.actor_reference_checks",

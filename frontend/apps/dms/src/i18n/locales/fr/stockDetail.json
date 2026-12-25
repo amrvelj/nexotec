@@ -106,7 +106,7 @@
     "storno": {
       "button": "Annuler l'achat",
       "title": "Annuler l'achat",
-      "body": "L'achat de {{stockNumber}} est annulé : le prix de revient est contre-passé dans le livre de bord, le véhicule retourne dans le pipeline avec son VIN et n'est à nouveau facturable qu'après un nouvel achat. Une réservation est maintenue.",
+      "body": "L'achat de {{stockNumber}} est annulé : le prix d'achat est contre-passé dans le livre de bord, le véhicule retourne dans le pipeline avec son VIN et n'est à nouveau facturable qu'après un nouvel achat. Une réservation est maintenue.",
       "reasonLabel": "Motif",
       "reasonRequired": "Veuillez indiquer un motif.",
       "submit": "Annuler l'achat",
@@ -462,7 +462,6 @@
     "marginLater": "La marge s'affiche dès que l'achat est comptabilisé.",
     "margin": "Marge {{amount}} ({{percent}} %)",
     "marginPending": "Prix de revient {{costBasis}}, la marge est en cours de calcul",
-    "costBasisOnly": "Prix de revient {{costBasis}}.",
     "loss": "En dessous du prix de revient : cette vente entraîne une perte de {{loss}}. L'enregistrement reste possible.",
     "compare": {
       "costBasis": "À titre de comparaison : prix de revient {{price}}.",

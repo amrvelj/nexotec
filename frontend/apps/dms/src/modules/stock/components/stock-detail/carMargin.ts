@@ -1,4 +1,4 @@
-// KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): how the car page shows the cost basis and
+// KAN-1265 PR 4, KAN-1327 (Anto, 24.12.2026): how the car page shows the cost basis and
 // the margin the server computes (the stock read's `costBasis`, `margin`, `marginPercent`, and the
 // price card's preview `GET …/margin`). The screen never computes either: it formats them.
 import { formatCurrencyChf, formatNumber } from '../../../../utils/format'
@@ -22,11 +22,16 @@ const MARGIN_FIGURE_MODULES = ['stock', 'sales'] as const
  * the figures themselves (the server withholds them, ADR-370). A reader of Bestand or Verkauf
  * «ohne Preise» (the session's `readableModules`) sees no row, on a car bought or not; and a bought
  * car (told by its purchase date) whose cost basis still arrives withheld — the setting changed
- * since the session was read — draws none either, never «offen» for a figure that exists.
+ * since the session was read — draws none either, never «offen» for a figure that exists. The one
+ * bought car whose cost basis is truly not known is a VAT-charging supplier's while the Betrieb has
+ * no VAT rate (KAN-1327): its purchase price arrives, its cost basis does not, and the rows say «offen».
  */
-export function useMarginFiguresShown(item: Pick<StockItemRead, 'purchaseDate' | 'purchasePrice' | 'costBasis'>): boolean {
+export function useMarginFiguresShown(
+  item: Pick<StockItemRead, 'purchaseDate' | 'purchasePrice' | 'costBasis' | 'supplierIsVatRegistered'>,
+): boolean {
   const readsWithPrices = useReadsWithPrices(...MARGIN_FIGURE_MODULES)
-  return readsWithPrices && (!purchaseBooked(item) || item.costBasis != null)
+  const vatRateMissing = item.purchasePrice != null && item.supplierIsVatRegistered === true
+  return readsWithPrices && (!purchaseBooked(item) || item.costBasis != null || vatRateMissing)
 }
 
 /** «20.0», «−8.1»: one decimal, the Swiss separator of every UI language (ADR-076), a real minus sign. */

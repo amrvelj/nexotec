@@ -1,7 +1,12 @@
 """pricing.build_up() (WP-8 PR-3) — the single pure(-ish) server-side
 derivation, base -> options -> list -> accessories -> total -> discount ->
 price (FR-S's own level order), read from the FROZEN snapshot and the
-line-item table, never from live stock data (ADR-041).
+line-item table, never from live stock data (ADR-041). The margin is the
+one exception, because it is no price (KAN-1327, ADR-NEW-1327): what the car
+cost is Stock's fact, read as it is now each time an editable deal is
+derived, and the margin is Stock's one formula — so the offer and the
+contract show the car page's figure at the same price. A confirmed contract
+is never derived again and keeps its stored figures.
 
 KAN-67 (ADR-083): one calculation for an offer and a pending contract —
 `deal` is either; both carry the same input and derived columns.
@@ -13,7 +18,9 @@ from fractions import Fraction
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.errors import NotFoundError
 from app.core.money import to_rappen
+from app.inventory.public import get_stock_item_cost_basis, margin_amount
 from app.sales.models.line_item import LineItemKind, SalesLineItem
 from app.sales.services.priced_deal import PricedDeal, line_item_owner_clause
 
@@ -40,43 +47,37 @@ def resolve_discount(discount_type: str | None, discount_value: Decimal | None, 
     return min(resolved, max(base_amount, Decimal(0)))
 
 
-def _cost_basis_from_snapshot(snapshot: dict) -> Decimal | None:
-    """The car's acquisition cost feeding the margin, NET of the fiktiver
-    Vorsteuerabzug (Art. 28a MWSTG; KAN-25) — a credit the dealer reclaims
-    on their VAT return, so it REDUCES the effective cost.
-    notionalInputTaxAmount is frozen as a positive amount
-    (app.inventory.services.pricing.get_stock_item_pricing's own contract);
-    subtracting it here, never adding it, is the sign KAN-25 got right.
+def cost_basis_of(db: Session, *, deal: PricedDeal) -> Decimal | None:
+    """What the deal's car cost, VAT included, as Stock has it now
+    (`inventory.public.get_stock_item_cost_basis`). None for a car that is
+    not from stock and for one not bought. A stock item that no longer
+    resolves (the nightly reference check reports it) keeps the figure the
+    deal has, so such a deal can still be edited."""
 
-    KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): the cost is the
-    Einstandspreis plus every Wagenbuch `landed_cost` line (frozen as
-    `landedCostTotal`) — the purchase dialog's «Nebenkosten» and every cost
-    line booked by hand — so the margin is no longer computed on the purchase
-    price alone. No purchase booked: no cost basis, as before.
+    if deal.vehicle_source != "stock" or deal.stock_item_id is None:
+        return None
+    try:
+        return get_stock_item_cost_basis(db, tenant_id=deal.tenant_id, stock_item_id=deal.stock_item_id)
+    except NotFoundError:
+        return deal.cost_basis
 
-    A snapshot frozen before KAN-920 carries `landedCost`, the stock item's
-    single figure (the whole acquisition cost, purchase price included) and
-    no `landedCostTotal`: it keeps the basis it was frozen with — that figure
-    when one was recorded, else the purchase price — so no frozen offer or
-    contract changes its margin (ADR-041). KAN-71: either way the credit is
-    owed, whether or not a landed cost was recorded.
-    """
 
-    notional_input_tax = snapshot.get("notionalInputTaxAmount")
-    credit = Decimal(notional_input_tax) if notional_input_tax is not None else Decimal(0)
-    purchase_price = snapshot.get("purchasePrice")
+def margin_of(*, gross_price: Decimal | None, cost_basis: Decimal | None) -> Decimal | None:
+    """The deal's margin by Stock's one formula: the price incl. MWST minus
+    what was paid incl. VAT; None while either is not known."""
 
-    if "landedCostTotal" in snapshot:
-        if purchase_price is None:
-            return None
-        landed_cost_total = snapshot.get("landedCostTotal")
-        extra = Decimal(landed_cost_total) if landed_cost_total is not None else Decimal(0)
-        return Decimal(purchase_price) + extra - credit
+    if gross_price is None or cost_basis is None:
+        return None
+    return margin_amount(price=gross_price, basis=cost_basis)
 
-    legacy_landed_cost = snapshot.get("landedCost")
-    if legacy_landed_cost is not None:
-        return Decimal(legacy_landed_cost) - credit
-    return Decimal(purchase_price) - credit if purchase_price is not None else None
+
+def apply_margin(db: Session, *, deal: PricedDeal) -> None:
+    """Sets the deal's cost basis and margin at the price it has, touching no
+    price. For an open deal only: a confirmed contract keeps its stored
+    figures (ADR-041). Does not flush or commit."""
+
+    deal.cost_basis = cost_basis_of(db, deal=deal)
+    deal.margin = margin_of(gross_price=deal.gross_price, cost_basis=deal.cost_basis)
 
 
 def build_up(db: Session, *, deal: PricedDeal) -> dict:
@@ -87,11 +88,9 @@ def build_up(db: Session, *, deal: PricedDeal) -> dict:
     # snapshot only, never live stock data (ADR-041).
     if deal.vehicle_source == "manual":
         base_price = deal.manual_base_price or Decimal(0)
-        cost_basis = None
     else:
         snapshot = deal.vehicle_snapshot or {}
         base_price = Decimal(snapshot["basePrice"]) if snapshot.get("basePrice") is not None else Decimal(0)
-        cost_basis = _cost_basis_from_snapshot(snapshot)
 
     line_items = list(db.scalars(select(SalesLineItem).where(line_item_owner_clause(deal))).all())
 
@@ -113,7 +112,7 @@ def build_up(db: Session, *, deal: PricedDeal) -> dict:
     discount_amount = resolve_discount(deal.discount_type, deal.discount_value, total_before_discount)
     gross_price = total_before_discount - discount_amount
 
-    margin = (gross_price - cost_basis) if cost_basis is not None else None
+    cost_basis = cost_basis_of(db, deal=deal)
 
     return {
         "basePrice": base_price,
@@ -124,7 +123,7 @@ def build_up(db: Session, *, deal: PricedDeal) -> dict:
         "discountAmount": discount_amount,
         "grossPrice": gross_price,
         "costBasis": cost_basis,
-        "margin": margin,
+        "margin": margin_of(gross_price=gross_price, cost_basis=cost_basis),
     }
 
 

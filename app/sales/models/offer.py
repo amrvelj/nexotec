@@ -170,9 +170,10 @@ class SalesOffer(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMi
     # stored here; nothing is ever added on top.
     gross_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
 
-    # WP-8 PR-3 (ADR-049/ADR-029) — Einstandspreis, sourced from the frozen
-    # snapshot's own purchasePrice; None for a manual configuration, which
-    # has no real stock-item cost to compare against. Entity-private: no
+    # WP-8 PR-3 (ADR-049/ADR-029) — «Kostenbasis»: what the stock car cost,
+    # VAT included, Stock's figure as of the last build-up (KAN-1327,
+    # services/pricing.py::cost_basis_of); None for a manual configuration,
+    # which has no real stock-item cost to compare against. Entity-private: no
     # group-read endpoint exists anywhere for sales_offer/sales_contract or
     # sales_deal (see app/sales/models/deal.py's own docstring) — that
     # absence, not a filtered column, is what ADR-029 relies on here.

@@ -97,8 +97,9 @@ class StockItemHistoryParams(CamelModel):
     cost_basis: Annotated[Decimal | None, MARGIN_FIGURE] = Field(
         default=None,
         description=(
-            "`purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver "
-            "Vorsteuerabzug, as booked); null for a reader without the figure."
+            "`purchase_booked`: the booking's cost basis (KAN-1327: the purchase price, with its VAT from a "
+            "supplier who charges it, + Nebenkosten, as booked); null while not known (as `StockItemRead.costBasis`) "
+            "and for a reader without the figure."
         ),
     )
     reason: str | None = Field(

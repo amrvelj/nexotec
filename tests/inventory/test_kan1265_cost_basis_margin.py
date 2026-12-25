@@ -1,10 +1,11 @@
-"""KAN-1265 PR 4 (ADR-254, ADR-291 (1), (2), (4); Anto, 22.12.2026: the car page shows the margin
-without VAT): the stock read's cost basis and margin, and the price card's margin preview. Over
-HTTP, on Postgres.
+"""KAN-1265 PR 4, the formula as KAN-1327 rules it (Anto, 24.12.2026; ADR-291 (8)): the stock
+read's cost basis and margin, and the price card's margin preview. Over HTTP, on Postgres.
 
-- Cost basis = Einstandspreis + every Wagenbuch `landed_cost` line − the fiktiver Vorsteuerabzug;
-  none for a car not bought or stornoed.
-- Margin = the sale price without VAT at the Betrieb's rate − the cost basis; none without a rate.
+- Cost basis = what was paid, VAT included: the purchase price, with its VAT at the Betrieb's rate
+  where the supplier charges it, + every Wagenbuch `landed_cost` line; the fiktiver Vorsteuerabzug
+  does not lower it. None for a car not bought or stornoed, nor for a VAT-charging supplier's car
+  while no rate is set.
+- Margin = the sale price incl. MWST − the cost basis, in percent of that price.
 - Both private figures (`MARGIN_FIGURE`): null for a reader of Bestand or Verkauf «ohne Preise».
 - The preview `GET …/margin?price=` answers the same figures for a typed price: 422 for a price at
   or below zero, 404 for another Betrieb's car.
@@ -34,7 +35,7 @@ from app.inventory.models.stock_item_ledger import LedgerCategory
 from app.inventory.schemas.purchase import PurchaseStornoRequest, RecordPurchaseRequest
 from app.inventory.schemas.stock_item import StockItemCreate
 from app.inventory.services.ledger import record_cost
-from app.inventory.services.margin import margin_at
+from app.inventory.services.margin import cost_basis, margin_at
 from app.inventory.services.purchase import record_purchase, storno_purchase
 from app.inventory.services.stock_item import create_stock_item
 from app.platform.organisation.models.dealership import Dealership
@@ -134,30 +135,32 @@ def _preview(client, headers, item_id: str, price: str):
     return client.get(f"/v1/inventory/stock-items/{item_id}/margin", params={"price": price}, headers=headers)
 
 
-def test_adr_291s_example_a_private_sellers_car_sold_for_25000(client, engine):
-    """ADR-291: bought for CHF 20,000 from a private seller (notional credit 20,000 × 8.1/108.1 =
-    1,498.61), sold for CHF 25,000 incl. 8.1 % VAT (23,126.73 without): margin CHF 4,625.34."""
+def test_a_private_sellers_car_the_margin_is_the_price_minus_what_was_paid(client, engine):
+    """Bought for CHF 20,000 from a private seller, sold for CHF 25,000 incl. MWST: CHF 5,000. The
+    fiktiver Vorsteuerabzug (1,498.61) stays a fact of the purchase and does not count."""
 
     dealership_id = _betrieb(client, engine)
     _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     item_id = _car(engine, dealership_id)
 
     assert _read(client, _headers(engine, dealership_id, I), item_id) == {
-        "costBasis": "18501.39",
-        "margin": "4625.34",
+        "costBasis": "20000.00",
+        "margin": "5000.00",
         "marginPercent": "20.0",
     }
+    car = client.get(f"/v1/inventory/stock-items/{item_id}", headers=_headers(engine, dealership_id, I)).json()
+    assert car["notionalInputTaxAmount"] == "1498.61"
 
 
-def test_a_vat_registered_suppliers_car_has_no_notional_credit_and_landed_costs_count(client, engine):
+def test_a_vat_charging_suppliers_price_counts_with_its_vat_and_landed_costs_as_booked(client, engine):
     dealership_id = _betrieb(client, engine)
     _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     item_id = _car(engine, dealership_id, vat_registered_supplier=True, additional_costs="300.00")
     _book_landed_cost(engine, item_id, "200.00")  # booked by hand
 
     read = _read(client, _headers(engine, dealership_id, I), item_id)
-    # 20,000 + 300 + 200; 23,126.73 − 20,500.00 = 2,626.73, 11.4 % of the price without VAT.
-    assert read == {"costBasis": "20500.00", "margin": "2626.73", "marginPercent": "11.4"}
+    # 20,000 × 1.081 = 21,620, + 300 + 200; 25,000 − 22,120 = 2,880, 11.52 % of 25,000.
+    assert read == {"costBasis": "22120.00", "margin": "2880.00", "marginPercent": "11.5"}
 
 
 def test_a_sale_below_the_cost_basis_is_a_negative_margin(client, engine):
@@ -165,10 +168,9 @@ def test_a_sale_below_the_cost_basis_is_a_negative_margin(client, engine):
     _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     item_id = _car(engine, dealership_id, vat_registered_supplier=True, sale_price="20000.00")
 
-    # 20,000 incl. 8.1 % is 18,501.39 without; less the 20,000 cost basis.
     assert _read(client, _headers(engine, dealership_id, I), item_id) == {
-        "costBasis": "20000.00",
-        "margin": "-1498.61",
+        "costBasis": "21620.00",
+        "margin": "-1620.00",
         "marginPercent": "-8.1",
     }
 
@@ -195,19 +197,29 @@ def test_a_car_not_bought_or_stornoed_has_no_cost_basis(client, engine):
     assert _read(client, headers, stornoed) == {"costBasis": None, "margin": None, "marginPercent": None}
 
 
-def test_without_a_sale_price_or_a_vat_rate_the_cost_basis_shows_and_the_margin_does_not(client, engine):
+def test_without_a_sale_price_the_cost_basis_shows_and_the_margin_does_not(client, engine):
     dealership_id = _betrieb(client, engine)
     _set_vat_rate(engine, dealership_id, Decimal("8.10"))
     headers = _headers(engine, dealership_id, I)
     unpriced = _car(engine, dealership_id, vat_registered_supplier=True, sale_price=None)
-    assert _read(client, headers, unpriced) == {"costBasis": "20000.00", "margin": None, "marginPercent": None}
+    assert _read(client, headers, unpriced) == {"costBasis": "21620.00", "margin": None, "marginPercent": None}
 
-    priced = _car(engine, dealership_id, vat_registered_supplier=True)
-    _set_vat_rate(engine, dealership_id, None)  # never a guessed rate
-    assert _read(client, headers, priced) == {"costBasis": "20000.00", "margin": None, "marginPercent": None}
-    preview = _preview(client, headers, priced, "25000.00")
+
+def test_without_a_vat_rate_only_a_vat_charging_suppliers_car_has_no_cost_basis(client, engine):
+    """Never a guessed rate, and never a basis that leaves the VAT out; a car paid for without VAT
+    needs no rate."""
+
+    dealership_id = _betrieb(client, engine)
+    _set_vat_rate(engine, dealership_id, None)
+    headers = _headers(engine, dealership_id, I)
+    business = _car(engine, dealership_id, vat_registered_supplier=True)
+    private = _car(engine, dealership_id)
+    unknown = {"costBasis": None, "margin": None, "marginPercent": None}
+    assert _read(client, headers, business) == unknown
+    preview = _preview(client, headers, business, "25000.00")
     assert preview.status_code == 200, preview.text
-    assert preview.json() == {"costBasis": "20000.00", "margin": None, "marginPercent": None}
+    assert preview.json() == unknown
+    assert _read(client, headers, private) == {"costBasis": "20000.00", "margin": "5000.00", "marginPercent": "20.0"}
 
 
 def test_the_list_carries_each_cars_figures(client, engine):
@@ -220,8 +232,8 @@ def test_the_list_carries_each_cars_figures(client, engine):
     listed = client.get("/v1/inventory/stock-items?limit=50", headers=_headers(engine, dealership_id, I))
     assert listed.status_code == 200, listed.text
     by_id = {row["id"]: (row["costBasis"], row["margin"]) for row in listed.json()["items"]}
-    assert by_id[private] == ("18501.39", "4625.34")
-    assert by_id[business] == ("20300.00", "2826.73")
+    assert by_id[private] == ("20000.00", "5000.00")
+    assert by_id[business] == ("21920.00", "3080.00")
     assert by_id[never] == (None, None)
 
 
@@ -233,10 +245,9 @@ def test_the_preview_answers_the_margin_at_a_typed_price(client, engine):
 
     response = _preview(client, headers, item_id, "31900.00")
     assert response.status_code == 200, response.text
-    # 31,900 incl. 8.1 % is 29,509.71 without; less 18,501.39.
-    assert response.json() == {"costBasis": "18501.39", "margin": "11008.32", "marginPercent": "37.3"}
+    assert response.json() == {"costBasis": "20000.00", "margin": "11900.00", "marginPercent": "37.3"}
     # The sale price on the car is unchanged: the preview writes nothing.
-    assert _read(client, headers, item_id)["margin"] == "4625.34"
+    assert _read(client, headers, item_id)["margin"] == "5000.00"
 
     not_bought = _car(engine, dealership_id, purchase_price=None)
     assert _preview(client, headers, not_bought, "31900.00").json() == {
@@ -275,7 +286,7 @@ def test_a_reader_of_bestand_or_verkauf_ohne_preise_gets_neither_figure(client, 
     reader = _headers(engine, dealership_id, F)  # finance: reads Bestand and Verkauf, writes none of them
     withheld = {"costBasis": None, "margin": None, "marginPercent": None}
 
-    assert _read(client, reader, item_id)["margin"] == "4625.34"
+    assert _read(client, reader, item_id)["margin"] == "5000.00"
 
     for module in ("stock", "sales"):
         stored = _set(client, dealership_id, manager, "finance", module, may_read=True, with_prices=False)
@@ -293,23 +304,36 @@ def test_a_reader_of_bestand_or_verkauf_ohne_preise_gets_neither_figure(client, 
     body = client.get(f"/v1/inventory/stock-items/{item_id}", headers=reader).json()
     assert body["purchasePrice"] == "20000.00" and body["costBasis"] is None
     # The manager always sees them.
-    assert _read(client, manager, item_id)["costBasis"] == "18501.39"
+    assert _read(client, manager, item_id)["costBasis"] == "20000.00"
 
 
-def test_the_margin_rounds_once_from_the_documents_price_without_vat():
-    """The price without VAT is the gross price less the VAT the document prints for it
-    (`included_vat`), so the car page and the paper agree to the Rappen; the percent rounds half
-    away from zero to one decimal."""
+def test_the_formula_rounds_the_purchases_vat_to_the_rappen_and_the_percent_to_one_decimal():
+    """The VAT of a purchase kept without it is added once, to the Rappen (half away from zero); the
+    percent of the sale price rounds the same way to one decimal."""
 
-    figures = margin_at(price=Decimal("19.95"), basis=Decimal("10.00"), vat_rate=Decimal("8.1"))
-    # 19.95 incl. 8.1 % prints VAT 1.49, so 18.46 without; 8.46 / 18.46 = 45.829… %.
-    assert (figures.margin, figures.margin_percent) == (Decimal("8.46"), Decimal("45.8"))
-    # A half step rounds away from zero: 0.65 on 100.00 (at 0 %) is 0.65 %, shown 0.7 % (and −0.7 %).
-    for basis, percent in (("99.35", "0.7"), ("100.65", "-0.7")):
-        figures = margin_at(price=Decimal("100.00"), basis=Decimal(basis), vat_rate=Decimal(0))
-        assert figures.margin_percent == Decimal(percent), basis
-    assert margin_at(price=Decimal("25000.00"), basis=None, vat_rate=Decimal("8.1")).margin is None
-    assert margin_at(price=None, basis=Decimal("1.00"), vat_rate=Decimal("8.1")).cost_basis == Decimal("1.00")
+    # 9,999.95 × 1.081 = 10,809.94595.
+    basis = cost_basis(
+        purchase_price=Decimal("9999.95"),
+        supplier_charges_vat=True,
+        landed_cost_total=Decimal("0.05"),
+        vat_rate=Decimal("8.10"),
+    )
+    assert basis == Decimal("10810.00")
+    # Half a Rappen rounds up: 0.50 × 1.05 = 0.525.
+    half = cost_basis(
+        purchase_price=Decimal("0.50"), supplier_charges_vat=True, landed_cost_total=Decimal(0), vat_rate=Decimal("5.00")
+    )
+    assert half == Decimal("0.53")
+    # Whether the supplier charges VAT was not recorded: the price counts as paid.
+    unknown = cost_basis(
+        purchase_price=Decimal("100.00"), supplier_charges_vat=None, landed_cost_total=Decimal(0), vat_rate=None
+    )
+    assert unknown == Decimal("100.00")
+    # A half step rounds away from zero: 0.65 on 100.00 is 0.65 %, shown 0.7 % (and −0.7 %).
+    for paid, percent in (("99.35", "0.7"), ("100.65", "-0.7")):
+        assert margin_at(price=Decimal("100.00"), basis=Decimal(paid)).margin_percent == Decimal(percent), paid
+    assert margin_at(price=Decimal("25000.00"), basis=None).margin is None
+    assert margin_at(price=None, basis=Decimal("1.00")).cost_basis == Decimal("1.00")
 
 
 def test_a_page_of_bought_cars_reads_the_landed_costs_and_the_betrieb_once(client, engine):
@@ -337,13 +361,13 @@ def test_a_page_of_bought_cars_reads_the_landed_costs_and_the_betrieb_once(clien
         margins = [row["margin"] for row in listed.json()["items"]]
         return sum(bool(ledger.search(s)) for s in statements), sum(bool(betrieb.search(s)) for s in statements), margins
 
-    _car(engine, dealership_id)
+    _car(engine, dealership_id, vat_registered_supplier=True)
     one_ledger, one_betrieb, margins = _counted()
-    assert margins == ["4625.34"]
+    assert margins == ["3380.00"]
     for _ in range(4):
-        _car(engine, dealership_id)
+        _car(engine, dealership_id, vat_registered_supplier=True)
     five_ledger, five_betrieb, margins = _counted()
-    assert margins == ["4625.34"] * 5
+    assert margins == ["3380.00"] * 5
 
     assert one_ledger == five_ledger == 1, "the page's landed costs in one query"
     assert five_betrieb == one_betrieb, "one read of the Betrieb for the page, not one per car"

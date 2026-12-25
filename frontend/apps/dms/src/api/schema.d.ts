@@ -4861,7 +4861,7 @@ export interface paths {
         /**
          * Get Stock Item Margin
          * @description KAN-1265 PR 4: the price card's margin while the user types a sale price — computed where
-         *     the stock read's is (ADR-291 (4), `services/margin.py`), so the screen never works it out.
+         *     the stock read's is (KAN-1327, `services/margin.py`), so the screen never works it out.
          *     Reads nothing it writes; the same gates and the same withheld figures as the stock read.
          */
         get: operations["get_stock_item_margin_v1_inventory_stock_items__stock_item_id__margin_get"];
@@ -18923,7 +18923,7 @@ export interface components {
             configurationLabel?: string | null;
             /**
              * Costbasis
-             * @description The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure.
+             * @description The car's cost basis (KAN-1327): what was paid, VAT included — the purchase price, with its VAT at the Betrieb's rate where the supplier charges it, plus every Wagenbuch landed-cost line; the fiktiver Vorsteuerabzug does not lower it. Null for a car whose purchase is not booked, for a VAT-charging supplier's car while the Betrieb has no VAT rate, and for a reader without the figure.
              */
             costBasis?: string | null;
             /**
@@ -18981,12 +18981,12 @@ export interface components {
             locationLabel: string | null;
             /**
              * Margin
-             * @description ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure.
+             * @description KAN-1327: the sale price (`effectivePrice`, incl. MWST) minus `costBasis`. Null without a cost basis or a sale price, and for a reader without the figure.
              */
             margin?: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the sale price (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent?: string | null;
             /** Notforlistingat */
@@ -19393,7 +19393,7 @@ export interface components {
         RecordPurchaseRequest: {
             /**
              * Additionalcosts
-             * @description KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 `amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is retired: the margin's cost basis is the Einstandspreis plus every Wagenbuch `landed_cost` line, net of the fiktiver Vorsteuerabzug.
+             * @description KAN-920 (Anto, 2026-12-03, Q2 = B; ADR-254): «Nebenkosten» — Zoll, Transport and the like paid to acquire the car. Optional; booked as one Wagenbuch `landed_cost` line with the purchase (automatic, key `purchase:…`, reversed by «Einkauf stornieren»). Zero books nothing; below zero is 422 `amount_negative`. Replaces `landedCost`, the stock item's single landed-cost figure, which is retired: every Wagenbuch `landed_cost` line counts towards the margin's cost basis, as booked.
              */
             additionalCosts?: string | null;
             /**
@@ -19406,7 +19406,7 @@ export interface components {
             /**
              * Purchaseprice
              * Format: decimal
-             * @description The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; ADR-380 (3), KAN-1261), else the price paid. It is the margin's cost basis as it stands. KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
+             * @description The Einstandspreis in CHF, as typed: without VAT when `supplierIsVatRegistered` (the supplier charges VAT; ADR-380 (3), KAN-1261), else the price paid. The margin's cost basis counts it with its VAT (KAN-1327). KAN-920: above zero (422 `price_not_positive`, `field: purchasePrice`).
              */
             purchasePrice: string;
             /**
@@ -21086,7 +21086,7 @@ export interface components {
             margin: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the same cars' sale prices without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the same cars' sale prices (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent: string | null;
             /**
@@ -21340,7 +21340,7 @@ export interface components {
             configurationLabel?: string | null;
             /**
              * Costbasis
-             * @description `purchase_booked`: the booking's cost basis (ADR-254: purchase price + Nebenkosten − fiktiver Vorsteuerabzug, as booked); null for a reader without the figure.
+             * @description `purchase_booked`: the booking's cost basis (KAN-1327: the purchase price, with its VAT from a supplier who charges it, + Nebenkosten, as booked); null while not known (as `StockItemRead.costBasis`) and for a reader without the figure.
              */
             costBasis?: string | null;
             /**
@@ -21460,23 +21460,23 @@ export interface components {
         /**
          * StockItemMarginRead
          * @description KAN-1265 PR 4: the price card's preview — the cost basis and the margin the car would make at
-         *     a typed sale price (ADR-291, computed where the stock read's is: `services/margin.py`). The same
+         *     a typed sale price (KAN-1327, computed where the stock read's is: `services/margin.py`). The same
          *     figures, withheld the same way, as on the stock read.
          */
         StockItemMarginRead: {
             /**
              * Costbasis
-             * @description As `StockItemRead.costBasis`: null for a car not bought, and for a reader without the figure.
+             * @description As `StockItemRead.costBasis`, null as there.
              */
             costBasis: string | null;
             /**
              * Margin
-             * @description The typed price without VAT at the Betrieb's VAT rate, minus `costBasis`; null without a cost basis or a VAT rate, and for a reader without the figure.
+             * @description The typed price (incl. MWST) minus `costBasis`; null without a cost basis, and for a reader without the figure.
              */
             margin: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the price without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the typed price (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent: string | null;
         };
@@ -21534,7 +21534,7 @@ export interface components {
             configurationLabel?: string | null;
             /**
              * Costbasis
-             * @description The car's cost basis (ADR-254): Einstandspreis + every Wagenbuch landed-cost line − the fiktiver Vorsteuerabzug. Null for a car whose purchase is not booked, and for a reader without the figure.
+             * @description The car's cost basis (KAN-1327): what was paid, VAT included — the purchase price, with its VAT at the Betrieb's rate where the supplier charges it, plus every Wagenbuch landed-cost line; the fiktiver Vorsteuerabzug does not lower it. Null for a car whose purchase is not booked, for a VAT-charging supplier's car while the Betrieb has no VAT rate, and for a reader without the figure.
              */
             costBasis?: string | null;
             /**
@@ -21587,12 +21587,12 @@ export interface components {
             locationLabel: string | null;
             /**
              * Margin
-             * @description ADR-291: the sale price (`effectivePrice`) without VAT at the Betrieb's VAT rate, minus `costBasis`. Null without a cost basis, a sale price or a VAT rate, and for a reader without the figure.
+             * @description KAN-1327: the sale price (`effectivePrice`, incl. MWST) minus `costBasis`. Null without a cost basis or a sale price, and for a reader without the figure.
              */
             margin?: string | null;
             /**
              * Marginpercent
-             * @description `margin` in percent of the sale price without VAT, to one decimal; null with `margin`.
+             * @description `margin` in percent of the sale price (incl. MWST), to one decimal; null with `margin`.
              */
             marginPercent?: string | null;
             /** Notforlistingat */

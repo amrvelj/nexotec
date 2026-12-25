@@ -55,7 +55,7 @@
     "discountValue": "Rabattwert",
     "grossPrice": "Verkaufspreis",
     "internalOnly": "NUR INTERN — NICHT AUF DEM DOKUMENT",
-    "costBasis": "Einstandspreis",
+    "costBasis": "Kostenbasis",
     "margin": "Marge"
   },
   "tradeIn": {

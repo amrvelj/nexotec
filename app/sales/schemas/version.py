@@ -13,6 +13,7 @@ from app.sales.models.version import VersionKind
 # `services/snapshot.py` write. A reader of Verkauf «ohne Preise» gets them as null.
 _SNAPSHOT_FIGURES = PrivateFigureKeys(
     {
+        # Since KAN-1327 a snapshot carries none of the cost's parts; versions kept before it do.
         "purchasePrice": MARGIN_FIGURE,
         "landedCostTotal": MARGIN_FIGURE,
         # A snapshot frozen before KAN-920 keeps the item's single landed-cost figure under this key.

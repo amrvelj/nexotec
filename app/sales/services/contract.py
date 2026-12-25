@@ -43,6 +43,7 @@ from app.sales.services.invoice_handover import HandoverPlate, handover_payload,
 from app.sales.services.numbering import allocate_contract_number
 from app.sales.services.offer import apply_contact_change, refuse_unattachable_contact, resolve_contact_label
 from app.sales.services.priced_deal import has_trade_in, require_editable, require_pending
+from app.sales.services.pricing import apply_margin
 from app.sales.services.valuation_carry import commit_carrying, record_signed_after_commit, release_after_cancel
 from app.sales.services.versions import record_contract_version
 from app.valuation.public import consume_valuation_for_contract
@@ -247,6 +248,10 @@ def create_contract(
     db.flush()
     if offer is not None:
         _copy_line_items(db, offer=offer, contract=contract)
+        if contract.vehicle_snapshot is not None:
+            # KAN-1327: the price travels from the offer, the cost does not —
+            # a sent offer may be older than the car's purchase.
+            apply_margin(db, deal=contract)
     if stock_item_id is not None:
         apply_vehicle_and_pricing_changes(
             db,

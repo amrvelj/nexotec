@@ -428,18 +428,18 @@ describe('StockDetailPage — the price in place (KAN-1265 PR 3)', () => {
   })
 })
 
-// KAN-1265 PR 4 (ADR-254, ADR-291; Anto, 22.12.2026): on a bought car the card shows the margin at
+// KAN-1265 PR 4, KAN-1327 (Anto, 24.12.2026): on a bought car the card shows the margin at
 // the typed price beside its buttons — the server's (`GET …/margin?price=`), asked once the amount
 // rests — and the board's amber line for a price below the cost basis; saving still goes. The cost
 // basis is the first reference an odd price is judged against.
 describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () => {
-  const FIGURES: StockItemRead = { ...BOUGHT, costBasis: '27500.00', margin: '21436.17', marginPercent: '43.8' }
+  const FIGURES: StockItemRead = { ...BOUGHT, costBasis: '27500.00', margin: '25400.00', marginPercent: '48.0' }
   // The server's answers by typed price (the screen never computes them).
   const ANSWERS: Record<string, { costBasis: string; margin: string; marginPercent: string }> = {
-    '52900.00': { costBasis: '27500.00', margin: '21436.17', marginPercent: '43.8' },
-    '31900.00': { costBasis: '27500.00', margin: '2009.71', marginPercent: '6.8' },
-    '25000.00': { costBasis: '27500.00', margin: '-4373.27', marginPercent: '-18.9' },
-    '5000.00': { costBasis: '27500.00', margin: '-22874.65', marginPercent: '-494.6' },
+    '52900.00': { costBasis: '27500.00', margin: '25400.00', marginPercent: '48.0' },
+    '31900.00': { costBasis: '27500.00', margin: '4400.00', marginPercent: '13.8' },
+    '25000.00': { costBasis: '27500.00', margin: '-2500.00', marginPercent: '-10.0' },
+    '5000.00': { costBasis: '27500.00', margin: '-22500.00', marginPercent: '-450.0' },
   }
   const answer: FakeHandler = (req) => ANSWERS[req.params.get('price') ?? ''] ?? status(422, { error: { code: 'x', message: 'x' } })
   const beside = (region: HTMLElement) => within(region).getByTestId('car-price-in-place-beside')
@@ -450,9 +450,9 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     renderPage()
 
     const region = await openFromHero(user)
-    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 21'436.17 (43.8 %)"))
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 25'400.00 (48.0 %)"))
     await typeAmount(user, region, '31900')
-    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 2'009.71 (6.8 %)"))
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 4'400.00 (13.8 %)"))
     // Asked for the amounts that rested, never for each keystroke («3», «31», …).
     expect(new Set(backend.callsTo(MARGIN_PATH).map((c) => c.params.get('price')))).toEqual(new Set(['52900.00', '31900.00']))
     expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
@@ -484,11 +484,11 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     renderPage()
 
     const region = await openFromHero(user)
-    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 21'436.17 (43.8 %)"))
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge CHF 25'400.00 (48.0 %)"))
     await typeAmount(user, region, '31900')
     expect(beside(region)).toHaveTextContent("Kostenbasis CHF 27'500.00, die Marge wird gleich gerechnet")
     await new Promise((resolve) => setTimeout(resolve, MARGIN_PREVIEW_DEBOUNCE_MS + 100))
-    expect(beside(region)).not.toHaveTextContent("21'436.17")
+    expect(beside(region)).not.toHaveTextContent("25'400.00")
   })
 
   it('a price below the cost basis says the loss in amber, asks no tick, and saves', async () => {
@@ -499,9 +499,9 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     const region = await openFromHero(user)
     await typeAmount(user, region, '25000')
     expect(await within(region).findByTestId('car-price-in-place-loss')).toHaveTextContent(
-      "Unter der Kostenbasis: dieser Verkauf bringt einen Verlust von CHF 4'373.27. Speichern geht trotzdem.",
+      "Unter der Kostenbasis: dieser Verkauf bringt einen Verlust von CHF 2'500.00. Speichern geht trotzdem.",
     )
-    expect(beside(region)).toHaveTextContent("Marge − CHF 4'373.27 (−18.9 %)")
+    expect(beside(region)).toHaveTextContent("Marge − CHF 2'500.00 (−10.0 %)")
     expect(within(region).queryByRole('checkbox')).not.toBeInTheDocument()
     await user.click(saveButton(region))
     await waitFor(() => expect(backend.callsTo(ITEM_PATH, 'PATCH').map((c) => c.body)).toEqual([{ effectivePrice: '25000.00' }]))
@@ -517,7 +517,7 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     expect(within(region).getByTestId('car-price-in-place-ask')).toHaveTextContent(
       "Der Preis ist weniger als ein Drittel von dem, was die Kostenbasis (CHF 27'500.00) sagt. Ein Tippfehler?",
     )
-    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge − CHF 22'874.65 (−494.6 %)"))
+    await waitFor(() => expect(beside(region)).toHaveTextContent("Marge − CHF 22'500.00 (−450.0 %)"))
     // One message at a time: the question about the odd price, not the loss as well.
     expect(within(region).queryByTestId('car-price-in-place-loss')).not.toBeInTheDocument()
   })
@@ -563,12 +563,15 @@ describe('StockDetailPage — the margin in the price card (KAN-1265 PR 4)', () 
     expect(screen.queryByText(costLater)).not.toBeInTheDocument()
   })
 
-  it('a Betrieb without a VAT rate gets no margin: the cost basis alone, no promise', async () => {
+  it("a VAT-charging supplier's car while the Betrieb has no VAT rate: no cost basis, no promise, nothing asked (KAN-1327)", async () => {
     const user = userEvent.setup()
-    install({ item: { ...FIGURES, margin: null, marginPercent: null }, margin: () => ({ costBasis: '27500.00', margin: null, marginPercent: null }) })
+    const unknown = { costBasis: null, margin: null, marginPercent: null }
+    const backend = install({ item: { ...FIGURES, purchasePrice: '27500.00', supplierIsVatRegistered: true, ...unknown }, margin: () => unknown })
     renderPage()
 
     const region = await openFromHero(user)
-    await waitFor(() => expect(beside(region)).toHaveTextContent(/^Kostenbasis CHF 27'500\.00\.$/))
+    await new Promise((resolve) => setTimeout(resolve, MARGIN_PREVIEW_DEBOUNCE_MS + 100))
+    expect(within(region).queryByTestId('car-price-in-place-beside')).not.toBeInTheDocument()
+    expect(backend.callsTo(MARGIN_PATH)).toHaveLength(0)
   })
 })

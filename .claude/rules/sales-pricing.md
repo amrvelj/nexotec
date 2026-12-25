@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/sales/services/pricing.py"
+  - "app/sales/services/deal_margin.py"
   - "app/sales/services/priced_deal.py"
   - "app/sales/services/deal_editing.py"
   - "app/sales/services/line_items.py"
@@ -19,7 +20,7 @@ paths:
   - "frontend/apps/dms/src/modules/sales/components/PriceBuildUp.tsx"
   - "frontend/apps/dms/src/modules/sales/pages/OfferWorkspace.pricing*"
 ---
-<!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291. Moved out of sales.md by KAN-615 (2026-11-13)
+<!-- Maintainer note. ADR-033, ADR-053, ADR-057, ADR-098, ADR-212, ADR-287, ADR-291, ADR-NEW-1327. Moved out of sales.md by KAN-615 (2026-11-13)
 for the pricing and document files. Last verified against main@e3ef324 (2026-12-21). -->
 
 # Vehicle-sales pricing and VAT (ADR-057, as limited by ADR-212)
@@ -35,20 +36,20 @@ for the pricing and document files. Last verified against main@e3ef324 (2026-12-
   `dealer_settings.vat_rate` does not exist), directly under «Verkaufspreis», before the trade-in
   and «Zu bezahlen»; no `vat_rate`, no VAT line — never a guessed rate.
 - **Ruled, not built:** the VAT code of a sale comes from the customer type, with a rate per date (ADR-287,
-  KAN-1011) — still no VAT mode on a vehicle, offer or contract; and a car's margin is the price **without** VAT
-  minus the cost without recoverable input tax, the net figure for the margin only (ADR-291, the finance specification).
-  **Built for the car page only** (KAN-1265 PR 4; Anto, 22.12.2026): Stock's `services/margin.py` (the stock read and its
-  margin preview). Offers and contracts keep `pricing.py`'s margin on the gross price until the finance specification
-  moves them (KAN-1043, closed Wont Do for that reason).
+  KAN-1011) — still no VAT mode on a vehicle, offer or contract.
+- **One margin, incl. VAT** (KAN-1327; Anto, 24.12.2026; ADR-291 (8), ADR-NEW-1327): the sale price incl. MWST minus what
+  was paid incl. VAT, on the car page, the Stock list, offer, contract and Sales list alike. The formula is Stock's
+  `services/margin.py`; Sales calls `inventory.public.get_stock_item_cost_basis` and `margin_amount` (`pricing.py`), never a
+  formula of its own. The cost is not frozen with the car: an open deal re-reads it at every build-up and when its contract
+  is made (`apply_margin`); `deal_margin.refresh_deal_margin` does it without an edit. A confirmed contract keeps its figures
+  (ADR-041). No snapshot carries the cost's parts since; an older one's are read by nothing. On screen: «Kostenbasis».
 - **The VAT line is computed on the full gross price, never on `payable`** (ADR-098): the trade-in
   pays part of the price, it does not reduce it (CHF 36,000 with a CHF 10,000 trade-in at 8.1 %
   prints CHF 2,697.50). A tax advisor confirmed it on 2026-11-03 (KAN-436). Generated documents
   keep their frozen figure.
 - Of ADR-033/ADR-053 only the **fiktiver Vorsteuerabzug** (Art. 28a MWSTG) survives; margin
-  taxation (Art. 24a) is out of v1. It is a purchase-side fact owned by Stock; Sales reads it
-  through the stock item's pricing and never writes it. Margin's cost basis is the Einstandspreis
-  plus every Wagenbuch `landed_cost` line (`landedCostTotal`), net of the notional credit
-  (ADR-254); a snapshot frozen before keeps its `landedCost` basis (ADR-041).
+  taxation (Art. 24a) is out of v1. It is a purchase-side fact owned by Stock;
+  Sales neither reads nor writes it, and it does not lower the margin's cost (KAN-1327).
 - **Pricing bounds:** `OfferUpdate` takes `ContractUpdate`'s bounds (no negatives;
   `test_sales_offer_pricing_bounds.py`). **A discount never exceeds what it is taken off**
   (`pricing.resolve_discount` caps it at its base; the typed value is stored as typed).

@@ -149,8 +149,9 @@ class SalesContract(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, Timestam
     total_before_discount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     discount_amount: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     gross_price: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
-    # WP-8 PR-3 — copied from the offer at the moment of creation (like
-    # gross_price above); entity-private, same posture as
+    # WP-8 PR-3 — read from Stock when the contract is made and at every
+    # build-up while it is pending (KAN-1327), then kept as confirmed
+    # (ADR-041); entity-private, same posture as
     # SalesOffer.margin and SalesOffer.cost_basis (ADR-029).
     cost_basis: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)
     margin: Mapped[Decimal | None] = mapped_column(DECIMAL(12, 2), nullable=True)

@@ -357,7 +357,7 @@ export function StockListPage() {
       },
       // KAN-1205 (Anto, 22.12.2026): shown by themselves as the window allows, in this order; the
       // user's own on/off lies on top.
-      // KAN-1322: «Marge» first — the server's margin (the read's `margin`, ADR-291), never worked out
+      // KAN-1322: «Marge» first — the server's margin (the read's `margin`, KAN-1327), never worked out
       // here; «—» while it is not known or withheld (MARGIN_FIGURE, ADR-370).
       {
         id: 'margin',

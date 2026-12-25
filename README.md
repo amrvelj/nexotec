@@ -484,6 +484,8 @@ Each is dry-run unless `--commit`, idempotent, and run once per environment afte
 ships it (moved here from the rule files by KAN-615; the script's docstring is the detail):
 
 - `scripts/backfill_vehicle_changed_flags.py` — flags deals frozen before a stock car changed (ADR-115).
+- `scripts/backfill_open_deal_margins.py` — cost basis and margin of open offers and pending contracts
+  by the one formula (KAN-1327); a confirmed contract keeps its figure.
 - `scripts/backfill_inventory_sales_contract_projection.py` — fills Stock's contract projection
   (ADR-145); run it once the old worker has stopped.
 - `scripts/backfill_sales_stock_item_labels.py` — the stock number on deals written before it.

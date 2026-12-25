@@ -17,7 +17,10 @@ because their IdempotentRoute holds the client's key (KAN-266).
 a plain dict, never an ORM row, matching app.vehicle.public's own
 "getter returns a dict" posture for exactly the same reason: the caller
 must not be able to hold or mutate an inventory object across a context
-boundary. `get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
+boundary. `get_stock_item_cost_basis` and `margin_amount` (KAN-1327,
+ADR-NEW-1327) are the one margin formula: what the car cost as it is now, and
+the margin at a price, so Sales' offer and contract show the car page's
+figure. Private figures (ADR-029). `get_stock_item_vehicle` (KAN-523) is a third: which vehicle-mdm
 record (and VIN) a stock item is, so Sales can hand the sold car's plate on.
 `referenced_configuration_ids` (KAN-270) is vehicle's: which of the
 configurations it names a stock item holds, for its daily purge of the
@@ -67,6 +70,7 @@ from app.inventory.services.location_labels import (
     oldest_location_label_age_seconds as oldest_stock_location_label_age_seconds,
 )
 from app.inventory.services.location_labels import refresh_location_labels as refresh_stock_location_labels
+from app.inventory.services.margin import get_stock_item_cost_basis, margin_amount
 from app.inventory.services.pricing import get_stock_item_pricing
 from app.inventory.services.reconciliation_targets import (
     held_stock_item_check,
@@ -108,6 +112,7 @@ __all__ = [
     "apply_backfilled_contract",
     "backfill_recorded",
     "commercial_changes_since",
+    "get_stock_item_cost_basis",
     "get_stock_item_pricing",
     "get_stock_item_vehicle",
     "get_stock_items_for_vehicles",
@@ -117,6 +122,7 @@ __all__ = [
     "list_held_vehicle_records",
     "list_promoted_stock_items",
     "listed_on_website_check",
+    "margin_amount",
     "oldest_configuration_label_age_seconds",
     "oldest_stock_location_label_age_seconds",
     "oldest_supplier_label_age_seconds",
