@@ -115,5 +115,22 @@
       "effect": "{{name}} signs in with the new address from now on. Open invitation and reset links end, {{name}} is signed out everywhere, and {{email}} is told of the change. The password does not change.",
       "done": "{{name}}'s e-mail address was changed."
     }
+  },
+  "views": {
+    "all": "All"
+  },
+  "filters": {
+    "roleNone": "No role",
+    "lockout": {
+      "locked": "Locked",
+      "attempts": "Failed attempts",
+      "none": "None"
+    },
+    "roleBoth": "Manager and Nexotec staff"
+  },
+  "emptyFiltered": {
+    "title": "No results",
+    "description": "No account matches the filters.",
+    "action": "Clear filters"
   }
 }
