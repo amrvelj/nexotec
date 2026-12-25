@@ -148,8 +148,8 @@
         "configurationVin": "VIN",
         "configurationNone": "no configuration",
         "configurationConfirmed": "confirmed",
-        "configurationChanged_one": "{{count}} change, confirmed",
-        "configurationChanged_other": "{{count}} changes, confirmed"
+        "configurationChanged_one": "{{count, number}} change, confirmed",
+        "configurationChanged_other": "{{count, number}} changes, confirmed"
       },
       "book": "Book purchase",
       "stillOpen": "Still open: {{fields}}.",
@@ -163,7 +163,7 @@
         "purchasePriceInvalid": "purchase price above zero",
         "additionalCosts": "additional costs as an amount",
         "purchaseDate": "purchase date",
-        "configuration": "confirm the configuration"
+        "configuration": "confirmation of the configuration"
       },
       "configuration": {
         "title": "Check the configuration",

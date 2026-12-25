@@ -148,8 +148,8 @@
         "configurationVin": "VIN",
         "configurationNone": "ohne Konfiguration",
         "configurationConfirmed": "bestätigt",
-        "configurationChanged_one": "{{count}} Änderung, bestätigt",
-        "configurationChanged_other": "{{count}} Änderungen, bestätigt"
+        "configurationChanged_one": "{{count, number}} Änderung, bestätigt",
+        "configurationChanged_other": "{{count, number}} Änderungen, bestätigt"
       },
       "book": "Einkauf buchen",
       "stillOpen": "Noch offen: {{fields}}.",

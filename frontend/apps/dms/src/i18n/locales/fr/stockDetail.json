@@ -148,8 +148,9 @@
         "configurationVin": "VIN",
         "configurationNone": "sans configuration",
         "configurationConfirmed": "confirmée",
-        "configurationChanged_one": "{{count}} modification, confirmée",
-        "configurationChanged_other": "{{count}} modifications, confirmée"
+        "configurationChanged_one": "{{count, number}} modification, confirmée",
+        "configurationChanged_other": "{{count, number}} modifications, confirmée",
+        "configurationChanged_many": "{{count, number}} modifications, confirmée"
       },
       "book": "Comptabiliser l'achat",
       "stillOpen": "Encore à saisir : {{fields}}.",
@@ -163,7 +164,7 @@
         "purchasePriceInvalid": "prix d'achat supérieur à zéro",
         "additionalCosts": "frais annexes sous forme de montant",
         "purchaseDate": "date d'achat",
-        "configuration": "confirmer la configuration"
+        "configuration": "confirmation de la configuration"
       },
       "configuration": {
         "title": "Vérifier la configuration",

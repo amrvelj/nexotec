@@ -270,8 +270,9 @@ export function CarPurchaseInPlace({
     if (configuration != null && baseline?.id !== configuration.id) setBaseline(configuration)
   }, [configuration, baseline])
   const spelled = (value: string | null | undefined) => (value ? normalisedVinOrChassisNumber(value) ?? value.trim().toUpperCase() : null)
-  const openedVin = baseline ? spelled(baseline.vin ?? (requiresVin ? tradeInVin : null)) : null
-  const vinChanged = requiresVin && openedVin != null && spelled(vin) !== openedVin
+  // «VIN geändert» once the configuration's VIN was saved anew (in the configurator): a VIN only typed
+  // differently is no change but one the booking refuses (`configuration_vin_differs`).
+  const vinChanged = baseline != null && configuration != null && spelled(configuration.vin) !== spelled(baseline.vin)
   const changes = purchaseConfigurationChanges(baseline, configuration, vinChanged)
 
   // Ruling aa: «Konfiguration stimmt» holds for the configuration and VIN it was pressed on; any save of
@@ -460,11 +461,12 @@ export function CarPurchaseInPlace({
       label: t('stockDetail.purchase.inPlace.part.configuration'),
       state: configurationDone ? 'done' : 'open',
       stateLabel: stateLabel(configurationDone),
+      // What is still open in the part: the VIN, the tick, or both.
       detail: !configurationDone
         ? t(
-            configurationId == null
+            !open.includes('configuration')
               ? 'stockDetail.purchase.inPlace.part.configurationVin'
-              : requiresVin
+              : open.some((word) => word.startsWith('vin'))
                 ? 'stockDetail.purchase.inPlace.part.configurationOpen'
                 : 'stockDetail.purchase.inPlace.part.configurationCheck',
           )
@@ -502,7 +504,7 @@ export function CarPurchaseInPlace({
         onRetry={() => void configurationQuery.refetch()}
         origin={origin}
         orderedFrom={orderedFrom}
-        listPrice={listPrice}
+        listPrice={used ? null : listPrice}
         changes={changes}
         vinField={
           requiresVin && (

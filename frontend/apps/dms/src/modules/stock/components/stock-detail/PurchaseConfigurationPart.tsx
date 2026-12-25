@@ -22,7 +22,7 @@ interface PurchaseConfigurationPartProps {
   origin: PurchaseConfigurationOrigin
   /** An ordered car's «Bestellt bei», named in the intro. */
   orderedFrom: string | null
-  /** The car's list price, gross incl. MWST (ADR-057); not shown for a used car. */
+  /** The car's list price, gross incl. MWST (ADR-057); the caller gives none for a used car. */
   listPrice: string | null
   changes: PurchaseConfigurationChange[]
   /** The VIN field, when the purchase asks for one. */
@@ -86,7 +86,6 @@ export function PurchaseConfigurationPart({
 
   // The colour with a surcharge is among the price lines; one without is said on its own.
   const colourPriced = (configuration?.priceLines ?? []).some((line) => line.kind === 'exterior_colour')
-  const shownListPrice = origin === 'used' ? null : listPrice
 
   return (
     <Paper
@@ -140,10 +139,10 @@ export function PurchaseConfigurationPart({
             {!colourPriced && (
               <KeyValueRow label={t(key('exteriorColour'))}>{configuration.exteriorColour ?? '—'}</KeyValueRow>
             )}
-            <ConfigurationPaidExtras configuration={configuration} listPrice={shownListPrice} />
-            {!hasPaidExtras(configuration) && shownListPrice != null && (
+            <ConfigurationPaidExtras configuration={configuration} listPrice={listPrice} />
+            {!hasPaidExtras(configuration) && listPrice != null && (
               <Text ta="right" fw={600} size="sm">
-                {t('configurator.summary.listPriceInclVat', { price: formatCurrencyChf(Number(shownListPrice)) })}
+                {t('configurator.summary.listPriceInclVat', { price: formatCurrencyChf(Number(listPrice)) })}
               </Text>
             )}
             {onChange ? (

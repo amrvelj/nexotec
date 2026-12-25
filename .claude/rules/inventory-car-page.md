@@ -91,10 +91,12 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
 - **«Konfiguration prüfen» (KAN-1265 PR 11; Anto, 25.12.2026, rulings y, z, aa):** the purchase's first part
   (`PurchaseConfigurationPart`), on every car with a configuration: an intro by origin (ordered, naming «Bestellt bei»;
   trade-in; used), the configuration read-only — «Aussenfarbe» (unless a price line carries it), the vehicle module's
-  `ConfigurationPaidExtras`, the stock list price (not on a used car; it does not follow a configuration change) — and
+  `ConfigurationPaidExtras`, the stock list price (not on a used car, a used trade-in included; it does not follow a
+  configuration change) — and
   «Konfiguration ändern», today's configurator over the page (the row menu's rule: disabled with its reason on a car a
   contract reserves, hidden for a role that may not), never inline pills or checkboxes (y). The VIN is typed here. Under it,
-  what changed since the purchase opened (`purchaseConfigurationChanges.ts`: the colour, options added or dropped, the VIN),
+  what changed since the purchase opened (`purchaseConfigurationChanges.ts`: the colour, options added or dropped, the
+  configuration's VIN saved anew — a VIN only typed differently is no change but refused at booking),
   «Geändert gegenüber der Bestellung|der Bewertung|der Aufnahme: …»; no stored as-ordered snapshot (z). «Konfiguration
   stimmt» is needed to book («Konfiguration bestätigen» in «Noch offen», after the VIN); it holds for the configuration's
   version and the VIN it was pressed on, so any save or another VIN takes it back (aa). It is a draft, never sent: the

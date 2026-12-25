@@ -425,6 +425,12 @@ describe('Stock detail — «Konfiguration bearbeiten» (KAN-510)', () => {
     expect(screen.getByTestId('purchase-configuration-changes')).toHaveTextContent(i18n.t('stockDetail.purchase.inPlace.configuration.change.vin'))
 
     await confirmConfiguration()
+    expect(
+      screen.getByRole('button', { name: (n) => n.startsWith(`${i18n.t('stockDetail.purchase.inPlace.part.configuration')}:`) }),
+    ).toHaveAttribute(
+      'aria-label',
+      `${i18n.t('stockDetail.purchase.inPlace.part.configuration')}: ${i18n.t('stockDetail.purchase.inPlace.part.configurationChanged', { count: 1 })}, ${i18n.t('stockDetail.purchase.inPlace.part.done')}`,
+    )
     await user.click(screen.getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
     await waitFor(() => expect(onRecordPurchase).toHaveBeenCalledTimes(2))
     expect(onRecordPurchase.mock.calls[1][0]).toMatchObject({ vin: CORRECTED_VIN, supplierContactId: SUPPLIER.id })
