@@ -62,7 +62,7 @@ def _bought_before_kan949(client, db_session, engine, token: str, *, vin: str | 
     its fact as one published before KAN-949: without `configurationId`/`odometerKm`."""
 
     item = _configured_stock_car(client, db_session, token, vin=vin)
-    bought = _purchase(client, token, item, vin=VIN)
+    bought = _purchase(client, token, item, vin=VIN, odometerKm=48500)  # the configuration's km, booked (KAN-1265 PR 12b)
     assert bought.status_code == 200, bought.text
     message = _vin_assigned(db_session, item["id"])
     message.payload = {k: v for k, v in message.payload.items() if k not in ("configurationId", "odometerKm")}
@@ -159,7 +159,7 @@ def test_a_car_bought_before_kan949_is_given_what_the_consumer_gives_a_new_one(c
 def test_a_car_the_consumer_already_served_is_left_alone(client, db_session, engine, factory):
     token = _token(client)
     item = _configured_stock_car(client, db_session, token, vin=None)
-    bought = _purchase(client, token, item, vin=VIN)
+    bought = _purchase(client, token, item, vin=VIN, odometerKm=48500)  # the configuration's km, booked (KAN-1265 PR 12b)
     vehicle_id = uuid.UUID(bought.json()["vehicleId"])
     _deliver(engine, _vin_assigned(db_session, item["id"]))  # today's fact, with both keys
     assert len(_readings(db_session, vehicle_id)) == 1

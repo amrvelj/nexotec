@@ -150,7 +150,7 @@
     "typeApprovalFailed": "Non è stato possibile salvare il n. di omologazione nella configurazione. L’acquisto non è registrato.",
     "missing": {
       "odometerKm": "Chilometraggio mancante",
-      "keyCount": "Numero di chiavi da 0 a {{max}}"
+      "keyCount": "Numero di chiavi da 0 a {{max, number}}"
     },
     "invalid": {
       "odometerKm": "Chilometraggio solo in chilometri interi"

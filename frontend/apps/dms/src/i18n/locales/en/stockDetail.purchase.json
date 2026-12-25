@@ -149,7 +149,7 @@
     "typeApprovalFailed": "The type approval number could not be saved to the configuration. The purchase is not booked.",
     "missing": {
       "odometerKm": "Mileage missing",
-      "keyCount": "Number of keys from 0 to {{max}}"
+      "keyCount": "Number of keys from 0 to {{max, number}}"
     },
     "invalid": {
       "odometerKm": "Mileage in whole kilometres only"

@@ -61,7 +61,7 @@ def _create(client, db_session, token: str, **body: str) -> dict:
     return response.json()
 
 
-def _purchase(client, token: str, item: dict, **extra: str):
+def _purchase(client, token: str, item: dict, **extra: object):
     headers = _auth(token, **{"If-Match": str(item["version"])})
     return client.post(
         f"/v1/inventory/stock-items/{item['id']}/purchase",

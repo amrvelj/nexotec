@@ -86,7 +86,8 @@ def test_the_bought_cars_record_shows_make_model_configuration_mileage_and_first
 ):
     token = _token(client)
     item = _configured_stock_car(client, db_session, token, vin=None)
-    bought = _purchase(client, token, item, vin=VIN)
+    # The km read at the take-over (required since KAN-1265 PR 12b): the configuration's, as the car stands.
+    bought = _purchase(client, token, item, vin=VIN, odometerKm=48500)
     assert bought.status_code == 200, bought.text
     vehicle_id = bought.json()["vehicleId"]
     assert vehicle_id is not None
@@ -145,7 +146,8 @@ def test_the_stock_items_own_mileage_wins_over_the_configurations(client, db_ses
         headers=_auth(token, **{"If-Match": str(item["version"])}),
     )
     assert patched.status_code == 200, patched.text
-    bought = _purchase(client, token, patched.json(), vin=VIN)
+    # Booked at the car's own km (the take-over km becomes the car's, KAN-1265 PR 12): not the configuration's 48'500.
+    bought = _purchase(client, token, patched.json(), vin=VIN, odometerKm=49100)
     assert bought.status_code == 200, bought.text
 
     _deliver_vin_assigned(engine, db_session, item["id"])

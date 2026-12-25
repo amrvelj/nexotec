@@ -150,7 +150,7 @@
     "typeApprovalFailed": "Le n° de réception par type n’a pas pu être enregistré dans la configuration. L’achat n’est pas comptabilisé.",
     "missing": {
       "odometerKm": "Kilométrage manquant",
-      "keyCount": "Nombre de clés de 0 à {{max}}"
+      "keyCount": "Nombre de clés de 0 à {{max, number}}"
     },
     "invalid": {
       "odometerKm": "Kilométrage en kilomètres entiers uniquement"
