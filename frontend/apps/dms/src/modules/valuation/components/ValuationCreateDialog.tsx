@@ -6,6 +6,7 @@ import { Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ChfInput, focusRefusedEntry, FormDialog, Picker, type PickerRow } from '@nexotec/ui-kit'
 import { ApiError, api } from '../../../api/client'
+import { asFigure } from '../../../hooks/useDebouncedNumberField'
 import { useIdempotencyKey } from '../../../hooks/useIdempotencyKey'
 import { ContactCreateDialog } from '../../contact'
 import { BrandField, ConfigurationSummaryCard } from '../../vehicle'
@@ -65,6 +66,13 @@ export interface ValuationVehiclePrefill {
 }
 
 const DEDUCTIONS_EMPTY: { label: string; amount: string }[] = []
+
+/** The figure an entry stands for: '' while the field is empty or holds only its beginning, a lone
+ * «-» or «.». The entry itself stays the field's: one read as a number loses that beginning. */
+function amountOf(entry: number | string): number | '' {
+  const figure = asFigure(entry)
+  return Number.isFinite(figure) ? figure : ''
+}
 
 // KAN-552 — the quote's refusals in this dialog's own words («nicht im
 // Vertrag», «derzeit nicht verfügbar»); anything else through apiRefusalText.
@@ -173,18 +181,21 @@ export function ValuationCreateDialog({
     enabled: contactPickerOpen && debouncedContactQuery.length > 0,
   })
 
-  const [providerValue, setProviderValue] = useState<number | ''>('')
+  const [providerValueEntry, setProviderValue] = useState<number | string>('')
+  const providerValue = amountOf(providerValueEntry)
   // KAN-552 — the identAPI's answer, fetched only on the advisor's click
   // (never on open) and stored server-side; the valuation references it.
   const [quote, setQuote] = useState<ProviderQuoteRead | null>(null)
   const [quoting, setQuoting] = useState(false)
   const [quoteError, setQuoteError] = useState<string | null>(null)
-  const [finalOffer, setFinalOffer] = useState<number | ''>('')
+  const [finalOfferEntry, setFinalOffer] = useState<number | string>('')
+  const finalOffer = amountOf(finalOfferEntry)
   const [validForDays, setValidForDays] = useState(30) // Q-11, confirmed live default
   const [note, setNote] = useState('')
   const [deductions, setDeductions] = useState(DEDUCTIONS_EMPTY)
   const [newDeductionLabel, setNewDeductionLabel] = useState('')
-  const [newDeductionAmount, setNewDeductionAmount] = useState<number | ''>('')
+  const [newDeductionEntry, setNewDeductionAmount] = useState<number | string>('')
+  const newDeductionAmount = amountOf(newDeductionEntry)
 
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -452,10 +463,10 @@ export function ValuationCreateDialog({
             </Stack>
             <ChfInput
               label={t('valuationCreate.providerValue')}
-              value={providerValue}
-              onChange={(v) => setProviderValue(v === '' ? '' : Number(v))}
+              value={providerValueEntry}
+              onChange={setProviderValue}
             />
-            <NumberInput label={t('valuationCreate.validForDays')} value={validForDays} onChange={(v) => setValidForDays(v === '' ? 30 : Number(v))} />
+            <NumberInput label={t('valuationCreate.validForDays')} value={validForDays} onChange={(v) => setValidForDays(amountOf(v) === '' ? 30 : Number(v))} />
           </Group>
 
           <Stack gap="xs">
@@ -483,8 +494,8 @@ export function ValuationCreateDialog({
               <ChfInput
                 size="xs"
                 label={t('valuationCreate.deductionAmount')}
-                value={newDeductionAmount}
-                onChange={(v) => setNewDeductionAmount(v === '' ? '' : Number(v))}
+                value={newDeductionEntry}
+                onChange={setNewDeductionAmount}
                 error={deductionMissing.error('amount')}
                 style={{ width: 120 }}
               />
@@ -500,7 +511,7 @@ export function ValuationCreateDialog({
           </Group>
 
           <Stack gap={2}>
-            <ChfInput label={t('valuationCreate.finalOffer')} value={finalOffer} onChange={(v) => setFinalOffer(v === '' ? '' : Number(v))} error={missing.error('finalOffer')} required />
+            <ChfInput label={t('valuationCreate.finalOffer')} value={finalOfferEntry} onChange={setFinalOffer} error={missing.error('finalOffer')} required />
             {/* The hint names the value after deductions: without that figure it is left out. */}
             {afterDeductions !== null && <Text size="xs" c="dimmed">{t('valuationCreate.finalOfferHint')}</Text>}
           </Stack>
