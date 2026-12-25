@@ -22,9 +22,10 @@ and are deleted by the daily `vehicle.plate_lookup_cache.purge` job, so the
 table never holds plate → Stammnummer pairs longer than it needs to
 (revDSG data minimisation, PRD-Configurator §Data protection).
 
-**Never enumerable.** Every public function here takes an exact `plate` or
-an exact `stammnummer` plus the `tenant_id`; there is deliberately no
-function that lists, pages or exports rows.
+**One listing, `recent_plate_lookups`** (Anto, 2026-12-24, KAN-1169): the
+Betrieb's own lookups, for the screen where a plate is typed. Every other
+public function takes an exact `plate` or an exact `stammnummer` plus the
+`tenant_id`; nothing exports rows, and nothing reads another Betrieb's.
 `tests/architecture/test_plate_lookup_is_not_enumerable.py` asserts it.
 """
 
@@ -32,10 +33,12 @@ import dataclasses
 import datetime as dt
 import uuid
 
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, delete, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from app.core.base import utcnow
+from app.core.pagination import SortPageParams, paginate_query_sorted
+from app.core.sorting import SortField, build_page_for_sort
 from app.integration.public import PlateInfoData
 from app.vehicle.models.plate_lookup_cache import PlateLookupCacheEntry
 
@@ -118,6 +121,62 @@ def cached_records_for_stammnummer(
         .order_by(PlateLookupCacheEntry.fetched_at.desc(), PlateLookupCacheEntry.id)
     ).all()
     return _distinct(rows)
+
+
+@dataclasses.dataclass(frozen=True)
+class RecentPlateLookup:
+    """One line of the Betrieb's list: a plate, the car it answered and when
+    the provider answered. Nothing else of the row leaves with it."""
+
+    plate: str
+    brand_name: str
+    model_description: str
+    looked_up_at: dt.datetime
+
+
+# Newest first; the cars of one answer share their moment and keep its order (the id, the cursor's tiebreaker).
+NEWEST_LOOKUP_FIRST = [
+    SortField(api_name="lookedUpAt", column=PlateLookupCacheEntry.fetched_at, direction="desc", nullable=False)
+]
+
+
+def recent_plate_lookups(
+    db: Session, *, tenant_id: uuid.UUID, params: SortPageParams, now: dt.datetime | None = None
+) -> tuple[list[RecentPlateLookup], str | None]:
+    """KAN-1169 (Anto, 2026-12-24) — this Betrieb's own plate lookups, one
+    line per plate and car, as far back as the answers are kept.
+
+    A car is what the identification calls one (ADR-252, `_car_key`): its
+    Stammnummer with its Typenschein, so a line is a car the picker would
+    offer. It may be several rows — one per candidate variant (KAN-919), or
+    the answer stored twice by two concurrent first lookups — of which the
+    newest answer's first one speaks for it."""
+
+    entry, other = PlateLookupCacheEntry, aliased(PlateLookupCacheEntry)
+    speaks_before = or_(
+        other.fetched_at > entry.fetched_at, and_(other.fetched_at == entry.fetched_at, other.id < entry.id)
+    )
+    stmt = select(entry).where(
+        entry.tenant_id == tenant_id,
+        entry.fetched_at > _fresh_after(now or utcnow()),
+        ~select(other.id)
+        .where(
+            other.tenant_id == entry.tenant_id,
+            other.plate == entry.plate,
+            other.stammnummer == entry.stammnummer,
+            other.type_approval_number == entry.type_approval_number,
+            speaks_before,
+        )
+        .exists(),
+    )
+    rows = list(db.scalars(paginate_query_sorted(stmt, model=entry, params=params)).all())
+    page, next_cursor = build_page_for_sort(rows, params)
+    return [
+        RecentPlateLookup(
+            plate=row.plate, brand_name=row.brand_name, model_description=row.model_description, looked_up_at=row.fetched_at
+        )
+        for row in page
+    ], next_cursor
 
 
 def store_records_for_plate(

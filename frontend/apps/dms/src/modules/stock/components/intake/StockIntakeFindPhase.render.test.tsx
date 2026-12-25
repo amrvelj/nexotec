@@ -58,6 +58,8 @@ interface OwnData {
   heldByIdentifier?: unknown[] | ((q: string) => unknown[])
   /** `…/held?q=` fails. */
   heldReadFails?: boolean
+  /** The Betrieb's own plate lookups, newest first (KAN-1169). */
+  plateLookups?: unknown[]
 }
 
 function install(own: OwnData = {}) {
@@ -79,6 +81,7 @@ function install(own: OwnData = {}) {
       },
     },
     { method: 'GET', match: /^\/vehicle-identification$/, handler: () => identification({ kind: 'vin', matchMethod: 'vin' }) },
+    { method: 'GET', match: /^\/vehicle-identification\/plate-lookups$/, handler: () => ({ items: own.plateLookups ?? [], nextCursor: null }) },
     { method: 'GET', match: /\/catalogue\/brands$/, handler: () => ({ items: [], state: 'ok' }) },
     { method: 'GET', match: /\/catalogue\/model-groups$/, handler: () => ({ items: [], state: 'ok' }) },
     { method: 'GET', match: /\/catalogue\/facets$/, handler: () => ({ browseAvailable: true, state: 'ok', coded: {}, numeric: {} }) },
@@ -429,5 +432,49 @@ describe('«Fahrzeug aufnehmen» — the search comes first (KAN-1263)', () => {
     await user.click(await within(overlay).findByRole('button', { name: i18n.t('configurator.find.manual') }))
     expect(await within(overlay).findByDisplayValue(MAZDA_VIN)).toBeInTheDocument()
     expect(within(overlay).queryByLabelText(i18n.t('stockIntake.search.label'), { exact: false })).not.toBeInTheDocument()
+  })
+
+  // KAN-1169 (Anto, 24.12.2026): the Betrieb's own plate lookups under the empty field, in both ways in.
+  const LOOKED_UP = { plate: 'ZH615230', brandName: 'Mazda', modelDescription: 'CX-30', lookedUpAt: '2026-12-22T10:00:00Z' }
+  const lookups = (overlay: HTMLElement) => within(overlay).queryByRole('list', { name: 'Zuletzt abgefragte Kontrollschilder' })
+
+  it('the plates the Betrieb looked up stand under the empty field, and a click looks one up once our own data has answered', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install({ plateLookups: [LOOKED_UP] })
+    const { overlay, field } = await openOccasion(user)
+
+    await waitFor(() => expect(lookups(overlay)).toBeInTheDocument())
+    const line = within(lookups(overlay)!).getByRole('button', { name: 'ZH 615230 Mazda CX-30 22.12.2026' })
+    expect(identifications()).toHaveLength(0)
+
+    await user.click(line)
+    expect(field).toHaveValue('ZH 615230')
+    expect(lookups(overlay)).not.toBeInTheDocument()
+    await waitFor(() => expect(identifications()).toHaveLength(1))
+    expect(identifications()[0].params.get('q')).toBe('ZH 615230')
+    await wait(700)
+    expect(identifications()).toHaveLength(1)
+  })
+
+  it('a listed plate of a car the Betrieb holds shows that car, as typed, and is not looked up', async () => {
+    const user = userEvent.setup()
+    const { identifications } = install({ plateLookups: [LOOKED_UP], heldByIdentifier: (q) => (q === 'ZH 615230' ? [MAZDA_HELD] : []) })
+    const { overlay } = await openOccasion(user)
+    await waitFor(() => expect(lookups(overlay)).toBeInTheDocument())
+
+    await user.click(within(lookups(overlay)!).getByRole('button'))
+    expect(await within(overlay).findByTestId('stock-intake-held')).toHaveTextContent('Schon im Lager als S-000400')
+    await wait(700)
+    expect(identifications()).toHaveLength(0)
+  })
+
+  it('«Neuwagen» shows the same list under its field', async () => {
+    const user = userEvent.setup()
+    install({ plateLookups: [LOOKED_UP] })
+    renderWithProviders(<AddToPipelineButton />, { route: '/stock' })
+    await user.click(screen.getByRole('button', { name: i18n.t('stockList.newStockItem') }))
+    const overlay = await screen.findByRole('dialog')
+
+    await waitFor(() => expect(lookups(overlay)).toBeInTheDocument())
   })
 })
