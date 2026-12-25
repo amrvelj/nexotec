@@ -13858,9 +13858,13 @@ export interface components {
          *     error. `VIN_DECODE_NOT_ENTITLED` (KAN-549): the connection's `vin`
          *     licence option is not granted, so no VIN query was sent — the advisor
          *     is told to identify by plate, Stammnummer or Typenschein.
+         *
+         *     `*_not_entitled` means never asked: the recorded licence row is not
+         *     granted. `*_refused` means asked, and the provider declined that request
+         *     (403), which is no licence statement (KAN-933, ADR-251).
          * @enum {string}
          */
-        IdentificationNote: "vin_decode_not_entitled" | "no_provider_connection" | "plate_lookup_not_entitled" | "plate_lookup_failed" | "plate_cache_hit" | "plate_not_found" | "provider_not_entitled" | "provider_unavailable";
+        IdentificationNote: "vin_decode_not_entitled" | "vin_decode_refused" | "no_provider_connection" | "plate_lookup_not_entitled" | "plate_lookup_refused" | "plate_lookup_failed" | "plate_cache_hit" | "plate_not_found" | "provider_not_entitled" | "provider_refused" | "provider_unavailable";
         /**
          * IdentificationOutcome
          * @description What the overlay renders next. `variants` with exactly one entry is

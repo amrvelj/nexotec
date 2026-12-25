@@ -37,6 +37,7 @@
     "needsInputs": "Saisissez la première mise en circulation et le kilométrage pour obtenir l’évaluation.",
     "stale": "Première mise en circulation ou kilométrage modifié — cette évaluation auto-i-dat n’est plus valable. Veuillez l’obtenir à nouveau.",
     "notInContract": "Évaluation non comprise dans le contrat avec auto-i-dat.",
+    "refused": "Requête refusée par le fournisseur – saisissez la valeur de reprise manuellement ci-dessous.",
     "noConnection": "Aucun fournisseur de données véhicule connecté.",
     "unavailable": "L’évaluation auto-i-dat n’est pas disponible actuellement. Veuillez réessayer plus tard.",
     "noCatalogueVariant": "auto-i-dat ne peut pas évaluer un véhicule sans variante de catalogue.",
