@@ -65,20 +65,21 @@
   "purchase": {
     "title": "Achat",
     "recordButton": "Saisir l'achat",
-    "dialogTitle": "Saisir l'achat",
-    "submit": "Saisir",
     "fields": {
       "supplierName": "Fournisseur",
       "supplierIsVatRegistered": "Le fournisseur est assujetti à la TVA",
       "purchasePrice": "Prix d'achat",
-      "purchasePriceFromVatSupplier": "Prix d'achat hors TVA",
-      "purchasePriceFromOtherSeller": "Prix d'achat (payé)",
       "purchaseDate": "Date d'achat",
       "purchaseInvoiceRef": "Référence de facture",
       "vin": "VIN",
       "vinHint": "Un véhicule du pipeline est acheté avec son VIN, ce qui le met en stock.",
       "additionalCosts": "Frais annexes",
-      "additionalCostsHint": "Douane, transport et autres frais d'acquisition du véhicule. Ils sont comptabilisés dans le livre de bord comme «Coûts d'acheminement» et entrent dans le prix de revient de la marge."
+      "additionalCostsHint": "Douane, transport et autres frais d'acquisition du véhicule. Ils sont comptabilisés dans le livre de bord comme «Coûts d'acheminement» et entrent dans le prix de revient de la marge.",
+      "purchasePriceFromVatSeller": "Prix d'achat hors TVA",
+      "purchasePriceOnInvoiceFromVatSeller": "Prix d'achat selon facture, hors TVA",
+      "purchasePriceFromNonVatSeller": "Prix d'achat (vendeur non assujetti à la TVA)",
+      "tradeInPriceFromVatSeller": "Prix de reprise hors TVA",
+      "tradeInPrice": "Prix de reprise"
     },
     "supplier": {
       "search": "Rechercher un contact",
@@ -122,12 +123,40 @@
     "missing": {
       "supplier": "Choisissez un fournisseur.",
       "purchasePrice": "Saisissez le prix d'achat.",
-      "vin": "Saisissez le VIN."
+      "vin": "Saisissez le VIN.",
+      "purchaseDate": "Saisissez la date d'achat."
     },
     "invalid": {
       "vin": "VIN non valide : 17 caractères, uniquement des lettres et des chiffres, sans I, O ni Q. Un véhicule mis en circulation avant 1981 est acheté avec son numéro de châssis via sa configuration.",
       "purchasePrice": "Le prix d'achat doit être supérieur à CHF 0.",
       "additionalCosts": "Les frais annexes ne peuvent pas être inférieurs à CHF 0."
+    },
+    "inPlace": {
+      "title": "Saisir l'achat",
+      "partsHint": "· trois parties, dans l'ordre de votre choix",
+      "partsLabel": "Parties de l'achat, dans l'ordre de votre choix",
+      "part": {
+        "configuration": "Configuration",
+        "technical": "Données techniques",
+        "purchase": "Achat",
+        "later": "bientôt disponible",
+        "open": "ouvert",
+        "done": "terminé",
+        "purchaseOpen": "Fournisseur, prix, date"
+      },
+      "book": "Comptabiliser l'achat",
+      "stillOpen": "Encore à saisir : {{fields}}.",
+      "missing": "Il manque encore : {{fields}}.",
+      "ready": "Tout est là. Vous pouvez comptabiliser l'achat.",
+      "open": {
+        "vin": "VIN",
+        "vinInvalid": "VIN valide",
+        "supplier": "fournisseur",
+        "purchasePrice": "prix d'achat",
+        "purchasePriceInvalid": "prix d'achat supérieur à zéro",
+        "additionalCosts": "frais annexes sous forme de montant",
+        "purchaseDate": "date d'achat"
+      }
     }
   },
   "orderedConfiguration": {

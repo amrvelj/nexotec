@@ -14,6 +14,8 @@ import { DEFAULT_STALE_TIME_MS, staleOnWrite } from '../api/queryClient'
 export interface RenderOptions {
   /** Initial entry for the MemoryRouter — this IS the "pasted URL". */
   route?: string
+  /** The router state that entry carries (a list's row menu opening a record at an action). */
+  routeState?: unknown
   queryClient?: QueryClient
   /** Mount under a root `<StrictMode>`, as `main.tsx` does, so React runs a
    * mounting component's effects twice, as in development. A `<StrictMode>`
@@ -64,7 +66,7 @@ export function renderWithProviders(ui: ReactElement, options: RenderOptions = {
       <OverlayCloseLabel>
       <QueryClientProvider client={queryClient}>
         <StaleOnWrite client={queryClient} />
-        <MemoryRouter initialEntries={[options.route ?? '/']}>
+        <MemoryRouter initialEntries={[options.routeState === undefined ? (options.route ?? '/') : { pathname: options.route ?? '/', state: options.routeState }]}>
           <AuthProvider>
             <UiPreferencesProvider>
               <TranslatedOverlayProvider>{ui}</TranslatedOverlayProvider>

@@ -23,7 +23,7 @@ interface OrderDialogProps {
 /**
  * KAN-1265 PR 9a-2 (Anto, 24.12.2026, ruling e): «Bestellung erfassen» — whom the dealer ordered a car
  * not yet bought from, when, and the delivery date, which the screens show as its calendar week (ruling
- * b). The supplier is picked from the contacts or created inline as the purchase dialog does it (the
+ * b). The supplier is picked from the contacts or created inline as the car page's purchase does it (the
  * create presets «Lieferant» for a business, as there; the order itself needs no role and gives none). Only what changed is sent; a field emptied is sent as null, which
  * clears it. No date is checked against another (ruling g). A save that changes nothing says
  * «Keine Änderungen» and sends nothing (KAN-868).

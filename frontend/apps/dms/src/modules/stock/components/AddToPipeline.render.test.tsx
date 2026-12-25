@@ -358,7 +358,6 @@ describe('Stock detail — a pipeline item shows its configuration', () => {
         locale={toSwissLocale('de')}
         onSaveField={vi.fn()}
         onReload={vi.fn()}
-        onRecordPurchase={vi.fn()}
       />,
     )
 

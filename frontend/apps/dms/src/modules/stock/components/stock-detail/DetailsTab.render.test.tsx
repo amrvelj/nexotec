@@ -42,7 +42,7 @@ describe('DetailsTab commercial card', () => {
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
           <TranslatedOverlayProvider>
-            <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
+            <DetailsTab item={ITEM} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
           </TranslatedOverlayProvider>
         </QueryClientProvider>
       </MantineProvider>,
@@ -83,7 +83,6 @@ describe('DetailsTab — date-only fields keep their day west of Greenwich (KAN-
               locale="de-CH"
               onSaveField={vi.fn()}
               onReload={vi.fn()}
-              onRecordPurchase={vi.fn()}
             />
           </TranslatedOverlayProvider>
         </QueryClientProvider>
@@ -108,7 +107,7 @@ describe('DetailsTab — the headline before a selling price is built (KAN-359)'
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
           <TranslatedOverlayProvider>
-            <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
+            <DetailsTab item={item} locale="fr-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
           </TranslatedOverlayProvider>
         </QueryClientProvider>
       </MantineProvider>,
@@ -148,7 +147,7 @@ describe('DetailsTab — the identifier is named for what it is (KAN-535)', () =
       <MantineProvider theme={testTheme} env="test">
         <QueryClientProvider client={new QueryClient()}>
           <TranslatedOverlayProvider>
-            <DetailsTab item={{ ...ITEM, vin }} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} onRecordPurchase={vi.fn()} />
+            <DetailsTab item={{ ...ITEM, vin }} locale="de-CH" onSaveField={vi.fn()} onReload={vi.fn()} />
           </TranslatedOverlayProvider>
         </QueryClientProvider>
       </MantineProvider>,
@@ -181,7 +180,6 @@ describe('DetailsTab — the supplier on the purchase card (KAN-465)', () => {
                 locale="de-CH"
                 onSaveField={vi.fn()}
                 onReload={vi.fn()}
-                onRecordPurchase={vi.fn()}
               />
             </TranslatedOverlayProvider>
           </MemoryRouter>

@@ -509,7 +509,7 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     expect(await screen.findByText('Keine offenen Punkte. Das Fahrzeug ist bereit für den Verkauf.')).toBeInTheDocument()
   })
 
-  it('each step opens where its work is: the photos\' tab, the purchase dialog, the price in place', async () => {
+  it('each step opens where its work is: the photos\' tab, the purchase on the page, the price in place', async () => {
     const user = userEvent.setup()
     install({ item: ORDERED })
     renderPage()
@@ -517,9 +517,10 @@ describe('StockDetailPage — the open points (KAN-1265 PR 2)', () => {
     await user.click(within(await box()).getByRole('button', { name: 'Fotos hinzufügen' }))
     await waitFor(() => expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.publishing') })).toHaveAttribute('aria-selected', 'true'))
 
+    // KAN-1265 PR 10: the purchase on the page itself, in place of the box and the tabs.
     await user.click(within(await box()).getByRole('button', { name: 'Einkauf erfassen' }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: i18n.t('stockDetail.tabs.details') })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('region', { name: 'Einkauf erfassen' })).toBeInTheDocument()
+    expect(screen.queryByRole('tablist')).toBeNull()
     cleanup()
 
     install({ item: { ...BOUGHT, effectivePrice: null } })

@@ -4,7 +4,7 @@ import i18n from '../i18n'
 import type { FakeRoute } from './fakeBackend'
 import { contact } from './fixtures'
 
-/** KAN-465: the supplier contact the purchase dialog's tests pick — a private
+/** KAN-465: the supplier contact the purchase's tests pick — a private
  * individual holding the supplier role (VAT prefill: not registered). */
 export const SUPPLIER: ContactRead = contact({
   id: '01a20000-0000-7000-8000-000000000465',

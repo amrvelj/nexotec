@@ -134,4 +134,4 @@ Last verified against main@e3ef324 (2026-12-21). -->
   API names: `accountNumber` («Unsere Kundennummer»: no API name says «customer», ADR-210),
   `deliveryTimes`, `orderCutoff` («delivery note» is the Lieferschein). API
   `/v1/dealerships/{id}/parts/suppliers` behind `aftersales` alone (plus the Workshop read gate, ADR-348); `If-Match: 0` creates. The
-  contact's role and Stock's purchase dialog are not Parts' to change.
+  contact's role and Stock's purchase are not Parts' to change.

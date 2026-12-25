@@ -14,7 +14,7 @@ import { pickSupplier, supplierSearchRoute } from '../../../test/purchaseSupplie
 // carry one Idempotency-Key per submission, and a successful write retires
 // it. A cost's retry keeping its key is pinned in
 // RecordCostDialog.render.test.tsx; the purchase's below (KAN-272: the
-// purchase dialog now shows a failed save instead of dropping it).
+// purchase now shows a failed save instead of dropping it).
 
 const ID = 'st-1'
 const ITEM: StockItemRead = {
@@ -82,7 +82,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     }
     await book()
     await waitFor(() => expect(keysOf(backend, 'ledger-entries')).toHaveLength(1))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('region', { name: i18n.t('stockDetail.purchase.inPlace.title') })).not.toBeInTheDocument())
     await book()
     await waitFor(() => expect(keysOf(backend, 'ledger-entries')).toHaveLength(2))
 
@@ -100,14 +100,15 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
     // The purchase card's button; the open point «Nicht eingekauft» above the tabs carries the same step (KAN-1265).
     await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).at(-1)!)
-    const dialog = await screen.findByRole('dialog')
+    // KAN-1265 PR 10: the purchase opens on the car page itself, in place of the tabs.
+    const purchase = await screen.findByRole('region', { name: i18n.t('stockDetail.purchase.inPlace.title') })
     // The first match: the VAT-registered checkbox's label starts with the supplier's.
     const field = (key: string) =>
-      within(dialog).getAllByLabelText(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
+      within(purchase).getAllByLabelText(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
     await pickSupplier()
     await user.type(field('purchasePrice'), '18500')
     fireEvent.change(field('purchaseDate'), { target: { value: '2026-09-01' } })
-    await user.click(within(dialog).getByRole('button', { name: i18n.t('stockDetail.purchase.submit') }))
+    await user.click(within(purchase).getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') }))
     await waitFor(() => expect(backend.callsTo(/\/purchase$/, 'POST')).toHaveLength(1))
 
     const [call] = backend.callsTo(/\/purchase$/, 'POST')
@@ -115,7 +116,7 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     expect(call.headers.get('Idempotency-Key')).toBeTruthy()
   })
 
-  it('a failed purchase is said in the UI language, keeps the dialog filled, and the retry reuses the key (KAN-272)', async () => {
+  it('a failed purchase is said in the UI language, keeps the purchase filled, and the retry reuses the key (KAN-272)', async () => {
     const user = userEvent.setup()
     const backend = install({ failFirstPurchase: true })
     renderTab('details')
@@ -123,22 +124,23 @@ describe('StockDetailPage — one Idempotency-Key per submission (KAN-266)', () 
     await user.click(await screen.findByText(i18n.t('stockDetail.purchase.title')))
     // The purchase card's button; the open point «Nicht eingekauft» above the tabs carries the same step (KAN-1265).
     await user.click((await screen.findAllByRole('button', { name: i18n.t('stockDetail.purchase.recordButton') })).at(-1)!)
-    const dialog = await screen.findByRole('dialog')
+    // KAN-1265 PR 10: the purchase opens on the car page itself, in place of the tabs.
+    const purchase = await screen.findByRole('region', { name: i18n.t('stockDetail.purchase.inPlace.title') })
     const field = (key: string) =>
-      within(dialog).getAllByLabelText<HTMLInputElement>(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
+      within(purchase).getAllByLabelText<HTMLInputElement>(i18n.t(`stockDetail.purchase.fields.${key}`), { exact: false })[0]
     await pickSupplier()
     await user.type(field('purchasePrice'), '18500')
     fireEvent.change(field('purchaseDate'), { target: { value: '2026-09-01' } })
-    const submit = within(dialog).getByRole('button', { name: i18n.t('stockDetail.purchase.submit') })
+    const submit = within(purchase).getByRole('button', { name: i18n.t('stockDetail.purchase.inPlace.book') })
     await user.click(submit)
 
-    expect((await within(dialog).findByRole('alert')).textContent).toBe(i18n.t('stockDetail.purchase.error'))
-    expect(within(dialog).getByTestId('purchase-supplier').textContent).toContain('Hans Muster')
+    expect((await within(purchase).findByRole('alert')).textContent).toBe(i18n.t('stockDetail.purchase.error'))
+    expect(within(purchase).getByTestId('purchase-supplier').textContent).toContain('Hans Muster')
     await waitFor(() => expect(submit).not.toHaveAttribute('data-loading'))
 
     await user.click(submit)
     await waitFor(() => expect(backend.callsTo(/\/purchase$/, 'POST')).toHaveLength(2))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('region', { name: i18n.t('stockDetail.purchase.inPlace.title') })).not.toBeInTheDocument())
 
     const [failedKey, retryKey] = backend.callsTo(/\/purchase$/, 'POST').map((call) => call.headers.get('Idempotency-Key'))
     expect(failedKey).toBeTruthy()

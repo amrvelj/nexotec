@@ -42,7 +42,7 @@ paths:
   on the toolbar line (its own views, saved under `inventory.stock.group`, as tabs; KAN-1205), the predicate in the URL
   beside `?scope=group`; a scope switch drops the filters either way (the grids filter on different
   fields).
-- **The VIN at purchase:** `RecordPurchaseDialog` prefills the configuration's VIN; on a car no
+- **The VIN at purchase:** the car page's purchase (`CarPurchaseInPlace`) prefills the configuration's VIN; on a car no
   contract reserves, the `configuration_vin_differs` refusal offers «Konfiguration bearbeiten» (every
   stock car, pipeline or in stock, trade-ins included); `vin_names_merged_vehicle` there ends with
   the way out — «Konfiguration bearbeiten» with the same button, «Konfiguration zuordnen» without one (KAN-736). A reserved car — a signed manual

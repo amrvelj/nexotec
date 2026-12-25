@@ -65,20 +65,21 @@
   "purchase": {
     "title": "Acquisto",
     "recordButton": "Registra acquisto",
-    "dialogTitle": "Registra acquisto",
-    "submit": "Registra",
     "fields": {
       "supplierName": "Fornitore",
       "supplierIsVatRegistered": "Il fornitore è soggetto a IVA",
       "purchasePrice": "Prezzo di acquisto",
-      "purchasePriceFromVatSupplier": "Prezzo di acquisto senza IVA",
-      "purchasePriceFromOtherSeller": "Prezzo di acquisto (pagato)",
       "purchaseDate": "Data di acquisto",
       "purchaseInvoiceRef": "Riferimento fattura",
       "vin": "VIN",
       "vinHint": "Un veicolo della pipeline viene acquistato con il suo VIN, che lo mette in stock.",
       "additionalCosts": "Costi accessori",
-      "additionalCostsHint": "Dogana, trasporto e altri costi di acquisizione del veicolo. Vengono registrati nel registro veicolo come «Costi di trasporto» e rientrano nel prezzo di costo per il margine."
+      "additionalCostsHint": "Dogana, trasporto e altri costi di acquisizione del veicolo. Vengono registrati nel registro veicolo come «Costi di trasporto» e rientrano nel prezzo di costo per il margine.",
+      "purchasePriceFromVatSeller": "Prezzo di acquisto IVA esclusa",
+      "purchasePriceOnInvoiceFromVatSeller": "Prezzo di acquisto da fattura, IVA esclusa",
+      "purchasePriceFromNonVatSeller": "Prezzo di acquisto (venditore non soggetto a IVA)",
+      "tradeInPriceFromVatSeller": "Prezzo di permuta IVA esclusa",
+      "tradeInPrice": "Prezzo di permuta"
     },
     "supplier": {
       "search": "Cerca contatto",
@@ -122,12 +123,40 @@
     "missing": {
       "supplier": "Scelga un fornitore.",
       "purchasePrice": "Inserisca il prezzo di acquisto.",
-      "vin": "Inserisca il VIN."
+      "vin": "Inserisca il VIN.",
+      "purchaseDate": "Inserisca la data di acquisto."
     },
     "invalid": {
       "vin": "VIN non valido: 17 caratteri, solo lettere e cifre, senza I, O e Q. Un veicolo immatricolato per la prima volta prima del 1981 viene acquistato con il suo numero di telaio tramite la configurazione.",
       "purchasePrice": "Il prezzo di acquisto deve essere superiore a CHF 0.",
       "additionalCosts": "I costi accessori non possono essere inferiori a CHF 0."
+    },
+    "inPlace": {
+      "title": "Registra acquisto",
+      "partsHint": "· tre parti, in qualsiasi ordine",
+      "partsLabel": "Parti dell'acquisto, in qualsiasi ordine",
+      "part": {
+        "configuration": "Configurazione",
+        "technical": "Dati tecnici",
+        "purchase": "Acquisto",
+        "later": "in arrivo",
+        "open": "aperto",
+        "done": "fatto",
+        "purchaseOpen": "Fornitore, prezzo, data"
+      },
+      "book": "Contabilizza acquisto",
+      "stillOpen": "Ancora da completare: {{fields}}.",
+      "missing": "Manca ancora: {{fields}}.",
+      "ready": "Tutto pronto. Può contabilizzare l'acquisto.",
+      "open": {
+        "vin": "VIN",
+        "vinInvalid": "VIN valido",
+        "supplier": "fornitore",
+        "purchasePrice": "prezzo di acquisto",
+        "purchasePriceInvalid": "prezzo di acquisto superiore a zero",
+        "additionalCosts": "costi accessori come importo",
+        "purchaseDate": "data di acquisto"
+      }
     }
   },
   "orderedConfiguration": {
