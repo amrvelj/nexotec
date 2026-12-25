@@ -21,6 +21,7 @@
   "not_for_listing_while_listed": "Le véhicule est encore en ligne ({{channels}}). «Ne pas mettre en annonce» est possible une fois l'annonce retirée et disparue.",
   "order_purchase_booked": "L'achat de ce véhicule est déjà saisi — la commande ne peut plus être modifiée.",
   "order_trade_in": "Ce véhicule est une reprise et n'a pas été commandé — il n'a pas de commande.",
+  "take_over_needs_purchase": "L'achat de ce véhicule n'est pas encore saisi — les clés, les pneus et l'état viennent avec l'achat.",
   "vin_correction_left_stock": "Impossible : le véhicule a quitté le stock.",
   "vin_correction_needs_vehicle": "Ce véhicule n'est pas encore acheté — le VIN se corrige dans la configuration.",
   "vin_unchanged": "C'est déjà le VIN de ce véhicule.",
