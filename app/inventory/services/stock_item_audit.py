@@ -50,6 +50,12 @@ class StockItemAuditAction(StrEnum):
     ORDER_SUPPLIER_CHANGED = "order_supplier_changed"
     ORDER_DATE_CHANGED = "order_date_changed"
     ORDER_DELIVERY_CHANGED = "order_delivery_changed"
+    # KAN-1265 PR 12 (Anto, 25.12.2026, rulings cc, dd): a booking below the km known before, and
+    # each later change of a take-over fact (`services/take_over.py`).
+    ODOMETER_BELOW_AT_PURCHASE = "odometer_below_at_purchase"
+    KEY_COUNT_CHANGED = "key_count_changed"
+    TYRES_CHANGED = "tyres_changed"
+    TAKE_OVER_CONDITION_CHANGED = "take_over_condition_changed"
 
 
 def record_stock_item_audit(

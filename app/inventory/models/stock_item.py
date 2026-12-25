@@ -31,6 +31,7 @@ from sqlalchemy import (
     Date,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     TypeDecorator,
@@ -90,6 +91,22 @@ def condition_change_targets(condition: StockItemCondition) -> list[StockItemCon
     """K-11's targets from `condition`, in a stable order (by value)."""
 
     return sorted(CONDITION_CHANGES[condition], key=lambda c: c.value)
+
+
+class TakeOverTyres(str, enum.Enum):
+    """KAN-1265 PR 12 «Reifen dabei» (the board's three; Anto, 25.12.2026, ruling bb)."""
+
+    SUMMER_MOUNTED = "summer_mounted"
+    SUMMER_AND_WINTER = "summer_and_winter"
+    WINTER_MOUNTED = "winter_mounted"
+
+
+class EarlierOdometerSource(str, enum.Enum):
+    """KAN-1265 PR 12 (rulings cc, gg): where the km a booking went below came from — the trade-in's
+    valuation, else what was recorded of the car before (its own km, else its configuration's)."""
+
+    VALUATION = "valuation"
+    RECORDED = "recorded"
 
 
 class AgeingBucket(str, enum.Enum):
@@ -344,6 +361,19 @@ class StockItem(PrimaryKeyMixin, TenantScopedMixin, VersionedMixin, TimestampMix
     )
     ordered_from_label: Mapped[str | None] = mapped_column(String(200), nullable=True)
     ordered_from_label_refreshed_at: Mapped[dt.datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # KAN-1265 PR 12 «Technische Angaben» (Anto, 25.12.2026, rulings bb–dd): the take-over facts the
+    # booking records beside the km — keys, tyres and the condition — internal (no event, listing or
+    # customer document; not on the group read), changed later by `services/take_over.py` (audited) and
+    # cleared by the storno with the other purchase facts. `odometer_earlier_*` is the mark: the higher
+    # km a booking went below (its source: `EarlierOdometerSource`), kept as booked; the read shows it
+    # while the car's km stays below it.
+    key_count: Mapped[int | None] = mapped_column(SmallInteger(), nullable=True)
+    tyres: Mapped[TakeOverTyres | None] = mapped_column(StoredEnum(TakeOverTyres, length=24), nullable=True)
+    take_over_condition: Mapped[str | None] = mapped_column(Text, nullable=True)
+    odometer_earlier_km: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    odometer_earlier_source: Mapped[EarlierOdometerSource | None] = mapped_column(
+        StoredEnum(EarlierOdometerSource, length=16), nullable=True
+    )
     # C-F (KAN-10, FR-C-12/FR-C-13) — the configuration this pipeline item
     # points at: a factory order (`build`) or a car being bought in
     # (`record`), added from the Stock list or created by a contract's

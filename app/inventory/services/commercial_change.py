@@ -9,7 +9,8 @@ below takes `commercial_state` before its change and calls
 
 Fields: `listPrice`, `effectivePrice`, the factory-option set (`options`),
 `exteriorColour`, `odometerKm`, `configurationLabel`. Not emitted by a
-purchase booking or a storno — those have their own facts.
+storno, nor by a purchase booking except when its take-over km changes the
+car's (KAN-1265 PR 12, ADR-432) — they have their own facts.
 
 KAN-1265 PR 8b: the sale price («Verkaufspreis», `effectivePrice`) is audited
 here too, for the car's «Verlauf» — every write after the create that can

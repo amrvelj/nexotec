@@ -99,5 +99,21 @@
       "set": "Delivery set to week {{to}}",
       "removed": "Delivery week {{from}} removed"
     }
+  },
+  "takeOver": {
+    "odometerBelow": {
+      "valuation": "Taken over at {{km, number}} km, less than at the valuation ({{earlier, number}} km)",
+      "recorded": "Taken over at {{km, number}} km, less than recorded before ({{earlier, number}} km)"
+    },
+    "keys": {
+      "changed": "Number of keys changed from {{from, number}} to {{to, number}}",
+      "set": "Number of keys: {{to, number}}"
+    },
+    "tyres": {
+      "changed": "Tyres changed from “{{from}}” to “{{to}}”",
+      "set": "Tyres: {{to}}",
+      "removed": "Tyres removed"
+    },
+    "condition": "Condition at take-over changed"
   }
 }

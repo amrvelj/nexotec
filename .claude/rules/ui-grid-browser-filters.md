@@ -14,6 +14,7 @@ paths:
   - "frontend/apps/dms/src/modules/vehicle/components/mappingGapFilters*"
   - "frontend/apps/dms/src/modules/vehicle/components/catalogue/BrandsAdmin*"
   - "frontend/apps/dms/src/modules/vehicle/components/catalogue/brandFilters*"
+  - "frontend/apps/dms/src/components/dataExport/**"
   - "frontend/apps/dms/src/pages/StandardTextsPage*"
   - "frontend/apps/dms/src/components/standardTexts/**"
   - "frontend/apps/dms/src/components/translations/**"
