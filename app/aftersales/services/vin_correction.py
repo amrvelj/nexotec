@@ -18,10 +18,11 @@ ADR-242 T16, T22): `also_order_ids`, None = the ones proposed here. An order tha
 the record it names and leaves the stay.
 
 **Which stay is this car's.** The one received for it: before its VIN (the stay names the
-configuration), or after (the arrival is in the history of an order naming the configuration). It is
-re-keyed, or joins a running stay the corrected record has here (check 23). Did the entry join these
-orders to a stay the *other* car already had, that stay is not theirs: they leave it, and this car's
-own arrival, ended in it then, is set up again as the history recorded it.
+configuration), or after (the arrival is in the history of an order naming the configuration, and was
+received on one of the orders that follow, `receivedOnOrderId`). It is re-keyed, or joins a running
+stay the corrected record has here (check 23). A stay the *other* car was received for, before the
+entry or after it, only holds these orders: they leave it, and this car's own arrival, if the entry
+ended it in that stay, is set up again as the history recorded it.
 
 Facts, in the same transaction: `aftersales.service_order.vehicle_identified` per order that followed
 (`fromCarId`, `formerCarIds`: Planning moves its bookings) and `aftersales.service_stay.vehicle_identified`
@@ -98,10 +99,10 @@ class _Car:
     # Every order naming the configuration, and further ones its running stay holds; in id order.
     named: list[ServiceOrder]
     others: list[ServiceOrder]
-    # The others opened for this car, as far as the order's history tells.
+    # The others opened for this car, as far as the orders' history tells.
     proposed: set[uuid.UUID]
     running: ServiceStay | None
-    # The running stay is this car's own, not one the other car already had when the VIN was entered.
+    # The running stay is this car's own, not one the other car was received for (`_judged`).
     own: bool
     # stay id -> its arrival in the history of an order naming the configuration.
     arrivals: dict[uuid.UUID, AuditEvent]
@@ -109,6 +110,22 @@ class _Car:
 
 def _history(db: Session, order: ServiceOrder) -> list[AuditEvent]:
     return list_audit_events(db, entity_type=orders.ENTITY_TYPE, entity_id=order.id, tenant_id=order.tenant_id)
+
+
+def _judged(car: _Car, mine: set[uuid.UUID]) -> _Car:
+    """`car` with the arrivals and the running stay that are its own when the orders `mine` are: a car
+    received on another order is the other one. An arrival that names no order was before the VIN, or
+    is older than the key (`stays.receive_car`)."""
+
+    arrivals = {
+        stay_id: event
+        for stay_id, event in car.arrivals.items()
+        if (received_on := (event.after or {}).get("receivedOnOrderId")) is None or uuid.UUID(received_on) in mine
+    }
+    own = car.running is not None and (
+        car.running.vehicle_configuration_id == car.named[0].vehicle_configuration_id or car.running.id in arrivals
+    )
+    return dataclasses.replace(car, own=own, arrivals=arrivals)
 
 
 def _car(db: Session, order: ServiceOrder) -> _Car:
@@ -145,10 +162,20 @@ def _car(db: Session, order: ServiceOrder) -> _Car:
         )
         if row.vehicle_configuration_id != order.vehicle_configuration_id
     ]
-    own = running.vehicle_configuration_id == order.vehicle_configuration_id or running.id in arrivals
     entered_at = max((e.created_at for e in _history(db, order) if e.action in _VIN_ACTIONS), default=None)
-    proposed = {row.id for row in others if own and (entered_at is None or row.created_at > entered_at)}
-    return _Car(named=named, others=others, proposed=proposed, running=running, own=own, arrivals=arrivals)
+    numbers = {row.order_number for row in named}
+    proposed = {
+        row.id
+        for row in others
+        if entered_at is None
+        or row.created_at > entered_at
+        # Followed an earlier correction of this car.
+        or any((e.after or {}).get("vinCorrectedOn") in numbers for e in _history(db, row) if e.action == CORRECTED_ACTION)
+    }
+    car = _Car(named=named, others=others, proposed=proposed, running=running, own=False, arrivals=arrivals)
+    if _judged(car, {row.id for row in named} | proposed).own:
+        return car
+    return dataclasses.replace(car, proposed=set())  # the other car is here: what was opened since is its own
 
 
 def _refuse_car(order: ServiceOrder, car: _Car) -> None:
@@ -345,6 +372,7 @@ def _follow(
     follows = _follows(order, car, also=also_order_ids, shown=shown_order_ids)
     moving = [*car.named, *(row for row in car.others if row.id in follows)]
     moving_ids = {row.id for row in moving}
+    car = _judged(car, moving_ids)
 
     summary = get_vehicle_summaries(db, [vehicle_id]).get(vehicle_id)
     label = orders.vehicle_label(summary) if summary is not None else order.vehicle_label

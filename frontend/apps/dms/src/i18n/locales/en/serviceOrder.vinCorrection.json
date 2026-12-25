@@ -15,7 +15,7 @@
     "loadError": "The other orders of this car could not be loaded.",
     "follow": "These orders move too",
     "choose": "Other orders in the same stay",
-    "chooseHint": "Tick what belongs to the car in the house. An unticked order belongs to the car with the current VIN.",
+    "chooseHint": "Tick what belongs to the car with the new VIN. An unticked order belongs to the car with the current VIN.",
     "apart": "Stays with the car with the current VIN and is separated from this order."
   }
 }

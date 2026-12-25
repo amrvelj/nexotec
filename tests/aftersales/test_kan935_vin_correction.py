@@ -200,8 +200,9 @@ def test_a_second_correction_moves_on_from_the_first(client, db_session, betrieb
 # --- the planner's bookings ------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("there_and_back", [False, True], ids=["corrected once", "corrected there and back"])
 @pytest.mark.parametrize("backwards", [False, True], ids=["facts in order", "facts backwards"])
-def test_the_bookings_move_to_the_corrected_car(client, db_session, betrieb, backwards):
+def test_the_bookings_move_to_the_corrected_car(client, db_session, betrieb, backwards, there_and_back):
     from app.planning.models.booking import BookingKind, BookingStatus
 
     order = _order_before_vin(client, db_session, betrieb)
@@ -215,10 +216,14 @@ def test_the_bookings_move_to_the_corrected_car(client, db_session, betrieb, bac
     )
     db_session.add(booking)
     db_session.commit()
-    order = _ok(_enter_vin(client, betrieb, _arrive(client, betrieb, order), unique_vin()))
+    vin = unique_vin()
+    order = _ok(_enter_vin(client, betrieb, _arrive(client, betrieb, order), vin))
     corrected = _ok(_correct(client, betrieb, order, unique_vin()))
+    if there_and_back:  # the VIN entered first was right after all: the late fact names that car as left
+        corrected = _ok(_correct(client, betrieb, order, vin))
+        assert corrected["vehicleId"] == order["vehicleId"]
     facts = [m for m in _facts(db_session, order["id"]) if m.event_type.endswith("vehicle_identified")]
-    assert len(facts) == 2
+    assert len(facts) == (3 if there_and_back else 2)
 
     for fact in reversed(facts) if backwards else facts:
         handle_order_vehicle_identified_message(db_session, fact)
@@ -337,6 +342,83 @@ def test_an_order_whose_car_never_came_leaves_the_other_cars_stay(client, db_ses
 
     assert corrected["stay"] is None
     assert _read(client, betrieb, theirs)["stay"]["id"] == theirs["stay"]["id"]
+
+
+def _their_car_arrives_after_the_wrong_entry(client, db_session, betrieb) -> tuple[dict, dict]:
+    """The wrong VIN is another customer's, and that customer comes: received on their own order, the
+    car's stay holds ours too (decision 61). (our order, theirs)."""
+
+    wrong_vin, theirs = _other_car_with_an_order(client, db_session, betrieb)
+    order = _ok(_enter_vin(client, betrieb, _order_before_vin(client, db_session, betrieb), wrong_vin))
+    theirs = _arrive(client, betrieb, theirs)
+    assert _read(client, betrieb, order)["stay"]["id"] == theirs["stay"]["id"]
+    return order, theirs
+
+
+def test_the_other_car_received_after_the_wrong_entry_keeps_its_stay(client, db_session, betrieb):
+    order, theirs = _their_car_arrives_after_the_wrong_entry(client, db_session, betrieb)
+
+    corrected = _ok(_correct(client, betrieb, order, unique_vin()))  # the proposal
+
+    kept = _read(client, betrieb, theirs)
+    assert (kept["vehicleId"], kept["stay"]["id"]) == (theirs["vehicleId"], theirs["stay"]["id"])
+    assert corrected["stay"] is None  # our car never came
+    _deliver_stay_facts(db_session, theirs["stay"]["id"])
+    assert _mileages(db_session, theirs["vehicleId"]) == [42_000]
+    assert _mileages(db_session, corrected["vehicleId"]) == []
+
+    # Our car comes and its VIN is corrected again: their stay is still theirs, though our history names it.
+    ours = _arrive(client, betrieb, _read(client, betrieb, order))
+    again = _ok(_correct(client, betrieb, order, unique_vin()))
+    assert again["stay"]["id"] == ours["stay"]["id"] != theirs["stay"]["id"]
+    assert _read(client, betrieb, theirs)["stay"]["id"] == theirs["stay"]["id"]
+
+
+def test_an_order_opened_with_the_other_car_in_the_house_is_proposed_as_its_own(client, db_session, betrieb):
+    """As when that car had come before the wrong entry; the desk may still tick it."""
+
+    order, theirs = _their_car_arrives_after_the_wrong_entry(client, db_session, betrieb)
+    since = _order_for(client, db_session, betrieb, theirs["vehicleId"])
+
+    listed = {row["id"]: row["proposed"] for row in _scope(client, betrieb, order)["orders"]}
+    assert listed == {theirs["id"]: False, since["id"]: False}
+    corrected = _ok(_correct(client, betrieb, order, unique_vin(), alsoOrderIds=[since["id"]], shownOrderIds=list(listed)))
+
+    ticked, kept = _read(client, betrieb, since), _read(client, betrieb, theirs)
+    assert (ticked["vehicleId"], ticked["stay"]) == (corrected["vehicleId"], None)
+    assert (kept["vehicleId"], kept["stay"]["id"]) == (theirs["vehicleId"], theirs["stay"]["id"])
+
+
+def test_the_other_cars_order_ticked_takes_its_arrival_along(client, db_session, betrieb):
+    """The desk says the order the car was received on is this car's: then so is the arrival."""
+
+    order, theirs = _their_car_arrives_after_the_wrong_entry(client, db_session, betrieb)
+    wrong_id, stay_id = theirs["vehicleId"], theirs["stay"]["id"]
+
+    corrected = _ok(_correct(client, betrieb, order, unique_vin(), alsoOrderIds=[theirs["id"]],
+                             shownOrderIds=[theirs["id"]]))
+
+    ticked = _read(client, betrieb, theirs)
+    assert ticked["vehicleId"] == corrected["vehicleId"] != wrong_id
+    assert ticked["stay"]["id"] == corrected["stay"]["id"] == stay_id
+    _deliver_stay_facts(db_session, stay_id)
+    assert (_mileages(db_session, wrong_id), _mileages(db_session, corrected["vehicleId"])) == ([], [42_000])
+
+
+def test_this_car_received_on_an_order_opened_after_the_entry_follows_again_and_again(client, db_session, betrieb):
+    order = _ok(_enter_vin(client, betrieb, _order_before_vin(client, db_session, betrieb), unique_vin()))
+    since = _arrive(client, betrieb, _order_for(client, db_session, betrieb, order["vehicleId"]))
+
+    for _ in range(2):  # the second correction knows the order from the first
+        [listed] = _scope(client, betrieb, order)["orders"]
+        assert (listed["id"], listed["alwaysFollows"], listed["proposed"]) == (since["id"], False, True)
+        corrected = _ok(_correct(client, betrieb, order, unique_vin()))
+        followed = _read(client, betrieb, since)
+        assert followed["vehicleId"] == corrected["vehicleId"]
+        assert followed["stay"]["id"] == corrected["stay"]["id"] == since["stay"]["id"]
+
+    _deliver_stay_facts(db_session, since["stay"]["id"])
+    assert _mileages(db_session, corrected["vehicleId"]) == [42_000]
 
 
 def test_the_stay_joins_the_one_the_corrected_car_has_here(client, db_session, betrieb):
@@ -549,6 +631,41 @@ def test_halves_that_came_apart_are_reported_and_the_same_vin_finishes_them(clie
 
     _ok(_correct(client, betrieb, order, vin))
 
+    assert _came_apart(db_session) == set()
+
+
+def test_a_past_visit_left_with_the_other_car_is_no_alarm(client, db_session, betrieb):
+    """A past stay that also held an order that does not move stays as it was (`_move_stays`): that is
+    how the correction ends it, not a half that came apart, and nobody could finish it."""
+
+    order = _wrongly_entered(client, db_session, betrieb)
+    second = _order_for(client, db_session, betrieb, order["vehicleId"])
+    past_id = uuid.UUID(order["stay"]["id"])
+
+    def state(value: ServiceOrderState, *rows: dict) -> None:
+        db_session.execute(update(ServiceOrder).where(ServiceOrder.id.in_([uuid.UUID(row["id"]) for row in rows]))
+                           .values(state=value))
+        db_session.commit()
+
+    state(ServiceOrderState.READY_FOR_BILLING, order, second)
+    _ok(client.post(
+        f"/v1/service-orders/{order['id']}/handover",
+        json={"takenBy": "other", "takenByName": "Lisa", "keyHandedOver": True, "mileage": 42_100},
+        headers=headers(betrieb, if_match=_read(client, betrieb, order)["version"]),
+    ), 201)
+    state(ServiceOrderState.ACCEPTED, order)  # «Rechnungsbereit» taken back, and the car returns on it
+    order = _arrive(client, betrieb, _read(client, betrieb, order))
+
+    corrected = _ok(_correct(client, betrieb, order, unique_vin()))
+
+    db_session.execute(
+        update(VehicleConfiguration).where(VehicleConfiguration.id == uuid.UUID(order["vehicleConfigurationId"]))
+        .values(updated_at=utcnow() - dt.timedelta(hours=2))
+    )
+    db_session.commit()
+    past = db_session.get(ServiceStay, past_id, populate_existing=True)
+    assert past.departed_at is not None
+    assert str(past.vehicle_id) == order["vehicleId"] != corrected["vehicleId"]
     assert _came_apart(db_session) == set()
 
 

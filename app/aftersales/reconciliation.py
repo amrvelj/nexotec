@@ -47,7 +47,7 @@ row is never deleted, ruling 178).
 import datetime as dt
 from typing import Any
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import ColumnElement, true
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
 from app.aftersales.models.order_planning import (
@@ -214,13 +214,18 @@ def _vin_corrected_but_not_followed(model: type[ServiceOrder] | type[ServiceStay
     """KAN-935 (ruling 234): the row names one car's record and its configuration, untouched for the
     outbox grace or longer, is linked to another — «VIN korrigieren» ran its Vehicle half, the
     workshop's failed, and Vehicle's could not be taken back. Entering the corrected VIN again
-    finishes it. Monitors, never repairs."""
+    finishes it. Monitors, never repairs.
 
+    Only a running stay: the correction needs one, and leaves a past stay that was the other car's too
+    as it was (`vin_correction._move_stays`). Halves that came apart always show on the order as well."""
+
+    here = ServiceStay.departed_at.is_(None) if model is ServiceStay else true()
     return StateCheck(
         label=f"{model.__tablename__} names another car than its configuration",
         source_model=model,
         source_row_id_column=model.id,
-        where=lambda: model.vehicle_id.is_not(None)
+        where=lambda: here
+        & model.vehicle_id.is_not(None)
         & configuration_names_another_record(
             model.vehicle_configuration_id,
             model.vehicle_id,

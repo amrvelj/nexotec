@@ -96,7 +96,8 @@ Last verified against main@e3ef324 (2026-12-21). -->
   it (it names the configuration too, else 409 `…_vin_not_entered_here`), while the car is in the house and no order of the car
   or its stay is «Rechnungsbereit». Vehicle's half first (`correct_record_configuration_vin`), taken back when Aftersales'
   fails; same locks as the entry, both records' merge locks in id order. Every order naming the configuration follows; a further order of the stay
-  follows when ticked (proposed: opened after the entry), else it is the other car's and leaves the stay. Two running
+  follows when ticked (proposed: opened after the entry, while the car here is this one), else it is the other car's. The stay goes with the order the car
+  was received on (`receivedOnOrderId` in the arrival's history); the others leave it. Two running
   stays the entry had merged are told apart again. Both facts carry the car left: `formerCarIds` (Planning moves the
   bookings of each) and `correctedFromVehicleId` (Vehicle moves the stay's readings: `services/service_stay_readings.py`,
   one reading per stay and moment whatever the order of delivery).
