@@ -1,13 +1,38 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Button, Stack, TextInput } from '@mantine/core'
+import { Alert, Button, Group, Stack, TextInput } from '@mantine/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Tags } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ActionBar, DataGrid, FormDialog, type GridColumnDef, type RowMenuGroups, type SortSpec } from '@nexotec/ui-kit'
+import {
+  DataGrid,
+  FilterEditor,
+  type FilterPredicate,
+  FormDialog,
+  GridFilterPanel,
+  gridFilterChips,
+  GridToolbar,
+  type GridToolbarView,
+  offeredPredicates,
+  type SavedView,
+  toggleColumnVisibility,
+  defaultColumnLayout,
+  sortRowsInBrowser,
+  type GridColumnDef,
+  type RowMenuGroups,
+} from '@nexotec/ui-kit'
 import { api } from '../../../../api/client'
 import type { BrandPage, BrandRead } from '../../../../api/types'
-import { useActionBarLabels } from '../../../../hooks/useActionBarLabels'
 import { useDataGridLabels } from '../../../../hooks/useDataGridLabels'
+import { useGridToolbarLabels } from '../../../../hooks/useGridToolbarLabels'
+import { useFilterEditorLabels } from '../../../../hooks/useFilterEditorLabels'
+import { useGridFilterPanelLabels, useGridSortedByLabel, useHeadingFilterLabels } from '../../../../hooks/useGridFilterLabels'
+import { useViewsAndFiltersLabels } from '../../../../hooks/useViewsAndFiltersLabels'
+import { useSavedViews } from '../../../../hooks/useSavedViews'
+import { useGridPreferences } from '../../../../hooks/useGridPreferences'
+import { useSortInUrl } from '../../../../hooks/useSortInUrl'
+import { columnRegistryOf } from '../../../../utils/columnRegistry'
+import { parseFiltersParam } from '../../../../shared/filtersParam'
+import { buildBrandFilterFields, filterBrands } from './brandFilters'
 import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { useUiPreferencesContext } from '../../../../hooks/UiPreferencesContext'
 import { toSwissLocale, type SupportedLanguage } from '../../../../i18n'
@@ -17,6 +42,9 @@ import { useMissingFields } from '../../../../shared/useMissingFields'
 import { useSearchParamsPatch } from '../../../../shared/useSearchParamsPatch'
 
 const QUERY_KEY = ['vehicle-mdm', 'brands', 'admin']
+const GRID_KEY = 'vehicle.catalogue.brands'
+/** The catalogue page's tabs share its URL: the brands keep their own keys (ADR-056). */
+const FILTERS_PARAM = 'brandsFilters'
 
 /** ADR-061: the one definition of what can be done to a brand. Brands have
  * no detail screen, so the grid's row menu is its only surface. */
@@ -33,14 +61,27 @@ export function brandRowMenu(t: (key: string) => string, onEdit: () => void): Ro
  * is set once; the name can be edited (If-Match on its version). A refusal
  * is said in the UI language (KAN-398).
  *
- * No server-side sort: the list endpoint takes none, so no header carries a
- * sort affordance (the mapping-gap queue beside it is built the same way).
+ * KAN-1207 (UIR-04): on the toolbar line — «Alle» and the user's own
+ * views, the search (`brandsQ`), «Filter» on every column, «Ansicht» (row
+ * height, columns) and refresh. The list is read whole, so it sorts and
+ * filters in the browser (ADR-158, ADR-338), each in the URL under its own
+ * key (`brandsSort`, `brandsFilters`) beside the other tabs'. «Marke erfassen»
+ * stays above the grid.
  */
 export function BrandsAdmin() {
   const { t, i18n } = useTranslation()
   const locale = toSwissLocale(i18n.language as SupportedLanguage)
   const dataGridLabels = useDataGridLabels()
-  const actionBarLabels = useActionBarLabels()
+  const toolbarLabels = useGridToolbarLabels()
+  const conditionLabels = useViewsAndFiltersLabels().filters
+  const editorLabels = useFilterEditorLabels()
+  const filterPanelLabels = useGridFilterPanelLabels()
+  const headingFilterLabels = useHeadingFilterLabels()
+  const sortedBy = useGridSortedByLabel()
+  const savedViews = useSavedViews(GRID_KEY)
+  const [appliedViewId, setAppliedViewId] = useState<string | null>(null)
+  const gridPrefs = useGridPreferences(GRID_KEY, { sort: [] })
+  const [sort, setSort] = useSortInUrl(gridPrefs, 'brandsSort')
   const { density, setDensity } = useUiPreferencesContext()
   const queryClient = useQueryClient()
   // ADR-056: the search is grid state, so it lives in the URL (`?brandsQ=`).
@@ -50,7 +91,6 @@ export function BrandsAdmin() {
     patchSearchParams({ brandsQ: query.trim() ? query : null })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query])
-  const [sort, setSort] = useState<SortSpec[]>([])
   // `null` creates a brand; a brand edits that one; `undefined` is closed.
   const [editing, setEditing] = useState<BrandRead | null | undefined>(undefined)
   const [code, setCode] = useState('')
@@ -79,10 +119,22 @@ export function BrandsAdmin() {
   })
   const allRows = useMemo(() => data ?? [], [data])
   const needle = query.trim().toLocaleLowerCase()
-  const rows = useMemo(
+  const searched = useMemo(
     () => (needle ? allRows.filter((b) => b.code.toLocaleLowerCase().includes(needle) || b.displayName.toLocaleLowerCase().includes(needle)) : allRows),
     [allRows, needle],
   )
+  // KAN-1207: every column filters, in the browser as the list sorts (ADR-338); the filters are in the URL.
+  const filterFields = useMemo(() => buildBrandFilterFields(t), [t])
+  const filtersParam = searchParams.get(FILTERS_PARAM)
+  // A predicate from the URL or a saved view that this grid does not apply is neither applied nor shown (ADR-102).
+  const predicates = useMemo(() => offeredPredicates(parseFiltersParam(filtersParam), filterFields), [filtersParam, filterFields])
+  const setPredicates = (next: FilterPredicate[]) => patchSearchParams({ [FILTERS_PARAM]: next.length > 0 ? JSON.stringify(next) : null })
+  /** A field's one filter (ADR-102) replaced, or dropped with `null`: the view is now the user's own. */
+  const setFieldFilter = (fieldId: string, next: FilterPredicate | null) => {
+    setPredicates([...predicates.filter((p) => p.fieldId !== fieldId), ...(next ? [next] : [])])
+    setAppliedViewId(null)
+  }
+  const filtered = useMemo(() => filterBrands(searched, predicates, filterFields, locale), [searched, predicates, filterFields, locale])
 
   // KAN-847: the submit is never held back; it says what is missing and sends nothing.
   const missing = useMissingFields({
@@ -122,45 +174,138 @@ export function BrandsAdmin() {
 
   const columns: GridColumnDef<BrandRead>[] = useMemo(
     () => [
-      { id: 'displayName', header: t('brandsAdmin.columns.displayName'), cell: ({ row }) => row.original.displayName },
+      {
+        id: 'displayName',
+        header: t('brandsAdmin.columns.displayName'),
+        cell: ({ row }) => row.original.displayName,
+        meta: { locked: true, sortField: 'displayName', sortValue: (brand) => brand.displayName },
+      },
       {
         id: 'code',
         header: t('brandsAdmin.columns.code'),
         cell: ({ row }) => <span style={{ fontFamily: 'monospace' }}>{row.original.code}</span>,
+        meta: { sortField: 'code', sortValue: (brand) => brand.code },
       },
       {
         id: 'updatedAt',
         header: t('brandsAdmin.columns.updatedAt'),
         cell: ({ row }) => formatDateTime(row.original.updatedAt, locale),
-        meta: { align: 'right' },
+        meta: { align: 'right', sortField: 'updatedAt', sortValue: (brand) => brand.updatedAt },
       },
       {
         id: 'createdAt',
         header: t('brandsAdmin.columns.createdAt'),
         cell: ({ row }) => formatDateTime(row.original.createdAt, locale),
-        meta: { align: 'right' },
+        meta: { align: 'right', sortField: 'createdAt', sortValue: (brand) => brand.createdAt },
       },
     ],
     [t, locale],
   )
+  const columnRegistry = useMemo(() => columnRegistryOf(columns), [columns])
+  const columnLayout = useMemo(() => gridPrefs.columnLayout ?? defaultColumnLayout(columnRegistry), [gridPrefs.columnLayout, columnRegistry])
+  // ADR-158: read whole, so sorted in the browser; no sort keeps the endpoint's order.
+  const rows = useMemo(() => sortRowsInBrowser(filtered, sort, columns, locale), [filtered, sort, columns, locale])
+
+  // The toolbar line (ADR-377 (1)): one standard view, «Alle», with every brand; the user's own views follow
+  // (KAN-1284), one the grid narrowed no tab's (ADR-102).
+  const applyView = (view: SavedView) => {
+    setAppliedViewId(view.id)
+    if (view.snapshot.sort) setSort(view.snapshot.sort)
+    if (view.snapshot.columnLayout) gridPrefs.setColumnLayout(view.snapshot.columnLayout)
+    setPredicates(view.snapshot.filters ?? [])
+  }
+  const appliedView = savedViews.views.find((v) => v.id === appliedViewId)
+  const ownViewId =
+    appliedView && offeredPredicates(appliedView.snapshot.filters ?? [], filterFields).length === (appliedView.snapshot.filters ?? []).length
+      ? appliedView.id
+      : null
+  const toolbarViews: GridToolbarView[] = [
+    { id: 'all', label: t('brandsAdmin.views.all'), count: data ? allRows.length : null },
+    ...savedViews.views.map((own) => ({ id: own.id, label: own.name, own: true, isDefault: own.isDefault })),
+  ]
+  const selectView = (id: string) => {
+    if (id === 'all') {
+      setAppliedViewId(null)
+      setPredicates([])
+      return
+    }
+    const own = savedViews.views.find((v) => v.id === id)
+    if (own) applyView(own)
+  }
+  /** The one filter editor (ADR-377 (2)) for a field, as a heading's sign and «Filter» open it. */
+  const renderEditor = (fieldId: string, nav: { onClose: () => void; onBack?: () => void }) => {
+    const field = filterFields.find((f) => f.id === fieldId)
+    if (!field) return null
+    const isShown = !columnLayout.hidden.includes(fieldId) && columns.some((c) => c.id === fieldId)
+    const entry = columnRegistry.find((e) => e.id === fieldId)
+    return (
+      <FilterEditor
+        field={field}
+        predicate={predicates.find((p) => p.fieldId === fieldId)}
+        onChange={(next) => setFieldFilter(fieldId, next)}
+        sort={isShown ? { direction: sort[0]?.field === fieldId ? sort[0].direction : null, onSort: (direction) => setSort([{ field: fieldId, direction }]) } : undefined}
+        onHide={
+          isShown && entry && !entry.locked
+            ? () => {
+                gridPrefs.setColumnLayout(toggleColumnVisibility(columnLayout, fieldId, false, Boolean(entry.auto)))
+                nav.onClose()
+              }
+            : undefined
+        }
+        onClose={nav.onClose}
+        onBack={nav.onBack}
+        labels={editorLabels}
+      />
+    )
+  }
+  const toolbar = (
+    <GridToolbar
+      views={toolbarViews}
+      activeViewId={appliedViewId ? ownViewId : predicates.length === 0 ? 'all' : null}
+      onSelectView={selectView}
+      ownViews={{
+        onSave: (name) => setAppliedViewId(savedViews.saveView(name, { sort, columnLayout: gridPrefs.columnLayout ?? undefined, filters: predicates })),
+        onSetDefault: savedViews.setDefaultView,
+        onDelete: (id) => {
+          savedViews.deleteView(id)
+          if (appliedViewId === id) setAppliedViewId(null)
+        },
+      }}
+      search={{ value: query, onChange: setQuery, placeholder: t('brandsAdmin.searchPlaceholder') }}
+      filter={{
+        count: predicates.length,
+        chips: gridFilterChips(predicates, filterFields, conditionLabels, (fieldId) => setFieldFilter(fieldId, null)),
+        onClearAll: () => {
+          setPredicates([])
+          setAppliedViewId(null)
+        },
+        panel: (close, fieldId) => (
+          <GridFilterPanel
+            fields={filterFields}
+            predicates={predicates}
+            onClose={close}
+            initialFieldId={fieldId}
+            renderEditor={(id, nav) => renderEditor(id, nav)}
+            labels={filterPanelLabels}
+          />
+        ),
+      }}
+      density={density}
+      onDensityChange={setDensity}
+      columns={{ registry: columnRegistry, layout: columnLayout, onLayoutChange: gridPrefs.setColumnLayout }}
+      onRefresh={() => void refetch()}
+      refreshing={isRefetching}
+      labels={toolbarLabels}
+    />
+  )
 
   return (
     <Stack gap="md">
-      <ActionBar
-        searchValue={query}
-        onSearchChange={setQuery}
-        searchPlaceholder={t('brandsAdmin.searchPlaceholder')}
-        density={density}
-        onDensityChange={setDensity}
-        onRefresh={() => refetch()}
-        refreshing={isRefetching}
-        extraActions={
-          <Button leftSection={<Plus size={16} />} onClick={() => open(null)}>
-            {t('brandsAdmin.create')}
-          </Button>
-        }
-        labels={actionBarLabels}
-      />
+      <Group justify="flex-end">
+        <Button leftSection={<Plus size={16} />} onClick={() => open(null)}>
+          {t('brandsAdmin.create')}
+        </Button>
+      </Group>
 
       <DataGrid<BrandRead>
         columns={columns}
@@ -175,10 +320,19 @@ export function BrandsAdmin() {
         onLoadMore={() => {}}
         error={isError ? t('brandsAdmin.loadError') : null}
         onRetry={() => refetch()}
-        total={null}
+        total={rows.length}
         totalIsEstimate={false}
-        isFiltered={needle.length > 0}
-        labels={dataGridLabels}
+        isFiltered={needle.length > 0 || predicates.length > 0}
+        labels={{ ...dataGridLabels, sortedBy }}
+        toolbar={toolbar}
+        headingFilters={{
+          columnIds: new Set(filterFields.map((f) => f.id)),
+          filteredIds: new Set(predicates.map((p) => p.fieldId)),
+          renderEditor: (columnId, onClose) => renderEditor(columnId, { onClose }),
+          labels: headingFilterLabels,
+        }}
+        columnLayout={columnLayout}
+        onColumnLayoutChange={gridPrefs.setColumnLayout}
         rowActions={(row) => brandRowMenu(t, () => open(row))}
         emptyState={{ icon: <Tags size={24} />, title: t('brandsAdmin.emptyState.title'), description: t('brandsAdmin.emptyState.description') }}
         emptyFilteredState={{
@@ -186,7 +340,14 @@ export function BrandsAdmin() {
           title: t('brandsAdmin.emptyFilteredState.title'),
           description: t('brandsAdmin.emptyFilteredState.description'),
           action: (
-            <Button variant="default" onClick={() => setQuery('')}>
+            <Button
+              variant="default"
+              onClick={() => {
+                setQuery('')
+                setPredicates([])
+                setAppliedViewId(null)
+              }}
+            >
               {t('brandsAdmin.emptyFilteredState.action')}
             </Button>
           ),

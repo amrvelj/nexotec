@@ -22,11 +22,14 @@
   },
   "emptyFilteredState": {
     "title": "Nessuna marca trovata",
-    "description": "Nessuna marca corrisponde alla ricerca.",
-    "action": "Cancella ricerca"
+    "description": "Nessuna marca corrisponde alla ricerca o ai filtri.",
+    "action": "Cancella ricerca e filtri"
   },
   "missing": {
     "code": "Inserisca il codice.",
     "displayName": "Inserisca il nome."
+  },
+  "views": {
+    "all": "Tutte"
   }
 }
