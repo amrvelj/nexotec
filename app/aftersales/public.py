@@ -38,6 +38,9 @@ says a release was taken back; the package's `version` names its version.
 KAN-1103 (ruling 227): `self_checks_of_day` lists the «Selbstkontrollen» of one Zurich day in a
 Betrieb as plain values (`SelfCheckOfDay`) — what the Geschäftsführer's daily view will read
 (ADR-346: a query, not a fact). A SELECT only.
+KAN-1339: `vehicles_named_by_service_orders` (ids, a SELECT only) and `service_order_vehicle_check` (the
+nightly check) are for Vehicle's projection of the cars a dealer group knows, which `.created` and
+`.vehicle_identified` feed.
 """
 
 from app.aftersales.models.service_order import ServiceOrderState
@@ -45,12 +48,16 @@ from app.aftersales.services.billing import READY_FOR_BILLING_EVENT as SERVICE_O
 from app.aftersales.services.billing import TAKEN_BACK_EVENT as SERVICE_ORDER_READY_FOR_BILLING_TAKEN_BACK_EVENT
 from app.aftersales.services.billing import record_invoice_issued
 from app.aftersales.services.billing_settings import register_settings
-from app.aftersales.services.configuration_reference import referenced_configuration_ids
+from app.aftersales.services.configuration_reference import (
+    referenced_configuration_ids,
+    vehicles_named_by_service_orders,
+)
 from app.aftersales.services.data_export import AftersalesExporter
 from app.aftersales.services.order_grid import service_order_grid_schema
 from app.aftersales.services.order_references import oldest_order_label_age_seconds
 from app.aftersales.services.package_labels import oldest_package_label_age_seconds
 from app.aftersales.services.quality_checks import SelfCheckOfDay, self_checks_of_day
+from app.aftersales.services.reconciliation_targets import service_order_vehicle_check
 from app.aftersales.services.service_catalogue_copier import ServiceCatalogueCopier
 from app.aftersales.services.service_order import CANCELLED_EVENT as SERVICE_ORDER_CANCELLED_EVENT
 from app.aftersales.services.service_order import (
@@ -79,4 +86,6 @@ __all__ = [
     "register_settings",
     "self_checks_of_day",
     "service_order_grid_schema",
+    "service_order_vehicle_check",
+    "vehicles_named_by_service_orders",
 ]

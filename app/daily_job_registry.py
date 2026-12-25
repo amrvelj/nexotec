@@ -26,6 +26,7 @@ from app.contact.public import (
 )
 from app.core.daily_scheduler import register_daily_job
 from app.core.idempotent_route import run_daily_idempotency_record_purge
+from app.group_vehicle_fill import run_daily_group_vehicle_fill
 from app.integration.daily_jobs import (
     run_daily_business_profile_drift_check,
     run_daily_business_profile_horizon_push,
@@ -264,6 +265,13 @@ def register_daily_jobs() -> None:
        merge committed, written after ``planning.bookings_on_vehicle_merged``
        ran) is moved onto the record the car lives on now
        (app/planning_vehicle_merge.py). A repair, so after reconciliation.
+    9g. ``vehicle.group_vehicles.fill`` — KAN-1339 (ADR-NEW-1339): every car
+       a stock item, a workshop order, a valuation, an offer, a contract, a
+       contact's vehicle link or Vehicle's own rows name is in its dealer
+       group's list «Fahrzeuge» (app/group_vehicle_fill.py). Its first run,
+       on the first poll after the deploy, fills the list for the cars older
+       than the consumers; after that it repairs a missed fact, so after
+       reconciliation, whose report names the row first.
     10. ``vehicle.plate_lookup_cache.purge`` — deletes plate-lookup cache rows
        past their 30-day TTL (KAN-42, FR-C-02; revDSG data minimisation).
     11. ``core.idempotency_records.purge`` — deletes the Idempotency-Key
@@ -363,6 +371,8 @@ def register_daily_jobs() -> None:
     register_daily_job("aftersales.work_ends", run_daily_work_end_repair)
     # 9f. KAN-1036: a booking that still names a merged vehicle record moves onto the live one.
     register_daily_job("planning.merged_record_bookings.repair", run_daily_merged_record_booking_repair)
+    # 9g. KAN-1339: a car no fact brought to its dealer group's list «Fahrzeuge» is added.
+    register_daily_job("vehicle.group_vehicles.fill", run_daily_group_vehicle_fill)
     register_daily_job("vehicle.plate_lookup_cache.purge", run_daily_plate_lookup_purge)
     register_daily_job("core.idempotency_records.purge", run_daily_idempotency_record_purge)
     # 12. KAN-200 (FR-A-12): a user whose `valid_to` has passed is deactivated

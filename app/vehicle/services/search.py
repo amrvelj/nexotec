@@ -19,6 +19,7 @@ from app.vehicle.models.configuration import VehicleConfiguration
 from app.vehicle.models.plate import VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleIdentifierKind, VehicleMdm
 from app.vehicle.schemas.vehicle_mdm import VehiclePickerCandidate
+from app.vehicle.services.group_vehicle import group_knows, known_vehicles_only
 from app.vehicle.services.merge import resolve_merged_id
 from app.vehicle.services.plate import resolve_plate
 
@@ -140,7 +141,10 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
     the shapes are loose, so "no identifier hit" is not "no vehicle".
 
     A plate resolves in the caller's group's register only (`group_id`,
-    from the token; KAN-467, ADR-039 as amended).
+    from the token; KAN-467, ADR-039 as amended). A whole VIN and a
+    Stammnummer name any car (ADR-043). A vehicle number names only a car the
+    caller's group knows (KAN-1339): it is Nexotec's own running number, so
+    one that named any car would let a dealer count through the register.
     """
 
     q = query.strip()
@@ -156,6 +160,8 @@ def resolve_identifier(db: Session, query: str, *, group_id: uuid.UUID) -> Searc
 
     if _VEHICLE_NUMBER_RE.fullmatch(q):
         vehicle = db.scalar(select(VehicleMdm).where(VehicleMdm.vehicle_number == q.upper()))
+        if vehicle is not None and not group_knows(db, group_id=group_id, vehicle_id=vehicle.id):
+            vehicle = None
         return SearchResolution(resolved=vehicle, picker_candidates=[])
 
     stammnummer = normalise_stammnummer(q)
@@ -217,7 +223,7 @@ def _variants_named(like: str):
 
 
 def filter_vehicles(
-    db: Session, *, text: str | None, query: ListQuery, plate: Any
+    db: Session, *, text: str | None, query: ListQuery, plate: Any, group_id: uuid.UUID
 ) -> tuple[list[VehicleMdm], str | None, int, bool]:
     """The ordinary grid filter path — anything that didn't resolve as an
     identifier. `text` matches the vehicle's own VIN and vehicle number,
@@ -230,6 +236,9 @@ def filter_vehicles(
     column registry (`services/vehicle_grid.py`), ANDed with `text`.
     KAN-1168: `plate` is the Kontrollschild expression that registry was bound
     to (`vehicle_grid.plate_column`); each row carries it as `grid_plate`.
+
+    KAN-1339: only the cars the caller's dealer group (`group_id`, from the
+    token) knows, whatever `text` and the predicates say.
 
     Returns (page, next_cursor, total, total_is_estimate): sorted by the
     query's sort fields and counted before the page is cut.
@@ -260,14 +269,15 @@ def filter_vehicles(
         *(undefer(getattr(VehicleMdm, column.key)) for column in worked_out),
         with_expression(VehicleMdm.grid_plate, plate),  # type: ignore[attr-defined]
     )
-    # vehicle-mdm is global (a VIN is decoded manufacturer data, ADR-043): no tenant or
-    # group owns a record, so the list's scope is the live records — a merged-away
-    # duplicate is a tombstone, never a row (FR-V-12).
+    # No tenant or group owns a vehicle-mdm record, and any dealer may look one up (ADR-043);
+    # listing them is another matter (KAN-1339, ADR-NEW-1339): the list holds the cars the
+    # caller's group has dealt with, never the platform's. And only live records — a
+    # merged-away duplicate is a tombstone, never a row (FR-V-12).
     return run_list_query(
         db,
         stmt,
         model=VehicleMdm,
-        scope=[VehicleMdm.merged_into_vehicle_id.is_(None)],
+        scope=[VehicleMdm.merged_into_vehicle_id.is_(None), known_vehicles_only(db, group_id=group_id)],
         query=query,
         count_threshold=get_settings().count_exact_threshold,
     )

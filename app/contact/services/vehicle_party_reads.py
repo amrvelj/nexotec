@@ -328,3 +328,21 @@ def _is_open(effective_to: dt.datetime | None) -> bool:
     — the same test every read and the incumbent lookup apply."""
 
     return effective_to is None or effective_to > utcnow()
+
+
+def vehicles_named_by_vehicle_parties(
+    db: Session, *, after: uuid.UUID | None, limit: int
+) -> list[tuple[uuid.UUID, uuid.UUID, uuid.UUID]]:
+    """KAN-1339: (party row, dealer group of its contact, vehicle-mdm record) of every group's
+    vehicle links, ended ones included, by id, a page of `limit` after `after`: for the daily fill
+    of the cars a dealer group knows (`app/group_vehicle_fill.py`). Ids only, a SELECT only."""
+
+    stmt = (
+        select(VehicleParty.id, Contact.group_id, VehicleParty.vehicle_id)
+        .join(Contact, Contact.id == VehicleParty.contact_id)
+        .order_by(VehicleParty.id)
+        .limit(limit)
+    )
+    if after is not None:
+        stmt = stmt.where(VehicleParty.id > after)
+    return [(party_id, group_id, vehicle_id) for party_id, group_id, vehicle_id in db.execute(stmt)]

@@ -87,6 +87,12 @@ def search_vehicles(
     `sort`, `filter`, the cursor and the count apply to `filtered` only;
     a malformed `sort` or `filter` is 422 even when `q` resolves.
 
+    KAN-1339 (Anto, 2026-12-22): `filtered` holds only the cars the caller's
+    dealer group has dealt with; it never browses the platform's cars. Any
+    other car is found by its full VIN or its Stammnummer, or by a plate in
+    the group's register, as `resolved`. A vehicle number (F-000123) resolves only for a
+    car the group knows: numbers run on, so an open one could be counted through.
+
     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
     "resolves above the grid") by reading the unfiltered page itself.
     """
@@ -107,7 +113,7 @@ def search_vehicles(
         )
 
     rows, next_cursor, total, total_is_estimate = filter_vehicles(
-        db, text=q or None, query=query, plate=vehicle_grid.plate_column(columns)
+        db, text=q or None, query=query, plate=vehicle_grid.plate_column(columns), group_id=principal.group_id
     )
     return VehicleSearchResult(
         resolved=None,
@@ -163,12 +169,13 @@ def create_vehicle(
     """Always 200, never 422/409 on a duplicate VIN (FR-V-15) — `created`
     tells the caller which case they're in; `vehicle` is a real, complete
     record either way, so the UI can offer to open it without a second call.
+    Either way the car is in the caller's group's list from now on (KAN-1339).
     """
 
     vehicle, created = vehicle_mdm_service.create_or_get_vehicle_mdm(
         db, vin=body.vin, catalogue_variant_id=body.catalogue_variant_id, stammnummer=body.stammnummer,
         type_approval_number=body.type_approval_number, first_registration_date=body.first_registration_date,
-        actor_id=principal.user_id,
+        actor_id=principal.user_id, known_to_group=principal.group_id,
     )
     return VehicleMdmCreateResult(created=created, vehicle=VehicleMdmRead.model_validate(vehicle, from_attributes=True))
 

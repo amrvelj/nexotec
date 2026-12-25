@@ -110,7 +110,11 @@ from app.platform.organisation.models.number_range import NumberRangeDocumentTyp
 from app.platform.organisation.schemas.dealership import DealerGroupRead
 from app.platform.organisation.services.contact_group import ContactGroupCodes, contact_group_codes
 from app.platform.organisation.services.dealer_dealerships import is_platform_dealership
-from app.platform.organisation.services.dealership import get_dealership_default_correspondence_language
+from app.platform.organisation.services.dealership import (
+    dealer_group_ids_of,
+    dealership_ids_of_group,
+    get_dealership_default_correspondence_language,
+)
 from app.platform.organisation.services.dealership_facts import DEALERSHIP_UPDATED_EVENT
 from app.platform.organisation.services.entitlement_facts import MODULE_ENTITLEMENT_GRANTED_EVENT
 from app.platform.organisation.services.group_read_dealerships import DealershipRef, list_group_read_dealerships
@@ -385,9 +389,11 @@ __all__ = [
     "connected_account_states",
     "contact_group_codes",
     "create_labour_rate_agreement",
+    "dealer_group_ids_of",
     "dealer_group_reference_check",
     "dealership_exists",
     "dealership_group_of",
+    "dealership_ids_of_group",
     "dealership_outside_group",
     "dealership_reference_check",
     "dealership_support_session_grid_schema",

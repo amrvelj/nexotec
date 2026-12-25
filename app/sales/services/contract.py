@@ -31,7 +31,10 @@ from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.models.version import VersionKind
 from app.sales.schemas.contract import ContractUpdate
 from app.sales.services import ownership
-from app.sales.services.configuration_reference import publish_held_configurations
+from app.sales.services.configuration_reference import (
+    publish_held_configurations,
+    publish_trade_in_vehicle_linked,
+)
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.contract_compensation import ConfirmationIds, compensate_confirmation
 from app.sales.services.contract_completeness import is_priced_without_inputs, require_complete
@@ -273,6 +276,7 @@ def create_contract(
     )
     # KAN-270: a contract from an offer holds the offer's configurations too.
     publish_held_configurations(db, deal=contract)
+    publish_trade_in_vehicle_linked(db, deal=contract)  # KAN-1339
     upsert_deal_projection(db, contract=contract)
     # KAN-631: a contract from an offer carries the offer's trade-in
     # valuation — valuation records it before this commit.

@@ -36,10 +36,12 @@ from tests.enum_test_support import (
     scope_check_definition,
     widen_connection_scope_check,
 )
+from tests.group_vehicle_support import known_to_group
 from tests.migration_support import migrated_test_engine
 from tests.pre_rename_names import pre_rename_schema, renamed
 from tests.test_kan86_value_migrations import _CHAIN_OF_CONTEXT, _load, _raw, _run, _seed_one_row_each, _set_raw
-from tests.vehicle.test_vehicle_mdm_search_sort import _walk
+from tests.token_support import dealer_group_of
+from tests.vehicle.test_vehicle_mdm_search_sort import TENANT, _walk
 
 pytestmark = pytest.mark.skipif(not os.environ.get("DMS_TEST_DATABASE_URL"), reason="Postgres-only (ADR-011)")
 
@@ -262,6 +264,7 @@ def test_a_status_sorted_walk_returns_every_vehicle_once_after_the_sweep(
     for number, vin, status, match in _FLEET:
         db_session.add(VehicleMdm(vehicle_number=number, vin=vin, vehicle_status=status, catalogue_match_status=match))
     db_session.commit()
+    known_to_group(db_session, dealer_group_of(str(TENANT)))
     with engine.begin() as conn:
         drop_enum_checks(conn)
         conn.execute(

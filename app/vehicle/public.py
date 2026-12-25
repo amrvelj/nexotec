@@ -10,6 +10,8 @@ consumers of Stock's facts of which records a Betrieb holds in stock;
 Stock's purchase fact (KAN-949) for a car bought before that fact carried its
 configuration and mileage (scripts/backfill_vehicle_record_from_stock_purchase.py),
 commit-free; it answers `StockPurchaseLearned`, plain data.
+The `note_vehicles_*` writes and the `group_vehicle_fill` pair (KAN-1339) are the fill of the cars a
+dealer group knows (app/group_vehicle_fill.py, its only caller), commit-free.
 """
 
 import dataclasses
@@ -36,6 +38,13 @@ from app.vehicle.services.configuration_vin_arrival import (
     find_record_for_configuration_vin as _find_record_for_configuration_vin,
 )
 from app.vehicle.services.data_export import VehicleExporter
+from app.vehicle.services.group_vehicle import (
+    group_vehicle_fill_recorded,
+    note_vehicles_known_to_betriebe,
+    note_vehicles_known_to_groups,
+    note_vehicles_vehicle_holds,
+    record_group_vehicle_fill,
+)
 from app.vehicle.services.host_configuration import BUILD as CONFIGURATION_MODE_BUILD
 from app.vehicle.services.host_configuration import RECORD as CONFIGURATION_MODE_RECORD
 from app.vehicle.services.host_configuration import (
@@ -771,10 +780,15 @@ __all__ = [
     "get_vehicle_listing_facts",
     "get_vehicle_mdm_or_404",
     "get_vehicle_summaries",
+    "group_vehicle_fill_recorded",
     "has_current_energy_rating",
     "has_vehicle_data_connection",
     "match_vehicle",
     "merged_vehicle_chain",
+    "note_vehicles_known_to_betriebe",
+    "note_vehicles_known_to_groups",
+    "note_vehicles_vehicle_holds",
+    "record_group_vehicle_fill",
     "register_hosts_fencing_record_writers",
     "register_hosts_keeping_car_identity",
     "resolve_merged_vehicle_id",

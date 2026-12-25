@@ -44,6 +44,7 @@ from app.core.export import ExportedTable, ExportScope, table_of
 from app.core.uuid7 import uuid7
 from app.vehicle.models.plate import KontrollschildText, VehiclePlate
 from app.vehicle.models.vehicle_mdm import VehicleMdm
+from app.vehicle.services.group_vehicle import note_group_knows
 
 PLATE_ENTITY_TYPE = "vehicle_plate"
 ACTION_PLATE_RECORDED = "plate_recorded"
@@ -338,6 +339,7 @@ def record_plate(
         db, entity_type=PLATE_ENTITY_TYPE, entity_id=row.id, tenant_id=recording_tenant_id,
         action=ACTION_PLATE_RECORDED, actor_id=actor_id, after=_audit_after(row),
     )
+    note_group_knows(db, group_id=group_id, vehicle_id=vehicle_id)  # KAN-1339: its own register names the car
     return row
 
 

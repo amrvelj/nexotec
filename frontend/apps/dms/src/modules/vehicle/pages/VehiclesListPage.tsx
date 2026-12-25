@@ -181,7 +181,7 @@ export function VehiclesListPage() {
   // entry as an empty search box. An identifier that matches nothing has
   // neither hit nor picker; its `filtered` page is filtered by that
   // identifier, so a real one shows the no-match state (there is no such
-  // car) and a half-typed one still filters.
+  // car, or its vehicle number is of one the group never dealt with, KAN-1339) and a half-typed one still filters.
   const showsHit = Boolean(result && (result.resolved || result.pickerCandidates.length > 0))
   const unfilteredQuery = useInfiniteQuery({
     queryKey: [GRID_KEY, '', sortParam, predicates],
@@ -300,8 +300,8 @@ export function VehiclesListPage() {
 
   const isFiltered = (debouncedQuery.length > 0 && !showsHit) || predicates.length > 0
 
-  // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. The register has one standard view, «Alle», counted
-  // by a one-row read of the whole register (no search, no filter); the user's own views follow (KAN-1284).
+  // KAN-1207 (UIR-04; ADR-377 (1)): the toolbar line. The list has one standard view, «Alle», counted
+  // by a one-row read of all the group's cars (KAN-1339; no search, no filter); the user's own views follow (KAN-1284).
   const { data: allCount, refetch: refetchAllCount } = useQuery({
     queryKey: [GRID_KEY, 'view-count', 'all'],
     queryFn: () => api.get<VehicleSearchResult>('/vehicle-mdm/search?q=&limit=1'),

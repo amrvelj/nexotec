@@ -54,7 +54,11 @@ from app.contact.services.message_recipient import (
     preselected_message_channel,
 )
 from app.contact.services.projections import contact_phone_to_call
-from app.contact.services.reconciliation_targets import contact_exists, contact_reference_check
+from app.contact.services.reconciliation_targets import (
+    contact_exists,
+    contact_reference_check,
+    vehicle_party_vehicle_check,
+)
 from app.contact.services.supplier_contact import (
     SupplierBusiness,
     SupplierBusinessPage,
@@ -73,6 +77,7 @@ from app.contact.services.vehicle_party_reads import (
     contact_in_group,
     contact_is_merged,
     get_contact_sales_labels,
+    vehicles_named_by_vehicle_parties,
 )
 
 __all__ = [
@@ -118,4 +123,6 @@ __all__ = [
     "resolve_live_contact_id",
     "rotate_encryption_key",
     "supplier_contact",
+    "vehicle_party_vehicle_check",
+    "vehicles_named_by_vehicle_parties",
 ]

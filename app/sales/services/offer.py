@@ -24,7 +24,10 @@ from app.sales.models.contract import SalesContract
 from app.sales.models.offer import OfferStatus, SalesOffer
 from app.sales.schemas.offer import OfferUpdate
 from app.sales.services import ownership
-from app.sales.services.configuration_reference import publish_held_configurations
+from app.sales.services.configuration_reference import (
+    publish_held_configurations,
+    publish_trade_in_vehicle_linked,
+)
 from app.sales.services.contact_attach_lock import lock_contact_for_attach
 from app.sales.services.deal_editing import apply_vehicle_and_pricing_changes
 from app.sales.services.deal_projection import remove_deal_projection, upsert_deal_projection
@@ -377,6 +380,7 @@ def copy_offer(db: Session, *, source: SalesOffer, actor_id: uuid.UUID | None) -
         # KAN-270: the copy holds its own configuration and the source's
         # trade-in one; vehicle keeps a configuration a host took for good.
         publish_held_configurations(db, deal=offer)
+        publish_trade_in_vehicle_linked(db, deal=offer)  # KAN-1339
         upsert_deal_projection(db, offer=offer)
         db.commit()
     except Exception:

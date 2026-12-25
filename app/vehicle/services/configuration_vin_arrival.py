@@ -58,6 +58,7 @@ from app.core.validators import (
 from app.vehicle.models.configuration import ConfigurationMode, VehicleConfiguration
 from app.vehicle.models.vehicle_mdm import VehicleMdm
 from app.vehicle.services.configuration import _ENTITY_TYPE, _link_vehicle_if_vin_resolves, _publish
+from app.vehicle.services.group_vehicle import note_betrieb_knows
 from app.vehicle.services.host_configuration import RECORD, ConfigurationModeNotAllowedError
 from app.vehicle.services.vehicle_mdm import (
     get_vehicle_mdm_by_chassis_number,
@@ -149,6 +150,7 @@ def _link(own: Session, config: VehicleConfiguration, resolved: ResolvedVehicleM
         config.vehicle_id = vehicle.id
         config.vehicle_label = vehicle.vehicle_number
         config.vehicle_label_refreshed_at = utcnow()
+        note_betrieb_knows(own, tenant_id=config.tenant_id, vehicle_id=vehicle.id)  # KAN-1339
 
 
 def assign_vin_to_record_configuration(

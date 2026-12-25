@@ -9,15 +9,18 @@ from sqlalchemy import event
 from app.core.auth import create_access_token
 from app.vehicle.models.catalogue import Brand, ModelGroup, ModelVariant
 from app.vehicle.public import create_or_get_vehicle_mdm
+from tests.group_vehicle_support import known_to_group
 from tests.token_support import dealer_group_of
+
+# The caller's Betrieb: its group knows the cars the list tests make (KAN-1339).
+TENANT = uuid.uuid4()
 
 
 def _headers() -> dict[str, str]:
-    tid = uuid.uuid4()
     token = create_access_token(
         user_id=uuid.uuid4(),
-        tenant_id=tid,
-        group_id=dealer_group_of(str(tid)),
+        tenant_id=TENANT,
+        group_id=dealer_group_of(str(TENANT)),
         roles=frozenset(),
         is_dealer_manager=True,
     )
@@ -54,6 +57,7 @@ def test_the_list_names_each_car_and_reads_the_catalogue_with_the_page(client, d
     for n in range(4):
         variant = _variant(db_session, f"Marke {n}", f"Modell {n}")
         create_or_get_vehicle_mdm(db_session, vin=f"U5YH2G1AAKL00096{n}", catalogue_variant_id=variant.id)
+    known_to_group(db_session, dealer_group_of(str(TENANT)))
     headers = _headers()
 
     statements: list[str] = []

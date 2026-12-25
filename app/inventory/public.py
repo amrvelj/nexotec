@@ -77,6 +77,7 @@ from app.inventory.services.reconciliation_targets import (
     stock_item_prices_moved,
     stock_item_reference_check,
     stock_item_reservation_exists,
+    stock_item_vehicle_check,
     website_listing_exists,
     website_listing_revision_ahead,
 )
@@ -93,6 +94,7 @@ from app.inventory.services.vehicle_link import (
     get_stock_item_vehicle,
     list_held_vehicle_records,
     list_promoted_stock_items,
+    vehicles_named_by_stock_items,
 )
 
 __all__ = [
@@ -136,6 +138,8 @@ __all__ = [
     "stock_item_prices_moved",
     "stock_item_reference_check",
     "stock_item_reservation_exists",
+    "stock_item_vehicle_check",
+    "vehicles_named_by_stock_items",
     "website_listing_exists",
     "website_listing_revision_ahead",
 ]

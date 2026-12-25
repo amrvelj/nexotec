@@ -8089,6 +8089,7 @@ export interface paths {
          * @description Always 200, never 422/409 on a duplicate VIN (FR-V-15) — `created`
          *     tells the caller which case they're in; `vehicle` is a real, complete
          *     record either way, so the UI can offer to open it without a second call.
+         *     Either way the car is in the caller's group's list from now on (KAN-1339).
          */
         post: operations["create_vehicle_v1_vehicle_mdm_post"];
         delete?: never;
@@ -8225,6 +8226,12 @@ export interface paths {
          *     matches nothing filters to an empty page, i.e. "no such vehicle".
          *     `sort`, `filter`, the cursor and the count apply to `filtered` only;
          *     a malformed `sort` or `filter` is 422 even when `q` resolves.
+         *
+         *     KAN-1339 (Anto, 2026-12-22): `filtered` holds only the cars the caller's
+         *     dealer group has dealt with; it never browses the platform's cars. Any
+         *     other car is found by its full VIN or its Stammnummer, or by a plate in
+         *     the group's register, as `resolved`. A vehicle number (F-000123) resolves only for a
+         *     car the group knows: numbers run on, so an open one could be counted through.
          *
          *     The Vehicles screen keeps its grid where it was under a hit (FR-V-06,
          *     "resolves above the grid") by reading the unfiltered page itself.

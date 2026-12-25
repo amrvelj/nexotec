@@ -26,7 +26,7 @@ KAN-1164/KAN-1275 (2026-12-21), its budget being full. Last verified against mai
   Found by UID, only if it created it; accepts the legal texts there (KAN-962 D4); marks it `is_test_dealership`, the mark's one writer
   (`test_test_dealership_marker_has_one_writer.py`); `organisation/services/marked_test_dealership.py` answers whether
   a Betrieb is the test one and trading.
-- Staging's start command runs `alembic upgrade heads`, then `scripts/staging_start.py`, which runs the four start-up
+- Staging's start command runs `alembic upgrade heads`, then `scripts/staging_start.py`, which runs the start-up
   scripts (`seed_staging_demo`, `retire_staging_shared_demo_user --commit`, `seed_test_betrieb`,
-  `check_stored_objects`) in one interpreter, each by its path as `__main__`; a failing one never stops the next or
+  `backfill_group_vehicle --commit` (KAN-1339), `check_stored_objects`) in one interpreter, each by its path as `__main__`; a failing one never stops the next or
   uvicorn (ADR-368, KAN-1119).
