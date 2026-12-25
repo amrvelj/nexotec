@@ -61,6 +61,8 @@
   "tradeIn": {
     "value": "Eintauschangebot",
     "fromExistingValuation": "Aus bestehender Bewertung übernommen",
+    "offerNotTaken": "Ihr Eintauschangebot {{typed}} wurde nicht übernommen: Für dieses Fahrzeug gilt die Bewertung mit {{valued}}.",
+    "unsaved": "Das Eintauschfahrzeug ist noch nicht gespeichert: speichern oder abbrechen.",
     "valuationOtherContact": "Die Bewertung lautet auf {{name}} und bleibt so, z. B. das Fahrzeug der Partnerin.",
     "contactNotTaken": "Der Kontakt der Bewertung konnte nicht als Kontakt der Offerte übernommen werden. Wählen Sie den Kontakt selbst.",
     "vinLabel": "VIN",

@@ -17,6 +17,8 @@ import { useIdempotencyKey } from '../../../../hooks/useIdempotencyKey'
 import { LockedWhile } from './LockedWhile'
 import { InventoryNumberLink } from './InventoryNumberLink'
 import { TradeInRemovalDialog } from './TradeInRemovalDialog'
+import { useCardFocus } from './useCardFocus'
+import { TradeInChangedError, useOpenedTradeIn } from './useOpenedTradeIn'
 import type { DealSaveQueue } from '../../../../shared/useSaveQueue'
 import { contactName } from '../../../../shared/displayNames'
 import { useMissingFields } from '../../../../shared/useMissingFields'
@@ -451,22 +453,30 @@ export function DealPricingContainer<D extends SalesPricedDealRead>({
   )
 }
 
+const hasTradeInCar = (deal: SalesPricedDealRead) => Boolean(deal.tradeInVehicleId || deal.tradeInConfigurationId || deal.tradeInVin)
+// A valuation's figure is changed in the valuation, its car in the configurator — never in the form.
+const isEnteredByHand = (deal: SalesPricedDealRead) => !deal.tradeInValuationId && !deal.tradeInConfigurationId
+
 /** Eintauschfahrzeug — a VIN-identified trade-in, or the valuation path:
  * the configurator in `record` mode, then a valuation the deal references
  * (FR-C-12's carve-out; Path A could never find the contact's own car).
  *
  * KAN-1331: one entered by hand keeps the seller's final offer and is changed in the form it was
- * entered in; a valued one shows its valuation's figure. Either is taken off again, asked first. */
+ * entered in; a valued one shows its valuation's figure. Either is taken off again, asked first.
+ * `onUnsavedChange`: the form saves only on «Speichern», so the host is told while it holds
+ * something the deal does not (ADR-063). */
 export function DealTradeInContainer<D extends SalesPricedDealRead>({
   ownerType,
   deal,
   patch,
   save,
-}: DealContainerProps<D>) {
+  onUnsavedChange,
+}: DealContainerProps<D> & { onUnsavedChange?: (unsaved: boolean) => void }) {
   const { t } = useTranslation()
   const overlay = useOverlay()
   const basePath = `/sales/${routeSegment(ownerType)}/${deal.id}`
   const [tradeInMode, setTradeInMode] = useState(false)
+  const [tradeInSaving, setTradeInSaving] = useState(false)
   const [tradeInVin, setTradeInVin] = useState('')
   const [tradeInLabel, setTradeInLabel] = useState('')
   const [tradeInOffer, setTradeInOffer] = useState<number | string>('')
@@ -476,7 +486,20 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
   // in the user's language; any other failure keeps the generic save error.
   const [tradeInVinError, setTradeInVinError] = useState<string | null>(null)
   const [removal, setRemoval] = useState({ opened: false, vehicle: '', valued: false })
+  // What the card says about the last save: a figure not taken, a car changed meanwhile.
+  const [tradeInNotice, setTradeInNotice] = useState<string | null>(null)
+  const openedTradeIn = useOpenedTradeIn<D>(ownerType, deal.id, save)
+  const { card, moveFocus } = useCardFocus(tradeInMode, removal.opened)
   const offerFigure = asFigure(tradeInOffer)
+  const unsaved =
+    tradeInMode &&
+    (tradeInVin !== (deal.tradeInVin ?? '') ||
+      tradeInLabel !== (deal.tradeInLabel ?? '') ||
+      !Object.is(offerFigure, asFigure(deal.tradeInValue ?? '')))
+  useEffect(() => {
+    onUnsavedChange?.(unsaved)
+  }, [unsaved, onUnsavedChange])
+  useEffect(() => () => onUnsavedChange?.(false), [onUnsavedChange])
   // KAN-847: «Speichern» is never held back; a missing VIN or label is said beside its field.
   const tradeInMissing = useMissingFields({
     vin: tradeInVin.trim() ? undefined : t('offerWorkspace.tradeIn.missing.vin'),
@@ -574,14 +597,27 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
 
   const submitTradeIn = async (body: TradeInRequest) => {
     const path = `${basePath}/trade-in`
-    const updated = await save((current) =>
-      api.post<D>(path, body, {
-        'If-Match': String(current.version),
-        ...tradeInKey.headers([path, body]),
-      })
-    )
+    setTradeInSaving(true)
+    const updated = await openedTradeIn
+      .save((current) =>
+        api.post<D>(path, body, {
+          'If-Match': String(current.version),
+          ...tradeInKey.headers([path, body]),
+        })
+      )
+      .finally(() => setTradeInSaving(false))
     if (!updated) return
     tradeInKey.renew()
+    closeTradeInForm()
+    // The valuation the server found for the car stands over the figure typed (S-D04).
+    if (updated.tradeInValuationId && body.finalOffer != null && Number(body.finalOffer) !== Number(updated.tradeInValue)) {
+      setTradeInNotice(
+        t('offerWorkspace.tradeIn.offerNotTaken', {
+          typed: formatCurrencyChf(Number(body.finalOffer)),
+          valued: formatCurrencyChf(Number(updated.tradeInValue)),
+        }),
+      )
+    }
     await takeValuationContact(updated)
   }
 
@@ -624,35 +660,75 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
     return t('offerWorkspace.tradeIn.contactMerged')
   }
 
-  const hasTradeIn = Boolean(deal.tradeInVehicleId || deal.tradeInConfigurationId || deal.tradeInVin)
-  // A valuation's figure is changed in the valuation, its car in the configurator — never here.
-  const enteredByHand = !deal.tradeInValuationId && !deal.tradeInConfigurationId
+  const hasTradeIn = hasTradeInCar(deal)
+  const enteredByHand = isEnteredByHand(deal)
 
   // One form for «hinzufügen» and «ändern», filled from the deal (empty without a trade-in).
-  const openTradeInForm = () => {
-    setTradeInVin(deal.tradeInVin ?? '')
-    setTradeInLabel(deal.tradeInLabel ?? '')
-    setTradeInOffer(deal.tradeInValue != null ? Number(deal.tradeInValue) : '')
+  const fillTradeInForm = (from: D) => {
+    openedTradeIn.open(from)
+    setTradeInVin(from.tradeInVin ?? '')
+    setTradeInLabel(from.tradeInLabel ?? '')
+    setTradeInOffer(from.tradeInValue != null ? Number(from.tradeInValue) : '')
     setTradeInError(null)
     setTradeInVinError(null)
     tradeInMissing.reset()
+  }
+
+  const openTradeInForm = () => {
+    fillTradeInForm(deal)
+    tradeInKey.renew()
+    setTradeInNotice(null)
+    moveFocus()
     setTradeInMode(true)
   }
 
   const closeTradeInForm = () => {
     setTradeInError(null)
     setTradeInVinError(null)
+    moveFocus()
     setTradeInMode(false)
+    // Said here too, not only by the effect: a page waiting for the save to leave must not see it
+    // ended with the form still open.
+    onUnsavedChange?.(false)
+  }
+
+  const askRemoval = (from: D) => {
+    openedTradeIn.open(from)
+    setRemoval({ opened: true, vehicle: from.tradeInLabel ?? from.tradeInVin ?? '', valued: Boolean(from.tradeInValuationId) })
   }
 
   const removeTradeIn = async () => {
-    await save((current) => api.delete<D>(`${basePath}/trade-in`, { 'If-Match': String(current.version) }))
+    try {
+      await openedTradeIn.save((current) => api.delete<D>(`${basePath}/trade-in`, { 'If-Match': String(current.version) }))
+    } catch (err) {
+      if (!(err instanceof TradeInChangedError)) throw err
+      // Taken off meanwhile is what was asked for; another car is asked about anew.
+      if (hasTradeInCar(err.deal)) {
+        askRemoval(err.deal)
+        throw err
+      }
+    }
+    setTradeInNotice(null)
+    moveFocus()
+  }
+
+  const changedMeanwhile = t(
+    ownerType === 'contract' ? 'contractDetail.errors.editRefused.staleVersion' : 'offerWorkspace.errors.saveRefused.staleVersion',
+  )
+  const showChangedTradeIn = (now: D) => {
+    if (isEnteredByHand(now)) {
+      fillTradeInForm(now)
+      setTradeInError(changedMeanwhile)
+    } else {
+      closeTradeInForm()
+      setTradeInNotice(changedMeanwhile)
+    }
   }
 
   return (
     <OverviewCard title={t('offerContainers.tradeIn')} badge={<RequirementBadge requirement="optional" />}>
       {hasTradeIn && !tradeInMode ? (
-        <Stack gap={4}>
+        <Stack gap={4} ref={card}>
           <Text fw={600}>{deal.tradeInLabel}</Text>
           {deal.tradeInVin && (
             <Text size="sm" c="dimmed">
@@ -677,6 +753,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
               {t('offerWorkspace.tradeIn.valuationOtherContact', { name: valuationOfOtherContact })}
             </Alert>
           )}
+          {tradeInNotice && <Alert color="yellow" variant="light" p="xs">{tradeInNotice}</Alert>}
           {/* A take-over the contact card's save refused is said here, until a contact is chosen. */}
           {tradeInError && !deal.contactId && <Alert color="red" py="xs" data-testid="trade-in-contact-not-taken">{tradeInError}</Alert>}
           <Group gap="xs" mt="xs">
@@ -688,20 +765,14 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             <Button
               variant="subtle"
               size="xs"
-              onClick={() =>
-                setRemoval({
-                  opened: true,
-                  vehicle: deal.tradeInLabel ?? deal.tradeInVin ?? '',
-                  valued: Boolean(deal.tradeInValuationId),
-                })
-              }
+              onClick={() => askRemoval(deal)}
             >
               {t('offerWorkspace.tradeIn.remove')}
             </Button>
           </Group>
         </Stack>
       ) : tradeInMode ? (
-        <Stack gap="xs">
+        <Stack gap="xs" ref={card}>
           <TextInput
             label={t('offerWorkspace.tradeIn.vinLabel')}
             placeholder={t('offerWorkspace.tradeIn.vinPlaceholder')}
@@ -729,6 +800,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
             <Button
               size="xs"
               variant="default"
+              loading={tradeInSaving}
               onClick={() => {
                 if (!tradeInMissing.guard()) return
                 setTradeInError(null)
@@ -740,13 +812,14 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
                   vehicleLabel: tradeInLabel,
                   finalOffer: offerFigure === '' ? null : String(offerFigure),
                 })
-                  .then(() => setTradeInMode(false))
                   .catch(async (err: unknown) =>
-                    isVinRefusal(err)
-                      ? setTradeInVinError(t('common.invalidVin'))
-                      : isChassisNumberWithoutConfiguration(err)
-                        ? setTradeInVinError(t('offerWorkspace.tradeIn.vinOrChassisNeedsConfiguration'))
-                        : setTradeInError(await tradeInRefusalMessage(err)),
+                    err instanceof TradeInChangedError
+                      ? showChangedTradeIn(err.deal)
+                      : isVinRefusal(err)
+                        ? setTradeInVinError(t('common.invalidVin'))
+                        : isChassisNumberWithoutConfiguration(err)
+                          ? setTradeInVinError(t('offerWorkspace.tradeIn.vinOrChassisNeedsConfiguration'))
+                          : setTradeInError(await tradeInRefusalMessage(err)),
                   )
               }}
             >
@@ -758,7 +831,7 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
           </Group>
         </Stack>
       ) : (
-        <Stack gap="xs">
+        <Stack gap="xs" ref={card}>
           {/* KAN-948: no hint promising what is not built (the contact's own cars
               suggested here) — the two ways in say what they do. */}
           {tradeInError && <Alert color="red" py="xs">{tradeInError}</Alert>}
@@ -779,7 +852,11 @@ export function DealTradeInContainer<D extends SalesPricedDealRead>({
         {...removal}
         onClose={() => setRemoval((current) => ({ ...current, opened: false }))}
         onRemove={removeTradeIn}
-        refusalText={(err) => liveContractRefusal(t, err) ?? apiRefusalText(t, err, 'offerWorkspace.tradeIn.removeError')}
+        refusalText={(err) =>
+          err instanceof TradeInChangedError
+            ? changedMeanwhile
+            : (liveContractRefusal(t, err) ?? apiRefusalText(t, err, 'offerWorkspace.tradeIn.removeError'))
+        }
       />
 
       {tradeInConfiguration && (
