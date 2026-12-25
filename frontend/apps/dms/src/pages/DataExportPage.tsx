@@ -126,9 +126,12 @@ export function DataExportPage() {
           gridKey="dataExports"
           ariaLabel={t('dataExport.listLabel')}
           exports={exports.data?.items ?? []}
-          loading={exports.isLoading}
+          // Pending, not loading: a read still waiting for the Betrieb is no empty list (KAN-1207).
+          loading={exports.isPending}
           onDownload={canWrite ? (row) => void download(row) : undefined}
           onAcknowledge={canWrite ? (row) => acknowledge.mutate(row) : undefined}
+          onRefresh={() => void exports.refetch()}
+          refreshing={exports.isRefetching}
         />
       )}
       <Text c="dimmed" fz="xs">

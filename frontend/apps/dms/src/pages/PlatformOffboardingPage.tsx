@@ -234,11 +234,14 @@ export function PlatformOffboardingPage() {
           gridKey="platformExports"
           ariaLabel={t('offboarding.exportsLabel')}
           exports={exports.data?.items ?? []}
-          loading={exports.isLoading}
+          // Pending, not loading: a read still waiting for the Betrieb is no empty list (KAN-1207).
+          loading={exports.isPending}
           showKind
           // Staff hand over an archive export; the manager's own stays the manager's.
           onDownload={(row) => void download(row)}
           downloadableKind="archive"
+          onRefresh={() => void exports.refetch()}
+          refreshing={exports.isRefetching}
         />
       )}
 
