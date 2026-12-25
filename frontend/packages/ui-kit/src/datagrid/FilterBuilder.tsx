@@ -1,7 +1,9 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { purple, radius, semantic, slate, spacing, white } from "../tokens";
 import { ChfInput } from "../format/ChfInput";
+import { DateInput, type DateInputLabels } from "../components/DateInput";
+import { focusRefusedEntry } from "../components/refusedEntry";
 import {
   builderConditionsForField,
   describePredicate,
@@ -56,6 +58,8 @@ export interface FilterBuilderLabels extends FilterConditionLabels {
   invalidDayCount: (min: number, max: number) => string;
   /** KAN-461: the calendar-day input's accessible name («Datum»). */
   day: string;
+  /** KAN-1045: the calendar-day input's own texts. */
+  dateInput: DateInputLabels;
   /** KAN-461: the accessible names of a range's two inputs («von», «bis»). */
   rangeFrom: string;
   rangeTo: string;
@@ -239,9 +243,10 @@ function PredicateEditorRow({
   otherPredicates: FilterPredicate[];
   labels: Pick<
     FilterBuilderLabels,
-    "save" | "cancel" | "matchCount" | "conditions" | "dayCount" | "invalidDayCount" | "day" | "rangeFrom" | "rangeTo" | "invalidRange"
+    "save" | "cancel" | "matchCount" | "conditions" | "dayCount" | "invalidDayCount" | "day" | "dateInput" | "rangeFrom" | "rangeTo" | "invalidRange"
   >;
 }) {
+  const rowRef = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState<number | null>(null);
   const field = fields.find((f) => f.id === draft.fieldId);
 
@@ -279,6 +284,7 @@ function PredicateEditorRow({
 
   return (
     <div
+      ref={rowRef}
       style={{
         display: "flex",
         flexWrap: "wrap",
@@ -329,7 +335,9 @@ function PredicateEditorRow({
         </button>
         <button
           type="button"
-          onClick={onSave}
+          onClick={() => {
+            if (!focusRefusedEntry(rowRef.current)) onSave();
+          }}
           disabled={!isCommittable(draft)}
           style={{
             ...ghostButtonStyle,
@@ -484,7 +492,7 @@ function ValueInput({
   field: FilterFieldDef;
   draft: FilterPredicate;
   onDraftChange: (draft: FilterPredicate) => void;
-  labels: Pick<FilterBuilderLabels, "dayCount" | "invalidDayCount" | "day" | "rangeFrom" | "rangeTo" | "invalidRange">;
+  labels: Pick<FilterBuilderLabels, "dayCount" | "invalidDayCount" | "day" | "dateInput" | "rangeFrom" | "rangeTo" | "invalidRange">;
 }) {
   if (field.type === "select") {
     return (
@@ -523,12 +531,16 @@ function ValueInput({
     if (takesCalendarDay(draft.condition)) {
       // KAN-461: «am», «vor», «nach» a calendar day, as YYYY-MM-DD.
       return (
-        <input
-          type="date"
+        <DateInput
+          size="xs"
+          w={150}
           aria-label={labels.day}
+          labels={labels.dateInput}
           value={typeof draft.value === "string" ? draft.value : ""}
-          onChange={(e) => onDraftChange({ ...draft, value: e.target.value })}
-          style={inputStyle}
+          onChange={(value) => onDraftChange({ ...draft, value })}
+          // «Save» waits for a day (`isCommittable`), and this row sits in a popover.
+          onReadable={(value) => onDraftChange({ ...draft, value })}
+          calendarInPlace
         />
       );
     }

@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { Button, Group } from "@mantine/core";
 import { purple, radius, semantic, slate, spacing, typography, white } from "../tokens";
+import { focusRefusedEntry } from "../components/refusedEntry";
 import { submitShortcut } from "../components/submitShortcut";
 import { StickyActionFooter, type ProcessNotReady } from "../components/StickyActionFooter";
 import type { WizardStep } from "./types";
@@ -85,6 +86,11 @@ export function Wizard({
     contentRef.current?.querySelector<HTMLElement>(FIRST_FIELD)?.focus();
   }, [activeIndex]);
 
+  // KAN-1045: a date the step could not read is not taken along as the value from before.
+  const unlessRefused = (act: () => void) => () => {
+    if (!focusRefusedEntry(contentRef.current)) act();
+  };
+
   // KAN-1130 (§ Keyboard, ⌘↵ submits a form): on a wizard the form's submit is the step's
   // primary — «Weiter», or the last step's submit — by its own path, never while it is busy.
   const onKeyDown = submitShortcut(onNext, Boolean(submitting || nextDisabled));
@@ -163,11 +169,11 @@ export function Wizard({
             </Button>
           }
           backAction={activeIndex > 0 && !submitting ? { label: backLabel, onClick: onBack } : undefined}
-          nextAction={isLastStep ? undefined : { label: nextLabel, onClick: onNext }}
+          nextAction={isLastStep ? undefined : { label: nextLabel, onClick: unlessRefused(onNext) }}
           mainAction={{
             label: submitLabel,
             notReady: process.notReady,
-            onClick: process.onSubmit,
+            onClick: unlessRefused(process.onSubmit),
             onNotReady: process.onNotReady,
             loading: submitting,
           }}
@@ -183,7 +189,7 @@ export function Wizard({
                 {backLabel}
               </Button>
             )}
-            <Button onClick={onNext} type="button" disabled={nextDisabled} loading={submitting}>
+            <Button onClick={unlessRefused(onNext)} type="button" disabled={nextDisabled} loading={submitting}>
               {isLastStep ? submitLabel : nextLabel}
             </Button>
           </Group>

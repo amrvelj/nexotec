@@ -118,7 +118,9 @@ export function ViewsAndFilters({
   };
 
   return (
-    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" width={340} withinPortal>
+    // `closeOnEscape` off: `useEscapeClosesPanel` closes the panel, and leaves an Escape in a popup
+    // inside it (the date field's calendar, KAN-1045) to that popup; Mantine's own would take both.
+    <Popover opened={opened} onChange={setOpened} position="bottom-start" shadow="md" width={340} withinPortal closeOnEscape={false}>
       <Popover.Target>
         <button
           type="button"
