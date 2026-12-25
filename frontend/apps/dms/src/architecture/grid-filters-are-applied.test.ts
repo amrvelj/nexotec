@@ -63,7 +63,8 @@ import { buildMissingTranslationFilterFields, filterMissingTranslations } from '
 import { buildBrandFilterFields, filterBrands } from '../modules/vehicle/components/catalogue/brandFilters'
 import { buildMappingGapFilterFields, filterMappingGaps } from '../modules/vehicle/components/mappingGapFilters'
 import { buildExportFilterFields, filterExports } from '../components/dataExport/exportFilters'
-import type { BrandRead, ExportRead, MappingGapRead } from '../api/types'
+import { buildRecoveryFilterFields, filterRecoveryUsers } from '../components/recovery/recoveryFilters'
+import type { BrandRead, ExportRead, MappingGapRead, RecoveryUserRead } from '../api/types'
 import type { MissingTranslationRead } from '../api/types'
 import type { StandardTextSeedGroup } from '../api/types'
 import type { UiTranslationKeyRead } from '../api/types'
@@ -131,6 +132,7 @@ const COVERED_GRIDS: Record<string, string> = {
   'components/translations/StandardTextSeedsPanel.tsx': 'filterStandardTextSeeds',
   'components/translations/MissingTranslationsCard.tsx': 'filterMissingTranslations',
   'modules/vehicle/components/catalogue/BrandsAdmin.tsx': 'filterBrands',
+  'pages/AccountRecoveryPage.tsx': 'filterRecoveryUsers',
   'modules/vehicle/components/MappingGapsQueue.tsx': 'filterMappingGaps',
   'components/dataExport/ExportsGrid.tsx': 'filterExports',
 }
@@ -168,6 +170,7 @@ const BROWSER_FILTERS: Record<string, { module: string }> = {
   filterBrands: { module: 'modules/vehicle/components/catalogue/brandFilters.ts' },
   filterMappingGaps: { module: 'modules/vehicle/components/mappingGapFilters.ts' },
   filterExports: { module: 'components/dataExport/exportFilters.ts' },
+  filterRecoveryUsers: { module: 'components/recovery/recoveryFilters.ts' },
 }
 
 /** Every offered `field:condition` a browser filter does not apply: it must keep a non-empty part
@@ -1023,6 +1026,30 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     }
   })
 
+  it('Account recovery: every column filters, and every offered field and condition is applied in the browser (KAN-1207)', () => {
+    const fields = buildRecoveryFilterFields(t)
+    // Every column is filterable (Anto, 2026-10-26): the result's eight columns, by their ids.
+    expect(fields.map((f) => f.id)).toEqual(['name', 'betrieb', 'status', 'roles', 'lockout', 'password', 'mfa', 'sessions'])
+    const user = {
+      id: 'u', dealershipId: 'd', email: 'a@b.ch', firstName: 'A', lastName: 'B', status: 'active', isDealerManager: false, isPlatformStaff: false,
+      version: 1, dealershipName: 'X', lockedUntil: null, failedLoginAttempts: 0, hasPassword: true, mfaEnrolled: true, openSessions: 1,
+    } as unknown as RecoveryUserRead
+    // A choice's sample is one of its values; each row is built so its cell shows the sample.
+    const rowWith = (fieldId: string, value: unknown): RecoveryUserRead => {
+      switch (fieldId) {
+        case 'name': return { ...user, firstName: '', lastName: (value as string | null) ?? '', email: '' } as RecoveryUserRead
+        case 'betrieb': return { ...user, dealershipName: value ?? null } as RecoveryUserRead
+        case 'roles': return { ...user, isDealerManager: value === 'manager' || value === 'both', isPlatformStaff: value === 'staff' || value === 'both' }
+        case 'lockout': return { ...user, lockedUntil: value === 'locked' ? '2026-12-25T12:00:00Z' : null, failedLoginAttempts: value === 'attempts' ? 2 : 0 }
+        case 'password': return { ...user, hasPassword: value === 'set' }
+        case 'mfa': return { ...user, mfaEnrolled: value === 'enrolled' }
+        case 'sessions': return { ...user, openSessions: value ?? null } as unknown as RecoveryUserRead
+        default: return { ...user, [fieldId]: value } as RecoveryUserRead
+      }
+    }
+    expect(unappliedInBrowser(fields, (rows, predicates) => filterRecoveryUsers(rows, predicates, fields, 'de-CH'), rowWith)).toEqual([])
+  })
+
   it('Parts without an order (T11): every offered field and condition is applied in the browser (KAN-1006)', () => {
     const fields = buildWithoutOrderFilterFields(t)
     expect(fields.map((f) => f.id)).toEqual(['articleNumber', 'articleName', 'purchaseOrderNumber', 'supplierName', 'cameWithOrderNumber', 'locationName', 'quantity'])
@@ -1108,7 +1135,7 @@ describe('every offered filter is applied server-side (KAN-458)', () => {
     // A new grid is covered by adding its mapper to MAPPERS and a behaviour
     // case above — never by a COVERED_GRIDS entry alone.
     const BEHAVIOUR_TESTED = ['applyStockFilters', 'applyGroupStockFilters', 'applyContactFilters', 'applyVehicleFilters', 'applyCatalogueFilters', 'applyServiceOrderFilters', 'applyValuationFilters', 'applySalesDealFilters', 'applyArticleFilters', 'applyUserFilters', 'applySupportSessionFilters']
-    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports']
+    const BROWSER_BEHAVIOUR_TESTED = ['filterSuppliers', 'filterPartsWithoutOrder', 'filterContactVehicles', 'filterContactDeals', 'filterContactExternalIds', 'filterContactHistory', 'filterLocations', 'filterReferenceValues', 'filterStandardTexts', 'filterUiStrings', 'filterStandardTextSeeds', 'filterMissingTranslations', 'filterBrands', 'filterMappingGaps', 'filterExports', 'filterRecoveryUsers']
     expect(Object.keys(MAPPERS).sort()).toEqual([...BEHAVIOUR_TESTED].sort())
     expect(Object.keys(BROWSER_FILTERS).sort()).toEqual([...BROWSER_BEHAVIOUR_TESTED].sort())
     expect([...new Set(Object.values(COVERED_GRIDS))].sort()).toEqual([...BEHAVIOUR_TESTED, ...BROWSER_BEHAVIOUR_TESTED].sort())

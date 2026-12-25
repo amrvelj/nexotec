@@ -54,8 +54,13 @@ function routes(items = [account({}), BEAT]) {
   ]
 }
 
-async function openMenu(user: ReturnType<typeof userEvent.setup>, index: number) {
-  await user.click(screen.getAllByRole('button', { name: 'Zeilenaktionen' })[index])
+/** The row menu of a row: by its index, or by the person's name (the result sorts by name, KAN-1207). */
+async function openMenu(user: ReturnType<typeof userEvent.setup>, which: number | string) {
+  const button =
+    typeof which === 'number'
+      ? screen.getAllByRole('button', { name: 'Zeilenaktionen' })[which]
+      : within(screen.getAllByRole('row').find((row) => row.textContent?.includes(which))!).getByRole('button', { name: 'Zeilenaktionen' })
+  await user.click(button)
   return within(await screen.findByRole('menu'))
 }
 
@@ -95,13 +100,12 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
     await screen.findByText('Beat Frei')
 
-    // Rows in the server's order: Anna Keller, then Beat Frei.
-    const annas = await openMenu(user, 0) // a manager, locked
+    const annas = await openMenu(user, 'Anna Keller') // a manager, locked
     expect(annas.getByText('Bereits Manager des Betriebs.')).toBeInTheDocument()
     expect(annas.getByText('Sperre aufheben').closest('button')).not.toBeDisabled()
     await user.keyboard('{Escape}')
 
-    const beats = await openMenu(user, 1) // not locked, not a manager
+    const beats = await openMenu(user, 'Beat Frei') // not locked, not a manager
     expect(beats.getByText('Das Konto ist nicht gesperrt.')).toBeInTheDocument()
     expect(beats.getByText('Zum Manager machen').closest('button')).not.toBeDisabled()
   })
@@ -119,7 +123,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?email=anna%40garage-nord.ch' })
     await screen.findByText('Anna Keller')
 
-    const menu = await openMenu(user, 0)
+    const menu = await openMenu(user, 'Anna Keller')
     await user.click(menu.getByText('Sperre aufheben'))
     const dialog = within(await screen.findByRole('dialog'))
     expect(dialog.getByText('Sperre von Anna Keller aufheben')).toBeInTheDocument()
@@ -154,7 +158,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
     await screen.findByText('Beat Frei')
 
-    const menu = await openMenu(user, 1)
+    const menu = await openMenu(user, 'Beat Frei')
     await user.click(menu.getByText('Zum Manager machen'))
     const dialog = within(await screen.findByRole('dialog'))
     expect(dialog.getByText('Beat Frei zum Manager von Garage Nord AG machen')).toBeInTheDocument()
@@ -219,7 +223,7 @@ describe('AccountRecoveryPage (KAN-202)', () => {
     expect(await screen.findByText('Die E-Mail-Adresse von Beat Frei wurde geändert.')).toBeInTheDocument()
   })
 
-  it('asks the server for the sort in the URL and loads the next page by cursor', async () => {
+  it('reads every page of the result and sorts it in the browser, by the URL\'s sort (KAN-1207)', async () => {
     const backend = installFakeBackend([
       { method: 'GET', match: /\/dealerships$/, handler: () => ({ items: [], nextCursor: null }) },
       {
@@ -228,22 +232,24 @@ describe('AccountRecoveryPage (KAN-202)', () => {
         handler: (req) => (req.params.get('cursor') ? { items: [BEAT], nextCursor: null } : { items: [account({})], nextCursor: 'c-2' }),
       },
     ])
-    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1&sort=lastName:desc' })
-    await screen.findByText('Anna Keller')
-
-    // The grid asks for the next page when it reaches the end: Beat arrives
-    // from the second request, with the first page's cursor.
+    renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1&sort=name:desc' })
+    // Beat arrives from the second request, read at once with the first page's cursor: the result is whole.
     expect(await screen.findByText('Beat Frei')).toBeInTheDocument()
     const calls = backend.callsTo(/\/platform\/users$/, 'GET')
     expect(calls.map((c) => c.params.get('cursor'))).toEqual([null, 'c-2'])
-    expect(calls.every((c) => c.params.get('sort') === 'lastName:desc')).toBe(true) // sorted by the server
+    expect(calls.every((c) => c.params.get('sort') === null)).toBe(true) // sorted in the browser
+    const names = screen.getAllByRole('row').slice(1).map((row) => row.textContent ?? '')
+    expect(names[0]).toContain('Anna Keller')
+    expect(names[1]).toContain('Beat Frei')
   })
 
-  it('sends the surname-then-first-name order when the URL names none', async () => {
-    const backend = installFakeBackend(routes([BEAT]))
+  it('sorts surname first when the URL names no sort', async () => {
+    installFakeBackend(routes())
     renderWithProviders(<AccountRecoveryPage />, { route: '/administration/account-recovery?dealershipId=d-1' })
     await screen.findByText('Beat Frei')
-    expect(backend.callsTo(/\/platform\/users$/, 'GET')[0].params.get('sort')).toBe('lastName:asc,firstName:asc')
+    const names = screen.getAllByRole('row').slice(1).map((row) => row.textContent ?? '')
+    expect(names[0]).toContain('Beat Frei')
+    expect(names[1]).toContain('Anna Keller')
   })
 
   it('says a validation refusal without a rule in the UI language, never the API\'s English', async () => {
