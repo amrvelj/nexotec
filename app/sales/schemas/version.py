@@ -4,20 +4,22 @@ import datetime as dt
 import uuid
 from typing import Annotated, Any
 
-from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE
+from app.core.permissions import MARGIN_FIGURE, SALES_FIGURE, STOCK_FIGURE
 from app.core.private_figures import PrivateFigureKeys
 from app.core.schemas import CamelModel
 from app.sales.models.version import VersionKind
 
 # The private figures inside the blocks (KAN-872 PR-3, ADR-370): the keys `services/versions.py` and
-# `services/snapshot.py` write. A reader of Verkauf «ohne Preise» gets them as null.
+# `services/snapshot.py` write. One fact, one mark: the car's purchase price, landed cost and notional
+# input tax are Bestand's (`STOCK_FIGURE`, as on the stock read), so under the looser setting (Anto,
+# 24.12.2026, Q2) a reader gets the same answer here as on the stock car.
 _SNAPSHOT_FIGURES = PrivateFigureKeys(
     {
-        "purchasePrice": MARGIN_FIGURE,
-        "landedCostTotal": MARGIN_FIGURE,
+        "purchasePrice": STOCK_FIGURE,
+        "landedCostTotal": STOCK_FIGURE,
         # A snapshot frozen before KAN-920 keeps the item's single landed-cost figure under this key.
-        "landedCost": MARGIN_FIGURE,
-        "notionalInputTaxAmount": MARGIN_FIGURE,
+        "landedCost": STOCK_FIGURE,
+        "notionalInputTaxAmount": STOCK_FIGURE,
     }
 )
 _PRICING_FIGURES = PrivateFigureKeys(

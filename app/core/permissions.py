@@ -372,8 +372,8 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
 
     reads = any(matrix_reads(row) for row in READ_MODULE_ROWS[module])
     # «Mit Preisen» only when the matrix shows the role the module's private figures too (the
-    # review of 2026-12-11): finance reads workshop orders but no purchase price, so its default
-    # is «darf lesen, ohne Preise». A default may still read only part of a module
+    # review of 2026-12-11; no role's default is «ohne Preise» since finance's cell is fixed,
+    # 24.12.2026). A default may still read only part of a module
     # (`default_is_partial`); a stored «darf lesen» opens all of it (ADR-349).
     prices = reads and all(matrix_reads(row) for row in READ_MODULE_ROWS[module] & PRICE_ROWS)
     return ReadSetting(may_read=reads, with_prices=prices)
@@ -381,7 +381,7 @@ def default_read_setting(role: AccessRole, module: ReadModule) -> ReadSetting:
 
 def default_is_partial(role: AccessRole, module: ReadModule) -> bool:
     """The default reads some rows of the module but not all (today on Werkstatt: parts and the
-    auditor read the orders but not the planner; finance only the orders). Stored, «darf lesen»
+    auditor read the orders but not the planner; finance's fixed cell reads all). Stored, «darf lesen»
     opens every row — so the default is reported as partial, never as the same state as a stored
     «darf lesen» (ADR-349). Worked out from the matrix, never listed."""
 
@@ -584,8 +584,9 @@ def modules_without_prices(
     *, roles: frozenset[AccessRole], is_dealer_manager: bool, settings: ReadSettings = _NO_SETTINGS
 ) -> frozenset[ReadModule]:
     """The modules whose private figures these roles never receive (KAN-872 PR-3, ADR-370): read
-    «ohne Preise», or not read at all — a figure of a closed module reached through another
-    module's route stays withheld. Empty for the manager and platform staff."""
+    «ohne Preise», or not read at all. A figure is withheld only when every module its mark names is
+    in this set (the looser setting decides): a figure of one module, closed, stays withheld on
+    another module's route. Empty for the manager and platform staff."""
 
     readable = readable_modules(roles=roles, is_dealer_manager=is_dealer_manager, settings=settings)
     return frozenset(module for module in ReadModule if not readable.get(module, False))

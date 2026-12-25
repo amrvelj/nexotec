@@ -696,3 +696,35 @@ def test_a_version_frozen_before_kan920_withholds_its_landed_cost_too():
 
     keys = private_keys_of(VersionRead.model_fields["vehicle_snapshot"].metadata).keys
     assert {"purchasePrice", "landedCost", "landedCostTotal", "notionalInputTaxAmount"} <= set(keys)
+
+
+def test_one_fact_carries_one_mark_on_the_stock_car_and_in_the_versions_snapshot():
+    """The re-review of 2026-12-25: under the looser setting a wider mark is a looser one, so the car's
+    purchase price frozen into an offer's or a contract's version must carry the stock read's mark —
+    else a reader of Bestand «ohne Preise» and Verkauf «mit Preisen» got it null on the car and in clear
+    through `/versions`."""
+
+    from app.inventory.schemas.stock_item import StockItemRead
+    from app.sales.schemas.version import VersionRead
+
+    snapshot = private_keys_of(VersionRead.model_fields["vehicle_snapshot"].metadata).keys
+    stock_read = {
+        "purchasePrice": private_figure_of(StockItemRead.model_fields["purchase_price"].metadata),
+        "notionalInputTaxAmount": private_figure_of(StockItemRead.model_fields["notional_input_tax_amount"].metadata),
+    }
+    for key, mark in stock_read.items():
+        assert mark is not None and snapshot[key] == mark, key
+    for key in ("landedCostTotal", "landedCost"):
+        assert snapshot[key] == STOCK_FIGURE, key
+
+    token = withholding({"stock", "workshop"})  # Bestand «ohne Preise», Verkauf «mit Preisen»
+    try:
+        assert all(snapshot[key].hidden() for key in ("purchasePrice", "landedCostTotal", "landedCost", "notionalInputTaxAmount"))
+        assert stock_read["purchasePrice"].hidden()
+    finally:
+        reset_withheld(token)
+    token = withholding({"sales", "workshop"})  # Verkauf «ohne Preise», Bestand «mit Preisen»
+    try:
+        assert not snapshot["purchasePrice"].hidden() and not stock_read["purchasePrice"].hidden()
+    finally:
+        reset_withheld(token)

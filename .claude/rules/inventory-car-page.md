@@ -23,7 +23,7 @@ against d19b6a8 + PR 9a-2. The Stock list and the row menu stay in inventory-scr
   The sale price is set in place (`CarPriceInPlace`, PR 3): «Preis ändern» and «Verkaufspreis setzen» open a card
   between the hero and the open points (`stock_items` only, never in present mode) that sends the Details tab's
   `effectivePrice` PATCH (If-Match); an odd price (`pricePlausibility.ts`: the cost basis, the list price, the purchase
-  price — for a reader shown it but not the cost basis — then the valuation reference) or a reserved car asks a tick, an
+  price — a fallback: under the looser setting a reader shown it is shown the cost basis too — then the valuation reference) or a reserved car asks a tick, an
   amount at or below zero or the price as it stands is said and nothing is sent. While it is open its save is the page
   body's one filled button: the box's steps go outline (the kit's `noFilledStep`, as the board draws it).
 - **Cost basis and margin on the car page (KAN-1265 PR 4; ADR-254, ADR-291; Anto, 22.12.2026: without VAT, as the
