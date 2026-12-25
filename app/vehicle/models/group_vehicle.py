@@ -1,4 +1,4 @@
-"""Which vehicle-mdm records a dealer group knows (KAN-1339, ADR-NEW-1339).
+"""Which vehicle-mdm records a dealer group knows (KAN-1339, ADR-043 as amended).
 
 Vehicle identity is global (ADR-043): any dealer may look a car up. The list
 «Fahrzeuge» is not a lookup: it shows only the cars the caller's group has

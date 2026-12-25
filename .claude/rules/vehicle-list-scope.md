@@ -14,9 +14,9 @@ paths:
   - "tests/group_vehicle_*.py"
 ---
 <!-- Maintainer note. KAN-1339 (Anto, 2026-12-22, option A), KAN-1112 (Anto, 2026-12-15, option 1);
-ADR-NEW-1339, amending ADR-043. -->
+ADR-043 as amended. -->
 
-# Which cars the list «Fahrzeuge» shows (KAN-1339, ADR-NEW-1339)
+# Which cars the list «Fahrzeuge» shows (KAN-1339, ADR-043 as amended)
 
 - **Lookup yes, list no** (ADR-043 as amended): the list, its count, its filters and free text show only the
   cars the Betrieb or its dealer group has dealt with. Any other car is found by its full VIN (or

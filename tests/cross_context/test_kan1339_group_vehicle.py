@@ -1,4 +1,4 @@
-"""KAN-1339 (ADR-NEW-1339): what fills Vehicle's projection of the cars a dealer group knows: the
+"""KAN-1339 (ADR-043 as amended): what fills Vehicle's projection of the cars a dealer group knows: the
 other contexts' facts, each from its real producer; the fill for the cars from before; and the
 nightly checks for what both missed. On Postgres."""
 

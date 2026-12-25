@@ -1,4 +1,4 @@
-"""Composition root for the fill of the cars a dealer group knows (KAN-1339, ADR-NEW-1339; the
+"""Composition root for the fill of the cars a dealer group knows (KAN-1339, ADR-043 as amended; the
 pattern of `app/planning_vehicle_merge.py`).
 
 The list «Fahrzeuge» shows only the cars the caller's group has dealt with, from Vehicle's own table

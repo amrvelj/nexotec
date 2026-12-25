@@ -579,7 +579,7 @@ _READS = {
     "app.vehicle.public.search_targets",
     # KAN-1321: «Treibstoff», «Getriebe» and «PS» of Stock's cars — SELECTs of configurations and variants.
     "app.vehicle.public.stock_list_facts",
-    # KAN-1339 (ADR-NEW-1339): the dealer group of a Betrieb and the Betriebe of the caller's group, SELECTs
+    # KAN-1339 (ADR-043 as amended): the dealer group of a Betrieb and the Betriebe of the caller's group, SELECTs
     # of ids; and what Vehicle's reconciliation checks against each owner's rows, built by the owner.
     "app.platform.public.dealer_group_ids_of",
     "app.platform.public.dealership_ids_of_group",

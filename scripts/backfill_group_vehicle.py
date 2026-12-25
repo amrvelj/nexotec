@@ -1,4 +1,4 @@
-"""Fill Vehicle's projection of the cars each dealer group knows (KAN-1339, ADR-NEW-1339).
+"""Fill Vehicle's projection of the cars each dealer group knows (KAN-1339, ADR-043 as amended).
 
 The list «Fahrzeuge» shows only the cars the caller's dealer group has dealt with. Facts add them as
 they happen; `app/group_vehicle_fill.py` (which says what it reads and why it may run twice) adds the

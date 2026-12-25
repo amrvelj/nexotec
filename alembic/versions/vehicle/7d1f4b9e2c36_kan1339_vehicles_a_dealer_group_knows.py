@@ -1,7 +1,7 @@
 """KAN-1339: vehicle_group_vehicle, the vehicle records a dealer group knows
 
 The list «Fahrzeuge» shows only the cars the caller's group has dealt with (Anto, 2026-12-15 and
-2026-12-22; ADR-NEW-1339, amending ADR-043: looking a car up stays global, listing does not).
+2026-12-22; ADR-043 as amended: looking a car up stays global, listing does not).
 Vehicle sits below every context that knows why (ADR-131), so it keeps its own projection: one row
 per dealer group and record, fed by their facts through the outbox, by Vehicle's own writes and by
 the daily fill (`app/group_vehicle_fill.py`). `group_id` is platform's id, without a foreign key.

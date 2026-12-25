@@ -270,7 +270,7 @@ def filter_vehicles(
         with_expression(VehicleMdm.grid_plate, plate),  # type: ignore[attr-defined]
     )
     # No tenant or group owns a vehicle-mdm record, and any dealer may look one up (ADR-043);
-    # listing them is another matter (KAN-1339, ADR-NEW-1339): the list holds the cars the
+    # listing them is another matter (KAN-1339, ADR-043 as amended): the list holds the cars the
     # caller's group has dealt with, never the platform's. And only live records — a
     # merged-away duplicate is a tombstone, never a row (FR-V-12).
     return run_list_query(

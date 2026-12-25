@@ -482,7 +482,7 @@ def _vehicle(transport: InProcessTransport) -> None:
     # KAN-949: `vin_assigned` also lets the bought car's record learn the car.
     for event_type, consumer_name, handler in stock_fact_consumers():
         transport.register(event_type, consumer_name=consumer_name, handler=handler)
-    # KAN-1339 (ADR-NEW-1339): the cars a dealer group has dealt with, for the list «Fahrzeuge».
+    # KAN-1339 (ADR-043 as amended): the cars a dealer group has dealt with, for the list «Fahrzeuge».
     for event_type, consumer_name, handler in group_vehicle_consumers():
         transport.register(event_type, consumer_name=consumer_name, handler=handler)
 

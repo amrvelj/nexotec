@@ -1,4 +1,4 @@
-"""KAN-1339 (Anto, 2026-12-22, option A; KAN-1112, 2026-12-15; ADR-NEW-1339): the list «Fahrzeuge»
+"""KAN-1339 (Anto, 2026-12-22, option A; KAN-1112, 2026-12-15; ADR-043 as amended): the list «Fahrzeuge»
 shows only the cars the Betrieb or its group has dealt with. Any other car is still found by its full
 VIN, and then shows what ADR-043 allows. Browsing the platform's cars ends; looking one up does not.
 """
@@ -11,7 +11,7 @@ from sqlalchemy import delete
 
 from app.core.auth import create_access_token
 from app.core.outbox import OutboxEvent, publish
-from app.platform.organisation.models.dealership import Dealership
+from app.platform.organisation.models.dealership import DealerGroup, Dealership
 from app.vehicle.models.group_vehicle import GroupVehicle
 from app.vehicle.models.vehicle_history import OdometerSource
 from app.vehicle.services.group_vehicle import CONSUMERS, PARTY_LINKED
@@ -91,7 +91,11 @@ def test_free_text_part_of_a_vin_and_a_filter_stay_inside_the_groups_cars(client
 
 
 def test_a_car_of_a_sister_betrieb_is_in_the_groups_list(client, db_session, garages):
+    """«The cars the user's group has dealt with» (Anto, 2026-12-15), whether or not the group's
+    contact-read switch (ADR-030) is on: the list says neither which Betrieb nor why."""
+
     ours, _theirs, _our_car, _their_car = garages
+    assert db_session.get(DealerGroup, ours.dealer_group_id).group_read_enabled is False
 
     assert _listed(client, _sister_of(db_session, ours)) == [OURS_VIN]
 

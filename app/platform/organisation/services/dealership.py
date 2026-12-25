@@ -233,7 +233,7 @@ def list_group_dealerships(db: Session, *, dealer_group_id: uuid.UUID) -> list[D
 
 
 def dealer_group_ids_of(db: Session, dealership_ids: Collection[uuid.UUID]) -> dict[uuid.UUID, uuid.UUID]:
-    """KAN-1339 (ADR-NEW-1339): the dealer group of each of these Betriebe; an id naming none is
+    """KAN-1339 (ADR-043 as amended): the dealer group of each of these Betriebe; an id naming none is
     absent. For Vehicle, which keeps the cars a group knows and learns of them from facts and rows
     that name a Betrieb. Ids only; a caller asks about the Betrieb a write, a fact or a row of its
     own names, never about one a request chose."""
@@ -246,7 +246,7 @@ def dealer_group_ids_of(db: Session, dealership_ids: Collection[uuid.UUID]) -> d
 
 
 def dealership_ids_of_group(db: Session, *, dealer_group_id: uuid.UUID) -> list[uuid.UUID]:
-    """KAN-1339 (ADR-NEW-1339): the ids of a dealer group's Betriebe, offboarded ones included,
+    """KAN-1339 (ADR-043 as amended): the ids of a dealer group's Betriebe, offboarded ones included,
     for the caller's own group (the token's) in the list «Fahrzeuge». Ids only, and not behind the
     group-read switch: which cars the group has dealt with is group-scoped, as its plates and
     contacts are (ADR-014, ADR-039), and names no Betrieb."""

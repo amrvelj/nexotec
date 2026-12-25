@@ -1,4 +1,4 @@
-"""The vehicle records a dealer group knows (KAN-1339, KAN-1112; ADR-NEW-1339, amending ADR-043).
+"""The vehicle records a dealer group knows (KAN-1339, KAN-1112; ADR-043 as amended).
 
 Looking a car up is global: a full VIN finds any record, for any dealer. The list «Fahrzeuge» is
 not: it shows only the cars the caller's group has dealt with (Anto, 2026-12-15 and 2026-12-22), so

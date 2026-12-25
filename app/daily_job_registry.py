@@ -265,7 +265,7 @@ def register_daily_jobs() -> None:
        merge committed, written after ``planning.bookings_on_vehicle_merged``
        ran) is moved onto the record the car lives on now
        (app/planning_vehicle_merge.py). A repair, so after reconciliation.
-    9g. ``vehicle.group_vehicles.fill`` — KAN-1339 (ADR-NEW-1339): every car
+    9g. ``vehicle.group_vehicles.fill`` — KAN-1339 (ADR-043 as amended): every car
        a stock item, a workshop order, a valuation, an offer, a contract, a
        contact's vehicle link or Vehicle's own rows name is in its dealer
        group's list «Fahrzeuge» (app/group_vehicle_fill.py). Its first run,

@@ -111,7 +111,7 @@ _TOP_LEVEL: dict[str, int] = {
     # KAN-939: composes vehicle's live record with planning's bookings on a vehicle merge, as
     # labour_rate_agreement_merge does for a contact merge (ADR-232's pattern).
     "planning_vehicle_merge": _COMPOSITION_ROOT_RANK,
-    # KAN-1339 (ADR-NEW-1339): asks each context which vehicle records its rows name and hands them to
+    # KAN-1339 (ADR-043 as amended): asks each context which vehicle records its rows name and hands them to
     # vehicle's projection of the cars a dealer group knows; vehicle sits below all of them.
     "group_vehicle_fill": _COMPOSITION_ROOT_RANK,
     # KAN-952 (ADR-263): runs app.worker's composed consumers once, for staging's drain on demand.
