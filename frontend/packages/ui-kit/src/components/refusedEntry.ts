@@ -19,3 +19,11 @@ export function focusRefusedEntry(root: ParentNode | null | undefined): boolean 
   refused.focus();
   return true;
 }
+
+/**
+ * Whether `root` holds a date or time field whose text the caller does not have: half typed, refused,
+ * or not handed on yet. What asks before it throws typed entries away counts it as typed.
+ */
+export function hasOpenEntry(root: ParentNode | null | undefined): boolean {
+  return Boolean(root?.querySelector("[data-open-entry]"));
+}

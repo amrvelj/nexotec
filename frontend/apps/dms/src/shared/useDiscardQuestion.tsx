@@ -1,37 +1,43 @@
-import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
-import { DiscardQuestion, useOverlayCloseGuard } from '@nexotec/ui-kit'
+import { DiscardQuestion, hasOpenEntry, useOverlayCloseGuard } from '@nexotec/ui-kit'
 
 /**
  * KAN-1286 (ADR-401; Anto, 21.12.2026): a process's way out asks «Eingaben verwerfen?» · «Verwerfen» /
  * «Weiter bearbeiten» before it discards what was typed — and only then: nothing typed, it goes at
  * once. `leave(then)` runs `then` now or once the user chose «Verwerfen». Inside an overlay layer
  * the layer's own close button and Escape ask the same (`useOverlayCloseGuard`), and «Verwerfen»
- * then runs `closeOverlay`.
+ * then runs `closeOverlay`. `form`: where the date and time fields are; a text in one of them that
+ * the caller does not have yet (half typed, or refused) counts as typed too (KAN-1045).
  */
 export function useDiscardQuestion(
   dirty: boolean,
   closeOverlay?: () => void,
+  form?: RefObject<HTMLElement | null>,
 ): { leave: (then: () => void) => void; question: ReactNode } {
   const { t } = useTranslation()
   const [opened, setOpened] = useState(false)
   const pending = useRef<(() => void) | null>(null)
 
+  // Asked in the moment of leaving: what stands in a field is known to the field alone.
+  const isTyped = useCallback(() => dirty || hasOpenEntry(form?.current), [dirty, form])
+
   const leave = useCallback(
     (then: () => void) => {
-      if (!dirty) {
+      if (!isTyped()) {
         then()
         return
       }
       pending.current = then
       setOpened(true)
     },
-    [dirty],
+    [isTyped],
   )
 
   useOverlayCloseGuard(
-    dirty && closeOverlay
+    closeOverlay
       ? () => {
+          if (!isTyped()) return true
           leave(closeOverlay)
           return false
         }

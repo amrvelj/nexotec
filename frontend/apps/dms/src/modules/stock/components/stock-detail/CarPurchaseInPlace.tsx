@@ -364,9 +364,9 @@ export function CarPurchaseInPlace({
     purchaseDate !== today ||
     confirmedOn != null ||
     (requiresVin && vin.trim() !== (knownVin ?? ''))
-  const discard = useDiscardQuestion(typed, closeOverlay)
-
   const purchaseRef = useRef<HTMLDivElement>(null)
+  const discard = useDiscardQuestion(typed, closeOverlay, purchaseRef)
+
   const submit = async () => {
     if (focusRefusedEntry(purchaseRef.current) || !missing.guard()) return
     // KAN-920 (Anto, Q1): asked, never refused — the dealer can always save.

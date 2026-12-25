@@ -116,11 +116,13 @@ export function useTypedEntry({ value, onChange, read, show, invalid, onReadable
     commit,
     set,
     enter,
-    /** For the input: its text, its error, and the mark `focusRefusedEntry` looks for. */
+    /** For the input: its text, its error, and the marks `focusRefusedEntry` and `hasOpenEntry`
+     * look for. */
     field: (error: ReactNode) => ({
       value: shown?.text ?? show(value),
       error: refused ? <span role="alert">{invalid}</span> : error,
       "data-refused-entry": refused || undefined,
+      "data-open-entry": (shown !== null && read(shown.text) !== value) || undefined,
     }),
   };
 }

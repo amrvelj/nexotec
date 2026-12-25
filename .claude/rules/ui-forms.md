@@ -61,7 +61,7 @@ of ui.md by KAN-615 (2026-11-13); forms are listed by file pattern, inside the m
   reads as one: heard of only on leaving, a message that goes moves the button from under its press (`e2e-layout/bookWorkFirstClick.layout.ts`).
   A field whose `onChange` saves to the server takes `onlyWhenLeft`. A text it cannot read stays there, refused, while the form holds the
   last value it got: `FormDialog`, `Wizard`, `SectionCard` and the submit shortcut go back to the field; any other save asks
-  `if (focusRefusedEntry(formRef.current)) return` first.
+  `if (focusRefusedEntry(formRef.current)) return` first, and `useDiscardQuestion`'s `form` counts that text as typed.
 - **A field's hint is an info icon beside the label** (Anto: "we want less text"): in the app
   `const hint = useFieldHint()` then `{...hint(t('label'), t('labelHint'))}` on any Mantine input,
   never a `description` line. The hint shows in a tooltip on hover and keyboard focus and reaches

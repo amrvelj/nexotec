@@ -598,7 +598,7 @@ export function ConfiguratorOverlay({
   const typed =
     phase === 'find' || draft === null ? findTyped : identificationTyped || draftText(draft) !== savedDraftText
   // A host that still holds something unsaved (KAN-1263) is asked about on every way out, too.
-  const discard = useDiscardQuestion(typed || unsavedAtHost, onClose)
+  const discard = useDiscardQuestion(typed || unsavedAtHost, onClose, pageRef)
   const leave = () => discard.leave(onClose)
   // A host with a step of its own (KAN-1263): the configurator hides under the step instead of
   // unmounting, and the question is drawn beside both — outside what is hidden.
