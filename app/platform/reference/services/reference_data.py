@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.audit import record_audit_event
 from app.core.errors import ConflictError, NotFoundError
+from app.core.i18n import SwissLanguage
 from app.core.pagination import PageParams, build_page, paginate_query
 from app.platform.reference.models.reference_data import ReferenceList, ReferenceValue
 from app.platform.reference.schemas.reference_data import ReferenceValueCreate, ReferenceValueUpdate
@@ -56,6 +57,27 @@ def get_active_reference_value_codes(db: Session, list_code: str) -> set[str] | 
         )
     )
     return set(rows)
+
+
+def get_reference_value_label(db: Session, *, list_code: str, value_code: str, language: SwissLanguage) -> str | None:
+    """One code's label in ``language`` for a text the server writes itself
+    (KAN-1310: the listing text's prompt); a retired value keeps its label.
+    ``None`` when the list holds no such code — the caller says what then."""
+
+    value = db.scalar(
+        select(ReferenceValue)
+        .join(ReferenceList, ReferenceList.id == ReferenceValue.list_id)
+        .where(ReferenceList.list_code == list_code, ReferenceValue.value_code == value_code)
+    )
+    if value is None:
+        return None
+    labels = {
+        SwissLanguage.DE: value.label_de,
+        SwissLanguage.FR: value.label_fr,
+        SwissLanguage.IT: value.label_it,
+        SwissLanguage.EN: value.label_en,
+    }
+    return labels[language] or None
 
 
 def get_reference_value_or_404(db: Session, *, list_id: uuid.UUID, value_code: str) -> ReferenceValue:

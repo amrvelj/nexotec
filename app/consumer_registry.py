@@ -52,6 +52,9 @@ from app.integration.consumers import (
 )
 from app.integration.consumers import handle_dealership_offboarded_message as disable_connections_on_offboarded
 from app.inventory.consumers import (
+    handle_configuration_updated_message as follow_configuration_on_updated,
+)
+from app.inventory.consumers import (
     handle_contact_merged_message as move_stock_suppliers_on_contact_merged,
 )
 from app.inventory.consumers import (
@@ -102,6 +105,7 @@ from app.platform.consumers import (
     handle_service_order_clock_corrected_message,
     handle_service_order_job_stopped_message,
     handle_service_order_position_done_message,
+    handle_stock_ageing_threshold_crossed_message,
 )
 from app.reporting.consumers import CONSUMER_NAME as REPORTING_PUBLIC_STOCK_CONSUMER
 from app.reporting.consumers import EVENT_TYPE as REPORTING_WEBSITE_LISTING_EVENT
@@ -304,6 +308,13 @@ def _inventory(transport: InProcessTransport) -> None:
         consumer_name="inventory.marketplace_transmission_on_commercial_changed",
         handler=handle_stock_item_commercial_changed_for_feed_message,
     )
+    # KAN-1310 (ADR-NEW-1310) — a configuration was edited: the stock car it
+    # describes takes its name, colour and body.
+    transport.register(
+        "configuration.updated",
+        consumer_name="inventory.configuration_on_updated",
+        handler=follow_configuration_on_updated,
+    )
     # KAN-524 (Anto, Q2 A, Q3 A) — a vehicle merge moves Stock's items onto
     # the survivor, a car in stock taking its VIN (and its configuration's).
     transport.register(
@@ -401,6 +412,13 @@ def _platform(transport: InProcessTransport) -> None:
         "integration.connection.expiry_approaching",
         consumer_name="platform.administration_notification_on_connection_expiry",
         handler=handle_connection_expiry_approaching_message,
+    )
+    # KAN-926 (FR-I-14, ADR-172): Stock's fact that a car reached one of its
+    # Betrieb's ageing thresholds tells the Betrieb's managers.
+    transport.register(
+        "inventory.stock_item.ageing_threshold_crossed",
+        consumer_name="platform.administration_notification_on_stock_ageing",
+        handler=handle_stock_ageing_threshold_crossed_message,
     )
     # KAN-861 (ruling 48, ADR-172): Aftersales' fact that a job with running
     # clocks was stopped becomes each clocked person's `assignment`

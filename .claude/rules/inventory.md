@@ -83,11 +83,14 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   (K-12); invoicing does. For a trade-in the event (and the storno) carries the contract's contact
   and signature, which the contact context uses (`contact-vehicle-party.md`).
 - **A configured car is named by its configuration** (ADR-117 (2)): on an item with one,
-  `vehicle_label` **is** the configuration's label — at create, at «Konfiguration zuordnen» (audited)
-  and by the nightly `inventory.configuration_labels`, which counts a row current only when both
-  `configuration_label` and `vehicle_label` match. A PATCH may resend the name unchanged, never
-  another (422); an item without one keeps its own editable text. On staging (no worker)
-  a stale copy stays. Open offers learn a new label through ADR-115 (`events-stock-sales.md`).
+  `vehicle_label` **is** the configuration's label, `exterior_colour` its colour and `body_style` its
+  canonical code (ADR-NEW-1310, `services/configuration_facts.py`) — at every create, at «Konfiguration
+  zuordnen» (audited), by the consumer of `configuration.updated` (`inventory.configuration_on_updated`)
+  and by the nightly `inventory.configuration_labels`, the backstop. A PATCH may resend a value, never
+  another (422 `…_follows_configuration`); an item without one keeps its own editable text, and so does a
+  colour or body the configuration does not name. On staging (no worker) a stale copy waits for the drain.
+  Open offers learn a new label or colour through ADR-115 (`events-stock-sales.md`), a published listing a
+  new body through `listing_changed`; a first colour the nightly job fills in is no change of the car.
 - **ADR-074** — a trade-in's `valuationRef` is written by Stock's own consumer
   (`valuation-trade-in.md`).
 - **Fiktiver Vorsteuerabzug** (Art. 28a MWSTG) is recorded at purchase booking
@@ -117,6 +120,10 @@ have their own inventory-*.md. Last verified against main@e3ef324 (2026-12-21). 
   before the contract). Statuses are Stock's contract projection's — a contract with a fact not
   yet applied keeps its car (`events-stock-sales.md`). One commit per orphan; a failed release logs
   ERROR, retried next night.
+- **The ageing alert** (FR-I-14, ADR-NEW-926): the nightly `inventory.ageing_alerts` (`services/ageing_alert.py`) states
+  `inventory.stock_item.ageing_threshold_crossed` once per threshold of the Betrieb (`ageing_alert_thresholds`, default
+  30/60/90; `platform.public.get_ageing_alert_thresholds`); platform tells the managers. `ageing_checked_days` is its
+  memory, no change of the car. The colour cue stays fixed (0–60/61–120/121+) and never reads the thresholds.
 - **Marketplaces and the website** (AutoScout24, the feed, what a listing names, the website, which car may be
   listed): `inventory-publishing.md`.
 - **Every persisted `stock_item` field is a grid column or excluded with its reason**

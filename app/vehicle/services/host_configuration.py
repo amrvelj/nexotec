@@ -57,13 +57,16 @@ class ConfigurationPriceLine:
 class ConfigurationLabel:
     """KAN-534 — a configuration's current label and the Betrieb it belongs
     to: what a host's rule-2 copy (`stock_item.configuration_label`) is
-    refreshed from."""
+    refreshed from. KAN-1310 (ADR-NEW-1310): with its exterior colour (text)
+    and body (canonical `body_style` code), which Stock copies beside it."""
 
     tenant_id: uuid.UUID
     label: str
     # KAN-862 (ADR-242): the plate as the configuration holds it — the workshop's car before its VIN is
     # known by it, so its label leads with it. The host's own data, read without a plate-register audit.
     licence_plate: str | None = None
+    exterior_colour: str | None = None
+    body_style: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
@@ -106,6 +109,8 @@ class HostConfiguration:
     # asking price, and itemising them gives the same money away twice
     # (FR-C-04, FR-S-07).
     price_lines: list[ConfigurationPriceLine]
+    # The colour as the advisor typed it (KAN-1310); the body is `spec["bodyStyle"]`, a canonical code.
+    exterior_colour: str | None
     spec: dict[str, Any]
 
     def require_mode(self, *, host: str, allowed: tuple[str, ...]) -> None:

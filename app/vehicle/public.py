@@ -653,8 +653,9 @@ def get_provider_valuation_input(
 def get_configuration_labels(
     db: Session, tenant_by_configuration: dict[uuid.UUID, uuid.UUID]
 ) -> dict[uuid.UUID, ConfigurationLabel]:
-    """KAN-534 — each configuration's current label, for Stock's nightly
-    refresh of `stock_item.configuration_label` (rule 2), read only in the
+    """KAN-534 — each configuration's current label (KAN-1310: with its
+    exterior colour and body code), for Stock's copies of them on
+    `stock_item` (rule 2), read only in the
     Betrieb each host row names (configuration id -> tenant id). A read;
     deferred import as above."""
 

@@ -46,7 +46,6 @@ def _make_ready_item(db_session, tenant_id):
         data=StockItemUpdate(
             effective_price=Decimal("19900.00"),
             exterior_colour="Blau metallic",
-            body_style="Kombi",
             odometer_km=42000,
             first_registration_date=dt.date(2021, 3, 1),
         ),
@@ -74,7 +73,7 @@ def test_an_ordered_car_not_yet_bought_is_published_once_its_conditions_are_met(
     item = update_stock_item(
         db_session,
         item=item,
-        data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", body_style="SUV", odometer_km=10),
+        data=StockItemUpdate(effective_price=Decimal("52900.00"), exterior_colour="Weiss", odometer_km=10),
         actor_id=uuid.uuid4(),
     )
     add_media(db_session, item=item, url="https://example.com/photo1.jpg", actor_id=None)

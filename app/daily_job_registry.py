@@ -38,7 +38,11 @@ from app.integration.public import (
     refresh_dealership_labels,
     refresh_location_labels,
 )
-from app.inventory.daily_jobs import run_daily_merged_record_repair, run_daily_reservation_sweep
+from app.inventory.daily_jobs import (
+    run_daily_ageing_alerts,
+    run_daily_merged_record_repair,
+    run_daily_reservation_sweep,
+)
 from app.inventory.public import (
     refresh_configuration_labels,
     refresh_stock_location_labels,
@@ -105,7 +109,7 @@ def _refresh_contact_labels(db: Session) -> None:
 
 def _refresh_configuration_labels(db: Session) -> None:
     changed = refresh_configuration_labels(db)
-    logger.info("inventory.configuration_labels: %d stock item(s) relabelled", changed)
+    logger.info("inventory.configuration_labels: %d stock item(s) brought in line with their configuration", changed)
 
 
 def _refresh_stock_location_labels(db: Session) -> None:
@@ -187,7 +191,8 @@ def register_daily_jobs() -> None:
        copy of each stock item's configuration label, so a configuration
        edited after it was attached («Konfiguration bearbeiten», KAN-510)
        shows its new label in the stock list's «Konfiguration» column within
-       a day. The item's own ``vehicle_label`` («Fahrzeug») is not touched.
+       a day. The item's name («Fahrzeug», ADR-117 (2)), colour and body
+       (KAN-1310) follow it too.
     6b. ``inventory.location_labels`` — KAN-739: the same for Stock's copy
        of each stock item's location name, through app.platform.public, so a
        renamed site shows in the stock list's «Standort» column within a day.
@@ -272,6 +277,11 @@ def register_daily_jobs() -> None:
        on the first poll after the deploy, fills the list for the cars older
        than the consumers; after that it repairs a missed fact, so after
        reconciliation, whose report names the row first.
+    9h. ``inventory.ageing_alerts`` — KAN-926 (FR-I-14): a car in stock that
+       reached one of its Betrieb's ageing thresholds states it once
+       (app.inventory.services.ageing_alert); platform's consumer tells the
+       Betrieb's managers. Not a repair: after the label jobs, so the
+       fact carries the car's name of tonight.
     10. ``vehicle.plate_lookup_cache.purge`` — deletes plate-lookup cache rows
        past their 30-day TTL (KAN-42, FR-C-02; revDSG data minimisation).
     11. ``core.idempotency_records.purge`` — deletes the Idempotency-Key
@@ -373,6 +383,8 @@ def register_daily_jobs() -> None:
     register_daily_job("planning.merged_record_bookings.repair", run_daily_merged_record_booking_repair)
     # 9g. KAN-1339: a car no fact brought to its dealer group's list «Fahrzeuge» is added.
     register_daily_job("vehicle.group_vehicles.fill", run_daily_group_vehicle_fill)
+    # 9h. KAN-926: a car in stock that reached one of its Betrieb's ageing thresholds states it once.
+    register_daily_job("inventory.ageing_alerts", run_daily_ageing_alerts)
     register_daily_job("vehicle.plate_lookup_cache.purge", run_daily_plate_lookup_purge)
     register_daily_job("core.idempotency_records.purge", run_daily_idempotency_record_purge)
     # 12. KAN-200 (FR-A-12): a user whose `valid_to` has passed is deactivated

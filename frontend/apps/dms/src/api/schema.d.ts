@@ -18744,7 +18744,10 @@ export interface components {
          *     only (ADR-029).
          */
         PublicStockListingRead: {
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description The canonical `body_style` reference code (`sedan`, `estate`, …) of a configured car (KAN-1310); the dealer's own text on a car without a configuration.
+             */
             bodyStyle?: string | null;
             /** Condition */
             condition?: string | null;
@@ -19040,7 +19043,10 @@ export interface components {
             ageingBucket?: components["schemas"]["AgeingBucket"] | null;
             /** Baseprice */
             basePrice: string | null;
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
+             */
             bodyStyle: string | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
@@ -19069,7 +19075,10 @@ export interface components {
             effectivePrice: string | null;
             /** Expecteddelivery */
             expectedDelivery: string | null;
-            /** Exteriorcolour */
+            /**
+             * Exteriorcolour
+             * @description «Aussenfarbe» (KAN-1310): the configuration's own text on a configured car, which it follows; the stock item's own text on a car without a configuration, or while its configuration names none.
+             */
             exteriorColour: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
@@ -21713,7 +21722,10 @@ export interface components {
             ageingBucket?: components["schemas"]["AgeingBucket"] | null;
             /** Baseprice */
             basePrice: string | null;
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description «Karosserie» (KAN-1310): on a configured car the canonical `body_style` reference code (ADR-044) of its configuration, which it follows; else the stock item's own text.
+             */
             bodyStyle: string | null;
             condition: components["schemas"]["StockItemCondition"];
             /**
@@ -21742,7 +21754,10 @@ export interface components {
             effectivePrice: string | null;
             /** Expecteddelivery */
             expectedDelivery: string | null;
-            /** Exteriorcolour */
+            /**
+             * Exteriorcolour
+             * @description «Aussenfarbe» (KAN-1310): the configuration's own text on a configured car, which it follows; the stock item's own text on a car without a configuration, or while its configuration names none.
+             */
             exteriorColour: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate: string | null;
@@ -21941,13 +21956,19 @@ export interface components {
         };
         /** StockItemUpdate */
         StockItemUpdate: {
-            /** Bodystyle */
+            /**
+             * Bodystyle
+             * @description As `exteriorColour`, for the configuration's body: 422 `body_style_follows_configuration`.
+             */
             bodyStyle?: string | null;
             /** @description Only the current condition may be resent (KAN-926): a different one is 422 `condition_change_needs_reason` — the condition changes through `POST …/condition` with a reason, along K-11's path. */
             condition?: components["schemas"]["StockItemCondition"] | null;
             /** Effectiveprice */
             effectivePrice?: string | null;
-            /** Exteriorcolour */
+            /**
+             * Exteriorcolour
+             * @description On a car whose configuration names a colour, only that colour may be resent (KAN-1310): another one is 422 `exterior_colour_follows_configuration` — change the configuration.
+             */
             exteriorColour?: string | null;
             /** Firstregistrationdate */
             firstRegistrationDate?: string | null;

@@ -848,6 +848,33 @@ def _stock_item_listing_changed(db_session, engine, monkeypatch):
     return message, _feed_due_changes
 
 
+def _configuration_updated(db_session, engine, monkeypatch):
+    """KAN-1310: a stock car's configuration got another colour — the car takes it, and says so once."""
+
+    from app.vehicle.schemas.configuration import ConfigurationUpdate
+    from app.vehicle.services.configuration import get_configuration_or_404, update_configuration
+    from tests.configuration_test_support import listing_configuration_id
+
+    dealership = _dealership(db_session)
+    configuration_id = listing_configuration_id(db_session, dealership.id)
+    item = create_stock_item(
+        db_session, tenant_id=dealership.id, actor_id=None,
+        data=StockItemCreate(vehicle_label="Car", condition=StockItemCondition.USED, configuration_id=configuration_id),
+    )
+    update_configuration(
+        db_session, actor_id=uuid.uuid4(), data=ConfigurationUpdate(exterior_colour="Tornadorot"),
+        configuration=get_configuration_or_404(db_session, tenant_id=dealership.id, configuration_id=configuration_id),
+    )
+    message = _message(db_session, "configuration.updated", configuration_id)
+    return message, lambda db: db.scalar(
+        select(func.count())
+        .select_from(OutboxMessage)
+        .where(
+            OutboxMessage.event_type == "inventory.stock_item.commercial_changed", OutboxMessage.aggregate_id == item.id
+        )
+    )
+
+
 def _stock_item_commercial_changed_for_feed(db_session, engine, monkeypatch):
     """KAN-957: a published car's price changed — its feed is due again."""
 
@@ -1050,6 +1077,24 @@ def _connection_expiry_approaching(db_session, engine, monkeypatch):
         )
 
     return _message(db_session, expiry_service.EXPIRY_APPROACHING_EVENT, connection.id), raised
+
+
+def _stock_ageing_threshold_crossed(db_session, engine, monkeypatch):
+    """KAN-926 — Stock's fact from the real producer (the nightly check, a car that has stood
+    30 days): platform tells the manager once."""
+
+    from app.platform.identity.models.notification import Notification
+    from tests.integration.test_integration_expiry_administration_notification import _user
+    from tests.platform.test_kan926_stock_ageing_notification import _betrieb, _fact
+
+    dealership = _betrieb(db_session)
+    manager = _user(db_session, dealership.id, manager=True)
+    message = _fact(db_session, dealership.id)
+
+    def told(db: Session) -> int:
+        return db.scalar(select(func.count()).select_from(Notification).where(Notification.user_id == manager.id))
+
+    return message, told
 
 
 def _workshop_job_stopped(db_session, engine, monkeypatch):
@@ -1921,6 +1966,7 @@ _FIXTURES: dict[str, Fixture] = {
     ),
     "platform.connected_account_provider_revocation": _connected_account_revoked,
     "platform.administration_notification_on_connection_expiry": _connection_expiry_approaching,
+    "platform.administration_notification_on_stock_ageing": _stock_ageing_threshold_crossed,
     "platform.assignment_notification_on_workshop_job_stopped": _workshop_job_stopped,
     "platform.assignment_notification_on_workshop_position_done": _workshop_position_done,
     "platform.assignment_notification_on_workshop_clock_corrected": _workshop_clock_corrected,
@@ -1984,6 +2030,7 @@ _FIXTURES: dict[str, Fixture] = {
     "contact.vehicle_party_labels_on_summary_changed": _vehicle_summary_changed,
     "contact.vehicle_parties_on_vehicle_merged": _vehicle_merged,
     "inventory.stock_items_on_vehicle_merged": _stock_items_on_vehicle_merged,
+    "inventory.configuration_on_updated": _configuration_updated,
     "vehicle.configuration_taken_by_offer": _configuration_taken("sales.offer.configuration_attached", _offer_takes),
     "vehicle.configuration_taken_by_contract": _configuration_taken(
         "sales.contract.configuration_attached", _contract_takes

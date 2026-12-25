@@ -108,6 +108,7 @@ from app.platform.identity.services.user_reads import (
 )
 from app.platform.organisation.models.number_range import NumberRangeDocumentType
 from app.platform.organisation.schemas.dealership import DealerGroupRead
+from app.platform.organisation.services.ageing_alerts import get_ageing_alert_thresholds
 from app.platform.organisation.services.contact_group import ContactGroupCodes, contact_group_codes
 from app.platform.organisation.services.dealer_dealerships import is_platform_dealership
 from app.platform.organisation.services.dealership import (
@@ -173,7 +174,10 @@ from app.platform.organisation.services.setting_declarations import (
 )
 from app.platform.organisation.services.setting_declarations import register_setting as _register_setting
 from app.platform.organisation.services.setting_store import SettingRead, read_setting
-from app.platform.reference.services.reference_data import get_active_reference_value_codes
+from app.platform.reference.services.reference_data import (
+    get_active_reference_value_codes,
+    get_reference_value_label,
+)
 
 # WP-6b: Addressee/ContentDefinition/.../render_document are the shared
 # document-render layer's public contract — every future module that
@@ -406,6 +410,7 @@ __all__ = [
     "find_dealership_group_ids",
     "get_active_reference_value_codes",
     "get_active_user_acting_in",
+    "get_ageing_alert_thresholds",
     "get_dealer_group_or_404",
     "get_dealership_cash_rounding",
     "get_dealership_default_correspondence_language",
@@ -417,6 +422,7 @@ __all__ = [
     "get_message_type",
     "get_offboarded_audit_attribution",
     "get_primary_location_id",
+    "get_reference_value_label",
     "get_user_display_labels",
     "is_platform_dealership",
     "issue_document_link",
